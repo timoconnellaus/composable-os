@@ -24,6 +24,7 @@ import {
   extraLabel,
   leftAfter,
   minutesWith,
+  oneToOneNeeds,
   oneToOneTime,
   shortPrice,
   todayIn,
@@ -166,6 +167,7 @@ function Pick({
 }) {
   const [one, ...more] = service.lengths;
   const extras = run.staff.some((s) => s.extra > 0);
+  const needs = oneToOneNeeds(service, Boolean(run.child));
   return (
     <Page
       back={back}
@@ -197,6 +199,7 @@ function Pick({
         />
       ) : null}
       {service.description ? <Text tone="muted">{service.description}</Text> : null}
+      {needs ? <Text>{needs}</Text> : null}
       {run.people.length > 1 ? (
         <Choices
           label={t("gym.oneToOne.whoFor")}

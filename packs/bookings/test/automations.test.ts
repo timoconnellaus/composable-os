@@ -89,6 +89,8 @@ describe("the manifest", () => {
       "oneToOneChanged",
       "oneToOneReminder",
       "placeFree",
+      // Stage 157: a place asked for, and staff said no.
+      "placeRefused",
       // Stage 158: rooms.
       "roomBooked",
       "roomCancelled",
@@ -107,6 +109,7 @@ describe("the manifest", () => {
       "oneToOneChange",
       "oneToOneConfirmation",
       "oneToOneReminder",
+      "placeAnswer",
       "reminder",
       "roomCancellation",
       "roomConfirmation",

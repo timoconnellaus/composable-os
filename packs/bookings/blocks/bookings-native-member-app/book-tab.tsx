@@ -41,10 +41,21 @@ export function BookTab({
     const segments = third ? ([first, second, third] as const) : ([first, second] as const);
     return <Segments segments={segments} current={current.key} onChange={setKey} />;
   }, [first, second, third, current.key]);
+  // From one part to another: the switch, and any other tab as the app opens it.
+  const within = useMemo<TabPartContext>(
+    () => ({
+      ...context,
+      open: (tab, id) => {
+        if (tab === "book" && [first, second, third].some((part) => part?.key === id)) setKey(id);
+        else context.open(tab, id);
+      },
+    }),
+    [context, first, second, third],
+  );
   const mine = useMemo(() => ({ ...head, under }), [head, under]);
   return (
     <TabHead key={current.key} value={mine}>
-      {current.render(context)}
+      {current.render(within)}
     </TabHead>
   );
 }

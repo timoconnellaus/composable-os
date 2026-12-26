@@ -263,6 +263,8 @@ describe("the manifest", () => {
       "person.agesFit",
       "person.whoFits",
       "discount.onSale",
+      "needs.check",
+      "needs.choices",
       "order.start",
       "me.family",
     ]);

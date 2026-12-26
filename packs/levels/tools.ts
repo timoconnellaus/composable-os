@@ -15,6 +15,7 @@ import {
   type HostRecord,
   LEVEL,
   namesOf,
+  ONE_TO_ONE,
   recordsOf,
   SET,
   SKILL,
@@ -145,6 +146,11 @@ const skillShape = z.object({
     .optional()
     .describe("Months a tick counts for. Null: for good"),
   auto: autoShape.nullable().optional(),
+  from: z
+    .object({ kind: z.enum(["class", "oneToOne"]), id })
+    .nullable()
+    .optional()
+    .describe("The class type or one to one people get it in. Null: they ask. Needs Bookings"),
 });
 const levelShape = z.object({
   id: id.optional().describe("Left out: a new one"),
@@ -187,6 +193,7 @@ const written = (skill: LevelSet["skills"][number]) => ({
   video: skill.video,
   runsOutAfter: skill.runsOutAfter,
   auto: skill.autoClasses ? { classes: skill.autoClasses, classTypes: [...skill.autoTypes] } : null,
+  from: skill.from,
 });
 
 /** A set as it is set up, to show and to change. */
@@ -220,21 +227,28 @@ export const sets = defineTool({
       .array(z.object({ id: z.string(), name: z.string() }))
       .nullable()
       .describe("Null: the business has no classes here, so nothing can count them"),
+    oneToOnes: z
+      .array(z.object({ id: z.string(), name: z.string() }))
+      .describe("The one to ones people can get a skill in"),
   }),
   risk: "read",
   permission: [COACH, SETUP],
   // The coach role has no limit on it to lift: the same list answers both.
   grantLiftsRoleLimits: true,
   async handler(_input, ctx) {
-    const [found, types] = await Promise.all([
+    const [found, types, services] = await Promise.all([
       setsOf(ctx),
       withBookings(() =>
         all(ctx, "record.list", CLASS_TYPE, { sort: { field: "name", direction: "asc" } }),
+      ),
+      withBookings(() =>
+        all(ctx, "record.list", ONE_TO_ONE, { sort: { field: "title", direction: "asc" } }),
       ),
     ]);
     return {
       sets: found.map(asSetUp),
       classTypes: types?.map((t) => ({ id: t.id, name: text(t.values.name) ?? "" })) ?? null,
+      oneToOnes: services?.map((s) => ({ id: s.id, name: text(s.values.title) ?? "" })) ?? [],
     };
   },
 });
@@ -268,6 +282,19 @@ async function put(
   }
   return there.id;
 }
+
+/** What needs this level, skill or whole set first, by name (ADR 2170). */
+async function neededBy(ctx: Ctx, object: string, recordId: string): Promise<string[]> {
+  const { usedBy } = await ctx.ops.call<{ usedBy: { title: string | null }[] }>("record.usedBy", {
+    object,
+    id: recordId,
+  });
+  return usedBy.map((one) => one.title ?? "");
+}
+const needed = z
+  .object({ result: z.literal("needed"), name: z.string(), by: z.array(z.string()) })
+  .describe("Refused: these class types, one to ones, plans or passes need it. Change them first");
+
 const empty = (value: unknown) => (Array.isArray(value) && !value.length ? null : value);
 
 export const save = defineTool({
@@ -276,7 +303,7 @@ export const save = defineTool({
     "licence), or change one already there: give its id, and the ids of the levels and skills " +
     "kept. On a change, whatever is left out stays as it is. Levels are saved in the order given. A level or skill is removed only when it is " +
     "named in `remove`; one left out stays. Refused with nothing changed when two levels have " +
-    "the same name, or a level to remove has people at it.",
+    "the same name, or a level to remove has people at it, or something needs what is removed.",
   input: z.object({
     id: id.optional().describe("The set to change. Left out: a new one"),
     name: z.string().trim().min(1).max(80),
@@ -311,6 +338,7 @@ export const save = defineTool({
       level: z.string(),
       people: z.number().describe("How many people are at it"),
     }),
+    needed,
     z.object({ result: z.literal("empty") }).describe("Levels with none, or one skill with none"),
     z.object({ result: z.literal("not_found") }),
   ]),
@@ -343,6 +371,19 @@ export const save = defineTool({
         const people = standings.filter((s) => s.levelId === level.id).length;
         if (people) return { result: "in_use" as const, level: level.name, people };
       }
+    }
+
+    const goneSkills = (old?.skills ?? []).filter(
+      (s) => input.remove.skills.includes(s.id) || goneLevels.includes(s.levelId ?? ""),
+    );
+    // What a class or a plan needs stays: asked before anything is written.
+    for (const skill of goneSkills) {
+      const by = await neededBy(ctx, SKILL, skill.id);
+      if (by.length) return { result: "needed" as const, name: skill.name, by };
+    }
+    for (const level of old?.levels.filter((l) => goneLevels.includes(l.id)) ?? []) {
+      const by = await neededBy(ctx, LEVEL, level.id);
+      if (by.length) return { result: "needed" as const, name: level.name, by };
     }
 
     // What counts classes is Bookings' part of the pack: not sent where it is not there.
@@ -390,7 +431,16 @@ export const save = defineTool({
         return put(
           ctx,
           SKILL,
-          there && { id: there.id, values: { ...there, set: there.setId, level: there.levelId } },
+          there && {
+            id: there.id,
+            values: {
+              ...there,
+              set: there.setId,
+              level: there.levelId,
+              fromClass: there.from?.kind === "class" ? there.from.id : null,
+              fromOneToOne: there.from?.kind === "oneToOne" ? there.from.id : null,
+            },
+          },
           {
             name: skill.name,
             set: setId,
@@ -402,6 +452,12 @@ export const save = defineTool({
               ? {
                   autoClasses: skill.auto?.classes ?? null,
                   autoTypes: skill.auto?.classTypes ?? [],
+                }
+              : {}),
+            ...(classes && skill.from !== undefined
+              ? {
+                  fromClass: skill.from?.kind === "class" ? skill.from.id : null,
+                  fromOneToOne: skill.from?.kind === "oneToOne" ? skill.from.id : null,
                 }
               : {}),
           },
@@ -459,9 +515,6 @@ export const save = defineTool({
       if (!old) await ctx.ops.call("record.delete", { object: SET, id: setId });
       throw error;
     }
-    const goneSkills = (old?.skills ?? []).filter(
-      (s) => input.remove.skills.includes(s.id) || goneLevels.includes(s.levelId ?? ""),
-    );
     for (const skill of goneSkills) {
       await ctx.ops.call("record.delete", { object: SKILL, id: skill.id });
     }
@@ -479,13 +532,18 @@ export const remove = defineTool({
     "Take a set of levels, or a single skill, out of the list. Nobody sees it any more; what " +
     "each person reached is kept, and comes back if it is put back with putBack.",
   input: z.object({ id }),
-  output: z.object({ result: z.enum(["removed", "not_found"]) }),
+  output: z.union([z.object({ result: z.enum(["removed", "not_found"]) }), needed]),
   risk: "write",
   // What a level takes is a person's to decide: an AI's call waits for one.
   personApproves: true,
   permission: SETUP,
   async handler(input, ctx) {
     try {
+      const by = await neededBy(ctx, SET, input.id);
+      if (by.length) {
+        const [set] = await setsOf(ctx, "record.list", [input.id]);
+        return { result: "needed" as const, name: set?.name ?? "", by };
+      }
       await ctx.ops.call("record.delete", { object: SET, id: input.id });
     } catch (error) {
       if (codeOf(error) === "not_found") return { result: "not_found" as const };

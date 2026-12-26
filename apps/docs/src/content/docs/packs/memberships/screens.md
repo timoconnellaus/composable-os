@@ -15,6 +15,7 @@ Screens a shipped pack declares are built into the admin and shown to whoever co
 | `holdings` | What they hold | [memberships-staff-holdings](/reference/blocks/memberships-staff-holdings/) (`PersonMemberships`) |   | [holdings](/packs/memberships/tools/#holdings), [givePass](/packs/memberships/tools/#givepass) | `person`, tab `overview` |
 | `queue` | To sort | [memberships-queue](/reference/blocks/memberships-queue/) (`MembershipsQueue`) | `people`, 20 | [holdings](/packs/memberships/tools/#holdings) |   |
 | `plans` | Plans and passes | [memberships-plan-editor](/reference/blocks/memberships-plan-editor/) (`PlansAndPasses`) | `people`, 30 | [staffPlans](/packs/memberships/tools/#staffplans), [savePlan](/packs/memberships/tools/#saveplan) |   |
+| `passTypeNeeds` | Who can have it | [memberships-plan-editor](/reference/blocks/memberships-plan-editor/) (`PassTypeNeeds`) |   |  writes `memberships.passtype` | `memberships.passtype`, tab `overview` |
 
 ## Blocks
 

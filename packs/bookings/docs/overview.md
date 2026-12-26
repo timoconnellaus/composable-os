@@ -3,7 +3,7 @@ title: Bookings
 summary: A gym's or studio's timetable and the bookings members make on it, with places, waitlists, spending a membership's uses, attendance and drop-ins; one to ones and rooms, which members or staff book.
 stage: 31
 spec: docs/stages/31-bookings.md
-adrs: [0404, 0500, 0501, 0502, 0503, 0504, 0505, 0506, 0507, 0520, 0550, 0551, 0552, 0553, 0560, 0570, 0571, 0572, 0600, 0620, 0621, 0723, 0724, 0760, 0761, 0762, 0763, 0764, 0765, 0980, 1350, 2040, 2041, 2060, 2061, 2063, 2120, 2121, 2122, 2123, 2140, 2141, 2142, 2143, 2144, 2145, 2180, 2181, 2182, 2183, 2260, 2262]
+adrs: [0404, 0500, 0501, 0502, 0503, 0504, 0505, 0506, 0507, 0520, 0550, 0551, 0552, 0553, 0560, 0570, 0571, 0572, 0600, 0620, 0621, 0723, 0724, 0760, 0761, 0762, 0763, 0764, 0765, 0980, 1350, 2040, 2041, 2060, 2061, 2063, 2120, 2121, 2122, 2123, 2140, 2141, 2142, 2143, 2144, 2145, 2170, 2171, 2172, 2180, 2181, 2182, 2183, 2260, 2262]
 ---
 
 ## What it is for
@@ -43,8 +43,8 @@ training, requires Bookings and assigns its class programs to Bookings' class ty
   order and colour, and its own rules when they differ from the organisation's: how many days
   ahead it opens, when booking closes, when a cancel is late, when the waitlist stops, when the
   reminder goes, whether only staff book it, a drop-in price, the set-up and pack-down
-  minutes counted in its coach's pay, and the ages it is for (6 to 12, 16 and over; nobody is
-  left out until some are set).
+  minutes counted in its coach's pay, the ages it is for (6 to 12, 16 and over; nobody is
+  left out until some are set), and the levels or skills people need first.
 - **Series** (`bookings.series`): a class type on chosen weekdays at a local time, with its coach,
   room and places. The host makes its classes ahead of time. "New weekly class" asks the days and
   times as rows, one per time with its own days, and makes a series for each row: a class at 6 am
@@ -65,6 +65,8 @@ training, requires Bookings and assigns its class programs to Bookings' class ty
 - **Weekly booking** (`bookings.repeat`): one Person's class at one weekday and local time every week,
   with an optional first and last day, the weeks they skip, and whether to join the waitlist. The
   host books each week from it. It is active, asking (its class moved to another time) or ended.
+- **Ask for a place** (`bookings.ask`): one person asking for a place in one class of a class type
+  nobody books themselves ("Ask first"). It holds no place and spends nothing. Staff say yes or no.
 - **Closure** (`bookings.closure`): dates on which a series makes no classes.
 - **Room** and **coach** (`bookings.room`, `bookings.staffmember`): where a class is and who coaches it.
   A coach is a staff account with a coach profile.
@@ -95,7 +97,7 @@ training, requires Bookings and assigns its class programs to Bookings' class ty
 - **What a room says of being booked**: off until a person opens it to members (`bookable`). Whole or by
   the place, the most people, its photo and words, when it is open, minutes between starts and kept free
   after, how far ahead, the most one person has in a day and a week, two in a row or not, until when a
-  booking is free to change, and its ages.
+  booking is free to change, its ages and what somebody needs first.
 - **Room length** and **room price** (`bookings.roomlength`, `bookings.roomprice`): the minutes a room is
   booked for, with a price for members, for everyone else and for each extra person; and another price for
   starts on some days between two times. Where two cover a start, the lower is charged.
@@ -133,6 +135,14 @@ the host's operations and add no rules of their own.
   on the class's own day, whoever books, onto the waitlist and off it too. Someone with no date of
   birth is asked for it once. A person on the staff may let one person past ("Book anyway"), which
   the booking keeps with the reason; the assistant cannot.
+- Class types, services and rooms declare [`needs`](/reference/behaviours/#needs): a level or higher, or a
+  skill, that people have first. The host asks it right after the ages, for everyone who books and off
+  the waitlist too. The refusal says what is needed and has a button to where people get it. The
+  class's page says it before anyone presses Book. A booking made stays when a skill runs out, and the
+  class's list shows staff who is without it.
+- A class type that is asked for first is booked by staff. A member's ask is refused for what would refuse
+  a booking: on hold, their age, what the class needs, booking closed. Yes books them through `bookFor`, so
+  nothing the desk is asked about is skipped.
 - A booking and an appointment declare
   [`personRules`](/reference/behaviours/#personrules): the host refuses someone who is on hold, or
   whom staff limited to other class types or hours, with one sentence wherever they are booked. The
@@ -321,6 +331,9 @@ Stage 31a's steps 3 to 9, as the code has them:
 - a timetable members can read (stage 154): days to pick from, the filter, labels, online classes,
   cancelled classes kept with a reason, stand-ins, notes, one-off classes, and settings for places
   left, who the timetable is for, when the link opens and telling people about a change of coach;
+- what a class or a one to one needs first, asking for a place (`askPlace`, `takeBackAsk`; staff:
+  `placeAsks`, `answerPlace`, on Today), and a refusal for plans that names the ones that cover the class
+  (stage 157);
 - live staff screens (stage 74): a booking's class and an appointment's coach are live fields,
   and the day view, a class's lists and the coaches' day are live reads, so the Front desk and a
   class's list show a booking made anywhere else within a couple of seconds, with no reload.

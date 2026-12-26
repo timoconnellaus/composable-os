@@ -30,6 +30,8 @@ function staffClass(c: Partial<StaffClass> & Pick<StaffClass, "id" | "title">): 
     available: 16,
     state: "scheduled",
     staffOnly: false,
+    needsFirst: false,
+    askFirst: false,
     ages: null,
     weekly: true,
     standsInFor: null,
@@ -88,10 +90,55 @@ export const monday: Out<"x.bookings.day"> = {
   ],
 };
 
+/** Who has asked for a place in a class nobody books themselves. */
+export const placeAsks: Out<"x.bookings.placeAsks"> = {
+  asks: [
+    {
+      id: "ask_1",
+      person: { id: "p_7", name: "Priya Nair" },
+      classId: "cls_38",
+      title: "Masters Weightlifting",
+      startsAt: at("20:15"),
+      timeZone: TIME_ZONE,
+      places: { status: "available", available: 3 },
+      askedAt: at("08:10"),
+    },
+  ],
+};
+
+/** What a class type or a one to one can need first. */
+export const needsLists: Out<"needs.choices"> = {
+  lists: [
+    {
+      of: "levels.level",
+      label: "Levels",
+      id: "set_belts",
+      title: "Belts",
+      ordered: true,
+      items: ["White belt", "Orange belt", "Yellow belt", "Green belt"].map((title, i) => ({
+        id: `lvl_${i + 1}`,
+        title,
+      })),
+    },
+    {
+      of: "levels.skill",
+      label: "Skills",
+      id: null,
+      title: null,
+      ordered: false,
+      items: [
+        { id: "skl_basics", title: "Barbell Basics" },
+        { id: "skl_reformer", title: "Reformer Intro" },
+      ],
+    },
+  ],
+};
+
 const person = (id: string, name: string) => ({ id, name });
 
 export const hiitRoster: Out<"x.bookings.roster"> = {
   class: monday.classes[0] as StaffClass,
+  needs: "Needs Barbell Basics",
   bookings: [
     {
       id: "bk_1",
@@ -103,6 +150,7 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       healthNote: false,
       online: false,
       onHold: false,
+      missing: false,
     },
     {
       id: "bk_2",
@@ -114,6 +162,7 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       healthNote: true,
       online: false,
       onHold: false,
+      missing: false,
     },
     {
       id: "bk_3",
@@ -125,6 +174,7 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       healthNote: false,
       online: false,
       onHold: true,
+      missing: false,
     },
     {
       id: "bk_4",
@@ -136,6 +186,7 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       healthNote: false,
       online: false,
       onHold: false,
+      missing: true,
     },
     {
       id: "bk_5",
@@ -147,6 +198,7 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       healthNote: false,
       online: false,
       onHold: false,
+      missing: false,
     },
     {
       id: "bk_6",
@@ -158,6 +210,7 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       healthNote: false,
       online: false,
       onHold: false,
+      missing: false,
     },
   ],
 };
@@ -184,6 +237,9 @@ function memberClass(
     classType: c.title,
     stream: STREAM_OF[c.title ?? ""] ?? null,
     ages: null,
+    needs: null,
+    askFirst: false,
+    asked: null,
     startsAt,
     endsAt: at(c.to, date),
     timeZone: TIME_ZONE,
@@ -214,9 +270,17 @@ function memberClass(
     wetPlace: null,
     ...Object.fromEntries(
       Object.entries(c).filter(([key]) =>
-        ["state", "cancelled", "standsInFor", "labels", "online", "notes", "wetPlace"].includes(
-          key,
-        ),
+        [
+          "state",
+          "cancelled",
+          "standsInFor",
+          "labels",
+          "online",
+          "notes",
+          "wetPlace",
+          "needs",
+          "askFirst",
+        ].includes(key),
       ),
     ),
     // Booking opens two days before, at 8:00 am, so the last day's class is not open yet.
@@ -353,6 +417,33 @@ export const busyDay: MemberClass[] = [
       reason: "Mia is away today.",
       next: { id: "cls_36", startsAt: at("17:30", dayAfter(1)), timeZone: TIME_ZONE },
     },
+  }),
+  memberClass({
+    id: "cls_37",
+    title: "Barbell Strength",
+    day: 0,
+    from: "20:00",
+    to: "21:00",
+    staffMember: "Jonah Reyes",
+    room: "The floor",
+    left: 5,
+    needs: {
+      words: "Needs Barbell Basics",
+      met: false,
+      message: "Barbell Strength needs Barbell Basics first.",
+      from: [{ object: "bookings.classtype", id: "ct_basics", title: "Barbell Basics" }],
+    },
+  }),
+  memberClass({
+    id: "cls_38",
+    title: "Masters Weightlifting",
+    day: 0,
+    from: "20:15",
+    to: "21:15",
+    staffMember: "Tess Moran",
+    room: "Studio",
+    left: 3,
+    askFirst: true,
   }),
   memberClass({
     id: "cls_35",

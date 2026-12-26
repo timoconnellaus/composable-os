@@ -14,6 +14,7 @@ import {
 } from "@composable-os/client";
 import { t } from "../messages/en.ts";
 import type { PlanInput, StaffPlan } from "./index.ts";
+import { type Needs, needsIn } from "./needs.ts";
 import {
   afterWords,
   everyOf,
@@ -81,6 +82,8 @@ export interface PlanForm {
   tooOld: StaffPlan["tooOld"];
   tooOldPlan: string | null;
   tooOldPrice: string | null;
+  /** A level or a skill somebody has first; null: nothing. */
+  needs: Needs | null;
   prices: PriceForm[];
   /** Taken once, with the first payment. */
   fees: FeeForm[];
@@ -171,6 +174,7 @@ export const blankPlan = (): PlanForm => ({
   tooOld: null,
   tooOldPlan: null,
   tooOldPrice: null,
+  needs: null,
   prices: [newPrice([])],
   fees: [],
 });
@@ -202,6 +206,7 @@ export const formOf = (plan: StaffPlan): PlanForm => ({
   tooOld: plan.tooOld,
   tooOldPlan: plan.tooOldPlan,
   tooOldPrice: plan.tooOldPrice,
+  needs: needsIn(plan.needs),
   prices: plan.prices.map((p) => ({
     key: p.id,
     id: p.id,
@@ -465,6 +470,7 @@ export function inputOf(form: PlanForm, status: PlanForm["status"]): PlanInput {
     agesIn: form.agesIn,
     ...whoSaved(form.who),
     ...tooOldOf(form),
+    needs: form.needs,
     prices: prices.map((p) => ({
       ...(p.id ? { id: p.id } : {}),
       amount: amountOf(p.amount) ?? 0,

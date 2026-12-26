@@ -20,7 +20,7 @@ A kind of class (Strength, Yoga, Kids): what a series and its classes are of, wi
 | Title field | `name` |
 | Listed in | Settings (a set-up list) |
 | Suggested place | `bookings` |
-| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`public`](/reference/behaviours/#public), [`customerVia`](/reference/behaviours/#customervia), [`ages`](/reference/behaviours/#ages) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`public`](/reference/behaviours/#public), [`customerVia`](/reference/behaviours/#customervia), [`ages`](/reference/behaviours/#ages), [`needs`](/reference/behaviours/#needs) |
 
 ### Fields
 
@@ -42,9 +42,11 @@ A kind of class (Strength, Yoga, Kids): what a series and its classes are of, wi
 | `reminderMinutes` | `number` | Reminder (minutes before) |   | min 0; max 2880; a person's to change | When customers booked into a class are emailed a reminder, at most two days before. Empty: the organisation's setting. |
 | `dropInPrice` | `number` | Drop-in price |   | min 0; max 100000; a person's to change | What one class costs someone paying for it on the website, in the organisation's currency. Empty: the organisation's setting; empty there too, no drop-ins. |
 | `staffOnly` | `boolean` | Booked by staff only |   | a person's to change | Customers cannot book its classes themselves; staff book them in. |
+| `askFirst` | `boolean` | Ask first |   | a person's to change | Customers ask for a place in its classes, and staff say yes or no on Today. |
 | `agesFrom` | `number` | Ages from |   | min 0; max 120; a person's to change | The youngest it is for. Empty: no youngest. |
 | `agesTo` | `number` | Ages to |   | min 0; max 120; a person's to change | The oldest it is for, included. Empty: no oldest. |
 | `agesIn` | `select` | Ages in |   | one of `years`, `months`; a person's to change | Years, or months for little ones. Empty: years. |
+| `needs` | `document` | Needs |   | a person's to change | What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`). needs.choices lists what can be asked for. Empty: nothing. |
 | `rosterBeforeMinutes` | `number` | Set-up minutes (pay) |   | min 0; max 240; a person's to change | Minutes before each class counted in its staff member's pay hours (set-up). Empty: none. They never stop a staff member taking the class before. |
 | `rosterAfterMinutes` | `number` | Pack-down minutes (pay) |   | min 0; max 240; a person's to change | Minutes after each class counted in its staff member's pay hours (pack-down). Empty: none. They never stop a staff member taking the class after. |
 
@@ -76,7 +78,9 @@ A kind of class (Strength, Yoga, Kids): what a series and its classes are of, wi
       "online",
       "agesFrom",
       "agesTo",
-      "agesIn"
+      "agesIn",
+      "needs",
+      "askFirst"
     ],
     "when": [
       {
@@ -101,13 +105,18 @@ A kind of class (Strength, Yoga, Kids): what a series and its classes are of, wi
       "online",
       "agesFrom",
       "agesTo",
-      "agesIn"
+      "agesIn",
+      "needs",
+      "askFirst"
     ]
   },
   "ages": {
     "from": "agesFrom",
     "to": "agesTo",
     "in": "agesIn"
+  },
+  "needs": {
+    "field": "needs"
   }
 }
 ```
@@ -227,7 +236,7 @@ Where classes are held, and what customers book for themselves.
 | Title field | `name` |
 | Listed in | Settings (a set-up list) |
 | Suggested place | `bookings` |
-| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`keepsHours`](/reference/behaviours/#keepshours), [`ages`](/reference/behaviours/#ages), [`public`](/reference/behaviours/#public) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`keepsHours`](/reference/behaviours/#keepshours), [`ages`](/reference/behaviours/#ages), [`needs`](/reference/behaviours/#needs), [`public`](/reference/behaviours/#public) |
 
 ### Fields
 
@@ -254,6 +263,7 @@ Where classes are held, and what customers book for themselves.
 | `agesFrom` | `number` | Ages from |   | min 0; max 120; a person's to change | The youngest it is for. Empty: no youngest. |
 | `agesTo` | `number` | Ages to |   | min 0; max 120; a person's to change | The oldest it is for, included. Empty: no oldest. |
 | `agesIn` | `select` | Ages in |   | one of `years`, `months`; a person's to change | Years, or months for little ones. Empty: years. |
+| `needs` | `document` | Needs |   | a person's to change | What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`). needs.choices lists what can be asked for. Empty: nothing. |
 | `notes` | `longText` | Notes |   |   |   |
 
 ### Behaviour declarations
@@ -280,6 +290,9 @@ Where classes are held, and what customers book for themselves.
     "to": "agesTo",
     "in": "agesIn"
   },
+  "needs": {
+    "field": "needs"
+  },
   "public": {
     "read": [
       "name",
@@ -293,7 +306,8 @@ Where classes are held, and what customers book for themselves.
       "payThere",
       "agesFrom",
       "agesTo",
-      "agesIn"
+      "agesIn",
+      "needs"
     ]
   }
 }
@@ -456,7 +470,7 @@ A room one person has for a time: who for, how many, and what paid for it.
 | `movedFrom` | `relation` | Moved from |   | to `bookings.roombooking`; read-only | The booking this one replaced when it was moved to another time. |
 | `note` | `longText` | Staff note |   |   |   |
 | `cancelledReason` | `longText` | Why it was cancelled |   | read-only | Read by staff only. |
-| `anywayRules` | `multiSelect` | Let past |   | one of `ages`, `birth_date_needed`, `person_on_hold`, `person_limited`, `who_can`, `not_open`, `closed`, `overlap`, `in_row`, `most_in_day`, `most_at_once`; read-only | What staff let them past when they were booked. |
+| `anywayRules` | `multiSelect` | Let past |   | one of `ages`, `birth_date_needed`, `needs`, `person_on_hold`, `person_limited`, `who_can`, `not_open`, `closed`, `overlap`, `in_row`, `most_in_day`, `most_at_once`; read-only | What staff let them past when they were booked. |
 | `anywayReason` | `text` | Why they were let past |   | read-only | The reason given, if any. |
 
 ### Relations
@@ -1265,7 +1279,7 @@ One person's place in one class.
 | `movedFrom` | `relation` | Moved from |   | to `bookings.booking`; read-only | The booking this one replaced when it was moved to this class. |
 | `repeat` | `relation` | Booked every week by |   | to `bookings.repeat`; read-only | The weekly booking that made this one. Empty when it was booked by hand. |
 | `note` | `longText` | Staff note |   |   |   |
-| `anywayRules` | `multiSelect` | Let past |   | one of `ages`, `birth_date_needed`, `person_on_hold`, `person_limited`, `who_can`, `not_open`, `closed`, `overlap`, `in_row`, `most_in_day`, `most_at_once`; read-only | What staff let them past when they were booked. |
+| `anywayRules` | `multiSelect` | Let past |   | one of `ages`, `birth_date_needed`, `needs`, `person_on_hold`, `person_limited`, `who_can`, `not_open`, `closed`, `overlap`, `in_row`, `most_in_day`, `most_at_once`; read-only | What staff let them past when they were booked. |
 | `anywayReason` | `text` | Why they were let past |   | read-only | The reason given, if any. |
 | `markedAt` | `datetime` | Attendance marked |   | read-only | When a staff member ticked them as come, or marked them as not come. |
 | `markedBy` | `user` | Marked by |   | read-only | The staff account that marked their attendance. |
@@ -1329,7 +1343,10 @@ One person's place in one class.
           }
         }
       },
-      "staffOnly": "class.classType.staffOnly",
+      "staffOnly": [
+        "class.classType.staffOnly",
+        "class.classType.askFirst"
+      ],
       "closed": "class.closed"
     },
     "follows": {
@@ -1403,7 +1420,10 @@ One person's place in one class.
             }
           }
         },
-        "staffOnly": "class.classType.staffOnly"
+        "staffOnly": [
+          "class.classType.staffOnly",
+          "class.classType.askFirst"
+        ]
       },
       {
         "from": "waiting",
@@ -2014,6 +2034,166 @@ A customer's class every week at one day and time, which books itself as booking
 
 </details>
 
+## Ask for a place (`bookings.ask`)
+
+One person asking for a place in one class of a class type that is asked for first. Staff answer it on Today.
+
+|  |  |
+| --- | --- |
+| Plural | Asks for a place |
+| Title field | `title` |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `bookings`, position 34 |
+| Behaviours | [`states`](/reference/behaviours/#states), [`agesOf`](/reference/behaviours/#agesof), [`personRules`](/reference/behaviours/#personrules), [`unique`](/reference/behaviours/#unique), [`customer`](/reference/behaviours/#customer) |
+| Indexes | `class, state`; `person, state`; `state` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `title` | `text` | Title |   |   |   |
+| `class` | `relation` | Class | yes | to `bookings.class` |   |
+| `person` | `relation` | Person | yes | to `person` |   |
+| `state` | `select` | Answer |   | one of `asked`, `yes`, `no`, `withdrawn`, `ended` |   |
+| `madeBy` | `relation` | Asked by (customer) |   | to `person`; read-only | The customer who asked, set by the host: the person themselves, or the parent or guardian who asked for them. |
+| `answeredAt` | `datetime` | Answered |   | read-only |   |
+| `answeredBy` | `user` | Answered by |   | read-only | The staff account that said yes or no. |
+
+### Relations
+
+- `class` → `bookings.class`
+- `person` → `person`
+- `madeBy` → `person`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "states": {
+    "field": "state",
+    "initial": "asked",
+    "create": {
+      "window": {
+        "until": {
+          "at": "class.startsAt",
+          "minutesBefore": {
+            "field": "class.classType.closesMinutes",
+            "setting": "closesMinutes"
+          }
+        }
+      },
+      "closed": "class.closed"
+    },
+    "follows": {
+      "relation": "class",
+      "when": {
+        "cancelled": "ended"
+      },
+      "from": [
+        "asked"
+      ]
+    },
+    "moves": [
+      {
+        "from": "asked",
+        "to": "yes",
+        "by": [
+          "staff"
+        ]
+      },
+      {
+        "from": "asked",
+        "to": "no",
+        "by": [
+          "staff"
+        ]
+      },
+      {
+        "from": "asked",
+        "to": "withdrawn",
+        "by": [
+          "staff",
+          "customer"
+        ],
+        "final": true
+      },
+      {
+        "from": "asked",
+        "to": "ended",
+        "by": [
+          "host"
+        ],
+        "final": true
+      }
+    ],
+    "after": [
+      {
+        "from": "asked",
+        "to": "ended",
+        "at": "class.startsAt",
+        "minutesAfter": 0
+      }
+    ]
+  },
+  "agesOf": {
+    "person": "person",
+    "of": "class.classType",
+    "on": "class.startsAt",
+    "zone": "class.timezone",
+    "enter": [
+      "asked"
+    ]
+  },
+  "personRules": {
+    "person": "person",
+    "enter": [
+      "asked"
+    ],
+    "at": "class.startsAt",
+    "zone": "class.timezone",
+    "what": [
+      "class.classType"
+    ]
+  },
+  "unique": [
+    {
+      "fields": [
+        "person",
+        "class"
+      ],
+      "states": [
+        "asked",
+        "no"
+      ]
+    }
+  ],
+  "customer": {
+    "field": "person",
+    "read": [
+      "person",
+      "class",
+      "state"
+    ],
+    "write": [
+      "class",
+      "state"
+    ],
+    "createOnly": [
+      "class"
+    ],
+    "guardians": {
+      "write": true,
+      "madeBy": "madeBy"
+    }
+  }
+}
+```
+
+</details>
+
 ## Service (`bookings.service`)
 
 A kind of one-to-one session the business offers (personal training, 60 minutes): its length, buffers, the rooms it may use and its booking rules. Who gives it is a qualification, not a list here. More lengths, each with its own price, are records of their own (stage 152).
@@ -2024,7 +2204,7 @@ A kind of one-to-one session the business offers (personal training, 60 minutes)
 | Title field | `title` |
 | Listed in | Settings (a set-up list) |
 | Suggested place | `bookings` |
-| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`ages`](/reference/behaviours/#ages), [`public`](/reference/behaviours/#public), [`customerVia`](/reference/behaviours/#customervia) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`ages`](/reference/behaviours/#ages), [`needs`](/reference/behaviours/#needs), [`public`](/reference/behaviours/#public), [`customerVia`](/reference/behaviours/#customervia) |
 | Indexes | `active` |
 
 ### Fields
@@ -2047,6 +2227,7 @@ A kind of one-to-one session the business offers (personal training, 60 minutes)
 | `agesFrom` | `number` | Ages from |   | min 0; max 120; a person's to change | The youngest it is for. Empty: no youngest. |
 | `agesTo` | `number` | Ages to |   | min 0; max 120; a person's to change | The oldest it is for, included. Empty: no oldest. |
 | `agesIn` | `select` | Ages in |   | one of `years`, `months`; a person's to change | Years, or months for little ones. Empty: years. |
+| `needs` | `document` | Needs |   | a person's to change | What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`). needs.choices lists what can be asked for. Empty: nothing. |
 | `whoBooks` | `select` | Who books it |   | one of `members_visitors`, `members`, `staff`; default `"members_visitors"`; a person's to change |   |
 | `active` | `boolean` | Offered |   | default `true` |   |
 | `bookable` | `select` | Booked in the app and on the website |   | one of `desk`, `online`; default `"desk"`; a person's to change | Whether customers book it themselves. Staff can always book it for them. |
@@ -2081,6 +2262,9 @@ A kind of one-to-one session the business offers (personal training, 60 minutes)
     "to": "agesTo",
     "in": "agesIn"
   },
+  "needs": {
+    "field": "needs"
+  },
   "public": {
     "read": [
       "title",
@@ -2091,7 +2275,8 @@ A kind of one-to-one session the business offers (personal training, 60 minutes)
       "uses",
       "payThere",
       "whoBooks",
-      "video"
+      "video",
+      "needs"
     ],
     "when": [
       {
@@ -2126,6 +2311,7 @@ A kind of one-to-one session the business offers (personal training, 60 minutes)
       "payThere",
       "whoBooks",
       "video",
+      "needs",
       "videoLink"
     ]
   }
@@ -2299,7 +2485,7 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
 | `madeBy` | `relation` | Booked by (customer) |   | to `person`; read-only | The customer who booked it, set by the host: the person themselves, or the parent or guardian who booked for them. Empty when staff booked. |
 | `movedFrom` | `relation` | Moved from |   | to `bookings.appointment`; read-only | The appointment this one replaced when it was moved to another time. |
 | `note` | `longText` | Staff note |   |   |   |
-| `anywayRules` | `multiSelect` | Let past |   | one of `ages`, `birth_date_needed`, `person_on_hold`, `person_limited`, `who_can`, `not_open`, `closed`, `overlap`, `in_row`, `most_in_day`, `most_at_once`; read-only | What staff let them past when they were booked. |
+| `anywayRules` | `multiSelect` | Let past |   | one of `ages`, `birth_date_needed`, `needs`, `person_on_hold`, `person_limited`, `who_can`, `not_open`, `closed`, `overlap`, `in_row`, `most_in_day`, `most_at_once`; read-only | What staff let them past when they were booked. |
 | `anywayReason` | `text` | Why they were let past |   | read-only | The reason given, if any. |
 | `markedAt` | `datetime` | Attendance marked |   | read-only | When it was marked attended or not come. |
 | `markedBy` | `user` | Marked by |   | read-only | The staff account that marked it. Empty when the host marked it attended. |

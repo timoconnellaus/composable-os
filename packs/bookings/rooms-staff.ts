@@ -344,7 +344,8 @@ export const roomFor = defineTool({
     "paid, the desk has taken it. Outside the room's hours, further ahead than {term:customers} " +
     "may book, or more often than one person can, it answers ask with what it passes: call " +
     "again with sure. The room being taken and more people than it fits are refused. So are its " +
-    "ages, and a person on hold or limited in what they can book: a person on the staff goes on " +
+    "ages, what it needs first (a level or a skill), and a person on hold or limited in what " +
+    "they can book: a person on the staff goes on " +
     "by naming the refusal's code in anyway.rules (a hold or a limit needs a reason). Charges " +
     "nothing itself.",
   input: z.object({

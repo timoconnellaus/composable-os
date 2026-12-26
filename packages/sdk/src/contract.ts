@@ -26,6 +26,7 @@ import type { FieldFormat } from "./manifest.ts";
 import type { MeasureSpec } from "./measures.ts";
 import type { MessageBlanksObjectSpec } from "./message-blanks.ts";
 import type { MineSpec } from "./mine.ts";
+import type { NeededSpec, NeedsSpec } from "./needs.ts";
 import type { OccupiesSpec } from "./occupies.ts";
 import type { PartiesSpec } from "./parties.ts";
 import type { PersonRulesSpec } from "./person-rules.ts";
@@ -463,6 +464,16 @@ export interface ObjectSpec {
    * a class attended. New and coming back are read from it.
    */
   joined?: JoinedSpec;
+  /**
+   * What someone must have first (see NeedsSpec, ADR 2170): the field that holds it. Checked when
+   * someone buys it, and on the records that name it with `agesOf`.
+   */
+  needs?: NeedsSpec;
+  /**
+   * A record of it is something a person can have and something else can need (see NeededSpec, ADR
+   * 2170): a level, a skill. Names the records that say who has it.
+   */
+  needed?: NeededSpec;
   /**
    * A health-note list (see HealthNotesSpec, ADR 0643): this object's records make a list staff
    * read (a class's bookings), on which the host may mark a yes on someone's health form.

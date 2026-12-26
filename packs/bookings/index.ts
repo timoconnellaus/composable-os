@@ -68,7 +68,11 @@ import {
   anywayFields,
   archetypes,
   defineExtension,
+  NEEDS,
+  needsField,
 } from "@composable-os/sdk";
+import { askTools } from "./ask-tools.ts";
+import { askObject } from "./asks.ts";
 import { bookingsAutomations } from "./automations.ts";
 import { bookingsDashboards } from "./dashboards.ts";
 import { memberOneToOneTools } from "./one-to-ones.ts";
@@ -135,8 +139,11 @@ import {
   undoAttended,
 } from "./tools.ts";
 
-/** A class type's ages, which whoever may book it reads (ADR 2041). */
-const AGE_READS = [AGES.from, AGES.to, AGES.in];
+/**
+ * Who a class type is for, which whoever may book it reads: its ages (ADR 2041), what it needs
+ * first (ADR 2170) and whether a place is asked for (ADR 2172).
+ */
+const WHO_READS = [AGES.from, AGES.to, AGES.in, NEEDS.field, "askFirst"];
 
 /** Weekday values a series' `weekdays` uses (ADR 0500). */
 const WEEKDAYS = [
@@ -171,6 +178,9 @@ const FOLLOW_CANCEL = ["booked", "waiting", "pending", "attended", "no_show", "l
 /** A booking that holds or waits for a place, and so counts as the Person's one for its class. */
 const ACTIVE = ["pending", "booked", "waiting", "attended", "no_show"];
 
+/** While either is on, customers do not book its classes themselves (stage 157, ADR 2172). */
+const NOT_THEIRS_TO_BOOK = ["class.classType.staffOnly", "class.classType.askFirst"];
+
 /** When a customer may book, and when a cancel is late, from the class type or the org. */
 const opens = {
   at: "class.startsAt",
@@ -194,6 +204,14 @@ const closes = {
     held: "closesMinutes",
     unheld: "payPerClassClosesMinutes",
   },
+};
+/**
+ * Until when a place is asked for: as booking closes for anyone. How early is not limited: what a
+ * person holds may open booking sooner for them (ADR 2130), and an ask spends nothing to say so.
+ */
+const asksClose = {
+  at: "class.startsAt",
+  minutesBefore: { field: "class.classType.closesMinutes", setting: "closesMinutes" },
 };
 const lateFrom = {
   at: "class.startsAt",
@@ -336,6 +354,7 @@ const SERVICE_READ = [
   "payThere",
   "whoBooks",
   "video",
+  NEEDS.field,
 ];
 
 /** How many uses of a pass or membership a booking spends. */
@@ -430,6 +449,10 @@ export default defineExtension({
       "outside.classes",
       // A special day (stage 145): whether that date has hours of its own.
       "openingHours.day.get",
+      // What a class type or a one to one needs first (stage 157): what can be asked for, on its
+      // settings, and whether somebody has it, before they press Book and on a class's list.
+      "needs.choices",
+      "needs.check",
       // Rooms booked by time (stage 158): when one is free, what is in it, and what a booking passes.
       "rooms.free",
       "rooms.passes",
@@ -462,7 +485,7 @@ export default defineExtension({
       // their booking. Its rules are read through the class by the host.
       // One kept off the website (stage 154, ADR 2140) is still a signed-in member's to read.
       public: {
-        read: ["name", "order", "stream", "labels", "online", ...AGE_READS],
+        read: ["name", "order", "stream", "labels", "online", ...WHO_READS],
         when: [
           { field: "staffOnly", is: false },
           { field: "offWebsite", is: false, visitorsOnly: true },
@@ -471,9 +494,10 @@ export default defineExtension({
       customerVia: {
         from: "bookings.booking",
         field: "classType",
-        read: ["name", "order", "stream", "labels", "online", ...AGE_READS],
+        read: ["name", "order", "stream", "labels", "online", ...WHO_READS],
       },
       ages: AGES,
+      needs: NEEDS,
       fields: {
         name: { type: "text", label: "Name", required: true },
         order: { type: "number", label: "Order" },
@@ -575,8 +599,18 @@ export default defineExtension({
           description: "{Term:customers} cannot book its classes themselves; staff book them in.",
           personApproves: true,
         },
+        // Stage 157, ADR 2172: nobody books it themselves, and anyone may ask for a place.
+        askFirst: {
+          type: "boolean",
+          label: "Ask first",
+          description:
+            "{Term:customers} ask for a place in its classes, and staff say yes or no on Today.",
+          personApproves: true,
+        },
         // Who may book its classes, by age on the day of the class (stage 144, ADR 2041).
         ...ageFields(),
+        // A level or a skill they need first (stage 157, ADR 2170).
+        ...needsField(),
         // Preparation and pack-down (stage 45 decision 19, ADR 0627): minutes added to the coach's
         // pay hours for each class of this type. Pay only: they never make two classes clash.
         rosterBeforeMinutes: {
@@ -693,6 +727,7 @@ export default defineExtension({
       },
       keepsHours: { field: "hours" },
       ages: AGES,
+      needs: NEEDS,
       public: { read: ROOM_READ },
     },
     ...roomObjects,
@@ -1265,7 +1300,7 @@ export default defineExtension({
           in: { waiting: ["staff", "customer", "host"], pending: ["host"] },
           window: { from: opens, until: closes },
           // A class type booked by staff only (staff may book it).
-          staffOnly: "class.classType.staffOnly",
+          staffOnly: NOT_THEIRS_TO_BOOK,
           // A class that is not scheduled (cancelled or done): nobody books it, staff included.
           closed: "class.closed",
         },
@@ -1291,7 +1326,7 @@ export default defineExtension({
             to: "booked",
             by: ["host", "customer"],
             window: { from: opens, until: closes },
-            staffOnly: "class.classType.staffOnly",
+            staffOnly: NOT_THEIRS_TO_BOOK,
           },
           { from: "waiting", to: "left", by: ["staff", "customer"], final: true },
           {
@@ -1744,6 +1779,8 @@ export default defineExtension({
       timelineLinks: ["person"],
       indexes: [["person", "state"], ["state"], ["classType", "state"]],
     },
+    // A place asked for, in a class type that is asked for first (stage 157, ADR 2172).
+    ask: askObject(asksClose),
     service: {
       label: "Service",
       plural: "Services",
@@ -1759,6 +1796,7 @@ export default defineExtension({
       navigation: "settings",
       place: { key: "bookings" },
       ages: AGES,
+      needs: NEEDS,
       fields: {
         title: { type: "text", label: "Title", required: true },
         description: { type: "longText", label: "Description" },
@@ -1839,6 +1877,8 @@ export default defineExtension({
         ),
         // Who may book it, by age on the day (stage 144, ADR 2041).
         ...ageFields(),
+        // A level or a skill they need first (stage 157, ADR 2170).
+        ...needsField(),
         whoBooks: {
           type: "select",
           label: "Who books it",
@@ -3172,6 +3212,8 @@ export default defineExtension({
     ...memberOneToOneTools,
     ...coachOneToOneTools,
     ...oneToOneSetupTools,
+    // Asking for a place in a class type that is asked for first (stage 157, ADR 2172).
+    ...askTools,
     // Rooms a member books, the desk's day of a room, and the set-up screen (stage 158).
     ...memberRoomTools,
     ...staffRoomTools,
@@ -3252,6 +3294,16 @@ export default defineExtension({
       onToday: { lead: true, order: 10 },
       opens: ["day"],
     },
+    // Who has asked for a place (stage 157, ADR 2172), answered Yes or No on Today. Nothing asked
+    // shows nothing.
+    asks: {
+      label: "Asked for a place",
+      block: "bookings-today",
+      export: "TodayAsks",
+      width: "standard",
+      onToday: { lead: true, order: 5 },
+      opens: ["placeAsks", "answerPlace"],
+    },
     // A person's own one to ones on a day, on their phone (stage 152): open one, mark it done or
     // not come, book the next.
     oneToOnes: {
@@ -3300,6 +3352,10 @@ export default defineExtension({
           "promotionMinutes",
           "reminderMinutes",
           "dropInPrice",
+          "staffOnly",
+          "askFirst",
+          ...Object.values(AGES),
+          NEEDS.field,
         ],
       },
     },

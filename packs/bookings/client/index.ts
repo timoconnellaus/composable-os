@@ -28,6 +28,7 @@ import {
   type UseQuery,
 } from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
+import type { answerPlace, askPlace, placeAsks, takeBackAsk } from "../ask-tools.ts";
 import { t } from "../messages/en.ts";
 import type {
   bookOneToOne,
@@ -113,6 +114,7 @@ import type {
 } from "../tools.ts";
 import type { ExtensionSettings, SettingChanges } from "./settings.ts";
 
+export * from "./needs.ts";
 export * from "./settings.ts";
 
 type Io<T extends { input: z.ZodType; output: z.ZodType }> = {
@@ -141,6 +143,17 @@ export type BookingsOperations = SigningOperations & {
   // Read again each time it is asked for: the link is given only while it is open (stage 154).
   "x.bookings.joinLink": { kind: "query" } & Io<typeof joinLink>;
   "x.bookings.leaveWaitlist": { kind: "mutation" } & Io<typeof leaveWaitlist>;
+  // A class whose places are asked for (stage 157): the member asks, staff answer on Today.
+  "x.bookings.askPlace": { kind: "mutation" } & Io<typeof askPlace>;
+  "x.bookings.takeBackAsk": { kind: "mutation" } & Io<typeof takeBackAsk>;
+  "x.bookings.placeAsks": { kind: "query" } & Io<typeof placeAsks>;
+  "x.bookings.answerPlace": { kind: "mutation" } & Io<typeof answerPlace>;
+  // What a class type or a one to one can need first: the levels and skills, by list.
+  "needs.choices": {
+    kind: "query";
+    input: Record<string, never>;
+    output: { lists: NeedsChoices };
+  };
   "x.bookings.day": { kind: "query" } & Io<typeof day>;
   "x.bookings.classList": { kind: "query" } & Io<typeof classList>;
   "x.bookings.bookFor": { kind: "mutation" } & Io<typeof bookFor>;
@@ -302,6 +315,19 @@ export type BookingsOperations = SigningOperations & {
   "x.bookings.roomSetup": { kind: "query" } & Io<typeof roomSetup>;
   "x.bookings.roomSave": { kind: "mutation" } & Io<typeof roomSave>;
 };
+
+/** Somebody who has asked for a place, as staff read it on Today. */
+export type PlaceAsk = Out<"x.bookings.placeAsks">["asks"][number];
+
+/** The levels and skills something can need first, as the host lists them. */
+export type NeedsChoices = {
+  of: string;
+  label: string;
+  id: string | null;
+  title: string | null;
+  ordered: boolean;
+  items: { id: string; title: string }[];
+}[];
 
 type Name = keyof BookingsOperations & string;
 type In<N extends Name> = BookingsOperations[N]["input"];
@@ -709,6 +735,11 @@ export const BOOKINGS_HOOKS_CALL = {
   useBook: ["x.bookings.book"],
   useCancel: ["x.bookings.cancel"],
   useLeaveWaitlist: ["x.bookings.leaveWaitlist"],
+  useAskPlace: ["x.bookings.askPlace"],
+  useTakeBackAsk: ["x.bookings.takeBackAsk"],
+  usePlaceAsks: ["x.bookings.placeAsks"],
+  useAnswerPlace: ["x.bookings.answerPlace"],
+  useNeedsChoices: ["needs.choices"],
   useJoinLink: ["x.bookings.joinLink"],
   useDay: ["x.bookings.day"],
   useClassList: ["x.bookings.classList"],
@@ -857,6 +888,26 @@ function allBookingsHooks(
     /** Cancels a booking: first the host's preview (in time or late), then with confirm. */
     useCancel() {
       return useMutation(api.mutation("x.bookings.cancel"));
+    },
+    /** Asks for a place in a class nobody books themselves; the business says yes or no. */
+    useAskPlace() {
+      return useMutation(api.mutation("x.bookings.askPlace"));
+    },
+    /** Takes back an ask nobody has answered. */
+    useTakeBackAsk() {
+      return useMutation(api.mutation("x.bookings.takeBackAsk"));
+    },
+    /** Staff: who has asked for a place and waits for an answer. */
+    usePlaceAsks() {
+      return useQuery(api.query("x.bookings.placeAsks", {}));
+    },
+    /** Staff: yes, which books them, or no. */
+    useAnswerPlace() {
+      return useMutation(api.mutation("x.bookings.answerPlace"));
+    },
+    /** Staff: the levels and skills a class type or a one to one can need first. */
+    useNeedsChoices() {
+      return useQuery(api.query("needs.choices", {}));
     },
     /** Takes the member off a class's waitlist (a booking that is waiting). */
     useLeaveWaitlist() {

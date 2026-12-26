@@ -24,6 +24,7 @@ import {
   leadPriceWords,
   lengthWords,
   needOf,
+  needsLineOf,
   offered,
   paymentRows,
   planOffer,
@@ -56,9 +57,11 @@ type Hooks = Pick<MembershipsHooks, "usePlans" | "useQuote"> &
 type WhoCanPhotos = Parameters<typeof WhoCanStep>[0]["photos"];
 type Join = (plan: { planId: string; priceId: string; personId?: string }) => void;
 
-/** What a plan gives, in a line, with who it is for. */
+/** What a plan gives, in a line, with who it is for and what they need first. */
 const linesOf = (plan: Plan) =>
-  [plan.summary ?? allowsWords(plan), forWords(plan.who), plan.ages].filter(Boolean).join(" · ");
+  [plan.summary ?? allowsWords(plan), forWords(plan.who), plan.ages, needsLineOf(plan)]
+    .filter(Boolean)
+    .join(" · ");
 
 export function PlansScreen({
   memberships,
@@ -362,6 +365,8 @@ function PlanPage({
             ) : (
               <Text tone="muted">{openWords(need.needs)}</Text>
             )
+          ) : plan.needs?.met === false ? (
+            <Text>{plan.needs.message ?? plan.needs.words}</Text>
           ) : onJoin ? (
             <Button
               size="large"

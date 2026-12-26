@@ -6,7 +6,7 @@
 // and who marked it first when two coaches tick at once are the host's answers, shown as they
 // come. Nothing here shows what anyone paid with.
 import type { BookingsHooks, MarkResult } from "@composable-os/pack-bookings/client";
-import { classTime } from "@composable-os/pack-bookings/client";
+import { classTime, missingLabel } from "@composable-os/pack-bookings/client";
 import { useState } from "react";
 import { View } from "react-native";
 import { Button } from "../native-base/button.tsx";
@@ -126,7 +126,7 @@ function ClassRoster({
                   <View key={booking.id}>
                     <Row
                       title={name}
-                      detail={`${STATE_LABEL[booking.state ?? ""]}${booking.markedBy ? ` (${booking.markedBy})` : ""}${booking.onHold ? " · On hold" : ""}${booking.healthNote ? " · Health note" : ""}`}
+                      detail={`${STATE_LABEL[booking.state ?? ""]}${booking.markedBy ? ` (${booking.markedBy})` : ""}${booking.onHold ? " · On hold" : ""}${booking.missing ? ` · ${missingLabel(list.data?.needs, booking)}` : ""}${booking.healthNote ? " · Health note" : ""}`}
                     />
                     {booking.state === "booked" || booking.state === "no_show" ? (
                       <Button

@@ -300,7 +300,7 @@ function ClassRow({ row }: { row: TimetableViewRow }) {
           {row.status ? (
             <span
               className={cn(
-                "text-[13px] leading-4.5 max-sm:text-right",
+                "text-[13px] leading-4.5 max-sm:max-w-24 max-sm:text-right",
                 row.mine ? "font-semibold text-primary-ink" : "text-muted-foreground",
               )}
             >

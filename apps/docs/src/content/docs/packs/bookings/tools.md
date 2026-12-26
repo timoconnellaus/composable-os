@@ -67,6 +67,18 @@ The business's timetable: its classes between two times (default: the next 7 day
 | `classes[].waitlist.waiting` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | How many wait for a place (never who) |
 | `classes[].waitlist.closesAt` | string or null | yes |   | When the waitlist stops moving people in (ISO 8601); null when not known |
 | `classes[].ages` | string or null | yes |   | Who it is for by age: "Ages 6 to 12", "16 and over"; null when for everyone |
+| `classes[].needs` | object or null | yes |   | What somebody needs before they can book it; null when nothing |
+| `classes[].needs.words` | string | yes |   | What it needs: "Needs Reformer Intro" |
+| `classes[].needs.met` | boolean or null | yes |   | Whether the person asking, or the child they book for, has it; null when not known: nobody is signed in, or it depends on an age and no date of birth is held |
+| `classes[].needs.message` | string or null | yes |   | When they do not have it: why, and what to do |
+| `classes[].needs.from` | array of object | yes |   | Where they get it. Empty: they ask the business |
+| `classes[].needs.from[].object` | string | yes |   | bookings.classtype, bookings.service |
+| `classes[].needs.from[].id` | string | yes |   |   |
+| `classes[].needs.from[].title` | string | yes |   |   |
+| `classes[].askFirst` | boolean | yes |   | Nobody books it themselves: they ask for a place (askPlace) and staff say yes or no |
+| `classes[].asked` | object or null | yes |   | Their ask for a place in it, or their child's; null when there is none to show |
+| `classes[].asked.id` | string | yes |   |   |
+| `classes[].asked.state` | `"asked"`, `"no"` | yes |   | asked: staff have not answered. no: they said no |
 | `classes[].cancelBy` | string or null | yes |   | Until when a place booked now may be cancelled in time, giving the class back (ISO 8601, as the host works it out); null when not known. Later a cancel is late. |
 | `classes[].state` | `"scheduled"`, `"cancelled"` | yes |   | Cancelled: it is off, and is not booked |
 | `classes[].running` | boolean | yes |   | It has started and not ended: it can no longer be booked |
@@ -149,6 +161,18 @@ One class of the timetable: its name, class type, start and end in its own time 
 | `class.waitlist.waiting` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | How many wait for a place (never who) |
 | `class.waitlist.closesAt` | string or null | yes |   | When the waitlist stops moving people in (ISO 8601); null when not known |
 | `class.ages` | string or null | yes |   | Who it is for by age: "Ages 6 to 12", "16 and over"; null when for everyone |
+| `class.needs` | object or null | yes |   | What somebody needs before they can book it; null when nothing |
+| `class.needs.words` | string | yes |   | What it needs: "Needs Reformer Intro" |
+| `class.needs.met` | boolean or null | yes |   | Whether the person asking, or the child they book for, has it; null when not known: nobody is signed in, or it depends on an age and no date of birth is held |
+| `class.needs.message` | string or null | yes |   | When they do not have it: why, and what to do |
+| `class.needs.from` | array of object | yes |   | Where they get it. Empty: they ask the business |
+| `class.needs.from[].object` | string | yes |   | bookings.classtype, bookings.service |
+| `class.needs.from[].id` | string | yes |   |   |
+| `class.needs.from[].title` | string | yes |   |   |
+| `class.askFirst` | boolean | yes |   | Nobody books it themselves: they ask for a place (askPlace) and staff say yes or no |
+| `class.asked` | object or null | yes |   | Their ask for a place in it, or their child's; null when there is none to show |
+| `class.asked.id` | string | yes |   |   |
+| `class.asked.state` | `"asked"`, `"no"` | yes |   | asked: staff have not answered. no: they said no |
 | `class.cancelBy` | string or null | yes |   | Until when a place booked now may be cancelled in time, giving the class back (ISO 8601, as the host works it out); null when not known. Later a cancel is late. |
 | `class.state` | `"scheduled"`, `"cancelled"` | yes |   | Cancelled: it is off, and is not booked |
 | `class.running` | boolean | yes |   | It has started and not ended: it can no longer be booked |
@@ -599,7 +623,7 @@ Staff look a person up before booking them: People on file whose name or email c
 
 ### bookFor
 
-Staff book a person into a class: someone on file (`personId`; look them up with findPeople first), or a walk-in not on file yet (`newPerson`). A walk-in and their booking are made in one batch, so a refused booking leaves nobody behind; the platform's duplicate check runs first, and a match is answered (person_exists or possible_duplicates, with who) rather than made twice: book them, or pass confirmNew when you checked it is someone else. Staff are not bound by the booking windows, the limits on how much one person books or 'booked by staff only': when someone on file would pass a window or a limit the answer is confirm with each rule in words and nothing is booked; a person on the staff books them by asking again with those codes in anyway.rules (and a reason, if given). A class that was cancelled or is over, the places, one booking per person per class and the use it spends still hold. With `paidAtDesk` it spends no use (they paid at the desk). With `waitlist`, a person on file is put on a full class's waitlist instead of being refused (it spends nothing until the host moves them in). Someone outside the class's ages, or with no date of birth where it has ages, is refused; `anyway` books them all the same, for a person on the staff only, kept on the booking. Audited.
+Staff book a person into a class: someone on file (`personId`; look them up with findPeople first), or a walk-in not on file yet (`newPerson`). A walk-in and their booking are made in one batch, so a refused booking leaves nobody behind; the platform's duplicate check runs first, and a match is answered (person_exists or possible_duplicates, with who) rather than made twice: book them, or pass confirmNew when you checked it is someone else. Staff are not bound by the booking windows, the limits on how much one person books or 'booked by staff only': when someone on file would pass a window or a limit the answer is confirm with each rule in words and nothing is booked; a person on the staff books them by asking again with those codes in anyway.rules (and a reason, if given). A class that was cancelled or is over, the places, one booking per person per class and the use it spends still hold. With `paidAtDesk` it spends no use (they paid at the desk). With `waitlist`, a person on file is put on a full class's waitlist instead of being refused (it spends nothing until the host moves them in). Someone outside the class's ages, or with no date of birth where it has ages, or without the level or skill it needs, is refused; `anyway` books them all the same, for a person on the staff only, kept on the booking. Audited.
 
 |  |  |
 | --- | --- |
@@ -622,8 +646,8 @@ Staff book a person into a class: someone on file (`personId`; look them up with
 | `paidAtDesk` | boolean |   | default `false` |   |
 | `waitlist` | boolean |   | default `false` | A person on file, a full class: put them on its waitlist instead |
 | `note` | string |   | max length 2000 |   |
-| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
-| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 11 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 12 | The rules you were shown: each refusal's code. Any other rule still refuses |
 | `anyway.reason` | string |   | max length 300 | Why, in your words |
 | `online` | boolean |   | default `false` | Join online, taking no place in the room: only for a class that is here or online (its online, not only). Everyone in an online-only class joins online, with it or without. |
 
@@ -721,6 +745,8 @@ Staff's day view: every class on one local date (scheduled, cancelled or done), 
 | `classes[].state` | string or null | yes |   |   |
 | `classes[].ages` | string or null | yes |   | Who it is for: "Ages 6 to 12"; null for everyone |
 | `classes[].staffOnly` | boolean | yes |   | Its class type is booked by staff only |
+| `classes[].needsFirst` | boolean | yes |   | Its class type needs a level or a skill first |
+| `classes[].askFirst` | boolean | yes |   | Its class type's places are asked for, and staff say yes or no |
 | `classes[].weekly` | boolean | yes |   | Made by a weekly class: it can be moved for every week |
 | `classes[].standsInFor` | string or null | yes |   | Who usually takes it, when its staff member is standing in |
 | `classes[].membersReason` | string or null | yes |   | What customers read of why it was cancelled |
@@ -785,6 +811,8 @@ A class's list for staff: the class (as on the day view) and every booking of it
 | `class.state` | string or null | yes |   |   |
 | `class.ages` | string or null | yes |   | Who it is for: "Ages 6 to 12"; null for everyone |
 | `class.staffOnly` | boolean | yes |   | Its class type is booked by staff only |
+| `class.needsFirst` | boolean | yes |   | Its class type needs a level or a skill first |
+| `class.askFirst` | boolean | yes |   | Its class type's places are asked for, and staff say yes or no |
 | `class.weekly` | boolean | yes |   | Made by a weekly class: it can be moved for every week |
 | `class.standsInFor` | string or null | yes |   | Who usually takes it, when its staff member is standing in |
 | `class.membersReason` | string or null | yes |   | What customers read of why it was cancelled |
@@ -795,12 +823,14 @@ A class's list for staff: the class (as on the day view) and every booking of it
 | `class.online.own` | `"in_person"`, `"also"`, `"only"` or null | yes |   | Null: as its class type |
 | `class.online.mode` | `"in_person"`, `"also"`, `"only"` | yes |   | What it comes to |
 | `class.online.link` | string or null | yes |   | This class's own link; null: its class type's |
+| `needs` | string or null | yes |   | What its class type needs first: "Needs Reformer Intro"; null for nothing |
 | `bookings` | array of object | yes |   |   |
 | `bookings[].id` | string | yes |   |   |
 | `bookings[].person` | object or null | yes |   |   |
 | `bookings[].person.id` | string | yes |   |   |
 | `bookings[].person.name` | string or null | yes |   |   |
 | `bookings[].state` | string or null | yes |   |   |
+| `bookings[].missing` | boolean | yes |   | They do not have what the class needs now: it ran out, or staff booked them |
 | `bookings[].paidAtDesk` | boolean | yes |   |   |
 | `bookings[].holderId` | string or null | yes |   |   |
 | `bookings[].bookedBy` | string or null | yes |   |   |
@@ -855,6 +885,8 @@ A class's list for its staff member: the class (as on the day view) and every bo
 | `class.state` | string or null | yes |   |   |
 | `class.ages` | string or null | yes |   | Who it is for: "Ages 6 to 12"; null for everyone |
 | `class.staffOnly` | boolean | yes |   | Its class type is booked by staff only |
+| `class.needsFirst` | boolean | yes |   | Its class type needs a level or a skill first |
+| `class.askFirst` | boolean | yes |   | Its class type's places are asked for, and staff say yes or no |
 | `class.weekly` | boolean | yes |   | Made by a weekly class: it can be moved for every week |
 | `class.standsInFor` | string or null | yes |   | Who usually takes it, when its staff member is standing in |
 | `class.membersReason` | string or null | yes |   | What customers read of why it was cancelled |
@@ -865,6 +897,7 @@ A class's list for its staff member: the class (as on the day view) and every bo
 | `class.online.own` | `"in_person"`, `"also"`, `"only"` or null | yes |   | Null: as its class type |
 | `class.online.mode` | `"in_person"`, `"also"`, `"only"` | yes |   | What it comes to |
 | `class.online.link` | string or null | yes |   | This class's own link; null: its class type's |
+| `needs` | string or null | yes |   | What its class type needs first: "Needs Reformer Intro"; null for nothing |
 | `bookings` | array of object | yes |   |   |
 | `bookings[].id` | string | yes |   |   |
 | `bookings[].person` | object or null | yes |   |   |
@@ -877,6 +910,7 @@ A class's list for its staff member: the class (as on the day view) and every bo
 | `bookings[].healthNote` | boolean or null | yes |   | A yes on their current health form: a mark only (staff who may read health answers open it from the Person page). Null when not shown. |
 | `bookings[].online` | boolean | yes |   | They join online, and take no place in the room |
 | `bookings[].onHold` | boolean or null | yes |   | They are on hold: a mark only, never why. Null when not shown. |
+| `bookings[].missing` | boolean | yes |   | They do not have what the class needs now: it ran out, or staff booked them |
 
 ### markAttended
 
@@ -975,8 +1009,8 @@ Staff move a customer's booking to another class, with the use it spent, in one 
 | `bookingId` | string | yes | min length 1, max length 64 |   |
 | `toClassId` | string | yes | min length 1, max length 64 |   |
 | `note` | string |   | max length 2000 |   |
-| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
-| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 11 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 12 | The rules you were shown: each refusal's code. Any other rule still refuses |
 | `anyway.reason` | string |   | max length 300 | Why, in your words |
 
 #### Output
@@ -1055,8 +1089,8 @@ Staff book a one-to-one session (an appointment) for a client: a service, a star
 | `holderId` | string |   | min length 1, max length 64 | A pass or membership to spend |
 | `paidAtDesk` | boolean |   | default `false` | Paid at the desk: it spends no session |
 | `note` | string |   | max length 2000 | A staff note, never shown to the client |
-| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
-| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 11 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 12 | The rules you were shown: each refusal's code. Any other rule still refuses |
 | `anyway.reason` | string |   | max length 300 | Why, in your words |
 
 #### Output
@@ -1081,8 +1115,8 @@ Staff move a booked appointment to another start time, or another staff member, 
 | `startsAt` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` | The new start (ISO 8601) |
 | `staffMemberId` | string |   | min length 1, max length 64 | Left out: the same staff member |
 | `note` | string |   | max length 2000 |   |
-| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
-| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 11 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 12 | The rules you were shown: each refusal's code. Any other rule still refuses |
 | `anyway.reason` | string |   | max length 300 | Why, in your words |
 
 #### Output
@@ -1244,7 +1278,7 @@ Each staff member's day, for the desk: for each staff member (or one, with staff
 
 ### oneToOnes
 
-The one to ones a customer can book themselves (personal training, an assessment, a massage): each with its words, photo, lengths and prices, whether it is by video and whether it can be paid for at the business. Only those a person has opened to customers. Who gives one, and when, is oneToOneTimes. Read-only.
+The one to ones a customer can book themselves (personal training, an assessment, a massage): each with its words, photo, lengths and prices, whether it is by video and whether it can be paid for at the business. Only those a person has opened to customers. Who gives one, and when, is oneToOneTimes. Each says what somebody needs first (a level or a skill) and whether the person asking, or the child they book for (personId), has it. Read-only.
 
 |  |  |
 | --- | --- |
@@ -1253,7 +1287,9 @@ The one to ones a customer can book themselves (personal training, an assessment
 
 #### Input
 
-No fields.
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string |   | min length 1, max length 64 | A child of theirs (see family); left out, themselves |
 
 #### Output
 
@@ -1274,6 +1310,14 @@ No fields.
 | `services[].lengths[].minutes` | number | yes |   |   |
 | `services[].lengths[].price` | number or null | yes |   | Paid on its own, in the major unit of `currency`; null: not sold alone |
 | `services[].lengths[].uses` | number | yes |   | How many sessions of a pass or membership it uses |
+| `services[].needs` | object or null | yes |   | What somebody needs before they can book it; null when nothing |
+| `services[].needs.words` | string | yes |   | What it needs: "Needs Reformer Intro" |
+| `services[].needs.met` | boolean or null | yes |   | Whether the person asking, or the child they book for, has it; null when not known: nobody is signed in, or it depends on an age and no date of birth is held |
+| `services[].needs.message` | string or null | yes |   | When they do not have it: why, and what to do |
+| `services[].needs.from` | array of object | yes |   | Where they get it. Empty: they ask the business |
+| `services[].needs.from[].object` | string | yes |   | bookings.classtype, bookings.service |
+| `services[].needs.from[].id` | string | yes |   |   |
+| `services[].needs.from[].title` | string | yes |   |   |
 
 ### oneToOneTimes
 
@@ -1630,6 +1674,13 @@ No fields.
 | `services[].payThere` | boolean | yes |   |   |
 | `services[].video` | boolean | yes |   |   |
 | `services[].videoLink` | string or null | yes |   |   |
+| `services[].needs` | object or null | yes |   | A level or a skill somebody has first; null: nothing |
+| `services[].needs.match` | `"all"`, `"any"` | yes |   |   |
+| `services[].needs.under` | number or null | yes |   |   |
+| `services[].needs.items` | array of object | yes |   |   |
+| `services[].needs.items[].of` | string | yes |   |   |
+| `services[].needs.items[].id` | string | yes |   |   |
+| `services[].needs.items[].upTo` | string |   |   |   |
 | `staffMembers` | array of object | yes |   |   |
 | `staffMembers[].id` | string | yes |   |   |
 | `staffMembers[].name` | string | yes |   |   |
@@ -1679,6 +1730,13 @@ Save a one to one from its set-up screen, or make a new one (no serviceId): its 
 | `video` | boolean |   | default `false` |   |
 | `videoLink` | string (starts_with) or null |   | default `null` |   |
 | `online` | boolean | yes |   | Customers can book it themselves |
+| `needs` | object or null |   |   | A level or a skill somebody has first; null: nothing. Left out, it stays |
+| `needs.match` | `"all"`, `"any"` |   | default `"all"` | All of the items, or any one |
+| `needs.under` | integer or null |   | default `null` | Only people under this age need it; null: everyone |
+| `needs.items` | array of object | yes | at least 1, at most 10 |   |
+| `needs.items[].of` | string | yes | min length 1, max length 81 | The object: levels.level, levels.skill |
+| `needs.items[].id` | string | yes | min length 1, max length 64 |   |
+| `needs.items[].upTo` | string |   | min length 1, max length 64 | For a level: no higher than this one |
 
 #### Output
 
@@ -1688,6 +1746,103 @@ Save a one to one from its set-up screen, or make a new one (no serviceId): its 
 | `serviceId` | string | yes |   |   |
 | `online` | boolean | yes |   |   |
 | `lengthIds` | array of string or null | yes |   | Each length's id, in the order given: null for the first, the service's own |
+
+### askPlace
+
+Ask for a place in a class nobody books themselves (its askFirst is true), for the signed-in customer or a child the business linked to them (forPersonId). Nothing is booked or spent: staff say yes, which books them, or no, and they are told. Refused for what would refuse a booking: the class's ages, what it needs first, booking closed, a class that is off, their bookings on hold. Asked again while one waits, it answers the one that waits.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `classId` | string | yes | min length 1, max length 64 |   |
+| `forPersonId` | string |   | min length 1, max length 64 | A child of theirs (see family); left out, themselves |
+
+#### Output
+
+No fields.
+
+### takeBackAsk
+
+Take back an ask for a place that staff have not answered: the signed-in customer's own, or a child's the business linked to them.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `askId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+No fields.
+
+### placeAsks
+
+Who has asked for a place in a class nobody books themselves, and has not been answered: the person, the class, when it is and how many places are left, soonest class first. Someone staff have booked in since is left out. Answer with answerPlace. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `bookings:desk` |
+
+#### Input
+
+No fields.
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `asks` | array of object | yes |   |   |
+| `asks[].id` | string | yes |   |   |
+| `asks[].person` | object | yes |   |   |
+| `asks[].person.id` | string | yes |   |   |
+| `asks[].person.name` | string or null | yes |   |   |
+| `asks[].classId` | string | yes |   |   |
+| `asks[].title` | string or null | yes |   |   |
+| `asks[].startsAt` | string or null | yes |   |   |
+| `asks[].timeZone` | string or null | yes |   |   |
+| `asks[].places` | object or null | yes |   | Its places left; null when it has no number of them |
+| `asks[].places.status` | `"available"`, `"sold_out"` | yes |   |   |
+| `asks[].places.available` | number | yes |   |   |
+| `asks[].askedAt` | string or null | yes |   |   |
+
+### answerPlace
+
+Staff answer somebody who asked for a place: yes books them, as bookFor does and with all that stops it (the places, nothing to pay with, something they need first, rules to confirm), and the ask stays unanswered until it does; no tells them by email. With paidAtDesk it spends no use; with waitlist a full class's waitlist takes them. Audited.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `bookings:desk` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `askId` | string | yes | min length 1, max length 64 |   |
+| `answer` | `"yes"`, `"no"` | yes |   |   |
+| `paidAtDesk` | boolean |   | default `false` |   |
+| `waitlist` | boolean |   | default `false` | The class is full: put them on its waitlist |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 12 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway.reason` | string |   | max length 300 | Why, in your words |
+
+#### Output
+
+No fields.
 
 ### rooms
 
@@ -1728,6 +1883,14 @@ The rooms a customer can book for themselves (a sauna, a recovery room, a studio
 | `rooms[].included` | boolean | yes |   | A plan of theirs includes it |
 | `rooms[].from` | number or null | yes |   | The lowest it costs them for one person; null: not sold to them |
 | `rooms[].next` | string or null | yes |   | The next time they can start; null: none soon |
+| `rooms[].needs` | object or null | yes |   | What somebody needs before they can book it; null when nothing |
+| `rooms[].needs.words` | string | yes |   | What it needs: "Needs Reformer Intro" |
+| `rooms[].needs.met` | boolean or null | yes |   | Whether the person asking, or the child they book for, has it; null when not known: nobody is signed in, or it depends on an age and no date of birth is held |
+| `rooms[].needs.message` | string or null | yes |   | When they do not have it: why, and what to do |
+| `rooms[].needs.from` | array of object | yes |   | Where they get it. Empty: they ask the business |
+| `rooms[].needs.from[].object` | string | yes |   | bookings.classtype, bookings.service |
+| `rooms[].needs.from[].id` | string | yes |   |   |
+| `rooms[].needs.from[].title` | string | yes |   |   |
 
 ### roomTimes
 
@@ -2005,7 +2168,7 @@ Staff pick a time for someone: a room's free start times over the next 28 days (
 
 ### roomFor
 
-Staff book a room for someone on file: how long (one of its lengths, or any minutes), when and for how many. `pays` is what pays: plan, a membership of theirs that includes the room (extra people are paid for at the desk); there, they pay the room's price when they come; paid, the desk has taken it. Outside the room's hours, further ahead than customers may book, or more often than one person can, it answers ask with what it passes: call again with sure. The room being taken and more people than it fits are refused. So are its ages, and a person on hold or limited in what they can book: a person on the staff goes on by naming the refusal's code in anyway.rules (a hold or a limit needs a reason). Charges nothing itself.
+Staff book a room for someone on file: how long (one of its lengths, or any minutes), when and for how many. `pays` is what pays: plan, a membership of theirs that includes the room (extra people are paid for at the desk); there, they pay the room's price when they come; paid, the desk has taken it. Outside the room's hours, further ahead than customers may book, or more often than one person can, it answers ask with what it passes: call again with sure. The room being taken and more people than it fits are refused. So are its ages, what it needs first (a level or a skill), and a person on hold or limited in what they can book: a person on the staff goes on by naming the refusal's code in anyway.rules (a hold or a limit needs a reason). Charges nothing itself.
 
 |  |  |
 | --- | --- |
@@ -2027,8 +2190,8 @@ Staff book a room for someone on file: how long (one of its lengths, or any minu
 | `amount` | number |   | ≥ 0, ≤ 100000 | Left out, the room's price |
 | `note` | string |   | max length 2000 |   |
 | `sure` | boolean |   | default `false` |   |
-| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
-| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 11 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 12 | The rules you were shown: each refusal's code. Any other rule still refuses |
 | `anyway.reason` | string |   | max length 300 | Why, in your words |
 
 #### Output
@@ -2053,8 +2216,8 @@ Staff move someone's room booking to another time of the same room, as long and 
 | `roomBookingId` | string | yes | min length 1, max length 64 |   |
 | `startsAt` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` |   |
 | `sure` | boolean |   | default `false` |   |
-| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
-| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 11 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 12 | The rules you were shown: each refusal's code. Any other rule still refuses |
 | `anyway.reason` | string |   | max length 300 | Why, in your words |
 
 #### Output
@@ -2191,6 +2354,13 @@ No fields.
 | `rooms[].agesFrom` | integer or null | yes | default `null` |   |
 | `rooms[].agesTo` | integer or null | yes | default `null` |   |
 | `rooms[].agesIn` | `"years"`, `"months"` | yes | default `"years"` |   |
+| `rooms[].needs` | object or null | yes |   | A level or a skill somebody has first; null: nothing |
+| `rooms[].needs.match` | `"all"`, `"any"` | yes |   |   |
+| `rooms[].needs.under` | number or null | yes |   |   |
+| `rooms[].needs.items` | array of object | yes |   |   |
+| `rooms[].needs.items[].of` | string | yes |   |   |
+| `rooms[].needs.items[].id` | string | yes |   |   |
+| `rooms[].needs.items[].upTo` | string |   |   |   |
 | `rooms[].photo` | map of any or null | yes |   |   |
 | `rooms[].photo.media` | string | yes |   |   |
 | `rooms[].exclusive` | boolean | yes |   | One booking at a time, for classes |
@@ -2212,7 +2382,7 @@ No fields.
 
 ### roomSave
 
-Save a room from its set-up screen, or make a new one (no roomId): its name and words, whether customers book it, whole or by the place, for how many, when it is open, its lengths and prices, its limits, its ages, and until when a booking is free to change. What is booked already keeps its time and price. Refused when what is booked already does not fit the change. A person at the screen only: prices and booking rules are never set by the assistant or other code.
+Save a room from its set-up screen, or make a new one (no roomId): its name and words, whether customers book it, whole or by the place, for how many, when it is open, its lengths and prices, its limits, its ages, what somebody needs first, and until when a booking is free to change. What is booked already keeps its time and price. Refused when what is booked already does not fit the change. A person at the screen only: prices and booking rules are never set by the assistant or other code.
 
 |  |  |
 | --- | --- |
@@ -2243,6 +2413,13 @@ Save a room from its set-up screen, or make a new one (no roomId): its name and 
 | `agesFrom` | integer or null |   | default `null` |   |
 | `agesTo` | integer or null |   | default `null` |   |
 | `agesIn` | `"years"`, `"months"` |   | default `"years"` |   |
+| `needs` | object or null |   |   | A level or a skill somebody has first; null: nothing; left out, as it is |
+| `needs.match` | `"all"`, `"any"` |   | default `"all"` | All of the items, or any one |
+| `needs.under` | integer or null |   | default `null` | Only people under this age need it; null: everyone |
+| `needs.items` | array of object | yes | at least 1, at most 10 |   |
+| `needs.items[].of` | string | yes | min length 1, max length 81 | The object: levels.level, levels.skill |
+| `needs.items[].id` | string | yes | min length 1, max length 64 |   |
+| `needs.items[].upTo` | string |   | min length 1, max length 64 | For a level: no higher than this one |
 | `photo` | string or null |   |   | A media id; left out, as it is |
 | `lengths` | array of object | yes | at most 8 |   |
 | `lengths[].id` | string or null |   | default `null` | One it has; null for a new one |
@@ -2680,6 +2857,16 @@ No fields.
 | Steps | `compose` Check the booking is still booked; `send` Email the customer (and their guardians) |
 | Gatekeepers | `email-send` |
 
+### placeRefused
+
+**A place asked for and not given.** When staff say no to someone who asked for a place in a class, emails the customer and their parents or guardians. A yes books them, and Booking confirmed tells them. Routine email: Answers to asking for a place.
+
+|  |  |
+| --- | --- |
+| Trigger | fieldChanged on bookings.ask, field state |
+| Steps | `compose` Check the answer is still no; `send` Email the customer (and their guardians) |
+| Gatekeepers | `email-send` |
+
 ### waitlistPassedOver
 
 **Passed over on the waiting list.** When a place came free but the first person waiting could not be moved in (nothing they hold could pay for it), emails them why; they stay first on the waiting list. Routine email: Waiting list news.
@@ -2692,7 +2879,7 @@ No fields.
 
 ### weeklyBooking
 
-**Weekly booking not booked, or nearly out of classes.** When a class someone has every week could not be booked, went on its waiting list or was at another time this week, emails them why (once, not every week, while nothing they hold covers it); and when it was booked with a pass that has two classes left, says so. Routine email: Weekly bookings.
+**Weekly booking not booked, or nearly out of classes.** When a class someone has every week could not be booked, went on its waiting list or was at another time this week, emails them why (once, not every week, while nothing they hold covers it or they are without what it needs); and when it was booked with a pass that has two classes left, says so. Routine email: Weekly bookings.
 
 |  |  |
 | --- | --- |
@@ -2824,6 +3011,8 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`staffing.hours.list`](/reference/operations/staffing/#staffinghourslist)
 - [`outside.classes`](/reference/operations/outside/#outsideclasses)
 - [`openingHours.day.get`](/reference/operations/openinghours/#openinghoursdayget)
+- [`needs.choices`](/reference/operations/needs/#needschoices)
+- [`needs.check`](/reference/operations/needs/#needscheck)
 - [`rooms.free`](/reference/operations/rooms/#roomsfree)
 - [`rooms.passes`](/reference/operations/rooms/#roomspasses)
 - [`rooms.week`](/reference/operations/rooms/#roomsweek)

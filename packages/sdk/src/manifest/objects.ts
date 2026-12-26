@@ -21,6 +21,7 @@ import { intakeManifestSchema } from "../intake.ts";
 import { keepsHoursManifestSchema } from "../keeps-hours.ts";
 import { limitsManifestSchema } from "../limits.ts";
 import { agreeManifestSchema, locatedManifestSchema } from "../located.ts";
+import { neededManifestSchema, needsManifestSchema } from "../needs.ts";
 import { occupiesManifestSchema } from "../occupies.ts";
 import { partiesManifestSchema } from "../parties.ts";
 import { personRulesManifestSchema } from "../person-rules.ts";
@@ -195,6 +196,8 @@ export const objectManifestSchema = z.object({
   agesOf: agesOfManifestSchema.optional(),
   whoCan: whoCanManifestSchema.optional(),
   joined: joinedManifestSchema.optional(),
+  needs: needsManifestSchema.optional(),
+  needed: neededManifestSchema.optional(),
   healthNotes: healthNotesManifestSchema.optional(),
   personRules: personRulesManifestSchema.optional(),
   states: statesManifestSchema.optional(),

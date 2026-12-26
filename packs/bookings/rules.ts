@@ -125,8 +125,17 @@ function limitSentence(passed: LimitPassed, told: Told, next: boolean): string {
 const opensSentence = (at: string, zone: string | null) => `Booking opens ${moment(at, zone)}.`;
 const closedSentence = (at: string, zone: string | null) => `Booking closed ${moment(at, zone)}.`;
 
+/**
+ * How the caller reads records: the public's reading is for customers and visitors only, and a
+ * refusal is worded for staff too.
+ */
+export const readsOf = (ctx: Ctx) =>
+  ctx.caller?.kind === "staff"
+    ? ({ get: "record.get", list: "record.list" } as const)
+    : ({ get: "public.get", list: "public.list" } as const);
+
 /** A class as the caller may read it; null when it is not theirs to read. */
-async function read(
+export async function readClass(
   ctx: Ctx,
   operation: "public.get" | "record.get",
   classId: string,
@@ -166,7 +175,7 @@ export async function rulesPassed(
   person: string,
   leaving?: string,
 ): Promise<z.infer<typeof rulePassed>[]> {
-  const values = await read(ctx, "record.get", classId);
+  const values = await readClass(ctx, "record.get", classId);
   // Nobody is booked into a class that was cancelled or is over: that refusal comes first.
   if (values?.state !== "scheduled") return [];
   const entry = (await entriesOf(ctx, [classId], { person, leaving })).get(classId);
@@ -271,16 +280,21 @@ interface PlanShape {
 const number = (value: unknown): number | null =>
   value === null || value === undefined || value === "" ? null : Number(value);
 
-/** The plans on sale that pay for a class of this kind at its time; none without Memberships. */
-async function plansFor(ctx: Ctx, klass: Record<string, unknown> | null): Promise<PlanShape[]> {
+/** The plans, or passes, on sale that pay for a class of this kind at its time; none without Memberships. */
+export async function plansFor(
+  ctx: Ctx,
+  klass: Record<string, unknown> | null,
+  object: typeof PLAN | "memberships.passtype" = PLAN,
+): Promise<PlanShape[]> {
   let items: { id: string; values: Record<string, unknown> }[];
   try {
     ({ items } = await ctx.ops.call<{ items: typeof items }>("public.list", {
-      object: PLAN,
+      object,
       limit: 100,
     }));
   } catch (error) {
-    // A product without Memberships has no plans to offer.
+    // A product without Memberships has no plans to offer, and Bookings reads none for staff: the
+    // refusal says why, without naming them.
     if (error instanceof OpsCallError && error.code !== "internal") return [];
     throw error;
   }
@@ -339,7 +353,7 @@ export async function notOpen(
   opensAt: string,
   person: string | undefined,
 ): Promise<MemberRefusal> {
-  const klass = await read(ctx, "public.get", classId);
+  const klass = await readClass(ctx, readsOf(ctx).get, classId);
   const zone = typeof klass?.timezone === "string" ? klass.timezone : null;
   const said = opensSentence(opensAt, zone);
   const entry = (await entriesOf(ctx, [classId], { person })).get(classId);
@@ -377,7 +391,7 @@ export async function usedUp(
     };
   }
   const said = `${your} plan covers ${uses} a ${per}. ${you} used ${uses === 1 ? "it" : "them"}.`;
-  const more = (await plansFor(ctx, await read(ctx, "public.get", classId)))
+  const more = (await plansFor(ctx, await readClass(ctx, readsOf(ctx).get, classId)))
     .filter((p) => p.uses === null || (p.per === per && p.uses > uses))
     .sort((a, b) => (a.uses ?? Number.POSITIVE_INFINITY) - (b.uses ?? Number.POSITIVE_INFINITY));
   const next = more[0];

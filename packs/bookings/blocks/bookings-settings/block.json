@@ -5,6 +5,7 @@
   "operations": [
     "extensionSettings.list",
     "extensionSettings.update",
+    "needs.choices",
     "record.list",
     "record.get",
     "record.update",
@@ -18,6 +19,7 @@
     "LICENSE"
   ],
   "dependsOn": [
+    "ui-ages-pick",
     "ui-button",
     "ui-card",
     "ui-checkbox",
@@ -25,6 +27,7 @@
     "ui-dropdown-menu",
     "ui-field",
     "ui-input",
+    "ui-needs-pick",
     "ui-select",
     "ui-setting-sentence"
   ],

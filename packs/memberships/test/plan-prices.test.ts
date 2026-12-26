@@ -607,6 +607,11 @@ describe("what the editor holds", () => {
       tooOld: "move",
       tooOldPlan: "plan_teens",
       tooOldPrice: "price_teens",
+      needs: {
+        match: "all",
+        under: 17,
+        items: [{ of: "levels.skill", id: "skl_1" }],
+      },
       prices: [
         { id: "a", nextId: "b", ...HIDDEN, ...like(14.5) },
         { id: "b", nextId: null, ...HIDDEN, ...like(0) },

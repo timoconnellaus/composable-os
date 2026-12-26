@@ -107,10 +107,10 @@ describe("finding a class on a phone", () => {
     await open({}, storage);
     await press("Filter");
     await press("Jonah Reyes");
-    says("Show 2 classes");
+    says("Show 3 classes");
     // Not applied until the button is pressed.
     expect(Object.keys(storage.kept)).toHaveLength(0);
-    await press("Show 2 classes");
+    await press("Show 3 classes");
     saysNo("Kids Gymnastics");
     // Both days, the second not loaded before.
     says("Today, Mon 2 Mar");

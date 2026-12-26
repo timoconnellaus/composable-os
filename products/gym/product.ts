@@ -388,6 +388,8 @@ export const gym = defineProduct({
       // Offers is a screen, with its editor; a code is made and seen on its offer (stage 170).
       "offers.discount",
       "offers.code",
+      // Who asked for a place is answered on Today (stage 157).
+      "bookings.ask",
       // The builder is the way in to programs (its list, and a program opens in it, ADR 1260), the
       // bank screen to exercises, the roster to duty shifts, Patterns to duty series, a person's
       // training to logged sets, the timetable to classes.

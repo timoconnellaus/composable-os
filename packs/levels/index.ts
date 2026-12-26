@@ -58,10 +58,11 @@ export default defineExtension({
     "skills (an induction, a licence): what each takes, where each person is, and what is left.",
   permissions: {
     // person: the names on every list, and finding someone to give a level to. settings.timezone:
-    // the business's own day, which a skill runs out on. me.family: whose levels a parent may see.
+    // the business's own day, which a skill runs out on. me.family: whose levels a parent may see. record.usedBy: what
+    // needs a level or skill, asked before it is taken off the list.
     read: ["person"],
     write: [],
-    operations: ["settings.timezone", "me.family"],
+    operations: ["settings.timezone", "me.family", "record.usedBy"],
     modules: ["ops"],
   },
   // Ticking and moving is every staff member's and the coach role's. Setting levels up is any staff
@@ -172,6 +173,15 @@ export default defineExtension({
       signedIn: {
         read: ["name", "set", "color", "stripes", "order", "timeCount", "timeUnit", "movedBy"],
       },
+      // Something else can need it first (ADR 2170): this level or a higher one of its set.
+      needed: {
+        by: STANDING,
+        as: "level",
+        person: "person",
+        states: ["given"],
+        in: "set",
+        order: "order",
+      },
       indexes: [["set", "order"]],
     },
     skill: {
@@ -204,6 +214,16 @@ export default defineExtension({
       },
       signedIn: {
         read: ["name", "set", "level", "video", "order", "runsOutAfter"],
+      },
+      // Something else can need it first (ADR 2170), until the day it runs out.
+      needed: {
+        by: DONE,
+        as: "skill",
+        person: "person",
+        states: ["done"],
+        in: "set",
+        until: "runsOut",
+        from: ["fromClass", "fromOneToOne"],
       },
       indexes: [["set", "order"]],
     },
@@ -327,7 +347,7 @@ export default defineExtension({
         "class's people by level.",
       needs: ["bookings"],
       permissions: {
-        read: ["bookings.booking", "bookings.class", "bookings.classtype"],
+        read: ["bookings.booking", "bookings.class", "bookings.classtype", "bookings.service"],
       },
       fields: {
         set: {
@@ -376,6 +396,21 @@ export default defineExtension({
             to: "bookings.classtype",
             many: true,
             description: "Empty: any.",
+          },
+          // Where people get it, said to whoever is refused without it (ADR 2170).
+          fromClass: {
+            type: "relation",
+            label: "People get it in this class type",
+            readWith: ["signedIn"],
+            to: "bookings.classtype",
+            description: "Empty, with no one to one either: they ask.",
+          },
+          fromOneToOne: {
+            type: "relation",
+            label: "People get it in this one to one",
+            readWith: ["signedIn"],
+            to: "bookings.service",
+            description: "Empty, with no class type either: they ask.",
           },
         },
       },

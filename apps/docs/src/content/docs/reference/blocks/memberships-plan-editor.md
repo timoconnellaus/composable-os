@@ -15,8 +15,8 @@ Drawn with dummy data.
 | Skin | web |
 | Pack | [memberships](/packs/memberships/screens/) |
 | Add it | `cos add memberships-plan-editor` |
-| Files | `plans-and-passes.tsx`, `plan-editor.tsx`, `price-row.tsx`, `joining-fees.tsx`, `amount-input.tsx`, `plan-preview.tsx`, `LICENSE` |
-| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-pressable](/reference/blocks/ui-pressable/), [ui-queue](/reference/blocks/ui-queue/), [ui-select](/reference/blocks/ui-select/), [ui-setting-sentence](/reference/blocks/ui-setting-sentence/), [ui-skeleton](/reference/blocks/ui-skeleton/), [ui-textarea](/reference/blocks/ui-textarea/), [ui-toggle-group](/reference/blocks/ui-toggle-group/), [ui-utils](/reference/blocks/ui-utils/), [ui-who-pick](/reference/blocks/ui-who-pick/) |
+| Files | `plans-and-passes.tsx`, `plan-editor.tsx`, `price-row.tsx`, `joining-fees.tsx`, `amount-input.tsx`, `plan-preview.tsx`, `pass-type-needs.tsx`, `LICENSE` |
+| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-card](/reference/blocks/ui-card/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-needs-pick](/reference/blocks/ui-needs-pick/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-pressable](/reference/blocks/ui-pressable/), [ui-queue](/reference/blocks/ui-queue/), [ui-select](/reference/blocks/ui-select/), [ui-setting-sentence](/reference/blocks/ui-setting-sentence/), [ui-skeleton](/reference/blocks/ui-skeleton/), [ui-textarea](/reference/blocks/ui-textarea/), [ui-toggle-group](/reference/blocks/ui-toggle-group/), [ui-utils](/reference/blocks/ui-utils/), [ui-who-pick](/reference/blocks/ui-who-pick/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-memberships`, `lucide-react` |
 
 ## Operations it calls
@@ -26,6 +26,9 @@ Through its hooks; the host decides what each caller may do.
 - [`x.memberships.staffPlans`](/packs/memberships/tools/#staffplans)
 - [`x.memberships.savePlan`](/packs/memberships/tools/#saveplan)
 - [`record.list`](/reference/operations/record/#recordlist)
+- [`needs.choices`](/reference/operations/needs/#needschoices)
 - [`proof.kinds`](/reference/operations/proof/#proofkinds)
+- [`record.get`](/reference/operations/record/#recordget)
+- [`record.update`](/reference/operations/record/#recordupdate)
 
 Source: [packs/memberships/blocks/memberships-plan-editor](https://github.com/timoconnellaus/composable-os/tree/main/packs/memberships/blocks/memberships-plan-editor).

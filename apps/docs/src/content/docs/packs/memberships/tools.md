@@ -71,7 +71,15 @@ The membership plans on sale, in the business's order: each plan's title, group,
 | `plans[].prices[].offer.payments` | number or null | yes |   | Of a plan's first payments, then `usual`; null: every one, while it is theirs |
 | `plans[].prices[].offer.gift` | string or null | yes |   | What is given free with it |
 | `plans[].ages` | string or null | yes |   | Who it is for by age: "Ages 6 to 12", "18 and over"; null when for everyone |
-| `plans[].fits` | boolean or null | yes |   | Whether it is for the person asked about; null when that is not known |
+| `plans[].fits` | boolean or null | yes |   | Whether it is for the person asked about by age; null when that is not known |
+| `plans[].needs` | object or null | yes |   | A level or a skill somebody has before they can have it; null when nothing |
+| `plans[].needs.words` | string | yes |   | What it needs first: "Needs Induction" |
+| `plans[].needs.met` | boolean or null | yes |   | Whether they have it; null when that is not known |
+| `plans[].needs.message` | string or null | yes |   | When they do not: why, in words |
+| `plans[].needs.from` | array of object | yes |   | Where they get it. Empty: they ask the business |
+| `plans[].needs.from[].object` | string | yes |   | bookings.classtype, bookings.service |
+| `plans[].needs.from[].id` | string | yes |   |   |
+| `plans[].needs.from[].title` | string | yes |   |   |
 | `plans[].who` | object | yes |   |   |
 | `plans[].who.words` | string or null | yes |   | Who it is for: "new people", "people with proof (Senior)"; null: anyone |
 | `plans[].who.fits` | boolean | yes |   | Whether it is for the person asked about; a visitor signs in first |
@@ -119,7 +127,15 @@ The passes on sale, bought once: class packs, drop-ins and intro offers. Each on
 | `passTypes[].validDays` | number or null | yes |   |   |
 | `passTypes[].onePerPerson` | boolean | yes |   |   |
 | `passTypes[].ages` | string or null | yes |   | Who it is for by age: "Ages 6 to 12", "18 and over"; null when for everyone |
-| `passTypes[].fits` | boolean or null | yes |   | Whether it is for the person asked about; null when that is not known |
+| `passTypes[].fits` | boolean or null | yes |   | Whether it is for the person asked about by age; null when that is not known |
+| `passTypes[].needs` | object or null | yes |   | A level or a skill somebody has before they can have it; null when nothing |
+| `passTypes[].needs.words` | string | yes |   | What it needs first: "Needs Induction" |
+| `passTypes[].needs.met` | boolean or null | yes |   | Whether they have it; null when that is not known |
+| `passTypes[].needs.message` | string or null | yes |   | When they do not: why, in words |
+| `passTypes[].needs.from` | array of object | yes |   | Where they get it. Empty: they ask the business |
+| `passTypes[].needs.from[].object` | string | yes |   | bookings.classtype, bookings.service |
+| `passTypes[].needs.from[].id` | string | yes |   |   |
+| `passTypes[].needs.from[].title` | string | yes |   |   |
 | `passTypes[].who` | object | yes |   |   |
 | `passTypes[].who.words` | string or null | yes |   | Who it is for: "new people", "people with proof (Senior)"; null: anyone |
 | `passTypes[].who.fits` | boolean | yes |   | Whether it is for the person asked about; a visitor signs in first |
@@ -281,7 +297,7 @@ For staff: one person's memberships and passes, with their state, what each allo
 
 ### givePass
 
-Give a person a pass by hand, free, with the reason: a pass type's classes, or fewer if given (never more), valid from now for the type's days, as the host works them out for a pass bought. An intro offer given this way is the person's one: refused if they have had it. Recorded as given by staff, with who gave it and why. A person on the staff only (never the assistant or an automation), with the memberships:passes permission. Refused for someone outside the pass type's ages, unless `anyway` lets them past. Returns the pass.
+Give a person a pass by hand, free, with the reason: a pass type's classes, or fewer if given (never more), valid from now for the type's days, as the host works them out for a pass bought. An intro offer given this way is the person's one: refused if they have had it. Recorded as given by staff, with who gave it and why. A person on the staff only (never the assistant or an automation), with the memberships:passes permission. Refused for someone outside the pass type's ages or without what it needs first, unless `anyway` lets them past. Returns the pass.
 
 |  |  |
 | --- | --- |
@@ -298,8 +314,8 @@ Give a person a pass by hand, free, with the reason: a pass type's classes, or f
 | `passTypeId` | string | yes | min length 1, max length 64 |   |
 | `reason` | string | yes | min length 3, max length 500 |   |
 | `uses` | integer |   | ≥ 1, ≤ 1000 | Fewer classes than the pass type gives; default: the type's |
-| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
-| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 11 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 12 | The rules you were shown: each refusal's code. Any other rule still refuses |
 | `anyway.reason` | string |   | max length 300 | Why, in your words |
 
 #### Output
@@ -385,6 +401,13 @@ No fields.
 | `plans[].tooOld` | `"move"`, `"end"`, `"ask"` or null | yes |   |   |
 | `plans[].tooOldPlan` | string or null | yes |   |   |
 | `plans[].tooOldPrice` | string or null | yes |   |   |
+| `plans[].needs` | object or null | yes |   | A level or a skill somebody has first; null: nothing |
+| `plans[].needs.match` | `"all"`, `"any"` | yes |   |   |
+| `plans[].needs.under` | number or null | yes |   |   |
+| `plans[].needs.items` | array of object | yes |   |   |
+| `plans[].needs.items[].of` | string | yes |   |   |
+| `plans[].needs.items[].id` | string | yes |   |   |
+| `plans[].needs.items[].upTo` | string |   |   |   |
 | `plans[].prices` | array of object | yes |   |   |
 | `plans[].prices[].amount` | number | yes |   | In the major unit of `currency` |
 | `plans[].prices[].unit` | `"week"`, `"month"`, `"year"`, `"once"` | yes |   | Paid by the week, month or year; `once`: paid upfront |
@@ -452,6 +475,13 @@ For staff: save a membership plan with all of its prices and joining fees, a new
 | `tooOld` | `"move"`, `"end"`, `"ask"` or null |   | default `null` | On the birthday that makes someone too old for it: move them to tooOldPlan at tooOldPrice, end it, or ask the family; null: as Settings, Ages and families, says |
 | `tooOldPlan` | string or null |   | default `null` | With move: the plan they move to |
 | `tooOldPrice` | string or null |   | default `null` | With move: that plan's price |
+| `needs` | object or null |   |   | A level or a skill somebody has first; null: nothing. Left out, it stays |
+| `needs.match` | `"all"`, `"any"` |   | default `"all"` | All of the items, or any one |
+| `needs.under` | integer or null |   | default `null` | Only people under this age need it; null: everyone |
+| `needs.items` | array of object | yes | at least 1, at most 10 |   |
+| `needs.items[].of` | string | yes | min length 1, max length 81 | The object: levels.level, levels.skill |
+| `needs.items[].id` | string | yes | min length 1, max length 64 |   |
+| `needs.items[].upTo` | string |   | min length 1, max length 64 | For a level: no higher than this one |
 | `status` | `"draft"`, `"on_sale"`, `"retired"` |   | default `"draft"` |   |
 | `prices` | array of object | yes | at most 12 |   |
 | `prices[].id` | string |   | min length 1, max length 64 | One of the plan's prices to change; left out, a new price |
@@ -567,6 +597,8 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`person.agesFit`](/reference/operations/person/#personagesfit)
 - [`person.whoFits`](/reference/operations/person/#personwhofits)
 - [`discount.onSale`](/reference/operations/discount/#discountonsale)
+- [`needs.check`](/reference/operations/needs/#needscheck)
+- [`needs.choices`](/reference/operations/needs/#needschoices)
 - [`order.start`](/reference/operations/order/#orderstart)
 - [`me.family`](/reference/operations/me/#mefamily)
 

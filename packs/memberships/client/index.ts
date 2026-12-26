@@ -44,6 +44,7 @@ type Io<T extends { input: z.ZodType; output: z.ZodType }> = {
   output: z.output<T["output"]>;
 };
 
+export * from "./needs.ts";
 export * from "./plan-form.ts";
 export * from "./plan-prices.ts";
 
@@ -289,6 +290,30 @@ export type MembershipsOperations = SigningOperations & {
     };
   };
   // Staff only: the pass types a person may be given by hand, as the admin lists them (stage 47).
+  "needs.choices": {
+    kind: "query";
+    input: Record<string, never>;
+    output: {
+      lists: {
+        of: string;
+        label: string;
+        id: string | null;
+        title: string | null;
+        ordered: boolean;
+        items: { id: string; title: string }[];
+      }[];
+    };
+  };
+  "record.get": {
+    kind: "query";
+    input: { object: string; id: string };
+    output: { id: string; values: Record<string, unknown> };
+  };
+  "record.update": {
+    kind: "mutation";
+    input: { object: string; id: string; values: Record<string, unknown> };
+    output: { id: string; values: Record<string, unknown> };
+  };
   "record.list": {
     kind: "query";
     input: { object: string; sort?: { field: string; direction?: "asc" | "desc" }; limit?: number };
@@ -739,6 +764,9 @@ export const MEMBERSHIPS_HOOKS_CALL = {
   // Staff: every plan with its prices, and the plan editor's save (stage 151).
   useStaffPlans: ["x.memberships.staffPlans"],
   useSavePlan: ["x.memberships.savePlan"],
+  useNeedsChoices: ["needs.choices"],
+  usePassType: ["record.get"],
+  useSavePassType: ["record.update"],
   usePlanChoices: ["record.list"],
   usePassTypes: ["x.memberships.passTypes"],
   useBuyPass: ["x.memberships.buy", "order.checkout"],
@@ -865,6 +893,18 @@ function allMembershipsHooks(
     /** Staff: save a plan with its prices, as a draft or on sale. */
     useSavePlan() {
       return useMutation(api.mutation("x.memberships.savePlan"));
+    },
+    /** Staff: the levels and skills a plan or a pass type can need first (stage 157). */
+    useNeedsChoices() {
+      return useQuery(api.query("needs.choices", {}));
+    },
+    /** Staff: one pass type, on its own page. */
+    usePassType(id: string) {
+      return useQuery(api.query("record.get", { object: PASSTYPE, id }));
+    },
+    /** Staff who may: change a pass type. */
+    useSavePassType() {
+      return useMutation(api.mutation("record.update"));
     },
     /** Staff: the class types or the one-to-one services a plan can be limited to, by name. */
     usePlanChoices(of: "bookings.classtype" | "bookings.service") {

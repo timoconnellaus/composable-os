@@ -11,6 +11,7 @@ import { isCoreObject } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import { assertFormQuestions } from "../intake/declared.ts";
 import { assertLocationRules, withZoneFollowingMove } from "../locations/index.ts";
+import { assertNeeds } from "../needs/write.ts";
 import type { HandlerContext, RecordRef } from "../operation.ts";
 import { assertMayChangeMustRead } from "../records/acknowledge.ts";
 import { assertAuthorOpen } from "../records/authored.ts";
@@ -230,6 +231,11 @@ export async function updateRecord(
   );
   // Nor does a record become private, or a private one everyone's.
   assertPrivateWriter(ctx, object, before.values, { ...before.values, ...valuesOf(prepared) });
+  await assertNeeds(
+    ctx.db,
+    object,
+    Object.fromEntries(prepared.map((p) => [p.field.name, p.value])),
+  );
   const outcome = await applyTransition(ctx, object, id, before.values, valuesOf(prepared), {
     by,
     imported: options.imported,

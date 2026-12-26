@@ -6,6 +6,9 @@
 import {
   defineTool,
   type ExtensionContext,
+  needsIn,
+  needsSchema,
+  needsStored,
   OpsCallError,
   offerOut,
   offersOn,
@@ -296,6 +299,11 @@ const payFirst = z.enum(["days", "full"]);
 
 const age = z.number().int().min(0).max(120);
 const agesIn = z.enum(["years", "months"]);
+const needsOut = z.object({
+  match: z.enum(["all", "any"]),
+  under: z.number().nullable(),
+  items: z.array(z.object({ of: z.string(), id: z.string(), upTo: z.string().optional() })),
+});
 const tooOld = z.enum(["move", "end", "ask"]);
 
 /** Who can have a plan or a price, as the editor saves it (ADR 2300). */
@@ -384,6 +392,10 @@ const planFields = {
     ),
   tooOldPlan: id.nullable().default(null).describe("With move: the plan they move to"),
   tooOldPrice: id.nullable().default(null).describe("With move: that plan's price"),
+  needs: needsSchema
+    .nullable()
+    .optional()
+    .describe("A level or a skill somebody has first; null: nothing. Left out, it stays"),
 };
 
 const staffPrice = priceTerms.extend({
@@ -441,6 +453,7 @@ export const staffPlans = defineTool({
         tooOld: tooOld.nullable(),
         tooOldPlan: z.string().nullable(),
         tooOldPrice: z.string().nullable(),
+        needs: needsOut.nullable().describe("A level or a skill somebody has first; null: nothing"),
         prices: z.array(staffPrice),
         fees: z.array(staffFee).describe("Taken once, with the first payment"),
       }),
@@ -491,6 +504,7 @@ export const staffPlans = defineTool({
           tooOld: tooOld.nullable().catch(null).parse(text(v.tooOld)),
           tooOldPlan: text(v.tooOldPlan),
           tooOldPrice: text(v.tooOldPrice),
+          needs: needsIn(v.needs),
           prices: (prices.get(plan.id) ?? []).map((p) => ({
             id: p.id,
             ...termsOf(p),
@@ -688,8 +702,10 @@ export const savePlan = defineTool({
       }
     });
     // Off sale first, on sale last: nobody can join a plan whose prices are half saved.
+    const { needs, ...terms } = fields;
     const values = {
-      ...fields,
+      ...terms,
+      ...(needs === undefined ? {} : { needs: needsStored(needs) }),
       ...(fields.payDay === "shared" ? {} : { payWeekday: null, payDate: null, payFirst: null }),
       ...(fields.tooOld === "move" ? {} : { tooOldPlan: null, tooOldPrice: null }),
     };
