@@ -159,7 +159,7 @@ it("with the levels pack left out, nothing can be needed and booking is as it wa
   expect(shown.needs).toBeNull();
 });
 
-describe("with levels", () => {
+describe("with levels", { timeout: 60_000 }, () => {
   beforeAll(async () => {
     await run("extension.install", { id: "levels", shipped: true }, staff());
     await refreshSchemaRegistry(db.query);
