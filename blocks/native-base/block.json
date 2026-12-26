@@ -58,7 +58,6 @@
     "rest-bar.tsx",
     "timer-dial.tsx",
     "number-tile.tsx",
-    "switch-row.tsx",
     "set-card.tsx",
     "video-strip.tsx",
     "step-track.tsx",
