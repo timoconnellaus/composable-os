@@ -17,9 +17,9 @@ function placesOf(object: ObjectDefinition | undefined) {
   return of && column ? { source: of.source, column } : null;
 }
 
-/** The location an order was made at: its own, or the main one. */
+/** The location an order was made at: where staff sold it, else its own, or the main one. */
 const locationOf = (orderId: string) =>
-  sql`coalesce((SELECT o.location FROM core_order o WHERE o.id = ${orderId}), (SELECT l.id FROM core_location l WHERE l.main))`;
+  sql`coalesce((SELECT coalesce(o.sold_at, o.location) FROM core_order o WHERE o.id = ${orderId}), (SELECT l.id FROM core_location l WHERE l.main))`;
 
 /**
  * Where the claim `c` on a thing counted as another comes off first: a place at the order's

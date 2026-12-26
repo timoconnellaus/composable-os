@@ -75,6 +75,9 @@ export const gym = defineProduct({
     "rostering",
     "shop",
     "signage",
+    // Counts at each location (stage 185): a thing the shop counts in two places is kept there. Its
+    // own screens are a trades business's, so a gym's menu leaves them out.
+    "stockkeeping",
     "ticketing",
   ],
   menu: {
@@ -208,9 +211,12 @@ export const gym = defineProduct({
         label: "Shop",
         icon: "shopping-bag",
         holds: [
+          { screen: "shop/sell" },
           { list: "shop.shipment", view: "toPack", label: "To send" },
           { list: "shop.item" },
+          { screen: "shop/count" },
           { list: "shop.variant", view: "stock", label: "Stock" },
+          { screen: "shop/gear" },
           { core: "organisations", label: "Suppliers" },
         ],
       },
@@ -384,7 +390,7 @@ export const gym = defineProduct({
       programs: { packs: ["programs"] },
       online: { lists: ["courses.plan", "courses.theme", "courses.progress"] },
       events: { packs: ["ticketing"], lists: ["ticketing.tickettype"] },
-      shop: { packs: ["shop"], lists: ["shop.delivery"] },
+      shop: { packs: ["shop"], lists: ["shop.delivery"], screens: ["shop/hireSetup"] },
       team: {
         packs: ["rostering"],
         lists: ["rostering.duty", "knowledge.section"],
@@ -446,6 +452,14 @@ export const gym = defineProduct({
       // Team settings is the trades' page for Rostering's settings and duties; a gym sets them on
       // Settings, under Team.
       "rostering/settings",
+      // The shop's Count screen counts what a gym sells (stage 185). Vans, parts, transfers and
+      // stocktakes are a trades business's.
+      "stockkeeping.place",
+      "stockkeeping.holder",
+      "stockkeeping.part",
+      "stockkeeping/stock",
+      "stockkeeping/transfers",
+      "stockkeeping/stocktakes",
       // Hours is for a business whose people work the same hours every week (ADR 1389); a gym
       // fills shifts on the Roster.
       "rostering/hours",

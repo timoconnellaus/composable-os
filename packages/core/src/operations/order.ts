@@ -40,8 +40,11 @@
 // the order they made or the one the caller proved is theirs (their own Person through the seam,
 // or the order's token), and answer only with what a customer may read of an order.
 
+import type { CoreDatabase } from "@composable-os/db";
 import { AGE_RULES, anywaySchema, NEEDS_RULE } from "@composable-os/sdk";
+import type { Kysely } from "kysely";
 import { z } from "zod";
+import { paperCopyAddress } from "../agreements/copy.ts";
 import { isMinor, personFacts } from "../agreements/due.ts";
 import { enforcePurchase, guestAcceptancesSchema, pointsOfObjects } from "../agreements/enforce.ts";
 import { sameEmailPeople } from "../customers/accounts.ts";
@@ -54,7 +57,7 @@ import { ORDER_STATES } from "../fields/order.ts";
 import type { ObjectDefinition, StockDefinition } from "../fields/types.ts";
 import { filterSchema } from "../filter.ts";
 import { LIST_MAX_LIMIT, sortSchema } from "../list.ts";
-import { joiningHome, requireQuotable } from "../locations/home-move.ts";
+import { joiningHome, requireOpen, requireQuotable } from "../locations/home-move.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { openCheckout } from "../orders/checkout.ts";
 import { changeOrderCode } from "../orders/codes.ts";
@@ -178,6 +181,7 @@ import { giftCardsInUse, holdCard, takeCardsOff } from "../stored-value/gift-car
 import { drawn, heldFor, take } from "../stored-value/ledger.ts";
 import { creditFor, creditOn, creditRefused, planCredit } from "../stored-value/pay.ts";
 import { MAX_JOINING_FEES } from "../subscriptions/fees.ts";
+import { visibleSource } from "../visibility/index.ts";
 import type { VisibleRecord } from "../visibility/records.ts";
 import { outsideStockView, stockStatus } from "../visibility/stock.ts";
 import { WHO_RULES } from "../who-can/enforce.ts";
@@ -508,6 +512,23 @@ export const orderStartInput = z.object({
       "The buyer's email address. Required when the caller is not a signed-in customer; a " +
         "signed-in customer's order uses their account's address and must not pass one.",
     ),
+  personId: z
+    .string()
+    .min(1)
+    .max(64)
+    .optional()
+    .describe(
+      "Staff only: who is buying, by id, in place of `email`. Their receipt goes to the address on " +
+        "file, if there is one",
+    ),
+  soldAt: z
+    .string()
+    .min(1)
+    .max(64)
+    .optional()
+    .describe(
+      "Staff only: the location it is sold at, whose shelf it comes off. Left out, the order's own",
+    ),
   forPersonId: z
     .string()
     .min(1)
@@ -580,7 +601,7 @@ export const orderStart = defineOperation({
   // Per caller, with order.startHeld: one count for both (ADR 0940). Each start holds stock and
   // places until it expires. A guest names no order yet: counted per address at the flood level.
   publicLimit: { tier: "write", perCaller: {}, group: "order.start", guesses: "code" },
-  staffInput: ["anyway", "leaveOutFees"],
+  staffInput: ["anyway", "leaveOutFees", "personId", "soldAt"],
   hostInternal: true,
   mcp: { expose: false },
   // What a visitor typed, drew and answered never reaches the audit log.
@@ -597,7 +618,7 @@ export const orderStart = defineOperation({
 async function startOrder(input: z.output<typeof orderStartInput>, ctx: HandlerContext) {
   const caller = ctx.principal;
   let personId: string | null;
-  let email: string;
+  let email: string | null;
   let token: string | null = null;
   if (caller.kind === "customer") {
     if (input.email !== undefined) {
@@ -614,19 +635,37 @@ async function startOrder(input: z.output<typeof orderStartInput>, ctx: HandlerC
     personId = caller.personId;
     email = account.email;
   } else {
-    if (!input.email) {
-      throw new ValidationError("An order needs the buyer's email address", { field: "email" });
+    if (input.personId) {
+      if (input.email) {
+        throw new ValidationError("Give the buyer or their email address, not both", {
+          field: "email",
+        });
+      }
+      const person = await ctx.db
+        .selectFrom(visibleSource(ctx, "person"))
+        .select("id")
+        .where("id", "=", input.personId)
+        .executeTakeFirst();
+      if (!person) throw new NotFoundError("person", input.personId);
+      personId = input.personId;
+      email = await paperCopyAddress(ctx.db as Kysely<CoreDatabase>, personId);
+    } else {
+      if (!input.email) {
+        throw new ValidationError("An order needs the buyer's email address", { field: "email" });
+      }
+      const buyer = await resolveBuyer(ctx, input.email);
+      personId = buyer.personId;
+      email = buyer.email;
     }
-    const buyer = await resolveBuyer(ctx, input.email);
-    personId = buyer.personId;
-    email = buyer.email;
     if (caller.kind === "public") token = newOrderToken();
   }
   const forPersonId = await heldBy(ctx, personId, input.forPersonId, "forPersonId");
   const location = await joiningHome(ctx, forPersonId ?? personId, input.location);
+  if (input.soldAt) await requireOpen(ctx, input.soldAt, false);
   const started = await createOrder(ctx, {
     lines: input.lines,
     location,
+    soldAt: input.soldAt,
     personId,
     email,
     placedAs: placedAs(caller),
@@ -1400,6 +1439,8 @@ export const orderStartInApp = defineOperation({
     anyway: true,
     pay: true,
     leaveOutFees: true,
+    personId: true,
+    soldAt: true,
   }),
   output: orderSchema.extend({ deal: dealSchema, codeApplied: codeAppliedSchema }),
   permission: "records:write",

@@ -276,6 +276,45 @@ describe("counting a thing sold as a part", () => {
     await pay(await start({ id: v }));
     expect(await levels(p)).toEqual({ [mainDesk]: 2, [van]: 9 });
     expect(await ledgerSum(PART, p)).toBe(11);
+    // Somebody whose home is the annexe buys at the main desk: the bottle leaves the main desk.
+    await run(
+      "stock.adjust",
+      { object: PART, id: p, place: annexeDesk, quantity: 2, reason: "Count" },
+      context(admin),
+    );
+    const person = await run<{ id: string }>("person.create", { givenName: "Ann" }, context(admin));
+    const sold = await run<OrderOut & { personId: string }>(
+      "order.start",
+      {
+        lines: [{ object: VARIANT, id: v }],
+        personId: person.id,
+        location: annexe,
+        soldAt: main,
+        delivery: here,
+      },
+      context(member),
+    );
+    expect(sold.personId).toBe(person.id);
+    await pay(sold);
+    expect(await levels(p)).toEqual({ [mainDesk]: 1, [annexeDesk]: 2, [van]: 9 });
+    expect(
+      (
+        await refusal(
+          startAt(annexe, { id: v }).then(() =>
+            run(
+              "order.start",
+              {
+                lines: [{ object: VARIANT, id: v }],
+                personId: person.id,
+                soldAt: "loc_none",
+                delivery: here,
+              },
+              context(member),
+            ),
+          ),
+        )
+      ).code,
+    ).toBe("invalid_input");
   });
 
   it("starts counting a thing at each location, with a place made where there is none", async () => {

@@ -1,0 +1,36 @@
+{
+  "name": "shop-gear",
+  "pack": "shop",
+  "skin": "web",
+  "operations": [
+    "x.shop.whatsOut",
+    "x.shop.giveBack",
+    "x.shop.putBackOut",
+    "x.shop.handOut",
+    "x.shop.longer",
+    "x.shop.hireChoices",
+    "x.shop.findPeople",
+    "x.shop.lendOne",
+    "lend.charge",
+    "location.list"
+  ],
+  "files": ["gear.tsx", "lend.tsx", "loan.tsx", "LICENSE"],
+  "dependsOn": [
+    "shop-parts",
+    "ui-button",
+    "ui-empty-state",
+    "ui-field",
+    "ui-input",
+    "ui-item",
+    "ui-option-card",
+    "ui-page-layout",
+    "ui-radio-group",
+    "ui-select",
+    "ui-side-dock"
+  ],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-shop": "*",
+    "lucide-react": "1.67.0"
+  }
+}

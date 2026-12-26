@@ -42,8 +42,9 @@ import {
 } from "@composable-os/sdk";
 import { shopAutomations } from "./automations.ts";
 import { shopDashboards } from "./dashboards.ts";
-import { HIRE_SETUP, hireObjects, LEND } from "./hire.ts";
+import { HIRE, HIRE_SETUP, hireObjects, LEND } from "./hire.ts";
 import {
+  findPeople,
   giveBack,
   giveUp,
   handOut,
@@ -647,6 +648,47 @@ export default defineExtension({
       order: 40,
     },
   },
+  // The staff's screens (stage 185, ADR 2453), written by hand from the shared parts.
+  screens: {
+    // Who has what and when it is due, and what to hand out for a class (a day's-work screen).
+    gear: {
+      label: "Gear and hire",
+      block: "shop-gear",
+      export: "GearAndHire",
+      width: "wide",
+      place: { key: "shop", order: 20 },
+      opens: ["whatsOut", "giveBack", "lendOne"],
+    },
+    // What can be hired, its numbers and its prices (a set-up page).
+    hireSetup: {
+      label: "Hire and lockers",
+      block: "shop-hire-setup",
+      export: "HireSetUp",
+      width: "standard",
+      place: { key: "shop", order: 21 },
+      opens: ["saveHire"],
+      writes: [HIRE],
+    },
+    // Counting the shelf on a phone (a day's-work screen).
+    count: {
+      label: "Count",
+      block: "shop-count",
+      export: "CountShelf",
+      width: "standard",
+      place: { key: "shop", order: 13 },
+      opens: ["shelf"],
+      writes: ["shop.variant"],
+    },
+    // A sale at the desk, off this location's shelf (a day's-work screen).
+    sell: {
+      label: "Sell",
+      block: "shop-sell",
+      export: "SellAtDesk",
+      width: "wide",
+      place: { key: "shop", order: 9 },
+      opens: ["shelf", "findPeople"],
+    },
+  },
   settingsPlace: "shop",
   settings: {
     // The host keeps no home country (ADR 0682): a new post option posts to this one.
@@ -693,6 +735,7 @@ export default defineExtension({
     deliveryOptions,
     // Hire and lockers (stage 185).
     hires,
+    findPeople,
     saveHire,
     whatsOut,
     lendOne,

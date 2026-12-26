@@ -2,8 +2,9 @@
 // 2450 to 2452). Counting itself is the host's (`stock.count`, `stock.adjust`), which only a person
 // may call: a screen calls it as them, never a tool.
 import { defineTool, OpsCallError, z } from "@composable-os/sdk";
+import { LOAN } from "./hire.ts";
 import { all, allOf, among, type Ctx, type HostRecord, is, num, text } from "./read.ts";
-import { ITEM, VARIANT } from "./tools.ts";
+import { DELIVERY, ITEM, VARIANT } from "./tools.ts";
 
 const id = z.string().min(1).max(64);
 export const WANTED = "shop.wanted";
@@ -68,7 +69,14 @@ export const shelf = defineTool({
     location: id.optional(),
     sale: z.boolean().optional().describe("Only what is sold in person, for a sale at the desk"),
   }),
-  output: z.object({ rows: z.array(shelfRow) }),
+  output: z.object({
+    rows: z.array(shelfRow),
+    currency: z.string().nullable(),
+    takeNow: z
+      .string()
+      .nullable()
+      .describe('With `sale`: the "Take it now" option an order made at the desk names'),
+  }),
   risk: "read",
   permission: ["shop:read", "shop:stock"],
   grantLiftsRoleLimits: true,
@@ -91,13 +99,19 @@ export const shelf = defineTool({
       [is("state", "active")],
     );
     const ids = variants.map((v) => v.id);
-    const [stock, waiting] = await Promise.all([
+    const [stock, waiting, here, options] = await Promise.all([
       stockOf(ctx, ids, input.location),
       // The stockroom role reads nobody's records: it is told no number here.
       allOf(ctx, "record.list", WANTED, "variant", ids, [is("state", "waiting")]).catch((error) => {
         if (error instanceof OpsCallError && error.code === "forbidden") return [];
         throw error;
       }),
+      input.sale
+        ? all(ctx, "record.list", DELIVERY, {
+            filter: { and: [is("kind", "here"), is("active", true)] },
+          })
+        : [],
+      ctx.ops.call<{ currency: string | null }>("lend.options", { object: LOAN }),
     ]);
     const rows = items.flatMap((item) => {
       const own = variants
@@ -105,7 +119,7 @@ export const shelf = defineTool({
         .sort((a, b) => (a.id < b.id ? -1 : 1));
       return own.map((v) => rowOf(item, v, own.length > 1, stock.get(v.id) ?? {}, waiting));
     });
-    return { rows };
+    return { rows, currency: options.currency, takeNow: here[0]?.id ?? null };
   },
 });
 

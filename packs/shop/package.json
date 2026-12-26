@@ -6,7 +6,8 @@
   "type": "module",
   "exports": {
     ".": "./index.ts",
-    "./client": "./client/index.ts"
+    "./client": "./client/index.ts",
+    "./messages": "./messages/en.ts"
   },
   "description": "Shop: the things a business sells (items and their variants, sold online, in person or both), the stock the host keeps of each, delivery options and the shipments staff pack and send (stage 37), and the web blocks a client's own site sells them with (stage 84). Bundled as source into cos-runner.",
   "composableOs": {
@@ -15,8 +16,8 @@
     "description": "One list of what the business sells, in its sizes and flavours, sold online and at the counter, with stock kept by the host, posting or collecting, and the shipments to pack and send."
   },
   "scripts": {
-    "typecheck": "tsgo --noEmit && tsgo --noEmit -p blocks/tsconfig.web.json && tsgo --noEmit -p test/tsconfig.json",
-    "test": "vitest run"
+    "typecheck": "tsgo --noEmit && tsgo --noEmit -p blocks/tsconfig.web.json && tsgo --noEmit -p blocks/tsconfig.native.json && tsgo --noEmit -p test/tsconfig.json",
+    "test": "vitest run && vitest run -c test/vitest.dom.config.ts"
   },
   "dependencies": {
     "@composable-os/client": "workspace:*",
@@ -30,9 +31,13 @@
     "@types/react-dom": "19.3.0",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
+    "happy-dom": "21.0.4",
+    "lucide-react": "1.67.0",
+    "lucide-react-native": "1.67.0",
     "radix-ui": "1.8.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "react-native": "0.88.1",
     "tailwind-merge": "3.7.0",
     "typescript": "6.0.3",
     "vitest": "5.1.0"

@@ -117,13 +117,60 @@ async function readHires(ctx: Ctx, only?: string): Promise<z.infer<typeof hireOu
 export const hires = defineTool({
   description:
     "What can be hired: gear and lockers people bring back, with how long each is for, what it " +
-    "costs, its numbers or how many there are, and how many are out now. Read-only.",
+    "costs, its numbers or how many there are, and how many are out now. `plans`: what a member " +
+    "price can be for, null where there are no plans. Read-only.",
   input: z.object({ id: id.optional().describe("Only this one") }),
-  output: z.object({ hires: z.array(hireOut) }),
+  output: z.object({
+    hires: z.array(hireOut),
+    plans: z.array(z.object({ id: z.string(), name: z.string() })).nullable(),
+    currency: z.string().nullable(),
+  }),
   risk: "read",
   permission: [LEND, HIRE_SETUP],
   async handler(input, ctx) {
-    return { hires: await readHires(ctx, input.id) };
+    const [found, plans, options] = await Promise.all([
+      readHires(ctx, input.id),
+      all(ctx, "record.list", "memberships.plan", {
+        sort: { field: "title", direction: "asc" },
+      }).catch((error) => {
+        // No plans here: the pack that has them is not installed.
+        if (error instanceof OpsCallError) return null;
+        throw error;
+      }),
+      ctx.ops.call<Options>("lend.options", { object: LOAN }),
+    ]);
+    return {
+      hires: found,
+      plans: plans?.map((p) => ({ id: p.id, name: text(p.values.title) ?? "" })) ?? null,
+      currency: options.currency,
+    };
+  },
+});
+
+export const findPeople = defineTool({
+  description:
+    "Look a person up by name to lend or sell them something: at most 10 people whose name contains " +
+    "the text, each with their email so two of one name are told apart. Read-only.",
+  input: z.object({ query: z.string().trim().min(2).max(100) }),
+  output: z.object({
+    people: z.array(z.object({ id: z.string(), name: z.string(), email: z.string().nullable() })),
+  }),
+  risk: "read",
+  permission: LEND,
+  async handler(input, ctx) {
+    const { items } = await ctx.ops.call<{
+      items: { id: string; displayName?: string | null; primaryEmail?: string | null }[];
+    }>("person.list", {
+      filter: { field: "displayName", op: "contains", value: input.query },
+      limit: 10,
+    });
+    return {
+      people: items.map((p) => ({
+        id: p.id,
+        name: p.displayName ?? "",
+        email: p.primaryEmail ?? null,
+      })),
+    };
   },
 });
 

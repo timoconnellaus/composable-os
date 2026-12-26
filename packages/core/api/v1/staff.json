@@ -85530,6 +85530,18 @@
             "type": "string",
             "maxLength": 320
           },
+          "personId": {
+            "description": "Staff only: who is buying, by id, in place of `email`. Their receipt goes to the address on file, if there is one",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "soldAt": {
+            "description": "Staff only: the location it is sold at, whose shelf it comes off. Left out, the order's own",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
           "forPersonId": {
             "description": "Who holds what it gives, when not the buyer: a child linked to the signed-in parent buying it, or anyone staff name. The buyer pays",
             "type": "string",
