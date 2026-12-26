@@ -694,6 +694,18 @@ export default defineExtension({
   dashboards: ticketingDashboards,
   // A buyer's tickets on their Person page; check-ins post to their timeline through the
   // ticket's tracked state and its holder link, and orders through the host (ADR 0429).
+  screens: {
+    // Everybody coming to an event, on its page (stage 183): ticked in, told something, or told it's
+    // off.
+    whoIsComing: {
+      label: "Who's coming",
+      block: "ticketing-who-is-coming",
+      export: "WhoIsComing",
+      width: "narrow",
+      opens: ["whoIsComing"],
+      record: { object: "ticketing.event", as: "eventId", tab: "going" },
+    },
+  },
   recordTabs: {
     personTickets: {
       label: "Tickets",

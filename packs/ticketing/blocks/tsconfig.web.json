@@ -15,9 +15,11 @@
     "rootDirs": [".", "../../../blocks"]
   },
   "include": [
+    "ticketing-book-event/*.tsx",
     "ticketing-events/*.tsx",
     "ticketing-checkout/*.tsx",
     "ticketing-order/*.tsx",
-    "ticketing-my-tickets/*.tsx"
+    "ticketing-my-tickets/*.tsx",
+    "ticketing-who-is-coming/*.tsx"
   ]
 }

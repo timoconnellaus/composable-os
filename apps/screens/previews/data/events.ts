@@ -105,3 +105,38 @@ export const eventAnswers = (
     };
   },
 });
+
+/** Staff's list for the barbecue: one here, a guest still to sign, two asking to be told. */
+export const going: TicketingOperations["x.ticketing.whoIsComing"]["output"] = {
+  event: {
+    id: barbecue.id,
+    name: barbecue.name,
+    startsAt: barbecue.startsAt,
+    endsAt: barbecue.endsAt,
+    timeZone: TIME_ZONE,
+    venue: barbecue.venue,
+    status: "on_sale",
+    places: 40,
+    message: "We're out the front this time",
+    messageAt: at("09:00", day),
+  },
+  people: [
+    { id: "leo", name: "Leo Nair", kind: "child" as const, toSign: false, cameAt: null },
+    { id: "marcus", name: "Marcus Bell", kind: "self" as const, toSign: false, cameAt: null },
+    {
+      id: "priya",
+      name: "Priya Nair",
+      kind: "self" as const,
+      toSign: false,
+      cameAt: at("17:55", day),
+    },
+    { id: "sam", name: "Sam Reddy", kind: "guest" as const, toSign: true, cameAt: null },
+  ].map(({ id, ...one }) => ({
+    ticketId: `tk_${id}`,
+    personId: `per_${id}`,
+    ticketType: "Place",
+    ...one,
+  })),
+  waiting: 2,
+  more: false,
+};

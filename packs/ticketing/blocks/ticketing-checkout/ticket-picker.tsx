@@ -10,6 +10,9 @@
 //
 // A ticket type may be for some people only and may have an offer (stage 170): one for others is left
 // out, and with an offer or a promo code the total is the host's own (`order.quote`).
+//
+// What people on a plan pay and what giving a ticket up gives back are said beside each (stage 183).
+// To book people by name, or where the buyer says what they pay, use ticketing-book-event.
 import {
   type AgreeInput,
   type AgreementsHooks,
@@ -37,7 +40,9 @@ import {
   eventCurrency,
   formatMoney,
   formatPrice,
+  memberLine,
   minorFromInput,
+  stepRows,
 } from "@composable-os/pack-ticketing/client";
 import { type FormEvent, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
@@ -109,8 +114,10 @@ export function TicketPicker({
   const start = ticketing.useStartOrder();
   const checkout = ticketing.useCheckout();
   const [promo, setPromo] = useState<string | null>(null);
-  // The host's price of what is chosen, once an offer or a code may change it.
-  const offers = event.ticketTypes.some((type) => type.offer !== null);
+  // The host's price of what is chosen, once an offer, a code or a member's price may change it.
+  const offers = event.ticketTypes.some(
+    (type) => type.offer !== null || type.members !== null || type.payWhat !== null,
+  );
   const quote = ticketing.useTicketQuote(picker.lines, promo, offers || promo !== null);
   const priced = quote.data ?? null;
   const code = promo ? orderCode(priced) : null;
@@ -225,10 +232,12 @@ export function TicketPicker({
     );
   }
 
-  /** What is paid in full: the host's price once it has given one with money off. */
+  /** What is paid in full: the host's price once it has given one. */
   const full = (
     <>
-      {priced && priced.discount > 0 ? (
+      {priced && priced.discount === 0 ? (
+        formatMoney(priced.total, currency)
+      ) : priced ? (
         <>
           <s className="text-muted-foreground">
             <span className="sr-only">Usually </span>
@@ -273,6 +282,16 @@ export function TicketPicker({
                 {[forWords(type.who), openWords(type.who.needs)].filter(Boolean).join(". ")}
               </span>
             ) : null}
+            {memberLine(type) ? (
+              <span className="text-sm text-muted-foreground">{memberLine(type)}</span>
+            ) : null}
+            {type.price === 0
+              ? null
+              : stepRows(type, event.timeZone).map((row) => (
+                  <span key={row.when} className="text-sm text-muted-foreground">
+                    {`${row.when}: ${row.what}`}
+                  </span>
+                ))}
             {type.offer?.gift ? (
               <span className="text-sm">Free with it: {type.offer.gift}</span>
             ) : null}

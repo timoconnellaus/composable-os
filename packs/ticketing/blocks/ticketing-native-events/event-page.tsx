@@ -10,10 +10,10 @@ import type {
   TicketTypeOnSale,
 } from "@composable-os/pack-ticketing/client";
 import {
+  asksAmount,
   bookWords,
   comingName,
-  costs,
-  currencyDigits,
+  costsMajor,
   eventSpan,
   familyOf,
   notNow,
@@ -331,11 +331,9 @@ function Giving({
   choice: EventChoice;
 }) {
   const least = type.payWhat?.least ?? 0;
-  // Somebody whose own place is free is asked only for the others'.
-  const asks = type.payWhat && !(type.yours === 0 && choice.count === 1 && choice.choice.me);
   return (
     <>
-      {asks ? (
+      {asksAmount(type, choice) ? (
         <View style={styles.giving}>
           <Field
             label={t(choice.count > 1 ? "event.amountEach" : "event.amount")}
@@ -343,12 +341,12 @@ function Giving({
             onChangeText={choice.setAmount}
             keyboardType="decimal-pad"
             placeholder={
-              type.payWhat?.suggested ? major(type.payWhat.suggested, choice.currency) : ""
+              type.payWhat?.suggested ? costsMajor(type.payWhat.suggested, choice.currency) : ""
             }
           />
           {least > 0 ? (
             <Text tone="muted" size="small">
-              {t("event.atLeast", { price: major(least, choice.currency) })}
+              {t("event.atLeast", { price: costsMajor(least, choice.currency) })}
             </Text>
           ) : null}
         </View>
@@ -370,9 +368,6 @@ function Giving({
     </>
   );
 }
-
-const major = (amount: number, currency: string | null) =>
-  costs(Math.round(amount * 10 ** currencyDigits(currency)), currency);
 
 /** What giving a place up gives back, by when: said before they pay. */
 function IfYouCant({ type, facts }: { type: TicketTypeOnSale; facts: EventFacts }) {

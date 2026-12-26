@@ -58,6 +58,10 @@ export function costs(minor: number, currency: string | null): string {
   return formatMajor(major, currency, Number.isInteger(major) ? { digits: 0 } : {});
 }
 
+/** "$15" for 15, as a ticket type holds its amounts. */
+export const costsMajor = (amount: number, currency: string | null): string =>
+  costs(minorOf(amount, currency) ?? 0, currency);
+
 /** The same amount with its cents, where it is money somebody gets back: "$40.00". */
 const inFull = (minor: number, currency: string | null): string =>
   formatMajor(minor / 10 ** currencyDigits(currency), currency);
@@ -249,6 +253,94 @@ export function gotBack(quotes: readonly PlaceQuote[]): string {
     : t("event.pulledOut");
 }
 
+/** What a place needs for it to be given up: which ticket it is, and whose. */
+export type PullingOut = Pick<Coming, "id" | "kind" | "name" | "record">;
+
+/**
+ * Giving places up (ADR 2434): who can't come, what the host says it gives back now, and the press
+ * that does it. `begin` asks the host, each time the question is opened. The press is held to what
+ * was shown: if the step changed meanwhile the host refuses, and the new answer is shown.
+ */
+export function usePullingOut<P extends PullingOut>(
+  { useState }: { useState: UseState },
+  ticketing: Pick<TicketingHooks, "usePullOut">,
+  places: readonly P[],
+  /** Some or all were given up, in words. `all`: nobody is left. */
+  onDone: (words: string, all: boolean) => void,
+) {
+  const { quote, pullOut } = ticketing.usePullOut();
+  const [quotes, setQuotes] = useState<{ place: P; quote: PlaceQuote }[] | null>(null);
+  const [staying, setStaying] = useState<readonly string[]>([]);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  // The answer to an older question is dropped.
+  const [asked] = useState({ last: 0 });
+
+  async function ask() {
+    const mine = ++asked.last;
+    setQuotes(null);
+    try {
+      const all = await Promise.all(
+        places.flatMap((place) =>
+          place.record ? [quote(place.record.id).then((q) => ({ place, quote: q }))] : [],
+        ),
+      );
+      if (mine === asked.last) setQuotes(all.filter((one) => one.quote.reason !== "used"));
+    } catch {
+      if (mine === asked.last) setProblem(t("event.notLoaded"));
+    }
+  }
+  const going = (quotes ?? []).filter((one) => !staying.includes(one.place.id));
+
+  async function go() {
+    setBusy(true);
+    setProblem(null);
+    const done: PlaceQuote[] = [];
+    try {
+      for (const one of going) {
+        await pullOut(one.place.record?.id ?? "", one.quote);
+        done.push(one.quote);
+      }
+      onDone(gotBack(done), going.length === quotes?.length);
+    } catch (error) {
+      if (done.length) {
+        onDone(`${gotBack(done)} ${t("event.partly")}`, false);
+        return;
+      }
+      setProblem(saidByHost(error) ?? t("event.pullOutProblem"));
+      void ask();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return {
+    begin() {
+      setStaying([]);
+      setProblem(null);
+      void ask();
+    },
+    /** The places that can be asked about; null while the host is asked. */
+    places: quotes?.map((one) => one.place) ?? null,
+    /** What it gives back, in words; null while the host is asked. */
+    words: quotes ? wouldGet(going.map((one) => one.quote)) : null,
+    /** Whether there is anything to press. */
+    may: going.length > 0 && going.every((one) => one.quote.gives !== null),
+    leaves: (id: string) => !staying.includes(id),
+    setLeaves: (id: string, on: boolean) =>
+      setStaying((now) => (on ? now.filter((one) => one !== id) : [...now, id])),
+    problem,
+    busy,
+    go,
+  };
+}
+
+/** The host's own sentence, for a rule it names. */
+const saidByHost = (error: unknown): string | null => {
+  const said = error as { message?: unknown; details?: { rule?: unknown } } | null;
+  return typeof said?.message === "string" && said.details?.rule ? said.message : null;
+};
+
 // --- What is chosen on the page -------------------------------------------------------------------
 
 export interface GuestDraft {
@@ -310,6 +402,15 @@ export function placesOf(choice: Choice): OrderPlaceFor[] {
   ];
 }
 
+/**
+ * Whether the page asks what they'd like to pay. Somebody whose own place is free is asked only for
+ * the others'.
+ */
+export const asksAmount = (
+  type: TicketTypeOnSale,
+  { count, choice }: Pick<EventChoice, "count" | "choice">,
+): boolean => type.payWhat !== null && !(type.yours === 0 && count === 1 && choice.me);
+
 /** What stops the button, said when it is pressed; null: nothing. */
 function missing(
   choice: Choice,
@@ -335,13 +436,13 @@ const typed = (text: string, currency: string | null): number | null =>
 
 /** Why the host would not book it, in words for the page. */
 export function bookingProblem(error: unknown): string {
-  const own = error as { message?: unknown; code?: unknown; details?: { rule?: unknown } } | null;
   return (
     ageRefusal(error)?.message ??
     whoRefusal(error)?.message ??
     purchaseErrorWords(error) ??
     // The host's own sentence, for a rule it names: a limit, a sale that closed, a full event.
-    (typeof own?.message === "string" && own.details?.rule ? own.message : t("event.problem"))
+    saidByHost(error) ??
+    t("event.problem")
   );
 }
 
@@ -430,6 +531,7 @@ export function useEventChoice(
         add("guest", { guests: [...choice.guests, { name: "", email: "" }] });
       } else less({ guests: choice.guests.slice(0, n) });
     },
+    removeGuest: (i: number) => less({ guests: choice.guests.filter((_, j) => j !== i) }),
     setGuest: (i: number, next: Partial<GuestDraft>) =>
       change({ guests: choice.guests.map((one, j) => (j === i ? { ...one, ...next } : one)) }),
     setAmount: (text: string) => change({ amount: text }),

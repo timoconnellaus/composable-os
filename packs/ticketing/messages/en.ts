@@ -5,11 +5,14 @@ import { packWords } from "@composable-os/sdk/messages";
 
 export const WORDS: Record<string, string> = {
   // What it costs, and when it can be booked
+  "event.addGuest": "Add a guest",
   "event.amount": "What you'd like to pay",
   "event.amountEach": "What you'd like to pay for each",
   "event.atLeast": "At least {price}.",
   "event.book": "Book {count}",
   "event.bookPrice": "Book {count} · {price}",
+  "event.email": "Your email",
+  "event.emailMissing": "Add your email",
   "event.free": "Free",
   "event.freeForMembers": "Free for {term:customers}",
   "event.freeForSome": "Free on some plans",
@@ -36,6 +39,10 @@ export const WORDS: Record<string, string> = {
   "event.opens": "You can book from {when}.",
   "event.over": "Booking has closed.",
   "event.payWhat": "Pay what you like",
+  "event.remove": "Remove",
+  "event.removeGuest": "Remove guest {n}",
+  "event.signInPrice": "On a plan here? Sign in to get your price.",
+  "event.signIn": "Sign in",
   "event.soldOut": "It's full.",
   "event.tellMe": "Tell me when there's a place",
   "event.tellMeOpen": "Tell me when I can book",
@@ -83,6 +90,32 @@ export const WORDS: Record<string, string> = {
   "event.pullOutStarted": "It has started, so it's too late to pull out.",
   "event.pullOutProblem": "We couldn't do that just now. Try again.",
   "event.partly": "Some places were given up. Look at who's still coming.",
+
+  // For staff: who is coming, ticked in, told something, or told it's off
+  "staff.callOff": "Call it off",
+  "staff.callOffLine":
+    "Everyone going is told why, and their tickets stop working. What they paid goes back to them, once somebody says yes to the refunds.",
+  "staff.callOffTitle": "Call off {name}?",
+  "staff.calledOff": "It's off, and everyone going is being told.",
+  "staff.cameAt": "Came at {time}",
+  "staff.count": "{in} of {all} here",
+  "staff.empty": "Nobody has a ticket yet.",
+  "staff.keepOn": "Keep it on",
+  "staff.lastTold": "Last told {when}: {message}",
+  "staff.message": "Message everyone",
+  "staff.messageLine": "One short line. The event's name and time go with it.",
+  "staff.messageMissing": "Write your message",
+  "staff.messageSend": "Send",
+  "staff.messageSent": "Sent to everyone going.",
+  "staff.messageWhat": "Your message",
+  "staff.more": "This shows the first {count} people.",
+  "staff.noAnswer": "That didn't save. Try again.",
+  "staff.toSign": "Still to sign",
+  "staff.waiting":
+    "{count, plural, one {# person has} other {# people have}} asked to be told when there's a place.",
+  "staff.who": "Who's coming",
+  "staff.why": "Why it's off",
+  "staff.whyMissing": "Say why it's off",
 
   // Shared
   "event.agreeAndBook": "Agree and book",

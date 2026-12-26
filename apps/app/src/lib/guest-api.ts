@@ -182,3 +182,26 @@ export function guestSign({
 }) {
   return op<CoreOutput<"signing.sign">>("signing.sign", data);
 }
+
+// --- A place somebody booked for you, by your own link (stage 183, ADR 2433) ----------------------
+
+export type GuestPlace = CoreOutput<"guest.view">;
+
+/** What the place is, who booked it and what is still to sign (guest.view). */
+export function guestPlace({ data }: { data: { id: string; token: string } }) {
+  return op<GuestPlace>("guest.view", data);
+}
+
+/** Signs for themselves, having said they are 18 or over (guest.sign). */
+export function guestSignPlace({
+  data,
+}: {
+  data: {
+    id: string;
+    token: string;
+    adult: true;
+    agreements: Parameters<typeof guestSign>[0]["data"]["agreements"];
+  };
+}) {
+  return op<CoreOutput<"guest.sign">>("guest.sign", data);
+}
