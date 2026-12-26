@@ -99,6 +99,9 @@ A person's own sessions on a date (default today, the gym's day); for an online 
 | `sessions[].exercises[].last[].load` | number or null | yes |   |   |
 | `sessions[].exercises[].last[].rpe` | number or null | yes |   |   |
 | `sessions[].exercises[].last[].level` | number or null | yes |   |   |
+| `sessions[].exercises[].loads` | array of object |   |   | Each percentage the session's sets name, in kilograms of the person's best one-rep max before it, to the nearest weight the gym's plates make; left out with no best to work from |
+| `sessions[].exercises[].loads[].percent` | number | yes |   |   |
+| `sessions[].exercises[].loads[].kg` | number | yes |   |   |
 | `coachName` | string |   |   |   |
 
 ### sessionGet
@@ -155,6 +158,9 @@ One session: its plan, the bank exercises it uses with the person's last numbers
 | `exercises[].last[].load` | number or null | yes |   |   |
 | `exercises[].last[].rpe` | number or null | yes |   |   |
 | `exercises[].last[].level` | number or null | yes |   |   |
+| `exercises[].loads` | array of object |   |   | Each percentage the session's sets name, in kilograms of the person's best one-rep max before it, to the nearest weight the gym's plates make; left out with no best to work from |
+| `exercises[].loads[].percent` | number | yes |   |   |
+| `exercises[].loads[].kg` | number | yes |   |   |
 | `logged` | array of object | yes |   |   |
 | `logged[].id` | string | yes |   |   |
 | `logged[].item` | string or null | yes |   |   |
@@ -233,6 +239,9 @@ A class type's sessions on a date (default today, the gym's day), with their pla
 | `sessions[].exercises[].last[].load` | number or null | yes |   |   |
 | `sessions[].exercises[].last[].rpe` | number or null | yes |   |   |
 | `sessions[].exercises[].last[].level` | number or null | yes |   |   |
+| `sessions[].exercises[].loads` | array of object |   |   | Each percentage the session's sets name, in kilograms of the person's best one-rep max before it, to the nearest weight the gym's plates make; left out with no best to work from |
+| `sessions[].exercises[].loads[].percent` | number | yes |   |   |
+| `sessions[].exercises[].loads[].kg` | number | yes |   |   |
 | `sessions[].label` | string | yes |   | How a person reads it: Handstands 1 · Press day, or Bodyweight for one a week |
 | `sessions[].series` | array of string | yes |   | The weekly classes (bookings.series) that run it that day; empty when not known (a member, or a session dated by weekday) |
 | `missing` | array of object | yes |   | Weekly classes that day whose session number the week does not have: they run none |
@@ -501,6 +510,7 @@ A person's training at a glance: for each exercise they logged, how many sets, t
 | `exercises[].best.reps` | number or null | yes |   | Most reps in one set |
 | `exercises[].best.seconds` | number or null | yes |   | Longest time in one set |
 | `exercises[].best.metres` | number or null |   |   | Furthest in one set, when one had a distance |
+| `exercises[].counts` | `"weight"`, `"reps"`, `"time"`, `"distance"`, `"rounds"`, `"score"` |   |   | What a goal on it counts: its heaviest weight, most reps, longest time |
 | `assignments` | array of object | yes |   |   |
 | `assignments[].id` | string | yes |   |   |
 | `assignments[].title` | string or null | yes |   |   |
@@ -518,7 +528,7 @@ A person's training at a glance: for each exercise they logged, how many sets, t
 
 ### standing
 
-Where one person stands on each exercise named, from the sets they logged in the last 90 days: the measure (an estimated one-rep max in kilograms for a loaded exercise, worked out from each set by Epley's formula and taken as lifted when the set was one rep; else the most reps in a set, or the longest hold or time in seconds), the latest day's figure with its date, how far it has moved since the first day of the window, the figures day by day for a trend, and the latest days as history with the best marked; and the person's name. Give percents for an exercise to get each as kilograms of the person's one-rep max, to the nearest 2.5 kg. An exercise with no sets in the window has no measure. What the program builder shows beside each exercise of one person's program. Read-only. Staff, and a coach for a client they look after; never a member.
+Where one person stands on each exercise named, from the sets they logged in the last 90 days: the measure (an estimated one-rep max in kilograms for a loaded exercise, worked out from each set by Epley's formula and taken as lifted when the set was one rep; else the most reps in a set, or the longest hold or time in seconds), the latest day's figure with its date, how far it has moved since the first day of the window, the figures day by day for a trend, and the latest days as history with the best marked; and the person's name. Give percents for an exercise to get each as kilograms of the person's best one-rep max of those 90 days (of any time when they logged none in them), to the nearest weight the gym's plates make, as their session shows it. An exercise with no sets in the window has no measure. What the program builder shows beside each exercise of one person's program. Read-only. Staff, and a coach for a client they look after; never a member.
 
 |  |  |
 | --- | --- |
@@ -2049,6 +2059,497 @@ For the signed-in member: how many workouts a week they go for, 1 to 7, from thi
 | `thisWeek` | number | yes |   | Workouts finished this week, Monday to Sunday |
 | `weeksInARow` | number | yes |   | Weeks in a row the goal was met, up to this week or last |
 
+### tests
+
+The gym's tests with a person's results in each: their best (the lowest where lower is better, such as a time), their latest, every result oldest first, and the week it is due again. And `workouts`: whole workouts they have a result for (a time, or rounds and reps), the latest first. A member reads their own; staff name the person. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff`, `customer` |
+| Permission | `programs:coach` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string |   | min length 1, max length 64 | Staff: the person. A member is always themselves. |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `tests` | array of object | yes |   |   |
+| `tests[].id` | string | yes |   |   |
+| `tests[].name` | string | yes |   |   |
+| `tests[].measure` | `"weight"`, `"reps"`, `"time"`, `"distance"`, `"rounds"`, `"score"` | yes |   |   |
+| `tests[].better` | `"higher"`, `"lower"` | yes |   |   |
+| `tests[].againEvery` | number or null | yes |   | Weeks until it is done again |
+| `tests[].coachesOnly` | boolean | yes |   | Only a coach adds its results |
+| `tests[].mayAdd` | boolean | yes |   |   |
+| `tests[].best` | object or null | yes |   |   |
+| `tests[].best.id` | string | yes |   |   |
+| `tests[].best.date` | string | yes |   |   |
+| `tests[].best.measure` | `"weight"`, `"reps"`, `"time"`, `"distance"`, `"rounds"`, `"score"` | yes |   |   |
+| `tests[].best.value` | number | yes |   | Kilograms, reps, seconds or metres; rounds and reps as rounds × 1000 + reps |
+| `tests[].best.text` | string | yes |   | As a person reads it: 8:42 |
+| `tests[].best.weightUsed` | string or null | yes |   |   |
+| `tests[].best.scaling` | `"written"`, `"changed"` or null | yes |   |   |
+| `tests[].best.note` | string or null | yes |   |   |
+| `tests[].best.recordedAs` | string or null | yes |   |   |
+| `tests[].best.recordedByName` | string or null | yes |   |   |
+| `tests[].latest` | object or null | yes |   |   |
+| `tests[].latest.id` | string | yes |   |   |
+| `tests[].latest.date` | string | yes |   |   |
+| `tests[].latest.measure` | `"weight"`, `"reps"`, `"time"`, `"distance"`, `"rounds"`, `"score"` | yes |   |   |
+| `tests[].latest.value` | number | yes |   | Kilograms, reps, seconds or metres; rounds and reps as rounds × 1000 + reps |
+| `tests[].latest.text` | string | yes |   | As a person reads it: 8:42 |
+| `tests[].latest.weightUsed` | string or null | yes |   |   |
+| `tests[].latest.scaling` | `"written"`, `"changed"` or null | yes |   |   |
+| `tests[].latest.note` | string or null | yes |   |   |
+| `tests[].latest.recordedAs` | string or null | yes |   |   |
+| `tests[].latest.recordedByName` | string or null | yes |   |   |
+| `tests[].next` | string or null | yes |   | The Monday of the week it is due again |
+| `tests[].results` | array of object | yes |   | Oldest first |
+| `tests[].results[].id` | string | yes |   |   |
+| `tests[].results[].date` | string | yes |   |   |
+| `tests[].results[].measure` | `"weight"`, `"reps"`, `"time"`, `"distance"`, `"rounds"`, `"score"` | yes |   |   |
+| `tests[].results[].value` | number | yes |   | Kilograms, reps, seconds or metres; rounds and reps as rounds × 1000 + reps |
+| `tests[].results[].text` | string | yes |   | As a person reads it: 8:42 |
+| `tests[].results[].weightUsed` | string or null | yes |   |   |
+| `tests[].results[].scaling` | `"written"`, `"changed"` or null | yes |   |   |
+| `tests[].results[].note` | string or null | yes |   |   |
+| `tests[].results[].recordedAs` | string or null | yes |   |   |
+| `tests[].results[].recordedByName` | string or null | yes |   |   |
+| `workouts` | array of object | yes |   |   |
+| `workouts[].key` | string | yes |   |   |
+| `workouts[].name` | string | yes |   |   |
+| `workouts[].best` | object | yes |   |   |
+| `workouts[].best.id` | string | yes |   |   |
+| `workouts[].best.date` | string | yes |   |   |
+| `workouts[].best.measure` | `"weight"`, `"reps"`, `"time"`, `"distance"`, `"rounds"`, `"score"` | yes |   |   |
+| `workouts[].best.value` | number | yes |   | Kilograms, reps, seconds or metres; rounds and reps as rounds × 1000 + reps |
+| `workouts[].best.text` | string | yes |   | As a person reads it: 8:42 |
+| `workouts[].best.weightUsed` | string or null | yes |   |   |
+| `workouts[].best.scaling` | `"written"`, `"changed"` or null | yes |   |   |
+| `workouts[].best.note` | string or null | yes |   |   |
+| `workouts[].best.recordedAs` | string or null | yes |   |   |
+| `workouts[].best.recordedByName` | string or null | yes |   |   |
+| `workouts[].latest` | object | yes |   |   |
+| `workouts[].latest.id` | string | yes |   |   |
+| `workouts[].latest.date` | string | yes |   |   |
+| `workouts[].latest.measure` | `"weight"`, `"reps"`, `"time"`, `"distance"`, `"rounds"`, `"score"` | yes |   |   |
+| `workouts[].latest.value` | number | yes |   | Kilograms, reps, seconds or metres; rounds and reps as rounds × 1000 + reps |
+| `workouts[].latest.text` | string | yes |   | As a person reads it: 8:42 |
+| `workouts[].latest.weightUsed` | string or null | yes |   |   |
+| `workouts[].latest.scaling` | `"written"`, `"changed"` or null | yes |   |   |
+| `workouts[].latest.note` | string or null | yes |   |   |
+| `workouts[].latest.recordedAs` | string or null | yes |   |   |
+| `workouts[].latest.recordedByName` | string or null | yes |   |   |
+| `workouts[].results` | array of object | yes |   |   |
+| `workouts[].results[].id` | string | yes |   |   |
+| `workouts[].results[].date` | string | yes |   |   |
+| `workouts[].results[].measure` | `"weight"`, `"reps"`, `"time"`, `"distance"`, `"rounds"`, `"score"` | yes |   |   |
+| `workouts[].results[].value` | number | yes |   | Kilograms, reps, seconds or metres; rounds and reps as rounds × 1000 + reps |
+| `workouts[].results[].text` | string | yes |   | As a person reads it: 8:42 |
+| `workouts[].results[].weightUsed` | string or null | yes |   |   |
+| `workouts[].results[].scaling` | `"written"`, `"changed"` or null | yes |   |   |
+| `workouts[].results[].note` | string or null | yes |   |   |
+| `workouts[].results[].recordedAs` | string or null | yes |   |   |
+| `workouts[].results[].recordedByName` | string or null | yes |   |   |
+| `capped` | boolean | yes |   |   |
+
+### resultSave
+
+Save a person's result: of one of the gym's tests (testId), or of a whole session's workout done for time or for rounds (sessionId; on a class session staff name the person). Give `value` in the measure's unit (kilograms, reps, seconds, metres, a score), or rounds and reps. One result a test a day and one a session: saving again changes it. A member saves their own, and not in a test only coaches add to. A result of the past is dated. Returns it.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff`, `customer` |
+| Permission | `programs:coach` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `testId` | string |   | min length 1, max length 64 |   |
+| `sessionId` | string |   | min length 1, max length 64 |   |
+| `personId` | string |   | min length 1, max length 64 | Staff: the person. A member is always themselves. |
+| `date` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The day it was done; left out, today or the session's day |
+| `value` | number |   | ≥ 0, ≤ 1000000 |   |
+| `rounds` | integer |   | ≥ 0, ≤ 999 |   |
+| `reps` | integer |   | ≥ 0, ≤ 999 | Reps past the last whole round |
+| `weightUsed` | string |   | max length 60 | As they say it: 43 kg |
+| `scaling` | `"written"`, `"changed"` |   |   | Done as written, or changed |
+| `note` | string |   | max length 500 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `date` | string | yes |   |   |
+| `measure` | `"weight"`, `"reps"`, `"time"`, `"distance"`, `"rounds"`, `"score"` | yes |   |   |
+| `value` | number | yes |   | Kilograms, reps, seconds or metres; rounds and reps as rounds × 1000 + reps |
+| `text` | string | yes |   | As a person reads it: 8:42 |
+| `weightUsed` | string or null | yes |   |   |
+| `scaling` | `"written"`, `"changed"` or null | yes |   |   |
+| `note` | string or null | yes |   |   |
+| `recordedAs` | string or null | yes |   |   |
+| `recordedByName` | string or null | yes |   |   |
+
+### resultRemove
+
+Take back a result of a test or a workout: to the Trash, where staff can restore it. A member takes back their own, staff a person's. For staff the approval policy may hold it for a person: `waiting` says so.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff`, `customer` |
+| Permission | `programs:coach` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `resultId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `removed` | boolean | yes |   |   |
+| `waiting` | boolean | yes |   |   |
+
+### workoutResult
+
+Whether a session's workout has one result (its last part done for time or for as many rounds as possible), the person's result on it, and `last`: theirs the last time they did the same workout, on any session. A member reads their own; staff name the person on a class session. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff`, `customer` |
+| Permission | `programs:coach` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `sessionId` | string | yes | min length 1, max length 64 |   |
+| `personId` | string |   | min length 1, max length 64 | Staff: the person. A member is always themselves. |
+| `date` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | A queued class session (weekly): the class's date |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `measure` | `"time"`, `"rounds"` or null | yes |   | Null when it has no one result |
+| `result` | object or null | yes |   |   |
+| `result.id` | string | yes |   |   |
+| `result.date` | string | yes |   |   |
+| `result.measure` | `"weight"`, `"reps"`, `"time"`, `"distance"`, `"rounds"`, `"score"` | yes |   |   |
+| `result.value` | number | yes |   | Kilograms, reps, seconds or metres; rounds and reps as rounds × 1000 + reps |
+| `result.text` | string | yes |   | As a person reads it: 8:42 |
+| `result.weightUsed` | string or null | yes |   |   |
+| `result.scaling` | `"written"`, `"changed"` or null | yes |   |   |
+| `result.note` | string or null | yes |   |   |
+| `result.recordedAs` | string or null | yes |   |   |
+| `result.recordedByName` | string or null | yes |   |   |
+| `last` | object or null | yes |   |   |
+| `last.id` | string | yes |   |   |
+| `last.date` | string | yes |   |   |
+| `last.measure` | `"weight"`, `"reps"`, `"time"`, `"distance"`, `"rounds"`, `"score"` | yes |   |   |
+| `last.value` | number | yes |   | Kilograms, reps, seconds or metres; rounds and reps as rounds × 1000 + reps |
+| `last.text` | string | yes |   | As a person reads it: 8:42 |
+| `last.weightUsed` | string or null | yes |   |   |
+| `last.scaling` | `"written"`, `"changed"` or null | yes |   |   |
+| `last.note` | string or null | yes |   |   |
+| `last.recordedAs` | string or null | yes |   |   |
+| `last.recordedByName` | string or null | yes |   |   |
+
+### scans
+
+A person's body scans, oldest first: each with its day, its numbers, who added it and the file kept with it. `state` is on; off while the gym has not turned body scans on; child for someone under 18; closed for staff who do not coach the person now. Only the person and the coach they are with now ever read one: an assistant or an automation gets none. `numbers` are the ones the gym uses. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff`, `customer` |
+| Permission | `programs:coach` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string |   | min length 1, max length 64 | Staff: the person. A member is always themselves. |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `state` | `"on"`, `"off"`, `"child"`, `"closed"` | yes |   |   |
+| `mayAdd` | boolean | yes |   |   |
+| `numbers` | array of object | yes |   |   |
+| `numbers[].id` | string | yes |   |   |
+| `numbers[].name` | string | yes |   |   |
+| `numbers[].unit` | string or null | yes |   |   |
+| `scans` | array of object | yes |   |   |
+| `scans[].id` | string | yes |   |   |
+| `scans[].date` | string | yes |   |   |
+| `scans[].numbers` | array of object | yes |   |   |
+| `scans[].numbers[].id` | string | yes |   |   |
+| `scans[].numbers[].name` | string | yes |   |   |
+| `scans[].numbers[].unit` | string |   |   |   |
+| `scans[].numbers[].value` | number | yes |   |   |
+| `scans[].file` | string or null | yes |   | The file kept with it, opened with photo.open |
+| `scans[].addedAs` | string or null | yes |   |   |
+| `scans[].addedByName` | string or null | yes |   |   |
+
+### scanAdd
+
+A member adds a body scan of their own, where the gym lets members: the numbers read off it by a person, for the ones the gym uses, and optionally a picture or PDF of it. Seen only by the person and the coach they are with now. Refused while the gym has body scans off, and for anyone under 18.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `customer` |
+| Kept from the audit log | `date`, `numbers`, `file` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `key` | string | yes | min length 8, max length 64, pattern `^[A-Za-z0-9_-]+$` | Made by the screen and kept by it: a save sent twice makes one record |
+| `date` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The day of the scan; left out, today |
+| `numbers` | array of object | yes | at least 1, at most 20 | Each number read off the scan, by the id `scans` gives it |
+| `numbers[].id` | string | yes | min length 1, max length 64 |   |
+| `numbers[].value` | number | yes | ≥ 0, ≤ 100000 |   |
+| `file` | string |   | min length 1, max length 64 | A picture or PDF of it, uploaded with photo.upload |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `ok` | `true` | yes |   |   |
+
+### clientScanAdd
+
+A coach adds a body scan of someone they coach now: the numbers read off it by a person, for the ones the gym uses, and optionally a picture or PDF of it. Seen only by the person and the coach they are with now. Refused while the gym has body scans off, and for anyone under 18.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `programs:coach` |
+| Who may call it | a person only (`humanOnly`) |
+| Kept from the audit log | `personId`, `date`, `numbers`, `file` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `key` | string | yes | min length 8, max length 64, pattern `^[A-Za-z0-9_-]+$` | Made by the screen and kept by it: a save sent twice makes one record |
+| `date` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The day of the scan; left out, today |
+| `numbers` | array of object | yes | at least 1, at most 20 | Each number read off the scan, by the id `scans` gives it |
+| `numbers[].id` | string | yes | min length 1, max length 64 |   |
+| `numbers[].value` | number | yes | ≥ 0, ≤ 100000 |   |
+| `file` | string |   | min length 1, max length 64 | A picture or PDF of it, uploaded with photo.upload |
+| `personId` | string | yes | min length 1, max length 64 | The person, someone you coach now |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `ok` | `true` | yes |   |   |
+
+### scanRemove
+
+A member deletes one of their body scans, with the file kept with it. It cannot be brought back.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `scanId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `ok` | `true` | yes |   |   |
+
+### clientScanRemove
+
+A coach deletes a body scan of someone they coach now, such as one added by mistake, with the file kept with it.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `programs:coach` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `scanId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `ok` | `true` | yes |   |   |
+
+### targets
+
+A person's goals, the newest first: in words, or a number to reach in an exercise or a test, perhaps by a day; for a number, how far along they are and the day they reached it. A goal reached stays in the list. A member reads their own; a coach those of someone they coach now; an assistant or an automation gets none. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff`, `customer` |
+| Permission | `programs:coach` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string |   | min length 1, max length 64 | Staff: the person. A member is always themselves. |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `goals` | array of object | yes |   |   |
+| `goals[].id` | string | yes |   |   |
+| `goals[].words` | string | yes |   | The goal as it reads: Deadlift 100 kg |
+| `goals[].kind` | `"words"`, `"number"` | yes |   |   |
+| `goals[].by` | string or null | yes |   |   |
+| `goals[].exerciseId` | string or null | yes |   |   |
+| `goals[].testId` | string or null | yes |   |   |
+| `goals[].measure` | `"weight"`, `"reps"`, `"time"`, `"distance"`, `"rounds"`, `"score"` or null | yes |   |   |
+| `goals[].target` | number or null | yes |   |   |
+| `goals[].start` | number or null | yes |   | Their best when it was set |
+| `goals[].now` | number or null | yes |   | Their best now |
+| `goals[].nowText` | string or null | yes |   |   |
+| `goals[].percent` | number or null | yes |   | How far along, 0 to 100; null for words alone |
+| `goals[].reachedOn` | string or null | yes |   |   |
+| `goals[].setAs` | string or null | yes |   |   |
+| `goals[].setByName` | string or null | yes |   |   |
+| `goals[].setOn` | string or null | yes |   |   |
+
+### targetSave
+
+A member sets or changes a goal of their own: in words, or a number to reach in an exercise (its heaviest weight, most reps, longest time or furthest) or in one of the gym's tests, perhaps by a day. Never a body number. Give goalId to change one's words, number or day, or to say a goal in words is done.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `customer` |
+| Kept from the audit log | `words`, `exerciseId`, `testId`, `target`, `by` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `goalId` | string |   | min length 1, max length 64 | A goal to change; left out, a new one |
+| `key` | string |   | min length 8, max length 64, pattern `^[A-Za-z0-9_-]+$` | A new goal's: a save sent twice makes one |
+| `words` | string |   | min length 1, max length 200 | A goal in words |
+| `exerciseId` | string |   | min length 1, max length 64 |   |
+| `testId` | string |   | min length 1, max length 64 |   |
+| `target` | number |   | ≥ 0, ≤ 1000000 | The number to reach, in the exercise's or test's unit, as results are kept |
+| `by` | string or null |   |   | The day to reach it by |
+| `done` | boolean |   |   | A goal in words: reached, or not after all |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `ok` | `true` | yes |   |   |
+
+### clientTargetSave
+
+A coach sets or changes a goal of someone they coach now: in words, or a number to reach in an exercise (its heaviest weight, most reps, longest time or furthest) or in one of the gym's tests, perhaps by a day. Never a body number. Give goalId to change one's words, number or day, or to say a goal in words is done.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `programs:coach` |
+| Who may call it | a person only (`humanOnly`) |
+| Kept from the audit log | `personId`, `words`, `exerciseId`, `testId`, `target`, `by` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `goalId` | string |   | min length 1, max length 64 | A goal to change; left out, a new one |
+| `key` | string |   | min length 8, max length 64, pattern `^[A-Za-z0-9_-]+$` | A new goal's: a save sent twice makes one |
+| `words` | string |   | min length 1, max length 200 | A goal in words |
+| `exerciseId` | string |   | min length 1, max length 64 |   |
+| `testId` | string |   | min length 1, max length 64 |   |
+| `target` | number |   | ≥ 0, ≤ 1000000 | The number to reach, in the exercise's or test's unit, as results are kept |
+| `by` | string or null |   |   | The day to reach it by |
+| `done` | boolean |   |   | A goal in words: reached, or not after all |
+| `personId` | string | yes | min length 1, max length 64 | The person, someone you coach now |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `ok` | `true` | yes |   |   |
+
+### targetRemove
+
+A member deletes one of their goals.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `goalId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `ok` | `true` | yes |   |   |
+
+### clientTargetRemove
+
+A coach deletes a goal of someone they coach now, such as one set by mistake.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `programs:coach` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `goalId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `ok` | `true` | yes |   |   |
+
 ## Automations
 
 ### startOnDate
@@ -2082,5 +2583,6 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`settings.timezone`](/reference/operations/settings/#settingstimezone)
 - [`record.usedBy`](/reference/operations/record/#recordusedby)
 - [`extensionSettings.mine`](/reference/operations/extensionsettings/#extensionsettingsmine)
+- [`record.adultMayKeep`](/reference/operations/record/#recordadultmaykeep)
 
 Host modules it asks for: `ops`, `ai`.

@@ -6,10 +6,12 @@ import {
 import { Today } from "../../../packs/programs/blocks/programs-today/today.tsx";
 import { fakeClient, react, TODAY } from "../src/fake.ts";
 import { sessionGet, today } from "./data/programs.ts";
+import { resultsAnswers } from "./data/results.ts";
 
 const programs = createProgramsHooks(
   react,
   fakeClient<ProgramsOperations>(PROGRAMS_HOOKS_CALL, {
+    ...resultsAnswers,
     "settings.timezone": { timezone: "Australia/Sydney", chosen: true },
     "x.programs.today": today,
     // Nothing waits for a date and nothing starts later.

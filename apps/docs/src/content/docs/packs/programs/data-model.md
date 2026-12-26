@@ -1190,6 +1190,352 @@ How many workouts a week a member goes for, by the week each number began.
 
 </details>
 
+## Test (`programs.test`)
+
+Something the gym tests people on (2 km row, max pull-ups): how it is measured, whether a higher or a lower result is better, and how often it is done again.
+
+|  |  |
+| --- | --- |
+| Plural | Tests |
+| Title field | `name` |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `programs`, position 30 |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`unique`](/reference/behaviours/#unique), [`signedIn`](/reference/behaviours/#signedin) |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `name` | `text` | Name | yes |   |   |
+| `measure` | `select` | Measured in | yes | one of `weight`, `reps`, `time`, `distance`, `rounds`, `score` |   |
+| `better` | `select` | Which is better | yes | one of `higher`, `lower`; default `"higher"` |   |
+| `againEvery` | `number` | Again every (weeks) |   | min 1; max 104 | Left empty, no next test is shown. |
+| `coachesOnly` | `boolean` | Only coaches add results |   | default `false` |   |
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "byHand": {
+    "label": "New test",
+    "fields": [
+      "name",
+      "measure",
+      "better",
+      "againEvery"
+    ]
+  },
+  "unique": [
+    {
+      "fields": [
+        "name"
+      ]
+    }
+  ],
+  "signedIn": {
+    "read": [
+      "name",
+      "measure",
+      "better",
+      "againEvery",
+      "coachesOnly"
+    ]
+  }
+}
+```
+
+</details>
+
+## Result (`programs.result`)
+
+What a person got in one of the gym's tests, or for a whole workout done for time or for rounds: the number, the weight used and whether it was done as written.
+
+|  |  |
+| --- | --- |
+| Plural | Results |
+| Title field | `label` |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `programs`, position 31 |
+| Behaviours | [`unique`](/reference/behaviours/#unique), [`customer`](/reference/behaviours/#customer) |
+| Indexes | `person, date`; `person, workoutKey, date`; `test`; `session` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `label` | `text` | Result | yes |   |   |
+| `person` | `relation` | Person | yes | to `person` |   |
+| `test` | `relation` | Test |   | to `programs.test` |   |
+| `session` | `relation` | Session |   | to `programs.session` |   |
+| `workoutName` | `text` | Workout |   |   |   |
+| `workoutKey` | `text` | Workout key |   |   | Names the work itself, so the same workout finds its last result. |
+| `measure` | `select` | Measured in | yes | one of `weight`, `reps`, `time`, `distance`, `rounds`, `score` | The test's when it was done. |
+| `value` | `number` | Number | yes | min 0; max 1000000 | In the measure's unit: kilograms, reps, seconds, metres. Rounds and reps are kept as rounds times 1,000 plus the reps. |
+| `weightUsed` | `text` | Weight used |   |   |   |
+| `scaling` | `select` | How it was done |   | one of `written`, `changed` |   |
+| `date` | `date` | Date | yes |   |   |
+| `note` | `text` | Note |   |   |   |
+| `recordedAs` | `select` | Recorded by |   | one of `self`, `staff` |   |
+| `recordedBy` | `user` | Recorded by (coach) |   |   |   |
+| `recordedByName` | `text` | Recorded by (coach) |   |   |   |
+| `resultKey` | `text` | Result key |   |   | One result a test a day, and one a session, however many saves arrive. |
+
+### Relations
+
+- `person` → `person`
+- `test` → `programs.test`
+- `session` → `programs.session`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "unique": [
+    {
+      "fields": [
+        "person",
+        "resultKey"
+      ]
+    }
+  ],
+  "customer": {
+    "field": "person",
+    "read": [
+      "label",
+      "test",
+      "session",
+      "workoutName",
+      "workoutKey",
+      "measure",
+      "value",
+      "weightUsed",
+      "scaling",
+      "date",
+      "note",
+      "recordedAs",
+      "recordedByName",
+      "resultKey"
+    ],
+    "write": [],
+    "delete": true
+  }
+}
+```
+
+</details>
+
+## Body number (`programs.bodynumber`)
+
+A number read off a body scan (weight, body fat, muscle), with its unit. A gym ticks the ones it uses and adds its own.
+
+|  |  |
+| --- | --- |
+| Plural | Body scan numbers |
+| Title field | `name` |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `programs`, position 32 |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`unique`](/reference/behaviours/#unique), [`signedIn`](/reference/behaviours/#signedin) |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `name` | `text` | Name | yes |   |   |
+| `unit` | `text` | Unit |   |   | kg, %, cm. Left empty for a plain number. |
+| `used` | `boolean` | We use this |   | default `true` |   |
+| `order` | `number` | Order |   | min 0 |   |
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "byHand": {
+    "label": "New number",
+    "fields": [
+      "name",
+      "unit",
+      "used"
+    ]
+  },
+  "unique": [
+    {
+      "fields": [
+        "name"
+      ]
+    }
+  ],
+  "signedIn": {
+    "read": [
+      "name",
+      "unit",
+      "used",
+      "order"
+    ]
+  }
+}
+```
+
+</details>
+
+## Body scan (`programs.scan`)
+
+One body scan: its day, the numbers a person read off it and, if they kept it, the file. Read by the person and the coach they are with now alone.
+
+|  |  |
+| --- | --- |
+| Plural | Body scans |
+| Title field | `label` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`unique`](/reference/behaviours/#unique), [`customer`](/reference/behaviours/#customer) |
+| Indexes | `person, date` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `label` | `text` | Name | yes |   |   |
+| `person` | `relation` | Person | yes | to `person` |   |
+| `date` | `date` | Date | yes |   |   |
+| `numbers` | `document` | Numbers | yes |   | Each with its name and unit as they were that day. |
+| `file` | `file` | File |   |   |   |
+| `addedAs` | `select` | Added by |   | one of `self`, `staff` |   |
+| `addedByName` | `text` | Added by (coach) |   |   |   |
+| `scanKey` | `text` | Key |   |   |   |
+
+### Relations
+
+- `person` → `person`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "unique": [
+    {
+      "fields": [
+        "person",
+        "scanKey"
+      ]
+    }
+  ],
+  "customer": {
+    "field": "person",
+    "read": [
+      "label",
+      "date",
+      "numbers",
+      "file",
+      "addedAs",
+      "addedByName",
+      "scanKey"
+    ],
+    "write": [
+      "file"
+    ],
+    "createOnly": [
+      "file"
+    ],
+    "delete": "private",
+    "private": true,
+    "teamWrites": true,
+    "adults": true
+  }
+}
+```
+
+</details>
+
+## Goal (`programs.target`)
+
+A goal of one person's: in words, or a number to reach in an exercise or a test, perhaps by a day. Read by the person and the coach they are with now alone.
+
+|  |  |
+| --- | --- |
+| Plural | Goals |
+| Title field | `words` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`unique`](/reference/behaviours/#unique), [`customer`](/reference/behaviours/#customer) |
+| Indexes | `person` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `words` | `text` | Goal | yes |   |   |
+| `person` | `relation` | Person | yes | to `person` |   |
+| `exercise` | `relation` | Exercise |   | to `programs.exercise` |   |
+| `test` | `relation` | Test |   | to `programs.test` |   |
+| `measure` | `select` | Measured in |   | one of `weight`, `reps`, `time`, `distance`, `rounds`, `score` |   |
+| `better` | `select` | Which is better |   | one of `higher`, `lower` |   |
+| `target` | `number` | Number to reach |   | min 0; max 1000000 |   |
+| `start` | `number` | Best when it was set |   | min 0; max 1000000 |   |
+| `by` | `date` | By |   |   |   |
+| `doneOn` | `date` | Done on |   |   | A goal in words, once it is done. |
+| `setAs` | `select` | Set by |   | one of `self`, `staff` |   |
+| `setByName` | `text` | Set by (coach) |   |   |   |
+| `setOn` | `date` | Set on |   |   |   |
+| `targetKey` | `text` | Key |   |   |   |
+
+### Relations
+
+- `person` → `person`
+- `exercise` → `programs.exercise`
+- `test` → `programs.test`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "unique": [
+    {
+      "fields": [
+        "person",
+        "targetKey"
+      ]
+    }
+  ],
+  "customer": {
+    "field": "person",
+    "read": [
+      "words",
+      "exercise",
+      "test",
+      "measure",
+      "better",
+      "target",
+      "start",
+      "by",
+      "doneOn",
+      "setAs",
+      "setByName",
+      "setOn",
+      "targetKey"
+    ],
+    "write": [],
+    "delete": "private",
+    "private": true,
+    "teamWrites": true
+  }
+}
+```
+
+</details>
+
 ## Fields on other objects
 
 ### On `bookings.series`
