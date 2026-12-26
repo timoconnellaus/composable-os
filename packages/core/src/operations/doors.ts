@@ -46,19 +46,16 @@ import { keysOf, listFacts, timesOf } from "../door/list.ts";
 import { DOOR_REASONS, DOOR_STEPS, type DoorReason, mayComeIn, placeNow } from "../door/may.ts";
 import { readingOnce } from "../door/read-once.ts";
 import { loadDoor, planSources } from "../door/settings.ts";
-import { type DoorsDueDeps, doorsStep } from "../door/step.ts";
 import { queueVisit } from "../door/visits.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import { newId } from "../ids.ts";
-import { invoke } from "../invoke.ts";
 import { homeOf } from "../locations/home.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { loadOrderCurrency } from "../orders/settings.ts";
 import { addPendingCharge } from "../owing/charges.ts";
 import { holdsPermission } from "../principals.ts";
 import { jsonList } from "../records/common.ts";
-import { SYSTEM_USER } from "../users.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
 import { titleOf } from "./record-defaults.ts";
 
@@ -1315,24 +1312,6 @@ async function takeOne(ctx: HandlerContext, door: HostDoor, event: CompanyEvent)
     people: event.people,
   });
   return true;
-}
-
-/** The minute cron's step for linked doors (door/step.ts), with its calls as the host. */
-export function runDoorsDue(deps: DoorsDueDeps) {
-  const ctx = {
-    actor: "automation" as const,
-    user: SYSTEM_USER,
-    origin: { surface: "system" as const, automationId: "system.doors" },
-    db: deps.db,
-    ...(deps.floor ? { floor: deps.floor } : {}),
-    ...(deps.clock ? { clock: deps.clock } : {}),
-    ...(deps.events ? { events: deps.events } : {}),
-  };
-  return doorsStep(deps, {
-    changes: (input) => invoke("door.list.changes", input, ctx),
-    work: (input) => invoke("door.list.work", input, ctx),
-    happened: (input) => invoke("door.events.take", input, ctx),
-  });
 }
 
 export const linkedDoorOperations = [

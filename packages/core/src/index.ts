@@ -181,6 +181,7 @@ export {
 export * from "./diff.ts";
 export * from "./discounts/index.ts";
 export { purgeDoorEvents, remindDoorCodes } from "./door/code.ts";
+export { runDoorsDue } from "./door/due.ts";
 export { runDuplicateCron } from "./duplicates/cron.ts";
 export * from "./duplicates/normalise.ts";
 export * from "./duplicates/rules.ts";
@@ -309,7 +310,6 @@ export * from "./operations/content.ts";
 export * from "./operations/count.ts";
 export * from "./operations/customer.ts";
 export * from "./operations/dashboard.ts";
-export { runDoorsDue } from "./operations/doors.ts";
 export * from "./operations/duplicate.ts";
 export * from "./operations/export.ts";
 export * from "./operations/extension.ts";
