@@ -886,7 +886,10 @@ Start a plan from the phone app, as the signed-in customer: as subscription.star
 | `plan.object` | string | yes | min length 1, max length 80 | The plan's object |
 | `plan.id` | string | yes | min length 1, max length 64 | The plan |
 | `priceId` | string |   | min length 1, max length 64 | The plan's price to join on; needed when the plan has several |
+| `location` | string |   | min length 1, max length 64 | The home location of someone new here: whose price they pay. Kept as theirs. Refused (rule home_location) when it is not the home location they have, which is the main one for anybody who already holds something and never chose |
 | `offerId` | string |   | min length 1, max length 64 | Take your continuation offer (subscription.offer.mine): free until its date, then charged. A signed-in customer's own offer only. |
+| `holderPersonId` | string |   | min length 1, max length 64 | The Person who holds what it gives, when not the payer: a child whose parent pays. A signed-in customer names a child linked to them; staff anyone. The payer is billed; the trial and access are the holder's. |
+| `code` | string |   | min length 1, max length 64 | A promo code: refused when it does not apply to this plan for this person |
 
 ### Output
 
@@ -898,7 +901,11 @@ Start a plan from the phone app, as the signed-in customer: as subscription.star
 | `currency` | string | yes |   |   |
 | `interval` | `"week"`, `"month"`, `"year"` | yes |   |   |
 | `intervalCount` | number | yes |   | Paid every this many of `interval` |
-| `today` | number | yes |   | Paid on the provider's page now, in minor units |
+| `today` | number | yes |   | Paid on the provider's page now, joining fees with it, in minor units |
+| `fees` | array of object | yes |   | Joining fees inside `today`, charged once; none for someone already on such a plan |
+| `fees[].id` | string | yes |   | The fee's record |
+| `fees[].name` | string | yes |   |   |
+| `fees[].amount` | number | yes |   | In minor units, tax included |
 | `committedUntil` | string or null | yes |   | The contract's last moment, or null |
 | `trialDays` | number or null | yes |   | The free days given; null: charged from the start |
 | `freeUntil` | string or null | yes |   | Free until this moment (a continuation offer taken), then charged; else null |
