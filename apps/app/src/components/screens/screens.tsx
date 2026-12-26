@@ -16,13 +16,7 @@ import { FieldError } from "@composable-os/ui/components/field";
 import type { PageWidth } from "@composable-os/ui/components/page-layout";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { named } from "@composable-os/ui/lib/cos-name";
-import {
-  type QueryClient,
-  queryOptions,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouteContext } from "@tanstack/react-router";
 import { TriangleAlertIcon } from "lucide-react";
 import {
@@ -38,41 +32,21 @@ import { EmptyState } from "#/components/empty-state";
 
 export { NotFoundPage } from "#/components/not-found";
 
-import type { CoreOutput } from "@composable-os/core";
 import { ADDRESS_RULES, addressLookup } from "#/lib/address-lookup";
 import { useLiveRefresh } from "#/lib/live";
-import { callOp } from "#/lib/operations";
+import {
+  MY_SCREENS_KEY,
+  type MyScreen,
+  myScreensQuery,
+  readMyScreens,
+  useMyScreens,
+} from "#/lib/my-screens";
 import { pointAt } from "#/lib/point";
-import { readCached } from "#/lib/query";
 import { recordHref } from "#/lib/schema";
 import { forgetScreen, refreshOtherScreens, staffClient } from "#/lib/staff-client";
 import { textsHooks } from "#/lib/texts";
 
-type MyScreens = CoreOutput<"screens.mine">["screens"];
-export type MyScreen = MyScreens[number];
-
-/**
- * The screens the host lets the signed-in person open (`screens.mine`), keyed by the account, so
- * another account signed in on the same page never sees this one's list. Kept for minutes and
- * asked again after a write that can change it (SHELL_WRITES, lib/query.ts) or a refusal (below).
- */
-export function myScreensQuery(userId: string) {
-  return queryOptions({
-    queryKey: [...MY_SCREENS_KEY, userId],
-    queryFn: () => callOp("screens.mine", {}),
-    staleTime: 5 * 60_000,
-  });
-}
-
-/** The cached `screens.mine`, else the call (refreshed in the background once stale). */
-export function readMyScreens(client: QueryClient, userId: string) {
-  return readCached(client, myScreensQuery(userId));
-}
-
-export function useMyScreens() {
-  const { user } = useRouteContext({ from: "/_app" });
-  return useQuery(myScreensQuery(user.id));
-}
+export { type MyScreen, myScreensQuery, readMyScreens, useMyScreens };
 
 /**
  * A screen's `useQuery`: TanStack Query's, and read again when what it read changes, for a read
@@ -83,9 +57,6 @@ function useScreenQuery(options: Parameters<typeof useQuery>[0]) {
   useLiveRefresh(options.queryKey, result.refetch);
   return result;
 }
-
-/** Every account's `screens.mine` (the key's prefix). */
-export const MY_SCREENS_KEY = ["op", "screens.mine"] as const;
 
 /** How often a screen's refusals may ask for the list again (the first asks at once). */
 const REFUSAL_ASK_MS = 5_000;
@@ -124,12 +95,17 @@ class ScreenBoundary extends Component<
   }
 }
 
+const mediaUrl = (id: string, width: number) =>
+  `/api/media/${encodeURIComponent(id)}?w=${width <= 320 ? 320 : 640}`;
+
 type Loaded = {
   Component: ComponentType<Record<string, unknown>>;
   createHooks: (react: unknown, client: unknown) => unknown;
   calls: Readonly<Record<string, readonly string[]>>;
   /** The other packs the screen reads (`uses`, ADR 1385): each one's hooks, by pack id. */
-  uses?: Readonly<Record<string, Pick<Loaded, "createHooks" | "calls">>>;
+  uses?: Readonly<
+    Record<string, Pick<Loaded, "createHooks" | "calls"> & { ifInstalled?: boolean }>
+  >;
 };
 
 /**
@@ -415,6 +391,10 @@ function PackScreenView({
       ),
     };
   }, [loaded, scope, queryClient]);
+  // One it names in `usesIfInstalled` is given only where the host says it is installed.
+  const given = Object.entries(hooks?.used ?? {}).filter(
+    ([pack]) => !loaded?.uses?.[pack]?.ifInstalled || screen.with?.includes(pack),
+  );
   // In a page's header there is room for a few words, not for a panel.
   const inHeader = screen.record?.at === "header";
   if (failed && inHeader) {
@@ -436,7 +416,10 @@ function PackScreenView({
     return <Skeleton className={inHeader ? "h-9 w-28" : "h-48"} aria-busy="true" />;
   }
   const Screen = loaded.Component;
-  const props: Record<string, unknown> = { ...hooks.used, [screen.pack]: hooks.own };
+  const props: Record<string, unknown> = {
+    ...Object.fromEntries(given),
+    [screen.pack]: hooks.own,
+  };
   // A record screen takes its record as the prop it declares; another screen, the one of its own
   // records it has open (`?record=`, the builder's program), as `recordId`.
   if (recordId) props[screen.record?.as ?? "recordId"] = recordId;
@@ -444,6 +427,8 @@ function PackScreenView({
   // A fixed-role account reads a person's basics only (stage 79 step 12): a screen does not ask
   // for more about them, such as their ages, which the host would refuse.
   props.basicsOnly = Boolean(context.packRole);
+  // Where a picture of the library is read from here, as an app's own blocks are told.
+  props.mediaUrl = mediaUrl;
   props.links = links;
   // Every screen is given the texts hooks (stage 98, ADR 1320), for the conversation block a
   // pack places: the host decides each call, whatever the screen.

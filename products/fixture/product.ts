@@ -114,7 +114,7 @@ export const fixture = defineProduct({
         key: "payments",
         label: "Payments",
         icon: "credit-card",
-        holds: [{ core: "orders" }, { core: "subscriptions" }],
+        holds: [{ core: "orders" }, { core: "subscriptions" }, { core: "owing" }],
       },
       { key: "reports", label: "Reports", icon: "chart-column", holds: [{ core: "dashboards" }] },
       { key: "settings", label: "Settings", icon: "settings", holds: [{ core: "settings" }] },
@@ -164,6 +164,7 @@ export const fixture = defineProduct({
         packs: ["bookings"],
         lists: [
           "bookings.stream",
+          "bookings.label",
           "bookings.classtype",
           "bookings.room",
           "bookings.staffmember",
@@ -180,6 +181,9 @@ export const fixture = defineProduct({
       "bookings.repeat",
       "bookings/oneToOnes",
       "bookings/oneToOneSetup",
+      "bookings/roomDay",
+      "bookings/roomSetup",
+      "bookings.roombooking",
       "memberships.plan",
     ],
     recordTabs: {

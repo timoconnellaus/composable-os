@@ -32,7 +32,6 @@ import {
   asksBirthDate,
   forgetAfter,
   formatDay,
-  formatMinor,
   priceWords,
   purchaseErrorWords,
   type RefusedDocument,
@@ -50,6 +49,7 @@ import {
   afterWords,
   allowsWords,
   everyOf,
+  feeRows,
   leadPrice,
   leadPriceWords,
   lengthWords,
@@ -57,6 +57,7 @@ import {
   paymentRows,
   shownPrice,
   thenWords,
+  todayWords,
 } from "@composable-os/pack-memberships/client";
 import { t } from "@composable-os/pack-memberships/messages";
 import { ChevronRightIcon } from "lucide-react";
@@ -615,6 +616,12 @@ function PlanPage({
                 value={priceWords(price.amount, currency, everyOf(price))}
               />
             )}
+            {comes
+              ? feeRows(comes).map((row, at) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: two fees may share a name.
+                  <Line key={at} label={row.label} value={row.value} />
+                ))
+              : null}
             {comes?.freeUntil ? (
               <Line
                 label={t("gym.memberships.plans.freeUntil")}
@@ -662,9 +669,7 @@ function PlanPage({
               {comes ? (
                 <>
                   <span className="font-medium" data-cos="part:memberships.plan.today">
-                    {t("gym.memberships.plans.today", {
-                      amount: formatMinor(comes.today, comes.currency),
-                    })}
+                    {todayWords(comes)}
                   </span>
                   <span
                     className="text-sm text-muted-foreground"
@@ -686,8 +691,9 @@ function PlanPage({
             )}
             {!forChild && asCustomer && trial && (!comes || comes.trialDays) ? (
               <p className="text-sm">
-                Your card is taken now and charged when the trial ends, unless you cancel. One free
-                trial per person.
+                {comes?.fees.length
+                  ? t("gym.memberships.plans.trialWithFee")
+                  : "Your card is taken now and charged when the trial ends, unless you cancel. One free trial per person."}
               </p>
             ) : null}
           </div>

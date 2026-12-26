@@ -20,6 +20,14 @@ import { MovedAsk, WEEK, WeekPage, weekAt, weekEntries } from "./week-page.tsx";
 /** The object a class booking is a record of, as the calendar names it. */
 const BOOKING = "bookings.booking";
 
+/** The entry a link or an alert names: `kind:id`, or a class booking by its id alone. */
+function entryAt(at: string): { kind: string; id: string } {
+  const colon = at.indexOf(":");
+  return colon < 0
+    ? { kind: BOOKING, id: at }
+    : { kind: at.slice(0, colon), id: at.slice(colon + 1) };
+}
+
 export function calendarTab({
   calendar,
   bookings,
@@ -32,21 +40,25 @@ export function calendarTab({
   openers?: EntryOpeners;
   /** Saves one entry to the phone's own calendar (the app's, with the phone's permission). */
   addToPhone?: AddToPhone;
-}): (context: { at?: string | undefined; open: (tab: "book") => void }) => ReactNode {
+}): (context: {
+  at?: string | undefined;
+  open: (tab: "book") => void;
+  /** What "Nothing booked" offers: the member app says it, by what there is to book. */
+  bookLabel?: string;
+}) => ReactNode {
   const pages: EntryOpeners = {
     [BOOKING]: (opened) => <BookingPage bookings={bookings} {...opened} />,
     [WEEK]: (opened) => <WeekPage bookings={bookings} {...opened} />,
     ...openers,
   };
-  return ({ at, open }) => (
+  return ({ at, open, bookLabel = t("gym.app.home.bookAClass") }) => (
     <WeeklyCalendar
       bookings={bookings}
       title={t("gym.app.titleCalendar")}
       calendar={calendar}
       openers={pages}
-      // A link into the app names a class booking (an email about one).
-      at={at ? { kind: BOOKING, id: at } : null}
-      book={{ label: t("gym.app.home.bookAClass"), onPress: () => open("book") }}
+      at={at ? entryAt(at) : null}
+      book={{ label: bookLabel, onPress: () => open("book") }}
       {...(addToPhone ? { addToPhone } : {})}
     />
   );

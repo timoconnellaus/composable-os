@@ -1125,7 +1125,12 @@ export const change = defineTool({
       }
       const made = await ctx.ops.call<RecordShape>("my.create", {
         object: BOOKING,
-        values: { class: input.toClassId, movedFrom: old.id },
+        values: {
+          class: input.toClassId,
+          movedFrom: old.id,
+          // Joining online goes with them; the host says so when the other class is in the room only.
+          ...(flag(old.values.online) ? { online: true } : {}),
+        },
         ...whoseOf(forPersonId),
       });
       return {

@@ -36,7 +36,7 @@ import {
 import { type ComponentType, createElement, type ReactNode, useMemo, useState } from "react";
 import { Linking, SafeAreaView, StyleSheet, Text, View } from "react-native";
 import { NeedsAttention } from "../native-account-attention/attention.tsx";
-import { ContactPreferences } from "../native-account-contact/contact.tsx";
+import { type AlertsOff, ContactPreferences } from "../native-account-contact/contact.tsx";
 import { YourCredit } from "../native-account-credit/credit.tsx";
 import { DeleteAccount } from "../native-account-delete/delete.tsx";
 import { YourDetails } from "../native-account-details/details.tsx";
@@ -118,7 +118,8 @@ type Hooks = Pick<
   | "useChangeEmail"
   | "useConfirmEmail"
   | "useDeleteAccount"
->;
+> &
+  Partial<Pick<AccountHooks, "useOwing">>;
 
 export function AccountScreen({
   title = "My account",
@@ -137,6 +138,7 @@ export function AccountScreen({
   openUrl = (url) => void Linking.openURL(url),
   onDownload,
   childAgreed,
+  alerts,
 }: {
   /** The screen's title, which its sections' way back names. */
   title?: string;
@@ -182,6 +184,8 @@ export function AccountScreen({
   onDownload?: (acceptanceId: string) => void;
   /** What a parent is told once everything due for a child is agreed to: "Mia can book now". */
   childAgreed?: (firstName: string) => string;
+  /** Given while the business's alerts are off on this phone: Contact preferences says how to turn them on. */
+  alerts?: AlertsOff | undefined;
 }) {
   const me = account.useMe();
   const portal = account.usePortal();
@@ -219,9 +223,9 @@ export function AccountScreen({
     orders: () => <YourOrders account={account} openUrl={openUrl} onManage={manage} />,
     ...(credit ? { credit: () => <YourCredit credit={credit} /> } : {}),
     family: () => <YourFamily account={account} />,
-    payment: () => <PaymentMethod onManage={manage} />,
+    payment: () => <PaymentMethod account={account} onManage={manage} />,
     details: () => <YourDetails account={account} signIn={signIn} />,
-    contact: () => <ContactPreferences account={account} />,
+    contact: () => <ContactPreferences account={account} alerts={alerts} />,
     devices: () => (
       <>
         <SignInAndDevices account={account} onSignOut={() => void leave()} />

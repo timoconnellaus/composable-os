@@ -27,6 +27,9 @@ import { notifyStatements } from "../notifications/send.ts";
 import { type HandlerContext, recordHostChange } from "../operation.ts";
 import type { PaymentsEvent, ProviderSubscription } from "../orders/gateway.ts";
 import { formatMoney } from "../orders/orders.ts";
+import { addPendingCharge } from "../owing/charges.ts";
+import { invoiceExtras, oweFailedPayment, settleOwed } from "../owing/owed.ts";
+import { loadOwingSettings } from "../owing/settings.ts";
 import { applyTransition } from "../records/lifecycle.ts";
 import {
   alsoAgreed,
@@ -46,8 +49,9 @@ import {
 } from "./changes.ts";
 import { followCoolOff } from "./cooling-off.ts";
 import { askEraseEnd, eraseEndFor } from "./erase.ts";
+import { agreedFees } from "./fees.ts";
 import { followSubscriptionGrant } from "./grants.ts";
-import { type PeriodTerms, recordPaidPeriod } from "./periods.ts";
+import { type PeriodTerms, planPart, recordPaidPeriod } from "./periods.ts";
 import { addLength } from "./terms.ts";
 import { useTrial } from "./trial.ts";
 
@@ -254,6 +258,39 @@ function countFailed(ctx: HandlerContext, id: string, event: SubscriptionEvent, 
   );
 }
 
+/** What a paid invoice carries beside the plan: the fees agreed at its checkout, and charges. */
+async function extrasOf(
+  ctx: HandlerContext,
+  checkoutId: string | null,
+  sub: Pick<PeriodTerms, "id" | "currency">,
+  invoice: NonNullable<SubscriptionEvent["invoice"]>,
+) {
+  const checkout =
+    checkoutId && invoice.billingReason === "subscription_create"
+      ? await ctx.db
+          .selectFrom("core_subscription_checkout")
+          .select("fees")
+          .where("id", "=", checkoutId)
+          .executeTakeFirst()
+      : undefined;
+  const { id, currency } = sub;
+  return invoiceExtras(ctx.db, { id, currency, fees: agreedFees(checkout?.fees) }, invoice);
+}
+
+/** A renewal failed: it is owed, its payer is told, and the fee waits for the next payment. */
+async function failedPayment(
+  ctx: HandlerContext,
+  row: SubscriptionRow,
+  event: SubscriptionEvent,
+  invoice: NonNullable<SubscriptionEvent["invoice"]>,
+): Promise<void> {
+  const failed = await oweFailedPayment(ctx, row, event, invoice);
+  if (!failed) return;
+  const { failedFee } = await loadOwingSettings(ctx.db);
+  if (failedFee === null) return;
+  await addPendingCharge(ctx, { ...failed, amount: failedFee, rule: "payment_failed" });
+}
+
 /** Applies one stored subscription event, in the calling operation's batch. */
 export async function applySubscriptionEvent(
   ctx: HandlerContext,
@@ -282,7 +319,16 @@ export async function applySubscriptionEvent(
       // Nothing is made from terms that are not the agreed ones; money paid on them is still an
       // order, for what was paid, flagged (periods.ts).
       if (made.terms && event.trigger === "invoice_paid" && event.invoice) {
-        const period = await recordPaidPeriod(ctx, made.terms, event, event.invoice, true);
+        const extras = await extrasOf(ctx, read.subscriptionId, made.terms, event.invoice);
+        const period = await recordPaidPeriod(
+          ctx,
+          made.terms,
+          event,
+          event.invoice,
+          true,
+          null,
+          extras,
+        );
         done(period.outcome);
         return {
           outcome: period.outcome,
@@ -368,8 +414,11 @@ export async function applySubscriptionEvent(
       if (!invoice) break;
       // Part of a period the host asked for (an upgrade's prorated charge, the first period after
       // a pause) is not flagged.
-      const part = terms ? null : await expectedPart(ctx.db, row, invoice, ctx.now, change);
-      const period = await recordPaidPeriod(ctx, row, event, invoice, terms, part);
+      const extras = await extrasOf(ctx, row.id, row, invoice);
+      const plan = { ...invoice, amountPaid: planPart(invoice, extras) };
+      const part = terms ? null : await expectedPart(ctx.db, row, plan, ctx.now, change);
+      const period = await recordPaidPeriod(ctx, row, event, invoice, terms, part, extras);
+      if (invoice.status === "paid") settleOwed(ctx, event.provider, invoice.ref);
       // A subscription update's charge paid with no upgrade open to take it (its pending update
       // expired, or it was withdrawn): money was taken and nothing here moved. Staff are told for
       // each such invoice, never once per subscription.
@@ -423,6 +472,7 @@ export async function applySubscriptionEvent(
         `subscription.payment_failed:${event.provider}:${invoice.ref}`,
       );
       countFailed(ctx, row.id, event, true);
+      await failedPayment(ctx, row, event, invoice);
       outcome = "payment_failed";
       break;
     case "invoice_action_required":

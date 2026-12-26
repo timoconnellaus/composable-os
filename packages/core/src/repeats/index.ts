@@ -20,7 +20,7 @@ import {
   readCache,
   staffOnlySet,
 } from "../records/windows.ts";
-import { isoWeekday, localParts, wallClockOf, wallClockToIso } from "../time/local.ts";
+import { isoWeekday, localDay, localParts, wallClockOf, wallClockToIso } from "../time/local.ts";
 import { orgReader } from "../visibility/index.ts";
 
 type Values = Record<string, unknown>;
@@ -446,7 +446,8 @@ export async function planRepeat(
     plan.steps.push(...toTell, stray ?? { on: c });
     toTell = [];
   }
-  const ended = repeat.until !== null && repeat.until < now.slice(0, 10);
+  const zone = coming[0]?.zone ?? (await organisationZone(db));
+  const ended = repeat.until !== null && repeat.until < localDay(now, zone).date;
   let running = false;
   for (const c of matches) {
     if (running || ended) break;

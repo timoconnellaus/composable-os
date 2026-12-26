@@ -26,8 +26,11 @@ import {
 } from "@composable-os/client";
 import type { BookingsHooks, TimetableClass } from "@composable-os/pack-bookings/client";
 import {
+  cancelledLine,
   classTime,
+  coachOf,
   formatAmount,
+  onlinePart,
   opensLabel,
   placesLabel,
   refusalMessage,
@@ -106,34 +109,39 @@ export function DropIn({
       />
     );
   }
+  // One on now is still on the timetable, but there is no paying for it any more.
+  const classes = timetable.data.classes.filter((klass) => !klass.running);
   return (
     <section className="grid gap-4" aria-label="Pay for a class">
-      {timetable.data.classes.length === 0 ? (
-        <EmptyState title="No classes in these days." />
-      ) : null}
+      {classes.length === 0 ? <EmptyState title="No classes in these days." /> : null}
       <ul className="grid gap-2">
-        {timetable.data.classes.map((klass) => (
+        {classes.map((klass) => (
           <li
             key={klass.id}
             className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3"
           >
             <div className="grid gap-1">
-              <strong>{klass.title ?? "Class"}</strong>
+              <strong className={klass.state === "cancelled" ? "line-through" : undefined}>
+                {klass.title ?? "Class"}
+              </strong>
               <span>{classTime(klass)}</span>
               <span className="text-muted-foreground text-sm">
-                {[
-                  opensLabel(klass),
-                  klass.ages,
-                  klass.staffMember?.name,
-                  klass.room?.name,
-                  placesLabel(klass.places),
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
+                {klass.state === "cancelled"
+                  ? cancelledLine(klass)
+                  : [
+                      opensLabel(klass),
+                      klass.ages,
+                      coachOf(klass),
+                      klass.room?.name,
+                      onlinePart(klass),
+                      placesLabel(klass.places),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
               </span>
             </div>
-            {/* Nothing to pay for until it opens. */}
-            {opensLabel(klass) ? null : (
+            {/* Nothing to pay for until it opens, or once it is off. */}
+            {klass.state === "cancelled" || opensLabel(klass) ? null : (
               <Button variant="outline" className="max-md:h-11" onClick={() => setChosen(klass)}>
                 Pay for {klass.title ?? "this class"}
               </Button>

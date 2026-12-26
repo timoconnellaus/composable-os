@@ -1,11 +1,9 @@
+// A setting that is on or off, with its words: the whole row is the press, and the switch beside
+// them is drawn in the brand's colour when on. A screen reader hears a switch. Written by hand
+// from the agreed gym mock-ups (.kim/mockups/gym/own-workouts, "Keep it to do again"; ADR 1770).
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { theme } from "./theme.ts";
 
-/**
- * Something that is on or off, in a list: its name, an optional line under it, and a switch. The
- * whole row is the press, and a screen reader hears one switch, on or off. The screen holds which
- * it is: a press asks (`onChange`), and the switch moves when the screen says so.
- */
 export function SwitchRow({
   label,
   detail,
@@ -14,81 +12,76 @@ export function SwitchRow({
   disabled = false,
   divider = false,
 }: {
+  /** What it does when on: "Keep it to do again". */
   label: string;
   detail?: string | null;
   on: boolean;
   onChange: (on: boolean) => void;
   /** While the answer to the last press is on its way. */
   disabled?: boolean;
+  /** A line above it, in a list of rows. */
   divider?: boolean;
 }) {
   return (
     <Pressable
       accessibilityRole="switch"
-      accessibilityLabel={detail ? `${label}, ${detail}` : label}
+      accessibilityLabel={detail ? `${label}. ${detail}` : label}
       aria-checked={on}
       aria-disabled={disabled}
       disabled={disabled}
       onPress={() => onChange(!on)}
-      style={styles.root}
+      style={[styles.row, divider ? styles.divided : null]}
     >
-      {divider && <View style={styles.divider} />}
-      <View style={styles.row}>
-        <View style={styles.words}>
-          <Text style={styles.label}>{label}</Text>
-          {detail ? <Text style={styles.detail}>{detail}</Text> : null}
-        </View>
-        <View style={[styles.track, on ? styles.trackOn : null, disabled ? styles.off : null]}>
-          <View style={[styles.thumb, on ? styles.thumbOn : null]} />
-        </View>
+      <View style={styles.words}>
+        <Text style={styles.label}>{label}</Text>
+        {detail ? <Text style={styles.detail}>{detail}</Text> : null}
+      </View>
+      <View style={[styles.track, on ? styles.trackOn : null, disabled ? styles.off : null]}>
+        <View style={[styles.thumb, on ? styles.thumbOn : null]} />
       </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flexDirection: "column", alignItems: "flex-start" },
-  divider: { height: 1, flexShrink: 0, alignSelf: "stretch", backgroundColor: theme.color.border },
   row: {
     flexDirection: "row",
-    gap: 12,
-    paddingHorizontal: theme.space.md,
-    paddingVertical: 10,
     alignItems: "center",
     alignSelf: "stretch",
-    minHeight: 52,
+    gap: 12,
+    minHeight: 56,
+    paddingVertical: theme.space.sm,
+    paddingHorizontal: theme.space.md,
   },
+  divided: { borderTopWidth: 1, borderColor: theme.color.border },
   words: { flex: 1, minWidth: 0, gap: 2 },
   label: {
     fontFamily: theme.font.family,
     fontSize: theme.font.body,
-    lineHeight: 19,
+    lineHeight: 20,
+    fontWeight: "600",
     color: theme.color.text,
   },
   detail: {
     fontFamily: theme.font.family,
     fontSize: theme.font.small,
-    lineHeight: 16,
+    lineHeight: 17,
     color: theme.color.muted,
   },
   track: {
-    width: 52,
-    height: 32,
+    width: 48,
+    height: 28,
     flexShrink: 0,
-    justifyContent: "center",
-    alignItems: "flex-start",
     padding: 2,
-    borderRadius: 16,
-    borderWidth: 2,
+    borderRadius: 14,
+    borderWidth: 1,
     borderColor: theme.color.muted,
     backgroundColor: theme.color.background,
+    justifyContent: "center",
   },
-  trackOn: {
-    alignItems: "flex-end",
-    borderColor: theme.color.primary,
-    backgroundColor: theme.color.primary,
-  },
-  thumb: { width: 20, height: 20, margin: 2, borderRadius: 10, backgroundColor: theme.color.muted },
-  thumbOn: { backgroundColor: theme.color.onPrimary },
+  trackOn: { borderColor: theme.color.primary, backgroundColor: theme.color.primary },
+  thumb: { width: 20, height: 20, borderRadius: 10, backgroundColor: theme.color.muted },
   off: { opacity: 0.5 },
+  // Its place says it as well as its colour.
+  thumbOn: { alignSelf: "flex-end", backgroundColor: theme.color.onPrimary },
 });

@@ -135,9 +135,15 @@ const bookingsOf = async (personId: string) => {
 const onClass = async (who: CustomerPrincipal, classId: string) =>
   (await bookingsOf(who.personId)).filter((one) => one.class === classId).map((one) => one.state);
 
-/** The minute cron's step, some days from now. */
+/**
+ * The minute cron's step: now, or some days on just after 10:00, when a class 14 days later opens,
+ * whatever the time of day the test runs.
+ */
 const tick = (days = 0) =>
-  runRepeatsDue(db, { clock: () => new Date(Date.now() + days * DAY), max: 200 });
+  runRepeatsDue(db, {
+    clock: () => (days ? new Date(Date.parse(at(days)) + 60_000) : new Date()),
+    max: 200,
+  });
 
 let strength: string;
 
@@ -188,7 +194,7 @@ describe("a class every week", () => {
 
     await tick();
     expect(await onClass(who, third as string)).toEqual([]);
-    await tick(2.01);
+    await tick(2);
     expect(await onClass(who, third as string)).toEqual(["booked"]);
   });
 
@@ -255,7 +261,7 @@ describe("a class every week", () => {
       await run("x.bookings.cancel", { bookingId: held?.id, confirm: true }, as(who));
       expect((await set(who, first as string)).dates).toEqual([]);
       expect(await onClass(who, second as string)).toEqual(["cancelled"]);
-      await tick(2.01);
+      await tick(2);
       expect(await onClass(who, third as string)).toEqual(["booked"]);
     } finally {
       await run("agreement.retire", { documentId: id }, staff());
@@ -277,7 +283,7 @@ describe("a class every week", () => {
     const made = await set(who, first as string);
     expect(made.dates.map((d) => d.result)).toEqual(["booked", "refused"]);
     expect(await onClass(who, second as string)).toEqual([]);
-    await tick(2.01);
+    await tick(2);
     expect((await repeats(who))[0]?.notBooked).toMatchObject({ reason: "no_uses_left" });
   });
 
@@ -344,7 +350,7 @@ describe("skipping and stopping", () => {
     expect(await skip(day(9))).toMatchObject({ result: "skipped" });
     expect(await skip(day(16))).toMatchObject({ result: "skipped" });
     expect(await onClass(who, second as string)).toEqual(["cancelled"]);
-    await tick(2.01);
+    await tick(2);
     expect(await onClass(who, third as string)).toEqual([]);
     expect(await skip(day(9), false)).toMatchObject({ result: "put_back", booked: true });
     expect((await onClass(who, second as string)).sort()).toEqual(["booked", "cancelled"]);
@@ -368,7 +374,7 @@ describe("skipping and stopping", () => {
     expect(
       await run("x.bookings.repeatStop", { repeatId: made.repeatId, keep: false }, as(who)),
     ).toEqual({ result: "stopped", cancelled: 1, kept: 1 });
-    await tick(2.01);
+    await tick(2);
     expect((await bookingsOf(who.personId)).length).toBe(2);
   });
 
@@ -380,7 +386,7 @@ describe("skipping and stopping", () => {
     expect(
       await run("x.bookings.repeatStop", { repeatId: made.repeatId, keep: true }, as(who)),
     ).toEqual({ result: "stopped", cancelled: 0, kept: 2 });
-    await tick(2.01);
+    await tick(2);
     expect((await bookingsOf(who.personId)).map((one) => one.state)).toEqual(["booked", "booked"]);
     expect(await repeats(who)).toEqual([]);
   });

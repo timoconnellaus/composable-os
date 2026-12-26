@@ -222,7 +222,8 @@ Read these before writing. They are the source of truth; this skill only gives t
    text holding `HH:MM`, such as a recurring rule's `time`: picked as a time, checked by the host), a
    weekday number `format: "weekday"`, an upper bound of the day `format: "timeOfDayEnd"` (with
    `min: 1`), an order's id `format: "order"`, another record's id `format: "record"` with
-   `refersTo`, a reason code the host writes `format: "reason"`; a value with a known set is never
+   `refersTo`, a reason code the host writes `format: "reason"`, a url people are sent to `format: "web"` (only
+   http or https is taken); a value with a known set is never
   plain text: a country is a `country` field, a state or postcode of it a text field with
   `format: "region"` or `"postcode"` and `countryField` (ADR 0023, note of 2026-12-01); a street address is
   typed once: the text field for its first line takes `format: "address"` and `addressFields`
@@ -268,7 +269,8 @@ extension declares it; it never implements it. Each behaviour the platform has i
   (Leads: `status`).
 - **`personRules`** on an object whose records book a Person: the host asks whether they may book
   before one is made (ADR 2060). `came: { state, ends }` names the state that says they came, and the
-  host then keeps a visit for it (ADR 2290): never keep a second count of who came. Shipped packs
+  host then keeps a visit for it (ADR 2290): never keep a second count of who came.
+  `came.paid: { amount, at }` keeps the door shut for one with money still to pay. Shipped packs
   only. See `PersonRulesSpec` in `packages/sdk/src/person-rules.ts` and Bookings' `booking`.
 - **`states`** on an object: a fixed state machine, for a lifecycle whose states you set in code
   (a request is submitted, approved or rejected) where `stages` is for ones admins edit. Declare
@@ -288,7 +290,8 @@ extension declares it; it never implements it. Each behaviour the platform has i
   `capacity: { places: "<field>" }`; add `pool: "<relation>"` to draw on a parent's places too (a
   ticket type within its event; the parent object must declare a capacity and no pool), and
   `show: "exact" | "low" | "availability"` (with `lowAt` for `low`) for what customers and the
-  public are told. Records get read-only `held`, `taken` and `available`, so don't declare fields
+  public are told. `showSetting: "<setting>"` lets the business choose (a select setting whose
+  options are some of those three; `show` stands while it is empty, ADR 2140). Records get read-only `held`, `taken` and `available`, so don't declare fields
   with those names. Never count places in a tool: claims are made by the host in the write that
   needs them (an order). See `CapacitySpec` in `packages/sdk/src/capacity.ts` and ADR 0431.
 - **`claims`** on an object with `states`: its records hold a place on the record a relation
@@ -298,8 +301,17 @@ extension declares it; it never implements it. Each behaviour the platform has i
   leaving both gives it back, in the write's batch, and the database refuses one past the places.
   No move may go from a confirmed state back to a held one; while a record holds a place its
   `on` cannot change (a move to another class is a new record) and it cannot go to Trash. Never
-  count places or claim them in a tool. See `ClaimsSpec` in `packages/sdk/src/capacity.ts` and
-  ADR 0501.
+  count places or claim them in a tool. `unless: { field, allowed: { first: [<paths>], in:
+  [<values>] } }` names a tick box that has a record hold no place (joining a class online),
+  settled when it is made and allowed only where the first of the paths with a value holds one of
+  `in` (ADR 2142). See `ClaimsSpec` in `packages/sdk/src/capacity.ts` and ADR 0501.
+- **`gives`** on an object with a `customer` and `states`: a value its customer is given only while
+  their record is in a `live` state and between two moments (a booked class's online link, ADR
+  2141), `gives: { <key>: { value: [<paths>], live: [<states>], when?, opens, closes } }`. Your tool
+  reads it with `my.given`; `capacity.get` says when it opens. The field it reads may be in no
+  `public`, `signedIn`, `customer` or `customerVia` read, and never put it in a message or a tool's
+  answer to anyone else. See Bookings: `objects.booking.gives`, and `GivesSpec` in
+  `packages/sdk/src/gives.ts`.
 - **`ages`** on what is for some ages, and **`agesOf`** on the record someone is on it by (a class
   type and its booking; ADR 2041): spread `ageFields()` into the first object's `fields` and declare
   `ages: AGES`; on the second, declare `agesOf: { person, of, on?, zone?, enter }`, with `of` the path
@@ -472,7 +484,7 @@ extension declares it; it never implements it. Each behaviour the platform has i
 - **`occupies`** on an object whose records take a room, chair or hall for their time (a class in
   a private room): `occupies: { thing: "<relation to another of your objects, one or many>",
   starts, ends (both required datetime fields), live: [<states in which it takes it>], before?: { field }, after?: { field },
-  only?: "<a boolean field of the thing>" }`. The host refuses, in the database, two live records
+  only?: "<a boolean field of the thing, or a list: any of them>" }`. The host refuses, in the database, two live records
   on one thing at an overlapping time, across every object that declares it, for every writer
   (`conflict`, `rule: "room_taken"`, naming no other record). `before` and `after` are minutes
   kept free (a number field, or `relation.field`: a service's buffer). With `only`, just the
@@ -480,8 +492,11 @@ extension declares it; it never implements it. Each behaviour the platform has i
   never). Never check whether a room is free in a tool. For the room calendar (`rooms.week`,
   `rooms.check`, read by a shipped pack's tool), `provisional: [<live states shown as held>]` and
   `title: "<a text or select field, or relation.field of one of your objects>"` (never the
-  client's name; left out, the object's label). See `OccupiesSpec` in
-  `packages/sdk/src/occupies.ts` and ADRs 0765 and 0844.
+  client's name; left out, the object's label). `people: { field, most, shared }` lets people who
+  booked apart share a thing up to its most (stage 158), and `open: { person, when, length, step,
+  ahead?, inDay?, inWeek?, inRow? }` lets customers book it on its free times (`rooms.free`), held to
+  those limits on the write. See `OccupiesSpec` in `packages/sdk/src/occupies.ts` and ADRs 0765, 0844,
+  2180 and 2181.
 - **`located`** on an object whose records are each at one of the business's locations (a room, a
   series, a class, a duty shift): `located: { field: "<a required relation to one location>" }`
   (`{ type: "relation", to: "location", required: true }`), or `located: { path:
@@ -639,7 +654,10 @@ extension declares it; it never implements it. Each behaviour the platform has i
   shop's variant: `when: [{ field: "state", in: ["active"] }, { via: "item" }]`, never sold while
   its item is a draft (ADR 0689; Shop: `objects.variant.public`). A condition may also be
   `{ field, is }` on a boolean field of the record itself: `is: false` holds for an unticked or
-  empty box (Bookings: `objects.classtype.public`, public unless booked by staff only). Nothing is public by default,
+  empty box (Bookings: `objects.classtype.public`, public unless booked by staff only), or with
+  `via` a tick box of the record the relation points to; or `{ setting, in }` on a select setting of
+  your pack; and any condition with `visitorsOnly: true` binds only people who are not signed in
+  (ADR 2140; Bookings: `objects.class.public`). Nothing is public by default,
   and an object declares `customer` or `public`, not both. A customer reads it too. The public reaches it only through your tool, which
   calls `public.list` or `public.get` (add them to `permissions.operations`); never filter by state
   in the tool, the seam does. Anything you sell to customers or guests must declare it: they buy
@@ -655,6 +673,21 @@ extension declares it; it never implements it. Each behaviour the platform has i
   customer's write sets (through your tool) must point at a record they can see: the host
   refuses another customer's as not found, so never check it in a tool. See Programs:
   `objects.session`, `objects.exercise`.
+- **`customer.private`** on an object: records only their customer and the staff who look after that
+  customer now read (ADR 2030; a workout a member recorded themselves), `private: true` for every
+  record, `{ field, in }` for those whose select field holds one of the values, or `"alone"` for
+  every record and not even those staff. Who looks after them is your own `team` declarations. To
+  all other staff, an admin included, such a record does not exist: the host keeps it out of the
+  view, so no list, search, dashboard, `query.sql`, export, automation or history has it, and
+  `record.create` cannot make one. Its customer makes and changes it through your tool; put `field`
+  in `createOnly`, since it never changes after. `delete: "private"` lets them remove those and no
+  others. List in a tool's `redact` the inputs that carry its
+  words, never repeat them in a refusal (the audit log keeps it), and put in `customerFields` the
+  read-only fields it sets. A staff tool of yours reads one with `record.list` and `record.get` as
+  the person who called it, and none when an assistant or MCP client did. Never beside `public`,
+  `publishable`, `guardians` or a behaviour the host runs for everyone (stock, claims): the check
+  names it. Records of the object that aren't private stay as they were. See Programs:
+  `objects.session`, `objects.log`, `objects.exercise`, `objects.goal`.
 - **`customerVia`** on an object: what a customer reads of a record one of their own records
   points to (ADR 0439), `customerVia: { from: "<id>.<object>", field, read: [fields] }`. `from` is
   another of your objects that declares a `customer` (a ticket), `field` its relation to this one
@@ -668,10 +701,19 @@ extension declares it; it never implements it. Each behaviour the platform has i
   not buying: a customer buys only what they may read as their own or as the public. Only a pack
   or the org's own extension may declare it. See Ticketing: `objects.event.customerVia`,
   `objects.tickettype.customerVia`, and the `myTickets` tool.
+- **`circle`** on each object of a set customers make for each other to read (ADR 2090): `circle:
+  { role: "post" }` on what they write, `"reply"` on what goes under it, and `"report"`, `"block"`,
+  `"pause"`, `"group"` and `"member"` on the records that decide who reads it. The host then holds
+  who takes part, groups, reports, blocks and removals on every read and write, and copies the
+  maker's first name and last initial into the post's `name` field; `read` may not list the maker or
+  any person. Never filter a feed in your tool. Ask `circle.standing` whether this customer takes
+  part and `circle.replies` for counts. Only a pack or the org's own extension may declare it, one
+  circle each. See Community: `packs/community/index.ts`.
 - **`readWith`** on a field you add to another extension's object (`fields`): customers read it
   with that object's own `signedIn` or `customerVia`, on exactly the records it opens (ADR 0402,
   amended 2026-12-22), `readWith: ["signedIn"]`. Never on your own objects' fields (list those in
-  your declarations), and never the public's. The other object's `signedIn` may open records'
+  your declarations), except one a part adds, which is there only while the part is on
+  (`parts.classes.fields.level.classesNeeded` in Levels). Never the public's. The other object's `signedIn` may open records'
   identity alone (`read: []`) for your field to join. A reviewed change: only a pack or the org's
   own extension may declare it. See Programs: `fields["bookings.series"].sessionNumber`.
 - **A `timezone` field** (ADR 0460) for a record whose days belong to a place (an event in
@@ -698,6 +740,14 @@ extension declares it; it never implements it. Each behaviour the platform has i
   Publishing, scheduling (`record.schedulePublish`) and unpublishing are a person's; your code and
   the assistant write the working copy, and a call of theirs to publish waits for a person's
   approval whatever the policy (ADR 0480). See Content: `packs/content/index.ts`.
+- **A photo or file on a record** is a field of type **`file`**. As it is, staff add one and whoever
+  may read the record sees it (ADR 0834). With `members: "shared"` a customer adds a photo from
+  their own app and every customer who may read the field sees it. With `members: "private"` it is
+  a photo or a PDF for the staff: name in `readers` one of your `restricted` permissions, and only
+  the person, their guardian and the staff who hold it may open it (stage 150, ADR 2100). List the
+  field in `customer.read` and `customer.write`, never in `public.read`. Its value is the id the
+  app got when it sent the file, written by the person who sent it: your code never sees the bytes.
+  In a test, `host.upload({ by: "customer", members: "shared" })` makes one.
 - **What every staff account reads, and confirms** (stage 38, ADRs 0701, 0702 and 0706; a staff
   procedure): `publishable.staffRead: true` opens the current published version (the content and
   the slug, never the working copy) to every staff account, pack roles included, through
@@ -851,7 +901,7 @@ for exactly the people who could call every one of them, and refuses the rest of
 calls, so the block shows its own state for that. A screen that saves through the host's record
 writes rather than a tool (a course builder) is gated by `writes: ["<id>.<object>"]` instead: the
 viewer must be able to write that object. A record screen adds `record: { object: "person", as: "personId", tab: "overview" }` (one of
-the pack's objects, `person` or `organisation`) and is a section of that tab of the record page,
+the pack's objects, `person`, `organisation`, or the object of a pack in `requires`, or of one a part is on beside; ADR 2071) and is a section of that tab of the record page,
 leading it after the host's own details (`order`, 1 when left out, places it among the sections; below 0 stands above the details), or, for an object of the pack's own, `{ object, as, at: "header" }`: the next thing to do, a button beside the record's name (ADR 1880), given the record's id as that prop; with `place` too it is also in the menu, opened without a record. The block gets
 the pack's hooks as the prop named for the pack and nothing else, so a screen whose block needs
 other props gets a small wrapper export that works them out (Bookings' `FrontDesk` around `Desk`).

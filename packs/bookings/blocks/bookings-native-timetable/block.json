@@ -16,6 +16,7 @@
     "x.bookings.repeatStop",
     "x.bookings.repeatFollow",
     "x.bookings.bookDates",
+    "x.bookings.joinLink",
     "me.birthDate.set",
     "me.agreements.due",
     "me.agreements.accept",
@@ -25,6 +26,9 @@
   ],
   "files": [
     "timetable-screen.tsx",
+    "timetable-view.tsx",
+    "filter-sheet.tsx",
+    "class-link.tsx",
     "bookings-screen.tsx",
     "cancel-booking.ts",
     "classes-view.tsx",
@@ -35,7 +39,8 @@
   "dependsOn": ["native-agree", "native-base", "native-birth-date"],
   "packages": {
     "@composable-os/client": "*",
-    "@composable-os/pack-bookings": "*"
+    "@composable-os/pack-bookings": "*",
+    "lucide-react-native": "1.67.0"
   },
   "noPurchase": true
 }

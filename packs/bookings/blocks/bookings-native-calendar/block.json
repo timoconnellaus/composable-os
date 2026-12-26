@@ -9,6 +9,7 @@
     "x.bookings.book",
     "x.bookings.cancel",
     "x.bookings.leaveWaitlist",
+    "x.bookings.joinLink",
     "x.bookings.repeats",
     "x.bookings.repeatSet",
     "x.bookings.repeatSkip",

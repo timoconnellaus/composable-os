@@ -364,7 +364,7 @@ The signed PDF of one of your acceptances, as a signed-in customer, or a linked 
 
 ## me.attention
 
-What needs your attention, as a signed-in customer, soonest first: a document to agree to (for you or a child linked to you), a card payment that failed, a payment waiting for you to confirm with your bank, the rest of a deposit to pay, an order you started paying for and did not finish, a pass about to expire with uses left or with none left (yours or a child's), a free trial about to end, and a form you were asked to answer (yours or a child's). `days` is how far ahead it looks for a pass or a trial ending. An item goes once its cause is fixed. Read-only.
+What needs your attention, as a signed-in customer, soonest first: a document to agree to (for you or a child linked to you), a card payment that failed, an amount you owe, a payment waiting for you to confirm with your bank, the rest of a deposit to pay, an order you started paying for and did not finish, a pass about to expire with uses left or with none left (yours or a child's), a free trial about to end, and a form you were asked to answer (yours or a child's). `days` is how far ahead it looks for a pass or a trial ending. An item goes once its cause is fixed. Read-only.
 
 |  |  |
 | --- | --- |
@@ -384,7 +384,7 @@ No fields.
 | `days` | number | yes |   | How many days ahead a pass or trial ending is listed |
 | `items` | array of object | yes |   |   |
 | `items[].key` | string | yes |   | Stable for the same cause: kind, record and Person |
-| `items[].kind` | `"agree"`, `"card_failing"`, `"confirm_payment"`, `"balance_due"`, `"finish_paying"`, `"pass_expiring"`, `"pass_used_up"`, `"trial_ending"`, `"form_to_fill"` | yes |   | agree: a document to agree to (me.agreements.due has it). card_failing: a card payment for a subscription you pay failed. confirm_payment: a payment waits for you to confirm it with your bank. balance_due: the rest of a deposit to pay. finish_paying: an order holding places you started paying for and did not finish. pass_expiring: a pass about to expire with uses still on it. pass_used_up: a pass with no uses left. trial_ending: a free trial about to end. form_to_fill: a form the business asked you (or a child linked to you) to answer, such as feedback after a class, until it is answered or its link expires. |
+| `items[].kind` | `"agree"`, `"card_failing"`, `"to_pay"`, `"confirm_payment"`, `"balance_due"`, `"finish_paying"`, `"pass_expiring"`, `"pass_used_up"`, `"trial_ending"`, `"form_to_fill"` | yes |   | agree: a document to agree to (me.agreements.due has it). card_failing: a card payment for a subscription you pay failed. to_pay: an amount you owe and have not paid. confirm_payment: a payment waits for you to confirm it with your bank. balance_due: the rest of a deposit to pay. finish_paying: an order holding places you started paying for and did not finish. pass_expiring: a pass about to expire with uses still on it. pass_used_up: a pass with no uses left. trial_ending: a free trial about to end. form_to_fill: a form the business asked you (or a child linked to you) to answer, such as feedback after a class, until it is answered or its link expires. |
 | `items[].person` | object | yes |   | Whose it is: you (self), or a child linked to you |
 | `items[].person.id` | string | yes |   |   |
 | `items[].person.name` | string | yes |   |   |
@@ -398,6 +398,8 @@ No fields.
 | `items[].currency` | string or null | yes |   |   |
 | `items[].usesLeft` | number or null | yes |   | A pass's uses left; null for other kinds |
 | `items[].link` | string or null | yes |   | form_to_fill: the personal link's id, sent back as linkId to open and answer the form (signed in only); null for other kinds |
+| `items[].payUrl` | string or null | yes |   | card_failing: the payment provider's page to pay it on, with any card |
+| `items[].stopsBookings` | boolean | yes |   | You can't book until this is paid (card_failing and to_pay) |
 
 ## me.birthDate.get
 
@@ -1024,6 +1026,28 @@ Whether you may book and come in right now, as a signed-in customer, or a child 
 | `steps` | array of `"message"`, `"pay"` | yes |   | What to do about it |
 | `limitMessage` | string or null | yes |   | Said of what a limit keeps from them |
 
+## me.phone.alerts
+
+Whether the business sends alerts to its app, and whether they can reach the phone this call was made from, as a signed-in customer. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `customer` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `available` | boolean | yes |   | The business has set up alerts on its app |
+| `registered` | boolean | yes |   | Alerts can reach the phone this call was made from |
+
 ## me.phone.check
 
 Checks the code a text sent to one of your own numbers (me.phone.startCheck). A match marks the number as checked: your routine texts may go to it.
@@ -1047,6 +1071,52 @@ Checks the code a text sent to one of your own numbers (me.phone.startCheck). A 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `checked` | boolean | yes |   |   |
+
+## me.phone.register
+
+Turns on the business's alerts for the phone the app is on, as a signed-in customer. Called by the app itself, once the phone's owner has allowed alerts, and again when the phone platform gives it a new token. Signing out turns them off for that phone.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `platform` | `"ios"`, `"android"` | yes |   |   |
+| `token` | string | yes | min length 20, max length 4096, pattern `^[A-Za-z0-9_:-]+$` | The token the phone platform gave the app |
+| `appVersion` | string |   | min length 1, max length 40 |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `registered` | `true` | yes |   |   |
+
+## me.phone.remove
+
+Turns off the business's alerts for the phone the app is on, as a signed-in customer. Your other phones keep theirs.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `removed` | boolean | yes |   |   |
 
 ## me.phone.startCheck
 

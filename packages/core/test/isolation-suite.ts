@@ -26,7 +26,22 @@ import {
 } from "../src/index.ts";
 import { type AccessWorld, createAccessWorld, fakeStream } from "./access-fixtures.ts";
 import {
+  CLUB,
+  CLUB_BLOCK,
+  CLUB_COMMENT,
+  CLUB_GROUP,
+  CLUB_LIKE,
+  CLUB_MEMBER,
+  CLUB_POST,
+  CLUB_PROFILE,
+  CLUB_REPORT,
+  giveClub,
+  installClub,
+} from "./circle-fixtures.ts";
+import {
   ASSIGNMENT,
+  BADGE,
+  BAND,
   type Customer,
   createClass,
   createCustomer,
@@ -36,7 +51,9 @@ import {
   DAY,
   DECLARATIONS,
   fixtureRegistry,
+  GRADE,
   giveOrders,
+  givePhotos,
   HOLDING,
   ITEM,
   installShop,
@@ -55,6 +72,7 @@ import {
   TICKET,
   TIER,
   VISIT,
+  WORKOUT,
 } from "./customer-fixtures.ts";
 import { rawSql } from "./database.ts";
 import { extId } from "./extension-helpers.ts";
@@ -98,6 +116,14 @@ export function isolationSuite(how: string, call: CallFn): void {
 
   beforeAll(async () => {
     admin = await createUser("admin");
+    // Stage 149 (ADR 2090): records people make for each other to read.
+    await installClub(admin);
+    await rawSql.run(
+      "INSERT INTO core_extension_settings (extension_id, value, updated_at) VALUES (?, ?, ?)",
+      CLUB,
+      JSON.stringify({ holders: false }),
+      new Date().toISOString(),
+    );
     await installShop();
     // Each with a child staff linked to them (stage 31a step 6, ADR 0540).
     a = await createCustomer(admin, "A", { family: true });
@@ -128,6 +154,11 @@ export function isolationSuite(how: string, call: CallFn): void {
     // Stage 25, criterion 10: real orders and their lines, for both customers.
     await giveOrders(admin, a);
     await giveOrders(admin, b);
+    await giveClub(admin, a);
+    await giveClub(admin, b);
+    // Stage 150 (ADR 2100): each one's private file and profile picture.
+    await givePhotos(a);
+    await givePhotos(b);
   }, 60_000);
 
   /** Every object a caller might name: the ones that declare a customer, and ones that must not exist for them. */
@@ -147,11 +178,26 @@ export function isolationSuite(how: string, call: CallFn): void {
     ASSIGNMENT,
     SESSION,
     LOG,
+    // A customer's own workout, private to them (stage 143, ADR 2030).
+    WORKOUT,
     // The family link (ADR 0540): a visit a guardian writes for a child, a holding they only
     // read, and a day read through a visit.
     VISIT,
     HOLDING,
     DAY,
+    // A circle (ADR 2090): B's post in a group A is not in, one removed, and what hangs off them.
+    CLUB_POST,
+    CLUB_COMMENT,
+    CLUB_LIKE,
+    CLUB_REPORT,
+    CLUB_BLOCK,
+    CLUB_PROFILE,
+    CLUB_GROUP,
+    CLUB_MEMBER,
+    // A child's grade, read by their guardian only in some bands, and its badge (ADR 2072).
+    GRADE,
+    BADGE,
+    BAND,
     "person",
     "organisation",
     "activity",
@@ -178,7 +224,7 @@ export function isolationSuite(how: string, call: CallFn): void {
     if (name === "object") return object;
     if (name === "id") return a.records[object]?.[0] ?? GUESS;
     if (name === "values") {
-      const writable = DECLARATIONS[object]?.write[0];
+      const writable = (DECLARATIONS[object] ?? getObject(object)?.customer)?.write[0];
       return writable ? { [writable]: "A wrote this" } : { anything: "x" };
     }
     if (!required) return undefined;
@@ -219,7 +265,13 @@ export function isolationSuite(how: string, call: CallFn): void {
         "%",
       ];
     }
-    if (name === "ids") return [theirs, [GUESS, ...theirs]];
+    if (name === "ids") {
+      const files = b.records.memberFile ?? [];
+      return [theirs, [GUESS, ...theirs], files, ["mfl_guessed", ...files]];
+    }
+    // Whose profile picture is asked for, or sent for (ADR 2102): B's, and B's child's.
+    if (name === "person") return [b.principal.personId, ...b.dependants, GUESS_PERSON];
+    if (name === "people") return [[b.principal.personId], b.dependants, [GUESS_PERSON]];
     if (name === "filter") {
       return [
         ...fields.flatMap((field) => [
@@ -255,7 +307,7 @@ export function isolationSuite(how: string, call: CallFn): void {
     }
     if (name === "fields") return [fields, ["internalNote", "margin", "buyer"]];
     if (name === "values") {
-      const writable = DECLARATIONS[object]?.write[0] ?? "note";
+      const writable = (DECLARATIONS[object] ?? definition?.customer)?.write[0] ?? "note";
       return [
         ...fields.filter((f) => f !== "id").map((field) => ({ [field]: "set by A" })),
         ...(owner ? [{ [owner]: b.principal.personId }, { [owner]: a.principal.personId }] : []),
@@ -342,7 +394,11 @@ export function isolationSuite(how: string, call: CallFn): void {
     const swaps: [string, string][] = [
       ...Object.values(b.records)
         .flat()
-        .map((id, i): [string, string] => [id, `${GUESS.slice(0, -1)}${i}`]),
+        // A member's file is named by its own kind of id: a guess is one too.
+        .map((id, i): [string, string] => [
+          id,
+          `${(id.startsWith("mfl_") ? GUESS.replace("rec_", "mfl_") : GUESS).slice(0, -1)}${i}`,
+        ]),
       [b.principal.personId, GUESS_PERSON],
       // B's children are People that do not exist for A (ADR 0540).
       ...b.dependants.map((id, i): [string, string] => [id, `${GUESS_PERSON.slice(0, -2)}D${i}`]),
@@ -366,7 +422,7 @@ export function isolationSuite(how: string, call: CallFn): void {
    * of B's is caught by `leaks`, with every other value of B's rows.
    */
   function shape(outcome: Outcome): string {
-    return JSON.stringify(outcome).replace(/\b(rec|per|cus|ord|orl)_[A-Za-z0-9]+/g, "<id>");
+    return JSON.stringify(outcome).replace(/\b(rec|per|cus|ord|orl|mfl)_[A-Za-z0-9]+/g, "<id>");
   }
 
   /** B's secrets that appear in `text` and were not sent by the caller. */
@@ -391,7 +447,18 @@ export function isolationSuite(how: string, call: CallFn): void {
     it("is not vacuous: the same operations show A their own records, and B theirs", async () => {
       for (const customer of [a, b]) {
         // A visit and a holding: their own and their child's (ADR 0540).
-        for (const object of [ORDER, TICKET, REQUEST, "order", "orderLine", VISIT, HOLDING]) {
+        for (const object of [
+          ORDER,
+          TICKET,
+          REQUEST,
+          "order",
+          "orderLine",
+          VISIT,
+          HOLDING,
+          GRADE,
+          BADGE,
+          WORKOUT,
+        ]) {
           const page = await call("fixture.myList", { object }, outside(customer.principal));
           expect(page.ok, JSON.stringify(page)).toBe(true);
           const items = (page as { value: { items: { id: string }[] } }).value.items;
@@ -432,6 +499,25 @@ export function isolationSuite(how: string, call: CallFn): void {
         const text = JSON.stringify(session);
         expect(text).toContain(classes.memberNote);
         for (const hidden of classes.hidden) expect(text).not.toContain(hidden);
+      }
+    });
+
+    it("a post made for everyone is read by both, and says whose it is to its maker alone (ADR 2090)", async () => {
+      for (const customer of [a, b]) {
+        const page = await call(
+          "fixture.myList",
+          { object: CLUB_POST, limit: 100 },
+          outside(customer.principal),
+        );
+        expect(page.ok, JSON.stringify(page)).toBe(true);
+        const items = (page as { value: { items: { id: string; values: unknown }[] } }).value.items;
+        const own = customer.records[CLUB_POST] ?? [];
+        expect(items.map((i) => i.id)).toEqual(expect.arrayContaining(own));
+        const others = items.filter((i) => !own.includes(i.id));
+        const text = JSON.stringify(others);
+        expect(text).toContain("Read by all");
+        const other = customer === a ? b : a;
+        expect(text).not.toContain(other.principal.personId);
       }
     });
 
@@ -794,6 +880,38 @@ export function isolationSuite(how: string, call: CallFn): void {
       // The day of the child's visit, through the visit (customerVia), and not B's child's.
       const days = items(await call("fixture.myList", { object: DAY }, outside(a.principal)));
       expect(days.map((d) => d.id).sort()).toEqual([...(a.records[DAY] ?? [])].sort());
+    });
+
+    // Stage 147 (ADR 2072): `guardians.when` limits which of a child's records a guardian reads.
+    it("a guardian reads only the child's records the business shows them, and always their own", async () => {
+      const kid = a.dependants[0] as string;
+      const sorted = (ids: readonly string[] | undefined) => [...(ids ?? [])].sort();
+      for (const object of [GRADE, BADGE]) {
+        const page = items(await call("fixture.myList", { object }, outside(a.principal)));
+        // Two of their own, whatever the band says, and the one of the child's in a shown band.
+        expect(page).toHaveLength(3);
+        expect(page.map((item) => item.id).sort()).toEqual(sorted(a.records[object]));
+        // The one not shown, and B's child's: a record that is not there, by id and in one answer.
+        const answers = new Set<string>();
+        for (const id of [a.hidden[object]?.[0], b.records[object]?.[2], b.hidden[object]?.[0]]) {
+          const outcome = await call("fixture.myGet", { object, id }, outside(a.principal));
+          expect(outcome).toMatchObject({ ok: false, error: { code: "not_found" } });
+          answers.add(shape(outcome).replaceAll(id as string, "<id>"));
+        }
+        expect(answers.size).toBe(1);
+      }
+      const kids = await call(
+        "fixture.myList",
+        { object: GRADE, filter: { field: "person", op: "eq", value: kid } },
+        outside(a.principal),
+      );
+      expect(items(kids).map((item) => item.id)).toEqual([a.records[GRADE]?.[2]]);
+      // The child, with an account of their own, reads both of theirs.
+      const asKid = { ...a.principal, personId: kid };
+      const own = items(await call("fixture.myList", { object: GRADE }, outside(asKid)));
+      expect(own.map((item) => item.id).sort()).toEqual(
+        sorted([a.records[GRADE]?.[2] as string, a.hidden[GRADE]?.[0] as string]),
+      );
     });
 
     it("me.calendar holds a customer's own entries and their live dependants', and nobody else's (stage 142)", async () => {

@@ -8,6 +8,7 @@ import {
   formatDay,
   formatMinor,
   formatRate,
+  inSentence,
   type PaidEvery,
   weeksWorth,
 } from "@composable-os/client";
@@ -140,8 +141,40 @@ interface Payments {
 }
 interface Quoted {
   currency: string;
+  /** Joining fees with it. */
   today: number;
+  fees: readonly { name: string; amount: number }[];
   payments: readonly Payments[];
+}
+
+/** What of today's payment is the plan itself, without the joining fees. */
+const planToday = (quote: Quoted) =>
+  quote.today - quote.fees.reduce((sum, fee) => sum + fee.amount, 0);
+
+/** What is paid today: "$64.00 today", or "$99.00 joining fee + $64.00 today" (stage 160). */
+export function todayWords(quote: Quoted): string {
+  const money = (minor: number) => formatMinor(minor, quote.currency);
+  const plan = planToday(quote);
+  const parts = [
+    ...quote.fees.map((fee) => `${money(fee.amount)} ${inSentence(fee.name)}`),
+    ...(plan > 0 || !quote.fees.length ? [money(plan)] : []),
+  ];
+  return t("gym.memberships.plans.today", { amount: parts.join(" + ") });
+}
+
+/** The joining fees and what they make today's payment come to, a row each. Empty with no fee. */
+export function feeRows(quote: Quoted): { label: string; value: string }[] {
+  if (!quote.fees.length) return [];
+  return [
+    ...quote.fees.map((fee) => ({
+      label: fee.name,
+      value: formatMinor(fee.amount, quote.currency),
+    })),
+    {
+      label: t("gym.memberships.plans.totalToday"),
+      value: formatMinor(quote.today, quote.currency),
+    },
+  ];
 }
 
 /**
@@ -151,7 +184,7 @@ interface Quoted {
 export function thenWords(quote: Quoted): string | null {
   const [first, second] = quote.payments;
   if (!first) return null;
-  const today = quote.today > 0 || first.amount === 0;
+  const today = planToday(quote) > 0 || first.amount === 0;
   const goesOn = first.every && (first.times === null || first.times > 1);
   if (today && goesOn) {
     return t("gym.memberships.plans.then", {

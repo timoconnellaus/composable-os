@@ -1,7 +1,10 @@
-import { formatDayTime } from "@composable-os/client";
+// The member's bookings on the gym's site (stage 96 step 8; the mock-ups the owner agreed are
+// .kim/mockups/gym/members-website, "my-bookings" to "cancel-a-booking-in-time"): each day's rows
+// with what can be done about them, and the question a press asks first. A class the gym cancelled
+// stays, with what the gym wrote for its members, and one joined online has its link once it is
+// open (stage 154: .kim/mockups/gym/classes). It holds no state: my-bookings.tsx gives it its data.
 import { t } from "@composable-os/pack-bookings/messages";
 import type { ComponentProps } from "react";
-import { AtWidth } from "../ui-at-width/at-width.tsx";
 import { Button } from "../ui-button/button.tsx";
 import {
   Dialog,
@@ -14,421 +17,155 @@ import {
 import { PageHeader } from "../ui-page-layout/page-layout.tsx";
 import { QueueGroup, RowAction, WorkRow } from "../ui-queue/queue.tsx";
 
-export interface MyBookingsViewWorkRow {
+export interface MyBookingsViewRow {
   id: string;
-  label: string;
-  rowActionPress?: Partial<ComponentProps<typeof RowAction>>;
+  title: string;
   lengthAndCoach: string;
   status: string;
-  title: string;
+  /** Theirs still: the status in the brand's colour. */
+  strong: boolean;
+  /** What needs saying first: "Cancelled. Mia is away today." */
+  attention?: string | undefined;
+  /** "Cancel booking", "Leave the waitlist"; none when there is nothing to do. */
+  action?: { label: string; press?: ComponentProps<typeof RowAction>["buttonPress"] } | undefined;
+  /** A second press before it: "Change booking". */
+  more?: MyBookingsViewRow["action"];
+  /** The class's link, once it is open. */
+  link?: string | undefined;
 }
 
-export interface MyBookingsViewWorkRow2 {
-  id: string;
-  label: string;
-  rowActionPress?: Partial<ComponentProps<typeof RowAction>>;
-  lengthAndCoach: string;
-  status: string;
-  title: string;
-  divider: boolean;
-  /** A second press beside it: "Change booking". */
-  more?: { label: string; rowActionPress?: Partial<ComponentProps<typeof RowAction>> };
-}
-
-export interface MyBookingsViewQueueGroup {
+export interface MyBookingsViewGroup {
   id: string;
   day: string;
-  count: number;
-  workRows: MyBookingsViewWorkRow2[];
+  rows: MyBookingsViewRow[];
 }
 
-export interface MyBookingsViewRowAction {
-  id: string;
-  label: string;
-  rowActionPress?: Partial<ComponentProps<typeof RowAction>>;
-}
-
-export interface MyBookingsViewWorkRow3 {
-  id: string;
-  reason?: string;
-  lengthAndCoach: string;
-  status: string;
+/** What is asked before a booking is given up. */
+export interface MyBookingsViewQuestion {
   title: string;
-  divider: boolean;
-  hasAction: boolean;
-  hasAttention: boolean;
-  hasFact2: boolean;
-  strongFact2: boolean;
-  rowActions: MyBookingsViewRowAction[];
-}
-
-export interface MyBookingsViewWorkRow4 {
-  id: string;
-  lengthAndCoach: string;
-  status: string;
-  title: string;
-  reason?: string;
-  rowActions: MyBookingsViewRowAction[];
-  divider: boolean;
-  hasAction: boolean;
-  hasAttention: boolean;
-  hasFact2: boolean;
-  strongFact2: boolean;
-}
-
-export interface MyBookingsViewQueueGroup2 {
-  id: string;
-  day: string;
-  count: number;
-  workRows: MyBookingsViewWorkRow4[];
+  line: string;
+  keep: string;
+  yes: string;
+  busy?: boolean;
+  onKeep?: () => void;
+  onYes?: () => void;
 }
 
 export interface MyBookingsViewProps {
-  leave?: boolean;
-  late?: boolean;
-  cancelledByGym?: boolean;
-  inTime?: boolean;
   summary: string;
-  queueGroups: MyBookingsViewQueueGroup[];
-  summary2: string;
-  stayOnWaitlistPress?: Partial<ComponentProps<typeof Button>>;
-  leaveWaitlistPress?: Partial<ComponentProps<typeof Button>>;
-  className: string;
-  keepBookingPress?: Partial<ComponentProps<typeof Button>>;
-  cancelLatePress?: Partial<ComponentProps<typeof Button>>;
-  when: string;
-  queueGroups2: MyBookingsViewQueueGroup2[];
-  cancelPress?: Partial<ComponentProps<typeof Button>>;
-  when2: string;
-  timeZone: string | null;
-  dialogOnOpenChange?: ComponentProps<typeof Dialog>["onOpenChange"];
+  groups: MyBookingsViewGroup[];
+  question?: MyBookingsViewQuestion | null;
 }
 
-export function MyBookingsView({
-  leave = false,
-  late = false,
-  cancelledByGym = false,
-  inTime = false,
-  summary,
-  queueGroups,
-  summary2,
-  stayOnWaitlistPress,
-  leaveWaitlistPress,
-  className,
-  keepBookingPress,
-  cancelLatePress,
-  when,
-  queueGroups2,
-  cancelPress,
-  when2,
-  timeZone,
-  dialogOnOpenChange,
-}: MyBookingsViewProps) {
+export function MyBookingsView({ summary, groups, question }: MyBookingsViewProps) {
   return (
-    <div className="flex flex-col gap-6 md:px-40 md:pt-8 md:pb-12 items-start overflow-hidden max-md:px-4 max-md:pt-5 max-md:pb-8">
+    <div className="flex flex-col items-start gap-6 overflow-hidden px-4 pt-5 pb-8 md:px-40 md:pt-8 md:pb-12">
       <PageHeader
         className="self-stretch"
         title={t("gym.website.myBookings")}
         description={summary}
         count={false}
       />
-      <>
-        {!cancelledByGym && (
-          <div className="contents max-md:hidden">
-            {queueGroups.map((queueGroup) => (
-              <QueueGroup
-                key={queueGroup.id}
-                className="self-stretch"
-                tone="plain"
-                hasNote={false}
-                label={queueGroup.day}
-                rows={queueGroup.workRows.map((workRow) => (
-                  <WorkRow
-                    key={workRow.id}
-                    className="self-stretch"
-                    state="default"
-                    action={
-                      <>
-                        {workRow.more ? (
-                          <RowAction
-                            touch={false}
-                            state="ready"
-                            label={workRow.more.label}
-                            {...workRow.more.rowActionPress}
-                          />
-                        ) : null}
-                        <RowAction
-                          touch={false}
-                          state="ready"
-                          label={workRow.label}
-                          {...workRow.rowActionPress}
-                        />
-                      </>
-                    }
-                    divider={workRow.divider}
-                    fact1={workRow.lengthAndCoach}
-                    fact2={workRow.status}
-                    hasAction
-                    hasAttention={false}
-                    hasFact1
-                    hasFact2={false}
-                    hasFact3={false}
-                    hasLine={false}
-                    hasName={false}
-                    strongFact2
-                    title={workRow.title}
-                  />
-                ))}
-                count={queueGroup.count}
-              />
-            ))}
-          </div>
-        )}
-        <div className="contents md:hidden">
-          {queueGroups.map((queueGroup) => (
-            <QueueGroup
-              key={queueGroup.id}
-              className="self-stretch"
-              tone="plain"
-              hasNote={false}
-              label={queueGroup.day}
-              rows={queueGroup.workRows.map((workRow) => (
-                <WorkRow
-                  key={workRow.id}
-                  className="self-stretch"
-                  state="default"
-                  action={
-                    <>
-                      {workRow.more ? (
-                        <RowAction
-                          className="self-stretch"
-                          touch
-                          state="ready"
-                          label={workRow.more.label}
-                          {...workRow.more.rowActionPress}
-                        />
-                      ) : null}
-                      <RowAction
-                        className="self-stretch"
-                        touch
-                        state="ready"
-                        label={workRow.label}
-                        {...workRow.rowActionPress}
-                      />
-                    </>
-                  }
-                  divider={workRow.divider}
-                  fact1={workRow.lengthAndCoach}
-                  fact2={workRow.status}
-                  hasAction
-                  hasAttention={false}
-                  hasFact1
-                  hasFact2={false}
-                  hasFact3={false}
-                  hasLine={false}
-                  hasName={false}
-                  strongFact2
-                  title={workRow.title}
-                />
-              ))}
-              count={queueGroup.count}
-            />
-          ))}
-        </div>
-        {cancelledByGym && (
-          <div className="contents max-md:hidden">
-            {queueGroups2.map((queueGroup) => (
-              <QueueGroup
-                key={queueGroup.id}
-                className="self-stretch"
-                tone="plain"
-                hasNote={false}
-                label={queueGroup.day}
-                rows={queueGroup.workRows.map((workRow) => (
-                  <WorkRow
-                    key={workRow.id}
-                    className="self-stretch"
-                    state="default"
-                    action={workRow.rowActions.map((rowAction) => (
-                      <RowAction
-                        key={rowAction.id}
-                        touch={false}
-                        state="ready"
-                        label={rowAction.label}
-                        {...rowAction.rowActionPress}
-                      />
-                    ))}
-                    attention={
-                      workRow.reason
-                        ? t("gym.app.class.cancelledByGym", { reason: workRow.reason })
-                        : undefined
-                    }
-                    divider={workRow.divider}
-                    fact1={workRow.lengthAndCoach}
-                    fact2={workRow.status}
-                    hasAction={workRow.hasAction}
-                    hasAttention={workRow.hasAttention}
-                    hasFact1
-                    hasFact2={workRow.hasFact2}
-                    hasFact3={false}
-                    hasLine={false}
-                    hasName={false}
-                    strongFact2={workRow.strongFact2}
-                    title={workRow.title}
-                  />
-                ))}
-                count={queueGroup.count}
-              />
-            ))}
-          </div>
-        )}
-      </>
-      {(leave || late || inTime) && (
-        <>
-          {leave && (
-            <AtWidth phone={false}>
-              <Dialog open onOpenChange={dialogOnOpenChange}>
-                <DialogContent showCloseButton>
-                  <DialogHeader>
-                    <DialogTitle>{t("gym.bookings.leaveWaitlist", { className })}</DialogTitle>
-                    <DialogDescription>{summary2}</DialogDescription>
-                  </DialogHeader>
-
-                  <DialogFooter>
-                    {
-                      <>
-                        <Button
-                          className="h-9"
-                          variant="outline"
-                          size="default"
-                          {...stayOnWaitlistPress}
-                        >
-                          {t("gym.bookings.stayOnWaitlist")}
-                        </Button>
-                        <Button
-                          className="h-9"
-                          variant="destructive"
-                          size="default"
-                          {...leaveWaitlistPress}
-                        >
-                          {t("gym.app.class.leaveWaitlist")}
-                        </Button>
-                      </>
-                    }
-                  </DialogFooter>
-                </DialogContent>
-              </Dialog>
-            </AtWidth>
-          )}
-          {late && (
-            <AtWidth phone={false}>
-              <Dialog open onOpenChange={dialogOnOpenChange}>
-                <DialogContent showCloseButton>
-                  <DialogHeader>
-                    <DialogTitle>{t("gym.bookings.cancelNamed", { className, when })}</DialogTitle>
-                    <DialogDescription>{summary2}</DialogDescription>
-                  </DialogHeader>
-
-                  <DialogFooter>
-                    {
-                      <>
-                        <Button
-                          className="h-9"
-                          variant="outline"
-                          size="default"
-                          {...keepBookingPress}
-                        >
-                          {t("gym.bookings.keepBooking")}
-                        </Button>
-                        <Button
-                          className="h-9"
-                          variant="destructive"
-                          size="default"
-                          {...cancelLatePress}
-                        >
-                          {t("gym.app.booking.cancelLate")}
-                        </Button>
-                      </>
-                    }
-                  </DialogFooter>
-                </DialogContent>
-              </Dialog>
-            </AtWidth>
-          )}
-          <AtWidth phone>
-            <Dialog open onOpenChange={dialogOnOpenChange}>
-              <DialogContent showCloseButton>
-                <DialogHeader>
-                  <DialogTitle>{t("gym.bookings.cancelNamed", { className, when })}</DialogTitle>
-                  <DialogDescription>{summary2}</DialogDescription>
-                </DialogHeader>
-
-                <DialogFooter>
-                  {
-                    <>
-                      <Button className="h-11" variant="outline" size="touch" {...keepBookingPress}>
-                        {t("gym.bookings.keepBooking")}
-                      </Button>
-                      <Button
-                        className="h-11"
-                        variant="destructive"
-                        size="touch"
-                        {...cancelLatePress}
-                      >
-                        {t("gym.app.booking.cancelLate")}
-                      </Button>
-                    </>
-                  }
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
-          </AtWidth>
-          {inTime && (
-            <AtWidth phone={false}>
-              <Dialog open onOpenChange={dialogOnOpenChange}>
-                <DialogContent showCloseButton>
-                  <DialogHeader>
-                    <DialogTitle>
-                      {t("gym.bookings.cancelNamed", {
-                        className,
-                        when: formatDayTime(when2, {
-                          weekday: "short",
-                          year: false,
-                          zone: timeZone,
-                        }),
-                      })}
-                    </DialogTitle>
-                    <DialogDescription>{summary2}</DialogDescription>
-                  </DialogHeader>
-
-                  <DialogFooter>
-                    {
-                      <>
-                        <Button
-                          className="h-9"
-                          variant="outline"
-                          size="default"
-                          {...keepBookingPress}
-                        >
-                          {t("gym.bookings.keepBooking")}
-                        </Button>
-                        <Button
-                          className="h-9"
-                          variant="destructive"
-                          size="default"
-                          {...cancelPress}
-                        >
-                          {t("gym.app.booking.cancel")}
-                        </Button>
-                      </>
-                    }
-                  </DialogFooter>
-                </DialogContent>
-              </Dialog>
-            </AtWidth>
-          )}
-        </>
-      )}
+      <div className="contents max-md:hidden">
+        <Groups groups={groups} touch={false} />
+      </div>
+      <div className="contents md:hidden">
+        <Groups groups={groups} touch />
+      </div>
+      {question ? (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open) question.onKeep?.();
+          }}
+        >
+          <DialogContent showCloseButton>
+            <DialogHeader>
+              <DialogTitle>{question.title}</DialogTitle>
+              <DialogDescription>{question.line}</DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button
+                className="max-md:h-11"
+                variant="outline"
+                disabled={question.busy}
+                onClick={question.onKeep}
+              >
+                {question.keep}
+              </Button>
+              <Button
+                className="max-md:h-11"
+                variant="destructive"
+                disabled={question.busy}
+                onClick={question.onYes}
+              >
+                {question.yes}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      ) : null}
     </div>
   );
+}
+
+function Groups({ groups, touch }: { groups: MyBookingsViewGroup[]; touch: boolean }) {
+  return groups.map((group) => (
+    <QueueGroup
+      key={group.id}
+      className="self-stretch"
+      tone="plain"
+      hasNote={false}
+      label={group.day}
+      count={group.rows.length}
+      rows={group.rows.map((row, i) => (
+        <WorkRow
+          key={row.id}
+          className="self-stretch"
+          divider={i > 0}
+          title={row.title}
+          hasAttention={Boolean(row.attention)}
+          attention={row.attention}
+          hasLine={false}
+          fact1={row.lengthAndCoach}
+          hasFact2={!row.strong}
+          strongFact2={row.strong}
+          fact2={row.status}
+          hasFact3={false}
+          hasAction={Boolean(row.action || row.more || row.link)}
+          action={
+            <>
+              {row.link ? (
+                <Button
+                  asChild
+                  size={touch ? "touch" : "sm"}
+                  className={touch ? "self-stretch" : undefined}
+                >
+                  <a href={row.link} target="_blank" rel="noopener noreferrer">
+                    {t("gym.classes.openLink")}
+                  </a>
+                </Button>
+              ) : null}
+              {row.more ? (
+                <RowAction
+                  className={touch ? "self-stretch" : undefined}
+                  touch={touch}
+                  label={row.more.label}
+                  buttonPress={row.more.press}
+                />
+              ) : null}
+              {row.action ? (
+                <RowAction
+                  className={touch ? "self-stretch" : undefined}
+                  touch={touch}
+                  label={row.action.label}
+                  buttonPress={row.action.press}
+                />
+              ) : null}
+            </>
+          }
+        />
+      ))}
+    />
+  ));
 }

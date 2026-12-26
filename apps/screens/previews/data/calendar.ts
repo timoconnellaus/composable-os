@@ -138,6 +138,9 @@ export const familyBookings = ({
       staffMember: e.who,
       room: e.place,
       stream: null,
+      cancelledReason: null,
+      standsInFor: null,
+      online: null,
     }),
   ),
 });

@@ -5,6 +5,10 @@ Status: accepted, 2026-11-21 (stage 41, build step 1). Builds on ADRs
 [0414](0414-pack-tools-run-as-the-customer.md), [0437](0437-a-move-is-made-from-a-current-read.md)
 and [0438](0438-the-public-scope.md). Amends ADR 0438 on `my.*`.
 
+Amended 2026-12-25 by [ADR 2032](2032-a-members-own-workouts.md): an exercise may be one member's own
+(`owner`, `source: "own"`), read by them and the coach they are with now. The bank's have no owner and
+are read by every signed-in member as before.
+
 ## Context
 A class program is assigned to a class type, and its sessions are read by every member who
 signs in: the class they turn up to, with its levels. They are not any one member's records, so
@@ -100,3 +104,8 @@ A `signedIn` may have an empty `read`: every signed-in customer reads the record
 their identity alone (Bookings' weekly class). A field another extension adds to the object joins
 the read with `readWith: ["signedIn"]` (Programs' session number); the same holds for
 `customerVia` with `readWith: ["customerVia"]`.
+
+## Amended 2026-12-25 (stage 149, ADR 2090)
+`signedIn` shares a record with everyone who can sign in. For records only some may read (the
+people in a group, people with a live plan), an object is part of a `circle` instead, and declares
+no `signedIn`.

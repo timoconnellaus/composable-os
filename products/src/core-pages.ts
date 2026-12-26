@@ -16,6 +16,7 @@ export const CORE_PAGES = {
   inbox: { label: "Inbox" },
   orders: { label: "Orders" },
   subscriptions: { label: "Subscriptions" },
+  owing: { label: "Owes money" },
   dashboards: { label: "Dashboards" },
   settings: { label: "Settings" },
   // The machinery (ADR 1000 decision 1): pages a product puts in no menu. They are reached from

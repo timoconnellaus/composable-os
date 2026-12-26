@@ -387,7 +387,8 @@ describe("the PIN", () => {
       m.principal.personId,
     );
     expect(row?.hash).toBeTruthy();
-    expect(JSON.stringify(row)).not.toContain("4826");
+    // Without whose it is: an id is random, and can hold those four digits by chance.
+    expect(JSON.stringify({ ...row, person_id: null })).not.toContain("4826");
     const audit = await rawSql.all(
       "SELECT input, result FROM core_audit WHERE operation = 'me.pin.set' AND user_id = ?",
       m.principal.customerId,

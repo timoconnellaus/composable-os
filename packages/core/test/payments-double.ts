@@ -49,6 +49,15 @@ export interface Gateway {
   providerReads: Map<string, Record<string, unknown>>;
   /** Run before the next plan change, pause or unpause answers (a verified read landing meanwhile). */
   beforeAnswer: (() => Promise<void>) | null;
+  /** Stage 160: what waits at the provider for each subscription's next invoice, by its own ref. */
+  charges: Map<
+    string,
+    { chargeId: string; subscriptionRef: string; amount: number; description: string }
+  >;
+  /** Charges already on an invoice, which can't be taken off. */
+  charged: Set<string>;
+  /** The next addCharge: taken with its answer lost, or not answered at all. */
+  nextCharge?: "lost" | "throw" | undefined;
   /** Stage 44: run once while a subscription checkout is being opened (a write racing the start). */
   beforeSubscribe: (() => Promise<void>) | null;
 }
@@ -120,6 +129,8 @@ export function paymentsDouble(events: () => Events, crm: () => CrmDb = () => db
     nextCancel: "applied",
     providerReads: new Map(),
     beforeAnswer: null,
+    charges: new Map(),
+    charged: new Set(),
     beforeSubscribe: null,
   };
   let connectionId = "";
@@ -289,6 +300,25 @@ export function paymentsDouble(events: () => Events, crm: () => CrmDb = () => db
                   }
                 : {}),
         };
+      }
+      // Stage 160: one row for each chargeId, however often it is asked.
+      if (input.method === "addCharge") {
+        const how = gw.nextCharge;
+        gw.nextCharge = undefined;
+        if (how === "throw") throw new Error("the gatekeeper did not answer");
+        const charge = input.args[0] as Parameters<Gateway["charges"]["set"]>[1];
+        const ref =
+          [...gw.charges].find(([, c]) => c.chargeId === charge.chargeId)?.[0] ??
+          `fii_${unique("ii")}`;
+        gw.charges.set(ref, charge);
+        if (how === "lost") throw new Error("the answer was lost");
+        return { value: { ref }, pending: [], applied: [] };
+      }
+      if (input.method === "removeCharge") {
+        const { ref } = input.args[0] as { ref: string };
+        const removed = !gw.charged.has(ref);
+        if (removed) gw.charges.delete(ref);
+        return { value: { removed }, pending: [], applied: [] };
       }
       if (input.method === "send") {
         const how = gw.nextEmail;

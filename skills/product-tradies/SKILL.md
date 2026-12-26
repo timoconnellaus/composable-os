@@ -100,7 +100,7 @@ after its job is paid. Jobs records it (`jobs.service`), and the Past customers 
 each customer, moves the card to Service due and texts only those who said yes to marketing. Each service that
 comes due sends its own reminder, though the card is on Service due already; a customer has at most
 one noted a week, and one marked Not needed sends none. The reminder ends with the page where they
-book (`{booking link}`, set in Settings, Routine email). A card says the job: its number (`J-1001`
+book (`{booking link}`, set in Settings, Messages). A card says the job: its number (`J-1001`
 up), the visit coming up and who goes, or the last job and what was paid; the board reads that from
 what Jobs declares ([ADR 1870](../../docs/adr/1870-an-objects-number-and-its-few-facts.md)). What
 the setup must hold is under "For the product definition" in stage 104.

@@ -164,3 +164,10 @@ files it has. `POST /api/v1/media` uploads with a person's staff device token on
 surface, for `cos content import`. The Content pack (0.2.0) gains `byline` and the search fields
 `seoTitle`, `seoDescription`, `seoImage` and `noindex`, all public, and `postHead()` and
 `PostHead` for a page's head. See [ADR 0470](0470-the-import-door.md).
+
+## Amended 2026-12-25 (stage 150)
+A member's own pictures are not media. They are never in the library, have no public address and
+are not found by hash. They come through their own door with their own rules
+([ADR 2100](2100-members-files-are-their-own-store.md)), and two sizes are made of each as it
+arrives ([ADR 2101](2101-a-members-picture-is-made-again-from-its-pixels.md)). The library still
+keeps and serves the original, and nothing resizes it.

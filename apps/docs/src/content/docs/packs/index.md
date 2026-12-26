@@ -11,6 +11,7 @@ A pack is a shipped extension with its headless client hooks and its blocks, rel
 | Pack | What it is | Tier | Requires |
 | --- | --- | --- | --- |
 | [Bookings](/packs/bookings/) | A timetable of classes made from weekly series, rooms and staff members, and the bookings customers make and cancel within the business's rules, by class type. | general |   |
+| [Community](/packs/community/) | Your customers and your business post, comment and like, to everyone or a group. | general |   |
 | [Content](/packs/content/) | Blog posts and their categories: staff write and schedule them, a person publishes them, and the public reads what was published, on the web and in the app. | general |   |
 | [Courses](/packs/courses/) | Video courses sold one at a time or in bundles, watched lesson by lesson, with progress. | general |   |
 | [Daily checklists](/packs/dailychecks/) | Checklists done on their own: opening, closing and cleaning, due on set days by a set time, ticked off by whoever may do them, with how each day went for those who manage them. | general |   |
@@ -22,6 +23,7 @@ A pack is a shipped extension with its headless client hooks and its blocks, rel
 | [Jobs](/packs/jobs/) | Jobs and projects moving through pipelines of stages, with sites, visits booked with a crew (each place a shift on the roster), lines of what is quoted, added and used, variations, charge-out rates and a download of what is unbilled. | general |   |
 | [Knowledge](/packs/knowledge/) | Staff procedures read in their published wording and confirmed as read and understood, with a review reminder, and help pages for customers on the business's website. | general |   |
 | [Leads](/packs/leads/) | Inbound interest linked to a person and an organisation, worked from a leads inbox, qualified or disqualified, and converted into deals. | general |   |
+| [Levels and skills](/packs/levels/) | Levels people move up through in order (belts, swim levels, beginner to advanced) and single skills (an induction, a licence): what each takes, where each person is, and what is left. | general |   |
 | [Lifecycle stage](/packs/lifecycle/) | A lifecycle stage on every person (subscriber, lead, marketing qualified, sales qualified, opportunity, customer, evangelist, other), tracked on the timeline, with a board of people by stage. | general |   |
 | [Memberships](/packs/memberships/) | Membership plans, each with its own prices, and class passes bought once, with what each allows and what a member has left. | general | [bookings](/packs/bookings/) |
 | [Offers](/packs/offers/) | Discounts the host applies when it prices an order: promo codes for a campaign, batches of single-use codes, members' prices and customer rates, each with its dates, limits and who it is for, made live by a person. | general |   |

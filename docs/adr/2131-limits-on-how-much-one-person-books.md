@@ -62,3 +62,8 @@ same second would both pass.
 ## Amended 2026-12-25 (stage 166, [ADR 2262](2262-a-customer-changes-a-booking-to-another-time.md))
 
 A booking made in place of another (`movedFrom`) does not count the one it replaces.
+
+## Amended 2026-12-25: a week, and a room's own limits (stage 158, [ADR 2181](2181-a-customer-books-a-rooms-free-time.md))
+
+The guard counts a week as well as a day (`in_week`, migration 2380). A room carries its own limits for
+room bookings, counted apart from the limits on classes.

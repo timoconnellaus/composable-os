@@ -425,8 +425,9 @@ describe("the place and the clock", () => {
       staff(),
     );
     expect(live.items).toEqual([]);
-    // And the other way round: cancelled first, the buy is refused (the public no longer sees it).
-    expect(await buyAsGuest(id)).toMatchObject({ result: "refused", reason: "not_found" });
+    // And the other way round: cancelled first, the buy is refused (it stays on the timetable,
+    // crossed out: ADR 2143).
+    expect(await buyAsGuest(id)).toMatchObject({ result: "refused", reason: "not_running" });
   });
 
   it("a buyer cancelling the unpaid order gives the place back", async () => {

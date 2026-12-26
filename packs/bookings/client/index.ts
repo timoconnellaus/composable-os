@@ -17,6 +17,7 @@ import {
   formatClockRange,
   formatDay,
   formatMinutes,
+  type HoursStretch,
   type PackClient,
   packHooks,
   todayIn,
@@ -57,6 +58,26 @@ import type {
   repeatsFor,
 } from "../repeats.ts";
 import type {
+  bookRoom,
+  cancelRoom,
+  moveRoom,
+  myRooms,
+  roomCheck,
+  rooms,
+  roomTimes,
+} from "../rooms.ts";
+import type { roomSave, roomSetup } from "../rooms-setup.ts";
+import type {
+  roomBlock,
+  roomCancelFor,
+  roomDay,
+  roomFor,
+  roomMoveFor,
+  roomPaid,
+  roomSlots,
+  roomUnblock,
+} from "../rooms-staff.ts";
+import type {
   book,
   bookFor,
   buy,
@@ -67,11 +88,13 @@ import type {
   classGet,
   classList,
   classMove,
+  classOnce,
   classTimes,
   closeGym,
   day,
   family,
   findPeople,
+  joinLink,
   leaveWaitlist,
   markAll,
   markAttended,
@@ -112,6 +135,8 @@ export type BookingsOperations = {
   };
   "x.bookings.book": { kind: "mutation" } & Io<typeof book>;
   "x.bookings.cancel": { kind: "mutation" } & Io<typeof cancel>;
+  // Read again each time it is asked for: the link is given only while it is open (stage 154).
+  "x.bookings.joinLink": { kind: "query" } & Io<typeof joinLink>;
   "x.bookings.leaveWaitlist": { kind: "mutation" } & Io<typeof leaveWaitlist>;
   "x.bookings.day": { kind: "query" } & Io<typeof day>;
   "x.bookings.classList": { kind: "query" } & Io<typeof classList>;
@@ -166,6 +191,7 @@ export type BookingsOperations = {
   };
   "settings.get": { kind: "query"; input: Record<string, never>; output: { baseCurrency: string } };
   "x.bookings.classAdd": { kind: "mutation" } & Io<typeof classAdd>;
+  "x.bookings.classOnce": { kind: "mutation" } & Io<typeof classOnce>;
   "x.bookings.classTimes": { kind: "mutation" } & Io<typeof classTimes>;
   "x.bookings.classMove": { kind: "mutation" } & Io<typeof classMove>;
   "x.bookings.closeGym": { kind: "mutation" } & Io<typeof closeGym>;
@@ -183,6 +209,21 @@ export type BookingsOperations = {
   // The member's own check-in code and PIN (stage 51 step 3, ADR 0783): the platform's, in the
   // shapes packages/core gives them. me.code is a write (it makes the sign-in's code the first
   // time), so the client calls it as a mutation; useMyCode reads it as a query.
+  // When a room of its own hours is open (stage 145), set on the Rooms screen (stage 158).
+  "openingHours.get": {
+    kind: "query";
+    input: Record<string, never>;
+    output: {
+      things: { object: string; id: string; as: string; own: HoursStretch[] | null }[];
+    };
+  };
+  "openingHours.set": {
+    kind: "mutation";
+    input: {
+      things: { object: string; id: string; as: "own"; own: HoursStretch[] }[];
+    };
+    output: { ok: true };
+  };
   "me.code": {
     kind: "mutation";
     input: Record<string, never>;
@@ -239,6 +280,24 @@ export type BookingsOperations = {
   "x.bookings.oneToOneSetup": { kind: "query" } & Io<typeof oneToOneSetup>;
   "x.bookings.oneToOneSave": { kind: "mutation" } & Io<typeof oneToOneSave>;
   "x.bookings.oneToOnePaid": { kind: "mutation" } & Io<typeof oneToOnePaid>;
+  // Rooms (stage 158): a member's own, the desk's and the set-up.
+  "x.bookings.rooms": { kind: "query" } & Io<typeof rooms>;
+  "x.bookings.roomTimes": { kind: "query" } & Io<typeof roomTimes>;
+  "x.bookings.roomCheck": { kind: "query" } & Io<typeof roomCheck>;
+  "x.bookings.bookRoom": { kind: "mutation" } & Io<typeof bookRoom>;
+  "x.bookings.myRooms": { kind: "query" } & Io<typeof myRooms>;
+  "x.bookings.cancelRoom": { kind: "mutation" } & Io<typeof cancelRoom>;
+  "x.bookings.moveRoom": { kind: "mutation" } & Io<typeof moveRoom>;
+  "x.bookings.roomDay": { kind: "query" } & Io<typeof roomDay>;
+  "x.bookings.roomSlots": { kind: "query" } & Io<typeof roomSlots>;
+  "x.bookings.roomFor": { kind: "mutation" } & Io<typeof roomFor>;
+  "x.bookings.roomMoveFor": { kind: "mutation" } & Io<typeof roomMoveFor>;
+  "x.bookings.roomCancelFor": { kind: "mutation" } & Io<typeof roomCancelFor>;
+  "x.bookings.roomPaid": { kind: "mutation" } & Io<typeof roomPaid>;
+  "x.bookings.roomBlock": { kind: "mutation" } & Io<typeof roomBlock>;
+  "x.bookings.roomUnblock": { kind: "mutation" } & Io<typeof roomUnblock>;
+  "x.bookings.roomSetup": { kind: "query" } & Io<typeof roomSetup>;
+  "x.bookings.roomSave": { kind: "mutation" } & Io<typeof roomSave>;
 };
 
 type Name = keyof BookingsOperations & string;
@@ -309,8 +368,11 @@ export {
   streamHex,
   streamInk,
 } from "../streams.ts";
+export * from "./finder.ts";
 export * from "./one-to-ones.ts";
 export * from "./repeats.ts";
+export * from "./rooms.ts";
+export * from "./timetable.ts";
 
 /** A class's start and end in its own zone ("Tue 3 Mar, 6:00 am–7:00 am"), for display. */
 export function classTime(
@@ -469,13 +531,20 @@ export function agedLabel(age: number | null | undefined): string {
 /** An amount the host gave in the minor unit, as a buyer reads it: `$25.00`. Display only. */
 export { formatMinor as formatAmount } from "@composable-os/client";
 
-/** The member's live booking of a class, if any (to show Cancel instead of Book). */
+/**
+ * The member's own place in a class, if any: booked, or marked as come (which is cancelled no
+ * more). It stands in place of Book, and it is what the class's online link is given for.
+ */
 export function bookingFor(
   classId: string,
   bookings: readonly MyBooking[] | undefined,
 ): MyBooking | undefined {
-  return bookings?.find((b) => b.classId === classId && b.state === "booked");
+  return bookings?.find((b) => b.classId === classId && hasPlace(b));
 }
+
+/** Whether a booking is a place in its class: booked, or marked as come. */
+export const hasPlace = (b: Pick<MyBooking, "state">): boolean =>
+  b.state === "booked" || b.state === "attended";
 
 /** The member's place on a class's waitlist, if they wait for one. */
 export function waitingFor(
@@ -637,6 +706,7 @@ export const BOOKINGS_HOOKS_CALL = {
   useBook: ["x.bookings.book"],
   useCancel: ["x.bookings.cancel"],
   useLeaveWaitlist: ["x.bookings.leaveWaitlist"],
+  useJoinLink: ["x.bookings.joinLink"],
   useDay: ["x.bookings.day"],
   useClassList: ["x.bookings.classList"],
   useBookFor: ["x.bookings.bookFor"],
@@ -656,6 +726,8 @@ export const BOOKINGS_HOOKS_CALL = {
   useChangeClass: ["record.update"],
   useStreams: ["x.bookings.streams"],
   useAddClass: ["x.bookings.classAdd"],
+  useAddOneOff: ["x.bookings.classOnce"],
+  useAddLabel: ["record.create"],
   useChangeTimes: ["x.bookings.classTimes"],
   useMoveClass: ["x.bookings.classMove"],
   useCloseGym: ["x.bookings.closeGym"],
@@ -701,6 +773,25 @@ export const BOOKINGS_HOOKS_CALL = {
   useCoachBookNext: ["x.bookings.coachBookNext"],
   useOneToOneSetup: ["x.bookings.oneToOneSetup"],
   useOneToOneSave: ["x.bookings.oneToOneSave"],
+  useRooms: ["x.bookings.rooms"],
+  useRoomTimes: ["x.bookings.roomTimes"],
+  useRoomCheck: ["x.bookings.roomCheck"],
+  useBookRoom: ["x.bookings.bookRoom"],
+  useMyRooms: ["x.bookings.myRooms"],
+  useCancelRoom: ["x.bookings.cancelRoom"],
+  useMoveRoom: ["x.bookings.moveRoom"],
+  useRoomDay: ["x.bookings.roomDay"],
+  useRoomSlots: ["x.bookings.roomSlots"],
+  useRoomFor: ["x.bookings.roomFor"],
+  useRoomMoveFor: ["x.bookings.roomMoveFor"],
+  useRoomCancelFor: ["x.bookings.roomCancelFor"],
+  useRoomPaid: ["x.bookings.roomPaid"],
+  useRoomBlock: ["x.bookings.roomBlock"],
+  useRoomUnblock: ["x.bookings.roomUnblock"],
+  useRoomSetup: ["x.bookings.roomSetup"],
+  useRoomSave: ["x.bookings.roomSave"],
+  useRoomHours: ["openingHours.get"],
+  useRoomHoursSave: ["openingHours.set"],
 } as const;
 
 /**
@@ -766,6 +857,17 @@ function allBookingsHooks(
     /** Takes the member off a class's waitlist (a booking that is waiting). */
     useLeaveWaitlist() {
       return useMutation(api.mutation("x.bookings.leaveWaitlist"));
+    },
+    /**
+     * The online link of the member's own booking, asked for once the host's times say it is open
+     * (`open`). Not kept once the screen is gone: it is given only to whoever is booked.
+     */
+    useJoinLink(input: In<"x.bookings.joinLink">, open: boolean) {
+      return useQuery({
+        ...api.query("x.bookings.joinLink", input),
+        enabled: open,
+        gcTime: 0,
+      });
     },
     /** Staff: one local date's classes. */
     useDay(input: In<"x.bookings.day">) {
@@ -894,6 +996,14 @@ function allBookingsHooks(
     /** Staff: add a class in a stream, a weekly class for each of its times; all or none. */
     useAddClass() {
       return useMutation(api.mutation("x.bookings.classAdd"));
+    },
+    /** Staff: add one class outside the weekly timetable, on its own date. */
+    useAddOneOff() {
+      return useMutation(api.mutation("x.bookings.classOnce"));
+    },
+    /** Staff: add one of the business's own words, `{ object: "bookings.label", values }`. */
+    useAddLabel() {
+      return useMutation(api.mutation("record.create"));
     },
     /**
      * Staff: change when a class is on, from a date. It answers `confirm` with what would move and
@@ -1080,6 +1190,93 @@ function allBookingsHooks(
     /** A person on the staff: saves a one to one, or makes a new one. */
     useOneToOneSave() {
       return useMutation(api.mutation("x.bookings.oneToOneSave"));
+    },
+    /** The rooms a customer can book themselves, each with when it is next free. */
+    useRooms() {
+      return useQuery(api.query("x.bookings.rooms", {}));
+    },
+    /** A room's free times for the next 28 days, by day; not read until it is given (null). */
+    useRoomTimes(input: In<"x.bookings.roomTimes"> | null) {
+      return useQuery({
+        ...api.query("x.bookings.roomTimes", input ?? { roomId: "none" }),
+        enabled: input !== null,
+      });
+    },
+    /** What pays for a room at a time, and until when it can be changed (null: not yet asked). */
+    useRoomCheck(input: In<"x.bookings.roomCheck"> | null) {
+      return useQuery({
+        ...api.query("x.bookings.roomCheck", input ?? { roomId: "none", startsAt: "" }),
+        enabled: input !== null,
+        // Read afresh each time: a booking spent since would be shown as still there.
+        gcTime: 0,
+      });
+    },
+    /** Books one; the host answers booked, or why not with the times left that day. */
+    useBookRoom() {
+      return useMutation(api.mutation("x.bookings.bookRoom"));
+    },
+    /** The member's own room bookings, or (with personId) a child's linked to them. */
+    useMyRooms(input: In<"x.bookings.myRooms"> = {}) {
+      return useQuery(api.query("x.bookings.myRooms", input));
+    },
+    /** Cancels one of their own, while it can be. */
+    useCancelRoom() {
+      return useMutation(api.mutation("x.bookings.cancelRoom"));
+    },
+    /** Moves one of their own to another free time, while it can be. */
+    useMoveRoom() {
+      return useMutation(api.mutation("x.bookings.moveRoom"));
+    },
+    /** Staff: what is in each room, or one, on a day. */
+    useRoomDay(input: In<"x.bookings.roomDay">) {
+      return useQuery(api.query("x.bookings.roomDay", input));
+    },
+    /** Staff: a room's free times for somebody (null: not yet asked). */
+    useRoomSlots(input: In<"x.bookings.roomSlots"> | null) {
+      return useQuery({
+        ...api.query("x.bookings.roomSlots", input ?? { roomId: "none" }),
+        enabled: input !== null,
+      });
+    },
+    /** Staff: books somebody in. It answers `ask` with what that passes; again with `sure`. */
+    useRoomFor() {
+      return useMutation(api.mutation("x.bookings.roomFor"));
+    },
+    /** Staff: moves a booking. It answers `ask` as booking does. */
+    useRoomMoveFor() {
+      return useMutation(api.mutation("x.bookings.roomMoveFor"));
+    },
+    /** Staff: cancels a booking; the one who booked it is told. */
+    useRoomCancelFor() {
+      return useMutation(api.mutation("x.bookings.roomCancelFor"));
+    },
+    /** Staff: marks a booking paid at the desk, or not. */
+    useRoomPaid() {
+      return useMutation(api.mutation("x.bookings.roomPaid"));
+    },
+    /** Staff: keeps a room for something else; it answers `affected` with who is booked then. */
+    useRoomBlock() {
+      return useMutation(api.mutation("x.bookings.roomBlock"));
+    },
+    /** Staff: opens a time kept for something else again. */
+    useRoomUnblock() {
+      return useMutation(api.mutation("x.bookings.roomUnblock"));
+    },
+    /** Staff: every room as its set-up screen shows it. */
+    useRoomSetup() {
+      return useQuery(api.query("x.bookings.roomSetup", {}));
+    },
+    /** A person on the staff: saves a room, or makes a new one. */
+    useRoomSave() {
+      return useMutation(api.mutation("x.bookings.roomSave"));
+    },
+    /** Each room's own weekly hours, where it has any (stage 145). */
+    useRoomHours() {
+      return useQuery(api.query("openingHours.get", {}));
+    },
+    /** Set a room's own weekly hours: whoever may change the settings. */
+    useRoomHoursSave() {
+      return useMutation(api.mutation("openingHours.set"));
     },
   };
 }

@@ -366,9 +366,15 @@ export async function assertWaiting(
   await assertJoin(ctx, t, String(after[t.claims.on] ?? ""), after);
 }
 
-/** The kind of place a state holds: held, confirmed, or none. */
-function placeKind(claims: ClaimsDefinition, state: unknown): "held" | "confirmed" | null {
+/** The kind of place a state holds: held, confirmed, or none (never one that holds no place). */
+function placeKind(
+  claims: ClaimsDefinition,
+  field: string,
+  values: Record<string, unknown>,
+): "held" | "confirmed" | null {
+  const state = values[field];
   if (typeof state !== "string") return null;
+  if (claims.unless && values[claims.unless.field] === true) return null;
   if (claims.held.includes(state)) return "held";
   if (claims.confirmed.includes(state)) return "confirmed";
   return null;
@@ -447,8 +453,8 @@ export async function waitlistMove(
     }
   }
   // A place given back before the cut-off goes to the waitlist when anyone waits.
-  const from = before === null ? null : placeKind(t.claims, was);
-  const to = placeKind(t.claims, is);
+  const from = before === null ? null : placeKind(t.claims, field, before);
+  const to = placeKind(t.claims, field, after);
   if (from !== null && to === null && typeof onBefore === "string" && onBefore) {
     // Only a record that holds a place gives one back: an erased Person's booking, kept in its
     // state holding nothing, hands nothing on. The SQL is keyed to these claims being released.

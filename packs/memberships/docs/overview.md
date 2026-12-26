@@ -3,7 +3,7 @@ title: Memberships
 summary: What a gym sells its members, membership plans at one or more prices and passes bought once, and the classes and one-to-one sessions each pays for.
 stage: 32
 spec: docs/stages/32-memberships.md
-adrs: [0485, 0487, 0489, 0493, 0494, 0510, 0511, 0512, 0513, 0530, 0531, 0532, 0647, 0764, 0980, 2040, 2041, 2110, 2111, 2112, 2113]
+adrs: [0485, 0487, 0489, 0493, 0494, 0510, 0511, 0512, 0513, 0530, 0531, 0532, 0647, 0764, 0980, 2040, 2041, 2110, 2111, 2112, 2113, 2182, 2200]
 ---
 
 ## What it is for
@@ -29,6 +29,9 @@ Bookings'. It needs no Programs.
   so many weeks, months or years, or once, upfront), how long it lasts (no contract, or a number of
   weeks, months or payments), and the price it moves to afterwards. A hidden price is read and sold by
   staff only. Changing one changes nothing for people who have joined.
+- **Joining fee** (`memberships.fee`): a name and an amount taken once, with the first payment, for every
+  price of a plan or for one of them. Moving between plans without a break doesn't charge it again. See
+  [Joining fees and late payments](/capabilities/late-payments/).
 - **Payment day**: the day each member joined, or one day for everybody, set for the business and
   replaced on a plan that differs. The days until the first shared day are charged by the day or as
   a full payment.
@@ -41,6 +44,8 @@ Bookings'. It needs no Programs.
   types and the services it covers (empty: every one); the days and times of day it allows. Each
   is copied from the plan or pass type onto what it grants, and nobody but the host changes it.
 
+- **Rooms**: a plan may include rooms members book (`rooms`), with so many bookings a week or month
+  (`roomUses`), counted apart from its classes. A pass does not include a room.
 - **Ages**: a plan or a pass type may be for some ages (6 to 12, 18 and over). It goes by the age of
   the person who will hold it, never of who pays.
 
@@ -75,7 +80,7 @@ too. Where they sit is the client's preset's (the gym's Members), each place a f
 ## Main flows
 
 1. **Make a plan.** The plan editor (Plans and passes) holds the name, what it includes, the prices,
-   the payment day and the ages it is for, with a phone beside them showing what members will see. Save
+   the joining fees, the payment day and the ages it is for, with a phone beside them showing what members will see. Save
    it as a draft or put it on sale. It needs `memberships:plans`; an assistant's save waits for a
    person to approve it.
 2. **Sell a plan or a pass.** The plan page shows each price, how often it is paid, the contract, what
@@ -110,7 +115,7 @@ subscriptions through My account's one subscriptions part (cancel, keep it going
 cool off); the card is My account's Payment method section, not this one. Since stage 49's step 5, plans and pass types say
 whether they pay for classes, one-to-one sessions or both, and which services, and Bookings'
 appointments spend them. Stage 151 adds plan prices, the plan editor and
-the phone app's plans screen, which sends the member to the website to join. Not in the code: showing members
-what a pass pays for in sessions (stage 49's step 6), the memberships import, joining fees, notice to
+the phone app's plans screen, which sends the member to the website to join. Stage 160 adds joining fees. Not in the code: showing members
+what a pass pays for in sessions (stage 49's step 6), the memberships import, notice to
 leave, and prices for some people or locations. The prices have run on the pretend payment provider
 only, never on a real Stripe account.

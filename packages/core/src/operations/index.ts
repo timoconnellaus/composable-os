@@ -40,6 +40,7 @@ import { capacityEntryOperations } from "./capacity-entry.ts";
 import { carerOperations } from "./carer.ts";
 import { checklistOperations } from "./checklist.ts";
 import { checklistDayOperations } from "./checklist-days.ts";
+import { circleOperations } from "./circle.ts";
 import { codeOperations } from "./code.ts";
 import { connectedAppOperations } from "./connected-app.ts";
 import { contactOperations } from "./contact.ts";
@@ -99,6 +100,7 @@ import { openingHoursOperations } from "./opening-hours.ts";
 import { orderOperations } from "./order.ts";
 import { organisationOperations } from "./organisation.ts";
 import { outsideOperations } from "./outside.ts";
+import { owingOperations } from "./owing.ts";
 import { partyOperations } from "./party.ts";
 import { peopleImportOperations } from "./people-import.ts";
 import { personOperations } from "./person.ts";
@@ -107,6 +109,8 @@ import { personCodeOperations } from "./person-code.ts";
 import { personHoldOperations } from "./person-hold.ts";
 import { personLinkOperations } from "./person-link.ts";
 import { personWithRecordOperations } from "./person-with-record.ts";
+import { phoneOperations } from "./phone.ts";
+import { photoOperations } from "./photo.ts";
 import { placeOperations } from "./places.ts";
 import { planOperations } from "./plan.ts";
 import { policyOperations } from "./policy.ts";
@@ -231,6 +235,7 @@ export const coreOperations = [
   ...automationOperations,
   ...automationBindingOperations,
   ...myWriteOperations,
+  ...circleOperations,
   ...restrictedOperations,
   ...publicReadOperations,
   ...accessOperations,
@@ -261,18 +266,21 @@ export const coreOperations = [
   ...customerOperations,
   ...meOperations,
   ...mePhoneOperations,
+  ...phoneOperations,
   ...contactOperations,
   ...meAttentionOperations,
   ...meDocumentsOperations,
   ...mePortalOperations,
   ...agesOperations,
   ...personLinkOperations,
+  ...owingOperations,
   ...personHoldOperations,
   ...doorOperations,
   ...noteOperations,
   ...partyOperations,
   ...noteKindOperations,
   ...fileOperations,
+  ...photoOperations,
   ...carerOperations,
   ...personCodeOperations,
   ...orderOperations,

@@ -200,6 +200,8 @@ export type Role = (typeof ROLES)[number];
  * - `screens:control` put a view on a screen, the TV on the wall (`screen.show`, stage 83 step 4,
  *   ADR 1032), and list the screens and what each shows. Admins by default, grantable one by one
  *   (a coach in the gym product). Pairing and revoking a screen stay `users:manage`.
+ * - `photos:check` look at the pictures someone asked to be taken down, and put each back or remove
+ *   it (stage 150, ADR 2100). Admins by default, grantable one by one.
  */
 export const PERMISSIONS = [
   "records:read",
@@ -247,6 +249,7 @@ export const PERMISSIONS = [
   "practitioners:manage",
   "screens:upload",
   "screens:control",
+  "photos:check",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -315,6 +318,7 @@ export const GRANTABLE_PERMISSIONS = [
   "practitioners:manage",
   "screens:upload",
   "screens:control",
+  "photos:check",
 ] as const;
 
 /**
@@ -429,6 +433,18 @@ export interface StaffPrincipal {
   readonly kind: "staff";
   readonly userId: string;
   readonly role: Role;
+  /**
+   * Set by the visibility seam only (visibility/private.ts): the host writing for this Person
+   * reads their private records too (ADR 2030). Never a person's own principal.
+   */
+  readonly privateOf?: string;
+  /**
+   * The staff account a person is using themselves, from the pipeline's verified caller: the
+   * call's own, or the one they called a pack's tool with (`ExtensionCaller.tool.calledBy`), with
+   * the pack. Only a person reads others' private records (ADR 2030): absent for the assistant, an
+   * MCP client, an automation, the tools those call and the host's own work.
+   */
+  readonly person?: { readonly account: string; readonly extension?: string };
 }
 
 export interface CustomerPrincipal {
@@ -496,8 +512,28 @@ export function placedAs(principal: Principal): "staff" | "customer" | "public" 
   return principal.kind;
 }
 
-export function staffPrincipal(user: Pick<ActingUser, "id" | "role">): StaffPrincipal {
-  return Object.freeze({ kind: "staff", userId: user.id, role: user.role });
+export function staffPrincipal(
+  user: Pick<ActingUser, "id" | "role">,
+  call?: {
+    readonly actor: Actor;
+    readonly extension?:
+      | { id: string; tool?: { calledBy?: { account: string; actor: string } } }
+      | undefined;
+  },
+): StaffPrincipal {
+  const calledBy = call?.extension?.tool?.calledBy;
+  const person =
+    call?.actor === "human"
+      ? { account: user.id }
+      : call?.actor === "extension" && call.extension && calledBy?.actor === "human"
+        ? { account: calledBy.account, extension: call.extension.id }
+        : undefined;
+  return Object.freeze({
+    kind: "staff",
+    userId: user.id,
+    role: user.role,
+    ...(person ? { person: Object.freeze(person) } : {}),
+  });
 }
 
 /**

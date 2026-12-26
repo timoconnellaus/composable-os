@@ -117,6 +117,8 @@ export interface ProviderInvoice {
   nextAttemptAt: string | null;
   hostedUrl: string | null;
   tax?: { amount: number; country: string | null };
+  /** What the host put on it beside the plan (ADR 2201), inside `amountDue`. */
+  charges?: { chargeId: string; ref: string; amount: number }[];
 }
 
 export type SubscriptionTrigger =
@@ -142,6 +144,8 @@ export interface SubscriptionCheckoutRequest {
   intervalCount: number;
   /** What is paid at the start when it is not one full period (a shared payment day). */
   firstPart?: { amount: number; until: string; description: string };
+  /** What is charged once with the first payment (ADR 2200), each its own line. */
+  fees?: { ref: string; amount: number; description: string }[];
   description: string;
   returnUrl: string;
   customerEmail?: string;
@@ -363,6 +367,8 @@ export async function callSubscriptionGatekeeper(
     | "pauseSubscription"
     | "unpauseSubscription"
     | "voidPendingUpdate"
+    | "addCharge"
+    | "removeCharge"
     | "getSubscription"
     | "openPortal"
     | "updateCustomerEmail",

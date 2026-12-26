@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ownBank, ownTraining } from "../../../apps/screens/previews/data/own-workouts.ts";
 import {
   listRead,
   lowerToday,
@@ -71,6 +72,8 @@ async function open(answers: Answers<ProgramsOperations> = {}) {
     fakeClient<ProgramsOperations>(PROGRAMS_HOOKS_CALL, {
       "settings.timezone": { timezone: "Australia/Sydney", chosen: true },
       "x.programs.today": today,
+      "x.programs.ownTraining": { ...ownTraining, allowed: false, workouts: [], open: [] },
+      "x.programs.ownBank": ownBank,
       "x.programs.startsMine": { today: "2027-01-13", waiting: [], later: [] },
       "x.programs.progress": progress,
       "x.programs.sessionGet": sessionGet,
@@ -208,6 +211,69 @@ describe("the Training tab", () => {
       "my.list": listed({ id: "ses_old", name: "Old", date: "2026-02-27", state: "done" }),
     });
     expect(el.textContent).toContain("No sessions this week");
+  });
+
+  /** Someone with no program and no coach, at a gym that lets members record their own. */
+  const alone: Answers<ProgramsOperations> = {
+    "x.programs.today": { ...today, sessions: [] },
+    "x.programs.progress": { ...progress, assignments: [] },
+    "x.programs.ownTraining": {
+      ...ownTraining,
+      today: "2026-03-04",
+      workouts: [],
+      open: [],
+      done: [],
+    },
+    "my.list": listed(),
+  };
+  const labelled = async (label: string) => {
+    const target = [...el.querySelectorAll<HTMLElement>("[data-label]")].find(
+      (node) => node.getAttribute("data-label") === label,
+    );
+    if (!target) throw new Error(`nothing is called "${label}"`);
+    await act(async () => target.click());
+    await settle();
+  };
+
+  it("with no program and no coach, two exercises are recorded in under ten presses", async () => {
+    const saved: { state: string; exercises: { exerciseId?: string; sets: unknown[] }[] }[] = [];
+    await open({
+      ...alone,
+      "x.programs.ownSave": (input) => {
+        saved.push(input as never);
+        return { ok: true } as never;
+      },
+    });
+    let presses = 0;
+    const count = async (done: Promise<void>) => {
+      presses += 1;
+      await done;
+    };
+    await count(press("Start a workout"));
+    await count(press("New workout"));
+    expect(tabsShown()).toBe(false);
+    await count(press("Back squat"));
+    await count(press("Bench press"));
+    await count(press("Done (2)"));
+    await count(labelled("Set 1, Back squat, done"));
+    await count(labelled("Set 1, Bench press, done"));
+    await count(press("Finish"));
+    expect(el.textContent).toContain("Workout done");
+    await count(press("Save workout"));
+    expect(presses).toBeLessThan(10);
+    expect(tabsShown()).toBe(true);
+    const done = saved.filter((s) => s.state === "done");
+    expect(done).toHaveLength(1);
+    expect(done[0]?.exercises.map((e) => [e.exerciseId, e.sets.length])).toEqual([
+      ["own_squat", 1],
+      ["own_bench", 1],
+    ]);
+  });
+
+  it("where the gym has own workouts off, there is nothing to start", async () => {
+    await open();
+    expect(el.textContent).not.toContain("Start a workout");
+    expect(el.textContent).not.toContain("Your workouts");
   });
 
   it("a session that did not load still has a way back", async () => {

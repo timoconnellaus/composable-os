@@ -43,6 +43,7 @@ import { noteKindsList, noteKindsSave } from "./note-kind.ts";
 import { openingHoursGet, openingHoursSet } from "./opening-hours.ts";
 import { orderList, orderSettingsGet, orderSettingsUpdate } from "./order.ts";
 import { organisationList } from "./organisation.ts";
+import { owingList } from "./owing.ts";
 import { personList } from "./person.ts";
 import { personFind } from "./person-basics.ts";
 import { recordCreate, recordList } from "./record.ts";
@@ -167,6 +168,7 @@ const CORE_PAGE_GATES: Readonly<Record<CorePageId, AnyOperation | "staff" | null
   inbox: inboxList as AnyOperation,
   orders: orderList as AnyOperation,
   subscriptions: subscriptionList as AnyOperation,
+  owing: owingList as AnyOperation,
   dashboards: dashboardList as AnyOperation,
   // Settings is for someone with something to change there (step 11, U15): every staff account
   // but a pack role's passes here, and the handler then keeps it only for an admin or a person
@@ -236,11 +238,12 @@ function offersOf(
             (id === "people" && personMayCall(personFind as AnyOperation, user, rights));
     offers.set(id, corePageOffer(id, passes));
   }
-  for (const screen of myScreens(
+  const screens = myScreens(
     user,
     rights,
     rows.filter((r) => r.source === "shipped"),
-  )) {
+  );
+  for (const screen of screens) {
     if (screen.record && !screen.place) continue;
     const ref = `${screen.pack}/${screen.key}`;
     offers.set(ref, {
@@ -266,6 +269,10 @@ function offersOf(
       });
     }
   }
+  // A set-up list whose records have a screen as their page (ADR 1260) opens that screen
+  // (ADR 2073), for whoever may open it.
+  const setUpRoute = (object: string) =>
+    screens.find((s) => s.page?.object === object)?.route ?? listRoute(object);
   const isPackRole = rights.packRole !== null;
   // Core's own set-up pages: shown to whoever may read what the page shows, changeable by
   // whoever may write it.
@@ -307,7 +314,7 @@ function offersOf(
               kind: "list",
               ref,
               label: object.plural,
-              route: listRoute(ref),
+              route: setUpRoute(ref),
               mayChange: personMayCall(recordCreate, user, rights, { object: ref, values: {} }),
             },
             pack: row.id,

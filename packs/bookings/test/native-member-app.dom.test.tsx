@@ -335,6 +335,17 @@ describe("the gym's phone app", () => {
     saysNo("Called off");
   });
 
+  it("marked as come to a class on now, it is still the next booking: its link is there", async () => {
+    const [first] = myWeek.bookings;
+    if (!first) throw new Error("no booking");
+    await open({
+      "x.bookings.mine": { bookings: [{ ...first, title: "On now", state: "attended" }] },
+    });
+    says("On now");
+    await press("On now");
+    saysNo("Cancel booking");
+  });
+
   it("the bookings did not load: Home says so and tries again", async () => {
     let fails = true;
     await open({

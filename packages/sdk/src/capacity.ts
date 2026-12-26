@@ -3,6 +3,7 @@
 // actor. Its declaration, its manifest schema and its contract checks live here; the host's side
 // is packages/core/src/capacity/.
 import { z } from "zod";
+import { checkFirstChoice, type FirstChoice, firstChoiceSchema } from "./gives.ts";
 import type { ExtensionManifest, FieldManifest, ObjectManifest } from "./manifest.ts";
 import { moveOrigins, type WindowBound, windowBoundSchema, windowChecks } from "./states.ts";
 
@@ -34,6 +35,9 @@ export const CAPACITY_VALUES = ["held", "taken", "available"] as const;
  *   same batch (a ticket type's places within its event's). One level only.
  * - `show` is what customers and the public are told (default `availability`); `lowAt` is the
  *   threshold for `low`.
+ * - `showSetting` (ADR 2140) is a select setting of this extension whose values are some of
+ *   `exact`, `low` and `availability`: the business chooses, and `show` stands while it is empty.
+ *   With it, `lowAt` is the threshold whatever `show` is.
  * - `releaseOnRefund` (default true): a refunded order's places go back on sale.
  */
 export interface CapacitySpec {
@@ -41,6 +45,7 @@ export interface CapacitySpec {
   pool?: string;
   show?: CapacityShow;
   lowAt?: number;
+  showSetting?: string;
   releaseOnRefund?: boolean;
 }
 
@@ -52,6 +57,7 @@ export const capacityManifestSchema = z
     pool: fieldName.optional(),
     show: z.enum(CAPACITY_SHOW).optional(),
     lowAt: z.number().int().min(1).max(1_000_000).optional(),
+    showSetting: z.string().max(64).optional(),
     releaseOnRefund: z.boolean().optional(),
   })
   .strict();
@@ -104,7 +110,30 @@ export function checkObjectCapacity(
       );
     }
   }
-  if (capacity.lowAt !== undefined && capacity.show !== "low") {
+  if (capacity.showSetting !== undefined) {
+    const settings = m.settings ?? {};
+    const setting = Object.hasOwn(settings, capacity.showSetting)
+      ? settings[capacity.showSetting]
+      : undefined;
+    const values = (setting?.options ?? []).map((o) => (typeof o === "string" ? o : o.value));
+    if (
+      setting?.type !== "select" ||
+      values.some((value) => !(CAPACITY_SHOW as readonly string[]).includes(value))
+    ) {
+      contract(
+        `${path}.showSetting`,
+        `"${capacity.showSetting}" must be a select setting whose options are some of ${CAPACITY_SHOW.join(", ")}`,
+      );
+    }
+    if (values.includes("low") && capacity.lowAt === undefined) {
+      contract(`${path}.lowAt`, 'A setting that may be "low" needs lowAt');
+    }
+  }
+  if (
+    capacity.lowAt !== undefined &&
+    capacity.show !== "low" &&
+    capacity.showSetting === undefined
+  ) {
     contract(`${path}.lowAt`, 'lowAt is the threshold of show: "low"');
   }
   if (capacity.show === "low" && capacity.lowAt === undefined) {
@@ -124,12 +153,17 @@ export function checkObjectCapacity(
  *   a confirmed state back to a held one.
  * - While a record is in one of them, `on` cannot be changed: a move to another class is a new
  *   record. A record holding a place cannot be moved to Trash.
+ * - `unless` (ADR 2142): a boolean field of the object that, ticked when the record is made, has
+ *   it hold no place whatever its state: a class joined online, whose place in the room stays
+ *   free. Refused (rule `claim_unless`) unless `allowed` holds (the class can be joined online),
+ *   for every actor, and never changed on a record already made.
  */
 export interface ClaimsSpec {
   on: string;
   held?: readonly string[];
   confirmed?: readonly string[];
   waitlist?: WaitlistSpec;
+  unless?: { field: string; allowed: FirstChoice };
 }
 
 /**
@@ -179,6 +213,7 @@ export const claimsManifestSchema = z
     held: z.array(z.string().min(1).max(100)).max(20).optional(),
     confirmed: z.array(z.string().min(1).max(100)).max(20).optional(),
     waitlist: waitlistManifestSchema.optional(),
+    unless: z.object({ field: fieldName, allowed: firstChoiceSchema }).strict().optional(),
   })
   .strict();
 export type ClaimsManifest = z.infer<typeof claimsManifestSchema>;
@@ -241,6 +276,18 @@ export function checkObjectClaims(
       );
     }
   });
+  if (claims.unless) {
+    const flag = Object.hasOwn(object.fields, claims.unless.field)
+      ? object.fields[claims.unless.field]
+      : undefined;
+    if (flag?.type !== "boolean") {
+      contract(
+        `${path}.unless.field`,
+        `"${claims.unless.field}" must be a boolean field of ${name}`,
+      );
+    }
+    checkFirstChoice(m, object, name, claims.unless.allowed, `${path}.unless.allowed`, contract);
+  }
   const waitlist = claims.waitlist;
   if (!waitlist) return;
   // A waitlist (ADR 0520).

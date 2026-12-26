@@ -159,8 +159,12 @@ describe("default closed (criterion 1)", () => {
       "me.getIn.code",
       // On hold (stage 146, ADR 2060): may they, or a live dependant, book now, from core tables.
       "me.may",
+      "me.phone.alerts",
       // Stage 30 step 3 (ADR 0673): checking one of their own numbers by a code sent to it.
       "me.phone.check",
+      // Stage 148 (ADR 2080): alerts on the phone their own app is on.
+      "me.phone.register",
+      "me.phone.remove",
       "me.phone.startCheck",
       "me.pin.clear",
       "me.pin.set",
@@ -175,6 +179,8 @@ describe("default closed (criterion 1)", () => {
       // Stage 28 (ADR 0444): a picture published content shows.
       "media.serve",
       "my.get",
+      // Stage 154 (ADR 2141): what they are given for their own record (a class's online link).
+      "my.given",
       "my.list",
       // Stage 145 (ADR 2050): when the business is open and staffed.
       "openingHours.now",
@@ -195,7 +201,18 @@ describe("default closed (criterion 1)", () => {
       "order.toPay",
       "order.view",
       // Stage 144 (ADR 2041): which plans and classes fit the caller, or a live dependant.
+      // Stage 160 (ADR 2201): what they owe and their next payments, themselves only.
+      "owing.get",
       "person.agesFit",
+      // Stage 150 (ADR 2100): a member's own photos and private files, and those they may see.
+      "photo.checkUpload",
+      "photo.delete",
+      "photo.open",
+      "photo.profile.get",
+      "photo.profile.remove",
+      "photo.serve",
+      "photo.takeDown",
+      "photo.upload",
       // Stage 35 step 6 (ADR 0736): the quote's customer accepts or declines it by its link.
       "quote.accept",
       "quote.decline",
@@ -568,6 +585,9 @@ describe("the closed handler context (ADR 0413)", () => {
       // Stage 152 (ADR 2122): the counters of what a person holds, before a booking is made; the
       // person is the caller or their child, and the seam decides which holders are shown.
       "allowance.options",
+      // Stage 149 (ADR 2090): plans, the child mark and replies nobody lists.
+      "circle.replies",
+      "circle.standing",
       // Stage 30 step 5 (ADR 0675): the consent register is a core table, written for the Person
       // the token names only.
       "contact.stop",
@@ -593,6 +613,8 @@ describe("the closed handler context (ADR 0413)", () => {
       // Stage 34 step 4 (ADR 0693): it prices a basket as the host prices an order (discount
       // records and their uses read org-wide).
       "discount.check",
+      // Stage 143 (ADR 2031): one row of core_extension_settings, the calling pack's own.
+      "extensionSettings.mine",
       "fixture.bookkeeping",
       "giftCard.add",
       "giftCard.buy",
@@ -654,8 +676,12 @@ describe("the closed handler context (ADR 0413)", () => {
       "me.getIn.code",
       // On hold (stage 146, ADR 2060): may they, or a live dependant, book now, from core tables.
       "me.may",
+      "me.phone.alerts",
       // Stage 30 step 3 (ADR 0673): the check's own rows, and the code sent after the commit.
       "me.phone.check",
+      // Stage 148 (ADR 2080): alerts on the phone their own app is on.
+      "me.phone.register",
+      "me.phone.remove",
       "me.phone.startCheck",
       "me.pin.clear",
       "me.pin.set",
@@ -689,7 +715,18 @@ describe("the closed handler context (ADR 0413)", () => {
       "order.toPay",
       "order.view",
       // Stage 144 (ADR 2041): which plans and classes fit the caller, or a live dependant.
+      // Stage 160 (ADR 2201): amounts waiting for a payment, read for the caller's own Person.
+      "owing.get",
       "person.agesFit",
+      // Stage 150 (ADR 2100): members' files are core tables; each is judged by the record it is on, through the seam.
+      "photo.checkUpload",
+      "photo.delete",
+      "photo.open",
+      "photo.profile.get",
+      "photo.profile.remove",
+      "photo.serve",
+      "photo.takeDown",
+      "photo.upload",
       // Stage 43 step 3 (ADR 0581): a practitioner's own account row, read by the principal's id.
       "practitioner.me",
       // Stage 35 step 6 (ADR 0736): the quote read by its token's hash, its acceptance and deposit
@@ -700,6 +737,8 @@ describe("the closed handler context (ADR 0413)", () => {
       "quote.view",
       // Stage 166 (ADR 2260): whether one of theirs may have a class every week.
       "repeat.may",
+      // Stage 158 (ADR 2181): a room's free times read its hours, claims and closures, core tables.
+      "rooms.free",
       // Stage 83 step 4 (ADR 1032): a pairing and a screen's device row are core tables, read for
       // the request's own pairing cookie or credential only; a view's read is checked against
       // the installed packs' declarations.
