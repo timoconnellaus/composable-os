@@ -300,6 +300,7 @@ export function allowanceBackfill(
           zone: h.zone ? column(h.zone) : undefined,
           live: h.live && stateColumn ? { column: stateColumn, states: h.live } : undefined,
           emptyIsUnlimited: h.emptyIsUnlimited === true,
+          waitsForStaff: h.starts && h.from ? column(h.starts.on) : undefined,
         },
         "all",
         orgZone,

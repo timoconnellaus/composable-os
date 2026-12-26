@@ -666,6 +666,8 @@ export type AllowanceDefinition =
         readonly when: readonly AllowanceConditionDefinition[];
         /** Counted on its own, against this number of the holder's (ADR 2182). */
         readonly apart?: { readonly uses: string; readonly per: "week" | "month" } | undefined;
+        /** How many uses one takes, a number of the holder's (ADR 2421). */
+        readonly takes?: string | undefined;
       }[];
       readonly from?: string | undefined;
       readonly until?: string | undefined;
@@ -676,6 +678,10 @@ export type AllowanceDefinition =
       readonly emptyIsUnlimited: boolean;
       /** Numbers it gives a window of what it pays for: a name and a path (ADR 2130). */
       readonly windows?: Readonly<Record<string, string>> | undefined;
+      /** When its days begin, and how many there are (ADR 2420). */
+      readonly starts?: { readonly on: string; readonly days: string } | undefined;
+      /** Pays only for what starts within this many hours, a number of its own (ADR 2424). */
+      readonly within?: string | undefined;
     }
   | {
       readonly kind: "spender";
@@ -710,6 +716,10 @@ export type AllowanceDefinition =
       readonly owed?: { readonly field: string; readonly when: string } | undefined;
       /** The return state the host moves it into when its holder is cooled off (ADR 0647). */
       readonly released?: string | undefined;
+      /** States that mean its Person came (ADR 2420). */
+      readonly came: readonly string[];
+      /** What saying in time that they can't come gives (ADR 2422), with registry object names. */
+      readonly makeUp?: import("@composable-os/sdk").MakeUpSpec | undefined;
     };
 
 /** The capacity behaviour as the host enforces it (the SDK's CapacitySpec, validated). */
@@ -918,7 +928,15 @@ export interface GrantDefinition {
   void: string;
   /** The granted object's from and until fields the host writes, and its days (ADR 0511). */
   valid?:
-    | { from?: string | undefined; until?: string | undefined; days?: string | undefined }
+    | {
+        from?: string | undefined;
+        until?: string | undefined;
+        days?: string | undefined;
+        /** When its days begin, how long it can wait to, and how far ahead a first day (ADR 2420). */
+        starts?: string | undefined;
+        startWithin?: string | undefined;
+        firstDay?: string | undefined;
+      }
     | undefined;
 }
 

@@ -57,7 +57,7 @@ import {
   priceItem,
 } from "../subscriptions/prices.ts";
 import { type PayDay, payDayOf } from "../subscriptions/terms.ts";
-import { addLocalDays, localDateStart, parseLocalDate } from "../time/local.ts";
+import { addLocalDays, localDateStart, localDay, parseLocalDate } from "../time/local.ts";
 import {
   type AnyRow,
   buyableSource,
@@ -164,6 +164,8 @@ export interface LineRequest {
    * is priced, the one it is on. Left out, the plan's only one that fits.
    */
   priceId?: string | undefined;
+  /** The first day of what it grants, as its buyer picked it (`YYYY-MM-DD`, ADR 2420). */
+  firstDay?: string | undefined;
 }
 
 export interface PricedLine {
@@ -187,6 +189,8 @@ export interface PricedLine {
   payDay?: PayDay | null;
   /** A plan paid once, upfront (ADR 2113): how long the line gives it for. */
   upfront?: { priceId: string; lasts: PriceLength };
+  /** The first day of what it grants, when its buyer picked one (ADR 2420). */
+  firstDay?: string;
   /** Sold once per Person (ADR 0512): the record's `onePerPerson` field is on. */
   once?: boolean;
   /** Goods (ADR 0682): where the record is sold. */
@@ -208,7 +212,8 @@ export type LineRule =
   | "duplicate_line"
   | "deposit_not_offered"
   | "sale_window"
-  | "max_per_order";
+  | "max_per_order"
+  | "first_day";
 
 function refuseLine(rule: LineRule, line: number, message: string, extra?: object): never {
   throw new ValidationError(message, { rule, line, ...extra });
@@ -413,6 +418,21 @@ export async function priceLines(
       }
       granting += line.quantity;
     }
+    if (line.firstDay !== undefined) {
+      const ahead = sellable.grants?.valid?.firstDay;
+      const most = ahead ? read(ahead.slice("item.".length)) : null;
+      const today = localDay(now, await businessZone());
+      const last = localDay(now, await businessZone(), Number(most ?? 0)).date;
+      if (most === null) {
+        refuseLine("first_day", index, "Its first day is not chosen when it is bought");
+      }
+      if (!parseLocalDate(line.firstDay) || line.firstDay < today.date || line.firstDay > last) {
+        refuseLine("first_day", index, "Choose a first day from the days offered", {
+          from: today.date,
+          until: last,
+        });
+      }
+    }
     let deposit: PricedLine["deposit"] = null;
     if (sellable.deposit) {
       const amount = toMinorUnits(read(sellable.deposit.amount), currency);
@@ -455,6 +475,7 @@ export async function priceLines(
       ...(upfront && price?.id && price.length
         ? { upfront: { priceId: price.id, lasts: price.length } }
         : {}),
+      ...(line.firstDay ? { firstDay: line.firstDay } : {}),
       id: newId("orderLine"),
       position: index,
       object: object.name,
@@ -971,6 +992,7 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
               lasts: line.upfront.lasts.count,
             }
           : {}),
+        ...(line.firstDay ? { first_day: line.firstDay } : {}),
       }),
     ),
     ...outcome.history,

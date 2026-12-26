@@ -4519,6 +4519,8 @@ export interface CoreOrderLineTable {
   price_id: Defaulted<string | null>;
   lasts_unit: Defaulted<"weeks" | "months" | null>;
   lasts: Defaulted<number | null>;
+  /** Migration 2620 (stage 182): the first day of what it grants, when its buyer picked one. */
+  first_day: Defaulted<string | null>;
 }
 
 /**

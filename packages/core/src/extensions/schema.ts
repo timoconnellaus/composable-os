@@ -1036,6 +1036,7 @@ function allowanceDefinition(object: ObjectState): ObjectDefinition["allowance"]
         object: qualify(s.object),
         when: (s.when ?? []).map((c) => ({ ...c })),
         ...(s.apart ? { apart: { ...s.apart } } : {}),
+        ...(s.takes ? { takes: s.takes } : {}),
       })),
       ...(h.from ? { from: h.from } : {}),
       ...(h.until ? { until: h.until } : {}),
@@ -1043,6 +1044,8 @@ function allowanceDefinition(object: ObjectState): ObjectDefinition["allowance"]
       ...(h.zone ? { zone: h.zone } : {}),
       emptyIsUnlimited: h.emptyIsUnlimited === true,
       ...(h.windows ? { windows: { ...h.windows } } : {}),
+      ...(h.starts ? { starts: { ...h.starts } } : {}),
+      ...(h.within ? { within: h.within } : {}),
     };
   }
   const sp = declared.spends;
@@ -1061,6 +1064,18 @@ function allowanceDefinition(object: ObjectState): ObjectDefinition["allowance"]
     ...(sp.units ? { units: { field: sp.units.field, from: [...sp.units.from] } } : {}),
     ...(sp.owed ? { owed: { ...sp.owed } } : {}),
     ...(sp.released ? { released: sp.released } : {}),
+    came: [...(sp.came ?? [])],
+    ...(sp.makeUp
+      ? {
+          makeUp: {
+            ...sp.makeUp,
+            object: qualify(sp.makeUp.object),
+            ...(sp.makeUp.terms
+              ? { terms: { ...sp.makeUp.terms, object: qualify(sp.makeUp.terms.object) } }
+              : {}),
+          },
+        }
+      : {}),
   };
 }
 

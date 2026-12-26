@@ -103,6 +103,6 @@ export async function heldTerms(
   cache.spenders.set(after, read);
   const { values, at } = await read;
   return held
-    .filter((h) => cannotPay(h.candidate, object, { ...after, ...values }, at) === null)
+    .filter((h) => cannotPay(h.candidate, object, { ...after, ...values }, at, ctx.now) === null)
     .map((h) => h.windows[term] ?? null);
 }
