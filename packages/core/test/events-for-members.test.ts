@@ -603,3 +603,38 @@ describe("pay what you like", () => {
     });
   });
 });
+
+describe("a guest's record, joined or erased", () => {
+  const rows = (orderId: string) =>
+    rawSql.all<{
+      kind: string;
+      person_id: string | null;
+      name: string | null;
+      email: string | null;
+    }>(
+      "SELECT kind, person_id, name, email FROM core_order_person WHERE order_id = ? ORDER BY unit",
+      orderId,
+    );
+
+  it("follows them when they were two people, and is forgotten with them, the place kept", async () => {
+    const { type } = await onSale();
+    const email = `${unique("sam")}@example.com`;
+    const order = await book(member, type, { people: [{}, { name: "Sam Reddy", email }] });
+    const guest = (await rows(order.id))[1];
+    expect(guest).toMatchObject({ kind: "guest", name: "Sam Reddy", email });
+    const kept = await createBuyer(admin, "kept");
+    await run(
+      "person.merge",
+      { survivorId: kept.principal.personId, mergedId: guest?.person_id },
+      staff(),
+    );
+    expect((await rows(order.id))[1]?.person_id).toBe(kept.principal.personId);
+
+    await run("person.erase", { id: kept.principal.personId }, staff());
+    expect(await rows(order.id)).toMatchObject([
+      { kind: "self", person_id: member.principal.personId },
+      { kind: "guest", person_id: null, name: null, email: null },
+    ]);
+    expect(await taken(type)).toBe(2);
+  });
+});

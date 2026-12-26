@@ -4,12 +4,12 @@
 // only, and answers only what the caller may read.
 import { type PullOutStep, pullOutSteps } from "@composable-os/sdk/pull-out";
 import { getObject } from "../fields/index.ts";
-import { loadGeneralSettings } from "../settings.ts";
 import { homeOf } from "../locations/home.ts";
 import { byLocationFields, valuesAt } from "../locations/values.ts";
 import type { HandlerContext } from "../operation.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { callerOf } from "../records/transitions.ts";
+import { loadGeneralSettings } from "../settings.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
 import { listIn } from "../who-can/enforce.ts";
 import { MembersNow, memberPriceIn } from "./member-price.ts";

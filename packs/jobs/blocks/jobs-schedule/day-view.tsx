@@ -52,6 +52,7 @@ export function DayByPersonView({
       <>
         <PageHeader
           className="self-stretch max-md:hidden"
+          dated
           title={formatDay(title, { weekday: "long", month: "long", year: false })}
           count={false}
           actions={
@@ -74,6 +75,7 @@ export function DayByPersonView({
         />
         <PageHeader
           className="self-stretch md:hidden"
+          dated
           title={formatDay(title, { weekday: "short", year: false })}
           count={false}
           actions={

@@ -43,6 +43,11 @@ test("an owner has the main places along the foot, and everything in Menu", asyn
     "page",
   );
 
+  // The tabs under the row don't say the page's name again.
+  await row.getByRole("link", { name: "Everyone" }).click();
+  const tabs = page.getByTestId("place-tabs").getByRole("tab");
+  await expect(tabs.first()).toHaveText("All");
+
   // Menu: every area's pages, read and closed by the keyboard, the focus back where it was.
   const button = byName(page, "part:foot-menu");
   await button.click();

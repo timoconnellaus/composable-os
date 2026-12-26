@@ -209,7 +209,7 @@ describe("for a child, by the parent who pays", () => {
       {
         "order.startInApp": (input) => {
           sent.push(input);
-          return { id: "ord_1", expiresAt: null };
+          return { id: "ord_1", total: 0, expiresAt: null };
         },
       },
       { gym },
