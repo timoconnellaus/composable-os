@@ -148,6 +148,6 @@ Web. A member's day (stage 41): their own sessions on a date, each opened to do 
 
 ### programs-updates
 
-Web. What a coach asks and when (stage 176): their clients, and the plans everyone on is asked, each with its day; and one opened to change its questions, how often it is due and by what time, or to stop it. [The block](/reference/blocks/programs-updates/).
+Web. The rows of a coach's weekly updates (stage 176), the same on their page and on Today. [The block](/reference/blocks/programs-updates/).
 
 <img class="cos-screen" src="/screens/programs-updates.png" alt="programs-updates, drawn with dummy data" width="1024" height="524" loading="lazy" decoding="async" />

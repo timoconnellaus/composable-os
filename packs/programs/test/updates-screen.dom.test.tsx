@@ -14,8 +14,8 @@ import {
 import {
   type CoachUpdatesHooks,
   UpdatesScreen,
-  UpdatesToday,
 } from "../blocks/programs-updates/updates-screen.tsx";
+import { UpdatesToday } from "../blocks/programs-updates/updates-today.tsx";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

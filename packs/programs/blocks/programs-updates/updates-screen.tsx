@@ -1,9 +1,8 @@
 // Weekly updates for a coach (stage 176): their clients' answers, new ones first and oldest first,
 // each with the time before beside it, the week's sessions and a reply box; who has missed several,
-// with a message ready to send; who is still to send; and what each client is asked. On Today it is
-// a short list, there only when something waits. The host gives a coach only what was sent to them,
-// and tells an assistant none of it; this draws what it is given.
-import { formatDay, type ScreenLinks } from "@composable-os/client";
+// with a message ready to send; who is still to send; and what each client is asked. The host gives a
+// coach only what was sent to them, and tells an assistant none of it; this draws what it is given.
+import { formatDay } from "@composable-os/client";
 import {
   type Answer,
   type AnsweredUpdate,
@@ -17,18 +16,16 @@ import {
 } from "@composable-os/pack-programs/client";
 import { t } from "@composable-os/pack-programs/messages";
 import { useState } from "react";
-import { Button } from "../ui-button/button.tsx";
 import { FieldError } from "../ui-field/field.tsx";
-import { TodaySection } from "../ui-today/today.tsx";
+import type { UpdateRow } from "./update-rows.tsx";
 import { SetUpScreen } from "./update-set-up.tsx";
+import { missedWords, nameOf, wordsOf } from "./update-words.ts";
 import {
   type AnswerRow,
   EarlierUpdates,
   MissedView,
   type Said,
   UpdateReadView,
-  type UpdateRow,
-  UpdateRows,
   UpdatesListView,
 } from "./updates-view.tsx";
 
@@ -47,68 +44,7 @@ export type CoachUpdatesHooks = Pick<
   | "useSaveUpdatePlan"
 >;
 
-const nameOf = (name: string | null) => name ?? t("gym.updates.someone");
-export const wordsOf = (error: unknown): string =>
-  (error as { message?: string } | null)?.message || t("gym.updates.failed");
 const capital = (words: string) => words.slice(0, 1).toUpperCase() + words.slice(1);
-
-/** "Missed 2 in a row". */
-const missedWords = (count: number) =>
-  count === 1 ? t("gym.updates.missedOne") : t("gym.updates.missed", { count });
-
-/** The most Today lists of those who missed; the rest are on the page. */
-const ON_TODAY = 3;
-
-/** Who missed several in a row and has not been written to, and how many wait for a reply. */
-export function UpdatesToday({
-  programs,
-  links,
-}: {
-  programs: Pick<CoachUpdatesHooks, "useMissedUpdates">;
-  links?: ScreenLinks;
-}) {
-  const read = programs.useMissedUpdates();
-  if (read.isPending) return null;
-  if (read.error || !read.data) return <FieldError>{wordsOf(read.error)}</FieldError>;
-  const missed = read.data.missed.filter((one) => one.messagedOn === null);
-  const { unanswered } = read.data;
-  const go = (record?: string) => () => links?.go(links.screen("updates", record));
-  const rows: UpdateRow[] = [
-    ...missed.slice(0, ON_TODAY).map((one) => ({
-      id: one.id,
-      title: nameOf(one.person),
-      line: missedWords(one.count),
-      onPress: go(one.id),
-    })),
-    ...(unanswered
-      ? [
-          {
-            id: "new",
-            title:
-              unanswered === 1
-                ? t("gym.updates.newOnTodayOne")
-                : t("gym.updates.newOnToday", { count: unanswered }),
-            line: t("gym.updates.newOnTodayLine"),
-            onPress: go(),
-          },
-        ]
-      : []),
-  ];
-  if (!rows.length) return null;
-  return (
-    <TodaySection
-      title={t("gym.updates.title")}
-      countLabel={String(missed.length + unanswered)}
-      hasAction={missed.length > ON_TODAY && links !== undefined}
-      action={
-        <Button variant="ghost" size="touch" onClick={go()}>
-          {t("gym.updates.seeAll")}
-        </Button>
-      }
-      content={<UpdateRows rows={rows} />}
-    />
-  );
-}
 
 export function UpdatesScreen({
   programs,

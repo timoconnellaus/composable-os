@@ -14,7 +14,15 @@
     "x.programs.updatePlanSave",
     "photo.open"
   ],
-  "files": ["update-set-up.tsx", "updates-screen.tsx", "updates-view.tsx", "LICENSE"],
+  "files": [
+    "update-rows.tsx",
+    "update-set-up.tsx",
+    "update-words.ts",
+    "updates-screen.tsx",
+    "updates-today.tsx",
+    "updates-view.tsx",
+    "LICENSE"
+  ],
   "dependsOn": [
     "ui-button",
     "ui-empty-state",

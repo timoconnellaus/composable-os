@@ -1,10 +1,10 @@
 ---
 title: "programs-updates"
-description: "What a coach asks and when (stage 176): their clients, and the plans everyone on is asked, each with its day; and one opened to change its questions, how often it is due and by what time, or to stop it."
+description: "The rows of a coach's weekly updates (stage 176), the same on their page and on Today."
 editUrl: false
 ---
 
-What a coach asks and when (stage 176): their clients, and the plans everyone on is asked, each with its day; and one opened to change its questions, how often it is due and by what time, or to stop it. What was sent keeps the questions it answered. The host refuses what does not fit.
+The rows of a coach's weekly updates (stage 176), the same on their page and on Today.
 
 <img class="cos-screen" src="/screens/programs-updates.png" alt="programs-updates, drawn with dummy data" width="1024" height="524" loading="lazy" decoding="async" />
 
@@ -15,7 +15,7 @@ Drawn with dummy data.
 | Skin | web |
 | Pack | [programs](/packs/programs/screens/) |
 | Add it | `cos add programs-updates` |
-| Files | `update-set-up.tsx`, `updates-screen.tsx`, `updates-view.tsx`, `LICENSE` |
+| Files | `update-rows.tsx`, `update-set-up.tsx`, `update-words.ts`, `updates-screen.tsx`, `updates-today.tsx`, `updates-view.tsx`, `LICENSE` |
 | Depends on | [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-item](/reference/blocks/ui-item/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-select](/reference/blocks/ui-select/), [ui-table](/reference/blocks/ui-table/), [ui-textarea](/reference/blocks/ui-textarea/), [ui-today](/reference/blocks/ui-today/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-programs`, `lucide-react` |
 

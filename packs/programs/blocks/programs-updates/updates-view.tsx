@@ -3,19 +3,10 @@
 // box, and a client who has missed several with a message ready to send. No score and no colour on
 // how anyone feels. It holds no data: updates-screen.tsx gives it.
 import { t } from "@composable-os/pack-programs/messages";
-import { ChevronRightIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldDescription, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
-import {
-  Item,
-  ItemActions,
-  ItemButton,
-  ItemContent,
-  ItemDescription,
-  ItemTitle,
-} from "../ui-item/item.tsx";
 import { PageBack, PageBackMark, PageHeader } from "../ui-page-layout/page-layout.tsx";
 import {
   Table,
@@ -27,56 +18,9 @@ import {
 } from "../ui-table/table.tsx";
 import { Textarea } from "../ui-textarea/textarea.tsx";
 import { TodaySection } from "../ui-today/today.tsx";
+import { type UpdateRow, UpdateRows } from "./update-rows.tsx";
 
 export const BODY = "grid gap-6 px-4 pt-4 pb-8 sm:px-6";
-
-/** A row that opens something; with `action`, a row that is not pressed and has a button. */
-export interface UpdateRow {
-  id: string;
-  title: string;
-  line: string;
-  onPress?: () => void;
-  action?: { label: string; name: string; busy: boolean; onPress: () => void };
-}
-
-const RowWords = ({ row }: { row: UpdateRow }) => (
-  <ItemContent className="min-w-0">
-    <ItemTitle className="break-words">{row.title}</ItemTitle>
-    <ItemDescription>{row.line}</ItemDescription>
-  </ItemContent>
-);
-
-export function UpdateRows({ rows }: { rows: UpdateRow[] }) {
-  return (
-    <div className="grid w-full gap-2">
-      {rows.map((row) =>
-        row.onPress ? (
-          <ItemButton key={row.id} onClick={row.onPress}>
-            <RowWords row={row} />
-            <ChevronRightIcon className="size-5 shrink-0 text-muted-foreground" aria-hidden />
-          </ItemButton>
-        ) : (
-          <Item key={row.id} variant="outline">
-            <RowWords row={row} />
-            {row.action ? (
-              <ItemActions>
-                <Button
-                  variant="outline"
-                  size="touch"
-                  aria-label={row.action.name}
-                  disabled={row.action.busy}
-                  onClick={row.action.onPress}
-                >
-                  {row.action.label}
-                </Button>
-              </ItemActions>
-            ) : null}
-          </Item>
-        ),
-      )}
-    </div>
-  );
-}
 
 /** What was just done, with its way back. */
 export interface Said {

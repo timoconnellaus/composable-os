@@ -204,6 +204,9 @@ describe("the screens registry (ADR 0660)", () => {
     expect(own).toContain("bookings/timetable");
     // One whose block draws no header of its own keeps the page's.
     expect(own).not.toContain("knowledge/procedures");
+    // A part of Today that can be empty: the page draws the title, or there would be none.
+    expect(own).toContain("programs/updates");
+    expect(own).not.toContain("programs/updatesToday");
     expect(registrySource(screens)).toContain(`export const OWN_HEADER = ${JSON.stringify(own)};`);
   });
 

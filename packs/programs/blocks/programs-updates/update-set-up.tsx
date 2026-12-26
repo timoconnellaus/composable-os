@@ -34,7 +34,9 @@ import {
   SelectValue,
 } from "../ui-select/select.tsx";
 import { TodaySection } from "../ui-today/today.tsx";
-import { BackTo, BODY, type Said, Saying, type UpdateRow, UpdateRows } from "./updates-view.tsx";
+import { type UpdateRow, UpdateRows } from "./update-rows.tsx";
+import { wordsOf } from "./update-words.ts";
+import { BackTo, BODY, type Said, Saying } from "./updates-view.tsx";
 
 type Hooks = Pick<
   ProgramsHooks,
@@ -44,8 +46,6 @@ type Hooks = Pick<
 type Asking = Pick<UpdateSetUp, "every" | "day" | "hour" | "questions">;
 
 const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
-const wordsOf = (error: unknown): string =>
-  (error as { message?: string } | null)?.message || t("gym.updates.failed");
 
 const statusOf = (setUp: UpdateSetUp | null | undefined) =>
   !setUp
