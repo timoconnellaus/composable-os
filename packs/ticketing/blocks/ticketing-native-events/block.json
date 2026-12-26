@@ -2,6 +2,7 @@
   "name": "ticketing-native-events",
   "pack": "ticketing",
   "skin": "native",
+  "screens": ["event"],
   "operations": [
     "x.ticketing.eventsOnSale",
     "x.ticketing.myTickets",
