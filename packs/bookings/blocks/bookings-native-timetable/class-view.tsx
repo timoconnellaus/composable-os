@@ -3,6 +3,7 @@
 // booking", "Join the waitlist") with the line that goes with it. Written by hand from the shared
 // phone parts, to match the mock-up the owner agreed ("Gym members' app in two themes"; ADR 1770).
 // It holds no state: timetable-screen.tsx and bookings-screen.tsx give it its data.
+import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { ActionBar } from "../native-base/action-bar.tsx";
 import { BackHeader } from "../native-base/back-header.tsx";
@@ -36,6 +37,8 @@ export interface ClassViewProps {
   /** "Today, 6:30 to 7:30 pm". */
   when: string;
   facts: ClassViewFact[];
+  /** Under the facts: who is going (`WhosGoing`). */
+  going?: ReactNode;
   /** What the host refused, or what could not be done, over the facts. */
   problem?: string | null;
   /** What stands between them and a place: a parent asked, or a class that filled meanwhile. */
@@ -54,6 +57,7 @@ export function ClassView({
   className,
   when,
   facts,
+  going,
   problem,
   notice,
   toast,
@@ -72,6 +76,7 @@ export function ClassView({
               <Fact key={fact.label} label={fact.label} value={fact.value} divider={i > 0} />
             ))}
           </List>
+          {going}
         </Screen>
       </View>
       {toast ? (

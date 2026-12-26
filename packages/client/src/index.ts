@@ -15,6 +15,7 @@ export * from "./errors.ts";
 export * from "./files.ts";
 export * from "./hooks.ts";
 export * from "./hours.ts";
+export * from "./keep.ts";
 export * from "./live.ts";
 export * from "./names.ts";
 export * from "./notes.ts";

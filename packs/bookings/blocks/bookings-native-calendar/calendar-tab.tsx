@@ -7,6 +7,7 @@
 import type { CalendarHooks } from "@composable-os/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import type { ReactNode } from "react";
+import type { FaceHooks } from "../bookings-native-timetable/whos-going.tsx";
 import {
   type AddToPhone,
   CalendarScreen,
@@ -22,6 +23,7 @@ export function calendarTab({
   bookings,
   openers = {},
   addToPhone,
+  photos,
 }: {
   calendar: Pick<CalendarHooks, "useCalendar">;
   bookings: BookingPageHooks;
@@ -29,6 +31,8 @@ export function calendarTab({
   openers?: EntryOpeners;
   /** Saves one entry to the phone's own calendar (the app's, with the phone's permission). */
   addToPhone?: AddToPhone;
+  /** Opens the pictures of who is going to a class. Their initials without it. */
+  photos?: FaceHooks | undefined;
 }): (context: {
   at?: string | undefined;
   open: (tab: "book") => void;
@@ -36,7 +40,7 @@ export function calendarTab({
   bookLabel?: string;
 }) => ReactNode {
   const pages: EntryOpeners = {
-    [BOOKING]: (opened) => <BookingPage bookings={bookings} {...opened} />,
+    [BOOKING]: (opened) => <BookingPage bookings={bookings} photos={photos} {...opened} />,
     ...openers,
   };
   return ({ at, open, bookLabel = t("gym.app.home.bookAClass") }) => (

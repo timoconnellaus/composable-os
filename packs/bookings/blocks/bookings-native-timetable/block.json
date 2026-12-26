@@ -11,6 +11,7 @@
     "x.bookings.cancel",
     "x.bookings.leaveWaitlist",
     "x.bookings.joinLink",
+    "x.bookings.going",
     "me.birthDate.set",
     "me.agreements.due",
     "me.agreements.accept",
@@ -27,6 +28,7 @@
     "cancel-booking.ts",
     "classes-view.tsx",
     "class-view.tsx",
+    "whos-going.tsx",
     "LICENSE"
   ],
   "dependsOn": ["native-agree", "native-base", "native-birth-date"],

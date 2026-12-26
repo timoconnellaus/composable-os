@@ -39,6 +39,17 @@ export type CircleSpec =
       name: string;
       /** Others read it only while this holds (it was not removed). */
       when: CircleWhen;
+      /**
+       * A datetime: others read the post only once it has passed (a post the business wrote for
+       * later, ADR 2161). Empty: at once.
+       */
+      from?: string;
+      /** The post's photos: `members: "shared"` file fields, which a post may fill while `on` holds. */
+      photos?: {
+        fields: readonly string[];
+        /** A boolean setting: off, nobody but the business adds a photo. */
+        on: string;
+      };
       rules: {
         /** A boolean setting: off, others' posts and every reply are gone, and none is made. */
         on: string;
@@ -97,6 +108,12 @@ export type CircleSpec =
       role: "pause";
       /** A datetime: until then the person reads, and makes nothing but reports and blocks. */
       until: string;
+      /**
+       * Boolean fields a person turns on to be shown to others, by picture and short name
+       * (ADR 2160): among who is going to a class, on challenge boards, in shout-outs. Off until
+       * they say so. The host shows no child, whatever one holds, and refuses a child's yes.
+       */
+      shows?: { [K in CircleShown]?: string };
     }
   | {
       role: "group";
@@ -117,6 +134,10 @@ export type CircleSpec =
       in: CircleWhen;
     };
 
+/** Where a person can choose to be shown (ADR 2160). */
+export const CIRCLE_SHOWN = ["classLists", "boards", "shoutOuts"] as const;
+export type CircleShown = (typeof CIRCLE_SHOWN)[number];
+
 export type CircleRole = CircleSpec["role"];
 
 const name = z.string().min(1).max(40);
@@ -131,6 +152,11 @@ export const circleManifestSchema = z.discriminatedUnion("role", [
       read: names.min(1),
       name,
       when: whenSchema,
+      from: name.optional(),
+      photos: z
+        .object({ fields: z.array(name).min(1).max(10), on: name })
+        .strict()
+        .optional(),
       rules: z
         .object({
           on: name,
@@ -162,7 +188,16 @@ export const circleManifestSchema = z.discriminatedUnion("role", [
     })
     .strict(),
   z.object({ role: z.literal("block"), of: z.array(name).min(1).max(4), who: name, name }).strict(),
-  z.object({ role: z.literal("pause"), until: name }).strict(),
+  z
+    .object({
+      role: z.literal("pause"),
+      until: name,
+      shows: z
+        .object({ classLists: name.optional(), boards: name.optional(), shoutOuts: name.optional() })
+        .strict()
+        .optional(),
+    })
+    .strict(),
   z
     .object({
       role: z.literal("group"),
@@ -292,6 +327,19 @@ export function checkObjectCircle(
       checkRead(circle.read);
       checkHostField("name", circle.name, "text");
       checkWhen("when", circle.when);
+      if (circle.from && field(circle.from)?.type !== "datetime") {
+        contract(`${at}.from`, `"${circle.from}" must be a datetime field of ${objectName}`);
+      }
+      if (circle.from && object.customer?.write.includes(circle.from)) {
+        contract(`${at}.from`, "Its extension says when a post shows: customer.write may not list it");
+      }
+      for (const photo of circle.photos?.fields ?? []) {
+        const f = field(photo);
+        if (f?.type !== "file" || f.members !== "shared") {
+          contract(`${at}.photos.fields`, `"${photo}" must be a file field with members "shared"`);
+        }
+      }
+      if (circle.photos) checkSetting("photos.on", circle.photos.on, "boolean");
       if (circle.rules.always) checkWhen("rules.always", circle.rules.always);
       checkSetting("rules.on", circle.rules.on, "boolean");
       checkSetting("rules.holders", circle.rules.holders, "boolean");
@@ -332,6 +380,14 @@ export function checkObjectCircle(
       }
       if (object.customer?.write.includes(circle.until)) {
         contract(`${at}.until`, "Staff pause a person: customer.write may not list it");
+      }
+      for (const [where, key] of Object.entries(circle.shows ?? {})) {
+        const f = field(key);
+        if (f?.type !== "boolean") {
+          contract(`${at}.shows.${where}`, `"${key}" must be a boolean field of ${objectName}`);
+        } else if (f.default === true) {
+          contract(`${at}.shows.${where}`, `"${key}" starts off: a person says yes to being shown`);
+        }
       }
       break;
     case "group":

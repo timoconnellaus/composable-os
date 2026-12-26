@@ -1,0 +1,13 @@
+{
+  "name": "community-native-seen",
+  "pack": "community",
+  "skin": "native",
+  "operations": ["x.community.whatOthersSee", "x.community.showMe"],
+  "files": ["seen-screen.tsx", "seen-view.tsx", "LICENSE"],
+  "dependsOn": ["native-base", "native-photos"],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-community": "*"
+  },
+  "noPurchase": true
+}

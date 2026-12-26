@@ -29,28 +29,28 @@ export function packFiles(id: string): Record<string, string> {
   return files;
 }
 
-const GYM: Record<string, Record<string, string>> = {
-  programs: packFiles("programs"),
-  bookings: packFiles("bookings"),
-  memberships: packFiles("memberships"),
-};
+/** The extension host of a deployment whose product lists these packs beside the fixture's own. */
+export function hostWith(...ids: string[]): ExtensionHost {
+  const files = new Map(ids.map((id) => [id, packFiles(id)]));
+  return {
+    ...host,
+    shipped: async () => [
+      ...(await host.shipped()).filter((s) => !files.has(s.id)),
+      ...ids.map((id) => ({ id, version: "0.1.0" })),
+    ],
+    commitShipped: (id) => {
+      const own = files.get(id);
+      return own
+        ? host.commit({
+            id,
+            files: own,
+            message: `Shipped ${id} 0.1.0`,
+            author: { name: "Composable OS", email: "release@composableos.dev" },
+          })
+        : host.commitShipped(id);
+    },
+  };
+}
 
 /** The extension host of a deployment whose product lists Bookings, Memberships and Programs. */
-export const gymHost: ExtensionHost = {
-  ...host,
-  shipped: async () => [
-    ...(await host.shipped()).filter((s) => !(s.id in GYM)),
-    { id: "bookings", version: "0.1.0" },
-    { id: "memberships", version: "0.1.0" },
-    { id: "programs", version: "0.1.0" },
-  ],
-  commitShipped: (id) =>
-    GYM[id]
-      ? host.commit({
-          id,
-          files: GYM[id],
-          message: `Shipped ${id} 0.1.0`,
-          author: { name: "Composable OS", email: "release@composableos.dev" },
-        })
-      : host.commitShipped(id),
-};
+export const gymHost: ExtensionHost = hostWith("bookings", "memberships", "programs");

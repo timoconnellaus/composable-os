@@ -1,86 +1,19 @@
 // What a member's own tools send to the host and make of its answer. Who may read or write what is
 // the host's, and is tried on a real one in apps/runner/test/community.test.ts.
-import { OpsCallError } from "@composable-os/sdk";
-import { createTestHost } from "@composable-os/sdk/testing";
 import { describe, expect, it } from "vitest";
-import extension from "../index.ts";
-
-type Values = Record<string, unknown>;
-type Row = { id: string; values: Values };
-type Filter = { and?: Filter[]; field?: string; op?: string; value?: unknown };
-
-const matches = (row: Row, filter?: Filter): boolean => {
-  if (!filter) return true;
-  if (filter.and) return filter.and.every((one) => matches(row, one));
-  const has = row.values[filter.field ?? ""];
-  return filter.op === "in" ? (filter.value as unknown[]).includes(has) : has === filter.value;
-};
-
-/** The host's own-record operations over plain rows, as one member may see them. */
-function app(rows: Record<string, Row[]> = {}, standing: Values = {}, clash?: string) {
-  const calls: [string, Values][] = [];
-  const of = (object: unknown) => {
-    const name = String(object).replace("community.", "");
-    rows[name] ??= [];
-    return rows[name];
-  };
-  const find = (input: Values) => {
-    const row = of(input.object).find((one) => one.id === input.id);
-    if (!row) throw new OpsCallError("not_found", "Not found");
-    return row;
-  };
-  const kept =
-    (name: string, act: (input: Values) => unknown) =>
-    (input: unknown): unknown => {
-      calls.push([name, input as Values]);
-      return act(input as Values);
-    };
-  const host = createTestHost(extension, {
-    operations: {
-      "circle.standing": () => ({
-        on: true,
-        refusal: null,
-        pausedUntil: null,
-        everyone: true,
-        replies: { "community.comment": true, "community.like": true },
-        settings: { houseRules: "Be kind.", contact: "hello@example.com" },
-        ...standing,
-      }),
-      "circle.replies": (input) => ({
-        posts: (input.ids as string[]).map((id) => ({
-          id,
-          replies: { "community.like": { count: 3, mine: true } },
-        })),
-      }),
-      "my.list": (input) => ({
-        items: of(input.object).filter((row) => matches(row, input.filter as Filter)),
-        nextCursor: null,
-      }),
-      "my.get": (input) => find(input as Values),
-      "my.create": kept("create", (input) => {
-        if (clash) throw new OpsCallError(clash, "Already there");
-        const row = { id: `new_${calls.length}`, values: { ...(input.values as Values) } };
-        of(input.object).push(row);
-        return row;
-      }),
-      "my.update": kept("update", (input) => Object.assign(find(input).values, input.values)),
-      "my.delete": kept("delete", (input) => {
-        const list = of(input.object);
-        list.splice(list.indexOf(find(input)), 1);
-        return {};
-      }),
-    },
-  });
-  const caller = { kind: "customer", customerId: "cus_1", personId: "per_tom" } as never;
-  return {
-    rows,
-    calls,
-    run: <T = Values>(tool: string, input: Values = {}) => host.runTool<T>(tool, input, { caller }),
-  };
-}
+import { app, type Row } from "./member-host.ts";
 
 const POSTS: Row[] = [
-  { id: "pst_1", values: { words: "Hi", shownName: "Mei Z", state: "shown", kind: "member" } },
+  {
+    id: "pst_1",
+    values: {
+      words: "Hi",
+      at: "2026-03-01T08:00:00Z",
+      shownName: "Mei Z",
+      state: "shown",
+      kind: "member",
+    },
+  },
   {
     id: "pst_2",
     values: { words: "Mine", shownName: "Tom F", author: "per_tom", state: "removed" },
@@ -122,7 +55,7 @@ describe("reading", () => {
     });
     const { comments } = await run<{ comments: unknown[] }>("comments", { postId: "pst_1" });
     expect(comments).toEqual([
-      { id: "cmt_1", words: "In!", name: "Kai M", at: null, yours: false },
+      { id: "cmt_1", words: "In!", name: "Kai M", at: null, picture: null, yours: false },
     ]);
     expect(await run("blocked")).toEqual({ people: [{ blockId: "blk_1", name: "Dean H" }] });
     expect(await run("groups")).toEqual({ groups: [] });

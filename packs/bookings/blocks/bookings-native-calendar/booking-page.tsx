@@ -22,12 +22,13 @@ import { t } from "@composable-os/pack-bookings/messages";
 import { useEffect } from "react";
 import { useBookingCancel } from "../bookings-native-timetable/cancel-booking.ts";
 import { useClassLink, useClock, withLink } from "../bookings-native-timetable/class-link.tsx";
+import { type FaceHooks, WhosGoing } from "../bookings-native-timetable/whos-going.tsx";
 import { type OpenedEntry, useAddToPhone } from "../native-calendar/calendar-screen.tsx";
 import { type EntryFact, EntryPage } from "../native-calendar/entry-page.tsx";
 
 export type BookingPageHooks = Pick<
   BookingsHooks,
-  "useMyBookings" | "useBook" | "useCancel" | "useLeaveWaitlist" | "useJoinLink"
+  "useMyBookings" | "useBook" | "useCancel" | "useLeaveWaitlist" | "useJoinLink" | "useGoing"
 >;
 
 /** What the page says of a booking: whose it is, who coaches it and where, and what is left to do. */
@@ -71,7 +72,8 @@ export function BookingPage({
   say,
   refresh,
   addToPhone,
-}: OpenedEntry & { bookings: BookingPageHooks }) {
+  photos,
+}: OpenedEntry & { bookings: BookingPageHooks; photos?: FaceHooks | undefined }) {
   const child = entry && !entry.person.self ? entry.person.id : null;
   const mine = bookings.useMyBookings(child ? { personId: child } : {});
   const book = bookings.useBook();
@@ -145,6 +147,15 @@ export function BookingPage({
         booking ? (cancelledClass ? cancelledWords(booking) : cancelling.problemOf(booking)) : null
       }
       {...(booking && !cancelledClass ? withLink(cancelling.footOf(booking), link) : {})}
-    />
+    >
+      {booking ? (
+        <WhosGoing
+          bookings={bookings}
+          photos={photos}
+          klass={{ id: booking.classId, state: booking.classState, endsAt: booking.endsAt }}
+          now={now}
+        />
+      ) : null}
+    </EntryPage>
   );
 }

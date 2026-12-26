@@ -953,6 +953,7 @@ describe("a photo on a post in a group (ADR 2090)", () => {
       settings: {
         ...given.settings,
         holders: { type: "boolean", label: "Only people with a plan", default: false },
+        sharePhotos: { type: "boolean", label: "Share photos", default: true },
       },
       objects: {
         ...given.objects,
@@ -964,7 +965,11 @@ describe("a photo on a post in a group (ADR 2090)", () => {
             read: [...posts.customer.read, "photo"],
             write: [...(posts.customer.write ?? []), "photo"],
           },
-          circle: { ...posts.circle, read: [...posts.circle.read, "photo"] },
+          circle: {
+            ...posts.circle,
+            read: [...posts.circle.read, "photo"],
+            photos: { fields: ["photo"], on: "sharePhotos" },
+          },
         },
       },
     } as typeof given;
@@ -1017,5 +1022,25 @@ describe("a photo on a post in a group (ADR 2090)", () => {
     );
     expect(await opens(mate, photo)).toBe(false);
     expect(await opens(writer, photo)).toBe(true);
+  });
+
+  it("is refused while the business has people's photos off; words still go", async () => {
+    const share = (on: boolean) =>
+      invoke(
+        "extensionSettings.update",
+        { extension: circle, values: { sharePhotos: on } },
+        context(admin),
+      );
+    const post = (values: Record<string, unknown>) =>
+      ["fixture.myCreate", { object: GROUP_POST, values }, writer] as const;
+    await share(false);
+    const photo = await add(writer);
+    expect(await errorOf(...post({ words: "Hi", photo }))).toMatchObject({
+      code: "forbidden",
+      details: { reason: "photos_off" },
+    });
+    await ok(...post({ words: "Hi" }));
+    await share(true);
+    await ok(...post({ words: "Hi", photo }));
   });
 });

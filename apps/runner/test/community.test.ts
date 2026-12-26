@@ -5,7 +5,6 @@ import {
   type ActingUser,
   type CustomerPrincipal,
   coreRegistry,
-  type ExtensionHost,
   type InvocationContext,
   type OutsideInvocationContext,
   refreshSchemaRegistry,
@@ -18,28 +17,15 @@ import {
   createAdmin,
   createMember,
   db,
-  host,
   newCustomer,
   refusal,
   run,
   unique,
 } from "./helpers.ts";
-import { packFiles } from "./pack-files.ts";
+import { hostWith } from "./pack-files.ts";
 
-const files = packFiles("community");
-const shippedHost: ExtensionHost = {
-  ...host,
-  shipped: async () => [...(await host.shipped()), { id: "community", version: "0.1.0" }],
-  commitShipped: (id) =>
-    id === "community"
-      ? host.commit({
-          id,
-          files,
-          message: "Shipped community 0.1.0",
-          author: { name: "Composable OS", email: "release@composableos.dev" },
-        })
-      : host.commitShipped(id),
-};
+// Content beside it, for the news on Home (stage 156).
+const shippedHost = hostWith("community", "content");
 
 const staff = (user: ActingUser, extra: Partial<InvocationContext> = {}): InvocationContext => ({
   actor: "human",
@@ -79,7 +65,10 @@ interface Feed {
     group: { name: string } | null;
     likes: { count: number; mine: boolean };
     comments: { count: number; mine: boolean };
+    pinned: boolean;
+    news: { title: string; slug: string | null } | null;
   }[];
+  nextCursor: string | null;
   removed: { id: string; asked: string }[];
 }
 const feed = (who: CustomerPrincipal, only?: unknown) =>
@@ -469,5 +458,125 @@ describe("someone who takes no part", () => {
     await settings({ holders: false });
     expect((await feed(past)).posts.length).toBeGreaterThan(0);
     await settings({ holders: true });
+  });
+});
+
+describe("Home (stage 156)", () => {
+  const gymPost = async (input: Record<string, unknown>) =>
+    (await run<{ id: string }>("x.community.gymPost", input, staff(admin))).id;
+  const ids = async (who: CustomerPrincipal) => (await feed(who)).posts.map((one) => one.id);
+
+  it("is news and posts in one list, newest first, with nothing from a group they are not in", async () => {
+    await run("extension.install", { id: "content", shipped: true }, staff(admin));
+    await refreshSchemaRegistry(db.query);
+    const news = await run<{ id: string }>(
+      "record.create",
+      { object: "content.category", values: { name: "News", slug: "news" } },
+      staff(admin),
+    );
+    const older = await write(tom, "Before the news");
+    const { id: piece } = await run<{ id: string }>(
+      "record.create",
+      {
+        object: "content.post",
+        values: { title: "The sauna is open", excerpt: "Two hours at a time.", category: news.id },
+      },
+      staff(admin),
+    );
+    // A draft is nobody's yet.
+    expect(await ids(priya)).not.toContain(piece);
+    await run("record.publish", { object: "content.post", id: piece }, staff(admin));
+    const newer = await write(tom, "After the news");
+    await run("x.community.join", { groupId: runClub }, as(tom));
+    const inGroup = await write(tom, "For runners alone", runClub);
+
+    const { posts } = await feed(priya);
+    const order = posts.map((one) => one.id);
+    expect(order.filter((id) => [older, piece, newer].includes(id))).toEqual([newer, piece, older]);
+    expect(order).not.toContain(inGroup);
+    expect(posts.every((one) => one.group === null)).toBe(true);
+    expect(posts.find((one) => one.id === piece)).toMatchObject({
+      name: expect.any(String),
+      words: "Two hours at a time.",
+      news: { title: "The sauna is open", slug: "the-sauna-is-open" },
+    });
+    // Page by page it is the same list, with nothing twice and nothing left out.
+    const paged: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const page: Feed = await run(
+        "x.community.feed",
+        { limit: 2, ...(cursor ? { cursor } : {}) },
+        as(priya),
+      );
+      paged.push(...page.posts.map((one) => one.id));
+      cursor = page.nextCursor;
+    } while (cursor && paged.length < 60);
+    expect(paged).toEqual(order);
+    // The news alone is there for someone with no plan, and gone from Home once it is taken down.
+    const past = await person("Ari", "Lane", false);
+    expect((await feed(past)).posts.map((one) => one.id)).toEqual([piece]);
+    await run("record.unpublish", { object: "content.post", id: piece }, staff(admin));
+    expect(await ids(priya)).not.toContain(piece);
+  });
+
+  it("keeps a post for later back from everyone until its time, and a pinned one on top", async () => {
+    const day = 86_400_000;
+    const dated = (days: number) => new Date(Date.now() + days * day).toISOString();
+    const pinned = await gymPost({ words: "Doors open early", pinUntil: dated(3).slice(0, 10) });
+    const later = await gymPost({ words: "Not yet", at: dated(2) });
+    await write(tom, "Newer than the pinned one");
+    expect((await ids(priya))[0]).toBe(pinned);
+    for (const ctx of [as(priya), as(priya, true)]) {
+      expect(await ids(priya)).not.toContain(later);
+      expect(await why(run("my.get", { object: "community.post", id: later }, ctx))).toMatchObject({
+        code: "not_found",
+      });
+      expect(await why(run("x.community.like", { postId: later }, ctx))).toMatchObject({
+        code: expect.stringMatching(/not_found|invalid_input|validation/),
+      });
+    }
+    const { posts, timeZone } = await run<{
+      posts: { id: string; waiting: boolean; pinnedUntil: string | null }[];
+      timeZone: string;
+    }>("x.community.gymPosts", {}, staff(admin));
+    expect(timeZone).toBeTruthy();
+    expect(posts.find((one) => one.id === later)).toMatchObject({ waiting: true });
+    // Its time brought forward is refused for one people have read, and taken for one they have not.
+    expect(
+      await why(run("x.community.changeGymPost", { postId: pinned, at: dated(1) }, staff(admin))),
+    ).toMatchObject({ rule: "already_shown" });
+    await run("x.community.changeGymPost", { postId: later, at: dated(-1) }, staff(admin));
+    expect(await ids(priya)).toContain(later);
+    await run("x.community.changeGymPost", { postId: pinned, pinUntil: null }, staff(admin));
+    expect((await ids(priya))[0]).not.toBe(pinned);
+    await run("x.community.takeDownGymPost", { postId: later }, staff(admin));
+    expect(await ids(priya)).not.toContain(later);
+    // A member's post is not the business's to change by these.
+    const theirs = await write(tom, "Mine");
+    expect(
+      await why(run("x.community.takeDownGymPost", { postId: theirs }, staff(admin))),
+    ).toMatchObject({ code: "not_found" });
+  });
+
+  it("shows nobody until they turn it on, by their own choice, and offers it to no child", async () => {
+    const what = (who: CustomerPrincipal) => run("x.community.whatOthersSee", {}, as(who));
+    const off = { onClassLists: false, onChallengeBoards: false, inShoutOuts: false };
+    expect(await what(mei)).toEqual({ offered: true, name: "Mei Z", ...off });
+    await run("x.community.showMe", { onClassLists: true }, as(mei));
+    expect(await what(mei)).toMatchObject({ ...off, onClassLists: true });
+    await run("x.community.showMe", { onClassLists: false }, as(mei));
+    expect(await what(mei)).toMatchObject(off);
+    const ava = await person("Ava", "Nair");
+    await rawSql.run(
+      "INSERT INTO core_agreement_minor (person_id, set_by, set_at) VALUES (?, ?, ?)",
+      ava.personId,
+      admin.id,
+      new Date().toISOString(),
+    );
+    expect(await what(ava)).toMatchObject({ offered: false, ...off });
+    expect(await why(run("x.community.showMe", { onClassLists: true }, as(ava)))).toMatchObject({
+      reason: "age",
+    });
   });
 });

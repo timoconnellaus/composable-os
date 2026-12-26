@@ -23,6 +23,8 @@
     "with": [
       "bookings-native-calendar",
       "programs-native-training",
+      "community-native-feed",
+      "community-native-seen",
       "content-native-news",
       "levels-native-mine",
       "bookings-native-one-to-ones",

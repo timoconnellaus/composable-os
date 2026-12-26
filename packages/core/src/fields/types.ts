@@ -682,6 +682,8 @@ export interface CapacityDefinition {
   lowAt?: number | undefined;
   /** The extension's select setting that chooses `show`; `show` while it is empty (ADR 2140). */
   showSetting?: string | undefined;
+  /** The extension's boolean setting that shows who is going, of those who said yes (ADR 2160). */
+  goingSetting?: string | undefined;
   releaseOnRefund: boolean;
 }
 

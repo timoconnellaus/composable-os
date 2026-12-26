@@ -85,6 +85,7 @@ import {
   type TimetableViewProps,
   type TimetableViewRow,
 } from "./timetable-view.tsx";
+import { type FaceHooks, WhosGoing } from "./whos-going.tsx";
 
 type Hooks = Pick<
   BookingsHooks,
@@ -95,6 +96,7 @@ type Hooks = Pick<
   | "useLeaveWaitlist"
   | "useFamily"
   | "useJoinLink"
+  | "useGoing"
   | "useGiveBirthDate"
 >;
 
@@ -231,6 +233,7 @@ export function TimetableScreen({
   bookings,
   agreements,
   storage,
+  photos,
 }: {
   /** The screen's title, which an opened class's way back names. */
   title?: string;
@@ -239,6 +242,8 @@ export function TimetableScreen({
   agreements?: TimetableAgreements;
   /** Where the phone keeps what the classes are filtered by. Without it, until the app closes. */
   storage?: DeviceStorage | undefined;
+  /** Opens the pictures of who is going. Their initials without it. */
+  photos?: FaceHooks | undefined;
 }) {
   const now = useClock();
   const family = bookings.useFamily();
@@ -835,6 +840,7 @@ export function TimetableScreen({
             waitingFor(opened.id, mine.data?.bookings),
             now,
           )}
+          going={<WhosGoing bookings={bookings} photos={photos} klass={opened} now={now} />}
           notice={noticeOf(opened)}
           toast={toast}
           problem={refusedHere && !refusedHere.agreed ? refusedHere.text : null}

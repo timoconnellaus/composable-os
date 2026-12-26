@@ -22,7 +22,7 @@ import { SelectItem } from "../ui-select/select.tsx";
 import { SettingSentence } from "../ui-setting-sentence/setting-sentence.tsx";
 import { Textarea } from "../ui-textarea/textarea.tsx";
 
-export type SwitchName = "likeAndComment" | "postToHome" | "holders";
+export type SwitchName = "likeAndComment" | "postToHome" | "sharePhotos" | "holders";
 export type EditName = "words" | "rules" | "contact";
 export type TextName = "blockedWords" | "allowedWords" | "houseRules" | "contact";
 
@@ -122,6 +122,11 @@ const SWITCHES: { name: SwitchName; before: string; says?: string }[] = [
     name: "postToHome",
     before: "community.settings.postToHome",
     says: "community.settings.postToHomeSays",
+  },
+  {
+    name: "sharePhotos",
+    before: "community.settings.sharePhotos",
+    says: "community.settings.sharePhotosSays",
   },
   { name: "holders", before: "community.settings.holders" },
 ];

@@ -148415,6 +148415,81 @@
       "pack": "bookings"
     },
     {
+      "name": "x.community.changeGymPost",
+      "description": "Changes one of the {term:business}'s own posts: its words, when it shows (only one nobody has read yet), or until which day it is pinned (null: not pinned). Who it is for stays. An AI's call waits for a person. (Extension tool from Community 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "postId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "words": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "at": {
+            "type": "string",
+            "allOf": [
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              }
+            ]
+          },
+          "pinUntil": {
+            "anyOf": [
+              {
+                "type": "string",
+                "allOf": [
+                  {
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  },
+                  {
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "postId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.community.checkItem",
+        "x.community.gymPosts",
+        "x.community.starterWords",
+        "x.community.toCheck"
+      ],
+      "pack": "community"
+    },
+    {
       "name": "x.community.checkItem",
       "description": "One post or comment that waits for a look, with what is around it (the post it answers and the comments beside it), who reported it and why, and how many of its author's posts and comments were removed before. Read-only. (Extension tool from Community 0.1.0.)",
       "risk": "read",
@@ -148652,6 +148727,7 @@
       },
       "invalidates": [
         "x.community.checkItem",
+        "x.community.gymPosts",
         "x.community.starterWords",
         "x.community.toCheck"
       ],
@@ -148659,7 +148735,7 @@
     },
     {
       "name": "x.community.gymPost",
-      "description": "Posts to the community as the {term:business}: news for everyone, or for one group. It shows under the {term:business}'s name at once, whether or not people's posts are switched on, to everyone who takes part. Up to 2,000 letters. An AI's call waits for a person. (Extension tool from Community 0.1.0.)",
+      "description": "Posts to the community as the {term:business}: news for everyone, or for one group, with up to four photos (each added with photo.upload first). It shows under the {term:business}'s name at once, or from `at`, whether or not people's posts are switched on, to everyone who takes part. `pinUntil` keeps it on top of Home to the end of that day. Up to 2,000 letters. An AI's call waits for a person. (Extension tool from Community 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -148669,20 +148745,51 @@
         "type": "object",
         "properties": {
           "words": {
+            "default": "",
             "type": "string",
-            "minLength": 1,
             "maxLength": 2000
+          },
+          "photos": {
+            "default": [],
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^mfl_.*"
+            }
           },
           "group": {
             "type": "string",
             "minLength": 1,
             "maxLength": 64,
             "description": "One group. Left out: everyone."
+          },
+          "at": {
+            "type": "string",
+            "allOf": [
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              }
+            ],
+            "description": "When it shows (ISO 8601). Left out: now."
+          },
+          "pinUntil": {
+            "type": "string",
+            "allOf": [
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              }
+            ],
+            "description": "On top until the end of this day (YYYY-MM-DD)."
           }
         },
-        "required": [
-          "words"
-        ],
         "additionalProperties": {}
       },
       "output": {
@@ -148699,9 +148806,137 @@
       },
       "invalidates": [
         "x.community.checkItem",
+        "x.community.gymPosts",
         "x.community.starterWords",
         "x.community.toCheck"
       ],
+      "pack": "community"
+    },
+    {
+      "name": "x.community.gymPosts",
+      "description": "The {term:business}'s own posts on Home, the ones still to come first, then the newest: the words, who they are for, when each shows and until when it is pinned. Read-only. (Extension tool from Community 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "default": 30,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "posts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "words": {
+                  "type": "string"
+                },
+                "photos": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "group": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "waiting": {
+                  "type": "boolean",
+                  "description": "Written for later: nobody reads it yet"
+                },
+                "pinnedUntil": {
+                  "description": "The last day it is on top (YYYY-MM-DD); null when it is not",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "words",
+                "photos",
+                "group",
+                "at",
+                "waiting",
+                "pinnedUntil"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The groups a post may be for"
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "The {term:business}'s, which its days and times are in"
+          }
+        },
+        "required": [
+          "posts",
+          "groups",
+          "timeZone"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
       "pack": "community"
     },
     {
@@ -148756,6 +148991,7 @@
       },
       "invalidates": [
         "x.community.checkItem",
+        "x.community.gymPosts",
         "x.community.starterWords",
         "x.community.toCheck"
       ],
@@ -148809,6 +149045,7 @@
       },
       "invalidates": [
         "x.community.checkItem",
+        "x.community.gymPosts",
         "x.community.starterWords",
         "x.community.toCheck"
       ],
@@ -148866,6 +149103,7 @@
       },
       "invalidates": [
         "x.community.checkItem",
+        "x.community.gymPosts",
         "x.community.starterWords",
         "x.community.toCheck"
       ],
@@ -148900,6 +149138,48 @@
         "additionalProperties": false
       },
       "invalidates": [],
+      "pack": "community"
+    },
+    {
+      "name": "x.community.takeDownGymPost",
+      "description": "Takes one of the {term:business}'s own posts off Home, whether it shows now or was written for later. An AI's call waits for a person. (Extension tool from Community 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "postId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "postId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "takenDown": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "takenDown"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.community.checkItem",
+        "x.community.gymPosts",
+        "x.community.starterWords",
+        "x.community.toCheck"
+      ],
       "pack": "community"
     },
     {

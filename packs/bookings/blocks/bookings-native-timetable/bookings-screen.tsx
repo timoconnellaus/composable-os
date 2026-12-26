@@ -31,10 +31,11 @@ import { useBookingCancel } from "./cancel-booking.ts";
 import { useClassLink, useClock, withLink } from "./class-link.tsx";
 import { ClassView, type ClassViewFact } from "./class-view.tsx";
 import { ClassesView, type ClassesViewDay, type ClassesViewRow } from "./classes-view.tsx";
+import { type FaceHooks, WhosGoing } from "./whos-going.tsx";
 
 type Hooks = Pick<
   BookingsHooks,
-  "useMyBookings" | "useCancel" | "useLeaveWaitlist" | "useJoinLink"
+  "useMyBookings" | "useCancel" | "useLeaveWaitlist" | "useJoinLink" | "useGoing"
 >;
 
 const NOTHING_TO_DO = { actions: [] };
@@ -111,6 +112,7 @@ export function BookingsScreen({
   bookings,
   openAt,
   seeClasses,
+  photos,
 }: {
   /** The screen's title, which an opened booking's way back names. */
   title?: string;
@@ -119,6 +121,8 @@ export function BookingsScreen({
   openAt?: string | undefined;
   /** The way to the timetable, from the screen with nothing booked: "See classes" unless named. */
   seeClasses?: { label?: string; onPress: () => void };
+  /** Opens the pictures of who is going. Their initials without it. */
+  photos?: FaceHooks | undefined;
 }) {
   const mine = bookings.useMyBookings({});
   const [openId, setOpenId] = useState<string | null>(openAt ?? null);
@@ -171,6 +175,14 @@ export function BookingsScreen({
           className={opened.title ?? "Class"}
           when={classTime(opened)}
           facts={bookingFacts(opened, now)}
+          going={
+            <WhosGoing
+              bookings={bookings}
+              photos={photos}
+              klass={{ id: opened.classId, state: opened.classState, endsAt: opened.endsAt }}
+              now={now}
+            />
+          }
           notice={opened.classState === "cancelled" ? { title: cancelledWords(opened) } : null}
           problem={cancelling.problemOf(opened)}
           {...(opened.classState === "cancelled"

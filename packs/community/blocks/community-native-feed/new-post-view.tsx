@@ -1,6 +1,7 @@
-// A new post (stage 149): the words, who sees it, and Post. The first time, the house rules come
-// before it. Drawn to match .kim/mockups/gym/community/member-app.html (New post); photos are a
-// later piece. It holds no data: feed-screen.tsx gives it.
+// A new post (stages 149 and 156): the words, up to four photos, who sees it, and Post. The first
+// time, the house rules come before it. Drawn to match .kim/mockups/gym/home-feed/member-app.html
+// (New post). It holds no data: feed-screen.tsx gives it, and each photo is sent as it is picked.
+import type { PhotoUpload } from "@composable-os/client";
 import { t } from "@composable-os/pack-community/messages";
 import { Circle, CircleCheck, X } from "lucide-react-native";
 import { Pressable, StyleSheet, View } from "react-native";
@@ -11,6 +12,7 @@ import { Icon } from "../native-base/icon.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
+import { AddPhoto, type PhotoDevice } from "../native-photos/add-photo.tsx";
 
 function Top({ title, onClose }: { title: string; onClose: () => void }) {
   return (
@@ -76,9 +78,50 @@ export interface Audience {
   line: string;
 }
 
+/** Places to add a photo: one for each added, and an empty one after it until there are enough. */
+function Photos({ photos }: { photos: NewPostPhotos }) {
+  return (
+    <>
+      <Text accessibilityRole="header" style={styles.section}>
+        {t("community.app.yourPhotos")}
+      </Text>
+      <View style={styles.photos}>
+        {photos.places.map((place) => (
+          <View key={place} style={styles.photo}>
+            <AddPhoto
+              use="shared"
+              label={t("community.app.addPhoto")}
+              device={photos.device}
+              upload={photos.upload}
+              onSending={(sending) => photos.onSending(place, sending)}
+              onAdded={(photo) => photos.onAdded(place, photo.id)}
+              onRemoved={(photo) => photos.onRemoved(photo.id)}
+              onEmpty={() => photos.onEmpty(place)}
+            />
+          </View>
+        ))}
+      </View>
+      <Text tone="muted">{t("community.app.photoOk")}</Text>
+    </>
+  );
+}
+
+export interface NewPostPhotos {
+  /** Each place's own key. */
+  places: readonly number[];
+  device: PhotoDevice;
+  upload: PhotoUpload;
+  onSending: (place: number, sending: boolean) => void;
+  onAdded: (place: number, id: string) => void;
+  /** One that was sent is taken off again. */
+  onRemoved: (id: string) => void;
+  onEmpty: (place: number) => void;
+}
+
 export function NewPostView({
   words,
   onWords,
+  photos,
   audiences,
   to,
   onTo,
@@ -89,6 +132,8 @@ export function NewPostView({
 }: {
   words: string;
   onWords: (words: string) => void;
+  /** Left out where a post may have none. */
+  photos?: NewPostPhotos | undefined;
   audiences: Audience[];
   to: string | null;
   onTo: (key: string) => void;
@@ -105,8 +150,6 @@ export function NewPostView({
             <Top title={t("community.app.newPost")} onClose={onClose} />
             <Field
               label={t("community.app.words")}
-              need="required"
-              missing={t("community.app.wordsMissing")}
               error={refused ?? null}
               value={words}
               onChangeText={onWords}
@@ -116,6 +159,7 @@ export function NewPostView({
               textAlignVertical="top"
               autoFocus
             />
+            {photos ? <Photos photos={photos} /> : null}
             <Text accessibilityRole="header" style={styles.section}>
               {t("community.app.whoSees")}
             </Text>
@@ -177,6 +221,9 @@ const styles = StyleSheet.create({
     textTransform: theme.font.headingCase,
     fontFamily: theme.font.headingFamily,
   },
+  photos: { flexDirection: "row", flexWrap: "wrap", gap: theme.space.sm },
+  // Two across.
+  photo: { flexGrow: 1, flexShrink: 1, flexBasis: "46%", maxWidth: "50%" },
   choices: { gap: theme.space.sm },
   choice: {
     flexDirection: "row",

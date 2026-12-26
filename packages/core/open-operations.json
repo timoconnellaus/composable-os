@@ -74,6 +74,20 @@
       }
     },
     {
+      "name": "circle.going",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true,
+      "toolOnly": true
+    },
+    {
+      "name": "circle.pictures",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true,
+      "toolOnly": true
+    },
+    {
       "name": "circle.replies",
       "audiences": ["staff", "customer"],
       "risk": "read",

@@ -206,7 +206,10 @@ describe("the generic writes are for tools only", () => {
       // Stage 152 (ADR 2122): what the caller holds that could pay, for a pack's booking tool.
       "allowance.options",
       // Stage 149 (ADR 2090): a circle, posts people make for each other: whether the caller takes
-      // part, and how many replies a post has, for a pack's tool.
+      // part, and how many replies a post has, for a pack's tool. Stage 156 (ADR 2160): who is going
+      // to a class, and the picture beside a post, of people who may be shown.
+      "circle.going",
+      "circle.pictures",
       "circle.replies",
       "circle.standing",
       // Stage 29 step 2 (ADR 0720): the public-write door, a pack's form opened and answered.

@@ -1,4 +1,5 @@
 import { createContext, type ReactNode, useContext } from "react";
+import { Screen, ScreenTop } from "./screen.tsx";
 
 /** What a part of a tab is handed. */
 export interface TabPartContext {
@@ -16,7 +17,13 @@ export interface TabPartContext {
 /** A part another pack puts on a tab: a card or a section under what the tab already holds. */
 export interface TabPart {
   key: string;
-  render: (context: TabPartContext) => ReactNode;
+  /** `above` is given to a part that `fills` the tab: everything else on it. */
+  render: (context: TabPartContext, above?: ReactNode) => ReactNode;
+  /**
+   * A list as long as it likes (a feed), which scrolls the whole tab itself with `ScreenList`: it
+   * draws `above`, the tab's title and everything else on it, over its first row. One for a tab.
+   */
+  fills?: boolean;
 }
 
 /** The parts of the tab being shown. The app shell gives them. */
@@ -35,7 +42,47 @@ export function TabParts() {
   return tab.parts.map((part) => <Part key={part.key} part={part} context={tab.context} />);
 }
 
+/**
+ * The first screen of a tab other packs put parts on: its title, what is its own, then the parts.
+ * Where one of them `fills` the tab, that part scrolls it, with the rest above its first row.
+ */
+export function TabScreen({ title, children }: { title: string; children: ReactNode }) {
+  const tab = useContext(TabPartsContext);
+  const filling = tab?.parts.find((part) => part.fills);
+  if (!tab || !filling) {
+    return (
+      <Screen title={title}>
+        {children}
+        <TabParts />
+      </Screen>
+    );
+  }
+  const others = tab.parts.filter((part) => part !== filling);
+  return (
+    <Part
+      part={filling}
+      context={tab.context}
+      above={
+        <ScreenTop title={title}>
+          {children}
+          {others.map((part) => (
+            <Part key={part.key} part={part} context={tab.context} />
+          ))}
+        </ScreenTop>
+      }
+    />
+  );
+}
+
 /** Its own component, so a part may use hooks. */
-function Part({ part, context }: { part: TabPart; context: TabPartContext }) {
-  return part.render(context);
+function Part({
+  part,
+  context,
+  above,
+}: {
+  part: TabPart;
+  context: TabPartContext;
+  above?: ReactNode;
+}) {
+  return part.render(context, above);
 }

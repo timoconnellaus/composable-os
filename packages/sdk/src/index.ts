@@ -32,6 +32,7 @@ export {
   everyWords,
   formatClock,
   formatDay,
+  momentAt,
   type PaidEvery,
   priceWords,
   todayIn,

@@ -15,6 +15,7 @@
 import {
   ApiError,
   type FetchLike,
+  type PhotosHost,
   startBrowserSignIn,
   type TokenStore,
   tokenSession,
@@ -82,6 +83,8 @@ export function hostSession(options: HostOptions) {
 
   return {
     api,
+    /** Where members' photos are, and what they are asked for with (`createPhotosHooks`). */
+    photos: { baseUrl: base, headers: () => session.headers() } satisfies PhotosHost,
     /** Asks the host to email a sign-in code. The answer is the same whoever the address is. */
     async requestCode(email: string): Promise<boolean> {
       await session.requestCode(email, "customer");

@@ -77,6 +77,9 @@ Not here: videos, checking pictures by AI, progress photos (stage 93).
 1. The host: the store, the picture maker, the operations and the route.
 2. The phone: the client's upload, the parts, and Expo's camera and picker behind them.
 
+**Since stage 156 (2026-12-25)** a profile picture is seen by other members where its person is shown
+to them (ADR 2160), and a gym can switch members' photos in posts off.
+
 ## Status
 
 Spec agreed (owner, 2026-12-25).

@@ -3,22 +3,35 @@
 // picture's (previews/data/community.ts).
 import { reasonLabel } from "@composable-os/pack-community/client";
 import { t } from "@composable-os/pack-community/messages";
+import { createElement } from "react";
 import type {
   CheckItemViewProps,
   CheckRow,
 } from "../../../../packs/community/blocks/community-check/check-view.tsx";
-import type {
-  FeedSheet,
-  FeedViewProps,
+import {
+  type FeedSheet,
+  FeedTitle,
+  type FeedViewProps,
 } from "../../../../packs/community/blocks/community-native-feed/feed-view.tsx";
+import { photoIds } from "../../../../packs/community/blocks/community-native-feed/photos.tsx";
 import type { SettingsViewProps } from "../../../../packs/community/blocks/community-settings/settings-view.tsx";
 import { checkItem, comments, feed, groups, toCheck } from "../data/community.ts";
+import { pictureUrl } from "../data/content.ts";
 
 const none = () => undefined;
-const TIMES = ["Today, 9:12 am", "Today, 8:10 am", "Yesterday, 6:40 pm", "Sat 5 Dec, 5:05 pm"];
+const TIMES: Record<string, string> = {
+  pst_1: "9:12 am",
+  pst_2: "8:10 am",
+  "sauna-open": "Sun 6 Dec, 8:15 pm",
+  pst_3: "Sun 6 Dec, 6:40 pm",
+  pst_4: "Sat 5 Dec, 5:05 pm",
+  pst_5: "Fri 4 Dec, 7:00 am",
+};
+const read = feed({});
+const shown = photoIds(read.posts);
 
 const home: FeedViewProps = {
-  title: "Kestrel Lane",
+  above: createElement(FeedTitle, { title: t("community.app.title") }),
   chips: [
     { key: "all", label: t("community.app.all") },
     { key: "news", label: t("community.app.news") },
@@ -32,11 +45,15 @@ const home: FeedViewProps = {
   removed: [],
   onAskAgain: none,
   loading: false,
-  posts: feed({}).posts.map((post, i) => ({ post, when: TIMES[i] ?? "" })),
-  replies: true,
-  onLike: none,
-  onComments: none,
-  onMore: none,
+  you: { name: read.you.name },
+  mayAddPhotos: true,
+  rows: read.posts.map((post) => ({
+    post,
+    when: TIMES[post.id] ?? "",
+    together: shown.get(post.id) ?? [],
+  })),
+  actions: { onLike: none, onComments: none, onMore: none, onNews: none, onPhoto: none },
+  coverUrl: (media) => pictureUrl(media, 800),
   sheet: null,
   onCloseSheet: none,
   comments: comments.comments.map((comment, i) => ({
@@ -93,7 +110,7 @@ const rows: CheckRow[] = [
 
 const settings: SettingsViewProps = {
   on: true,
-  switches: { likeAndComment: true, postToHome: true, holders: true },
+  switches: { likeAndComment: true, postToHome: true, sharePhotos: true, holders: true },
   hideAfter: 2,
   added: 3,
   contact: "hello@example.com",
@@ -140,7 +157,7 @@ export const fixture = {
     ...home,
     chips: [],
     onShare: undefined,
-    posts: [],
+    rows: [],
     notice: { title: t("community.app.age"), line: t("community.app.ageLine") },
   } satisfies FeedViewProps,
   newPost,

@@ -9,6 +9,7 @@
 import {
   Children,
   createElement,
+  Fragment,
   isValidElement,
   type ReactNode,
   type Ref,
@@ -119,6 +120,24 @@ export const View = (props: Props) => {
 };
 export const Text = (props: Props) => <Host name="text" props={props} />;
 export const ScrollView = (props: Props) => <Host name="scroll" props={props} />;
+/** The last long list drawn: a test pulls it down, or scrolls to its end. */
+export const list = { pull: () => {}, end: () => {} };
+/** Every row, with none left out for being off the phone's glass. */
+export const FlatList = (props: Props) => {
+  const drawRow = props.renderItem as (of: { item: unknown; index: number }) => ReactNode;
+  const keyOf = props.keyExtractor as (item: unknown, index: number) => string;
+  list.pull = (props.onRefresh as (() => void) | undefined) ?? (() => {});
+  list.end = (props.onEndReached as (() => void) | undefined) ?? (() => {});
+  const rows = props.data as readonly unknown[];
+  const children = [
+    <Fragment key="above">{props.ListHeaderComponent as ReactNode}</Fragment>,
+    ...rows.map((item, index) => (
+      <Fragment key={`row-${keyOf(item, index)}`}>{drawRow({ item, index })}</Fragment>
+    )),
+    <Fragment key="below">{props.ListFooterComponent as ReactNode}</Fragment>,
+  ];
+  return <Host name="scroll" props={{ children }} />;
+};
 export const SafeAreaView = (props: Props) => <Host name="safe-area" props={props} />;
 export const KeyboardAvoidingView = (props: Props) => <Host name="view" props={props} />;
 /** The phone's keyboard: never up in a test. */

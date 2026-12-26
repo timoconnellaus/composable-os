@@ -451,7 +451,7 @@ export const photoOpen = defineOperation({
     const items: z.infer<typeof pictureOut>[] = [];
     for (const id of new Set(input.ids)) {
       const row = await memberFile(ctx.db, id);
-      if (row && (await mayOpen(ctx, row))) items.push(await signed(ctx, row));
+      if (row && (await mayOpen(ctx, row, { looking: true }))) items.push(await signed(ctx, row));
     }
     return { items };
   },
@@ -491,7 +491,7 @@ export const photoServe = defineOperation({
     const key = size === "large" ? row?.key : row?.small_key;
     // One asked to be taken down is sent only to staff who check them (who alone were given its
     // address, by photo.toCheck).
-    if (!row || !key || !(await mayOpen(ctx, row, { checking: checks(ctx) }))) {
+    if (!row || !key || !(await mayOpen(ctx, row, { checking: checks(ctx), looking: true }))) {
       throw photoNotFound();
     }
     if (row.use === "private") ctx.auditRead?.({ files: [row.id], person: row.person_id });

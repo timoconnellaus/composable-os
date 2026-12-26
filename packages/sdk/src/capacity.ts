@@ -38,6 +38,9 @@ export const CAPACITY_VALUES = ["held", "taken", "available"] as const;
  * - `showSetting` (ADR 2140) is a select setting of this extension whose values are some of
  *   `exact`, `low` and `availability`: the business chooses, and `show` stands while it is empty.
  *   With it, `lowAt` is the threshold whatever `show` is.
+ * - `goingSetting` (ADR 2160): a boolean setting. While it is on, people who hold a confirmed place
+ *   and chose to be shown on class lists (a circle's `shows.classLists`) are shown to others who
+ *   hold one or could: a picture and a short name, never a child. Undeclared, nobody is.
  * - `releaseOnRefund` (default true): a refunded order's places go back on sale.
  */
 export interface CapacitySpec {
@@ -46,6 +49,7 @@ export interface CapacitySpec {
   show?: CapacityShow;
   lowAt?: number;
   showSetting?: string;
+  goingSetting?: string;
   releaseOnRefund?: boolean;
 }
 
@@ -58,6 +62,7 @@ export const capacityManifestSchema = z
     show: z.enum(CAPACITY_SHOW).optional(),
     lowAt: z.number().int().min(1).max(1_000_000).optional(),
     showSetting: z.string().max(64).optional(),
+    goingSetting: z.string().max(64).optional(),
     releaseOnRefund: z.boolean().optional(),
   })
   .strict();
@@ -128,6 +133,16 @@ export function checkObjectCapacity(
     if (values.includes("low") && capacity.lowAt === undefined) {
       contract(`${path}.lowAt`, 'A setting that may be "low" needs lowAt');
     }
+  }
+  if (
+    capacity.goingSetting !== undefined &&
+    (!Object.hasOwn(m.settings ?? {}, capacity.goingSetting) ||
+      m.settings[capacity.goingSetting]?.type !== "boolean")
+  ) {
+    contract(
+      `${path}.goingSetting`,
+      `"${capacity.goingSetting}" must be a boolean setting of this extension`,
+    );
   }
   if (
     capacity.lowAt !== undefined &&

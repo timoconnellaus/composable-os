@@ -12503,7 +12503,7 @@
       "shell": "kestrel-members-desk",
       "at": {
         "slice": "Members",
-        "tabs": ["To check", "Posts", "Groups", "Settings"],
+        "tabs": ["To check", "Your posts", "Posts", "Groups", "Settings"],
         "tab": "To check"
       }
     },
@@ -12519,7 +12519,7 @@
       "shell": "kestrel-members-phone",
       "at": {
         "slice": "Members",
-        "tabs": ["To check", "Posts", "Groups", "Settings"],
+        "tabs": ["To check", "Your posts", "Posts", "Groups", "Settings"],
         "tab": "To check"
       }
     },
@@ -12535,7 +12535,7 @@
       "shell": "kestrel-members-desk",
       "at": {
         "slice": "Members",
-        "tabs": ["To check", "Posts", "Groups", "Settings"],
+        "tabs": ["To check", "Your posts", "Posts", "Groups", "Settings"],
         "tab": "To check"
       }
     },
@@ -12551,7 +12551,7 @@
       "shell": "kestrel-members-phone",
       "at": {
         "slice": "Members",
-        "tabs": ["To check", "Posts", "Groups", "Settings"],
+        "tabs": ["To check", "Your posts", "Posts", "Groups", "Settings"],
         "tab": "To check"
       }
     },
@@ -12567,7 +12567,7 @@
       "shell": "kestrel-members-desk",
       "at": {
         "slice": "Members",
-        "tabs": ["To check", "Posts", "Groups", "Settings"],
+        "tabs": ["To check", "Your posts", "Posts", "Groups", "Settings"],
         "tab": "Settings"
       }
     },
@@ -12583,7 +12583,7 @@
       "shell": "kestrel-members-phone",
       "at": {
         "slice": "Members",
-        "tabs": ["To check", "Posts", "Groups", "Settings"],
+        "tabs": ["To check", "Your posts", "Posts", "Groups", "Settings"],
         "tab": "Settings"
       }
     },
@@ -12599,7 +12599,7 @@
       "shell": "kestrel-members-desk",
       "at": {
         "slice": "Members",
-        "tabs": ["To check", "Posts", "Groups", "Settings"],
+        "tabs": ["To check", "Your posts", "Posts", "Groups", "Settings"],
         "tab": "Settings"
       }
     },
@@ -12615,8 +12615,213 @@
       "shell": "kestrel-members-phone",
       "at": {
         "slice": "Members",
-        "tabs": ["To check", "Posts", "Groups", "Settings"],
+        "tabs": ["To check", "Your posts", "Posts", "Groups", "Settings"],
         "tab": "Settings"
+      }
+    },
+    {
+      "folder": "gym/home-feed",
+      "name": "home",
+      "title": "Home, with the feed",
+      "view": "apps/screens/previews/frames/home-feed.tsx#HomeFrame",
+      "fixture": "apps/screens/previews/frames/home-feed.tsx#home",
+      "width": 390,
+      "height": 1000,
+      "brand": "Gym",
+      "native": true
+    },
+    {
+      "folder": "gym/home-feed",
+      "name": "home-no-signal",
+      "title": "Home with no signal: the last posts read",
+      "view": "apps/screens/previews/frames/home-feed.tsx#HomeFrame",
+      "fixture": "apps/screens/previews/frames/home-feed.tsx#kept",
+      "width": 390,
+      "height": 844,
+      "brand": "Gym",
+      "native": true
+    },
+    {
+      "folder": "gym/home-feed",
+      "name": "home-posts-off",
+      "title": "Home with members' posts off",
+      "view": "apps/screens/previews/frames/home-feed.tsx#HomeFrame",
+      "fixture": "apps/screens/previews/frames/home-feed.tsx#postsOff",
+      "width": 390,
+      "height": 844,
+      "brand": "Gym",
+      "native": true
+    },
+    {
+      "folder": "gym/home-feed",
+      "name": "home-nothing-new",
+      "title": "Home with nothing posted yet",
+      "view": "apps/screens/previews/frames/home-feed.tsx#HomeFrame",
+      "fixture": "apps/screens/previews/frames/home-feed.tsx#empty",
+      "width": 390,
+      "height": 844,
+      "brand": "Gym",
+      "native": true
+    },
+    {
+      "folder": "gym/home-feed",
+      "name": "new-post",
+      "title": "New post, with photos",
+      "view": "packs/community/blocks/community-native-feed/new-post-view.tsx#NewPostView",
+      "fixture": "apps/screens/previews/frames/home-feed.tsx#newPost",
+      "width": 390,
+      "height": 900,
+      "brand": "Gym",
+      "native": true
+    },
+    {
+      "folder": "gym/home-feed",
+      "name": "what-others-see",
+      "title": "What others see",
+      "view": "apps/screens/previews/frames/home-feed.tsx#SeenFrame",
+      "fixture": "apps/screens/previews/frames/home-feed.tsx#seen",
+      "width": 390,
+      "height": 844,
+      "brand": "Gym",
+      "native": true
+    },
+    {
+      "folder": "gym/home-feed",
+      "name": "whos-going",
+      "title": "A class, and who's going",
+      "view": "apps/screens/previews/frames/home-feed.tsx#GoingFrame",
+      "fixture": "apps/screens/previews/frames/home-feed.tsx#going",
+      "width": 390,
+      "height": 844,
+      "brand": "Gym",
+      "native": true
+    },
+    {
+      "folder": "gym/home-feed",
+      "name": "your-posts",
+      "title": "Your posts",
+      "view": "packs/community/blocks/community-posts/posts-view.tsx#PostsView",
+      "fixture": "apps/screens/previews/frames/home-feed.tsx#posts",
+      "width": 1280,
+      "height": 800,
+      "brand": "Gym",
+      "shell": "kestrel-members-desk",
+      "at": {
+        "slice": "Members",
+        "tabs": ["To check", "Your posts", "Posts", "Groups", "Settings"],
+        "tab": "Your posts"
+      }
+    },
+    {
+      "folder": "gym/home-feed",
+      "name": "your-posts-phone",
+      "title": "Your posts · phone",
+      "view": "packs/community/blocks/community-posts/posts-view.tsx#PostsView",
+      "fixture": "apps/screens/previews/frames/home-feed.tsx#posts",
+      "width": 390,
+      "height": 1000,
+      "brand": "Gym",
+      "shell": "kestrel-members-phone",
+      "at": {
+        "slice": "Members",
+        "tabs": ["To check", "Your posts", "Posts", "Groups", "Settings"],
+        "tab": "Your posts"
+      }
+    },
+    {
+      "folder": "gym/home-feed",
+      "name": "your-posts-none",
+      "title": "Your posts, none yet",
+      "view": "packs/community/blocks/community-posts/posts-view.tsx#PostsView",
+      "fixture": "apps/screens/previews/frames/home-feed.tsx#noPosts",
+      "width": 1280,
+      "height": 720,
+      "brand": "Gym",
+      "shell": "kestrel-members-desk",
+      "at": {
+        "slice": "Members",
+        "tabs": ["To check", "Your posts", "Posts", "Groups", "Settings"],
+        "tab": "Your posts"
+      }
+    },
+    {
+      "folder": "gym/home-feed",
+      "name": "your-posts-none-phone",
+      "title": "Your posts, none yet · phone",
+      "view": "packs/community/blocks/community-posts/posts-view.tsx#PostsView",
+      "fixture": "apps/screens/previews/frames/home-feed.tsx#noPosts",
+      "width": 390,
+      "height": 844,
+      "brand": "Gym",
+      "shell": "kestrel-members-phone",
+      "at": {
+        "slice": "Members",
+        "tabs": ["To check", "Your posts", "Posts", "Groups", "Settings"],
+        "tab": "Your posts"
+      }
+    },
+    {
+      "folder": "gym/home-feed",
+      "name": "write-a-post",
+      "title": "New post, by the gym",
+      "view": "packs/community/blocks/community-posts/posts-view.tsx#PostBox",
+      "fixture": "apps/screens/previews/frames/home-feed.tsx#box",
+      "width": 1280,
+      "height": 900,
+      "brand": "Gym",
+      "shell": "kestrel-members-desk",
+      "at": {
+        "slice": "Members",
+        "tabs": ["To check", "Your posts", "Posts", "Groups", "Settings"],
+        "tab": "Your posts"
+      }
+    },
+    {
+      "folder": "gym/home-feed",
+      "name": "write-a-post-phone",
+      "title": "New post, by the gym · phone",
+      "view": "packs/community/blocks/community-posts/posts-view.tsx#PostBox",
+      "fixture": "apps/screens/previews/frames/home-feed.tsx#box",
+      "width": 390,
+      "height": 1000,
+      "brand": "Gym",
+      "shell": "kestrel-members-phone",
+      "at": {
+        "slice": "Members",
+        "tabs": ["To check", "Your posts", "Posts", "Groups", "Settings"],
+        "tab": "Your posts"
+      }
+    },
+    {
+      "folder": "gym/home-feed",
+      "name": "change-a-post",
+      "title": "Change a post",
+      "view": "packs/community/blocks/community-posts/posts-view.tsx#PostBox",
+      "fixture": "apps/screens/previews/frames/home-feed.tsx#boxChanging",
+      "width": 1280,
+      "height": 800,
+      "brand": "Gym",
+      "shell": "kestrel-members-desk",
+      "at": {
+        "slice": "Members",
+        "tabs": ["To check", "Your posts", "Posts", "Groups", "Settings"],
+        "tab": "Your posts"
+      }
+    },
+    {
+      "folder": "gym/home-feed",
+      "name": "change-a-post-phone",
+      "title": "Change a post · phone",
+      "view": "packs/community/blocks/community-posts/posts-view.tsx#PostBox",
+      "fixture": "apps/screens/previews/frames/home-feed.tsx#boxChanging",
+      "width": 390,
+      "height": 844,
+      "brand": "Gym",
+      "shell": "kestrel-members-phone",
+      "at": {
+        "slice": "Members",
+        "tabs": ["To check", "Your posts", "Posts", "Groups", "Settings"],
+        "tab": "Your posts"
       }
     }
   ]

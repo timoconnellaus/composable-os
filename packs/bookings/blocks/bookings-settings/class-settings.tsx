@@ -437,6 +437,18 @@ function TimetableShows({ values, save }: SectionProps) {
         />
       </SettingLine>
       <SettingLine>
+        <span>{t("gym.classSettings.timetable.going")}</span>
+        <WordPick
+          label={t("gym.classSettings.timetable.going")}
+          value={values.whosGoing === false ? "no" : "yes"}
+          choices={[
+            { value: "yes", label: t("gym.classSettings.timetable.goingYes") },
+            { value: "no", label: t("gym.classSettings.timetable.goingNo") },
+          ]}
+          onPick={(value) => save({ whosGoing: value === "yes" })}
+        />
+      </SettingLine>
+      <SettingLine>
         <span>{t("gym.classSettings.timetable.link")}</span>
         <BeforePick
           label={t("gym.classSettings.timetable.link")}
