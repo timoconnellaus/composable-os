@@ -1,0 +1,906 @@
+// Doors that open by themselves (stage 190, ADRs 2500 to 2504), on a fixture gym and the made-up
+// lock company, whose doors go by their own list and clock: every reason in "may they come in" closes
+// them within a minute and paying opens them again; the link down for an hour stops nobody and what
+// happened arrives once, in order; a booking opens a door for its time; no AI opens one; a card's
+// number and a code are in no answer and no audit row. Every clock is injected.
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { fakeDoors } from "../../gatekeeper-doors/src/fake.ts";
+import { easyToGuess } from "../src/door/keys.ts";
+import {
+  type ActingUser,
+  coreRegistry,
+  type IntegrationRuntime,
+  invoke,
+  invokeByName,
+  MAIN_LOCATION_ID,
+  personCodeKeys,
+  purgeDoorEvents,
+  runDoorsDue,
+} from "../src/index.ts";
+import { metresBetween } from "../src/operations/doors.ts";
+import { publishAgreement } from "./agreement-fixtures.ts";
+import { meterDatabase, rawSql } from "./database.ts";
+import { doorGym } from "./door-fixtures.ts";
+import { extId, reconcile } from "./extension-helpers.ts";
+import { context, createUser, db } from "./helpers.ts";
+import { type Buyer, createBuyer, outside, refusal } from "./order-fixtures.ts";
+
+const ZONE = "Australia/Sydney";
+/** Wednesday 17 March 2027, 10:00 am in Sydney (UTC+11): staff are on. */
+const AT_10 = "2027-03-16T23:00:00.000Z";
+const HOUR = 60;
+const DAY = 24 * HOUR;
+const minutes = (at: string, n: number) => new Date(Date.parse(at) + n * 60_000).toISOString();
+const WEEK = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+const HERE = { lat: -33.9, lng: 151.2, accuracy: 10 };
+
+const EXT = extId("linked");
+const PLAN = `${EXT}.plan`;
+const MEMBERSHIP = `${EXT}.membership`;
+const HIRE = `${EXT}.hire`;
+const KLASS = `${EXT}.klass`;
+const BOOKING = `${EXT}.booking`;
+const ROOM = `${EXT}.room`;
+
+// biome-ignore lint/suspicious/noExplicitAny: each test reads the part of an answer it checks.
+type Any = any;
+const keys = personCodeKeys("test-auth-secret-for-the-doors");
+const doors = fakeDoors();
+/** What the connection keeps: each key's number, sealed there and nowhere else. */
+const held = new Map<string, string>();
+
+/** The doors gatekeeper as the runner has it (its own tests: apps/runner). */
+const integrations = {
+  availableVendors: async () => ["doors"],
+  callAsHost: async ({ method, args, purpose }: Any) => {
+    if (purpose !== "doors") throw new Error("Only the host's own queue");
+    const { provider } = doors;
+    const [input] = args;
+    const run: Record<string, () => Promise<unknown>> = {
+      doors: () => provider.state(),
+      keepKey: async () => held.set(input.id, input.value),
+      dropKey: async () => {
+        held.delete(input.id);
+        await provider.dropKey(input.id);
+      },
+      open: () => provider.open(input.door, input.ref),
+      events: () => provider.events(input.after),
+      put: async () => {
+        const missing: string[] = [];
+        await provider.put(
+          input.map((e: Any) => ({
+            ...e,
+            keys: e.keys.flatMap((k: Any) => {
+              const value = held.get(k.id);
+              if (!value) missing.push(k.id);
+              return value ? [{ ...k, value }] : [];
+            }),
+          })),
+        );
+        return { taken: input.length, missing };
+      },
+    };
+    const value = await (run[method] as () => Promise<unknown>)();
+    return { value, pending: [], applied: [] };
+  },
+} as unknown as IntegrationRuntime;
+
+let now = AT_10;
+let admin: ActingUser;
+let plan: string;
+let front: string;
+let studio: string;
+
+const staff = (name: string, input: unknown, user = admin): Promise<Any> =>
+  invokeByName(
+    name,
+    input,
+    context(user, { clock: () => new Date(now), personCodes: keys, integrations }),
+  );
+const own = (who: Buyer, name: string, input: unknown = {}): Promise<Any> =>
+  invokeByName(
+    name,
+    input,
+    outside(who.principal, { clock: () => new Date(now), personCodes: keys, integrations }),
+  );
+/** The host's minute: a moment later, as after any change. */
+async function minute(after = 1) {
+  now = minutes(now, after);
+  return runDoorsDue({ db, integrations, clock: () => new Date(now) });
+}
+const settings = (input: Record<string, unknown>) => staff("door.settings.update", input);
+const door = (id: string, input: Record<string, unknown>) =>
+  staff("door.linked.update", { id, ...input });
+const create = async (object: string, values: Record<string, unknown>) =>
+  (await staff("record.create", { object, values })).id as string;
+
+async function someone(birthDate = "1990-01-01"): Promise<Buyer> {
+  const who = await createBuyer(admin, "linked");
+  await staff("person.birthDate.set", { personId: who.principal.personId, birthDate });
+  return who;
+}
+let cards = 0;
+async function gives(who: Buyer, more: Record<string, unknown> = {}) {
+  const number = `CARD${String(++cards).padStart(4, "0")}`;
+  const given = await staff("door.key.give", {
+    personId: who.principal.personId,
+    number,
+    charge: false,
+    ...more,
+  });
+  return { ...given, number } as { id: string; label: string; number: string; charged: number };
+}
+const joins = (who: Buyer, on = plan, more: Record<string, unknown> = {}) =>
+  create(MEMBERSHIP, {
+    title: "Plan",
+    person: who.principal.personId,
+    plan: on,
+    from: "2027-01-01T00:00:00.000Z",
+    ...more,
+  });
+async function member(birthDate?: string) {
+  const who = await someone(birthDate);
+  const membership = await joins(who);
+  const card = await gives(who);
+  await minute();
+  return { who, membership, card, id: who.principal.personId };
+}
+const events = (person: string) =>
+  rawSql.all<{ what: string; how: string; reason: string | null; at: string }>(
+    "SELECT what, how, reason, at FROM core_linked_door_event WHERE person_id = ? ORDER BY at",
+    person,
+  );
+const visits = (person: string) =>
+  rawSql.all<{ how: string; record_id: string | null; at: string }>(
+    "SELECT how, record_id, at FROM core_visit WHERE person_id = ? ORDER BY at",
+    person,
+  );
+
+beforeAll(async () => {
+  admin = await createUser("admin");
+  await invoke("settings.update", { timezone: ZONE, country: "AU" }, context(admin));
+  await reconcile(doorGym(EXT));
+  plan = await create(PLAN, { title: "All in", price: 4500 });
+  await rawSql.run(
+    `INSERT INTO core_integration_connection (id, title, vendor, scope, status, owner_user_id, resources, created_at, updated_at)
+     VALUES ('con_doors', 'Doors', 'doors', 'org', 'active', ?, '[{"key":"site","pattern":"doors://site"}]', ?, ?)`,
+    admin.id,
+    AT_10,
+    AT_10,
+  );
+}, 60_000);
+
+beforeEach(async () => {
+  now = AT_10;
+  doors.reset();
+  doors.clock = () => new Date(now);
+  held.clear();
+  for (const table of [
+    "core_location_hours",
+    "core_special_day",
+    "core_linked_door_event",
+    "core_linked_door",
+    "core_door_link",
+    "core_door_entry",
+    "core_door_key",
+    "core_door",
+    "core_door_plan",
+  ]) {
+    await rawSql.run(`DELETE FROM ${table}`);
+  }
+  await staff("openingHours.set", {
+    // 5 am to 11 pm; staff from 9 am to midday and from 4 to 7 pm.
+    open: [{ days: WEEK, from: "05:00", to: "23:00" }],
+    staffed: [
+      { days: WEEK, from: "09:00", to: "12:00" },
+      { days: WEEK, from: "16:00", to: "19:00" },
+    ],
+  });
+  expect(await staff("door.linked.find", {})).toEqual({
+    company: "Made-up doors",
+    added: ["Front door", "Studio door", "Lockers"],
+    waysOut: ["Back way out"],
+  });
+  const { doors: found } = await staff("door.linked.list", {});
+  const named = (name: string) => found.find((d: Any) => d.name === name).id as string;
+  front = named("Front door");
+  studio = named("Studio door");
+  await door(front, { live: true, exitChecked: true, position: { lat: HERE.lat, lng: HERE.lng } });
+  await settings({ way: "door", byCard: true, byCode: true });
+});
+
+describe("setting doors up", () => {
+  it("a door is off until someone has checked that people can always get out", async () => {
+    expect(await refusal(door(studio, { live: true }))).toMatchObject({
+      details: { rule: "exit_not_checked" },
+    });
+    await door(studio, { live: true, exitChecked: true });
+    const { doors: list } = await staff("door.linked.list", {});
+    expect(list.find((d: Any) => d.id === studio)).toMatchObject({
+      live: true,
+      opens: true,
+      exitChecked: { by: admin.name },
+    });
+    // Asked again, the company adds nothing twice; a way out is never one of ours.
+    expect((await staff("door.linked.find", {})).added).toEqual([]);
+    expect(list).toHaveLength(3);
+  });
+
+  it("doors are the way in only once one is on, and going back leaves the code as it was", async () => {
+    await door(front, { live: false });
+    await settings({ way: "staff" });
+    expect(await refusal(settings({ way: "door" }))).toMatchObject({
+      details: { rule: "no_door_on" },
+    });
+    await staff("door.code.set", { code: "4417#" });
+    await settings({ way: "code" });
+    await door(front, { live: true });
+    await settings({ way: "door" });
+    // What a release from before this stage reads.
+    expect(await rawSql.first("SELECT way FROM core_door")).toEqual({ way: "code" });
+    expect(await staff("door.settings.get", {})).toMatchObject({ way: "door" });
+  });
+
+  it("a door for some says for whom", async () => {
+    for (const [who, rule] of [
+      ["plans", "door_nobody"],
+      ["people", "door_nobody"],
+      ["booked", "door_room"],
+    ]) {
+      expect(await refusal(door(studio, { who }))).toMatchObject({ details: { rule } });
+    }
+  });
+});
+
+describe("the list closes and opens within a minute", () => {
+  it("someone with a plan is in while it is open, and not once it has closed", async () => {
+    const { card } = await member();
+    expect(doors.use("front", card.number)).toBe(true);
+    expect(doors.use("studio", card.number)).toBe(false);
+    now = "2027-03-17T11:59:00.000Z";
+    expect(doors.use("front", card.number)).toBe(true);
+    now = "2027-03-17T12:00:00.000Z";
+    expect(doors.use("front", card.number)).toBe(false);
+  });
+
+  it("each reason, and what puts it right", async () => {
+    const { who, membership, card, id } = await member();
+    const opens = () => doors.use("front", card.number);
+    expect(opens()).toBe(true);
+    const closed = async (change: () => Promise<unknown>, right: () => Promise<unknown>) => {
+      await change();
+      await minute();
+      expect(opens()).toBe(false);
+      await right();
+      await minute();
+      expect(opens()).toBe(true);
+    };
+
+    // On hold.
+    let hold: Any;
+    await closed(
+      async () => {
+        hold = await staff("person.hold.start", {
+          personId: id,
+          covers: "door",
+          words: "See us first.",
+        });
+      },
+      () => staff("person.hold.end", { id: hold.id }),
+    );
+    // Money owed: paying opens it again.
+    await closed(
+      () =>
+        rawSql.run(
+          `INSERT INTO core_order (id, person_id, currency, total, paid, state, balance_due_at, placed_as, created_at, updated_at)
+           VALUES ('ord_door_late', ?, 'AUD', 6400, 0, 'pending', ?, 'staff', ?, ?)`,
+          id,
+          minutes(now, -8 * DAY),
+          now,
+          now,
+        ),
+      () =>
+        rawSql.run(
+          "UPDATE core_order SET state = 'paid', paid = 6400, version = version + 1, updated_at = ? WHERE id = 'ord_door_late'",
+          now,
+        ),
+    );
+    // Closed for the day.
+    await closed(
+      () =>
+        staff("openingHours.day.set", {
+          date: "2027-03-17",
+          name: "Floor works",
+          open: { as: "closed" },
+          staffed: { as: "closed" },
+        }),
+      () => rawSql.run("DELETE FROM core_special_day"),
+    );
+    // The plan is not for this location; only at set times; only for what is booked.
+    for (const set of [
+      { getsIn: "never" },
+      { getsIn: "hours", hours: [{ days: WEEK, from: "13:00", to: "15:00" }] },
+      { getsIn: "bookings" },
+    ]) {
+      await closed(
+        () => settings({ plans: [{ object: PLAN, id: plan, ...set }] }),
+        () => settings({ plans: [{ object: PLAN, id: plan, getsIn: "open" }] }),
+      );
+    }
+    // Something to sign.
+    let waiver = "";
+    await closed(
+      async () => {
+        const made = await publishAgreement(staff, "waiver", {
+          title: "Safety waiver",
+          points: ["door"],
+        });
+        waiver = made.id;
+      },
+      () => staff("agreement.detach", { documentId: waiver, points: ["door"] }),
+    );
+    // The plan ends.
+    await staff("record.update", {
+      object: MEMBERSHIP,
+      id: membership,
+      values: { status: "ended" },
+    });
+    await minute();
+    expect(opens()).toBe(false);
+    await joins(who);
+    await minute();
+    expect(opens()).toBe(true);
+  });
+
+  it("someone gone from the business, and a plan taken away, open nothing", async () => {
+    const a = await member();
+    await staff("record.update", {
+      object: MEMBERSHIP,
+      id: a.membership,
+      values: { status: "ended" },
+    });
+    await staff("record.delete", { object: MEMBERSHIP, id: a.membership });
+    await minute();
+    expect(doors.use("front", a.card.number)).toBe(false);
+    const b = await member();
+    await staff("person.delete", { id: b.id });
+    await minute();
+    expect(doors.use("front", b.card.number)).toBe(false);
+  });
+
+  it("a 16 year old is in at 10 am with staff on, and not at 10 pm", async () => {
+    const { card } = await member("2010-06-01");
+    expect(doors.use("front", card.number)).toBe(true);
+    // The list was made this morning: the door knows it by itself.
+    now = "2027-03-17T11:00:00.000Z";
+    expect(doors.use("front", card.number)).toBe(false);
+    // The next morning at 10 again, with no call from us since.
+    now = minutes(AT_10, DAY);
+    expect(doors.use("front", card.number)).toBe(true);
+  });
+
+  it("a debt gets old enough, a plan ends and a hold starts by the door's own clock", async () => {
+    const { card, id } = await member();
+    await rawSql.run(
+      `INSERT INTO core_order (id, person_id, currency, total, paid, state, balance_due_at, placed_as, created_at, updated_at)
+       VALUES ('ord_door_soon', ?, 'AUD', 6400, 0, 'pending', ?, 'staff', ?, ?)`,
+      id,
+      minutes(now, -7 * DAY + 30),
+      now,
+      now,
+    );
+    await minute();
+    expect(doors.use("front", card.number)).toBe(true);
+    now = minutes(now, 30);
+    expect(doors.use("front", card.number)).toBe(false);
+
+    const later = await someone();
+    await joins(later, plan, { until: minutes(now, 90) });
+    const other = await gives(later);
+    await minute();
+    expect(doors.use("front", other.number)).toBe(true);
+    now = minutes(now, 90);
+    expect(doors.use("front", other.number)).toBe(false);
+  });
+
+  it("what was sent covers two days at the least", async () => {
+    const { card, id } = await member();
+    // Every hour for a day, nothing of theirs changing.
+    for (let i = 0; i < 24; i++) await minute(HOUR);
+    const until = doors
+      .has("front", id)
+      ?.doors.flatMap((d) => d.times.map((t) => Date.parse(t.until)))
+      .sort()
+      .at(-1);
+    expect((until ?? 0) - Date.parse(now)).toBeGreaterThan(48 * 3_600_000);
+    expect(doors.use("front", card.number)).toBe(true);
+  });
+
+  it("a person costs a set number of reads, however many moments there are", async () => {
+    await member();
+    await member();
+    const meter = meterDatabase();
+    const all = async () => {
+      now = minutes(now, 7 * HOUR);
+      meter.reset();
+      await runDoorsDue({ db: meter.db, integrations, clock: () => new Date(now) });
+      return meter.statements;
+    };
+    const two = await all();
+    await member();
+    await member();
+    // Some are asked as at each moment (what is owed, whose parent they are): about 60 in all.
+    expect(((await all()) - two) / 2).toBeLessThan(75);
+  });
+
+  it("with nothing changed, a minute tells the doors nothing", async () => {
+    await member();
+    await minute(3);
+    expect(await minute()).toEqual({ reached: true, heard: 0, told: 0, left: 0 });
+  });
+});
+
+describe("who a door is for", () => {
+  it("one plan and not another", async () => {
+    const other = await create(PLAN, { title: "Lockers too", price: 5500 });
+    await door(studio, {
+      live: true,
+      exitChecked: true,
+      who: "plans",
+      named: [{ object: PLAN, id: other }],
+    });
+    const a = await member();
+    const b = await someone();
+    await joins(b, other);
+    const card = await gives(b);
+    await minute();
+    expect([doors.use("studio", a.card.number), doors.use("studio", card.number)]).toEqual([
+      false,
+      true,
+    ]);
+    expect(doors.use("front", card.number)).toBe(true);
+  });
+
+  it("people staff add, with no plan; a hold and the hours still stop them", async () => {
+    const a = await someone();
+    await door(studio, {
+      live: true,
+      exitChecked: true,
+      who: "people",
+      named: [{ object: "person", id: a.principal.personId }],
+    });
+    const card = await gives(a);
+    await minute();
+    expect(doors.use("studio", card.number)).toBe(true);
+    expect(doors.use("front", card.number)).toBe(false);
+    await staff("person.hold.start", {
+      personId: a.principal.personId,
+      covers: "door",
+      words: "See us first.",
+    });
+    await minute();
+    expect(doors.use("studio", card.number)).toBe(false);
+  });
+
+  it("someone booked from 5 to 6 is in the room from 4:45 and not at 6:01", async () => {
+    const room = await create(ROOM, { name: "Studio" });
+    await door(studio, {
+      live: true,
+      exitChecked: true,
+      who: "booked",
+      room: { object: ROOM, id: room },
+    });
+    const who = await someone();
+    const card = await gives(who);
+    const five = "2027-03-17T06:00:00.000Z";
+    const hire = await create(HIRE, {
+      name: "Hire",
+      person: who.principal.personId,
+      room,
+      startsAt: five,
+      endsAt: minutes(five, 60),
+    });
+    // Somebody with a plan and no booking: the front door, not the room.
+    const { card: other } = await member();
+    const tries = (minute: number) => {
+      now = minutes(five, minute);
+      return ["studio", "front"].map((d) => doors.use(d, card.number));
+    };
+    expect(tries(-16)).toEqual([false, false]);
+    expect(tries(-15)).toEqual([true, true]);
+    expect(doors.use("studio", other.number)).toBe(false);
+    expect(tries(59)).toEqual([true, true]);
+    expect(tries(61)).toEqual([false, false]);
+    // The entry is a visit, for that booking.
+    await minute();
+    expect(await visits(who.principal.personId)).toMatchObject([{ how: "door", record_id: hire }]);
+  });
+
+  it("a room with money to pay opens once it is paid; one cancelled does not open", async () => {
+    const room = await create(ROOM, { name: "Studio" });
+    await door(studio, {
+      live: true,
+      exitChecked: true,
+      who: "booked",
+      room: { object: ROOM, id: room },
+    });
+    const who = await someone();
+    const card = await gives(who);
+    const hire = await create(HIRE, {
+      name: "Hire",
+      person: who.principal.personId,
+      room,
+      startsAt: now,
+      endsAt: minutes(now, 60),
+      amount: 3000,
+    });
+    await minute();
+    expect(doors.use("studio", card.number)).toBe(false);
+    await staff("record.update", { object: HIRE, id: hire, values: { paidAt: now } });
+    await minute();
+    expect(doors.use("studio", card.number)).toBe(true);
+    await staff("record.update", { object: HIRE, id: hire, values: { state: "cancelled" } });
+    await minute();
+    expect(doors.use("studio", card.number)).toBe(false);
+  });
+
+  it("a class moved to another time moves the door with it", async () => {
+    await settings({ plans: [{ object: PLAN, id: plan, getsIn: "bookings" }] });
+    const { who, card } = await member();
+    const klass = await create(KLASS, {
+      name: "Boxing",
+      startsAt: minutes(now, 60),
+      endsAt: minutes(now, 120),
+    });
+    await create(BOOKING, { name: "B", klass, person: who.principal.personId });
+    await minute();
+    expect(doors.use("front", card.number)).toBe(false);
+    await staff("record.update", {
+      object: KLASS,
+      id: klass,
+      values: { startsAt: minutes(now, 10), endsAt: minutes(now, 70) },
+    });
+    await minute();
+    expect(doors.use("front", card.number)).toBe(true);
+  });
+});
+
+describe("a door that can't be reached", () => {
+  it("lets people in for the hour it is down, and what happened arrives once, in order", async () => {
+    const a = await member();
+    const b = await member();
+    doors.link(false);
+    await minute();
+    const { doors: list } = await staff("door.linked.list", {});
+    expect(list.find((d: Any) => d.id === front).unreachedSince).toBe(now);
+    const tries: string[] = [];
+    for (const { card } of [a, b]) {
+      now = minutes(now, 20);
+      tries.push(now);
+      expect(doors.use("front", card.number)).toBe(true);
+    }
+    now = minutes(now, 5);
+    expect(doors.use("front", "NOBODYS")).toBe(false);
+    // Admins hear of it once, after a quarter of an hour.
+    await minute();
+    await minute();
+    const told = await rawSql.all(
+      "SELECT title FROM core_notifications WHERE title = 'Front door can''t be reached'",
+    );
+    expect(new Set(told.map((t: Any) => t.title)).size).toBe(1);
+    expect(await events(a.id)).toEqual([]);
+    now = minutes(now, 15);
+    doors.link(true);
+    expect(await minute()).toMatchObject({ reached: true, heard: 3 });
+    expect((await minute()).heard).toBe(0);
+    const { items } = await staff("door.linked.events", { door: front });
+    expect(items.map((e: Any) => [e.what, e.person?.id ?? null, e.at]).reverse()).toEqual([
+      ["opened", a.id, tries[0]],
+      ["opened", b.id, tries[1]],
+      ["refused", null, minutes(tries[1] as string, 5)],
+    ]);
+    expect(await visits(a.id)).toMatchObject([{ how: "door", at: tries[0] }]);
+    const back = await staff("door.linked.list", {});
+    expect(back.doors.find((d: Any) => d.id === front).unreachedSince).toBeNull();
+  });
+
+  it("someone stopped meanwhile keeps getting in until it hears, and is known to have tried", async () => {
+    const { card, id } = await member();
+    doors.link(false);
+    await staff("person.hold.start", { personId: id, covers: "door", words: "See us first." });
+    await minute();
+    expect(doors.use("front", card.number)).toBe(true);
+    doors.link(true);
+    await minute();
+    expect(doors.use("front", card.number)).toBe(false);
+    await minute();
+    expect((await events(id)).at(-1)).toMatchObject({ what: "refused", reason: "on_hold" });
+    expect(await staff("door.log", { personId: id, what: "stopped" })).toMatchObject({
+      items: [{ reason: "On hold" }],
+    });
+  });
+
+  it("the lock company itself down: nothing is lost, and people can always get out", async () => {
+    const { card } = await member();
+    doors.down(true);
+    const late = await someone();
+    await joins(late);
+    // Their number is kept here, and told to the doors once they answer.
+    const card2 = await gives(late);
+    expect(await minute()).toMatchObject({ reached: false });
+    expect(doors.use("front", card.number)).toBe(true);
+    expect(doors.leave("front")).toBe(true);
+    doors.down(false);
+    expect(await minute()).toMatchObject({ reached: true, heard: 1 });
+    expect(doors.use("front", card2.number)).toBe(true);
+  });
+
+  it("a list started again at the lock company is sent whole", async () => {
+    const { card } = await member();
+    doors.reset();
+    doors.clock = () => new Date(now);
+    expect(doors.use("front", card.number)).toBe(false);
+    await minute();
+    expect(doors.use("front", card.number)).toBe(true);
+  });
+});
+
+describe("cards, fobs and codes", () => {
+  it("a lost card stops at once, a new one can stop the old, and one number is one person's", async () => {
+    const { who, card, id } = await member();
+    const second = await gives(who);
+    await minute();
+    expect(doors.use("front", card.number)).toBe(true);
+    expect(await staff("door.key.stop", { id: card.id, why: "lost" })).toEqual({ reached: true });
+    // With no minute gone by.
+    expect(doors.use("front", card.number)).toBe(false);
+    expect(doors.use("front", second.number)).toBe(true);
+    expect((await own(who, "me.getIn")).stopped).toMatchObject([{ label: card.label }]);
+    const third = await gives(who, { stops: [second.id] });
+    await minute();
+    expect(doors.use("front", second.number)).toBe(false);
+    expect(doors.use("front", third.number)).toBe(true);
+    const other = await someone();
+    expect(
+      await refusal(
+        staff("door.key.give", { personId: other.principal.personId, number: third.number }),
+      ),
+    ).toMatchObject({ details: { rule: "card_taken" } });
+    const { items } = await staff("door.key.list", { personId: id });
+    expect(items.map((k: Any) => k.stoppedWhy)).toEqual([null, "replaced", "lost"]);
+    expect([...held.keys()]).toEqual([third.id]);
+  });
+
+  it("the first is free and the next $25 on their next payment, unless staff leave it off", async () => {
+    await rawSql.run(
+      "INSERT INTO core_settings (key, value, updated_at) VALUES ('order_currency', '\"AUD\"', ?) ON CONFLICT DO NOTHING",
+      now,
+    );
+    const who = await someone();
+    const personId = who.principal.personId;
+    const price = async () => (await staff("door.key.list", { personId })).price?.amount;
+    expect(await price()).toBe(0);
+    expect((await gives(who, { charge: true })).charged).toBe(0);
+    expect(await price()).toBe(2500);
+    expect((await gives(who, { charge: true })).charged).toBe(2500);
+    expect((await gives(who)).charged).toBe(0);
+    expect(
+      await rawSql.all("SELECT amount FROM core_pending_charge WHERE person_id = ?", personId),
+    ).toEqual([{ amount: 2500 }]);
+  });
+
+  it("a code of their own: six figures, only theirs to read, and a new one stops the old", async () => {
+    const who = await someone();
+    await joins(who);
+    const first = await own(who, "me.door.code");
+    expect(first).toMatchObject({ code: expect.stringMatching(/^\d{6}$/), fresh: true });
+    await minute();
+    expect(doors.use("front", first.code)).toBe(true);
+    expect(await own(who, "me.door.code")).toMatchObject({ code: first.code });
+    const next = await own(who, "me.door.code", { another: true });
+    expect(next.code).not.toBe(first.code);
+    await minute();
+    expect([doors.use("front", first.code), doors.use("front", next.code)]).toEqual([false, true]);
+    // Off again, a code opens nothing; a card still does.
+    const card = await gives(who);
+    await settings({ byCode: false });
+    await minute();
+    expect([doors.use("front", next.code), doors.use("front", card.number)]).toEqual([false, true]);
+    // Somebody with no plan has none.
+    expect(await refusal(own(await someone(), "me.door.code"))).toMatchObject({
+      details: { rule: "codes_off" },
+    });
+    await settings({ byCode: true });
+    expect(await own(await someone(), "me.door.code")).toMatchObject({
+      code: null,
+      reason: { code: "no_plan" },
+    });
+  });
+
+  it("no code is one of the first anybody would try", () => {
+    for (const code of ["111111", "123456", "987654", "121212", "123123", "010190", "778877"]) {
+      expect(easyToGuess(code)).toBe(true);
+    }
+    expect(easyToGuess("604829")).toBe(false);
+  });
+
+  it("no number and no code is in an audit row, a table or another answer", async () => {
+    const { who, card, id } = await member();
+    const { code } = await own(who, "me.door.code");
+    await minute();
+    doors.use("front", card.number);
+    await minute();
+    const rows = await rawSql.all(
+      "SELECT CAST(input AS text) AS input, CAST(result AS text) AS result FROM core_audit",
+    );
+    const seen = JSON.stringify([
+      rows,
+      await rawSql.all("SELECT * FROM core_audit_changes"),
+      await rawSql.all("SELECT * FROM core_door_key"),
+      await rawSql.all("SELECT * FROM core_door_entry"),
+      await staff("door.key.list", { personId: id }),
+      await staff("door.linked.events", {}),
+      await staff("door.linked.list", {}),
+      await own(who, "me.getIn"),
+    ]);
+    expect(seen).not.toContain(card.number);
+    expect(seen).not.toContain(code);
+  });
+});
+
+describe("opening a door", () => {
+  it("from the app at the door: a visit, once; further away, move closer", async () => {
+    const { who, id } = await member();
+    const says = await own(who, "me.getIn");
+    expect(says).toMatchObject({
+      way: "door",
+      button: true,
+      comeIn: true,
+      ownCode: true,
+      doors: [{ id: front, name: "Front door" }],
+    });
+    const far = { ...HERE, lat: HERE.lat + 0.01 };
+    expect(await own(who, "me.door.open", { door: front, at: far })).toEqual({
+      result: "far",
+      reason: null,
+    });
+    // A phone that says it is unsure by a kilometre is not let in from one.
+    expect(
+      await own(who, "me.door.open", { door: front, at: { ...far, accuracy: 5000 } }),
+    ).toMatchObject({ result: "far" });
+    expect(await own(who, "me.door.open", { door: front, at: HERE })).toMatchObject({
+      result: "open",
+    });
+    expect(doors.light("front")).toBe("green");
+    await minute();
+    expect(await events(id)).toMatchObject([{ what: "opened", how: "app" }]);
+    expect(await visits(id)).toMatchObject([{ how: "door" }]);
+    // Where the phone was is nowhere.
+    const audit = await rawSql.all(
+      "SELECT CAST(input AS text) AS input FROM core_audit WHERE operation = 'me.door.open'",
+    );
+    expect(JSON.stringify(audit)).not.toContain(String(HERE.lng));
+  });
+
+  it("someone who may not come in is told why, whatever a phone says of where it is", async () => {
+    const { who, id } = await member();
+    await staff("person.hold.start", { personId: id, covers: "door", words: "See us first." });
+    expect(await own(who, "me.door.open", { door: front, at: HERE })).toMatchObject({
+      result: "no",
+      reason: { code: "on_hold", words: expect.stringContaining("See us first.") },
+    });
+    expect(doors.light("front")).toBe("none");
+    expect(await own(who, "me.getIn")).toMatchObject({ comeIn: false, doors: [] });
+    // Another business's idea of a door, one that is off, one with no position.
+    expect(await refusal(own(who, "me.door.open", { door: studio, at: HERE }))).toMatchObject({
+      details: { rule: "door_off" },
+    });
+    await door(front, { position: null });
+    expect(await refusal(own(who, "me.door.open", { door: front, at: HERE }))).toMatchObject({
+      details: { rule: "door_not_app" },
+    });
+  });
+
+  it("staff open one from their phone, on record with their name and no visit", async () => {
+    await staff("door.open", { id: front });
+    await minute();
+    const { items } = await staff("door.linked.events", {});
+    expect(items).toMatchObject([{ what: "opened", how: "staff", by: admin.name, person: null }]);
+    doors.link(false, "front");
+    expect(await refusal(staff("door.open", { id: front }))).toMatchObject({
+      details: { rule: "door_not_reached" },
+    });
+  });
+
+  it("no AI, automation, extension or connected app opens a door, gives a key or turns one on", async () => {
+    const names = [
+      "door.open",
+      "door.linked.find",
+      "door.linked.update",
+      "door.linked.looked",
+      "door.key.give",
+      "door.key.stop",
+      "me.door.open",
+      "me.door.code",
+    ];
+    for (const name of names) {
+      const op = coreRegistry.get(name);
+      expect(op?.mcp?.expose, name).toBe(false);
+      if (!name.startsWith("me.")) expect(op?.actors, name).toEqual(["human"]);
+    }
+    for (const actor of ["assistant", "mcp", "automation", "extension"] as const) {
+      await expect(
+        invokeByName(
+          "door.open",
+          { id: front },
+          context(admin, { actor, clock: () => new Date(now), integrations } as never),
+        ),
+        actor,
+      ).rejects.toThrow();
+    }
+    // The host's own step is nobody else's.
+    await expect(
+      invokeByName(
+        "door.list.work",
+        { people: [] },
+        context(admin, { actor: "automation" } as never),
+      ),
+    ).rejects.toThrow();
+    // An AI drafts how people get in, and never the doors.
+    expect(
+      await refusal(
+        invokeByName(
+          "door.settings.update",
+          { byCode: false },
+          context(admin, { actor: "assistant", clock: () => new Date(now) } as never),
+        ),
+      ),
+    ).toBeTruthy();
+    expect(doors.light("front")).toBe("none");
+  });
+
+  it("two people for one entry are for staff to look at, and nobody is warned", async () => {
+    const { card, id } = await member();
+    doors.use("front", card.number, { people: 2 });
+    await minute();
+    const several = () => staff("door.linked.events", { several: true });
+    const { items } = await several();
+    expect(items).toMatchObject([{ people: 2, person: { id }, door: { name: "Front door" } }]);
+    await staff("door.linked.looked", { id: items[0].id });
+    expect((await several()).items).toEqual([]);
+    expect(await rawSql.all("SELECT id FROM core_person_stop WHERE person_id = ?", id)).toEqual([]);
+  });
+});
+
+describe("people merged and erased", () => {
+  it("a merge keeps the cards and one code; an erase takes them off the doors", async () => {
+    const a = await member();
+    const b = await member();
+    await staff("customer.disable", { id: b.who.principal.customerId });
+    await staff("person.merge", { survivorId: a.id, mergedId: b.id });
+    await minute();
+    expect(doors.use("front", b.card.number)).toBe(true);
+    expect(doors.has("front", b.id)).toBeNull();
+    expect(held.size).toBe(2);
+    await staff("person.erase", { id: a.id });
+    await minute();
+    expect([a, b].map(({ card }) => doors.use("front", card.number))).toEqual([false, false]);
+    expect(held.size).toBe(0);
+    expect(await rawSql.all("SELECT person_id FROM core_door_entry")).toEqual([]);
+  });
+
+  it("what happened is kept 90 days", async () => {
+    const { card, id } = await member();
+    doors.use("front", card.number);
+    await minute();
+    await purgeDoorEvents(db.query, minutes(now, 89 * DAY));
+    expect(await events(id)).toHaveLength(1);
+    await purgeDoorEvents(db.query, minutes(now, 91 * DAY));
+    expect(await events(id)).toEqual([]);
+  });
+});
+
+it("metres on the ground", () => {
+  expect(metresBetween({ lat: 0, lng: 0 }, { lat: 0, lng: 0.001 })).toBeCloseTo(111.2, 0);
+  expect(MAIN_LOCATION_ID).toBeTruthy();
+});

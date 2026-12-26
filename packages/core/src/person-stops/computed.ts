@@ -17,20 +17,13 @@ import { addComputedReason, type StopReason } from "./may.ts";
 /** What someone who is stopped owes themselves, by currency; empty when someone else pays for them. */
 export type Owed = ReturnType<typeof totals>;
 
-/**
- * Who of `personIds` is stopped by money owed for more than `days` days (0: at once), and what they
- * owe in all. `children`: whether a parent's debt stops their children too.
- */
-export async function overdueOf(
+/** Whose debts can stop them: their own, their parents', and whoever pays for their plan. */
+export async function payersFor(
   db: Kysely<CoreDatabase>,
   personIds: readonly string[],
   now: string,
-  days: number,
-  children: boolean,
-): Promise<Map<string, Owed>> {
-  const out = new Map<string, Owed>();
+): Promise<{ parents: { guardian_id: string; dependant_id: string }[]; payers: string[] }> {
   const asked = jsonList(personIds);
-  // Whose debts can stop them: their own, their parents', and whoever pays for their plan.
   const [parents, paidFor] = await Promise.all([
     db
       .selectFrom("core_person_link")
@@ -50,12 +43,30 @@ export async function overdueOf(
       .where("state", "in", ["past_due", "unpaid"])
       .execute(),
   ]);
-  const payers = new Set([
-    ...personIds,
-    ...parents.map((p) => p.guardian_id),
-    ...paidFor.flatMap((s) => (s.payer_person_id ? [s.payer_person_id] : [])),
-  ]);
-  const owed = await debts(db, now, [...payers]);
+  const payers = [
+    ...new Set([
+      ...personIds,
+      ...parents.map((p) => p.guardian_id),
+      ...paidFor.flatMap((s) => (s.payer_person_id ? [s.payer_person_id] : [])),
+    ]),
+  ];
+  return { parents, payers };
+}
+
+/**
+ * Who of `personIds` is stopped by money owed for more than `days` days (0: at once), and what they
+ * owe in all. `children`: whether a parent's debt stops their children too.
+ */
+export async function overdueOf(
+  db: Kysely<CoreDatabase>,
+  personIds: readonly string[],
+  now: string,
+  days: number,
+  children: boolean,
+): Promise<Map<string, Owed>> {
+  const out = new Map<string, Owed>();
+  const { parents, payers } = await payersFor(db, personIds, now);
+  const owed = await debts(db, now, payers);
   if (!owed.length) return out;
   const before = new Date(Date.parse(now) - days * 86_400_000).toISOString();
   const late = owed.filter((debt) => (days === 0 ? debt.since <= now : debt.since < before));

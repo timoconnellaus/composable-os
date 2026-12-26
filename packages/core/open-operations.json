@@ -540,6 +540,18 @@
       "hostInternal": true
     },
     {
+      "name": "me.door.code",
+      "audiences": ["customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
+      "name": "me.door.open",
+      "audiences": ["customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
       "name": "me.email.change",
       "audiences": ["customer"],
       "risk": "write",

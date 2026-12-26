@@ -32,6 +32,7 @@ import {
   runAgreementsDue,
   runCampaignsDue,
   runChecklistDue,
+  runDoorsDue,
   runDuplicateCron,
   runFollowUpsDue,
   runOutsideListsDue,
@@ -610,6 +611,7 @@ export async function minuteTick(env: Env, at: Date) {
       followUps: null,
       campaigns: null,
       accounting: null,
+      doors: null,
     };
   }
   const schedules = await minuteStep("schedules", () => runAutomationCron(env, at));
@@ -822,6 +824,18 @@ export async function minuteTick(env: Env, at: Date) {
       clock: () => at,
     }),
   );
+  // Linked doors (stage 190, ADR 2501): what happened at them is taken in, and whoever may come in
+  // now and could not, or the other way round, is told to them. Last, so that what this minute's
+  // steps changed is told in it. With no door on it is one indexed read.
+  const doors = await minuteStep("doors", () =>
+    runDoorsDue({
+      db: env.DB,
+      integrations: integrationRuntime(env),
+      clock: () => at,
+      floor: parseFloor(env.APPROVAL_FLOOR),
+      events: jobsEventSink(jobScopeOf(env)),
+    }),
+  );
   return {
     paused: false,
     schedules,
@@ -855,6 +869,7 @@ export async function minuteTick(env: Env, at: Date) {
     followUps,
     campaigns,
     accounting,
+    doors,
   };
 }
 

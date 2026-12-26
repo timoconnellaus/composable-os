@@ -17,6 +17,7 @@ const entry = (person: string, value: string, from = "10:00", until = "11:00") =
   doors: [
     {
       door: "front",
+      kinds: ["card" as const],
       times: [{ from: `2026-03-02T${from}:00.000Z`, until: `2026-03-02T${until}:00.000Z` }],
     },
   ],
@@ -109,7 +110,16 @@ describe("what it takes", () => {
     expect(() => entriesIn([{ ...good, person: "Priya Nair" }])).toThrow("Not a person's id");
     expect(() =>
       entriesIn([
-        { ...good, doors: [{ door: "front", times: [{ from: "2026-01-02", until: "2026-01-01" }] }] },
+        {
+          ...good,
+          doors: [
+            {
+              door: "front",
+              kinds: ["card"],
+              times: [{ from: "2026-01-02", until: "2026-01-01" }],
+            },
+          ],
+        },
       ]),
     ).toThrow("ends before it starts");
   });

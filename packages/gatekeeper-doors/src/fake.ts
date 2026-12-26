@@ -145,10 +145,8 @@ export class FakeDoors {
       const key = entry.keys.find((k) => k.value === value);
       if (!key) continue;
       const opens = entry.doors
-        .filter((d) => d.door === door)
-        .some((d) =>
-          d.times.some((t) => Date.parse(t.from) <= now && now < Date.parse(t.until)),
-        );
+        .filter((d) => d.door === door && d.kinds.includes(key.kind))
+        .some((d) => d.times.some((t) => Date.parse(t.from) <= now && now < Date.parse(t.until)));
       this.#happened(at, {
         what: opens ? "opened" : "refused",
         person: entry.person,

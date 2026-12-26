@@ -45,7 +45,8 @@ export interface PersonEntry {
   /** Counts up. An older one than was last taken is left aside. */
   rev: number;
   keys: DoorKeyRef[];
-  doors: { door: string; times: DoorTime[] }[];
+  /** `kinds`: which of their keys open it. */
+  doors: { door: string; kinds: DoorKeyRef["kind"][]; times: DoorTime[] }[];
 }
 
 export interface PutResult {

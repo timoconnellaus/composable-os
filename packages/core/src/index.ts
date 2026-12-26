@@ -309,6 +309,7 @@ export * from "./operations/content.ts";
 export * from "./operations/count.ts";
 export * from "./operations/customer.ts";
 export * from "./operations/dashboard.ts";
+export { runDoorsDue } from "./operations/doors.ts";
 export * from "./operations/duplicate.ts";
 export * from "./operations/export.ts";
 export * from "./operations/extension.ts";

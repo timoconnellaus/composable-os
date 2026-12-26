@@ -6059,8 +6059,99 @@ export interface CoreDoorTable {
   help_phone: string | null;
   defibrillator: string | null;
   first_aid: string | null;
+  /** Doors that open by themselves (migration 2700, ADR 2500); an older release goes on with `way`. */
+  linked: Defaulted<number>;
+  by_app: Defaulted<number>;
+  by_card: Defaulted<number>;
+  by_code: Defaulted<number>;
+  first_key_price: Defaulted<number>;
+  next_key_price: Defaulted<number>;
   updated_at: string;
   updated_by: string | null;
+}
+
+/** `core_linked_door` (migration 2700, ADR 2500): one door of the lock company's. */
+export interface CoreLinkedDoorTable {
+  id: string;
+  connection_id: string;
+  provider_door: string;
+  name: string;
+  location_id: string;
+  room_object: string | null;
+  room_id: string | null;
+  who: Defaulted<"anyone" | "plans" | "booked" | "people">;
+  live: Defaulted<number>;
+  exit_by: string | null;
+  exit_at: string | null;
+  lat: number | null;
+  lng: number | null;
+  near_metres: Defaulted<number>;
+  tablet: Defaulted<number>;
+  unreached_since: string | null;
+  told_at: string | null;
+  created_at: string;
+  updated_at: string;
+  updated_by: string | null;
+}
+
+/** `core_linked_door_who` (migration 2700, ADR 2501): the plans, or the people, a door is for. */
+export interface CoreLinkedDoorWhoTable {
+  door_id: string;
+  object_type: string;
+  record_id: string;
+}
+
+/** `core_door_key` (migration 2700, ADR 2502): a card, a fob or a code of a Person's own. */
+export interface CoreDoorKeyTable {
+  id: string;
+  person_id: string;
+  kind: "card" | "code";
+  label: string | null;
+  value_hmac: string;
+  value_enc: string | null;
+  given_by: string | null;
+  given_at: string;
+  charge_id: string | null;
+  stopped_at: string | null;
+  stopped_by: string | null;
+  stopped_why: "lost" | "returned" | "replaced" | "stopped" | null;
+}
+
+/** `core_door_entry` (migration 2700, ADR 2501): what the doors were last told of a Person. */
+export interface CoreDoorEntryTable {
+  person_id: string;
+  due_at: string;
+  first: Defaulted<number>;
+  rev: Defaulted<number>;
+  told: string | null;
+  told_at: string | null;
+}
+
+/** `core_linked_door_event` (migration 2700, ADR 2504): what a door said happened, for 90 days. */
+export interface CoreLinkedDoorEventTable {
+  id: string;
+  door_id: string;
+  provider_event: string | null;
+  what: "opened" | "refused";
+  person_id: string | null;
+  key_id: string | null;
+  how: "app" | "card" | "code" | "tablet" | "staff" | "unknown";
+  by_user: string | null;
+  reason: string | null;
+  people: number | null;
+  at: string;
+  looked_at: string | null;
+  looked_by: string | null;
+}
+
+/** `core_door_link` (migration 2700, ADR 2501): how far one lock company has been read and told. */
+export interface CoreDoorLinkTable {
+  connection_id: string;
+  mark: string | null;
+  events_after: string | null;
+  setting: string | null;
+  looked_at: string | null;
+  busy_until: string | null;
 }
 
 /** `core_door_plan` (migration 2490, ADR 2291): when one plan or pass gets in at one location. */
@@ -6647,6 +6738,12 @@ export interface CoreDatabase {
   core_door: CoreDoorTable;
   core_door_plan: CoreDoorPlanTable;
   core_door_event: CoreDoorEventTable;
+  core_linked_door: CoreLinkedDoorTable;
+  core_linked_door_who: CoreLinkedDoorWhoTable;
+  core_door_key: CoreDoorKeyTable;
+  core_door_entry: CoreDoorEntryTable;
+  core_linked_door_event: CoreLinkedDoorEventTable;
+  core_door_link: CoreDoorLinkTable;
   core_published_media: CorePublishedMediaTable;
   core_media_caption: CoreMediaCaptionTable;
   core_import_key: CoreImportKeyTable;

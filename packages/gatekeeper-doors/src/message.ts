@@ -26,6 +26,11 @@ const listIn = (value: unknown, most: number, what: string): unknown[] => {
   return value;
 };
 
+const kindIn = (value: unknown): "card" | "code" => {
+  if (value !== "card" && value !== "code") throw new Error("Not a kind of key");
+  return value;
+};
+
 /** What a keypad or a reader takes. The number is in no error. */
 export function valueIn(value: unknown): string {
   if (typeof value !== "string" || !/^[0-9A-Z]{3,64}$/.test(value)) {
@@ -43,13 +48,13 @@ export function entriesIn(value: unknown): PersonEntry[] {
       rev: one.rev as number,
       keys: listIn(one.keys, KEYS_MAX, "keys").map((k) => {
         const key = (k ?? {}) as Record<string, unknown>;
-        if (key.kind !== "card" && key.kind !== "code") throw new Error("Not a kind of key");
-        return { id: idIn(key.id, "a key's id"), kind: key.kind };
+        return { id: idIn(key.id, "a key's id"), kind: kindIn(key.kind) };
       }),
       doors: listIn(one.doors, DOORS_MAX, "doors").map((d) => {
         const door = (d ?? {}) as Record<string, unknown>;
         return {
           door: idIn(door.door, "a door"),
+          kinds: listIn(door.kinds, 2, "kinds").map(kindIn),
           times: listIn(door.times, TIMES_MAX, "times").map((t) => {
             const time = (t ?? {}) as Record<string, unknown>;
             if (momentIn(time.until) <= momentIn(time.from)) {

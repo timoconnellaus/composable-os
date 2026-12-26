@@ -13,7 +13,7 @@ import type { DoorEvent, DoorsState, DoorTime } from "./types.js";
 export interface KeyedEntry {
   person: string;
   keys: { id: string; kind: "card" | "code"; value: string }[];
-  doors: { door: string; times: DoorTime[] }[];
+  doors: { door: string; kinds: ("card" | "code")[]; times: DoorTime[] }[];
 }
 
 export interface DoorsProvider {
