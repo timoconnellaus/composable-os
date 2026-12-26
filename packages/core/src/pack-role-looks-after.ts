@@ -31,7 +31,11 @@ import {
   PACK_ROLE_TODAY,
   PACK_ROLE_UPLOADS,
 } from "./pack-roles.ts";
-import { viewColumnOf } from "./records/columns.ts";
+import { staffPrincipal } from "./principals.ts";
+import { visibleSource } from "./visibility/index.ts";
+import { columnOf, type LooksAfterTeam, looksAfterPeople } from "./visibility/looks-after.ts";
+
+export { type LooksAfterTeam, looksAfterPeople } from "./visibility/looks-after.ts";
 
 /** The record operations the limit understands: a list, a get, an update, a delete, a create and many. */
 const CHECKED: ReadonlySet<string> = new Set([
@@ -71,18 +75,6 @@ const BY_ID: ReadonlySet<string> = new Set([
   "record.version",
 ]);
 
-/** One object whose records say who looks after whom (`team`, ADR 0831), as the role's pack has it. */
-export interface LooksAfterTeam {
-  /** `<extension>.<object>`. */
-  readonly object: string;
-  /** Its relation to the Person. */
-  readonly person: string;
-  /** Its user fields naming who looks after them. */
-  readonly staff: readonly string[];
-  /** Its states field and the states in which it counts; absent: every record counts. */
-  readonly live?: { readonly field: string; readonly states: readonly string[] };
-}
-
 /** What a pack role declares: the teams of its pack, and the objects it reaches through them. */
 export interface LooksAfter {
   readonly teams: readonly LooksAfterTeam[];
@@ -93,42 +85,6 @@ export interface LooksAfter {
 /** The limit one call carries: the account whose People, and the role's declaration. */
 export interface LooksAfterLimit extends LooksAfter {
   readonly userId: string;
-}
-
-const columnOf = (objectName: string, fieldName: string): string | null => {
-  const field = getObject(objectName)?.fields.find((f) => f.name === fieldName);
-  return field ? viewColumnOf(field) : null;
-};
-
-/**
- * The People `limit.userId` looks after, as a subquery of person ids, or null when no team can be
- * read (fail closed: nobody). One SELECT per team, joined by UNION; the account is a bound value
- * in each, and a live state list is at most twenty more.
- */
-/** The People the account looks after, as a subquery of their ids (null: none can be read). */
-export function looksAfterPeople(limit: LooksAfterLimit): RawBuilder<unknown> | null {
-  const parts: RawBuilder<unknown>[] = [];
-  for (const [i, team] of limit.teams.entries()) {
-    const t = `la${i}`;
-    const object = getObject(team.object);
-    const person = columnOf(team.object, team.person);
-    const staff = team.staff.map((f) => columnOf(team.object, f));
-    const state = team.live ? columnOf(team.object, team.live.field) : null;
-    if (!object || !person || staff.some((c) => !c) || (team.live && !state)) return null;
-    const named = sql.join(
-      (staff as string[]).map((c) => sql`${sql.ref(`${t}.${c}`)} = ${limit.userId}`),
-      sql` OR `,
-    );
-    const live =
-      team.live && state
-        ? sql` AND ${sql.ref(`${t}.${state}`)} IN (${sql.join(team.live.states.map((s) => sql`${s}`))})`
-        : sql``;
-    parts.push(
-      sql`SELECT ${sql.ref(`${t}.${person}`)} FROM ${sql.table(object.source)} AS ${sql.raw(t)} WHERE ${sql.ref(`${t}.${person}`)} IS NOT NULL AND (${named})${live}`,
-    );
-  }
-  if (!parts.length) return null;
-  return sql.join(parts, sql` UNION `);
 }
 
 /**
@@ -171,8 +127,13 @@ async function reachable(
   const object = getObject(objectName);
   const where = looksAfterWhere(limit, objectName, "r");
   if (!object || !where) return false;
+  // Through the seam as the account itself: a private record of one of their People is there
+  // (ADR 2030), anyone else's is not. This only says what the role reaches: the operation's own
+  // read then judges its caller, so an assistant working for the account still finds none.
+  const account = { id: limit.userId, role: "viewer" } as const;
+  const holder = { principal: staffPrincipal(account, { actor: "human" }) };
   const { rows } = await sql<{ found: number }>`
-    SELECT 1 AS found FROM ${sql.table(object.source)} AS r WHERE r.id = ${id} AND ${where}
+    SELECT 1 AS found FROM ${visibleSource(holder, object, "r")} WHERE r.id = ${id} AND ${where}
   `.execute(db);
   return rows.length > 0;
 }

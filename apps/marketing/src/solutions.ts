@@ -146,7 +146,7 @@ export const SOLUTIONS: readonly Solution[] = [
         },
         {
           title: "Training programs",
-          body: "Programs built from your exercise bank, given to a member or a whole class, with every set logged against its target. Your coaches' existing programs are loaded from their documents. A program can also be sold online, as a course: each member does its numbered sessions in order and picks their own starting level. The screens for setting one up and for picking a level are not built yet.",
+          body: "Programs built from your exercise bank, given to a member or a whole class, with every set logged against its target. Members can record their own workouts in the app too, which only they and their coach can see. Your coaches' existing programs are loaded from their documents. A program can also be sold online, as a course: each member does its numbered sessions in order and picks their own starting level. The screens for setting one up and for picking a level are not built yet.",
           status: "built",
         },
         {

@@ -209,6 +209,8 @@ describe("the generic writes are for tools only", () => {
       // part, and how many replies a post has, for a pack's tool.
       "circle.replies",
       "circle.standing",
+      // Stage 143 (ADR 2031): the calling pack's own settings.
+      "extensionSettings.mine",
       // Stage 29 step 2 (ADR 0720): the public-write door, a pack's form opened and answered.
       "intake.open",
       "intake.submit",

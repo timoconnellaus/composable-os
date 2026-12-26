@@ -29,6 +29,7 @@ import { releaseAllClaimsOfStatements } from "../capacity/claimants.ts";
 import { erasedWaiter, handOnAfterRelease } from "../capacity/waitlist.ts";
 import { generationWrite } from "../content/cache.ts";
 import { clearPublishedTextWrite, publishedTextWrites } from "../content/published-text.ts";
+import { fieldStorage } from "../extensions/schema.ts";
 import { getObject } from "../fields/index.ts";
 import type { HandlerContext } from "../operation.ts";
 import { changeOrder } from "../orders/orders.ts";
@@ -348,11 +349,16 @@ export async function queueEraseExtensions(ctx: HandlerContext, s: StoreSubject)
             WHERE j.value IN ${jsonListOf(s.recordIds)})
           ELSE false
         END`;
+    const object = objectOfTable.get(table);
+    const privately = object ? getObject(object)?.customer?.private : undefined;
+    const keptBy =
+      object && typeof privately === "object"
+        ? fieldStorage(object, privately.field)?.column
+        : undefined;
     const found = await sql<Record<string, unknown>>`
-      SELECT id, ${col} AS rel${sql.raw(texts.map((t) => `, ${textOf(t.column)}`).join(""))}
+      SELECT id, ${keptBy ? sql.ref(keptBy) : sql`NULL`} AS kept_by, ${col} AS rel${sql.raw(texts.map((t) => `, ${textOf(t.column)}`).join(""))}
       FROM ${quoted(table)}
       WHERE CAST(${col} AS text) IN ${jsonListOf(s.recordIds)} OR ${inMany}`.execute(ctx.db);
-    const object = objectOfTable.get(table);
     for (const row of found.rows) {
       const id = String(row.id);
       const key = `${table}|${id}`;
@@ -392,6 +398,13 @@ export async function queueEraseExtensions(ctx: HandlerContext, s: StoreSubject)
       const guestOwner =
         claimant?.sellable?.moves?.guest === true &&
         claimant.fields.find((f) => f.name === claimant.customer?.field)?.column === column;
+      // A private record (ADR 2030) goes with its customer, whether or not the relation is required
+      // (a member's own exercise, on the bank most of whose exercises are nobody's).
+      const kept = claimant?.customer?.private;
+      const theirs =
+        kept !== undefined &&
+        own &&
+        (kept === true || kept === "alone" || kept.in.includes(String(row.kept_by ?? "")));
       // What a person made in a circle (ADR 2090) goes with them, words and shown name: its
       // maker is optional only because the business posts there too.
       const circleMaker = claimant?.circle !== undefined && ownColumn === column;
@@ -400,7 +413,8 @@ export async function queueEraseExtensions(ctx: HandlerContext, s: StoreSubject)
       const circleAbout =
         (part?.role === "block" || part?.role === "report") &&
         claimant?.fields.find((f) => f.name === part.who)?.column === column;
-      if ((def.required || guestOwner || circleMaker || circleAbout) && !def.many && object) {
+      const goes = def.required || guestOwner || theirs || circleMaker || circleAbout;
+      if (goes && !def.many && object) {
         gone.add(key);
         deleted.push({ object, id });
         ctx.write(CompiledQuery.raw(`DELETE FROM ${q(table)} WHERE id = ?`, [id]));

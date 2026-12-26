@@ -58,6 +58,7 @@ export * from "./parties.ts";
 export * from "./parts.ts";
 export * from "./permissions.ts";
 export * from "./person-rules.ts";
+export * from "./private-records.ts";
 export * from "./questions.ts";
 export * from "./quoted.ts";
 export * from "./recurring.ts";

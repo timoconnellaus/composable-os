@@ -50,6 +50,7 @@ import {
   warningsOf,
 } from "../staffing/index.ts";
 import { assertNoChildJoins } from "../visibility/circle.ts";
+import { assertPrivateWriter, isPrivateRecord } from "../visibility/index.ts";
 import { titleOf } from "./record-defaults.ts";
 import { loadRecord, snapshot } from "./record-shape.ts";
 import {
@@ -147,13 +148,16 @@ export async function updateRecord(
     /** Host facts platform code withdraws without moving the record (ADR 0757). */
     withdraws?: readonly string[];
     // Read-only fields the customer's tool lists (its customerFields): set on an update only to
-    // empty a message its writer takes back (`takenBack`, judged by the visibility seam).
+    // empty a message its writer takes back (`takenBack`, judged by the visibility seam), or on a
+    // private record (`ownPrivate`, ADR 2030).
     toolSet?: ReadonlySet<string>;
     takenBack?: boolean;
   } = {},
 ): Promise<boolean> {
   const before = await loadRecord(ctx, object, id);
   if (!before) throw new NotFoundError(object.name, id);
+  // A private record is its customer's to change (ADR 2030): a coach who reads it does not.
+  assertPrivateWriter(ctx, object, before.values);
   const by = options.by ?? callerMover(ctx);
   // A move asked for by name (`cancel`) becomes the state the host picks (ADR 0503).
   // A located record moved takes the new location's zone, unless its zone was set by hand or
@@ -184,7 +188,7 @@ export async function updateRecord(
       foldUniqueValues(object, foldPlaceValues(object, asked, before.values)),
     ),
     "update",
-    options,
+    { ...options, ownPrivate: isPrivateRecord(object, before.values) },
   );
   if (!prepared.length) return false;
   // A withdrawn review is not written again, by its author either (ADR 0810).
@@ -227,6 +231,8 @@ export async function updateRecord(
     new Set(prepared.map((p) => p.field.name)),
     "write",
   );
+  // Nor does a record become private, or a private one everyone's.
+  assertPrivateWriter(ctx, object, before.values, { ...before.values, ...valuesOf(prepared) });
   const outcome = await applyTransition(ctx, object, id, before.values, valuesOf(prepared), {
     by,
     imported: options.imported,
@@ -388,7 +394,11 @@ export async function updateRecord(
   // Moved out of the states it may be published in: unpublished in this batch (ADR 0810).
   ctx.write(...leavingPublishWrites(object, id, valuesOf(prepared)));
   const timeline = await timelineFor(ctx, object, id, before.values, after, outcome);
-  if (object.titleField && prepared.some((p) => p.field.name === object.titleField)) {
+  if (
+    object.titleField &&
+    prepared.some((p) => p.field.name === object.titleField) &&
+    !isPrivateRecord(object, after)
+  ) {
     const title = after[object.titleField];
     ctx.write(...searchDoc(object.name, id, title == null ? null : String(title)));
   }

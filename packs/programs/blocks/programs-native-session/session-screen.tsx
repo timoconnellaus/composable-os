@@ -41,6 +41,7 @@ import {
   type Session,
   type SessionExercise,
   type SetTarget,
+  sessionFrom,
   setRow,
   stillRunning,
   timed,
@@ -149,7 +150,7 @@ export function sessionProps(
 ): Omit<SessionViewProps, "rest" | "problem" | "finishing"> {
   const steps = stepsOf(plan, state);
   return {
-    line: [session.programTitle, session.classTypeName, formatDay(session.date)]
+    line: [sessionFrom(session), session.classTypeName, formatDay(session.date)]
       .filter(Boolean)
       .join(" · "),
     sessionName: session.name ?? "Session",
