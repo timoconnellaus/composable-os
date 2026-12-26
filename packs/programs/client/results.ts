@@ -7,6 +7,7 @@
 import {
   createPhotosHooks,
   createPhotoUpload,
+  formatDay,
   type PackClient,
   type PhotosOperations,
   type UseMutation,
@@ -14,7 +15,8 @@ import {
 } from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
 import type { Item, Prescription, Session } from "../layout.ts";
-import { type ResultMeasure, roundsOf, roundsValue, valueProblem } from "../results.ts";
+import { t } from "../messages/en.ts";
+import { type ResultMeasure, resultText, roundsOf, roundsValue, valueProblem } from "../results.ts";
 import type {
   clientScanAdd,
   clientScanRemove,
@@ -31,7 +33,7 @@ import type {
   tests,
   workoutResult,
 } from "../results-tools.ts";
-import { clockOf, secondsIn } from "./own.ts";
+import { clockOf, outOfReach, secondsIn } from "./own.ts";
 
 export {
   bodyText,
@@ -290,7 +292,7 @@ export function valueTyped(
   if (value === undefined || Number.isNaN(value)) {
     return {
       value: null,
-      problem: measure === "time" ? "Write the time as 8:42" : "Check the number",
+      problem: t(measure === "time" ? "gym.results.writeTime" : "gym.results.checkNumber"),
     };
   }
   const problem = valueProblem(measure, value);
@@ -301,4 +303,116 @@ function roundsTyped(rounds: string, reps: string): number | undefined {
   const [r, extra] = [Number(rounds), Number(reps || "0")];
   if (![r, extra].every((n) => Number.isInteger(n) && n >= 0 && n <= 999)) return undefined;
   return roundsValue(r, extra);
+}
+
+// --- Words and forms the phone and the web share ------------------------------------------------------
+
+/** A day near today, as a row says it: "Mon 1 Feb"; one of another year with its year. */
+export const dayWords = (date: string, today: string) =>
+  formatDay(date, { weekday: "short", year: date.slice(0, 4) !== today.slice(0, 4) });
+
+/** Why a press did not save: the host's own words, or that it was not reached. */
+export function whyNot(error: unknown): string {
+  const words = (error as { message?: string } | null)?.message;
+  return outOfReach(error) || !words ? t("gym.results.notSaved") : words;
+}
+
+/** "43 kg · As written": how a workout was done, and what they wrote about a result. */
+export const howDone = (r: ResultShown) =>
+  [
+    r.weightUsed,
+    r.scaling ? t(r.scaling === "written" ? "gym.results.asWritten" : "gym.results.changed") : null,
+    r.note,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+/** Which of the scans laid side by side this one is. */
+export const scanPlace = (i: number, of: number) =>
+  t(i === of - 1 ? "gym.results.latest" : i === 0 ? "gym.results.first" : "gym.results.middle");
+
+/** Who added it: "Added by Tess Walker", "Added by you". */
+export const addedBy = (scan: Pick<ScanShown, "addedAs" | "addedByName">, mine: boolean) =>
+  scan.addedAs === "staff" && scan.addedByName
+    ? t("gym.results.addedBy", { name: scan.addedByName })
+    : t(mine ? "gym.results.addedByYou" : "gym.results.addedByMember");
+
+/** A lift or a test a goal can be a number in. */
+export interface GoalAim {
+  id: string;
+  kind: "exercise" | "test";
+  name: string;
+  measure: ResultMeasure;
+  /** Their best so far: "92.5 kg". */
+  best: string | null;
+}
+
+/** What a goal can be a number in: the lifts they have logged, best known, and the tests. */
+export function aimsOf(
+  exercises: readonly {
+    id: string;
+    name: string | null;
+    counts?: ResultMeasure | undefined;
+    best: {
+      load: number | null;
+      reps: number | null;
+      seconds: number | null;
+      metres?: number | null | undefined;
+    };
+  }[],
+  tests: readonly {
+    id: string;
+    name: string;
+    measure: ResultMeasure;
+    best: { value: number } | null;
+  }[],
+): GoalAim[] {
+  return [
+    ...exercises.flatMap((e): GoalAim[] => {
+      if (!e.counts || !e.name) return [];
+      const best =
+        e.counts === "weight"
+          ? e.best.load
+          : e.counts === "time"
+            ? e.best.seconds
+            : e.counts === "distance"
+              ? (e.best.metres ?? null)
+              : e.best.reps;
+      return [
+        {
+          id: e.id,
+          kind: "exercise",
+          name: e.name,
+          measure: e.counts,
+          best: best === null ? null : resultText(e.counts, best),
+        },
+      ];
+    }),
+    ...tests.map(
+      (x): GoalAim => ({
+        id: x.id,
+        kind: "test",
+        name: x.name,
+        measure: x.measure,
+        best: x.best ? resultText(x.measure, x.best.value) : null,
+      }),
+    ),
+  ];
+}
+
+/** What was typed, as numbers: the ones left empty are left out, and what is wrong with the rest. */
+export function scanTyped(
+  numbers: ScansOut["numbers"],
+  typed: Readonly<Record<string, string>>,
+): { numbers: { id: string; value: number }[]; wrong: Record<string, string> } {
+  const wrong: Record<string, string> = {};
+  const read = numbers.flatMap(({ id }) => {
+    const words = (typed[id] ?? "").trim().replace(",", ".");
+    if (!words) return [];
+    const value = Number(words);
+    if (Number.isFinite(value) && value >= 0 && value <= 100_000) return [{ id, value }];
+    wrong[id] = t("gym.results.checkNumber");
+    return [];
+  });
+  return { numbers: read, wrong };
 }

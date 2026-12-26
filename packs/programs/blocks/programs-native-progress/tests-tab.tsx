@@ -2,12 +2,15 @@
 // result for, one of either opened to its graph and every result, and a result added or changed.
 // The best, what is due and who may add are the host's answers (`x.programs.tests`).
 import {
+  dayWords,
   formatDay,
+  howDone,
   type ProgramsHooks,
   type ResultShown,
   resultText,
   type TestShown,
   type WorkoutShown,
+  whyNot,
 } from "@composable-os/pack-programs/client";
 import { t } from "@composable-os/pack-programs/messages";
 import { useState } from "react";
@@ -22,14 +25,8 @@ import { Notice } from "../native-base/notice.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
 import { TrendLine } from "../native-base/trend-line.tsx";
-import { howDone, ResultForm, type ResultFormOut } from "../programs-native-parts/result-form.tsx";
-import {
-  dayWords,
-  NotYet,
-  ProgressFrame,
-  type ProgressFrameProps,
-  whyNot,
-} from "./progress-frame.tsx";
+import { ResultForm, type ResultFormOut } from "../programs-native-parts/result-form.tsx";
+import { NotYet, ProgressFrame, type ProgressFrameProps } from "./progress-frame.tsx";
 
 export type TestsHooks = Pick<ProgramsHooks, "useTests" | "useSaveResult" | "useRemoveResult">;
 

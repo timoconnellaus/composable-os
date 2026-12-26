@@ -4,7 +4,9 @@
 // (`x.programs.scans`). Nothing here says a number is good or bad, and nothing sets one to aim at.
 import type { PhotosHooks, PhotoUpload, SentPhoto, ShownPhoto } from "@composable-os/client";
 import {
+  addedBy,
   bodyText,
+  dayWords,
   firstMiddleLatest,
   formatDay,
   newKey,
@@ -12,7 +14,10 @@ import {
   type ScanIn,
   type ScanShown,
   type ScansOut,
+  scanPlace,
+  scanTyped,
   seriesOfScans,
+  whyNot,
 } from "@composable-os/pack-programs/client";
 import { t } from "@composable-os/pack-programs/messages";
 import { useState } from "react";
@@ -35,13 +40,7 @@ import { MemberPhoto } from "../native-photos/member-photo.tsx";
 import { PhotoViewer } from "../native-photos/photo-viewer.tsx";
 import { Chip, Chips } from "../programs-native-own/own-parts.tsx";
 import { FormPage } from "../programs-native-parts/result-form.tsx";
-import {
-  dayWords,
-  NotYet,
-  ProgressFrame,
-  type ProgressFrameProps,
-  whyNot,
-} from "./progress-frame.tsx";
+import { NotYet, ProgressFrame, type ProgressFrameProps } from "./progress-frame.tsx";
 
 export type ScansHooks = Pick<ProgramsHooks, "useScans" | "useScanWrites">;
 
@@ -170,7 +169,7 @@ export function ScansTab({
             {picked.map((p, i) => (
               <View key={p.scanId} style={styles.one}>
                 <Text size="small" tone="muted">
-                  {placeWords(i, picked.length)}
+                  {scanPlace(i, picked.length)}
                 </Text>
                 <Text size="body" weight="semibold">
                   {bodyText(p.value, shown.unit)}
@@ -217,16 +216,6 @@ export function ScansTab({
     </ProgressFrame>
   );
 }
-
-/** Which of the scans laid side by side this one is. */
-export const placeWords = (i: number, of: number) =>
-  t(i === of - 1 ? "gym.results.latest" : i === 0 ? "gym.results.first" : "gym.results.middle");
-
-/** Who added it: "Added by Tess Walker", "Added by you". */
-export const addedBy = (scan: Pick<ScanShown, "addedAs" | "addedByName">, mine: boolean) =>
-  scan.addedAs === "staff" && scan.addedByName
-    ? t("gym.results.addedBy", { name: scan.addedByName })
-    : t(mine ? "gym.results.addedByYou" : "gym.results.addedByMember");
 
 export function ScanPage({
   scan,
@@ -460,23 +449,6 @@ function KeepFile({
       onSending={onSending}
     />
   );
-}
-
-/** What was typed, as numbers: the ones left empty are left out, and what is wrong with the rest. */
-export function scanTyped(
-  numbers: ScansOut["numbers"],
-  typed: Readonly<Record<string, string>>,
-): { numbers: { id: string; value: number }[]; wrong: Record<string, string> } {
-  const wrong: Record<string, string> = {};
-  const read = numbers.flatMap(({ id }) => {
-    const words = (typed[id] ?? "").trim().replace(",", ".");
-    if (!words) return [];
-    const value = Number(words);
-    if (Number.isFinite(value) && value >= 0 && value <= 100_000) return [{ id, value }];
-    wrong[id] = t("gym.results.checkNumber");
-    return [];
-  });
-  return { numbers: read, wrong };
 }
 
 const styles = StyleSheet.create({

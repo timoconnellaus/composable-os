@@ -29,6 +29,7 @@ import {
   exerciseKey,
   formatDay,
   holdAt,
+  howDone,
   type Item,
   type LogState,
   levelExercises,
@@ -36,7 +37,6 @@ import {
   levelOf,
   nothingRunning,
   notTicked,
-  outOfReach,
   type ProgramsHooks,
   progressOf,
   type Running,
@@ -52,6 +52,7 @@ import {
   timed,
   unsaved,
   weighed,
+  whyNot,
 } from "@composable-os/pack-programs/client";
 import { t } from "@composable-os/pack-programs/messages";
 import { type ReactNode, useEffect, useState } from "react";
@@ -62,7 +63,7 @@ import { Screen } from "../native-base/screen.tsx";
 import { Stepper } from "../native-base/stepper.tsx";
 import { Text } from "../native-base/text.tsx";
 import { VideoStrip } from "../native-base/video-strip.tsx";
-import { howDone, ResultForm } from "../programs-native-parts/result-form.tsx";
+import { ResultForm } from "../programs-native-parts/result-form.tsx";
 import { DoneView, type DoneViewProps } from "./done-view.tsx";
 import { ExerciseView, type ExerciseViewProps } from "./exercise-view.tsx";
 import { FinishView, type FinishViewProps } from "./finish-view.tsx";
@@ -294,12 +295,7 @@ function WithResult({ hooks, ...props }: SessionScreenProps & { hooks: ResultHoo
                   await read.refetch?.();
                   onLeave();
                 },
-                (error: unknown) =>
-                  setProblem(
-                    outOfReach(error) || !(error as { message?: string })?.message
-                      ? t("gym.results.notSaved")
-                      : (error as { message: string }).message,
-                  ),
+                (error: unknown) => setProblem(whyNot(error)),
               );
             }}
           />

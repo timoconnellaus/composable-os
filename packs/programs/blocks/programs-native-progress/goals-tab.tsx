@@ -3,15 +3,16 @@
 // or their coach, seen by the two of them. How far, and the day it was reached, are the host's
 // answers (`x.programs.targets`).
 import {
+  dayWords,
+  type GoalAim,
   type GoalIn,
   type GoalShown,
   newKey,
   type ProgramsHooks,
-  type ResultMeasure,
   type ResultTyped,
-  resultText,
   typedOf,
   valueTyped,
+  whyNot,
 } from "@composable-os/pack-programs/client";
 import { t } from "@composable-os/pack-programs/messages";
 import { useState } from "react";
@@ -30,25 +31,9 @@ import { Sheet } from "../native-base/sheet.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
 import { FormPage, MeasureFields } from "../programs-native-parts/result-form.tsx";
-import {
-  dayWords,
-  NotYet,
-  ProgressFrame,
-  type ProgressFrameProps,
-  whyNot,
-} from "./progress-frame.tsx";
+import { NotYet, ProgressFrame, type ProgressFrameProps } from "./progress-frame.tsx";
 
 export type GoalsHooks = Pick<ProgramsHooks, "useGoals" | "useGoalWrites">;
-
-/** A lift or a test a goal can be a number in. */
-export interface GoalAim {
-  id: string;
-  kind: "exercise" | "test";
-  name: string;
-  measure: ResultMeasure;
-  /** Their best so far: "92.5 kg". */
-  best: string | null;
-}
 
 type At = { on: "list" } | { on: "goal"; goal: GoalShown | null; key: string };
 
@@ -412,59 +397,6 @@ export function GoalForm({
       </Sheet>
     </FormPage>
   );
-}
-
-/** What a goal can be a number in: the lifts they have logged, best known, and the tests. */
-export function aimsOf(
-  exercises: readonly {
-    id: string;
-    name: string | null;
-    counts?: ResultMeasure | undefined;
-    best: {
-      load: number | null;
-      reps: number | null;
-      seconds: number | null;
-      metres?: number | null | undefined;
-    };
-  }[],
-  tests: readonly {
-    id: string;
-    name: string;
-    measure: ResultMeasure;
-    best: { value: number } | null;
-  }[],
-): GoalAim[] {
-  return [
-    ...exercises.flatMap((e): GoalAim[] => {
-      if (!e.counts || !e.name) return [];
-      const best =
-        e.counts === "weight"
-          ? e.best.load
-          : e.counts === "time"
-            ? e.best.seconds
-            : e.counts === "distance"
-              ? (e.best.metres ?? null)
-              : e.best.reps;
-      return [
-        {
-          id: e.id,
-          kind: "exercise",
-          name: e.name,
-          measure: e.counts,
-          best: best === null ? null : resultText(e.counts, best),
-        },
-      ];
-    }),
-    ...tests.map(
-      (x): GoalAim => ({
-        id: x.id,
-        kind: "test",
-        name: x.name,
-        measure: x.measure,
-        best: x.best ? resultText(x.measure, x.best.value) : null,
-      }),
-    ),
-  ];
 }
 
 const styles = StyleSheet.create({

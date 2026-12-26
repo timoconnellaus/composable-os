@@ -9,6 +9,7 @@
 // only where the gym uses them; an app built before them shows the lifts alone.
 import { addDays, formatDay, plural, weekOf } from "@composable-os/client";
 import {
+  aimsOf,
   type HistoryOut,
   type PastSession,
   type PastSessionsHooks,
@@ -22,7 +23,7 @@ import { BackHeader } from "../native-base/back-header.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Segments } from "../native-base/segments.tsx";
 import { ExerciseProgressView, type ExerciseProgressViewProps } from "./exercise-progress-view.tsx";
-import { aimsOf, type GoalsHooks, GoalsTab } from "./goals-tab.tsx";
+import { type GoalsHooks, GoalsTab } from "./goals-tab.tsx";
 import { NotYet, ProgressFrame } from "./progress-frame.tsx";
 import { ProgressView, type ProgressViewProps } from "./progress-view.tsx";
 import { type ScanFiles, type ScansHooks, ScansTab } from "./scans-tab.tsx";

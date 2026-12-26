@@ -7,10 +7,12 @@ import { TrainingTab } from "../../../packs/programs/blocks/programs-native-trai
 import { fakeClient, react } from "../src/fake.ts";
 import { ownBank, ownTraining } from "./data/own-workouts.ts";
 import { listRead, progress, today } from "./data/programs.ts";
+import { resultsAnswers } from "./data/results.ts";
 
 const programs = createProgramsHooks(
   react,
   fakeClient<ProgramsOperations>(PROGRAMS_HOOKS_CALL, {
+    ...resultsAnswers,
     "settings.timezone": { timezone: "Australia/Sydney", chosen: true },
     "x.programs.today": today,
     "x.programs.ownTraining": ownTraining,

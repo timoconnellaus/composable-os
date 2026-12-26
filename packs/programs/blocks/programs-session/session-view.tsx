@@ -13,12 +13,16 @@
 // no rules: the targets, the last numbers and whose session it is come from the host; a set is
 // logged by the host, which takes its target from the plan, refuses a session the caller may not
 // log on and says why it refused a set; effort's bounds are the host's too.
+//
+// A session whose last part is done for time, or for as many rounds as possible, has one result for
+// the whole workout, with theirs last time beside it (stage 172).
 import {
   describeSet,
   describeSets,
   EFFORTS,
   exerciseDone,
   exerciseKey,
+  howDone,
   type Item,
   type LogState,
   levelExercises,
@@ -41,7 +45,9 @@ import {
   unsaved,
   weighed,
 } from "@composable-os/pack-programs/client";
+import { t } from "@composable-os/pack-programs/messages";
 import { useEffect, useState } from "react";
+import { ResultDialog } from "../programs-progress/result-dialog.tsx";
 import { Alert, AlertDescription } from "../ui-alert/alert.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
@@ -51,8 +57,10 @@ import { ItemButton } from "../ui-item/item.tsx";
 import { Toggle } from "../ui-toggle/toggle.tsx";
 import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
 
-type Programs = Pick<ProgramsHooks, "useMarkSession" | "useSessionLog">;
-type Log = ReturnType<Programs["useSessionLog"]>["log"];
+type ResultHooks = Pick<ProgramsHooks, "useSaveResult" | "useWorkoutResult">;
+export type SessionHooks = Pick<ProgramsHooks, "useMarkSession" | "useSessionLog"> &
+  Partial<ResultHooks>;
+type Log = ReturnType<SessionHooks["useSessionLog"]>["log"];
 type Clock = { key: string; from: number } | null;
 
 /** What every row of the session is given. */
@@ -72,7 +80,7 @@ export function SessionView({
   onRestDone,
   defaultRest = 90,
 }: {
-  programs: Programs;
+  programs: SessionHooks;
   sessionId: string;
   /** A coach logging for a client names them. */
   personId?: string;
@@ -255,6 +263,16 @@ export function SessionView({
             ))}
           </section>
         ))}
+        {programs.useWorkoutResult && programs.useSaveResult ? (
+          <WholeWorkout
+            hooks={{
+              useWorkoutResult: programs.useWorkoutResult,
+              useSaveResult: programs.useSaveResult,
+            }}
+            sessionId={sessionId}
+            personId={personId}
+          />
+        ) : null}
         {finishing ? (
           <Alert>
             <AlertDescription className="gap-2 text-foreground">
@@ -294,6 +312,64 @@ export function SessionView({
         </div>
       </CardContent>
     </Card>
+  );
+}
+
+/** The whole workout's result, for a session that has one: a time, or rounds and reps. */
+function WholeWorkout({
+  hooks,
+  sessionId,
+  personId,
+}: {
+  hooks: ResultHooks;
+  sessionId: string;
+  personId?: string | undefined;
+}) {
+  const who = personId ? { personId } : {};
+  const read = hooks.useWorkoutResult({ sessionId, ...who });
+  const save = hooks.useSaveResult();
+  const [open, setOpen] = useState(false);
+  if (!read.data?.measure) return null;
+  const { measure, result, last } = read.data;
+  const title = t(personId ? "gym.results.theirResult" : "gym.results.yourResult");
+  const add = t(personId ? "gym.results.addTheirs" : "gym.results.addYours");
+  return (
+    <section
+      aria-label={t("gym.results.wholeWorkout")}
+      className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3 text-sm"
+    >
+      <span className="grid gap-0.5">
+        <span className="font-semibold">{t("gym.results.wholeWorkout")}</span>
+        {result ? <span>{[result.text, howDone(result)].filter(Boolean).join(" · ")}</span> : null}
+        {last ? (
+          <span className="text-muted-foreground">
+            {[t("gym.results.lastTime", { result: last.text }), howDone(last)]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
+        ) : null}
+      </span>
+      <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+        {result ? t("gym.results.resultOf") : add}
+      </Button>
+      {open ? (
+        <ResultDialog
+          title={result ? title : add}
+          measure={measure}
+          whole
+          theirs={Boolean(personId)}
+          before={result}
+          last={last?.text ?? null}
+          // The host gives it the session's day.
+          today=""
+          save={async (values) => {
+            await save.mutateAsync({ sessionId, ...values, ...who });
+            await read.refetch?.();
+          }}
+          onClose={() => setOpen(false)}
+        />
+      ) : null}
+    </section>
   );
 }
 

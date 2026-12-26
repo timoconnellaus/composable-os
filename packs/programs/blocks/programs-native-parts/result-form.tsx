@@ -128,16 +128,6 @@ export function MeasureFields({
   );
 }
 
-/** "43 kg · As written": how a workout was done, and what they wrote about a result. */
-export const howDone = (r: ResultShown) =>
-  [
-    r.weightUsed,
-    r.scaling ? t(r.scaling === "written" ? "gym.results.asWritten" : "gym.results.changed") : null,
-    r.note,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-
 /** What the form saves: the caller adds the test or the session, and whose it is. */
 export type ResultFormOut = Pick<ResultIn, "date" | "note" | "scaling" | "value" | "weightUsed">;
 

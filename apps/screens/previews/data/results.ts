@@ -206,3 +206,24 @@ export const workoutResultOut: WorkoutResultOut = {
   result: null,
   last: benchmark[1] as ResultShown,
 };
+
+/** What a coach reads of a client of theirs: the same, with a photo of the last scan kept. */
+export const resultsAnswers = {
+  "x.programs.tests": testsOut,
+  "x.programs.scans": scansOut,
+  "x.programs.targets": goalsOut,
+  "x.programs.workoutResult": { measure: null, result: null, last: null },
+  "photo.open": {
+    items: [
+      {
+        id: "fil_scan4",
+        type: "application/pdf" as const,
+        width: null,
+        height: null,
+        url: "/scan.pdf",
+        smallUrl: null,
+        until: `${dayAfter(1)}T00:00:00Z`,
+      },
+    ],
+  },
+};
