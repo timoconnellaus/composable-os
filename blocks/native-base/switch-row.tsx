@@ -9,12 +9,15 @@ export function SwitchRow({
   detail,
   on,
   onChange,
+  divider = false,
 }: {
   /** What it does when on: "Keep it to do again". */
   label: string;
   detail?: string | null;
   on: boolean;
   onChange: (on: boolean) => void;
+  /** A line over it, for every row of a list but the first. */
+  divider?: boolean;
 }) {
   return (
     <Pressable
@@ -22,7 +25,7 @@ export function SwitchRow({
       accessibilityLabel={detail ? `${label}. ${detail}` : label}
       aria-checked={on}
       onPress={() => onChange(!on)}
-      style={styles.row}
+      style={[styles.row, divider ? styles.divider : null]}
     >
       <View style={styles.words}>
         <Text style={styles.label}>{label}</Text>
@@ -45,6 +48,7 @@ const styles = StyleSheet.create({
     paddingVertical: theme.space.sm,
     paddingHorizontal: theme.space.md,
   },
+  divider: { borderTopWidth: 1, borderTopColor: theme.color.border },
   words: { flex: 1, minWidth: 0, gap: 2 },
   label: {
     fontFamily: theme.font.family,

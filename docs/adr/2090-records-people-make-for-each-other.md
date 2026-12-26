@@ -77,3 +77,12 @@ apply) and `circle.replies` (how many likes and comments, and whether one is the
   have the filter.
 - **A `hidden` state on the post, as the plan wrote it.** It needs something to move it at the
   second report and back again, and it can be out of step with the reports.
+
+## Amended 2026-12-25 (stage 156, ADRs [2160](2160-people-choose-to-be-shown-to-each-other.md) and [2161](2161-one-feed-read-where-it-is-kept.md))
+
+- A `post` part may name `from`, the time it shows from: before it, and with none, only its maker and
+  staff read it. It may name `photos`, its photo fields and the business's setting that lets people
+  use them.
+- A `pause` part may name `shows`, where a person chose to be shown to others. Only they set those.
+- Others may now see a maker's picture beside what they read (`circle.pictures`), and who is going to
+  a class among those who said yes (`circle.going`). Still never whose either is.

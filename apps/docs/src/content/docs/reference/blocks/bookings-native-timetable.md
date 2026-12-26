@@ -15,7 +15,7 @@ Drawn with dummy data.
 | Skin | native |
 | Pack | [bookings](/packs/bookings/screens/) |
 | Add it | `cos add bookings-native-timetable` |
-| Files | `timetable-screen.tsx`, `timetable-view.tsx`, `filter-sheet.tsx`, `class-link.tsx`, `bookings-screen.tsx`, `cancel-booking.ts`, `classes-view.tsx`, `class-view.tsx`, `LICENSE` |
+| Files | `timetable-screen.tsx`, `timetable-view.tsx`, `filter-sheet.tsx`, `class-link.tsx`, `bookings-screen.tsx`, `cancel-booking.ts`, `classes-view.tsx`, `class-view.tsx`, `whos-going.tsx`, `LICENSE` |
 | Depends on | [native-agree](/reference/blocks/native-agree/), [native-base](/reference/blocks/native-base/), [native-birth-date](/reference/blocks/native-birth-date/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-bookings`, `lucide-react-native` |
 
@@ -30,6 +30,7 @@ Through its hooks; the host decides what each caller may do.
 - [`x.bookings.cancel`](/packs/bookings/tools/#cancel)
 - [`x.bookings.leaveWaitlist`](/packs/bookings/tools/#leavewaitlist)
 - [`x.bookings.joinLink`](/packs/bookings/tools/#joinlink)
+- [`x.bookings.going`](/packs/bookings/tools/#going)
 - [`me.birthDate.set`](/reference/operations/me/#mebirthdateset)
 - [`me.agreements.due`](/reference/operations/me/#meagreementsdue)
 - [`me.agreements.accept`](/reference/operations/me/#meagreementsaccept)

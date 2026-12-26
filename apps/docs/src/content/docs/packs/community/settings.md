@@ -13,6 +13,7 @@ Settings are typed, edited in Settings → Extensions. They are about the place 
 | `on` | `boolean` | Customers' posts | `false` | a person's to change | People post, comment and like. Off, only the business's news shows. Before you turn it on, have a lawyer look at your age rule and at who answers for what people post. |
 | `likeAndComment` | `boolean` | Like and comment | `true` |   | People like and comment on posts. |
 | `postToHome` | `boolean` | Post to everyone | `true` |   | People post to everyone. Off, they post in their groups only. |
+| `sharePhotos` | `boolean` | Share photos | `true` | a person's to change | People add photos to their posts. Off, only the business does. |
 | `holders` | `boolean` | Only people with a plan or pass | `true` | a person's to change | Only someone with a plan or pass that is running reads and posts. |
 | `hideAfter` | `number` | Hide a post for everyone after this many reports | `2` | min 1; max 3; a person's to change | It stays hidden until one of you looks. |
 | `blockedWords` | `text` | Words you added to the blocked list |   | a person's to change | Words or phrases with commas between them, refused beside the starter list. |

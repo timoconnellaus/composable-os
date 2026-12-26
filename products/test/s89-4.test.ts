@@ -1270,6 +1270,12 @@ describe("adopted by Bookings and Jobs", () => {
         expect(came).toBeDefined();
         main.personRules = rules;
       }
+      if (name === "bookings.class") {
+        // It says which setting shows who is going, since stage 156 (ADR 2160).
+        const { going, ...capacity } = after.capacity;
+        expect(going).toBeDefined();
+        after.capacity = capacity;
+      }
       expect(behaviour(compared as Obj), name).toEqual(behaviour(before));
     }
   });

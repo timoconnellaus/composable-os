@@ -1715,6 +1715,30 @@ export const mine = defineTool({
   },
 });
 
+export const going = defineTool({
+  description:
+    "For the signed-in {term:customer}: who is going to a class, of those who chose to be shown on " +
+    "class lists: how many, and up to five by picture and first name. Null when this person may " +
+    "not see it, or the {term:business} has it off. It is never everyone booked, and never a " +
+    "child: do not take the count for how full a class is. Read-only.",
+  input: z.object({ classId: z.string().min(1).max(64) }),
+  output: z.object({
+    going: z
+      .object({
+        count: z.number().int(),
+        people: z.array(z.object({ name: z.string(), picture: z.string().nullable() })),
+      })
+      .nullable(),
+  }),
+  risk: "read",
+  audiences: ["customer"],
+  async handler(input, ctx) {
+    return await ctx.ops.call<{
+      going: { count: number; people: { name: string; picture: string | null }[] } | null;
+    }>("circle.going", { object: CLASS, id: input.classId });
+  },
+});
+
 export const joinLink = defineTool({
   description:
     "The online link of a class the signed-in customer (or a child linked to them) is booked " +

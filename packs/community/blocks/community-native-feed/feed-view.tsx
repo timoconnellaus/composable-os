@@ -1,24 +1,28 @@
-// The community in the app: everyone's posts and the business's news, newest first (stage 149).
-// Chips narrow it, "Share something" opens a new post, and one sheet holds a post's comments, what
-// can be done about one, and the reasons a report gives. Drawn to match
-// .kim/mockups/gym/community/member-app.html (Home). It holds no data: feed-screen.tsx gives it.
-import type { Comment, Post, Reason, Removed } from "@composable-os/pack-community/client";
+// The community in the app: everyone's posts and the business's news, newest first (stage 149), as
+// a list that draws only what is near the glass (stage 156). Chips narrow it, "Share something"
+// opens a new post, and one sheet holds a post's comments, what can be done about one, and the
+// reasons a report gives. What the rest of a tab holds goes `above` it. Drawn to match
+// .kim/mockups/gym/home-feed/member-app.html (Home). It holds no data: feed-screen.tsx gives it.
+import type { ShownPhoto } from "@composable-os/client";
+import type { Comment, Reason, Removed } from "@composable-os/pack-community/client";
 import { OFFERED_REASONS } from "@composable-os/pack-community/client";
 import { t } from "@composable-os/pack-community/messages";
-import { ChevronRight, SquarePen, Users } from "lucide-react-native";
-import type { ReactNode } from "react";
+import { ChevronRight, Image } from "lucide-react-native";
+import { type ReactElement, type ReactNode, useCallback } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Button } from "../native-base/button.tsx";
 import { EmptyState } from "../native-base/empty-state.tsx";
+import { Face } from "../native-base/face.tsx";
 import { Field, Form } from "../native-base/field.tsx";
 import { Icon } from "../native-base/icon.tsx";
 import { Banner, Notice, NoticeBar } from "../native-base/notice.tsx";
 import { NoticeCard } from "../native-base/notice-card.tsx";
-import { Screen } from "../native-base/screen.tsx";
+import { ScreenTop } from "../native-base/screen.tsx";
+import { ScreenList } from "../native-base/screen-list.tsx";
 import { Sheet } from "../native-base/sheet.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
-import { CommentRow, PostCard } from "./post-card.tsx";
+import { CommentRow, type PostActions, PostCard, type PostCardProps } from "./post-card.tsx";
 
 /** What the sheet is showing: a post's comments, what to do about one of them, or why. */
 export type FeedSheet =
@@ -26,30 +30,49 @@ export type FeedSheet =
   | { step: "menu"; of: "post" | "comment"; name: string; yours: boolean; business: boolean }
   | { step: "reasons"; of: "post" | "comment" };
 
+/** A row of the list: a post, or a card another pack puts among them (an event, a challenge). */
+export type FeedRow =
+  | Pick<PostCardProps, "post" | "when" | "together">
+  | { card: ReactElement; key: string };
+
+const keyOf = (row: FeedRow) => ("card" in row ? row.key : row.post.id);
+
 export interface FeedViewProps {
-  title: string;
+  /** What goes over the feed: a tab's title and all else on it, or the feed's own title. */
+  above: ReactNode;
   chips: { key: string; label: string }[];
   chip: string;
   onChip: (key: string) => void;
-  onGroups: () => void;
+  /** Opens the groups, the people blocked and how to reach the business. */
+  onGroups?: (() => void) | undefined;
   /** Left out for someone who may not post now. */
   onShare?: (() => void) | undefined;
-  /** Why they may not, or that only news is on. */
+  /** Who is posting, beside "Share something". */
+  you: { name: string; photo?: ShownPhoto | undefined };
+  /** A post may have photos. */
+  mayAddPhotos: boolean;
+  /** Why they may not post. */
   notice?: { title: string; line?: string | null } | null;
+  /** Since when, for posts kept on the phone from before the signal went. */
+  kept?: string | null;
   removed: Removed[];
   onAskAgain: (removed: Removed) => void;
   loading: boolean;
   problem?: { message: string; onTryAgain: () => void } | null;
-  posts: { post: Post; when: string }[];
-  /** Under the posts: the next page of them. */
-  older?: ReactNode;
-  replies: boolean;
-  onLike: (post: Post) => void;
-  onComments: (post: Post) => void;
-  onMore: (post: Post) => void;
+  /** The same rows between renders until one changes, and so are `actions`: a card is drawn once. */
+  rows: readonly FeedRow[];
+  actions: PostActions;
+  mark?: string | undefined;
+  coverUrl?: ((media: string) => string) | undefined;
+  /** The person is near the last post. */
+  onEnd?: (() => void) | undefined;
+  refreshing?: boolean;
+  onRefresh?: (() => void) | undefined;
+  /** Under the posts: more are coming, or could not. */
+  below?: ReactNode;
   sheet: FeedSheet | null;
   onCloseSheet: () => void;
-  comments: { comment: Comment; when: string }[] | null;
+  comments: { comment: Comment; when: string; photo?: ShownPhoto | undefined }[] | null;
   mayComment: boolean;
   onMoreComment: (comment: Comment) => void;
   draft: string;
@@ -63,30 +86,8 @@ export interface FeedViewProps {
   onBlock: () => void;
   onDelete: () => void;
   toast?: { message: string; onUndo?: (() => void) | undefined } | null;
-}
-
-/** The posts of one page: the first, or an older one under it. */
-export function Posts({
-  posts,
-  replies,
-  onLike,
-  onComments,
-  onMore,
-}: Pick<FeedViewProps, "posts" | "replies" | "onLike" | "onComments" | "onMore">) {
-  return (
-    <>
-      {posts.map(({ post, when }) => (
-        <PostCard
-          key={post.id}
-          post={post}
-          when={when}
-          onLike={replies ? () => onLike(post) : undefined}
-          onComments={replies ? () => onComments(post) : undefined}
-          onMore={() => onMore(post)}
-        />
-      ))}
-    </>
-  );
+  /** A screen opened from the feed, which is kept under it where they left it. */
+  over?: ReactNode;
 }
 
 function Option({
@@ -172,11 +173,12 @@ function SheetContent(props: FeedViewProps & { sheet: FeedSheet }) {
       {props.comments === null ? (
         <Text tone="muted">{t("community.app.loading")}</Text>
       ) : props.comments.length ? (
-        props.comments.map(({ comment, when }) => (
+        props.comments.map(({ comment, when, photo }) => (
           <CommentRow
             key={comment.id}
             comment={comment}
             when={when}
+            photo={photo}
             onMore={() => props.onMoreComment(comment)}
           />
         ))
@@ -213,107 +215,147 @@ const titleOf = (sheet: FeedSheet): string =>
         ? t("community.app.you")
         : sheet.name;
 
+function Chips({ chips, chip, onChip, onGroups }: FeedViewProps) {
+  if (!chips.length && !onGroups) return null;
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipRow}>
+      <View style={styles.chips}>
+        {chips.length ? (
+          <View style={styles.chips} accessibilityRole="tablist">
+            {chips.map(({ key, label }) => (
+              <Pressable
+                key={key}
+                accessibilityRole="tab"
+                aria-selected={key === chip}
+                onPress={() => onChip(key)}
+                style={[styles.chip, key === chip ? styles.chipOn : null]}
+              >
+                <Text
+                  weight="semibold"
+                  style={[styles.chipWords, key === chip ? styles.chipOnWords : null]}
+                >
+                  {label}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+        {onGroups ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("community.app.groupsOpen")}
+            onPress={onGroups}
+            style={[styles.chip, styles.groups]}
+          >
+            <Text weight="semibold" style={styles.chipWords}>
+              {t("community.app.groups")}
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
+    </ScrollView>
+  );
+}
+
+/** Everything over the first post. */
+function Head(props: FeedViewProps) {
+  const { chip, notice, problem, you } = props;
+  return (
+    <View style={styles.head}>
+      {props.above}
+      <Chips {...props} />
+      {notice ? <NoticeCard title={notice.title} line={notice.line} /> : null}
+      {props.onShare ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t("community.app.share")}
+          onPress={props.onShare}
+          style={styles.share}
+        >
+          <Face name={you.name} source={you.photo?.small} />
+          <Text tone="muted" size="body" style={styles.shareWords}>
+            {t("community.app.share")}
+          </Text>
+          {props.mayAddPhotos ? <Icon icon={Image} /> : null}
+        </Pressable>
+      ) : null}
+      {props.kept ? (
+        <Text tone="muted" accessibilityLiveRegion="polite">
+          {props.kept}
+        </Text>
+      ) : null}
+      {props.removed.map((one) => (
+        <View key={one.id} style={styles.removed}>
+          <Text weight="semibold">
+            {t(one.kind === "post" ? "community.app.removedPost" : "community.app.removedComment")}
+          </Text>
+          <Text tone="muted" numberOfLines={2}>
+            {one.words}
+          </Text>
+          {one.asked === "no" ? (
+            <Button
+              quiet
+              label={t("community.app.askAgain")}
+              onPress={() => props.onAskAgain(one)}
+            />
+          ) : (
+            <Text size="small">
+              {t(one.asked === "waiting" ? "community.app.asked" : "community.app.answered")}
+            </Text>
+          )}
+        </View>
+      ))}
+      {problem ? (
+        <>
+          <Banner tone="attention" message={problem.message} />
+          <Button quiet label={t("community.app.tryAgain")} onPress={problem.onTryAgain} />
+        </>
+      ) : props.loading ? (
+        <Text tone="muted" accessibilityLiveRegion="polite">
+          {t("community.app.loading")}
+        </Text>
+      ) : props.rows.some((row) => "post" in row) ? null : (
+        <EmptyState
+          title={t(chip === "news" ? "community.app.emptyNews" : "community.app.empty")}
+          line={t("community.app.emptyLine")}
+        />
+      )}
+    </View>
+  );
+}
+
+/** The title of a feed that is a screen of its own. */
+export const FeedTitle = ({ title }: { title: string }) => (
+  <ScreenTop title={title}>{null}</ScreenTop>
+);
+
 export function FeedView(props: FeedViewProps) {
-  const { chips, chip, notice, problem, toast, sheet, posts } = props;
+  const { actions, mark, coverUrl, toast, sheet, over } = props;
+  const draw = useCallback(
+    (row: FeedRow) =>
+      "card" in row ? (
+        row.card
+      ) : (
+        <PostCard {...row} actions={actions} mark={mark} coverUrl={coverUrl} />
+      ),
+    [actions, mark, coverUrl],
+  );
   return (
     <View style={styles.root}>
-      <View style={styles.page}>
-        <Screen>
-          <View style={styles.top}>
-            <Text accessibilityRole="header" style={styles.title}>
-              {props.title}
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t("community.app.groupsOpen")}
-              onPress={props.onGroups}
-              style={styles.groups}
-            >
-              <Icon icon={Users} />
-            </Pressable>
-          </View>
-          {chips.length > 1 ? (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipRow}>
-              <View style={styles.chips} accessibilityRole="tablist">
-                {chips.map(({ key, label }) => (
-                  <Pressable
-                    key={key}
-                    accessibilityRole="tab"
-                    aria-selected={key === chip}
-                    onPress={() => props.onChip(key)}
-                    style={[styles.chip, key === chip ? styles.chipOn : null]}
-                  >
-                    <Text
-                      weight="semibold"
-                      style={[styles.chipWords, key === chip ? styles.chipOnWords : null]}
-                    >
-                      {label}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
-            </ScrollView>
-          ) : null}
-          {notice ? <NoticeCard title={notice.title} line={notice.line} /> : null}
-          {props.onShare ? (
-            <Pressable accessibilityRole="button" onPress={props.onShare} style={styles.share}>
-              <Icon icon={SquarePen} />
-              <Text tone="muted" size="body">
-                {t("community.app.share")}
-              </Text>
-            </Pressable>
-          ) : null}
-          {props.removed.map((one) => (
-            <View key={one.id} style={styles.removed}>
-              <Text weight="semibold">
-                {t(
-                  one.kind === "post"
-                    ? "community.app.removedPost"
-                    : "community.app.removedComment",
-                )}
-              </Text>
-              <Text tone="muted" numberOfLines={2}>
-                {one.words}
-              </Text>
-              {one.asked === "no" ? (
-                <Button
-                  quiet
-                  label={t("community.app.askAgain")}
-                  onPress={() => props.onAskAgain(one)}
-                />
-              ) : (
-                <Text size="small">
-                  {t(one.asked === "waiting" ? "community.app.asked" : "community.app.answered")}
-                </Text>
-              )}
-            </View>
-          ))}
-          {problem ? (
-            <>
-              <Banner tone="attention" message={problem.message} />
-              <Button quiet label={t("community.app.tryAgain")} onPress={problem.onTryAgain} />
-            </>
-          ) : props.loading ? (
-            <Text tone="muted" accessibilityLiveRegion="polite">
-              {t("community.app.loading")}
-            </Text>
-          ) : posts.length ? (
-            <Posts {...props} />
-          ) : (
-            <EmptyState
-              title={t(chip === "news" ? "community.app.emptyNews" : "community.app.empty")}
-              line={t("community.app.emptyLine")}
-              action={
-                props.onShare && chip !== "news"
-                  ? { label: t("community.app.share"), onPress: props.onShare }
-                  : null
-              }
-            />
-          )}
-          {props.older}
-        </Screen>
+      <View style={over ? styles.behind : styles.page} aria-hidden={Boolean(over)}>
+        <ScreenList
+          above={<Head {...props} />}
+          rows={props.rows}
+          keyOf={keyOf}
+          draw={draw}
+          below={props.below}
+          onEnd={props.onEnd}
+          refreshing={props.refreshing}
+          onRefresh={props.onRefresh}
+        />
       </View>
-      {toast ? (
+      {over ? <View style={styles.page}>{over}</View> : null}
+      {toast && !over ? (
         toast.onUndo ? (
           <NoticeBar
             message={toast.message}
@@ -340,20 +382,8 @@ export function FeedView(props: FeedViewProps) {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.color.background },
   page: { flex: 1, minHeight: 0 },
-  top: { flexDirection: "row", alignItems: "center", minHeight: theme.target },
-  title: {
-    flex: 1,
-    fontSize: theme.font.title,
-    fontWeight: theme.font.headingWeight,
-    textTransform: theme.font.headingCase,
-    fontFamily: theme.font.headingFamily,
-  },
-  groups: {
-    width: theme.target,
-    height: theme.target,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  behind: { display: "none" },
+  head: { gap: theme.space.md },
   // As tall as its chips: a horizontal scroller takes the free height of a short feed.
   chipRow: { flexGrow: 0 },
   chips: { flexDirection: "row", gap: theme.space.sm },
@@ -364,6 +394,7 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     backgroundColor: theme.color.surface,
   },
+  groups: { borderWidth: 1, borderColor: theme.color.border, backgroundColor: "transparent" },
   chipOn: { backgroundColor: theme.color.text },
   chipWords: { fontSize: 14 },
   chipOnWords: { color: theme.color.background },
@@ -376,6 +407,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.color.surface,
     borderRadius: 12,
   },
+  shareWords: { flex: 1, minWidth: 0 },
   removed: {
     gap: theme.space.sm,
     padding: 14,

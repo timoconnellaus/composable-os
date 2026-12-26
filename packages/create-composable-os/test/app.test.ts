@@ -221,9 +221,12 @@ async function appConfig(env: Record<string, string>) {
   Object.assign(process.env, env);
   try {
     const module = (await import(pathToFileURL(out).href)) as {
-      default: (c: { config: Record<string, unknown> }) => Record<string, unknown>;
+      default: (c: {
+        config: Record<string, unknown>;
+        projectRoot: string;
+      }) => Record<string, unknown>;
     };
-    return module.default({ config: {} });
+    return module.default({ config: {}, projectRoot: join(dir, "apps/mobile") });
   } finally {
     for (const key of Object.keys(env)) {
       if (saved[key] === undefined) delete process.env[key];
@@ -384,7 +387,7 @@ describe("a product's staff theme on the phone (ADR 1041 as amended 2026-12-11)"
 /** What the made app's own type check says, with the platform's packages read from source. */
 function typeErrors(): string[] {
   const source = (path: string) => [join(root, path)];
-  // What the app's own install brings; the copied blocks' icons come with the blocks here.
+  // What the app's own install brings; what the copied blocks add comes with the blocks here.
   const installed = join(dir, "apps/mobile/node_modules");
   if (!existsSync(installed)) {
     symlinkSync(join(root, "templates/client/apps/mobile/node_modules"), installed);
@@ -400,8 +403,15 @@ function typeErrors(): string[] {
     paths: {
       "@composable-os/pack-*/client": source("packs/*/client/index.ts"),
       "@composable-os/pack-*/messages": source("packs/*/messages/en.ts"),
-      "lucide-react-native": source("blocks/node_modules/lucide-react-native"),
-      "react-native-svg": source("blocks/node_modules/react-native-svg"),
+      ...Object.fromEntries(
+        [
+          "expo-document-picker",
+          "expo-image-picker",
+          "expo-media-library",
+          "lucide-react-native",
+          "react-native-svg",
+        ].map((name) => [name, source(`blocks/node_modules/${name}`)]),
+      ),
     },
   });
   return ts
@@ -435,15 +445,22 @@ describe("the app's tabs (stage 141)", () => {
     list("bookings");
     const early = await cos(["add", "bookings-native-member-app"]);
     expect(early.code, early.output).toBe(0);
-    expect(early.output).toContain("product.ts does not list programs, content, levels");
+    expect(early.output).toContain("product.ts does not list programs, community, content, levels");
     expect(read(TABS)).toContain('["home", "account"]');
-    list("bookings", "programs", "content", "levels");
+    // Without members' photos the app asks for neither the camera nor the phone's photos.
+    const plugins = async () =>
+      ((await appConfig({ COS_ENV: "staging" })).plugins as [string][]).map(([name]) => name);
+    expect(await plugins()).not.toContain("expo-image-picker");
+    list("bookings", "programs", "content", "levels", "community");
     const added = await cos(["add", "bookings-native-member-app"]);
     expect(added.code, added.output).toBe(0);
     expect(added.output).toContain(`${TABS} now has the app's tabs`);
     expect(read(TABS)).toContain('["home", "book", "calendar", "training", "account"]');
     expect(read("blocks.lock.json")).toContain('"programs-native-training"');
     expect(read("blocks.lock.json")).toContain('"content-native-news"');
+    expect(read("blocks.lock.json")).toContain('"community-native-feed"');
+    expect(read("blocks.lock.json")).toContain('"community-native-seen"');
+    expect(await plugins()).toContain("expo-image-picker");
     expect(read("blocks.lock.json")).toContain('"levels-native-mine"');
     expect(read("blocks.lock.json")).toContain('"bookings-native-one-to-ones"');
     expect(read("blocks.lock.json")).toContain('"bookings-native-rooms"');
@@ -453,7 +470,7 @@ describe("the app's tabs (stage 141)", () => {
 
   it("tabs the client has changed are never written over", async () => {
     await gym();
-    list("bookings", "programs", "content", "levels");
+    list("bookings", "programs", "content", "levels", "community");
     write(TABS, `${read(TABS)}\n// ours\n`);
     const added = await cos(["add", "bookings-native-member-app"]);
     expect(added.code, added.output).toBe(0);

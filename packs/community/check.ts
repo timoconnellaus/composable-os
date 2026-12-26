@@ -1,4 +1,5 @@
-// What the business does in Community (stage 149): post as itself, and answer what was reported.
+// What the business does about what was reported in Community (stage 149). Its own posts are in
+// gym-posts.ts.
 //
 // "To check" is every post and comment with an open report, and every one that was removed whose
 // author asked for another look. Reading it needs `community:check`, a restricted permission:
@@ -13,7 +14,6 @@ import {
   COMMENT,
   GROUP,
   type HostRecord,
-  MAX_WORDS,
   PAUSE_DAYS,
   type Page,
   POST,
@@ -30,34 +30,6 @@ const DAY_MS = 86_400_000;
 const is = (field: string, value: unknown) => ({ field, op: "eq", value });
 const all = (ctx: ExtensionContext, object: string, input: Record<string, unknown> = {}) =>
   ctx.ops.call<Page>("record.list", { object, ...input });
-
-export const gymPost = defineTool({
-  description:
-    "Posts to the community as the {term:business}: news for everyone, or for one group. It " +
-    "shows under the {term:business}'s name at once, whether or not people's posts are switched " +
-    "on, to everyone who takes part. Up to 2,000 letters. An AI's call waits for a person.",
-  input: z.object({
-    words: z.string().trim().min(1).max(MAX_WORDS),
-    group: id.optional().describe("One group. Left out: everyone."),
-  }),
-  output: z.object({ id: z.string() }),
-  risk: "write",
-  personApproves: true,
-  async handler(input, ctx) {
-    const { orgName } = await ctx.ops.call<{ orgName?: string | null }>("settings.get", {});
-    const made = await ctx.ops.call<HostRecord>("record.create", {
-      object: POST,
-      values: {
-        words: input.words,
-        kind: "business",
-        state: "shown",
-        ...(orgName ? { shownName: orgName } : {}),
-        ...(input.group ? { group: input.group } : {}),
-      },
-    });
-    return { id: made.id };
-  },
-});
 
 const reported = z.object({
   reason: z.enum(REASON_VALUES),

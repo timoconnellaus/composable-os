@@ -293,6 +293,7 @@
   .size-10 { width: calc(var(--spacing) * 10); height: calc(var(--spacing) * 10); }
   .size-11 { width: calc(var(--spacing) * 11); height: calc(var(--spacing) * 11); }
   .size-16 { width: calc(var(--spacing) * 16); height: calc(var(--spacing) * 16); }
+  .size-20 { width: calc(var(--spacing) * 20); height: calc(var(--spacing) * 20); }
   .size-32 { width: calc(var(--spacing) * 32); height: calc(var(--spacing) * 32); }
   .size-64 { width: calc(var(--spacing) * 64); height: calc(var(--spacing) * 64); }
   .size-80 { width: calc(var(--spacing) * 80); height: calc(var(--spacing) * 80); }
@@ -435,6 +436,7 @@
   .max-h-\[60vh\] { max-height: 60vh; }
   .max-h-\[70vh\] { max-height: 70vh; }
   .max-h-\[85svh\] { max-height: 85svh; }
+  .max-h-\[90dvh\] { max-height: 90dvh; }
   .max-h-\[90svh\] { max-height: 90svh; }
   .max-h-\[90vh\] { max-height: 90vh; }
   .max-h-\[92vh\] { max-height: 92vh; }
@@ -2986,6 +2988,14 @@
   .phone\:hidden:not(:where([data-breakpoint="desktop"], [data-breakpoint="desktop"] *)) { display: none; }
 }
   .phone\:hidden:where([data-breakpoint="phone"], [data-breakpoint="phone"] *) { display: none; }
+  @media (width < 48rem) {
+  .phone\:size-11:not(:where([data-breakpoint="desktop"], [data-breakpoint="desktop"] *)) { width: calc(var(--spacing) * 11); height: calc(var(--spacing) * 11); }
+}
+  .phone\:size-11:where([data-breakpoint="phone"], [data-breakpoint="phone"] *) { width: calc(var(--spacing) * 11); height: calc(var(--spacing) * 11); }
+  @media (width < 48rem) {
+  .phone\:size-24:not(:where([data-breakpoint="desktop"], [data-breakpoint="desktop"] *)) { width: calc(var(--spacing) * 24); height: calc(var(--spacing) * 24); }
+}
+  .phone\:size-24:where([data-breakpoint="phone"], [data-breakpoint="phone"] *) { width: calc(var(--spacing) * 24); height: calc(var(--spacing) * 24); }
   @media (width < 48rem) {
   .phone\:h-4:not(:where([data-breakpoint="desktop"], [data-breakpoint="desktop"] *)) { height: calc(var(--spacing) * 4); }
 }

@@ -144,8 +144,13 @@ the sidebar with its settings link, then the places across the business. The own
   someone in them wants down, for whoever holds `photos:check` too; it also shows on Today while
   something waits), Posts, Groups and Settings. Members' posts ship off, and
   its settings say to have a lawyer look first: the age people join in from, and who answers for
-  what members post. They also hold the host's switch for children sharing photos, off. The member app's feed is the pack's `community-native-feed`; no tab of the
-  member app holds it yet. The Inbox has three tabs: Conversations, **Texts** (everyone the gym has texts with;
+  what members post. They also hold the host's switch for children sharing photos, off. The gym posts
+  from **Your posts** (now or at a time, pinned until a day). The
+  member app's Home is the pack's `community-native-feed` (stage 156, ADRs 2160 to 2162; mock-ups
+  `.kim/mockups/gym/home-feed/`): the Content pack's News, the gym's posts and members' in one list,
+  under the next booking. **What others see**, in Account, has a member's three switches, all off to
+  start; a class shows **who's going**, only of those who turned on class lists, unless the gym hides
+  it in Class settings. The Inbox has three tabs: Conversations, **Texts** (everyone the gym has texts with;
   a person opens their whole text history as a chat, with the shared message writer under it) and
   **Saved messages** (the texts the gym keeps to use again). Texts are read and sent by admins
   and members; a coach may read the texts of the people they look after and sends none (the

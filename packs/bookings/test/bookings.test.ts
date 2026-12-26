@@ -313,6 +313,7 @@ describe("bookings pack (test host)", () => {
       "capacity.get",
       "capacity.entry",
       "capacity.clashes",
+      "circle.going",
       "duplicate.check",
       "waitlist.position",
       "me.family",
@@ -373,6 +374,11 @@ describe("bookings pack (test host)", () => {
       show: "exact",
       showSetting: "placesLeft",
       lowAt: 3,
+      going: {
+        setting: "whosGoing",
+        until: "endsAt",
+        when: { field: "state", in: ["scheduled"] },
+      },
     });
     // Staff's own reason and the online link are in no read an outsider has.
     for (const read of [m.objects.class?.public?.read, m.objects.class?.customerVia?.read]) {
@@ -392,6 +398,7 @@ describe("bookings pack (test host)", () => {
       ["cancel", ["customer"], "write"],
       ["leaveWaitlist", ["customer"], "write"],
       ["mine", ["customer"], "read"],
+      ["going", ["customer"], "read"],
       ["joinLink", ["customer"], "read"],
       ["family", ["customer"], "read"],
       // One to ones a member books (stage 152).

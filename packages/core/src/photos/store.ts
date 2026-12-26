@@ -9,8 +9,9 @@
 //             field still holds it and nobody in it has asked for it to be taken down
 //   private   the person it belongs to or their live guardian, while the record is live; and staff
 //             who may read the record and hold the permission the field names
-//   profile   the person, their live guardian, and staff who may read the person. Nobody else, until
-//             a person can say what others see of them
+//   profile   the person, their live guardian, and staff who may read the person; and, to look at
+//             only (`looking`), another customer the person is shown to: beside what they posted, or
+//             on a class list they said yes to, never a child's (visibility/shown.ts, ADR 2160)
 import type { CoreDatabase } from "@composable-os/db";
 import { type CompiledQuery, type Kysely, sql } from "kysely";
 import { isMinor, personFacts } from "../agreements/due.ts";
@@ -24,6 +25,7 @@ import { jsonList } from "../records/common.ts";
 import { FILE_PURGE_BATCH, FILE_PURGE_ROUNDS, STAGED_FILE_HOURS } from "../records/files.ts";
 import { isLiveDependant } from "../visibility/guardians.ts";
 import { orgReader, readyCircle } from "../visibility/index.ts";
+import { isShownTo } from "../visibility/shown.ts";
 
 export const MEMBER_FILE_USES = ["shared", "private", "profile"] as const;
 export type MemberFileUse = (typeof MEMBER_FILE_USES)[number];
@@ -95,19 +97,24 @@ export async function actsFor(ctx: HandlerContext, personId: string): Promise<bo
 
 /**
  * Whether the caller may be shown this file now (the rule at the top of this module). `checking`:
- * for staff who check what was asked to be taken down, a hidden picture too.
+ * for staff who check what was asked to be taken down, a hidden picture too. `looking`: only to
+ * show it, so a profile picture of someone else the caller is shown too. Left out, a customer has
+ * their own and their child's alone, as whatever changes one needs.
  */
 export async function mayOpen(
   ctx: HandlerContext,
   row: MemberFileRow,
-  { checking = false }: { checking?: boolean } = {},
+  { checking = false, looking = false }: { checking?: boolean; looking?: boolean } = {},
 ): Promise<boolean> {
   const caller = ctx.principal;
   if (caller.kind !== "staff" && caller.kind !== "customer") return false;
   if (row.use === "profile") {
     const person = getObject("person");
     if (!row.person_id || !person) return false;
-    if (caller.kind === "customer") return actsFor(ctx, row.person_id);
+    if (caller.kind === "customer") {
+      if (await actsFor(ctx, row.person_id)) return true;
+      return looking && isShownTo(ctx, row.person_id);
+    }
     return (await loadRecord(ctx, person, row.person_id)) !== null;
   }
   const at = memberField(row);

@@ -15,11 +15,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyCalendar, familyCalendar } from "../../apps/screens/previews/data/calendar.ts";
 import { type Answers, fakeClient, NOW, react } from "../../apps/screens/src/fake.ts";
-import {
-  addToPhone,
-  calendarHooks,
-  forgetCalendar,
-} from "../../templates/client/apps/mobile/src/calendar.ts";
+import { addToPhone, calendarHooks } from "../../templates/client/apps/mobile/src/calendar.ts";
+import { forgetKept } from "../../templates/client/apps/mobile/src/kept.ts";
 import { CalendarLink as NativeCalendarLink } from "../native-calendar/calendar-link.tsx";
 import { YourCalendar } from "../web-calendar/calendar.tsx";
 import { CalendarLink } from "../web-calendar/calendar-link.tsx";
@@ -274,11 +271,11 @@ describe("the template's phone app", () => {
     expect(await reads(noSignal)).toBe("failed");
     expect(await reads(() => familyCalendar(range))).toBe("6 new");
     expect(await reads(noSignal)).toBe("6 kept");
-    await forgetCalendar();
+    forgetKept();
     expect(files.size).toBe(0);
     expect(await reads(noSignal)).toBe("failed");
     // Nothing kept is nothing to take away.
-    await expect(forgetCalendar()).resolves.toBeUndefined();
+    expect(() => forgetKept()).not.toThrow();
   });
 
   it("opens the phone's own new event page with the booking in it", async () => {

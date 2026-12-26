@@ -17,8 +17,12 @@ function post(id: string, name: string, words: string, when: string, more: Parti
     words,
     at: when,
     business: false,
+    picture: null,
     group: null,
     yours: false,
+    pinned: false,
+    photos: [],
+    news: null,
     likes: likes(0),
     comments: likes(0),
     ...more,
@@ -27,18 +31,44 @@ function post(id: string, name: string, words: string, when: string, more: Parti
 
 const posts: Post[] = [
   post(
+    "pst_5",
+    "Kestrel Lane",
+    "Doors open at 5:30 am from Monday. The kettle's on for the first ten in.",
+    at("07:00", dayAfter(-3)),
+    { business: true, pinned: true, likes: likes(24), comments: likes(1) },
+  ),
+  post(
     "pst_1",
     "Tom F",
     "Six o'clock crew, that was a good one. Who's in for Thursday?",
     at("09:12"),
-    { likes: likes(12, true), comments: likes(3) },
+    { picture: "mfl_tom", likes: likes(12, true), comments: likes(3) },
   ),
   post(
     "pst_2",
     "Kestrel Lane",
     "Track night is back. Thursdays, 6:30 pm, all paces.",
     at("08:10"),
-    { business: true, likes: likes(31), comments: likes(2) },
+    {
+      business: true,
+      photos: ["mfl_track"],
+      likes: likes(31),
+      comments: likes(2),
+    },
+  ),
+  post(
+    "sauna-open",
+    "Kestrel Lane",
+    "Book it from Book, then Rooms. Two people at a time, towels at the desk.",
+    at("20:15", dayAfter(-1)),
+    {
+      business: true,
+      news: {
+        title: "The sauna is open",
+        slug: "sauna-open",
+        cover: { media: "med_hours", alt: "Hills at sunset" },
+      },
+    },
   ),
   post("pst_3", "Mei Z", "Easy 5 km on Saturday, then coffee.", at("18:40", dayAfter(-1)), {
     group: RUN,
@@ -60,6 +90,8 @@ export const feed = (input: { only?: unknown }): Out<"x.community.feed"> => ({
     pausedUntil: null,
     toEveryone: true,
     replies: true,
+    photos: true,
+    name: "Priya N",
     houseRules: null,
     contact: "hello@example.com",
   },
@@ -73,9 +105,23 @@ export const feed = (input: { only?: unknown }): Out<"x.community.feed"> => ({
 
 export const comments: Out<"x.community.comments"> = {
   comments: [
-    { id: "cmt_1", name: "Aroha N", words: "In!", at: at("09:15"), yours: false },
-    { id: "cmt_2", name: "Kai M", words: "Same time as today?", at: at("09:18"), yours: false },
-    { id: "cmt_3", name: "Priya N", words: "I'll bring the band.", at: at("09:26"), yours: true },
+    { id: "cmt_1", name: "Aroha N", picture: null, words: "In!", at: at("09:15"), yours: false },
+    {
+      id: "cmt_2",
+      name: "Kai M",
+      picture: null,
+      words: "Same time as today?",
+      at: at("09:18"),
+      yours: false,
+    },
+    {
+      id: "cmt_3",
+      name: "Priya N",
+      picture: null,
+      words: "I'll bring the band.",
+      at: at("09:26"),
+      yours: true,
+    },
   ],
   nextCursor: null,
 };
@@ -101,6 +147,57 @@ export const groups: Out<"x.community.groups"> = {
       memberId: null,
     },
   ],
+};
+
+export const whatOthersSee: Out<"x.community.whatOthersSee"> = {
+  offered: true,
+  name: "Priya N",
+  onClassLists: true,
+  onChallengeBoards: false,
+  inShoutOuts: false,
+};
+
+export const gymPosts: Out<"x.community.gymPosts"> = {
+  posts: [
+    {
+      id: "pst_6",
+      words: "Bring a friend on Saturday. Every class is open to a guest.",
+      photos: 1,
+      group: null,
+      at: at("06:30", dayAfter(3)),
+      waiting: true,
+      pinnedUntil: null,
+    },
+    {
+      id: "pst_2",
+      words: "Track night is back. Thursdays, 6:30 pm, all paces.",
+      photos: 1,
+      group: null,
+      at: at("08:10"),
+      waiting: false,
+      pinnedUntil: null,
+    },
+    {
+      id: "pst_7",
+      words: "Saturday's run starts at the front door at 7:00 am.",
+      photos: 0,
+      group: RUN,
+      at: at("17:05", dayAfter(-2)),
+      waiting: false,
+      pinnedUntil: null,
+    },
+    {
+      id: "pst_5",
+      words: "Doors open at 5:30 am from Monday. The kettle's on for the first ten in.",
+      photos: 0,
+      group: null,
+      at: at("07:00", dayAfter(-3)),
+      waiting: false,
+      pinnedUntil: dayAfter(6),
+    },
+  ],
+  groups: [HANDSTANDS, RUN],
+  timeZone: "Europe/London",
 };
 
 export const blocked: Out<"x.community.blocked"> = {
@@ -176,6 +273,7 @@ export const settings: Out<"extensionSettings.list"> = {
         on: true,
         likeAndComment: true,
         postToHome: true,
+        sharePhotos: true,
         holders: true,
         hideAfter: 2,
         blockedWords: null,

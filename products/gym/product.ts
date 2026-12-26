@@ -185,6 +185,7 @@ export const gym = defineProduct({
         icon: "message-circle",
         holds: [
           { screen: "community/check" },
+          { screen: "community/posts" },
           { list: "community.post", label: "Posts" },
           { list: "community.group", label: "Groups" },
           { screen: "community/settings", label: "Settings" },

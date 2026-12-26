@@ -2,14 +2,22 @@
 // The app's feed and the staff's screens, pressed as a person presses them: a post shows with
 // Undo, a report hides it and says where it went, a refusal keeps the words, someone under age is
 // told and shown nothing to press, and posts are switched on only past the warning.
+import type { SentPhoto } from "@composable-os/client";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { inputs } from "../../../blocks/test/react-native-shim.tsx";
+import { inputs, list } from "../../../blocks/test/react-native-shim.tsx";
 import { ToCheckScreen, ToCheckToday } from "../blocks/community-check/check-screen.tsx";
-import { CommunityFeed, UNDO_MS } from "../blocks/community-native-feed/feed-screen.tsx";
+import {
+  CommunityFeed,
+  communityPart,
+  UNDO_MS,
+} from "../blocks/community-native-feed/feed-screen.tsx";
+import { type FeedPhotos, NO_PHOTOS } from "../blocks/community-native-feed/photos.tsx";
+import { SeenScreen } from "../blocks/community-native-seen/seen-screen.tsx";
+import { PostsScreen } from "../blocks/community-posts/posts-screen.tsx";
 import { CommunitySettings } from "../blocks/community-settings/settings-screen.tsx";
-import type { CommunityHooks, Feed, PhotoToCheck } from "../client/index.ts";
+import type { CommunityHooks, Feed, PhotoToCheck, WhatOthersSee } from "../client/index.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -54,6 +62,8 @@ const YOU: Feed["you"] = {
   pausedUntil: null,
   toEveryone: true,
   replies: true,
+  photos: true,
+  name: "Priya N",
   houseRules: null,
   contact: "hello@example.com",
 };
@@ -63,8 +73,12 @@ const post = (id: string, name: string, said: string, more = {}): Feed["posts"][
   words: said,
   at: "2026-03-02T08:10:00Z",
   business: false,
+  picture: null,
   group: null,
   yours: false,
+  pinned: false,
+  photos: [],
+  news: null,
   likes: { count: 2, mine: false },
   comments: { count: 0, mine: false },
   ...more,
@@ -79,8 +93,12 @@ function hooksOf(
   const hooks = new Proxy(
     {},
     {
-      get: (_target, name: string) => () => ({
-        data: answers[name],
+      get: (_target, name: string) => (input: unknown) => ({
+        // An answer that is a function answers by what was asked for.
+        data:
+          typeof answers[name] === "function"
+            ? (answers[name] as (input: unknown) => unknown)(input)
+            : answers[name],
         isPending: false,
         error: null,
         refetch: () => undefined,
@@ -222,6 +240,314 @@ describe("the feed", () => {
     expect(pressable("Share something")).toBeUndefined();
     await press("Ask them to look again");
     expect(made).toEqual([["useAskAgain", { kind: "post", id: "pst_9" }]]);
+  });
+});
+
+describe("Home", () => {
+  const news = post("nws_1", "Kestrel Lane Gym", "Three days, one bag.", {
+    business: true,
+    news: { title: "What to pack for a camp", slug: "what-to-pack", cover: null },
+  });
+
+  it("opens news where it is kept, with nothing to like or report on it", async () => {
+    const { hooks } = inApp(feedWith({}, { posts: [news] }));
+    const opened: string[] = [];
+    await draw(<CommunityFeed community={hooks} openNews={(slug) => opened.push(slug)} />);
+    expect(pressable("More about this post")).toBeUndefined();
+    expect(pressable("Like, 2 likes")).toBeUndefined();
+    const card = [...document.querySelectorAll<HTMLElement>("rn-pressable")].find((one) =>
+      one.textContent?.startsWith("What to pack for a camp"),
+    );
+    await act(async () => card?.click());
+    expect(opened).toEqual(["what-to-pack"]);
+  });
+
+  it("asks for older posts at the end of the list, and starts again when pulled down", async () => {
+    const asked: unknown[] = [];
+    const { hooks } = hooksOf({
+      useFeed: (input: { cursor?: string } | null) => {
+        if (input) asked.push(input);
+        if (!input) return undefined;
+        return input.cursor
+          ? older
+          : feedWith({}, { posts: [post("pst_1", "Tom F", "Newest")], nextCursor: "one" });
+      },
+      useGroups: { groups: [] },
+      useBlocked: { people: [] },
+    });
+    // The end of one page met again at the start of the next is shown once.
+    const older = feedWith(
+      {},
+      { posts: [post("pst_1", "Tom F", "Newest"), post("pst_0", "Mei Z", "Oldest")] },
+    );
+    await draw(<CommunityFeed community={hooks} />);
+    expect(words()).not.toContain("Oldest");
+    await act(async () => list.end());
+    expect(asked).toContainEqual({ cursor: "one" });
+    expect(words()).toContain("Oldest");
+    expect(words().match(/Newest/g)).toHaveLength(1);
+    await act(async () => list.end());
+    expect(words()).toContain("Oldest");
+    await act(async () => list.pull());
+    expect(words()).not.toContain("Oldest");
+  });
+
+  it("narrows to news or one of the person's groups, and never offers one they are not in", async () => {
+    const asked: unknown[] = [];
+    const { hooks } = hooksOf({
+      useFeed: (input: unknown) => {
+        asked.push(input);
+        return input ? feedWith() : undefined;
+      },
+      useGroups: {
+        groups: [
+          { id: "grp_run", name: "Run Club", youAreIn: true, youPost: true },
+          { id: "grp_lift", name: "Lifters", youAreIn: false, youPost: false },
+        ],
+      },
+      useBlocked: { people: [] },
+    });
+    await draw(<CommunityFeed community={hooks} />);
+    await press("News");
+    expect(asked).toContainEqual({ only: { news: true } });
+    await press("Run Club");
+    expect(asked).toContainEqual({ only: { group: "grp_run" } });
+    expect(pressable("Lifters")).toBeUndefined();
+  });
+
+  it("shows four lines of a long post until More is pressed", async () => {
+    const { hooks } = inApp(feedWith({}, { posts: [post("pst_1", "Tom F", "Long. ".repeat(60))] }));
+    await draw(<CommunityFeed community={hooks} />);
+    await press("Read the whole post");
+    expect(pressable("Read the whole post")).toBeUndefined();
+  });
+
+  it("says since when, on posts kept from before the signal went", async () => {
+    const { hooks } = inApp({ ...feedWith(), keptAt: "2026-03-02T08:30:00Z" } as Feed);
+    await draw(<CommunityFeed community={hooks} zone="UTC" />);
+    expect(words()).toContain("No signal. Posts as they were 8:30 am.");
+    expect(words()).toContain("Good session");
+  });
+
+  it("keeps the news and the rest of the tab for someone who takes no part, and says nothing", async () => {
+    const { hooks } = inApp(feedWith({ refusal: "no_plan" }, { posts: [news] }));
+    const part = communityPart({ community: hooks, openNews: () => {} });
+    const context = { from: "Home" } as Parameters<typeof part.render>[0];
+    await draw(part.render(context, "Your next class"));
+    expect(words()).toContain("Your next class");
+    expect(words()).toContain("What to pack for a camp");
+    expect(words()).not.toContain("plan or pass");
+    expect(pressable("Share something")).toBeUndefined();
+  });
+
+  it("sends a photo with the post, once it is there", async () => {
+    let sent: (photo: SentPhoto) => void = () => {};
+    const photos: FeedPhotos = {
+      hooks: NO_PHOTOS,
+      device: {
+        choose: async () => ({ uri: "file:///a.jpg", name: "a.jpg", type: "image/jpeg", bytes: 9 }),
+      },
+      upload: () =>
+        new Promise((resolve) => {
+          sent = resolve;
+        }),
+    };
+    const { hooks, made } = inApp(feedWith());
+    await draw(<CommunityFeed community={hooks} photos={photos} />);
+    await press("Share something");
+    expect(words()).toContain("Anyone in the photo needs to be OK with it.");
+    await press("Add a photo");
+    await press("Choose from your photos");
+    await act(async () => void (await vi.advanceTimersByTimeAsync(500)));
+    await press("Post");
+    expect(made).toEqual([]);
+    expect(words()).toContain("Your photo is still being added");
+    await act(async () =>
+      sent({ id: "mfl_1", use: "shared", type: "image/jpeg", width: 3, height: 4 }),
+    );
+    await press("Post");
+    expect(made).toEqual([["useWrite", { words: "", photos: ["mfl_1"] }]]);
+  });
+
+  it("drops the box, likes and comments with members' posts off", async () => {
+    const gym = post("pst_3", "Kestrel Lane Gym", "Track night is back", { business: true });
+    const { hooks } = inApp(feedWith({ on: false, replies: false }, { posts: [gym] }));
+    await draw(<CommunityFeed community={hooks} />);
+    expect(words()).toContain("Track night is back");
+    expect(pressable("Share something")).toBeUndefined();
+    expect(pressable("Like, 2 likes")).toBeUndefined();
+  });
+});
+
+describe("What others see", () => {
+  const seen: WhatOthersSee = {
+    offered: true,
+    name: "Priya N",
+    onClassLists: true,
+    onChallengeBoards: false,
+    inShoutOuts: false,
+  };
+  const toggle = (label: string) =>
+    [...document.querySelectorAll<HTMLElement>("rn-pressable, rn-switch, [role=switch]")].find(
+      (one) => (one.dataset.label ?? one.textContent)?.includes(label),
+    );
+
+  it("saves each switch as it is pressed", async () => {
+    const { hooks, made } = hooksOf({ useWhatOthersSee: seen });
+    await draw(<SeenScreen community={hooks} onBack={() => {}} />);
+    expect(words()).toContain("Priya N");
+    await act(async () => toggle("On class lists")?.click());
+    expect(made).toEqual([["useShowMe", { onClassLists: false }]]);
+  });
+
+  /** A host that keeps what it is told when `keeps` says so, and answers each save when let go. */
+  function host(keeps: (input: object) => boolean) {
+    let kept: WhatOthersSee = { ...seen, onChallengeBoards: true };
+    let read = kept;
+    const waiting: (() => void)[] = [];
+    const sent: object[] = [];
+    const hooks = {
+      useWhatOthersSee: () => ({
+        data: read,
+        isPending: false,
+        error: null,
+        refetch: async () => {
+          read = kept;
+          return { isError: false };
+        },
+      }),
+      useShowMe: () => ({
+        isPending: false,
+        mutateAsync: async (input: object) => {
+          sent.push(input);
+          await new Promise<void>((go) => waiting.push(go));
+          if (keeps(input)) kept = { ...kept, ...input };
+          return kept;
+        },
+      }),
+    } as unknown as CommunityHooks;
+    return { hooks, sent, letGo: () => act(async () => waiting.shift()?.()) };
+  }
+  const isOn = (label: string) => toggle(label)?.dataset.checked;
+
+  it("sends two quick presses one after the other, each with its own answer alone", async () => {
+    const { hooks, sent, letGo } = host(() => true);
+    await draw(<SeenScreen community={hooks} onBack={() => {}} />);
+    await act(async () => {
+      toggle("On class lists")?.click();
+      toggle("On challenge boards")?.click();
+    });
+    expect([isOn("On class lists"), isOn("On challenge boards")]).toEqual(["false", "false"]);
+    expect(sent).toEqual([{ onClassLists: false }]);
+    await letGo();
+    expect(sent).toEqual([{ onClassLists: false }, { onChallengeBoards: false }]);
+    await letGo();
+    expect([isOn("On class lists"), isOn("On challenge boards")]).toEqual(["false", "false"]);
+  });
+
+  it("says what the host says once it has answered, not what was pressed", async () => {
+    const { hooks, letGo } = host(() => false);
+    await draw(<SeenScreen community={hooks} onBack={() => {}} />);
+    await act(async () => toggle("On class lists")?.click());
+    expect(isOn("On class lists")).toBe("false");
+    await letGo();
+    expect(isOn("On class lists")).toBe("true");
+  });
+
+  it("is on again when turning it off did not get through", async () => {
+    const { hooks } = hooksOf({ useWhatOthersSee: seen }, { useShowMe: { name: "NetworkError" } });
+    await draw(<SeenScreen community={hooks} onBack={() => {}} />);
+    await act(async () => toggle("On class lists")?.click());
+    expect(words()).toContain("We couldn't reach");
+    expect(toggle("On class lists")?.dataset.checked).toBe("true");
+  });
+});
+
+describe("the business's posts", () => {
+  const one = {
+    id: "pst_1",
+    words: "Track night is back",
+    photos: 0,
+    group: null,
+    at: "2026-03-01T08:00:00Z",
+    waiting: false,
+    pinnedUntil: "2026-03-08",
+  };
+  const later = { ...one, id: "pst_2", words: "Bring a mat", at: "2026-03-05T07:30:00Z" };
+  const posting = (refuse = {}) =>
+    hooksOf(
+      {
+        useGymPosts: {
+          posts: [{ ...later, waiting: true, pinnedUntil: null }, one],
+          groups: [{ id: "grp_run", name: "Run Club" }],
+          timeZone: "Australia/Sydney",
+        },
+        useGymPost: { id: "pst_3" },
+      },
+      refuse,
+    );
+  const field = async (label: string, value: string) => {
+    const name = [...document.querySelectorAll("label")].find((l) =>
+      l.textContent?.startsWith(label),
+    );
+    const input = document.getElementById(name?.htmlFor ?? "") as HTMLInputElement | null;
+    expect(input, `the field "${label}"`).toBeTruthy();
+    const proto = input instanceof HTMLTextAreaElement ? HTMLTextAreaElement : HTMLInputElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(proto.prototype, "value")?.set?.call(input, value);
+      input?.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  };
+
+  it("says which wait, when, and until when one is pinned, by the business's clock", async () => {
+    await draw(<PostsScreen community={posting().hooks} />);
+    expect(words()).toMatch(
+      /Waiting to show.*Bring a mat.*Thu,? 5 Mar, 6:30 pm.*On Home.*Track night/,
+    );
+    expect(words()).toMatch(/Pinned until Sun,? 8 Mar/);
+  });
+
+  it("posts now, pinned until a day", async () => {
+    const { hooks, made } = posting();
+    await draw(<PostsScreen community={hooks} />);
+    await press("New post");
+    await press("Post");
+    expect(made).toEqual([]);
+    expect(words()).toContain("Write something or add a photo first");
+    await field("Say something", "Doors open early on Friday");
+    await field("Pin until", "2026-03-06");
+    await press("Post");
+    expect(made).toEqual([
+      ["useGymPost", { words: "Doors open early on Friday", photos: [], pinUntil: "2026-03-06" }],
+    ]);
+    expect(words()).toContain("It's on Home now.");
+  });
+
+  it("moves one nobody has read, and only changes the words of one they have", async () => {
+    const { hooks, made } = posting();
+    await draw(<PostsScreen community={hooks} />);
+    await press("Change: Bring a mat");
+    await field("Time", "07:00");
+    await press("Save");
+    expect(made).toEqual([
+      [
+        "useChangeGymPost",
+        { postId: "pst_2", words: "Bring a mat", at: "2026-03-04T20:00:00.000Z", pinUntil: null },
+      ],
+    ]);
+    await press("Change: Track night is back");
+    expect(document.querySelector('input[type="time"]')).toBeNull();
+    await press("Take it down");
+    expect(made.at(-1)).toEqual(["useTakeDownGymPost", { postId: "pst_1" }]);
+  });
+
+  it("keeps the words when the host refuses them", async () => {
+    const { hooks } = posting({ useChangeGymPost: new Error("People can already read this post") });
+    await draw(<PostsScreen community={hooks} />);
+    await press("Change: Bring a mat");
+    await press("Save");
+    expect(words()).toContain("People can already read this post");
+    expect(pressable("Save")).toBeTruthy();
   });
 });
 

@@ -1759,6 +1759,16 @@
       "end": "endsAt"
     },
     "capacity": {
+      "going": {
+        "setting": "whosGoing",
+        "until": "endsAt",
+        "when": {
+          "field": "state",
+          "in": [
+            "scheduled"
+          ]
+        }
+      },
       "lowAt": 3,
       "places": "places",
       "show": "exact",
@@ -4351,17 +4361,33 @@
   },
   "community.post": {
     "circle": {
+      "from": "at",
       "group": {
         "everyone": "postToHome",
         "field": "group"
       },
       "name": "shownName",
+      "photos": {
+        "fields": [
+          "photo1",
+          "photo2",
+          "photo3",
+          "photo4"
+        ],
+        "on": "sharePhotos"
+      },
       "read": [
         "words",
         "shownName",
         "group",
         "kind",
         "state",
+        "at",
+        "pinnedUntil",
+        "photo1",
+        "photo2",
+        "photo3",
+        "photo4",
         "createdAt"
       ],
       "role": "post",
@@ -4401,6 +4427,12 @@
         "state",
         "askedAgainAt",
         "lookedAgainAt",
+        "at",
+        "pinnedUntil",
+        "photo1",
+        "photo2",
+        "photo3",
+        "photo4",
         "createdAt"
       ],
       "write": []
@@ -4475,6 +4507,42 @@
         ],
         "readOnly": true,
         "type": "select"
+      },
+      "at": {
+        "description": "When it was posted, or when it will be: nobody else reads it before then.",
+        "label": "Shows from",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "pinnedUntil": {
+        "description": "On top of Home until then. Only the {term:business}'s own posts.",
+        "label": "Pinned until",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "photo1": {
+        "label": "Photo 1",
+        "members": "shared",
+        "readOnly": true,
+        "type": "file"
+      },
+      "photo2": {
+        "label": "Photo 2",
+        "members": "shared",
+        "readOnly": true,
+        "type": "file"
+      },
+      "photo3": {
+        "label": "Photo 3",
+        "members": "shared",
+        "readOnly": true,
+        "type": "file"
+      },
+      "photo4": {
+        "label": "Photo 4",
+        "members": "shared",
+        "readOnly": true,
+        "type": "file"
       }
     },
     "icon": "message-circle",
@@ -4487,6 +4555,9 @@
       ],
       [
         "state"
+      ],
+      [
+        "at"
       ]
     ],
     "label": "Community post",
@@ -4888,17 +4959,25 @@
   "community.profile": {
     "circle": {
       "role": "pause",
+      "shows": {
+        "boards": "onChallengeBoards",
+        "classLists": "onClassLists",
+        "shoutOuts": "inShoutOuts"
+      },
       "until": "pausedUntil"
     },
     "customer": {
       "field": "person",
       "read": [
         "rulesSeenAt",
-        "pausedUntil"
+        "pausedUntil",
+        "onClassLists",
+        "onChallengeBoards",
+        "inShoutOuts"
       ],
       "write": []
     },
-    "description": "That a person read the house rules, and until when they are paused.",
+    "description": "That a person read the house rules, until when they are paused, and where they chose to be shown to others.",
     "fields": {
       "state": {
         "default": "in",
@@ -4927,6 +5006,19 @@
         "label": "Paused until",
         "readOnly": true,
         "type": "datetime"
+      },
+      "onClassLists": {
+        "description": "They chose to be shown among who is going to a class.",
+        "label": "Shown on class lists",
+        "type": "boolean"
+      },
+      "onChallengeBoards": {
+        "label": "Shown on challenge boards",
+        "type": "boolean"
+      },
+      "inShoutOuts": {
+        "label": "Shown in shout-outs",
+        "type": "boolean"
       }
     },
     "icon": "user-check",

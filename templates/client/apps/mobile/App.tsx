@@ -14,8 +14,8 @@ import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-cont
 import { phoneAlerts, tookAPlace } from "./src/alerts.ts";
 import { AppShell } from "./src/blocks/native-app/app-shell.tsx";
 import { theme } from "./src/blocks/native-base/theme.ts";
-import { forgetCalendar } from "./src/calendar.ts";
 import { hostSession, mediaUrlFor } from "./src/host.ts";
+import { forgetKept } from "./src/kept.ts";
 import { useAppLink } from "./src/link.ts";
 import { keepLook } from "./src/look.ts";
 import { phone } from "./src/phone.ts";
@@ -53,6 +53,15 @@ function start() {
 }
 type Running = ReturnType<typeof start>;
 
+/** Nothing of one person stays on the phone for the next. */
+function forget(): void {
+  try {
+    forgetKept();
+  } catch {
+    // A file the phone is still writing goes with the next sign-in, before anything is read.
+  }
+}
+
 export default function App() {
   const [running] = useState(start);
   return (
@@ -84,12 +93,12 @@ function Shell({ session, alerts, queryClient }: Running) {
   }, [alerts]);
   const signedOut = useCallback(() => {
     queryClient.clear();
-    void forgetCalendar().catch(() => undefined);
+    forget();
     void alerts.signedOut();
   }, [queryClient, alerts]);
   const signedIn = useCallback(() => {
     // The last person's session may have run out with nobody signing them out.
-    void forgetCalendar().catch(() => undefined);
+    forget();
     refresh();
   }, [refresh]);
   return (

@@ -351,7 +351,9 @@
 - [bookings-timetable](https://docs.composableos.dev/reference/blocks/bookings-timetable/): The timetable for a gym's site (stage 31a; drawn by TimetableView, stage 96 step 8): the week's classes, and for a signed-in member a Book or Cancel button on each.
 - [bookings-today](https://docs.composableos.dev/reference/blocks/bookings-today/): Today's classes on the Today page, still to run and done, for the front desk or the owner.
 - [community-check](https://docs.composableos.dev/reference/blocks/community-check/): To check (stage 149): what was reported in Community, for those who hold `community:check`.
-- [community-native-feed](https://docs.composableos.dev/reference/blocks/community-native-feed/): The community in the app (stage 149): reads the feed and makes what a person asks for.
+- [community-native-feed](https://docs.composableos.dev/reference/blocks/community-native-feed/): The community in the app (stages 149 and 156): reads the feed and makes what a person asks for.
+- [community-native-seen](https://docs.composableos.dev/reference/blocks/community-native-seen/): \"What others see\", in Account (stage 156): reads what the person chose and saves each switch as it is pressed.
+- [community-posts](https://docs.composableos.dev/reference/blocks/community-posts/): The business posting to Home (stage 156): to everyone or one group, now or at a time, on top until a day.
 - [community-settings](https://docs.composableos.dev/reference/blocks/community-settings/): Community's settings (stage 149), over core's extensionSettings: a switch or a choice is saved as it is picked, words in a box with Save.
 - [content-native-news](https://docs.composableos.dev/reference/blocks/content-native-news/): The newest posts of one category, as a section of a phone app's tab (a gym's Home): its heading and up to three rows, each opening the post to read over the tab.
 - [content-native-post](https://docs.composableos.dev/reference/blocks/content-native-post/): One post, for the mobile app (stage 28): its title, date, cover and body as the public reads it (`usePost`: the published version only).

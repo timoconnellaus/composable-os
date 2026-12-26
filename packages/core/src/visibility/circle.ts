@@ -64,6 +64,8 @@ export interface CircleStanding {
   readonly on: boolean;
   /** Null: they take part. */
   readonly refusal: CircleRefusal | null;
+  /** Whether they hold a live plan or pass, whatever the business asks for. */
+  readonly holdsPlan: boolean;
   /** Until then they read, and make nothing but reports and blocks. */
   readonly pausedUntil: string | null;
   readonly hideAfter: number;
@@ -146,25 +148,25 @@ export function standingOf(reader: object, object: ObjectDefinition): CircleStan
 
 async function loadStanding(db: Db, circle: Circle, personId: string): Promise<CircleStanding> {
   const { rules } = circle.post.part;
-  const [settings, facts, pausedUntil] = await Promise.all([
+  const [settings, facts, pausedUntil, plan] = await Promise.all([
     extensionSettingValues(db, circle.extension),
     personFacts(db, personId),
     pausedUntilOf(db, circle, personId),
+    holdsPlan(db, personId),
   ]);
   const setting = (name: string) => settings[name] === true;
   let refusal: CircleRefusal | null = null;
   if (isMinor(facts)) refusal = "age";
   else if (!facts.exists || facts.inTrash) refusal = "no_plan";
   // Anything but a plain "no" asks for a plan: an unreadable setting never opens it to more people.
-  else if (settings[rules.holders] !== false && !(await holdsPlan(db, personId))) {
-    refusal = "no_plan";
-  }
+  else if (settings[rules.holders] !== false && !plan) refusal = "no_plan";
   const count = Number(settings[rules.hideAfter]);
   return {
     circle,
     personId,
     on: setting(rules.on),
     refusal,
+    holdsPlan: plan,
     pausedUntil,
     hideAfter: Number.isFinite(count) && count >= 1 ? Math.floor(count) : 1,
     setting,
@@ -173,7 +175,7 @@ async function loadStanding(db: Db, circle: Circle, personId: string): Promise<C
 }
 
 /** Whether the person holds a live allowance now: a membership or a pass (ADR 0493), whoever sells it. */
-async function holdsPlan(db: Db, personId: string): Promise<boolean> {
+export async function holdsPlan(db: Db, personId: string): Promise<boolean> {
   const rows = await db
     .selectFrom("core_allowance")
     .select(["valid_from", "valid_until", "from_date", "until_date", "zone"])
@@ -210,19 +212,20 @@ async function pausedUntilOf(db: Db, circle: Circle, personId: string): Promise<
 
 // --- What others' records a caller reads ----------------------------------------------------------
 
-const table = (object: ObjectDefinition) => sql.table(object.source);
+export const table = (object: ObjectDefinition) => sql.table(object.source);
 
 /** A field's column, named with its object's own view: these predicates are nested. */
-function col(object: ObjectDefinition, field: string): RawBuilder<unknown> {
+export function col(object: ObjectDefinition, field: string): RawBuilder<unknown> {
   const definition = object.fields.find((f) => f.name === field);
   const column = definition ? viewColumnOf(definition) : null;
   if (!column) throw new Error(`${object.name}: circle names "${field}", which has no column`);
   return sql`${sql.ref(`${object.source}.${column}`)}`;
 }
 
-const idOf = (object: ObjectDefinition) => sql`${sql.ref(`${object.source}.id`)}`;
-const ownerOf = (object: ObjectDefinition) => col(object, object.customer?.field as string);
-const mine = (object: ObjectDefinition, personId: string) => sql`${ownerOf(object)} = ${personId}`;
+export const idOf = (object: ObjectDefinition) => sql`${sql.ref(`${object.source}.id`)}`;
+export const ownerOf = (object: ObjectDefinition) => col(object, object.customer?.field as string);
+export const mine = (object: ObjectDefinition, personId: string) =>
+  sql`${ownerOf(object)} = ${personId}`;
 
 function holds(object: ObjectDefinition, when: When): RawBuilder<unknown> {
   return sql`${col(object, when.field)} IN (${sql.join(when.in.map((value) => sql`${value}`))})`;
@@ -287,6 +290,10 @@ function postsWhere(s: CircleStanding): RawBuilder<unknown> {
   const always = part.rules.always ? holds(object, part.rules.always) : undefined;
   // Off, the business's own posts stay and nobody else's do.
   const on = s.on ? null : (always ?? NOTHING);
+  // A post the business wrote for later is nobody else's until then.
+  const begun = part.from
+    ? sql`(${col(object, part.from)} IS NULL OR ${col(object, part.from)} <= now())`
+    : null;
   const { group } = s.circle;
   const placed =
     part.group && group
@@ -294,6 +301,7 @@ function postsWhere(s: CircleStanding): RawBuilder<unknown> {
       : null;
   return all([
     holds(object, part.when),
+    begun,
     on,
     placed,
     notReported(s, object, always),
@@ -476,6 +484,9 @@ export async function circleCreate(
       else if (part.group?.everyone && !s.setting(part.group.everyone)) {
         throw refused(object, "Choose a group to post in", "everyone_off");
       }
+      if (part.photos && !s.setting(part.photos.on) && part.photos.fields.some((f) => values[f])) {
+        throw refused(object, "Photos are switched off here", "photos_off");
+      }
       return { [part.name]: await shownName(reader.db, s.personId) };
     }
     case "reply":
@@ -505,9 +516,23 @@ export async function circleCreate(
       if (maker === s.personId) throw refused(object, "You can't block yourself", "self");
       return { [part.who]: maker, [part.name]: await shownName(reader.db, maker) };
     }
+    case "pause":
+      assertShown(s, object, part, values);
+      return {};
     default:
       return {};
   }
+}
+
+/** A child is never shown to others (ADR 2160), so nobody turns that on for one. */
+function assertShown(
+  s: CircleStanding,
+  object: ObjectDefinition,
+  part: Part<"pause">,
+  values: Record<string, unknown>,
+): void {
+  const on = Object.values(part.shows ?? {}).some((field) => values[field] === true);
+  if (on && s.refusal === "age") throw refused(object, REFUSED.age, "age");
 }
 
 /**
@@ -549,11 +574,22 @@ export async function circleUpdate(
     );
     return assertJoins(reader, s, rows[0]?.to ?? "");
   }
+  if (part.role === "pause") {
+    const s = await readyCircle(reader, object);
+    if (s) assertShown(s, object, part, values);
+    return;
+  }
   if (!("read" in part) || !part.read) return;
   const read = new Set<string>(part.read);
   if (!Object.keys(values).some((name) => read.has(name))) return;
   const s = await readyCircle(reader, object);
-  if (s) assertTakesPart(s, object, false);
+  if (!s) return;
+  assertTakesPart(s, object, false);
+  if (part.role === "post" && part.photos && !s.setting(part.photos.on)) {
+    if (part.photos.fields.some((f) => values[f])) {
+      throw refused(object, "Photos are switched off here", "photos_off");
+    }
+  }
 }
 
 async function assertPostsIn(reader: CircleReader, s: CircleStanding, id: string): Promise<void> {
@@ -614,7 +650,7 @@ export function shortName(
   return initial ? `${first} ${initial.toLocaleUpperCase()}` : first;
 }
 
-async function shownName(db: Db, personId: string): Promise<string> {
+export async function shownName(db: Db, personId: string): Promise<string> {
   const row = await db
     .selectFrom("core_person")
     .select(["given_name", "family_name", "display_name"])

@@ -398,6 +398,28 @@ describe("the gym's phone app", () => {
     says("Morning HIIT");
   });
 
+  it("a part that fills Home scrolls it, with the rest of the tab over it", async () => {
+    await open({}, undefined, undefined, {
+      home: [
+        news({ posts: [sauna] }),
+        {
+          key: "feed",
+          fills: true,
+          render: (_context, above) => (
+            <>
+              {above}
+              <Text>The feed</Text>
+            </>
+          ),
+        },
+      ],
+    });
+    expect(el.textContent).toMatch(/Morning HIIT.*The sauna is open.*The feed/);
+    expect(el.textContent?.match(/The feed/g)).toHaveLength(1);
+    await press("Morning HIIT");
+    says("Cancel booking");
+  });
+
   describe("what other packs put on the tabs", () => {
     const rooms = {
       key: "rooms",

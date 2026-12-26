@@ -163,7 +163,7 @@ What someone, or the business, posted to everyone or a group.
 | Listed in | the menu, in its suggested place |
 | Suggested place | `community`, position 20 |
 | Behaviours | [`customer`](/reference/behaviours/#customer), [`circle`](/reference/behaviours/#circle) |
-| Indexes | `author`; `group`; `state` |
+| Indexes | `author`; `group`; `state`; `at` |
 
 ### Fields
 
@@ -177,6 +177,12 @@ What someone, or the business, posted to everyone or a group.
 | `lookedAgainAt` | `datetime` | Looked at again |   | read-only |   |
 | `group` | `relation` | Group |   | to `community.group`; read-only | Empty: everyone. |
 | `kind` | `select` | Posted by |   | one of `member`, `business`; default `"member"`; read-only |   |
+| `at` | `datetime` | Shows from |   | read-only | When it was posted, or when it will be: nobody else reads it before then. |
+| `pinnedUntil` | `datetime` | Pinned until |   | read-only | On top of Home until then. Only the business's own posts. |
+| `photo1` | `file` | Photo 1 |   | read-only |   |
+| `photo2` | `file` | Photo 2 |   | read-only |   |
+| `photo3` | `file` | Photo 3 |   | read-only |   |
+| `photo4` | `file` | Photo 4 |   | read-only |   |
 
 ### Relations
 
@@ -201,6 +207,12 @@ What someone, or the business, posted to everyone or a group.
       "state",
       "askedAgainAt",
       "lookedAgainAt",
+      "at",
+      "pinnedUntil",
+      "photo1",
+      "photo2",
+      "photo3",
+      "photo4",
       "createdAt"
     ],
     "write": [],
@@ -214,6 +226,12 @@ What someone, or the business, posted to everyone or a group.
       "group",
       "kind",
       "state",
+      "at",
+      "pinnedUntil",
+      "photo1",
+      "photo2",
+      "photo3",
+      "photo4",
       "createdAt"
     ],
     "name": "shownName",
@@ -222,6 +240,16 @@ What someone, or the business, posted to everyone or a group.
       "in": [
         "shown"
       ]
+    },
+    "from": "at",
+    "photos": {
+      "fields": [
+        "photo1",
+        "photo2",
+        "photo3",
+        "photo4"
+      ],
+      "on": "sharePhotos"
     },
     "rules": {
       "on": "on",
@@ -537,7 +565,7 @@ One person who chose not to see another, or be seen by them, in Community.
 
 ## Community standing (`community.profile`)
 
-That a person read the house rules, and until when they are paused.
+That a person read the house rules, until when they are paused, and where they chose to be shown to others.
 
 |  |  |
 | --- | --- |
@@ -555,6 +583,9 @@ That a person read the house rules, and until when they are paused.
 | `person` | `relation` | Person |   | to `person`; read-only |   |
 | `rulesSeenAt` | `datetime` | Read the house rules |   |   |   |
 | `pausedUntil` | `datetime` | Paused until |   | read-only | Until then they read, and can't post or comment. |
+| `onClassLists` | `boolean` | Shown on class lists |   |   | They chose to be shown among who is going to a class. |
+| `onChallengeBoards` | `boolean` | Shown on challenge boards |   |   |   |
+| `inShoutOuts` | `boolean` | Shown in shout-outs |   |   |   |
 
 ### Relations
 
@@ -578,13 +609,21 @@ That a person read the house rules, and until when they are paused.
     "field": "person",
     "read": [
       "rulesSeenAt",
-      "pausedUntil"
+      "pausedUntil",
+      "onClassLists",
+      "onChallengeBoards",
+      "inShoutOuts"
     ],
     "write": []
   },
   "circle": {
     "role": "pause",
-    "until": "pausedUntil"
+    "until": "pausedUntil",
+    "shows": {
+      "classLists": "onClassLists",
+      "boards": "onChallengeBoards",
+      "shoutOuts": "inShoutOuts"
+    }
   }
 }
 ```

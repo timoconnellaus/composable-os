@@ -703,6 +703,17 @@ export interface CapacityDefinition {
   lowAt?: number | undefined;
   /** The extension's select setting that chooses `show`; `show` while it is empty (ADR 2140). */
   showSetting?: string | undefined;
+  /**
+   * Who is going is shown, of those who said yes (ADR 2160): while the extension's boolean
+   * `setting` is on, the record is in one of the states of `when`, and until its `until`.
+   */
+  going?:
+    | {
+        setting: string;
+        until: string;
+        when: { field: string; in: readonly string[] };
+      }
+    | undefined;
   releaseOnRefund: boolean;
 }
 

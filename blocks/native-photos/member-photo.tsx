@@ -14,6 +14,7 @@ export function MemberPhoto({
   label,
   large = false,
   round = false,
+  square = false,
   onPress,
   onLapsed,
 }: {
@@ -25,6 +26,8 @@ export function MemberPhoto({
   large?: boolean;
   /** A person's face. */
   round?: boolean;
+  /** Square corners, for one that runs to the edges of its card. */
+  square?: boolean;
   /** Opens it full screen. */
   onPress?: (() => void) | undefined;
   /** Its address no longer works: `usePhotos`' refetch. */
@@ -58,7 +61,7 @@ export function MemberPhoto({
     ) : failed ? (
       <Icon icon={ImageOff} tone="muted" />
     ) : null;
-  const place = [styles.place, round ? styles.round : null];
+  const place = [styles.place, round ? styles.round : square ? styles.square : null];
   if (onPress && photo) {
     return (
       <Pressable
@@ -89,5 +92,6 @@ const styles = StyleSheet.create({
     backgroundColor: theme.color.surface,
   },
   round: { borderRadius: 999 },
+  square: { borderRadius: 0 },
   picture: { width: "100%", height: "100%" },
 });

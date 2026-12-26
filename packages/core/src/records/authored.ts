@@ -8,6 +8,9 @@
 // moved only by the host (a person merge); staff who could point it at someone else would take a
 // review from its author, who could then no longer withdraw it (the review of #367).
 //
+// So is a person's yes to being shown to others (a circle's `shows`, ADR 2160): nobody on the staff
+// side, and no AI, turns it on or off for them.
+//
 // The author's own writes come through the visibility seam (a customer's tool, `my.update`), and
 // the host's own (platform code writing as the host) are reviewed core code: both pass here.
 import { ForbiddenError, ValidationError } from "../errors.ts";
@@ -25,10 +28,19 @@ export function authorFields(object: ObjectDefinition): ReadonlySet<string> {
   return new Set(object.customer.write.filter((name) => name !== state));
 }
 
-/** The fields no one on the staff side writes: the author's, and whose the record is. */
+/** Where someone chose to be shown to others: their own choice (`circle.shows`). */
+function choiceFields(object: ObjectDefinition): string[] {
+  return object.circle?.role === "pause" ? Object.values(object.circle.shows ?? {}) : [];
+}
+
+/**
+ * The fields no one on the staff side writes: the author's and whose the record is, and a person's
+ * choice to be shown.
+ */
 export function staffRefusedFields(object: ObjectDefinition): ReadonlySet<string> {
-  if (!object.publishable || !object.customer) return NONE;
-  return new Set([...authorFields(object), object.customer.field]);
+  const choices = choiceFields(object);
+  if (!object.publishable || !object.customer) return choices.length ? new Set(choices) : NONE;
+  return new Set([...authorFields(object), object.customer.field, ...choices]);
 }
 
 const NONE: ReadonlySet<string> = new Set();
@@ -47,6 +59,12 @@ export function assertAuthorWrite(
 ): void {
   if (byHost || !staffRefusedFields(object).has(field)) return;
   if (callerOf(ctx).kind !== "staff") return;
+  if (choiceFields(object).includes(field)) {
+    throw new ForbiddenError("Whether others see someone is theirs alone to choose", {
+      field,
+      reason: "their_choice",
+    });
+  }
   throw new ForbiddenError(
     field === object.customer?.field
       ? `${object.name}.${field} is whose it is: set when its author makes it, and never changed by staff`

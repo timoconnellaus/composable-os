@@ -13393,6 +13393,7 @@
         "my.list",
         "x.bookings.classGet",
         "x.bookings.family",
+        "x.bookings.going",
         "x.bookings.joinLink",
         "x.bookings.mine",
         "x.bookings.myOneToOnes",
@@ -13666,6 +13667,7 @@
         "my.list",
         "x.bookings.classGet",
         "x.bookings.family",
+        "x.bookings.going",
         "x.bookings.joinLink",
         "x.bookings.mine",
         "x.bookings.myOneToOnes",
@@ -13940,6 +13942,7 @@
         "my.list",
         "x.bookings.classGet",
         "x.bookings.family",
+        "x.bookings.going",
         "x.bookings.joinLink",
         "x.bookings.mine",
         "x.bookings.myOneToOnes",
@@ -14214,6 +14217,7 @@
         "my.list",
         "x.bookings.classGet",
         "x.bookings.family",
+        "x.bookings.going",
         "x.bookings.joinLink",
         "x.bookings.mine",
         "x.bookings.myOneToOnes",
@@ -14451,6 +14455,7 @@
         "my.list",
         "x.bookings.classGet",
         "x.bookings.family",
+        "x.bookings.going",
         "x.bookings.joinLink",
         "x.bookings.mine",
         "x.bookings.myOneToOnes",
@@ -14654,6 +14659,7 @@
         "my.list",
         "x.bookings.classGet",
         "x.bookings.family",
+        "x.bookings.going",
         "x.bookings.joinLink",
         "x.bookings.mine",
         "x.bookings.myOneToOnes",
@@ -14848,6 +14854,7 @@
         "my.list",
         "x.bookings.classGet",
         "x.bookings.family",
+        "x.bookings.going",
         "x.bookings.joinLink",
         "x.bookings.mine",
         "x.bookings.myOneToOnes",
@@ -15251,6 +15258,69 @@
       "pack": "bookings"
     },
     {
+      "name": "x.bookings.going",
+      "description": "For the signed-in {term:customer}: who is going to a class, of those who chose to be shown on class lists: how many, and up to five by picture and first name. Null when this person may not see it, or the {term:business} has it off. It is never everyone booked, and never a child: do not take the count for how full a class is. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "classId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": ["classId"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "going": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "count": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "people": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "picture": {
+                          "type": ["string", "null"]
+                        }
+                      },
+                      "required": ["name", "picture"],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": ["count", "people"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["going"],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "bookings"
+    },
+    {
       "name": "x.bookings.joinLink",
       "description": "The online link of a class the signed-in customer (or a child linked to them) is booked into: `open` with the link, from the business's minutes before it starts (15 to begin with) until it ends; `wait` with when it opens; `no_link` when it is open and the business has not added one; `over` once the class has ended. Refused for a booking that is not theirs, is cancelled, or is of a class that is not joined online. Nobody else is ever given the link. Read-only. (Extension tool from Bookings 0.1.0.)",
       "risk": "read",
@@ -15638,6 +15708,7 @@
         "my.list",
         "x.bookings.classGet",
         "x.bookings.family",
+        "x.bookings.going",
         "x.bookings.joinLink",
         "x.bookings.mine",
         "x.bookings.myOneToOnes",
@@ -16079,6 +16150,7 @@
         "my.list",
         "x.bookings.classGet",
         "x.bookings.family",
+        "x.bookings.going",
         "x.bookings.joinLink",
         "x.bookings.mine",
         "x.bookings.myOneToOnes",
@@ -16327,6 +16399,7 @@
         "my.list",
         "x.bookings.classGet",
         "x.bookings.family",
+        "x.bookings.going",
         "x.bookings.joinLink",
         "x.bookings.mine",
         "x.bookings.myOneToOnes",
@@ -18424,7 +18497,8 @@
         "x.community.blocked",
         "x.community.comments",
         "x.community.feed",
-        "x.community.groups"
+        "x.community.groups",
+        "x.community.whatOthersSee"
       ],
       "pack": "community"
     },
@@ -18487,7 +18561,8 @@
         "x.community.blocked",
         "x.community.comments",
         "x.community.feed",
-        "x.community.groups"
+        "x.community.groups",
+        "x.community.whatOthersSee"
       ],
       "pack": "community"
     },
@@ -18588,13 +18663,14 @@
         "x.community.blocked",
         "x.community.comments",
         "x.community.feed",
-        "x.community.groups"
+        "x.community.groups",
+        "x.community.whatOthersSee"
       ],
       "pack": "community"
     },
     {
       "name": "x.community.comments",
-      "description": "For the signed-in {term:customer}: the comments on one post they may read, oldest first, each with its author's first name and last initial. Read-only. (Extension tool from Community 0.1.0.)",
+      "description": "For the signed-in {term:customer}: the comments on one post they may read, oldest first, each with its author's first name, last initial and picture. Read-only. (Extension tool from Community 0.1.0.)",
       "risk": "read",
       "audiences": ["customer"],
       "kind": "query",
@@ -18631,6 +18707,10 @@
                 "name": {
                   "type": "string"
                 },
+                "picture": {
+                  "description": "The writer's picture (mfl_…), when they have one",
+                  "type": ["string", "null"]
+                },
                 "at": {
                   "type": ["string", "null"]
                 },
@@ -18638,7 +18718,7 @@
                   "type": "boolean"
                 }
               },
-              "required": ["id", "words", "name", "at", "yours"],
+              "required": ["id", "words", "name", "picture", "at", "yours"],
               "additionalProperties": false
             }
           },
@@ -18654,7 +18734,7 @@
     },
     {
       "name": "x.community.feed",
-      "description": "For the signed-in {term:customer}: the community's posts they may read, newest first, with how many liked and commented on each. `only` narrows it to the {term:business}'s news or to one group. A post says its author's first name and last initial and nothing else about them. Also says whether this person may post now, and which of their own posts were removed. Empty for someone who does not take part. Read-only. (Extension tool from Community 0.1.0.)",
+      "description": "For the signed-in {term:customer}: Home's one list, newest first: the {term:business}'s news and posts, and what people posted to everyone or to a group they are in, with how many liked and commented. Pinned posts come first on the first page. `only` narrows it to the {term:business}'s news or to one group. A post says its author's first name, last initial and picture and nothing else about them. Also says whether this person may post now, and which of their own posts were removed. Someone who does not take part gets the news alone. Read-only. (Extension tool from Community 0.1.0.)",
       "risk": "read",
       "audiences": ["customer"],
       "kind": "query",
@@ -18690,7 +18770,8 @@
           },
           "cursor": {
             "type": "string",
-            "maxLength": 1000
+            "maxLength": 4000,
+            "description": "nextCursor from the page before"
           },
           "limit": {
             "default": 20,
@@ -18734,6 +18815,14 @@
                 "type": "boolean",
                 "description": "Liking and commenting are on"
               },
+              "photos": {
+                "type": "boolean",
+                "description": "A post may have photos"
+              },
+              "name": {
+                "type": "string",
+                "description": "How others see them"
+              },
               "houseRules": {
                 "description": "Shown before a first post; null once read",
                 "type": ["string", "null"]
@@ -18749,6 +18838,8 @@
               "pausedUntil",
               "toEveryone",
               "replies",
+              "photos",
+              "name",
               "houseRules",
               "contact"
             ],
@@ -18772,6 +18863,10 @@
                 "business": {
                   "type": "boolean",
                   "description": "Posted by the business"
+                },
+                "picture": {
+                  "description": "The writer's picture (mfl_…): photo.open opens it",
+                  "type": ["string", "null"]
                 },
                 "group": {
                   "anyOf": [
@@ -18798,6 +18893,59 @@
                 },
                 "yours": {
                   "type": "boolean"
+                },
+                "pinned": {
+                  "type": "boolean",
+                  "description": "Kept on top by the business"
+                },
+                "photos": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Its photos (mfl_…), in order: photo.open opens them"
+                },
+                "news": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "slug": {
+                          "description": "Where it is read: content.get",
+                          "type": ["string", "null"]
+                        },
+                        "cover": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "media": {
+                                  "type": "string"
+                                },
+                                "alt": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": ["media", "alt"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": ["title", "slug", "cover"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Set on news from the {term:business}'s site, which nobody likes or comments on"
                 },
                 "likes": {
                   "type": "object",
@@ -18831,9 +18979,13 @@
                 "words",
                 "name",
                 "business",
+                "picture",
                 "group",
                 "at",
                 "yours",
+                "pinned",
+                "photos",
+                "news",
                 "likes",
                 "comments"
               ],
@@ -18986,7 +19138,8 @@
         "x.community.blocked",
         "x.community.comments",
         "x.community.feed",
-        "x.community.groups"
+        "x.community.groups",
+        "x.community.whatOthersSee"
       ],
       "pack": "community"
     },
@@ -19045,7 +19198,8 @@
         "x.community.blocked",
         "x.community.comments",
         "x.community.feed",
-        "x.community.groups"
+        "x.community.groups",
+        "x.community.whatOthersSee"
       ],
       "pack": "community"
     },
@@ -19108,7 +19262,8 @@
         "x.community.blocked",
         "x.community.comments",
         "x.community.feed",
-        "x.community.groups"
+        "x.community.groups",
+        "x.community.whatOthersSee"
       ],
       "pack": "community"
     },
@@ -19175,7 +19330,8 @@
         "x.community.blocked",
         "x.community.comments",
         "x.community.feed",
-        "x.community.groups"
+        "x.community.groups",
+        "x.community.whatOthersSee"
       ],
       "pack": "community"
     },
@@ -19227,7 +19383,77 @@
         "x.community.blocked",
         "x.community.comments",
         "x.community.feed",
-        "x.community.groups"
+        "x.community.groups",
+        "x.community.whatOthersSee"
+      ],
+      "pack": "community"
+    },
+    {
+      "name": "x.community.showMe",
+      "description": "Turns on or off where the signed-in {term:customer} is shown to others, by picture and short name: on class lists, on challenge boards, in shout-outs. Off takes effect everywhere at once. Refused for someone under 18. A person's own choice: never make it for them. (Extension tool from Community 0.1.0.)",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "onClassLists": {
+            "type": "boolean"
+          },
+          "onChallengeBoards": {
+            "type": "boolean"
+          },
+          "inShoutOuts": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "onClassLists": {
+            "type": "boolean"
+          },
+          "onChallengeBoards": {
+            "type": "boolean"
+          },
+          "inShoutOuts": {
+            "type": "boolean"
+          }
+        },
+        "required": ["onClassLists", "onChallengeBoards", "inShoutOuts"],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.get",
+        "me.getIn",
+        "me.may",
+        "me.phone.alerts",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.given",
+        "my.list",
+        "x.community.blocked",
+        "x.community.comments",
+        "x.community.feed",
+        "x.community.groups",
+        "x.community.whatOthersSee"
       ],
       "pack": "community"
     },
@@ -19290,7 +19516,8 @@
         "x.community.blocked",
         "x.community.comments",
         "x.community.feed",
-        "x.community.groups"
+        "x.community.groups",
+        "x.community.whatOthersSee"
       ],
       "pack": "community"
     },
@@ -19349,13 +19576,50 @@
         "x.community.blocked",
         "x.community.comments",
         "x.community.feed",
-        "x.community.groups"
+        "x.community.groups",
+        "x.community.whatOthersSee"
       ],
       "pack": "community"
     },
     {
+      "name": "x.community.whatOthersSee",
+      "description": "For the signed-in {term:customer}: the name others see (first name and last initial) and where they chose to be shown, each off until they turn it on: on class lists, on challenge boards, in shout-outs. `offered` is false for someone under 18, who is never shown. Read-only. (Extension tool from Community 0.1.0.)",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "onClassLists": {
+            "type": "boolean"
+          },
+          "onChallengeBoards": {
+            "type": "boolean"
+          },
+          "inShoutOuts": {
+            "type": "boolean"
+          },
+          "offered": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": ["onClassLists", "onChallengeBoards", "inShoutOuts", "offered", "name"],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "community"
+    },
+    {
       "name": "x.community.write",
-      "description": "Posts to the community as the signed-in {term:customer}: to everyone, or to one group they are in. It shows at once, under their first name and last initial. Refused for someone who does not take part, is paused, has not read the house rules, or uses a blocked word. Up to 2,000 letters. Only post what the person asked to say. (Extension tool from Community 0.1.0.)",
+      "description": "Posts to the community as the signed-in {term:customer}: to everyone, or to one group they are in. It shows at once, under their first name, last initial and picture. Up to four photos, each added with photo.upload (`shared`) first; words may be left empty when there is one. Refused for someone who does not take part, is paused, has not read the house rules, or uses a blocked word, and with photos where the {term:business} has them off. Up to 2,000 letters. Only post what the person asked to say. (Extension tool from Community 0.1.0.)",
       "risk": "write",
       "audiences": ["customer"],
       "kind": "mutation",
@@ -19363,9 +19627,19 @@
         "type": "object",
         "properties": {
           "words": {
+            "default": "",
             "type": "string",
-            "minLength": 1,
             "maxLength": 2000
+          },
+          "photos": {
+            "default": [],
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^mfl_.*"
+            }
           },
           "group": {
             "type": "string",
@@ -19374,7 +19648,6 @@
             "description": "A group they are in. Left out: everyone."
           }
         },
-        "required": ["words"],
         "additionalProperties": {}
       },
       "output": {
@@ -19414,7 +19687,8 @@
         "x.community.blocked",
         "x.community.comments",
         "x.community.feed",
-        "x.community.groups"
+        "x.community.groups",
+        "x.community.whatOthersSee"
       ],
       "pack": "community"
     },

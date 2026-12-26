@@ -9,7 +9,8 @@
     "x.bookings.book",
     "x.bookings.cancel",
     "x.bookings.leaveWaitlist",
-    "x.bookings.joinLink"
+    "x.bookings.joinLink",
+    "x.bookings.going"
   ],
   "files": ["calendar-tab.tsx", "booking-page.tsx", "LICENSE"],
   "dependsOn": ["bookings-native-timetable", "native-calendar"],

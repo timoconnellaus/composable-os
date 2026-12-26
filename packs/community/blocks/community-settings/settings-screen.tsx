@@ -91,6 +91,7 @@ export function CommunitySettings({
       switches={{
         likeAndComment: v.likeAndComment !== false,
         postToHome: v.postToHome !== false,
+        sharePhotos: v.sharePhotos !== false,
         holders: v.holders !== false,
       }}
       hideAfter={typeof v.hideAfter === "number" ? v.hideAfter : 2}

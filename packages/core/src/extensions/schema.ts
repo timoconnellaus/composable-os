@@ -1071,6 +1071,15 @@ function capacityDefinition(object: ObjectState, own: FieldState[]): ObjectDefin
     show: declared.show ?? "availability",
     ...(declared.lowAt !== undefined ? { lowAt: declared.lowAt } : {}),
     ...(declared.showSetting ? { showSetting: declared.showSetting } : {}),
+    ...(declared.going
+      ? {
+          going: {
+            setting: declared.going.setting,
+            until: nameOf(declared.going.until),
+            when: { field: nameOf(declared.going.when.field), in: declared.going.when.in },
+          },
+        }
+      : {}),
     releaseOnRefund: declared.releaseOnRefund ?? true,
   };
 }

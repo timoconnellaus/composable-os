@@ -88,7 +88,7 @@ out is an issue each.
 | 10. Attendance | **(a)**: the coach ticks names on the class list. Scanning a member's code at a desk is left out ([#236](https://github.com/timoconnellaus/composable-os/issues/236)) |
 | 11. No-shows | **(a)**: recorded, and the class is used; nothing else (a booking block after repeats, [#235](https://github.com/timoconnellaus/composable-os/issues/235)) |
 | 12. Standing bookings | **(a)**: none; members book each class ([#232](https://github.com/timoconnellaus/composable-os/issues/232)) |
-| 13. Who sees who is booked | **(a)**: members see only how many places are left; names are for coaches and staff ([#233](https://github.com/timoconnellaus/composable-os/issues/233)) |
+| 13. Who sees who is booked | **(a)**: members see only how many places are left; names are for coaches and staff ([#233](https://github.com/timoconnellaus/composable-os/issues/233)). Changed 2026-12-25 (stage 156): people who choose it are shown to others who could book |
 | 14. Booking for others | **(b)**: parents book for their children (kids' classes), **in scope**; a guest on a member's booking is left out ([#234](https://github.com/timoconnellaus/composable-os/issues/234)) |
 | 15. A class the gym cancels | **(a)**: a drop-in payer gets their money back to their card, a refund approved by staff as every refund is |
 | 16. Messages | **(b)**: an email on booking (with "add to calendar"), on a change or cancellation by the gym, and a reminder before each class; coach swaps are not emailed ([#238](https://github.com/timoconnellaus/composable-os/issues/238)). *Changed 2026-12-25 (stage 154, [ADR 2144](../adr/2144-a-stand-in-is-shown-and-telling-people-is-a-setting.md)): the business chooses, and it starts off* |

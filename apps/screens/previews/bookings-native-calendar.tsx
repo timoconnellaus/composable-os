@@ -18,7 +18,10 @@ const calendar = createCalendarHooks(
 );
 const bookings = createBookingsHooks(
   react,
-  fakeClient<BookingsOperations>(BOOKINGS_HOOKS_CALL, { "x.bookings.mine": familyBookings }),
+  fakeClient<BookingsOperations>(BOOKINGS_HOOKS_CALL, {
+    "x.bookings.mine": familyBookings,
+    "x.bookings.going": { going: null },
+  }),
 );
 
 const tab = calendarTab({ calendar, bookings, addToPhone: async () => true });

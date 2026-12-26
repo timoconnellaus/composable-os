@@ -241,6 +241,17 @@ export function isolationSuite(how: string, call: CallFn): void {
     throw new Error(`audiences-isolation: cannot build a value for required input "${name}"`);
   }
 
+  /**
+   * B's profile picture opens for A, beside the post B made for everyone (`giveClub`): that is what
+   * it is for (ADR 2160), so photo.open is not aimed at it here. Their private file still is, and
+   * shown.test.ts tries when the picture opens and when it stops.
+   */
+  function withoutShownPicture(input: Record<string, unknown>): Record<string, unknown> {
+    const { ids } = input;
+    if (!Array.isArray(ids)) return input;
+    return { ...input, ids: ids.filter((id) => !String(id).startsWith("mfl_profile")) };
+  }
+
   /** Everything a hostile caller might put in a property to reach B's rows. */
   function hostile(
     name: string,
@@ -569,7 +580,9 @@ export function isolationSuite(how: string, call: CallFn): void {
           const problems: string[] = [];
           let calls = 0;
           let withTheirIds = 0;
-          const inputs = inputsFor(op, object);
+          const inputs = inputsFor(op, object).map((input) =>
+            name === "photo.open" ? withoutShownPicture(input) : input,
+          );
           const attempts = [a.principal, PUBLIC]
             .flatMap((caller) => inputs.map((input) => ({ caller, input })))
             .filter((_, i) => i % parts === part);

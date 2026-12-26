@@ -1,7 +1,7 @@
 // The state behind finding a class (stage 154): the day picked, what the list is filtered by, and
 // what the host answers for them. The web's and the phone's timetable run it, each with its own
 // React and somewhere of its own to keep the filter.
-import { todayIn } from "@composable-os/client";
+import { type DeviceStorage as Storage, todayIn } from "@composable-os/client";
 import { t } from "../messages/en.ts";
 import type { BookingsHooks, MyBooking } from "./index.ts";
 import { nextOpening, viewerTimeZone } from "./index.ts";
@@ -21,10 +21,7 @@ import {
 } from "./timetable.ts";
 
 /** Somewhere on the device to keep a few words (localStorage, AsyncStorage, or shaped like them). */
-export interface DeviceStorage {
-  getItem(key: string): string | null | Promise<string | null>;
-  setItem(key: string, value: string): void | Promise<void>;
-}
+export type DeviceStorage = Pick<Storage, "getItem" | "setItem">;
 
 /** The parts of React it runs on. */
 interface ReactState {

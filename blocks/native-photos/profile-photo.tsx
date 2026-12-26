@@ -1,9 +1,9 @@
 // The person's own profile picture, or a linked child's (stage 150, ADR 2100): their face or a
 // blank, "Add a photo" with the phone's square crop, and "Remove". Only they, a parent and staff
-// see it.
+// see it, unless a screen says otherwise (`seenBy`): where posts are on, others see an adult's.
 import type { PhotosHooks, PhotoUpload } from "@composable-os/client";
 import { User } from "lucide-react-native";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { Button } from "../native-base/button.tsx";
 import { Icon } from "../native-base/icon.tsx";
@@ -18,12 +18,18 @@ export function ProfilePhoto({
   person,
   device,
   upload,
+  beside,
+  seenBy,
 }: {
   hooks: Pick<PhotosHooks, "useProfilePhotos" | "useRemoveProfilePhoto">;
   /** A child linked to them; the person themselves when not given. */
   person?: { id: string; name: string } | undefined;
   device: PhotoDevice;
   upload: PhotoUpload;
+  /** Drawn beside the face, which then sits at the left: their name as others see it. */
+  beside?: ReactNode;
+  /** Who sees it, in the screen's words, when it is more than they and staff. */
+  seenBy?: string | undefined;
 }) {
   const faces = hooks.useProfilePhotos(person ? [person.id] : undefined);
   const remove = hooks.useRemoveProfilePhoto();
@@ -40,19 +46,23 @@ export function ProfilePhoto({
   if (faces.isPending) return <ActivityIndicator color={theme.color.muted} />;
   return (
     <View style={styles.stack}>
-      <View style={styles.face}>
-        {face ? (
-          <MemberPhoto photo={face} round label={whose} onLapsed={() => faces.refetch?.()} />
-        ) : (
-          <View style={styles.blank}>
-            <Icon icon={User} size={40} tone="muted" label="No photo yet" />
-          </View>
-        )}
+      <View style={beside ? styles.row : styles.alone}>
+        <View style={styles.face}>
+          {face ? (
+            <MemberPhoto photo={face} round label={whose} onLapsed={() => faces.refetch?.()} />
+          ) : (
+            <View style={styles.blank}>
+              <Icon icon={User} size={40} tone="muted" label="No photo yet" />
+            </View>
+          )}
+        </View>
+        {beside ? <View style={styles.beside}>{beside}</View> : null}
       </View>
-      <Text size="small" tone="muted" style={styles.who}>
-        {person
-          ? `Only you, ${person.name} and staff can see it.`
-          : "Only you and staff can see it."}
+      <Text size="small" tone="muted" style={beside ? null : styles.who}>
+        {seenBy ??
+          (person
+            ? `Only you, ${person.name} and staff can see it.`
+            : "Only you and staff can see it.")}
       </Text>
       <AddPhoto
         key={turn}
@@ -100,7 +110,10 @@ export function ProfilePhoto({
 
 const styles = StyleSheet.create({
   stack: { gap: theme.space.sm, alignSelf: "stretch" },
-  face: { width: 96, height: 96, alignSelf: "center" },
+  alone: { alignItems: "center" },
+  row: { flexDirection: "row", alignItems: "center", gap: 14 },
+  beside: { flex: 1, minWidth: 0 },
+  face: { width: 96, height: 96 },
   who: { textAlign: "center" },
   blank: {
     flex: 1,
