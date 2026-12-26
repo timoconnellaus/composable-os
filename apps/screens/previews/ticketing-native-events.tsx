@@ -15,7 +15,10 @@ const ticketing = createTicketingHooks(
 const pay = payInApp();
 
 /** The family and a guest chosen, as the owner's drawing has it. */
-export const click = ["Increase Leo", "Increase Ava", "Increase A guest"];
+export const click = ["Leo", "Ava", "A guest"].map((who) => ({
+  role: "button",
+  name: `Increase ${who}`,
+}));
 export const fill = [["Guest 1's name", "Sam Reddy"]];
 
 export default function Preview() {

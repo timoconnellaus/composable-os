@@ -668,8 +668,8 @@ Staff book a person into a class: someone on file (`personId`; look them up with
 | `paidAtDesk` | boolean |   | default `false` |   |
 | `waitlist` | boolean |   | default `false` | A person on file, a full class: put them on its waitlist instead |
 | `note` | string |   | max length 2000 |   |
-| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
-| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 12 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books or how many one booking has: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"`, `"people_limit"` | yes | at least 1, at most 13 | The rules you were shown: each refusal's code. Any other rule still refuses |
 | `anyway.reason` | string |   | max length 300 | Why, in your words |
 | `online` | boolean |   | default `false` | Join online, taking no place in the room: only for a class that is here or online (its online, not only). Everyone in an online-only class joins online, with it or without. |
 | `gear` | array of object |   | at most 20 | How they have each thing it needs (see whatToBring). Nobody books themselves without saying so for each must-have; `own` is always enough. |
@@ -1082,8 +1082,8 @@ Staff move a customer's booking to another class, with the use it spent, in one 
 | `bookingId` | string | yes | min length 1, max length 64 |   |
 | `toClassId` | string | yes | min length 1, max length 64 |   |
 | `note` | string |   | max length 2000 |   |
-| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
-| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 12 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books or how many one booking has: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"`, `"people_limit"` | yes | at least 1, at most 13 | The rules you were shown: each refusal's code. Any other rule still refuses |
 | `anyway.reason` | string |   | max length 300 | Why, in your words |
 
 #### Output
@@ -1163,8 +1163,8 @@ Staff book a one-to-one session (an appointment) for a client: a service, a star
 | `holderId` | string |   | min length 1, max length 64 | A pass or membership to spend |
 | `paidAtDesk` | boolean |   | default `false` | Paid at the desk: it spends no session |
 | `note` | string |   | max length 2000 | A staff note, never shown to the client |
-| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
-| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 12 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books or how many one booking has: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"`, `"people_limit"` | yes | at least 1, at most 13 | The rules you were shown: each refusal's code. Any other rule still refuses |
 | `anyway.reason` | string |   | max length 300 | Why, in your words |
 
 #### Output
@@ -1189,8 +1189,8 @@ Staff move a booked appointment to another start time, or another staff member, 
 | `startsAt` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` | The new start (ISO 8601) |
 | `staffMemberId` | string |   | min length 1, max length 64 | Left out: the same staff member |
 | `note` | string |   | max length 2000 |   |
-| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
-| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 12 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books or how many one booking has: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"`, `"people_limit"` | yes | at least 1, at most 13 | The rules you were shown: each refusal's code. Any other rule still refuses |
 | `anyway.reason` | string |   | max length 300 | Why, in your words |
 
 #### Output
@@ -1383,7 +1383,8 @@ The one to ones a customer can book themselves (personal training, an assessment
 | `services[].lengths` | array of object | yes |   | Shortest first |
 | `services[].lengths[].id` | string or null | yes |   | Pass it as lengthId; null is the first length |
 | `services[].lengths[].minutes` | number | yes |   |   |
-| `services[].lengths[].price` | number or null | yes |   | Paid on its own, in the major unit of `currency`; null: not sold alone |
+| `services[].lengths[].price` | number or null | yes |   | Paid on its own, in the major unit of `currency`: this person's price; null: not sold alone |
+| `services[].lengths[].usual` | number or null | yes |   | What everybody else pays, when this person's price is another; else null |
 | `services[].lengths[].uses` | number | yes |   | How many sessions of a pass or membership it uses |
 | `services[].needs` | object or null | yes |   | What somebody needs before they can book it; null when nothing |
 | `services[].needs.words` | string | yes |   | What it needs: "Needs Reformer Intro" |
@@ -1748,6 +1749,7 @@ No fields.
 | `services[].lengths[].id` | string or null | yes |   |   |
 | `services[].lengths[].minutes` | number | yes |   |   |
 | `services[].lengths[].price` | number or null | yes |   |   |
+| `services[].lengths[].memberPrice` | number or null | yes |   | What someone on a plan pays; null: the same price |
 | `services[].lengths[].uses` | number | yes |   |   |
 | `services[].staff` | array of object | yes |   |   |
 | `services[].staff[].staffMemberId` | string | yes |   |   |
@@ -1803,6 +1805,7 @@ Save a one to one from its set-up screen, or make a new one (no serviceId): its 
 | `lengths[].id` | string or null |   | default `null` | One of its other lengths; null for the first or a new one |
 | `lengths[].minutes` | integer | yes | ≥ 5, ≤ 480 |   |
 | `lengths[].price` | number or null | yes |   |   |
+| `lengths[].memberPrice` | number or null |   |   | What someone on a plan pays; null: the same price. Left out, it stays |
 | `lengths[].uses` | integer |   | ≥ 1, ≤ 20, default `1` |   |
 | `staff` | array of object |   | at most 50, default `[]` |   |
 | `staff[].staffMemberId` | string | yes | min length 1, max length 64 |   |
@@ -2371,8 +2374,8 @@ Staff answer somebody who asked for a place: yes books them, as bookFor does and
 | `answer` | `"yes"`, `"no"` | yes |   |   |
 | `paidAtDesk` | boolean |   | default `false` |   |
 | `waitlist` | boolean |   | default `false` | The class is full: put them on its waitlist |
-| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
-| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 12 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books or how many one booking has: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"`, `"people_limit"` | yes | at least 1, at most 13 | The rules you were shown: each refusal's code. Any other rule still refuses |
 | `anyway.reason` | string |   | max length 300 | Why, in your words |
 
 #### Output
@@ -2753,8 +2756,8 @@ Staff book a room for someone on file: how long (one of its lengths, or any minu
 | `amount` | number |   | ≥ 0, ≤ 100000 | Left out, the room's price |
 | `note` | string |   | max length 2000 |   |
 | `sure` | boolean |   | default `false` |   |
-| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
-| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 12 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books or how many one booking has: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"`, `"people_limit"` | yes | at least 1, at most 13 | The rules you were shown: each refusal's code. Any other rule still refuses |
 | `anyway.reason` | string |   | max length 300 | Why, in your words |
 
 #### Output
@@ -2779,8 +2782,8 @@ Staff move someone's room booking to another time of the same room, as long and 
 | `roomBookingId` | string | yes | min length 1, max length 64 |   |
 | `startsAt` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` |   |
 | `sure` | boolean |   | default `false` |   |
-| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
-| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 12 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books or how many one booking has: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"`, `"people_limit"` | yes | at least 1, at most 13 | The rules you were shown: each refusal's code. Any other rule still refuses |
 | `anyway.reason` | string |   | max length 300 | Why, in your words |
 
 #### Output
@@ -3566,6 +3569,10 @@ No fields.
 
 Gear a class needs can be bought with the booking, at the shop's price. On only while [shop](/packs/shop/) is installed and on.
 
+## Prices for some plans
+
+Says which plans a class's or a service's price for people on a plan is for. On only while [memberships](/packs/memberships/) is installed and on.
+
 ## Gear that comes with a plan
 
 Gear is free to borrow or buy for whoever holds one of the plans chosen. On only while [memberships](/packs/memberships/) is installed and on.
@@ -3580,6 +3587,7 @@ Gear is free to borrow or buy for whoever holds one of the plans chosen. On only
 
 The operations its code may call through `ctx.ops`, as its manifest asks for them.
 
+- [`order.onPlan`](/reference/operations/order/#orderonplan)
 - [`order.startHeld`](/reference/operations/order/#orderstartheld)
 - [`order.letGo`](/reference/operations/order/#orderletgo)
 - [`public.list`](/reference/operations/public/#publiclist)

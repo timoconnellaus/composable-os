@@ -41,6 +41,7 @@ A kind of class (Strength, Yoga, Kids): what a series and its classes are of, wi
 | `promotionMinutes` | `number` | Waitlist stops (minutes before) |   | min 0; max 10080; a person's to change | Nobody is moved in from the waitlist after this: a place freed later goes to whoever books first. Empty: the organisation's setting. |
 | `reminderMinutes` | `number` | Reminder (minutes before) |   | min 0; max 2880; a person's to change | When customers booked into a class are emailed a reminder, at most two days before. Empty: the organisation's setting. |
 | `dropInPrice` | `number` | Drop-in price |   | min 0; max 100000; a person's to change | What one class costs someone paying for it on the website, in the organisation's currency. Empty: the organisation's setting; empty there too, no drop-ins. |
+| `memberPrice` | `currency` | Price for people on a plan |   | min 0; a person's to change | What one class costs someone on a plan that doesn't cover it. 0 is free for them. Empty: the same price. |
 | `staffOnly` | `boolean` | Booked by staff only |   | a person's to change | Customers cannot book its classes themselves; staff book them in. |
 | `askFirst` | `boolean` | Ask first |   | a person's to change | Customers ask for a place in its classes, and staff say yes or no on Today. |
 | `agesFrom` | `number` | Ages from |   | min 0; max 120; a person's to change | The youngest it is for. Empty: no youngest. |
@@ -596,7 +597,7 @@ A room one person has for a time: who for, how many, and what paid for it.
 | `gear` | `document` | Gear |   |   | What they said about each thing they need: their own, borrow or buy. The host writes the names and prices. |
 | `gearDue` | `number` | Gear to pay |   | read-only | What the gear they borrow or buy comes to, worked out by the host. |
 | `gearPaid` | `select` | Gear paid |   | one of `with_booking`, `at_desk`; read-only | Paid with the booking, or at the desk. Empty: nothing paid yet. |
-| `anywayRules` | `multiSelect` | Let past |   | one of `ages`, `birth_date_needed`, `needs`, `person_on_hold`, `person_limited`, `who_can`, `not_open`, `closed`, `overlap`, `in_row`, `most_in_day`, `most_at_once`; read-only | What staff let them past when they were booked. |
+| `anywayRules` | `multiSelect` | Let past |   | one of `ages`, `birth_date_needed`, `needs`, `person_on_hold`, `person_limited`, `who_can`, `not_open`, `closed`, `overlap`, `in_row`, `most_in_day`, `most_at_once`, `people_limit`; read-only | What staff let them past when they were booked. |
 | `anywayReason` | `text` | Why they were let past |   | read-only | The reason given, if any. |
 
 ### Relations
@@ -1537,7 +1538,7 @@ One person's place in one class.
 | `movedFrom` | `relation` | Moved from |   | to `bookings.booking`; read-only | The booking this one replaced when it was moved to this class. |
 | `repeat` | `relation` | Booked every week by |   | to `bookings.repeat`; read-only | The weekly booking that made this one. Empty when it was booked by hand. |
 | `note` | `longText` | Staff note |   |   |   |
-| `anywayRules` | `multiSelect` | Let past |   | one of `ages`, `birth_date_needed`, `needs`, `person_on_hold`, `person_limited`, `who_can`, `not_open`, `closed`, `overlap`, `in_row`, `most_in_day`, `most_at_once`; read-only | What staff let them past when they were booked. |
+| `anywayRules` | `multiSelect` | Let past |   | one of `ages`, `birth_date_needed`, `needs`, `person_on_hold`, `person_limited`, `who_can`, `not_open`, `closed`, `overlap`, `in_row`, `most_in_day`, `most_at_once`, `people_limit`; read-only | What staff let them past when they were booked. |
 | `anywayReason` | `text` | Why they were let past |   | read-only | The reason given, if any. |
 | `markedAt` | `datetime` | Attendance marked |   | read-only | When a staff member ticked them as come, or marked them as not come. |
 | `markedBy` | `user` | Marked by |   | read-only | The staff account that marked their attendance. |
@@ -1993,6 +1994,11 @@ One person's place in one class.
   },
   "sellable": {
     "price": "dropInPrice",
+    "memberPrice": {
+      "price": "class.classType.memberPrice",
+      "plans": "class.classType.memberPlans"
+    },
+    "mayBeFree": "members",
     "usedIn": {
       "online": [
         {
@@ -2538,6 +2544,7 @@ A kind of one-to-one session the business offers (personal training, 60 minutes)
 | `bufferBefore` | `number` | Buffer before (minutes) |   | min 0; max 240 | Minutes kept free before each session, for the staff member and the room. |
 | `bufferAfter` | `number` | Buffer after (minutes) |   | min 0; max 240 | Minutes kept free after each session, for the staff member and the room. |
 | `price` | `currency` | Price per session |   | a person's to change | What one session costs when paid for on its own. Empty: not sold per session. |
+| `memberPrice` | `currency` | Price for people on a plan |   | min 0.01; a person's to change | What someone on a plan pays for one. Empty: the same price. |
 | `uses` | `number` | Sessions it uses |   | min 1; max 20; a person's to change | How many sessions of a pass or membership one booking uses. Empty: one. |
 | `photo` | `image` | Photo |   |   |   |
 | `rooms` | `relation` | Rooms it may use |   | to `bookings.room`, many | In the order they are offered: an appointment takes the first one free. Empty: it needs no room. |
@@ -2601,6 +2608,7 @@ A kind of one-to-one session the business offers (personal training, 60 minutes)
       "photo",
       "length",
       "price",
+      "memberPrice",
       "uses",
       "payThere",
       "whoBooks",
@@ -2637,6 +2645,7 @@ A kind of one-to-one session the business offers (personal training, 60 minutes)
       "photo",
       "length",
       "price",
+      "memberPrice",
       "uses",
       "payThere",
       "whoBooks",
@@ -2671,6 +2680,7 @@ One more length a service can be booked for, with its own price.
 | `service` | `relation` | Service | yes | to `bookings.service` |   |
 | `minutes` | `number` | Length (minutes) | yes | min 5; max 480 |   |
 | `price` | `currency` | Price per session |   | a person's to change | What one session of this length costs when paid for on its own. Empty: not sold on its own. |
+| `memberPrice` | `currency` | Price for people on a plan |   | min 0.01; a person's to change | What someone on a plan pays for one. Empty: the same price. |
 | `uses` | `number` | Sessions it uses |   | min 1; max 20; a person's to change | How many sessions of a pass or membership this length uses. Empty: one. |
 
 ### Relations
@@ -2690,6 +2700,7 @@ One more length a service can be booked for, with its own price.
       "service",
       "minutes",
       "price",
+      "memberPrice",
       "uses"
     ],
     "when": {
@@ -2822,7 +2833,7 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
 | `gearDue` | `number` | Gear to pay |   | read-only | What the gear they borrow or buy comes to, worked out by the host. |
 | `gearPaid` | `select` | Gear paid |   | one of `with_booking`, `at_desk`; read-only | Paid with the booking, or at the desk. Empty: nothing paid yet. |
 | `note` | `longText` | Staff note |   |   |   |
-| `anywayRules` | `multiSelect` | Let past |   | one of `ages`, `birth_date_needed`, `needs`, `person_on_hold`, `person_limited`, `who_can`, `not_open`, `closed`, `overlap`, `in_row`, `most_in_day`, `most_at_once`; read-only | What staff let them past when they were booked. |
+| `anywayRules` | `multiSelect` | Let past |   | one of `ages`, `birth_date_needed`, `needs`, `person_on_hold`, `person_limited`, `who_can`, `not_open`, `closed`, `overlap`, `in_row`, `most_in_day`, `most_at_once`, `people_limit`; read-only | What staff let them past when they were booked. |
 | `anywayReason` | `text` | Why they were let past |   | read-only | The reason given, if any. |
 | `markedAt` | `datetime` | Attendance marked |   | read-only | When it was marked attended or not come. |
 | `markedBy` | `user` | Marked by |   | read-only | The staff account that marked it. Empty when the host marked it attended. |

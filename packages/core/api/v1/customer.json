@@ -47413,6 +47413,12 @@
             "maxLength": 64,
             "description": "Only the ticket with this code"
           },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Only this ticket"
+          },
           "state": {
             "type": "string",
             "enum": [
@@ -47501,6 +47507,17 @@
                     "null"
                   ]
                 },
+                "image": {
+                  "description": "The event's picture",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "friend": {
+                  "type": "boolean",
+                  "description": "The place can go to a friend: message the business"
+                },
                 "eventStatus": {
                   "description": "The event's state now: draft, on_sale, ended or cancelled",
                   "type": [
@@ -47533,6 +47550,8 @@
                 "endsAt",
                 "timeZone",
                 "venue",
+                "image",
+                "friend",
                 "eventStatus",
                 "ticketTypeName",
                 "know"

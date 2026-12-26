@@ -510,13 +510,16 @@
 - [stockkeeping-stock](https://docs.composableos.dev/reference/blocks/stockkeeping-stock/): Stock (stage 105 step 3): every part with how many each place holds and the total, a search, and one part opened beside the page to record its opening stock at a place or correct it.
 - [stockkeeping-stocktakes](https://docs.composableos.dev/reference/blocks/stockkeeping-stocktakes/): Stocktakes (stage 105 step 3): the stocktakes not finished and those finished, \"New stocktake\" choosing the place, and one stocktake opened beside the page to count it, see its differences and finish it.
 - [stockkeeping-transfers](https://docs.composableos.dev/reference/blocks/stockkeeping-transfers/): Transfers (stage 105, ADR 1890): the parts asked to go from one place to another.
+- [ticketing-book-event](https://docs.composableos.dev/reference/blocks/ticketing-book-event/): Booking an event by name on a site (stage 183): the ticket, who's coming with what each pays, what they'd like to pay and a gift where the event asks, what giving a place up gives back, and one press.
 - [ticketing-checkout](https://docs.composableos.dev/reference/blocks/ticketing-checkout/): Choosing tickets and paying, for a site (stage 27): quantities per ticket type, pay in full or by deposit when every chosen type offers one, then the payment provider's page.
 - [ticketing-events](https://docs.composableos.dev/reference/blocks/ticketing-events/): The events on sale, and one event's details, for a site's events page (stage 27).
 - [ticketing-my-tickets](https://docs.composableos.dev/reference/blocks/ticketing-my-tickets/): A signed-in customer's tickets, for a site (stage 27).
+- [ticketing-native-events](https://docs.composableos.dev/reference/blocks/ticketing-native-events/): The events coming up, as cards on a tab of the app (a gym's Home): a wide picture, the name, when it is, and \"You're going\" once a place is booked.
 - [ticketing-native-my-tickets](https://docs.composableos.dev/reference/blocks/ticketing-native-my-tickets/): A signed-in customer's tickets, for the mobile app's Tickets tab (stage 27).
 - [ticketing-native-scanner](https://docs.composableos.dev/reference/blocks/ticketing-native-scanner/): The door scanner, for the staff app (stage 27): the camera reads a code, the host checks it in, and the screen says clearly let in or not and why, with a haptic, and counts who was let in on this device.
 - [ticketing-native-ticket](https://docs.composableos.dev/reference/blocks/ticketing-native-ticket/): One ticket with its code, for the mobile app (stage 27): a QR carrying the code alone, large on a white card, with the screen at full brightness while it is shown and as it was afterwards.
 - [ticketing-order](https://docs.composableos.dev/reference/blocks/ticketing-order/): The page the buyer comes back to from the payment provider (stage 27).
+- [ticketing-who-is-coming](https://docs.composableos.dev/reference/blocks/ticketing-who-is-coming/): Everybody coming to an event, on its page (stage 183): a tick for each as they arrive, who is still to sign, one line to everyone going, and calling it off.
 - [ui-address-field](https://docs.composableos.dev/reference/blocks/ui-address-field/)
 - [ui-ages-pick](https://docs.composableos.dev/reference/blocks/ui-ages-pick/): The ages something is for, as staff set them (stage 144; agreed mock-up: .kim/mockups/gym/ages/gym.html, \"Class types\"): nothing until \"Ages\" is pressed, then \"For ages 6 to 12\" with its choices in the sentence.
 - [ui-alert-dialog](https://docs.composableos.dev/reference/blocks/ui-alert-dialog/)
@@ -692,6 +695,7 @@
 - [finance.* operations](https://docs.composableos.dev/reference/operations/finance/): The core operations named finance.*
 - [followUp.* operations](https://docs.composableos.dev/reference/operations/followup/): The core operations named followUp.*
 - [giftCard.* operations](https://docs.composableos.dev/reference/operations/giftcard/): The core operations named giftCard.*
+- [guest.* operations](https://docs.composableos.dev/reference/operations/guest/): The core operations named guest.*
 - [handover.* operations](https://docs.composableos.dev/reference/operations/handover/): The core operations named handover.*
 - [import.* operations](https://docs.composableos.dev/reference/operations/import/): The core operations named import.*
 - [inbox.* operations](https://docs.composableos.dev/reference/operations/inbox/): The core operations named inbox.*

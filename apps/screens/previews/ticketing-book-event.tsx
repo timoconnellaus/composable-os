@@ -13,6 +13,11 @@ const ticketing = createTicketingHooks(
 );
 
 export const width = 640;
+export const click = [
+  { role: "checkbox", name: "Leo" },
+  { role: "button", name: "Add a guest" },
+];
+export const fill = [["Guest 1's name", "Sam Reddy"]];
 
 export default function Preview() {
   return (

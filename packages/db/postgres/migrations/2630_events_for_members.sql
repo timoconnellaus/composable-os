@@ -7,7 +7,10 @@
 -- 4. `core_sellable_refund_due`: several places given up on one order are each owed their own.
 -- 5. `core_family_mail` also sends a guest their link.
 --
--- A release before this one runs on this schema: the index it replaces allowed less.
+-- A release before this one runs on this schema: what it changes only allows more. It is marked
+-- breaking all the same (stage 70): that release knows nothing of member prices, limits or places
+-- given up, and would charge a member the full price of a free place, so a rollback must not cross it.
+-- cos: breaking
 CREATE TABLE core_order_person (
   id text COLLATE "C" PRIMARY KEY,
   order_id text COLLATE "C" NOT NULL REFERENCES core_order (id) ON DELETE CASCADE,
