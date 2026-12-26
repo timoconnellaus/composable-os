@@ -25,6 +25,9 @@
 //   - a new member may end their membership in the business's cooling-off period
 //     (`recurring.coolingOff`, the `coolingOffDays` setting, ADR 0647): the host's
 //     `subscription.coolOff`, every paid period owed back, each refund approved by a person;
+//   - a plan may ask for notice, and its contract for a fee when somebody leaves early
+//     (`recurring.leaving`, stage 161, ADR 2210): off until a person turns it on, kept as agreed on
+//     each subscription, and worked out by the host (`subscription.leaving`);
 //   - every term of a membership or a pass is read-only: only the host (and this pack's own staff
 //     tools, which a person calls) writes it, never a caller of the generic record operations.
 // The tools in tools.ts and plan-tools.ts compose the host's operations and hold no rule of their own.
@@ -34,6 +37,8 @@ import {
   ageFields,
   anywayFields,
   defineExtension,
+  LEAVING_EARLY,
+  LEAVING_NOTICE_UNITS,
 } from "@composable-os/sdk";
 import { membershipsDashboards } from "./dashboards.ts";
 import { buyPlan, plans, savePlan, staffPlans } from "./plan-tools.ts";
@@ -85,6 +90,20 @@ const PAY_NAMES = {
   date: "payDate",
   first: "payFirst",
 };
+
+/** What notice is counted in, and what leaving inside a contract takes (stage 161, ADR 2210). */
+const NOTICE_UNIT_LABELS = {
+  days: "Days",
+  weeks: "Weeks",
+  months: "Months",
+  payments: "More payments",
+} satisfies Record<(typeof LEAVING_NOTICE_UNITS)[number], string>;
+const LEAVE_EARLY_LABELS = {
+  staff: "Only staff can end it",
+  amount: "A set amount",
+  share: "A share of what is left to pay",
+  free: "Nothing",
+} satisfies Record<(typeof LEAVING_EARLY)[number], string>;
 
 /** How a price is shown to members: by the week, or as it is paid. */
 const SHOW_AS = [
@@ -298,6 +317,8 @@ export default defineExtension({
       "public.list",
       // The currency a plan's prices are in, for the plan editor (staff).
       "order.settings.get",
+      // Whether notice and leaving fees are switched on (staff).
+      "extensionSettings.list",
       "allowance.list",
       // Which plans and passes are for someone's age: the member's, or their child's (ADR 2041).
       "person.agesFit",
@@ -442,6 +463,55 @@ export default defineExtension({
           options: SHOW_AS,
           defaultSetting: "showAs",
         },
+        // What leaving takes (stage 161, ADR 2210), asked only of people who join while the business
+        // has it switched on (the `leavingOn` setting). Empty: nothing, as before it could be set.
+        noticeCount: {
+          type: "number",
+          label: "Notice",
+          min: 0,
+          max: 366,
+          step: 1,
+          description: "How much notice {term:customers} give before they leave. Empty or 0: none.",
+          personApproves: true,
+        },
+        noticeUnit: {
+          type: "select",
+          label: "Notice is counted in",
+          options: LEAVING_NOTICE_UNITS.map((value) => ({
+            value,
+            label: NOTICE_UNIT_LABELS[value],
+          })),
+          personApproves: true,
+        },
+        leaveEarly: {
+          type: "select",
+          label: "Leaving during a contract",
+          options: LEAVING_EARLY.map((value) => ({ value, label: LEAVE_EARLY_LABELS[value] })),
+          description: "Never more than what is left to pay. Empty: nothing is asked.",
+          personApproves: true,
+        },
+        leaveAmount: {
+          type: "currency",
+          label: "Leaving fee",
+          min: 0,
+          description: "With a set amount. A price can have its own.",
+          personApproves: true,
+        },
+        leaveShare: {
+          type: "number",
+          label: "Share of what is left (%)",
+          min: 1,
+          max: 100,
+          step: 1,
+          personApproves: true,
+        },
+        leaveReasons: {
+          type: "text",
+          label: "Free with proof for",
+          maxLength: 600,
+          description: "Reasons that make leaving free, with commas between. Staff say yes or no.",
+          personApproves: true,
+        },
         status: { type: "select", label: "Status", default: "draft", options: ON_SALE },
       },
       public: {
@@ -489,6 +559,21 @@ export default defineExtension({
             shown: "shown",
             order: "position",
             saleWindow: { from: "saleFrom", until: "saleTo" },
+            contract: "contract",
+            stops: "stops",
+            leaveAmount: "leaveAmount",
+          },
+          // What leaving takes, kept on the subscription as it was when they joined (ADR 2210).
+          leaving: {
+            settings: { on: "leavingOn", tellDays: "contractTellDays", startWithin: "startWithin" },
+            plan: {
+              noticeCount: "noticeCount",
+              noticeUnit: "noticeUnit",
+              early: "leaveEarly",
+              amount: "leaveAmount",
+              share: "leaveShare",
+              reasons: "leaveReasons",
+            },
           },
           payDay: { settings: PAY_NAMES, plan: PAY_NAMES },
           // Taken once with the first payment, each as its own line (stage 160, ADR 2200).
@@ -499,6 +584,7 @@ export default defineExtension({
             name: "name",
             amount: "amount",
             order: "position",
+            kept: "kept",
           },
           trialDays: "trialDays",
           // Staff pause a membership for a set time (decision 10, ADR 0531): nothing charged, no
@@ -601,6 +687,27 @@ export default defineExtension({
             "The price it moves to by itself when its length is over. Empty: it keeps going at " +
             "the same price.",
         },
+        contract: {
+          type: "boolean",
+          label: "They agree to stay that long",
+          description:
+            "For a price that moves to another: on, its length is a contract; off, a short price " +
+            "to begin with.",
+          personApproves: true,
+        },
+        stops: {
+          type: "boolean",
+          label: "Stops when its length is over",
+          description: "Off: it keeps going at the same price, or moves to another.",
+          personApproves: true,
+        },
+        leaveAmount: {
+          type: "currency",
+          label: "Its own leaving fee",
+          min: 0,
+          description: "Empty: the plan's.",
+          personApproves: true,
+        },
         position: { type: "number", label: "Order", min: 0, max: 1000, step: 1 },
         shown: {
           type: "select",
@@ -624,6 +731,8 @@ export default defineExtension({
           "lengthUnit",
           "length",
           "next",
+          "contract",
+          "stops",
           "position",
           "saleFrom",
           "saleTo",
@@ -653,6 +762,11 @@ export default defineExtension({
           description: "Empty: with every price of the plan.",
         },
         amount: { type: "currency", label: "Amount", required: true, min: 0 },
+        kept: {
+          type: "boolean",
+          label: "Kept when they leave in the cooling-off days",
+          personApproves: true,
+        },
         position: { type: "number", label: "Order", min: 0, max: 1000, step: 1 },
       },
       indexes: [["plan"]],
@@ -1163,6 +1277,37 @@ export default defineExtension({
       default: "weeks",
       options: SHOW_AS,
     },
+    leavingOn: {
+      type: "boolean",
+      label: "Notice and leaving fees",
+      description:
+        "Off, nobody who joins is asked for notice or a leaving fee, whatever a plan says. Ask a " +
+        "lawyer before you turn this on: contracts, notice and leaving fees have rules that differ " +
+        "by place. It counts for people who join after you turn it on.",
+      default: false,
+      personApproves: true,
+    },
+    contractTellDays: {
+      type: "number",
+      label: "Tell people before a contract ends (days)",
+      description:
+        "They get an email with the day it ends, what happens next, the price and how to change " +
+        "it. 0: no email.",
+      default: 30,
+      min: 0,
+      max: 90,
+      step: 1,
+      personApproves: true,
+    },
+    startWithin: {
+      type: "number",
+      label: "People can start up to (days after joining)",
+      description: "They choose the day when they join. 0: they start the day they join.",
+      default: 30,
+      min: 0,
+      max: 90,
+      step: 1,
+    },
     coolingOffDays: {
       type: "number",
       label: "Cooling-off period (days)",
@@ -1170,7 +1315,8 @@ export default defineExtension({
         "A new member may end their membership within this many days of joining, counted to " +
         "the end of the last day, for a full refund of what they paid; each refund is approved " +
         "by a person who may refund. Not for passes, or for members moving over with a " +
-        "continuation offer; once per member. 0: none. Say it in your membership terms; " +
+        "continuation offer; once per member. A joining fee marked as kept on its plan is not " +
+        "given back. 0: none. Say it in your membership terms; " +
         "whether a law asks for one, and how long, is for your lawyer. Shortening it never " +
         "shortens the period of someone who joined before.",
       default: 0,

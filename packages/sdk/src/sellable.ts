@@ -338,7 +338,45 @@ export interface RecurringSpec {
    * line, and never to somebody who already holds a plan of this object. See JoiningFeesSpec.
    */
   joiningFees?: JoiningFeesSpec;
+  /**
+   * What leaving takes (stage 161, ADR 2210): notice, what leaving inside a contract costs and the
+   * reasons that make it free, on each plan, and the settings for the whole business. Kept on a
+   * subscription when it starts, so changing the plan later changes nobody. See PlanLeavingSpec.
+   */
+  leaving?: PlanLeavingSpec;
 }
+
+/**
+ * Where a plan says what leaving takes (ADR 2210). `settings` names settings of the extension:
+ *
+ * - `on`: a boolean a person approves, off to begin with: while it is off nobody who joins is asked
+ *   for notice or a leaving fee. Whether a law allows either is for the business's lawyer.
+ * - `tellDays`: a number, the days before a contract ends that a member is told (0: not told).
+ * - `startWithin`: a number, how many days after joining somebody may choose to start (0: today only).
+ *
+ * `plan` names fields of the plan:
+ *
+ * - `noticeCount`, `noticeUnit`: a number and a select of exactly LEAVING_NOTICE_UNITS. Empty: none.
+ * - `early`: a select of exactly LEAVING_EARLY, for leaving before the contract ends: only staff end
+ *   it, a set `amount` (a price's own `leaveAmount` first), a `share` of what is left, in percent, or
+ *   free. Never more than what is left. Empty: nothing is asked.
+ * - `reasons`: a text field, the reasons that make it free, one a line or with commas between.
+ */
+export interface PlanLeavingSpec {
+  settings: { on: string; tellDays: string; startWithin?: string };
+  plan: {
+    noticeCount: string;
+    noticeUnit: string;
+    early: string;
+    amount: string;
+    share: string;
+    reasons: string;
+  };
+}
+/** What notice is counted in; `payments`: that many more payments. */
+export const LEAVING_NOTICE_UNITS = ["days", "weeks", "months", "payments"] as const;
+/** What leaving inside a contract takes. */
+export const LEAVING_EARLY = ["staff", "amount", "share", "free"] as const;
 
 /**
  * Where a plan's joining fees are (ADR 2200). Every value names a field of `object`:
@@ -349,6 +387,8 @@ export interface RecurringSpec {
  * - `name`: a required text field, what the buyer reads.
  * - `amount`: a required number or currency field, in the major unit; more than 0.
  * - `order`: optional, a number: the order fees are listed in.
+ * - `kept`: optional, a boolean: not given back when a new member leaves in the cooling-off days
+ *   (ADR 2214).
  */
 export interface JoiningFeesSpec {
   object: string;
@@ -357,6 +397,7 @@ export interface JoiningFeesSpec {
   name: string;
   amount: string;
   order?: string;
+  kept?: string;
 }
 
 /** How often a plan's price is paid: by the week, month or year, or `once`, upfront. */
@@ -384,6 +425,10 @@ export const PLAN_PRICE_MAX_COUNT: Readonly<Record<"week" | "month" | "year", nu
  *   The object's own `public` must leave the others out: a customer buys only what they may read.
  * - `order`: optional, a number: the order prices are listed in.
  * - `saleWindow`: optional date or datetime fields: on sale from and until.
+ * - `contract`: optional, a boolean read when the price has a `next`: its length is a contract, not a
+ *   short way in (ADR 2211). A price with no `next` and a length always is one.
+ * - `stops`: optional, a boolean: the subscription ends by itself when the length is over.
+ * - `leaveAmount`: optional, a number or currency: this price's own set amount for leaving early.
  */
 export interface PlanPricesSpec {
   object: string;
@@ -397,6 +442,9 @@ export interface PlanPricesSpec {
   shown?: string;
   order?: string;
   saleWindow?: { from?: string; until?: string };
+  contract?: string;
+  stops?: string;
+  leaveAmount?: string;
 }
 
 /**
@@ -597,6 +645,27 @@ export const sellableManifestSchema = z
               .object({ from: fieldName.optional(), until: fieldName.optional() })
               .strict()
               .optional(),
+            contract: fieldName.optional(),
+            stops: fieldName.optional(),
+            leaveAmount: fieldName.optional(),
+          })
+          .strict()
+          .optional(),
+        leaving: z
+          .object({
+            settings: z
+              .object({ on: fieldName, tellDays: fieldName, startWithin: fieldName.optional() })
+              .strict(),
+            plan: z
+              .object({
+                noticeCount: fieldName,
+                noticeUnit: fieldName,
+                early: fieldName,
+                amount: fieldName,
+                share: fieldName,
+                reasons: fieldName,
+              })
+              .strict(),
           })
           .strict()
           .optional(),
@@ -608,6 +677,7 @@ export const sellableManifestSchema = z
             name: fieldName,
             amount: fieldName,
             order: fieldName.optional(),
+            kept: fieldName.optional(),
           })
           .strict()
           .optional(),
@@ -783,6 +853,16 @@ export function checkObjectSellable(
     }
     if (sellable.recurring.joiningFees) {
       checkJoiningFees(m, name, object, sellable.recurring, `${path}.recurring`, contract);
+    }
+    if (sellable.recurring.leaving) {
+      checkLeaving(
+        m,
+        object,
+        name,
+        sellable.recurring.leaving,
+        `${path}.recurring.leaving`,
+        contract,
+      );
     }
     if (sellable.recurring.payDay) {
       checkPayDay(m, object, name, sellable.recurring.payDay, `${path}.recurring.payDay`, contract);
@@ -1503,6 +1583,74 @@ function checkJoiningFees(
       contract(`${path}.order`, `"${fees.order}" must be a number field of ${local}`);
     }
   }
+  if (fees.kept !== undefined) {
+    const f = field(fees.kept);
+    if (f?.type !== "boolean" || f.many) {
+      contract(`${path}.kept`, `"${fees.kept}" must be a boolean field of ${local}`);
+    }
+  }
+}
+
+/** `recurring.leaving` against the settings and the plan's fields it names (ADR 2210). */
+function checkLeaving(
+  m: ExtensionManifest,
+  plan: ObjectManifest,
+  name: string,
+  leaving: NonNullable<NonNullable<SellableManifest["recurring"]>["leaving"]>,
+  path: string,
+  contract: (path: string, message: string) => void,
+): void {
+  const settings = m.settings ?? {};
+  const setting = (key: string) => (Object.hasOwn(settings, key) ? settings[key] : undefined);
+  const on = setting(leaving.settings.on);
+  if (on?.type !== "boolean" || on.personApproves !== true || on.default === true) {
+    contract(
+      `${path}.settings.on`,
+      `"${leaving.settings.on}" must be a boolean setting of ${m.id} that a person approves (personApproves) and that starts off: whether notice and leaving fees are allowed is for the business to check`,
+    );
+  }
+  for (const key of ["tellDays", "startWithin"] as const) {
+    const named = leaving.settings[key];
+    if (named === undefined) continue;
+    const days = setting(named);
+    if (days?.type !== "number" || days.min === undefined || days.min < 0) {
+      contract(
+        `${path}.settings.${key}`,
+        `"${named}" must be a number setting of ${m.id}, 0 or more`,
+      );
+    }
+  }
+  const field = (key: string) => (Object.hasOwn(plan.fields, key) ? plan.fields[key] : undefined);
+  const { plan: named } = leaving;
+  if (!offersExactly(field(named.noticeUnit), LEAVING_NOTICE_UNITS)) {
+    contract(
+      `${path}.plan.noticeUnit`,
+      `"${named.noticeUnit}" must be a select of ${name} offering ${LEAVING_NOTICE_UNITS.join(", ")}`,
+    );
+  }
+  if (!offersExactly(field(named.early), LEAVING_EARLY)) {
+    contract(
+      `${path}.plan.early`,
+      `"${named.early}" must be a select of ${name} offering ${LEAVING_EARLY.join(", ")}`,
+    );
+  }
+  for (const key of ["noticeCount", "share"] as const) {
+    const f = field(named[key]);
+    if (f?.type !== "number" || f.many) {
+      contract(`${path}.plan.${key}`, `"${named[key]}" must be a number field of ${name}`);
+    }
+  }
+  const amount = field(named.amount);
+  if ((amount?.type !== "number" && amount?.type !== "currency") || amount.many) {
+    contract(
+      `${path}.plan.amount`,
+      `"${named.amount}" must be a number or currency field of ${name}`,
+    );
+  }
+  const reasons = field(named.reasons);
+  if (reasons?.type !== "text" || reasons.many) {
+    contract(`${path}.plan.reasons`, `"${named.reasons}" must be a text field of ${name}`);
+  }
 }
 
 /** `recurring.prices` against the object it names (stage 151, ADR 2110). */
@@ -1591,6 +1739,23 @@ function checkPlanPrices(
       contract(
         `${path}.next`,
         `"${prices.next}" must be a relation (one record) to ${m.id}.${local}`,
+      );
+    }
+  }
+  for (const key of ["contract", "stops"] as const) {
+    const named = prices[key];
+    if (named === undefined) continue;
+    const f = field(named);
+    if (f?.type !== "boolean" || f.many) {
+      contract(`${path}.${key}`, `"${named}" must be a boolean field of ${local}`);
+    }
+  }
+  if (prices.leaveAmount !== undefined) {
+    const f = field(prices.leaveAmount);
+    if ((f?.type !== "number" && f?.type !== "currency") || f.many) {
+      contract(
+        `${path}.leaveAmount`,
+        `"${prices.leaveAmount}" must be a number or currency field of ${local}`,
       );
     }
   }

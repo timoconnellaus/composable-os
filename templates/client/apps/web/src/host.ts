@@ -223,6 +223,48 @@ export async function agreementPdfRoute(request: Request, env: HostEnv): Promise
   return new Response(answer.body, { status: answer.status, headers });
 }
 
+/** Where a signed-in customer's photo is sent (stage 150): proof for leaving a plan, say. */
+export const PHOTO_ROUTE = "/api/v1/photos";
+
+/**
+ * A customer's photo on its way to the host (stage 161), from this site's own hostname: `POST
+ * /api/v1/photos?use=<use>[&person=<id>]` with the file as the body is forwarded over HOST with the
+ * customer's cookie, its size and its type, and nothing else. Whose it may be, how big and how many
+ * are the host's answer (`photo.checkUpload`, which the page calls first, `photo.upload`). It must
+ * come from this site. Null for any other request.
+ */
+export async function photoRoute(request: Request, env: HostEnv): Promise<Response | null> {
+  const url = new URL(request.url);
+  if (url.pathname !== PHOTO_ROUTE) return null;
+  if (request.method !== "POST") return refuse(405, "invalid_input", "Use POST");
+  if (request.headers.get("origin") !== url.origin) {
+    return refuse(403, "forbidden", "Photos are sent from this site only");
+  }
+  const query = new URLSearchParams();
+  for (const name of ["use", "person"]) {
+    const value = url.searchParams.get(name);
+    if (value) query.set(name, value);
+  }
+  const headers: Record<string, string> = {
+    "content-type": request.headers.get("content-type") ?? "application/octet-stream",
+    ...forVisitor(request),
+  };
+  const size = request.headers.get("content-length");
+  if (size) headers["content-length"] = size;
+  const answer = await env.HOST.fetch(`${BOUND}${PHOTO_ROUTE}?${query}`, {
+    method: "POST",
+    headers,
+    body: request.body,
+  });
+  return new Response(answer.body, {
+    status: answer.status,
+    headers: {
+      "content-type": answer.headers.get("content-type") ?? "application/json",
+      "cache-control": "no-store",
+    },
+  });
+}
+
 /** Where this site's pages ask for a picture: `<img src="/api/media/<id>?w=640">`. */
 export const MEDIA_ROUTE = "/api/media/";
 

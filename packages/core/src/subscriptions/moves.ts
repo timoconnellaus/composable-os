@@ -40,6 +40,7 @@ import {
   WAITING_LIFE_MS,
 } from "./changes.ts";
 import type { SubscriptionRow } from "./events.ts";
+import { anyDue, dueLeaving } from "./leaving.ts";
 import { addPeriods, lastPart } from "./terms.ts";
 
 const HOUR = 3_600_000;
@@ -128,7 +129,10 @@ async function dueAsks(db: Kysely<CoreDatabase>, now: string): Promise<DueAsk[]>
     .selectAll()
     .where("moves_at", "is not", null)
     .where("state", "=", "active")
-    .where("cancel_at", "is", null)
+    // Leaving later than the period the price moves in: it moves as agreed (ADR 2212).
+    .where(
+      sql<boolean>`(cancel_at IS NULL OR cancel_at >= current_period_end + (interval_count || ' ' || "interval")::interval)`,
+    )
     .where(sql<boolean>`NOT cancel_at_period_end`)
     .where("current_period_end", ">", now)
     .where(
@@ -281,6 +285,8 @@ function moveChange(ctx: HandlerContext, row: Moving, id: string, step: MoveStep
     to_interval_count: row.then_interval_count,
     // The contract was agreed at joining, with both prices: it does not change here.
     to_committed_until: null,
+    to_leave_terms: null,
+    to_stops_at: null,
     part_amount: step.do === "part" ? step.amount : null,
     pause_from: null,
     pause_until: null,
@@ -338,12 +344,12 @@ export interface PlanPriceSweepOptions {
 
 /**
  * The cron's step for plan prices, every 5 minutes: moves that are due, and plans paid upfront
- * that are over. Nothing when nothing is due: an indexed read or two, no operation, no audit row.
+ * that are over, and people who are leaving (leaving.ts). Nothing when nothing is due: an indexed read or two, no operation, no audit row.
  */
 export async function runPlanPriceSweep(
   crm: CrmDb,
   { integrations, floor, events, clock }: PlanPriceSweepOptions = {},
-): Promise<{ asked: number; ended: number }> {
+): Promise<{ asked: number; ended: number; leaving: number }> {
   const now = (clock?.() ?? new Date()).toISOString();
   const host = {
     actor: "automation" as const,
@@ -355,15 +361,19 @@ export async function runPlanPriceSweep(
     ...(events ? { events } : {}),
     ...(clock ? { clock } : {}),
   };
-  const out = { asked: 0, ended: 0 };
+  const out = { asked: 0, ended: 0, leaving: 0 };
   // One read, of two small indexes, answers for a business with neither.
   const granted = grantedObjects();
   const upfrontDue = granted.length
     ? sql`EXISTS (SELECT 1 FROM core_order_grant WHERE ends_at IS NOT NULL AND ends_at <= ${now}
         AND object_type IN (${sql.join(granted)}))`
     : sql`FALSE`;
-  const found = await sql<{ moves: boolean; upfront: boolean }>`SELECT
+  const found = await sql<{ moves: boolean; upfront: boolean; leaving: boolean }>`SELECT
     EXISTS (SELECT 1 FROM core_subscription WHERE moves_at IS NOT NULL) AS moves,
+    (EXISTS (SELECT 1 FROM core_subscription_leaving WHERE state = 'leaving')
+      OR EXISTS (SELECT 1 FROM core_subscription WHERE stops_at IS NOT NULL)
+      OR EXISTS (SELECT 1 FROM core_subscription WHERE leave_terms IS NOT NULL
+        AND committed_until > ${now})) AS leaving,
     ${upfrontDue} AS upfront`
     .execute(crm.query)
     .then((r) => r.rows[0]);
@@ -371,6 +381,14 @@ export async function runPlanPriceSweep(
     out.asked = (
       (await invokeByName("subscription.moveSweep", {}, host)) as { asked: number }
     ).asked;
+  }
+  if (found?.leaving && anyDue(await dueLeaving(crm.query, now))) {
+    const did = (await invokeByName("subscription.leavingSweep", {}, host)) as {
+      asked: number;
+      fees: number;
+      told: number;
+    };
+    out.leaving = did.asked + did.fees + did.told;
   }
   if (found?.upfront) {
     out.ended = ((await invokeByName("order.upfrontSweep", {}, host)) as { ended: number }).ended;

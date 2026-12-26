@@ -100,15 +100,20 @@ function describeCancel(change: StoredCancel) {
   const when =
     input.when === "now"
       ? "at once, with nothing refunded for the rest of the period"
-      : "when its current paid period ends";
+      : input.when === "at"
+        ? `on ${input.at?.slice(0, 10)}, charged as usual until then and by the time left in its last period`
+        : "when its current paid period ends";
   const builder = buildDescription(
     `Ends subscription ${input.subscriptionId} through ${PROVIDER_TITLES[change.provider]} ${when}. ` +
-      "No money moves; the provider stops charging the card.",
+      "No money moves now; the provider stops charging the card then.",
   )
     .inline("Provider", PROVIDER_TITLES[change.provider])
     .inline("Subscription", input.subscriptionId)
     .inline("Provider's reference", input.subscriptionRef)
-    .inline("When", input.when === "now" ? "Now" : "At the period's end")
+    .inline(
+      "When",
+      input.when === "now" ? "Now" : input.when === "at" ? (input.at ?? "") : "At the period's end",
+    )
     .verbatim("Reason", input.reason);
   return {
     title: sanitizeTitle(`Cancel subscription ${input.subscriptionId}`),
@@ -121,7 +126,10 @@ function describeResume(change: StoredResume) {
   const { input } = change;
   const builder = buildDescription(
     `Keeps subscription ${input.subscriptionId} going through ${PROVIDER_TITLES[change.provider]}: ` +
-      "undoes its cancellation at the period's end, so the card is charged for the next period.",
+      (input.dated
+        ? "takes its end date away, so the card is charged as before. When its last period was cut " +
+          "short, the rest of that period is charged now."
+        : "undoes its cancellation at the period's end, so the card is charged for the next period."),
   )
     .inline("Provider", PROVIDER_TITLES[change.provider])
     .inline("Subscription", input.subscriptionId)

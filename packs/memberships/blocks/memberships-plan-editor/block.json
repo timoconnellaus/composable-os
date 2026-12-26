@@ -8,6 +8,8 @@
     "plan-editor.tsx",
     "price-row.tsx",
     "joining-fees.tsx",
+    "cancelling.tsx",
+    "sentence.tsx",
     "amount-input.tsx",
     "plan-preview.tsx",
     "LICENSE"

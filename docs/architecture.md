@@ -3886,6 +3886,19 @@ renewal that fails is a row owed until it is paid; the email, the fee, the hold 
 the children and telling staff are settings, and nothing new happens until one is set (`owingInUse`).
 Staff read it all at `/owing` (`owing.list`) and on a person's page (`owing.get`).
 
+**Contracts, notice and leaving** (stage 161, ADRs
+[2210](adr/2210-what-leaving-takes-is-kept-on-the-subscription.md) to
+[2215](adr/2215-emails-about-a-plan-are-the-hosts.md), `packages/core/src/subscriptions/leaving*.ts`,
+migration 2410). A plan object names where it says these things (`sellable.recurring.leaving`), and
+`leave_terms` keeps them on each subscription when it starts. `leaving-terms.ts` is pure: from the
+subscription's schedule it works out the last day, every payment until then and the fee, and both the
+screen (`subscription.leaving`) and the cancel use it. `subscription.cancel` writes a
+`core_subscription_leaving` row, then asks the provider for one end (`cancel_at`), and
+`subscription.leavingSweep`, run beside the price moves every five minutes, asks again for an end the
+provider has not shown, puts the leaving fee on the last payment, ends plans that stop and tells people
+their contract is about to end. Its emails are `core_subscription_mail`. `start-later.ts` is the day
+somebody chose to start.
+
 **Subscriptions** (stage 32a, ADRs [0485](adr/0485-recurring-billing-the-provider-runs-the-schedule.md)
 to [0487](adr/0487-the-payer-and-the-holder.md), `packages/core/src/subscriptions/`). The provider
 runs the schedule: it keeps the card, charges each period, retries and ends the subscription; the

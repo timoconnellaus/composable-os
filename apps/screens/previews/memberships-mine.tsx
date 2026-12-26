@@ -5,7 +5,14 @@ import {
 } from "@composable-os/pack-memberships/client";
 import { MyMemberships } from "../../../packs/memberships/blocks/memberships-mine/mine.tsx";
 import { fakeClient, react } from "../src/fake.ts";
-import { coolingOff, family, mineFor, plans, subscriptions } from "./data/memberships.ts";
+import {
+  coolingOff,
+  family,
+  leavingOf,
+  mineFor,
+  plans,
+  subscriptions,
+} from "./data/memberships.ts";
 
 const memberships = createMembershipsHooks(
   react,
@@ -15,6 +22,7 @@ const memberships = createMembershipsHooks(
     "x.memberships.plans": plans,
     "subscription.list": subscriptions,
     "subscription.coolingOff": coolingOff,
+    "subscription.leaving": leavingOf,
   }),
 );
 

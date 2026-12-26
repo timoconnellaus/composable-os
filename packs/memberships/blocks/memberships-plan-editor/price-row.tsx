@@ -1,6 +1,6 @@
 // One price in the plan editor (stage 151): the amount, how often it is paid and how long it lasts
-// in one line, what members see it as under it, and after a length whether it keeps going or moves
-// to another of the plan's prices.
+// in one line, what members see it as under it, and after a length whether it keeps going, moves to
+// another of the plan's prices or stops (stage 161).
 import { priceWords } from "@composable-os/client";
 import {
   EVERY_CHOICES,
@@ -35,6 +35,7 @@ import { AmountInput } from "./amount-input.tsx";
 
 const OTHER = "other";
 const KEEPS = "keeps";
+const STOPS = "stops";
 
 export function PriceRow({
   form,
@@ -67,6 +68,7 @@ export function PriceRow({
     const typed = priceOf(p);
     return typed ? priceWords(typed.amount, currency, everyOf(typed)) : "";
   };
+  const movesWords = (p: PriceForm) => t("gym.memberships.plans.afterMoves", { price: wordsOf(p) });
   const errorId = `plan-price-${price.key}-error`;
   return (
     <div
@@ -169,26 +171,51 @@ export function PriceRow({
         // Its line is kept while the price is empty, so typing one does not move the form.
         <span className="min-h-4 text-xs text-muted-foreground">{shownAs}</span>
       )}
-      {(moves.length > 0 || next) && price.length ? (
+      {price.length && !once ? (
         <SettingSentence
           control="pick"
           before={t("gym.memberships.plans.afterLength", { length: lengthLabel(price) })}
           hasAfter={false}
-          value={next ? wordsOf(next) : t("gym.memberships.plans.afterKeeps")}
+          value={
+            next
+              ? movesWords(next)
+              : t(
+                  price.stops
+                    ? "gym.memberships.plans.afterStops"
+                    : "gym.memberships.plans.afterKeeps",
+                )
+          }
           selectTriggerProps={{
-            value: next?.key ?? KEEPS,
-            onValueChange: (value) => onChange({ next: value === KEEPS ? null : value }),
+            value: next?.key ?? (price.stops ? STOPS : KEEPS),
+            onValueChange: (value) =>
+              onChange({
+                next: value === KEEPS || value === STOPS ? null : value,
+                stops: value === STOPS,
+              }),
           }}
           selectTriggerChildren={
             <>
               <SelectItem value={KEEPS}>{t("gym.memberships.plans.afterKeeps")}</SelectItem>
               {moves.map((p) => (
                 <SelectItem key={p.key} value={p.key}>
-                  {wordsOf(p)}
+                  {movesWords(p)}
                 </SelectItem>
               ))}
+              <SelectItem value={STOPS}>{t("gym.memberships.plans.afterStops")}</SelectItem>
             </>
           }
+        />
+      ) : null}
+      {next && price.length ? (
+        // A short price to begin with holds nobody; a contract that then costs more does.
+        <SettingSentence
+          control="switch"
+          before={t("gym.memberships.plans.afterContract", { length: lengthLabel(price) })}
+          hasAfter={false}
+          switchProps={{
+            checked: price.contract,
+            onCheckedChange: (contract) => onChange({ contract }),
+          }}
         />
       ) : null}
       {onRemove ? (

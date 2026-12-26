@@ -185,6 +185,10 @@ export type FakeSubscription = {
   /** Every this many intervals (stage 151). Absent: 1. */
   intervalCount?: number;
   cancelAtPeriodEnd: boolean;
+  /** Stage 161 (ADR 2210): the moment it ends, when that is after the paid period. */
+  cancelAt?: string | null;
+  /** The last period, cut short at `cancelAt`: when the whole one would have ended. */
+  wholePeriodEnd?: string | null;
   trialEnd: string | null;
   currentPeriodStart: string;
   currentPeriodEnd: string;
@@ -426,6 +430,14 @@ export function fakePayoutRead(payout: FakePayout): PaymentsPayout {
   };
 }
 
+/** The part of the subscription's price for its period up to `until`, of one ending at `end`. */
+function partOfPeriod(sub: FakeSubscription, until: string, end: string): number {
+  const start = Date.parse(sub.currentPeriodStart);
+  return Math.round(
+    (sub.amount * (Date.parse(until) - start)) / Math.max(1, Date.parse(end) - start),
+  );
+}
+
 /** A fake subscription as a read of it at `observedAt`. */
 export function fakeSubscriptionRead(
   sub: FakeSubscription,
@@ -442,7 +454,7 @@ export function fakeSubscriptionRead(
     interval: sub.interval,
     intervalCount: sub.intervalCount ?? 1,
     cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
-    cancelAt: null,
+    cancelAt: sub.cancelAt ?? null,
     trialEnd: sub.trialEnd,
     currentPeriodStart: sub.currentPeriodStart,
     currentPeriodEnd: sub.currentPeriodEnd,
@@ -912,10 +924,10 @@ export class FakePaymentsLedger {
     return this.#kv.get<FakeSubscription>(SUBSCRIPTION + ref) ?? null;
   }
 
-  /** Sets a subscription to end at its period's end (or now), or undoes that. */
+  /** Sets a subscription to end at its period's end, at a moment or now, or undoes that. */
   async changeSubscription(
     ref: string,
-    change: "period_end" | "now" | "resume",
+    change: "period_end" | "now" | "resume" | { at: string },
   ): Promise<{ ok: true; deliveries: FakeWebhookBody[] } | { ok: false; reason: string }> {
     const sub = await this.getSubscription(ref);
     if (!sub) return { ok: false, reason: "no subscription has that reference" };
@@ -933,13 +945,50 @@ export class FakePaymentsLedger {
       this.#putSubscription(sub);
       return { ok: true, deliveries: [this.#delivery("deleted", sub)] };
     }
+    if (typeof change === "object") {
+      // As the host asks for it: never inside what is already paid.
+      if (change.at < sub.currentPeriodEnd) {
+        return { ok: false, reason: "that moment is inside the paid period" };
+      }
+      if (sub.cancelAt === change.at) return { ok: true, deliveries: [] };
+      Object.assign(sub, {
+        cancelAt: change.at,
+        cancelAtPeriodEnd: false,
+        canceledAt: now,
+        endReason: "cancellation_requested",
+      });
+      this.#putSubscription(sub);
+      return { ok: true, deliveries: [this.#delivery("updated", sub)] };
+    }
     const ending = change === "period_end";
+    if (!ending && sub.cancelAt) return { ok: true, deliveries: this.#keep(sub) };
     if (sub.cancelAtPeriodEnd === ending) return { ok: true, deliveries: [] };
     sub.cancelAtPeriodEnd = ending;
     sub.canceledAt = ending ? now : null;
     sub.endReason = ending ? "cancellation_requested" : null;
     this.#putSubscription(sub);
     return { ok: true, deliveries: [this.#delivery("updated", sub)] };
+  }
+
+  /** Takes the end date away; in a last period cut short, charges the rest of it (Stripe's
+   * `always_invoice`). */
+  #keep(sub: FakeSubscription): FakeWebhookBody[] {
+    Object.assign(sub, { cancelAt: null, canceledAt: null, endReason: null });
+    const whole = sub.wholePeriodEnd;
+    if (!whole) {
+      this.#putSubscription(sub);
+      return [this.#delivery("updated", sub)];
+    }
+    const invoice = this.#invoice(sub, "subscription_update");
+    invoice.amountDue = sub.amount - partOfPeriod(sub, sub.currentPeriodEnd, whole);
+    invoice.periodStart = sub.currentPeriodEnd;
+    invoice.periodEnd = whole;
+    sub.currentPeriodEnd = whole;
+    sub.wholePeriodEnd = null;
+    sub.invoices.push(invoice);
+    this.#settle(sub, invoice);
+    this.#putSubscription(sub);
+    return [this.#delivery("updated", sub), this.#delivery("invoice_paid", sub, invoice)];
   }
 
   /**
@@ -1205,7 +1254,7 @@ export class FakePaymentsLedger {
     if (open) return { ok: false, reason: "an invoice is still open" };
     const end = sub.currentPeriodEnd;
     this.#tick();
-    if (sub.cancelAtPeriodEnd) {
+    if (sub.cancelAtPeriodEnd || (sub.cancelAt && sub.cancelAt <= end)) {
       // What still waits is billed on a last invoice of its own, as Stripe's is.
       const last = sub.charges?.length ? this.#invoice(sub, "subscription_cycle", 0) : null;
       if (last) {
@@ -1229,7 +1278,14 @@ export class FakePaymentsLedger {
     }
     sub.currentPeriodStart = end;
     sub.currentPeriodEnd = addInterval(end, sub.interval, sub.intervalCount);
-    const invoice = this.#invoice(sub, "subscription_cycle");
+    // It ends inside this period: the period stops there, and is charged by the time left.
+    let price = sub.amount;
+    if (sub.cancelAt && sub.cancelAt < sub.currentPeriodEnd) {
+      sub.wholePeriodEnd = sub.currentPeriodEnd;
+      price = partOfPeriod(sub, sub.cancelAt, sub.currentPeriodEnd);
+      sub.currentPeriodEnd = sub.cancelAt;
+    }
+    const invoice = this.#invoice(sub, "subscription_cycle", price);
     sub.invoices.push(invoice);
     if (step === "renew" && !sub.declines) {
       this.#settle(sub, invoice);
@@ -1832,7 +1888,14 @@ export class FakeProvider implements PaymentProvider {
   }
 
   async cancelSubscription(input: PaymentsCancelSubscriptionInput): Promise<void> {
-    await this.#change(input.subscriptionRef, input.when);
+    await this.#change(
+      input.subscriptionRef,
+      input.when === "at" && input.at
+        ? { at: input.at }
+        : input.when === "now"
+          ? "now"
+          : "period_end",
+    );
   }
 
   async resumeSubscription(input: PaymentsResumeSubscriptionInput): Promise<void> {
@@ -1941,7 +2004,10 @@ export class FakeProvider implements PaymentProvider {
   }
 
   /** Changes the subscription, then confirms it by webhook once this call has returned. */
-  async #change(ref: string, change: "period_end" | "now" | "resume"): Promise<void> {
+  async #change(
+    ref: string,
+    change: "period_end" | "now" | "resume" | { at: string },
+  ): Promise<void> {
     await this.#send(await this.#options.ledger.changeSubscription(ref, change));
   }
 

@@ -104,6 +104,38 @@ describe("a subscription read back", () => {
   });
 });
 
+describe("ending on a day (stage 161)", () => {
+  const at = "2027-04-14T13:59:59.000Z";
+  const input = { subscriptionId: "sbs_1", subscriptionRef: "sub_1", reason: "Moving away" };
+
+  it("is asked for once, with the date, and never as the period's end", async () => {
+    const { stripe, sent } = provider(() => ({ body: body() }));
+    await stripe.cancelSubscription({ ...input, when: "at", at });
+    const last = sent.at(-1);
+    expect(last?.path).toBe("/v1/subscriptions/sub_1");
+    expect(last?.form).toMatchObject({
+      cancel_at: String(unix(at)),
+      "cancellation_details[comment]": "Moving away",
+    });
+    expect(last?.form).not.toHaveProperty("cancel_at_period_end");
+  });
+
+  it("is taken back with the date cleared, the rest of a period cut short charged now", async () => {
+    const { stripe, sent } = provider(() => ({ body: body() }));
+    await stripe.resumeSubscription({ ...input, dated: true });
+    expect(sent.at(-1)?.form).toEqual({ cancel_at: "", proration_behavior: "always_invoice" });
+    await stripe.resumeSubscription(input);
+    expect(sent.at(-1)?.form).toEqual({ cancel_at_period_end: "false" });
+  });
+
+  it("reads back with its date", () => {
+    expect(stripeSubscriptionRead(body({ cancel_at: unix(at) }), NOW)).toMatchObject({
+      cancelAt: at,
+      cancelAtPeriodEnd: false,
+    });
+  });
+});
+
 describe("what Stripe is asked for", () => {
   const session = {
     body: { id: "cs_1", url: "https://checkout.stripe.test/c/1", expires_at: 1_900_000_000 },

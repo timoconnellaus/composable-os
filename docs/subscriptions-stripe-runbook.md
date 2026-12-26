@@ -308,6 +308,37 @@ has been run.** Set the business to charge tax first, and use a test clock for e
    a last invoice of $10 when the subscription ends, or none. Record which: the host moves an amount no
    invoice took to an order.
 
+## 11. Notice, contracts and leaving (stage 161, ADRs 2210 to 2214)
+**No business turns on "Notice and leaving fees", and no plan that stops goes on sale, until this part has
+been run.** Use a test clock for each customer, with dates close to today.
+
+1. **An end inside a period.** Join at $59 every month with 14 days' notice. Cancel the day before the
+   second payment. **Check 64:** the host's screen shows the last day and a part payment. Stripe's
+   subscription has `cancel_at` at the end of that day. The upcoming invoice shows the same part, to within
+   one cent. Record how Stripe words the line.
+2. Advance to the payment, then past the last day, then three more months. **Check 65:** one invoice for the
+   part, the subscription `canceled` on the day, and no invoice after it.
+3. **Several payments, then a fee.** Notice of 2 payments and a $200 leaving fee inside a 12 month contract.
+   **Check 66:** the first payment is $59 and the last is $259, with "Leaving fee" as its own line and tax
+   on both. One order each, neither flagged.
+4. **Staying.** Cancel as in step 1, then keep it before the payment. **Check 67:** `cancel_at` is gone and
+   the next invoice is a whole $59.
+5. **Staying in the last days.** Cancel as in step 1, take the part payment, then keep it. **Check 68:** the
+   rest of that month is invoiced and paid at once, in the amount the host showed, and the next payment day
+   has not moved.
+6. **A price that moves while they leave.** $14 every 2 weeks for 6 weeks, then $50, with a last day after
+   the move. **Check 69:** the move happens and the last payment is part of $50. The subscription's schedule
+   is released, not cancelled, when the end is set.
+7. **Paused.** Pause a member, then cancel for them with 4 weeks' notice. **Check 70:** the pause ends, the
+   payment taken is the one shown, and `cancel_at` is set within an hour.
+8. **A plan that stops.** A 2 month contract that stops. **Check 71:** two payments, then `canceled`, with
+   nothing after.
+9. **Starting later.** Join today and start in 5 days, with a joining fee. **Check 72:** the fee is taken
+   today and $59 on the day. Leaving before the day takes nothing.
+10. **Cooling off with a fee kept.** Join at $59 with a $75 joining fee and a $20 key fee that is kept, then
+    cool off. **Check 73:** the refund waiting in Approvals is $134, and Stripe refunds that amount with its
+    tax.
+
 ## Afterwards
 Cancel the test subscriptions, delete the test clock if you made one, set customer sign-up back to
 what it was, and record the date, who ran it and every check's result in this file's status line.

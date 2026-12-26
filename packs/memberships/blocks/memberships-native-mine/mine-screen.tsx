@@ -1,42 +1,63 @@
 // A member's memberships and passes in the gym's app (stage 32b), and their section of the app's
-// My account (stage 48), read only: what each allows, what is left this week, this month or in all
+// My account (stage 48): what each allows, what is left this week, this month or in all
 // (the host's count), when it stops or expires, a child's the gym linked to them under the child's
 // name (decision 8), and their membership's billing state in words through My account's one
 // subscriptions part (`native-account-subscriptions`), with a plan change or a pause waiting and
-// "Manage on the website" (`onManage`, which the account shell gives). Joining, buying a pass,
-// cancelling, resuming, changing plan and the card are on the web only (`noPurchase`: the block
-// lint refuses a billing operation or a purchase here). Cooling off (stage 44 step 7, ADR 0647)
+// "Manage on the website" (`onManage`, which the account shell gives). They cancel here, on a screen
+// that says the last day and what is still to pay first, and can stay after all until then (stage
+// 161, ADR 2212). Joining, buying a pass, changing plan and the card are on the web only
+// (`noPurchase`: the block lint refuses a billing operation or a purchase here). Cooling off (stage 44 step 7, ADR 0647)
 // too: while the host says a new member may end their membership for a full refund, the app says
 // until when and that it is done on the website; a membership ended that way says where its refund
 // is. The window is the host's, never the app's.
-import { say } from "@composable-os/client";
-import type { Holding, MembershipsHooks } from "@composable-os/pack-memberships/client";
+import { accountErrorWords, canCancel, canResume, say } from "@composable-os/client";
+import type {
+  Holding,
+  MembershipSubscription,
+  MembershipsHooks,
+} from "@composable-os/pack-memberships/client";
 import {
   agreedWords,
   allowsWords,
   changeWords,
+  contractLeftWords,
   coolingOffClosedWords,
   coolOffProgressWords,
   day,
+  declinedWords,
   isLive,
+  leavingNow,
   leftWords,
   localDay,
+  noticeSays,
   subscriptionStatus,
 } from "@composable-os/pack-memberships/client";
+import { t } from "@composable-os/pack-memberships/messages";
+import { useState } from "react";
 import { MySubscriptions } from "../native-account-subscriptions/subscriptions.tsx";
+import { Button } from "../native-base/button.tsx";
 import { List } from "../native-base/list.tsx";
 import { Row } from "../native-base/row.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
+import { type AddProof, CancelMembershipScreen, LeavingLines } from "./cancel-screen.tsx";
 
 type Hooks = Pick<MembershipsHooks, "useMine" | "useMySubscriptions" | "useCoolingOff"> &
-  Partial<Pick<MembershipsHooks, "useFamily">>;
+  Partial<
+    Pick<
+      MembershipsHooks,
+      "useFamily" | "useLeaving" | "useCancelSubscription" | "useResumeSubscription"
+    >
+  >;
 
 export function MyMembershipsScreen({
   memberships,
+  addProof,
   onManage,
 }: {
   memberships: Hooks;
+  /** Draws the button that adds a photo of the proof, for leaving free: the app's camera. */
+  addProof?: AddProof;
   /** Opens the business's website account page (the account shell gives it). */
   onManage?: () => void;
 }) {
@@ -48,6 +69,75 @@ export function MyMembershipsScreen({
   const cooledOff = all.filter(
     (sub) => !isLive(sub) && statusOf(sub.id)?.coolOff?.state === "ended",
   );
+  const { useLeaving, useCancelSubscription, useResumeSubscription } = memberships;
+  const leaving = useLeaving?.(all.filter(isLive).map((sub) => sub.id));
+  const leavingOf = (id: string) => leaving?.data?.items.find((i) => i.id === id);
+  const [cancelling, setCancelling] = useState<string | null>(null);
+  const cancelled = all.find((sub) => sub.id === cancelling);
+  if (cancelled && useLeaving && useCancelSubscription) {
+    return (
+      <CancelMembershipScreen
+        memberships={{ useLeaving, useCancelSubscription }}
+        sub={cancelled}
+        cooling={statusOf(cancelled.id)}
+        addProof={addProof}
+        onManage={onManage}
+        onBack={() => setCancelling(null)}
+        onDone={() => {
+          setCancelling(null);
+          void subs.refetch?.();
+          void leaving?.refetch?.();
+        }}
+      />
+    );
+  }
+  /** One already leaving, with what is still to pay, or the contract they are in; and the button. */
+  const below = (sub: MembershipSubscription) => {
+    const item = leavingOf(sub.id);
+    const now = leavingNow(item, sub.currency);
+    const said = [
+      declinedWords(item),
+      ...(now ? [] : [contractLeftWords(item), noticeSays(item)]),
+    ].filter(Boolean);
+    return (
+      <>
+        {now ? (
+          <>
+            <Text weight="semibold">{now.title}</Text>
+            {now.says ? <Text>{now.says}</Text> : null}
+            <LeavingLines lines={now.lines} />
+            {now.staying ? <Text>{now.staying}</Text> : null}
+          </>
+        ) : null}
+        {said.map((words) => (
+          <Text key={words}>{words}</Text>
+        ))}
+        {useResumeSubscription &&
+        (canResume(sub) || (item?.leaving && item.leaving.how !== "stops")) ? (
+          <Keep
+            useResumeSubscription={useResumeSubscription}
+            id={sub.id}
+            onKept={() => {
+              void subs.refetch?.();
+              void leaving?.refetch?.();
+            }}
+          />
+        ) : null}
+        {useCancelSubscription &&
+        item?.options.length &&
+        !item.leaving &&
+        canCancel(sub) &&
+        !statusOf(sub.id)?.coolOff?.open ? (
+          <Button
+            quiet
+            destructive
+            label={t("gym.memberships.cancelMembership")}
+            onPress={() => setCancelling(sub.id)}
+          />
+        ) : null}
+      </>
+    );
+  };
   return (
     <Screen title="My memberships">
       {isPending ? (
@@ -61,6 +151,7 @@ export function MyMembershipsScreen({
       ) : null}
       <MySubscriptions
         account={{ useSubscriptions: memberships.useMySubscriptions }}
+        below={below}
         onManage={onManage}
         empty={null}
         status={subscriptionStatus}
@@ -87,6 +178,33 @@ export function MyMembershipsScreen({
         />
       ) : null}
     </Screen>
+  );
+}
+
+/** They stay after all, any time until their last day. */
+function Keep({
+  useResumeSubscription,
+  id,
+  onKept,
+}: Pick<MembershipsHooks, "useResumeSubscription"> & { id: string; onKept: () => void }) {
+  const resume = useResumeSubscription();
+  const [problem, setProblem] = useState<string | null>(null);
+  return (
+    <>
+      <Button
+        label={t("gym.memberships.keepMyMembership")}
+        busy={resume.isPending}
+        onPress={() => {
+          setProblem(null);
+          resume.mutateAsync({ id }).then(onKept, (e) => setProblem(accountErrorWords(e)));
+        }}
+      />
+      {problem ? (
+        <Text tone="danger" accessibilityRole="alert">
+          {problem}
+        </Text>
+      ) : null}
+    </>
   );
 }
 

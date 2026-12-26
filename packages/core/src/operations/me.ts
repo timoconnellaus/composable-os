@@ -483,13 +483,14 @@ const deletePreviewSchema = z.object({
             id: z.string(),
             title: z.string(),
             state: z.string(),
-            why: z.enum(["end_date_later", "state", "more"]),
+            why: z.enum(["end_date_later", "state", "more", "terms"]),
           }),
         )
         .describe(
           "Subscriptions you pay that deleting does not end, which may still charge until staff " +
             "end them: an end date set after the period paid for (end_date_later), waiting for " +
-            "a first payment, unpaid or paused (state), or more than one deletion ends (more)",
+            "a first payment, unpaid or paused (state), more than one deletion ends (more), or " +
+            "with notice or a contract, so you cancel it first (terms)",
         ),
       dependantsWithoutGuardian: z.number(),
     })

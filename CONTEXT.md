@@ -3513,6 +3513,22 @@ _Avoid_: tier, rate, option (a product's size or colour)
 The length someone agrees to when they join, kept as the subscription's last committed moment.
 _Avoid_: term, lock-in, agreement (a document someone signs, stage 44)
 
+**Notice** (stage 161)
+How long somebody carries on after saying they are leaving, in days, weeks, months or payments. It is the
+one on their plan when they joined (ADR 2210).
+_Avoid_: cancellation period
+
+**Last day** (stage 161)
+The day a subscription ends for somebody who is leaving: when their notice or what they paid for runs out,
+whichever is later. The host works it out and shows it with every payment still to come before they
+confirm (ADR 2212).
+_Avoid_: end date (staff's word for a contract's end), termination date
+
+**Leaving fee** (stage 161)
+What leaving inside a contract costs, never more than what is left to pay. It is taken with the last
+payment.
+_Avoid_: exit fee, cancellation fee, penalty
+
 **Payment day**
 The day a plan is charged: the day each person joined, or one day shared by everybody (a weekday,
 or a date from 1 to 28), the days until the first one charged by the day or as a full payment

@@ -298,7 +298,7 @@ export interface DeletePreview {
       id: string;
       title: string;
       state: string;
-      why: "end_date_later" | "state" | "more";
+      why: "end_date_later" | "state" | "more" | "terms";
     }[];
     dependantsWithoutGuardian: number;
   };
@@ -1276,7 +1276,9 @@ export function deletePreviewWords(
         ? `${sub.title}: it has an end date set later, and may charge until the business ends it`
         : sub.why === "state"
           ? `${sub.title}: it cannot be ended this way now, and may charge until the business ends it`
-          : `${sub.title}: the business ends it, and it may charge until then`,
+          : sub.why === "terms"
+            ? `${sub.title}: it has notice or a contract, so deleting your account doesn't end it. Cancel it first in Membership`
+            : `${sub.title}: the business ends it, and it may charge until then`,
     );
   }
   if (staff.dependantsWithoutGuardian) {

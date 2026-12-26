@@ -4708,6 +4708,10 @@ export interface CoreSubscriptionCheckoutTable {
   first_until: Defaulted<Timestamp | null>;
   /** Migration 2400 (stage 160): the joining fees agreed. Null: none. */
   fees: Defaulted<string | null>;
+  /** Migration 2410 (stage 161): what leaving takes, a later start and a stop. */
+  leave_terms: Defaulted<string | null>;
+  starts_at: Defaulted<Timestamp | null>;
+  stops_at: Defaulted<Timestamp | null>;
 }
 
 /** Migration 0530: a subscription the provider runs and the host mirrors. */
@@ -4754,6 +4758,11 @@ export interface CoreSubscriptionTable {
   then_amount: Defaulted<number | null>;
   then_interval: Defaulted<SubscriptionInterval | null>;
   then_interval_count: Defaulted<number | null>;
+  /** Migration 2410 (stage 161): what leaving takes, a later start and a stop. */
+  leave_terms: Defaulted<string | null>;
+  starts_at: Defaulted<Timestamp | null>;
+  stops_at: Defaulted<Timestamp | null>;
+  contract_told: Defaulted<Timestamp | null>;
 }
 
 /**
@@ -4824,6 +4833,54 @@ export interface CoreSubscriptionChangeTable {
   to_interval_count: Defaulted<number | null>;
   to_committed_until: Defaulted<Timestamp | null>;
   part_amount: Defaulted<number | null>;
+  /** Migration 2410 (stage 161): what leaving takes, a later start and a stop. */
+  to_leave_terms: Defaulted<string | null>;
+  to_stops_at: Defaulted<Timestamp | null>;
+}
+
+/** Migration 2410 (stage 161, ADR 2211): somebody leaving a subscription, from the day they said so. */
+export interface CoreSubscriptionLeavingTable {
+  id: string;
+  subscription_id: string;
+  person_id: Defaulted<string | null>;
+  state: "asked" | "leaving" | "left" | "kept" | "declined" | "withdrawn";
+  how: "notice" | "contract" | "date" | "stops";
+  asked_at: Timestamp;
+  asked_by: string;
+  why: Defaulted<string | null>;
+  free_reason: Defaulted<string | null>;
+  proof_file: Defaulted<string | null>;
+  ends_at: Defaulted<Timestamp | null>;
+  fee: Defaulted<number>;
+  fee_charge_id: Defaulted<string | null>;
+  decided_by: Defaulted<string | null>;
+  decided_at: Defaulted<Timestamp | null>;
+  answer: Defaulted<string | null>;
+  call_outcome: Defaulted<"sent" | "pending" | "unknown" | "refused" | null>;
+  call_error: Defaulted<string | null>;
+  called_at: Defaulted<Timestamp | null>;
+  closed_at: Defaulted<Timestamp | null>;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+/** Migration 2410 (stage 161): the host's emails about a subscription's terms. */
+export interface CoreSubscriptionMailTable {
+  id: string;
+  subscription_id: string;
+  person_id: Defaulted<string | null>;
+  what: "joined" | "contract_ends" | "leaving" | "declined";
+  about: string;
+  to_address: string;
+  state: "queued" | "sending" | "sent" | "waiting" | "failed" | "cancelled";
+  send_key: string;
+  attempts: Defaulted<number>;
+  next_at: Defaulted<Timestamp | null>;
+  claimed_at: Defaulted<Timestamp | null>;
+  sent_at: Defaulted<Timestamp | null>;
+  pending_action_id: Defaulted<string | null>;
+  error: Defaulted<string | null>;
+  created_at: Timestamp;
 }
 
 /**
@@ -6101,6 +6158,8 @@ export interface CoreDatabase {
   core_subscription_offer: CoreSubscriptionOfferTable;
   core_subscription_grant: CoreSubscriptionGrantTable;
   core_subscription_change: CoreSubscriptionChangeTable;
+  core_subscription_leaving: CoreSubscriptionLeavingTable;
+  core_subscription_mail: CoreSubscriptionMailTable;
   core_subscription_cool_off: CoreSubscriptionCoolOffTable;
   core_subscription_cool_off_action: CoreSubscriptionCoolOffActionTable;
   core_sellable_once: CoreSellableOnceTable;

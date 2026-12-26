@@ -997,6 +997,12 @@
       "risk": "read"
     },
     {
+      "name": "subscription.leaving",
+      "audiences": ["staff", "customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
       "name": "subscription.list",
       "audiences": ["staff", "customer"],
       "risk": "read"

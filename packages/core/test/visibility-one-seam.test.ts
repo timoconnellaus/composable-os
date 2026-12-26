@@ -467,8 +467,13 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // payer checked by the host itself (a customer's own is the one they pay for, ADR 0487), their
   // paid orders and the refunds owed on them, and (in the end's batch and its follow-ups) the
   // bookings ahead the cooled-off membership paid for and the member's own waiting places, by the
-  // host.
-  "subscriptions/cooling-off.ts": [4, WHY.host],
+  // host. The fifth: which of those orders is the first, whose ticked fees are kept (ADR 2214).
+  "subscriptions/cooling-off.ts": [5, WHY.host],
+  // Leaving (stage 161, ADR 2212): the dates of one subscription's last paid period, to work out
+  // what ending its pause takes. The caller's right to that subscription is checked before.
+  "subscriptions/leaving.ts": [1, WHY.host],
+  // The names on staff's list of people who asked to leave (subscriptions:manage).
+  "subscriptions/leaving-read.ts": [1, WHY.host],
   // `hasBought` (ADR 0458, #221): whose address it is, before anyone has signed in (no caller).
   // `samePeople` (ADR 0692): the ids of the People sharing a folded address with one the host
   // already has, for its own one-per-Person checks; never answered to a caller.

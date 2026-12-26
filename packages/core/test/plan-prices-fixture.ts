@@ -1,7 +1,7 @@
 // The fixture extension of the plan prices tests (stage 151): a plan with prices of their own
 // records, one payment day for everybody, and the membership a plan grants.
 import type { ExtensionManifest } from "@composable-os/sdk";
-import { AGES, ageFields } from "@composable-os/sdk";
+import { AGES, ageFields, LEAVING_EARLY, LEAVING_NOTICE_UNITS } from "@composable-os/sdk";
 import { manifest } from "./extension-helpers.ts";
 import { CURRENCY } from "./order-fixtures.ts";
 
@@ -21,14 +21,46 @@ const PAY_NAMES = { day: "payDay", weekday: "payWeekday", date: "payDate", first
 
 /**
  * `prices: false`: the plan as it was before, with one price of its own a month. `fees`: joining
- * fees of their own records, on a plan or one of its prices (stage 160).
+ * fees of their own records, on a plan or one of its prices (stage 160). `leaving`: notice, what
+ * leaving a contract costs, a later start and the cooling-off days (stage 161).
  */
 export function planPricesFixture(
   id: string,
-  { prices = true, fees = false } = {},
+  { prices = true, fees = false, leaving = false } = {},
 ): ExtensionManifest {
   return manifest(id, {
-    ...(prices ? { settings: PAY_DAY } : {}),
+    ...(prices
+      ? {
+          settings: {
+            ...PAY_DAY,
+            ...(leaving
+              ? {
+                  leavingOn: {
+                    type: "boolean" as const,
+                    label: "Notice and leaving fees",
+                    default: false,
+                    personApproves: true,
+                  },
+                  tellDays: { type: "number" as const, label: "Told before", default: 30, min: 0 },
+                  startWithin: {
+                    type: "number" as const,
+                    label: "Start within",
+                    default: 0,
+                    min: 0,
+                  },
+                  coolingOffDays: {
+                    type: "number" as const,
+                    label: "Cooling off",
+                    default: 0,
+                    min: 0,
+                    max: 90,
+                    personApproves: true,
+                  },
+                }
+              : {}),
+          },
+        }
+      : {}),
     objects: {
       plan: {
         label: "Plan",
@@ -41,6 +73,20 @@ export function planPricesFixture(
           status: select("Status", ["draft", "on_sale", "retired"]),
           ...ageFields(),
           ...(prices ? PAY_DAY : {}),
+          ...(leaving
+            ? {
+                noticeCount: { type: "number" as const, label: "Notice" },
+                noticeUnit: select("Notice in", LEAVING_NOTICE_UNITS),
+                leaveEarly: select("Leaving early", LEAVING_EARLY),
+                leaveAmount: {
+                  type: "currency" as const,
+                  label: "Leaving fee",
+                  currency: CURRENCY,
+                },
+                leaveShare: { type: "number" as const, label: "Share of what is left" },
+                leaveReasons: { type: "text" as const, label: "Free for" },
+              }
+            : {}),
         },
         ages: AGES,
         public: { read: ["title", "uses"], when: { field: "status", in: ["on_sale"] } },
@@ -62,6 +108,9 @@ export function planPricesFixture(
                     shown: "shown",
                     order: "position",
                     saleWindow: { from: "saleFrom", until: "saleTo" },
+                    ...(leaving
+                      ? { contract: "contract", stops: "stops", leaveAmount: "leaveAmount" }
+                      : {}),
                   },
                   payDay: { settings: PAY_NAMES, plan: PAY_NAMES },
                 }
@@ -75,6 +124,23 @@ export function planPricesFixture(
                     name: "name",
                     amount: "amount",
                     order: "position",
+                    ...(leaving ? { kept: "kept" } : {}),
+                  },
+                }
+              : {}),
+            ...(leaving
+              ? {
+                  coolingOff: { setting: "coolingOffDays" },
+                  leaving: {
+                    settings: { on: "leavingOn", tellDays: "tellDays", startWithin: "startWithin" },
+                    plan: {
+                      noticeCount: "noticeCount",
+                      noticeUnit: "noticeUnit",
+                      early: "leaveEarly",
+                      amount: "leaveAmount",
+                      share: "leaveShare",
+                      reasons: "leaveReasons",
+                    },
                   },
                 }
               : {}),
@@ -131,6 +197,17 @@ export function planPricesFixture(
                 position: { type: "number" as const, label: "Order" },
                 saleFrom: { type: "date" as const, label: "On sale from" },
                 saleTo: { type: "date" as const, label: "On sale to" },
+                ...(leaving
+                  ? {
+                      contract: { type: "boolean" as const, label: "A contract" },
+                      stops: { type: "boolean" as const, label: "Stops" },
+                      leaveAmount: {
+                        type: "currency" as const,
+                        label: "Leaving fee",
+                        currency: CURRENCY,
+                      },
+                    }
+                  : {}),
               },
               public: {
                 read: ["title", "plan", "amount", "unit", "count", "lengthUnit", "length", "next"],
@@ -161,6 +238,7 @@ export function planPricesFixture(
                   required: true,
                 },
                 position: { type: "number" as const, label: "Order" },
+                ...(leaving ? { kept: { type: "boolean" as const, label: "Kept" } } : {}),
               },
             },
           }

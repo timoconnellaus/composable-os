@@ -111,3 +111,9 @@ A membership plan's price is no longer a field of the plan paid every month: `me
 records hold it, and the upgrade gave each plan one with what it had, every month and no contract. The
 pack gains the payment day and "show prices by the week" settings, the plan editor in place of the
 general form, and the plans list and plan page that show each price.
+
+## Amended 2026-12-25 (stage 161, ADRs 2210 to 2215)
+A plan says how much notice it asks for, what leaving a contract costs and which reasons make it free. A
+price says whether its length is a contract and whether it stops. Members cancel, see their last day and
+every payment first, and can stay until that day. Staff answer the people whose contract only staff can
+end.

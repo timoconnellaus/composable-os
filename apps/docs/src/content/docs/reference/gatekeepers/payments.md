@@ -312,8 +312,14 @@ export interface PaymentsCancelSubscriptionInput {
   subscriptionId: string;
   /** The provider's subscription reference. */
   subscriptionRef: string;
-  /** `period_end`: it ends when the paid period does. `now`: it ends at once, nothing refunded. */
-  when: "period_end" | "now";
+  /**
+   * `period_end`: it ends when the paid period does. `now`: it ends at once, nothing refunded.
+   * `at`: it ends at the moment given, after the paid period (stage 161, ADR 2210). It is charged as
+   * usual until then, and the last payment is for the part of its period up to that moment.
+   */
+  when: "period_end" | "now" | "at";
+  /** With `at`: the moment, ISO 8601. */
+  at?: string;
   /** 1 to 500 characters, shown to the approver. */
   reason: string;
   /**
@@ -324,10 +330,15 @@ export interface PaymentsCancelSubscriptionInput {
   askKey?: string;
 }
 
-/** What `resumeSubscription()` takes: undo a cancellation at the period's end before it happens. */
+/** What `resumeSubscription()` takes: undo a cancellation before it happens. */
 export interface PaymentsResumeSubscriptionInput {
   subscriptionId: string;
   subscriptionRef: string;
+  /**
+   * It was set to end at a moment (`when: "at"`): the date is taken away. When its last, part-paid
+   * period has begun, the rest of that period is charged at once.
+   */
+  dated?: boolean;
 }
 
 /**

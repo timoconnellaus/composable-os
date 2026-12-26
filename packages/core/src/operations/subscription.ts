@@ -5,7 +5,10 @@
 //   subscription.quote    staff, customers and the public   what a plan's price comes to, first
 //   subscription.get      staff; a customer, their own      one subscription through the seam
 //   subscription.list     staff; a customer, their own      a page of subscriptions
-//   subscription.cancel   staff (subscriptions:manage); a customer, their own: end it at period end
+//   subscription.cancel   staff (subscriptions:manage); a customer, their own: leave it
+//   subscription.leaving  staff; a customer, their own: the last day, the payments and the fee, first
+//   subscription.leavingRequests, .leavingAnswer
+//                         staff (subscriptions:manage): who waits for a yes to leave, and the answer
 //   subscription.resume   staff (subscriptions:manage); a customer, their own: undo that
 //   subscription.portal   a customer                        the provider's portal: card, invoices
 //   subscription.change   staff (subscriptions:manage); a customer, their own: another plan
@@ -34,7 +37,7 @@ import { ForbiddenError } from "../errors.ts";
 import { SUBSCRIPTION_STATES } from "../fields/subscription.ts";
 import { filterSchema } from "../filter.ts";
 import { LIST_MAX_LIMIT, sortSchema } from "../list.ts";
-import { afterCommit, defineOperation, type HandlerContext } from "../operation.ts";
+import { afterCommit, defineOperation, type HandlerContext, runAfterCommit } from "../operation.ts";
 import {
   requestPause,
   requestPlanChange,
@@ -49,11 +52,12 @@ import {
   sweepCoolOffs,
 } from "../subscriptions/cooling-off.ts";
 import { MAX_JOINING_FEES } from "../subscriptions/fees.ts";
+import { answerLeaving, leave, sweepLeaving } from "../subscriptions/leaving.ts";
+import { leavingAnswer, leavingRequests } from "../subscriptions/leaving-read.ts";
 import { sweepMoves } from "../subscriptions/moves.ts";
 import { subscriptionPayments } from "../subscriptions/payments.ts";
 import { quotePlan } from "../subscriptions/quote.ts";
 import {
-  cancelAtPeriodEnd,
   cancelNow,
   openPortal,
   resumeSubscription,
@@ -216,6 +220,15 @@ function fromRecord(record: VisibleRecord, staff: boolean): Subscription {
   });
 }
 
+const startDay = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "A day, YYYY-MM-DD")
+  .optional()
+  .describe(
+    "Start on a later day than today, within the days the business allows (`startChoice` of the " +
+      "quote): joining fees are taken now, and the first payment on that day",
+  );
+
 const joiningFeesSchema = z.array(
   z.object({
     id: z.string().describe("The fee's record"),
@@ -288,6 +301,7 @@ export const subscriptionStart = defineOperation({
       .max(MAX_JOINING_FEES)
       .optional()
       .describe("Staff only: joining fees not charged to this person, by id"),
+    startsOn: startDay,
   }),
   output: z.object({
     subscriptionId: z.string(),
@@ -308,6 +322,7 @@ export const subscriptionStart = defineOperation({
       .string()
       .nullable()
       .describe("Free until this moment (a continuation offer taken), then charged; else null"),
+    startsOn: z.string().nullable().describe("The day it starts, when one was chosen"),
     noTrial: z
       .enum(NO_TRIAL_REASONS)
       .nullable()
@@ -381,6 +396,7 @@ export const subscriptionQuote = defineOperation({
       .describe(
         "Staff only: who would hold it. Someone already on such a plan pays no joining fee.",
       ),
+    startsOn: startDay,
   }),
   output: z.object({
     planId: z.string(),
@@ -407,6 +423,30 @@ export const subscriptionQuote = defineOperation({
       .describe("Every payment, in the order they are taken"),
     committedUntil: when.describe("The contract's last moment; null with no contract"),
     movesAt: when.describe("When the price moves to the next one"),
+    stopsAt: when.describe("It stops by itself with its contract, then"),
+    leaving: z
+      .object({
+        notice: z
+          .object({ unit: z.enum(["days", "weeks", "months", "payments"]), count: z.number() })
+          .nullable(),
+        early: z
+          .object({
+            how: z.enum(["staff", "free", "amount", "share"]),
+            amount: z.number().optional(),
+            percent: z.number().optional(),
+          })
+          .nullable()
+          .describe("What leaving before the contract ends takes"),
+        reasons: z.array(z.string()).describe("What makes leaving free, with proof"),
+        payments: z.number().nullable().describe("Payments the contract comes to"),
+      })
+      .nullable()
+      .describe("What leaving takes for somebody who joins now, kept as it is when they join"),
+    startChoice: z
+      .object({ from: z.string(), to: z.string() })
+      .nullable()
+      .describe("The first and last later day they may start on; null: it starts today"),
+    startsOn: z.string().nullable().describe("The day it starts, when one was chosen"),
     endsAt: when.describe("When a plan paid once ends by itself"),
   }),
   permission: "records:read",
@@ -498,47 +538,301 @@ const changeOutput = z.object({
     .describe("Asked of the provider; the subscription shows it once the provider confirms"),
 });
 
+const lastDay = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "A day, YYYY-MM-DD")
+  .describe("The last day, in the business's calendar");
+
 export const subscriptionCancel = defineOperation({
   name: "subscription.cancel",
   description:
-    "End a subscription when its current paid period (or trial) ends: nothing more is charged, " +
-    "and what it gives lasts until then. A signed-in customer cancels their own; staff any, with the subscriptions:manage permission. " +
-    "Nothing is refunded (a period's refund is order.refund). It can be undone until the period " +
-    "ends (subscription.resume). Asked of the payment provider: the subscription shows it once " +
-    "the provider confirms. Staff can instead end it at once (`now: true`): nothing more is " +
-    "charged, nothing is refunded and what it gives stops when the provider confirms; a customer " +
-    "cannot. A person decides, not an AI assistant.",
+    "Leave a subscription. The host works out the last day: when what is paid (or the trial) runs " +
+    "out, or after the notice agreed to at joining; until then it carries on and is charged as " +
+    "usual, the last payment only for the days used. Leaving inside a contract may cost what was " +
+    "agreed (`subscription.leaving` says the last day, every payment to come and the fee first). A " +
+    "signed-in customer cancels their own, whatever the business has set: when only staff can end " +
+    "the contract, or for a reason that makes it free (`freeReason`, with a photo as `proof`), it " +
+    "is sent to staff as a request and nothing is charged for leaving meanwhile. Staff cancel any, " +
+    "with subscriptions:manage: on a day they choose (`endsOn`), without the fee (`leaveOutFee`), " +
+    "or at once (`now`), when nothing more is charged and nothing refunded. Ending one that is " +
+    "paused ends the pause. Bookings it pays for after the last day are cancelled. It can be undone " +
+    "until the last day (subscription.resume). Asked of the payment provider: the subscription " +
+    "shows it once the provider confirms. A person decides, not an AI assistant.",
   input: z.object({
     id: subscriptionId,
-    reason: z.string().trim().min(1).max(500).default("Cancelled by the payer").describe("Why"),
+    reason: z.string().trim().min(1).max(500).optional().describe("Why, in the person's words"),
+    how: z
+      .enum(["notice", "contract"])
+      .optional()
+      .describe("notice (the default): after the notice; contract: when the contract ends, no fee"),
+    freeReason: z
+      .string()
+      .trim()
+      .min(1)
+      .max(60)
+      .optional()
+      .describe("One of the plan's reasons that make leaving free"),
+    proof: z
+      .string()
+      .min(1)
+      .max(64)
+      .optional()
+      .describe("The private file that proves it, from photo.upload"),
+    seen: z
+      .object({ lastDay, total: z.number().int().min(0) })
+      .optional()
+      .describe("What the person was shown: refused when it is no longer what it comes to"),
     now: z
       .boolean()
       .default(false)
       .describe("Staff only: end it now instead of when its period ends"),
+    endsOn: lastDay
+      .optional()
+      .describe("Staff only: the last day, on or after the paid period's end"),
+    leaveOutFee: z.boolean().optional().describe("Staff only: no leaving fee for this person"),
   }),
-  output: changeOutput,
+  output: z.object({
+    id: z.string(),
+    requested: z
+      .literal(true)
+      .describe("Asked of the provider; the subscription shows it once the provider confirms"),
+    state: z
+      .enum(["asked", "leaving", "ended"])
+      .optional()
+      .describe("asked: staff answer first; leaving: it ends on lastDay; ended: at once"),
+    lastDay: lastDay.nullable().optional(),
+    fee: z.number().optional().describe("The leaving fee, in minor units"),
+  }),
   permission: "subscriptions:manage",
   risk: "write",
   audiences: ["staff", "customer"],
-  // Ending it at once is staff's: not in the customer's contract, refused from a customer.
-  staffInput: ["now"],
+  // Ending it at once, on a chosen day or without the fee is staff's: not in the customer's
+  // contract, refused from a customer.
+  staffInput: ["now", "endsOn", "leaveOutFee"],
   actors: ["human"],
   hostInternal: true,
   mcp: { expose: false },
+  auditSummary: (output, input) => ({
+    subscriptionId: output.id,
+    state: output.state,
+    lastDay: output.lastDay,
+    fee: output.fee,
+    ...(input.how ? { how: input.how } : {}),
+    ...(input.now ? { now: true } : {}),
+    ...(input.leaveOutFee ? { leaveOutFee: true } : {}),
+  }),
   async handler(input, ctx) {
     const row = await subscriptionForChange(ctx, input.id);
     // A cooling off under way is refused by both (ADR 0647, subscriptions/subscriptions.ts).
-    if (input.now) await cancelNow(ctx, row, input.reason);
-    else await cancelAtPeriodEnd(ctx, row, input.reason);
-    return { id: row.id, requested: true as const };
+    if (input.now) {
+      await cancelNow(ctx, row, input.reason ?? "Cancelled by the payer");
+      return { id: row.id, requested: true as const, state: "ended" as const };
+    }
+    const left = await leave(ctx, row, { ...input, why: input.reason });
+    return afterCommit(async () => {
+      const { id, requested, state, lastDay: last, fee } = await runAfterCommit(left);
+      return { id, requested, state, lastDay: last, fee };
+    });
+  },
+});
+
+const comingPayment = z.object({
+  at: z.string().describe("When it is taken"),
+  amount: z.number(),
+  part: z.boolean().describe("Only a part of a period: the days up to the last one"),
+});
+
+const leavingSchema = z.object({
+  id: z.string(),
+  terms: z
+    .object({
+      notice: z
+        .object({ unit: z.enum(["days", "weeks", "months", "payments"]), count: z.number() })
+        .nullable(),
+      early: z
+        .object({
+          how: z.enum(["staff", "free", "amount", "share"]),
+          amount: z.number().optional().describe("Minor units, or what is left if that is less"),
+          percent: z.number().optional().describe("Of what is left to pay"),
+        })
+        .nullable()
+        .describe("Leaving inside the contract; null: nothing is asked"),
+      reasons: z.array(z.string()).describe("What makes it free, with proof"),
+    })
+    .nullable()
+    .describe("What they agreed to when they joined, whatever the plan says now"),
+  committedUntil: when.describe(
+    "The contract's last moment; null when it is over or there is none",
+  ),
+  stopsAt: when.describe("It stops by itself then"),
+  startsAt: when.describe("It starts then: nothing is given or taken before"),
+  left: z
+    .object({ payments: z.number(), of: z.number().nullable() })
+    .nullable()
+    .describe("Payments left on the contract, and how many it had"),
+  options: z
+    .array(
+      z.object({
+        how: z.enum(["notice", "contract"]),
+        lastDay,
+        endsAt: z.string(),
+        payments: z.array(comingPayment),
+        fee: z.number(),
+        total: z.number().describe("Everything still to pay, `charges` with it"),
+        needsStaff: z.boolean().describe("Sent to staff as a request"),
+        bookings: z
+          .array(z.object({ title: z.string(), startsAt: z.string() }))
+          .optional()
+          .describe("Bookings after the last day, which are cancelled. Only when one id is asked"),
+      }),
+    )
+    .describe("The ways to leave now; none when it is over or leaving already"),
+  charges: z
+    .array(z.object({ title: z.string(), amount: z.number() }))
+    .describe("Amounts already waiting for the next payment"),
+  endsPause: z.boolean().describe("It is paused: leaving ends the pause, and payments start again"),
+  leaving: z
+    .object({
+      id: z.string(),
+      state: z.enum(["asked", "leaving"]),
+      how: z.enum(["notice", "contract", "date", "stops"]),
+      askedAt: z.string(),
+      lastDay: lastDay.nullable(),
+      fee: z.number(),
+      freeReason: z.string().nullable(),
+      payments: z.array(comingPayment),
+      stayingCosts: z
+        .number()
+        .describe("Taken at once on staying: the rest of a last period already cut short"),
+      why: z.string().nullable(),
+      proof: z.string().nullable().describe("The private file; open it with photo.open"),
+    })
+    .nullable()
+    .describe("Leaving, or waiting for staff's answer"),
+  answered: z
+    .object({ at: z.string(), answer: z.string().nullable() })
+    .nullable()
+    .describe("The last request staff said no to, while nothing has been asked since"),
+});
+export type SubscriptionLeaving = z.infer<typeof leavingSchema>;
+
+export const subscriptionLeaving = defineOperation({
+  name: "subscription.leaving",
+  description:
+    "What leaving a subscription takes, before anybody asks: the notice and fee agreed to at " +
+    "joining, the last day if they left today, every payment until then by date, the leaving fee, " +
+    "the reasons that make it free and the bookings that would be cancelled; and for somebody " +
+    "already leaving, their last day and what is still to pay. A signed-in customer reads their " +
+    "own. Read-only.",
+  input: z.object({ ids: z.array(subscriptionId).min(1).max(20) }),
+  output: z.object({ items: z.array(leavingSchema) }),
+  permission: "records:read",
+  risk: "read",
+  // Opened with subscription.cancel (a reviewed change, ADR 0402; ADR 2212): what a member's own
+  // plan comes to if they leave.
+  audiences: ["staff", "customer"],
+  hostInternal: true,
+  mcp: { idempotent: true },
+  async handler(input, ctx) {
+    const ids = [...new Set(input.ids)];
+    const items: SubscriptionLeaving[] = [];
+    for (const id of ids) {
+      items.push(await leavingAnswer(ctx, await subscriptionForChange(ctx, id), ids.length === 1));
+    }
+    return { items };
+  },
+});
+
+export const subscriptionLeavingRequests = defineOperation({
+  name: "subscription.leavingRequests",
+  description:
+    "The people waiting for an answer about leaving: the plan, the reason they gave and its proof, " +
+    "what leaving would have cost, and their last day if you say yes. Read-only.",
+  input: z.object({}),
+  output: z.object({
+    items: z.array(
+      z.object({
+        id: z.string().describe("The request, for subscription.leavingAnswer"),
+        subscriptionId: z.string(),
+        personId: z.string().nullable(),
+        personName: z.string().nullable(),
+        planTitle: z.string(),
+        currency: z.string(),
+        askedAt: z.string(),
+        freeReason: z.string().nullable(),
+        why: z.string().nullable(),
+        proof: z.string().nullable().describe("The private file; open it with photo.open"),
+        lastDay: lastDay.nullable().describe("If you say yes"),
+        fee: z.number().describe("What leaving would cost without a reason"),
+      }),
+    ),
+  }),
+  permission: "subscriptions:manage",
+  risk: "read",
+  audiences: ["staff"],
+  mcp: { idempotent: true },
+  async handler(_input, ctx) {
+    return { items: await leavingRequests(ctx) };
+  },
+});
+
+export const subscriptionLeavingAnswer = defineOperation({
+  name: "subscription.leavingAnswer",
+  description:
+    "Say yes or no to somebody who asked to leave (subscription.leavingRequests). Yes: it ends " +
+    "after the notice, counted from the day they asked, or on a day you choose (`endsOn`), with no " +
+    "leaving fee. No: their subscription carries on, and they read your `answer`. They are emailed " +
+    "either way. A person decides, not an AI assistant.",
+  input: z.object({
+    id: z.string().min(1).max(64).describe("The request (sbl_…)"),
+    allow: z.boolean(),
+    endsOn: lastDay.optional(),
+    answer: z.string().trim().min(1).max(500).optional().describe("What they are told"),
+  }),
+  output: z.object({
+    id: z.string(),
+    state: z.enum(["leaving", "declined"]),
+    lastDay: lastDay.nullable(),
+  }),
+  permission: "subscriptions:manage",
+  risk: "write",
+  audiences: ["staff"],
+  actors: ["human"],
+  mcp: { expose: false },
+  async handler(input, ctx) {
+    return answerLeaving(ctx, input);
+  },
+});
+
+export const subscriptionLeavingSweep = defineOperation({
+  name: "subscription.leavingSweep",
+  description:
+    "The host's step for people who are leaving: asks the payment provider again for a last day it " +
+    "has not shown, puts a leaving fee on the last payment, ends plans that stop with their " +
+    "contract, and tells people their contract is about to end. Bounded; nothing when nothing is " +
+    "due. The host's own cron only.",
+  input: z.object({}),
+  output: z.object({ asked: z.number(), fees: z.number(), told: z.number() }),
+  permission: "subscriptions:manage",
+  risk: "write",
+  actors: ["automation"],
+  // The host keeping what the person agreed to: never queued under a floor.
+  hostStep: true,
+  mcp: { expose: false },
+  async handler(_input, ctx) {
+    if (ctx.origin.surface !== "system") {
+      throw new ForbiddenError("Only the host's own cron does this");
+    }
+    return sweepLeaving(ctx);
   },
 });
 
 export const subscriptionResume = defineOperation({
   name: "subscription.resume",
   description:
-    "Keep a subscription going that was set to end when its period does, before that happens: " +
-    "the provider charges the next period as usual. A signed-in customer resumes their own; staff " +
+    "Keep a subscription going that somebody is leaving, before its last day, or take back a " +
+    "request to leave: payments carry on as they were. Staying in a last period that was cut short " +
+    "takes the rest of that period at once; a leaving fee not taken yet is not charged. A signed-in customer resumes their own; staff " +
     "any, with the subscriptions:manage permission. An end date set at the provider another way " +
     "is refused: staff change it there. Asked of the payment provider: the subscription shows it " +
     "once the provider confirms. " +
@@ -838,6 +1132,7 @@ const coolingOffStatusSchema = z.object({
   refund: z
     .number()
     .describe("What a cooling off asked now owes back, not yet refunded, in minor units"),
+  kept: z.number().describe("Joining fees the business keeps, in minor units: not given back"),
   currency: z.string(),
   coolOff: coolOffSchema.describe("A cooling off asked for, and how far it has got"),
 });
@@ -1032,6 +1327,10 @@ export const subscriptionOperations = [
   subscriptionGet,
   subscriptionList,
   subscriptionCancel,
+  subscriptionLeaving,
+  subscriptionLeavingRequests,
+  subscriptionLeavingAnswer,
+  subscriptionLeavingSweep,
   subscriptionResume,
   subscriptionPortal,
   subscriptionChange,

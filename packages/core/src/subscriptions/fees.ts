@@ -33,6 +33,8 @@ export interface JoiningFee {
   id: string;
   name: string;
   amount: number;
+  /** Not given back when they leave in the cooling-off days (ADR 2214). */
+  kept?: true;
 }
 
 export const feesTotal = (fees: readonly { amount: number }[]): number =>
@@ -81,7 +83,16 @@ export async function joiningFees(
       const amount = toMinorUnits(read(row, declared.amount), currency);
       const name = String(read(row, declared.name) ?? "").trim();
       if (amount === null || amount <= 0 || !name) return [];
-      return [{ id: String(row.id), name, amount, order: Number(read(row, declared.order) ?? 0) }];
+      const kept = read(row, declared.kept);
+      return [
+        {
+          id: String(row.id),
+          name,
+          amount,
+          ...(kept === true || kept === 1 ? { kept: true as const } : {}),
+          order: Number(read(row, declared.order) ?? 0),
+        },
+      ];
     })
     .sort((a, b) => a.order - b.order)
     .slice(0, MAX_JOINING_FEES)
