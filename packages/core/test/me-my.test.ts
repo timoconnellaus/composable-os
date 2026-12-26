@@ -187,6 +187,8 @@ describe("what this step opens", () => {
           "me.location.get",
           "me.location.set",
           "me.may",
+          "me.notices.list",
+          "me.notices.open",
           "me.phone.alerts",
           "me.phone.check",
           "me.phone.register",
