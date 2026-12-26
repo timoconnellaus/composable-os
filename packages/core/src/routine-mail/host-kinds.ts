@@ -5,7 +5,7 @@
 // recipient from the record, the words of the declaration, every value checked by its mark.
 //
 // Their ids are `core.<name>`: `core` is an extension id no extension can take, so a pack's kind
-// never shares one. Each is off until a human admin turns it on (Settings → Routine email).
+// never shares one. Each is off until a human admin turns it on (Settings → Messages).
 import {
   ROUTINE_MAIL_MODULE,
   type RoutineMailKindManifest,

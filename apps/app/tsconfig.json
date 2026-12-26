@@ -22,6 +22,7 @@
     "test-node/live-sockets.test.ts",
     "test-node/live-refetch.test.ts",
     "test-node/operator.test.ts",
+    "test-node/message-ways.test.ts",
     "worker-configuration.d.ts",
     "host-env.d.ts"
   ]

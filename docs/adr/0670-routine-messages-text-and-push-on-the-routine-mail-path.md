@@ -184,3 +184,11 @@ history (`core_text_message`) with what sent it: `program` for an account kind, 
 the rest. The routine row still clears its words once it settles; the history keeps them until the
 person is erased. A text refused before its claim (no consent, no number, texts off) is not in the
 history.
+
+## Amended 2026-12-25 (stage 148, ADRs 2080, 2081 and 2082)
+
+A push now reaches phones: `gatekeeper-push` sends it to each phone the person is signed in on, so
+"until stage 30 step 4 nobody has a device" is past. A text beside a push waits until the push was
+taken or not (ADR 2081) rather than being dropped as soon as one is ready. `urgent` may also be said of
+one message of a kind, and an optional kind may go without its email (ADR 2082). A push whose words no
+person stands behind stays `held` and is never put to a person: its email waits for one instead.

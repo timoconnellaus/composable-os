@@ -109,6 +109,7 @@ import { personCodeOperations } from "./person-code.ts";
 import { personHoldOperations } from "./person-hold.ts";
 import { personLinkOperations } from "./person-link.ts";
 import { personWithRecordOperations } from "./person-with-record.ts";
+import { phoneOperations } from "./phone.ts";
 import { photoOperations } from "./photo.ts";
 import { placeOperations } from "./places.ts";
 import { planOperations } from "./plan.ts";
@@ -264,6 +265,7 @@ export const coreOperations = [
   ...customerOperations,
   ...meOperations,
   ...mePhoneOperations,
+  ...phoneOperations,
   ...contactOperations,
   ...meAttentionOperations,
   ...meDocumentsOperations,

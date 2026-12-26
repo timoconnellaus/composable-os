@@ -56,6 +56,7 @@ const SHARED = [
   "packages/gatekeeper-google/src",
   "packages/gatekeeper-microsoft/src",
   "packages/gatekeeper-payments/src",
+  "packages/gatekeeper-push/src",
   "packages/gatekeeper-text/src",
   "packages/gatekeeper-webhook/src",
 ];

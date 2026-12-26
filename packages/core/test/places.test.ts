@@ -256,8 +256,8 @@ describe("places.mine with the fixture's menu and packs", () => {
     expect(answer.settings[0]?.entries.map((e) => e.ref)).toEqual([
       "general",
       "gettingIn",
-      "openingHours",
       "routineEmail",
+      "openingHours",
     ]);
     const core = (place: string) =>
       answer.settings
