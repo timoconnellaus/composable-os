@@ -9,9 +9,13 @@ import {
   type AskedState,
   createAgreementsHooks,
   createDoorHooks,
+  createLocationHooks,
   createOpeningHoursHooks,
   DOOR_HOOKS_CALL,
   type DoorOperations,
+  keptLocation,
+  LOCATION_HOOKS_CALL,
+  type LocationOperations,
   OPENING_HOURS_HOOKS_CALL,
   type OpeningHoursOperations,
 } from "@composable-os/client";
@@ -29,6 +33,12 @@ import {
 } from "../../../apps/screens/previews/data/account.ts";
 import { justMe, myWeek, week } from "../../../apps/screens/previews/data/bookings.ts";
 import { doorCode, getInNow } from "../../../apps/screens/previews/data/getting-in.ts";
+import {
+  harbourRoadPage,
+  myHome,
+  oneLocation,
+  twoLocations,
+} from "../../../apps/screens/previews/data/locations.ts";
 import { hoursNow } from "../../../apps/screens/previews/data/opening-hours.ts";
 import { type Answers, fakeClient, NOW, react } from "../../../apps/screens/src/fake.ts";
 import { wearWords } from "../../../apps/screens/src/words.ts";
@@ -114,7 +124,10 @@ async function open(
   signOut = async () => {},
   agreements = agreementsHooks(),
   parts: Partial<
-    Pick<TabProps, "home" | "book" | "calendar" | "training" | "trainingParts" | "door">
+    Pick<
+      TabProps,
+      "home" | "book" | "calendar" | "training" | "trainingParts" | "locations" | "door"
+    >
   > = {},
   shell: Partial<Pick<ShellProps, "link" | "headerRight">> = {},
 ) {
@@ -1066,5 +1079,111 @@ describe("the gym's phone app", () => {
       saysNo("Every Monday");
       saysNo("Book the next dates");
     });
+  });
+});
+
+describe("with more than one location", () => {
+  const kept: string[] = [];
+  const at = (answers: Answers<LocationOperations> = {}, last: string | null = null) => ({
+    locations: {
+      locations: createLocationHooks(
+        react,
+        fakeClient<LocationOperations>(LOCATION_HOOKS_CALL, {
+          "location.shown": twoLocations,
+          "location.page": harbourRoadPage,
+          "me.location.get": myHome,
+          ...answers,
+        }),
+      ),
+      kept: keptLocation({ read: () => last, write: (id) => void kept.push(id) }),
+      openUrl: () => {},
+    },
+  });
+  const asked: unknown[] = [];
+  const timetable = {
+    "x.bookings.timetable": (input: unknown) => {
+      asked.push((input as { location?: string }).location);
+      return week;
+    },
+  } as Answers<BookingsOperations>;
+  const picked = () =>
+    [...el.querySelectorAll("[data-checked=true]")].map((node) => node.textContent);
+  beforeEach(() => {
+    kept.length = 0;
+    asked.length = 0;
+  });
+
+  it("Get in is for the location picked, its code too", async () => {
+    const doors: unknown[] = [];
+    const door = createDoorHooks(
+      react,
+      fakeClient<DoorOperations>(DOOR_HOOKS_CALL, {
+        "me.getIn": (input) => {
+          doors.push(["way", input.location]);
+          return getInNow;
+        },
+        "me.getIn.code": (input) => {
+          doors.push(["code", input.location]);
+          return doorCode;
+        },
+      }),
+    );
+    await open(timetable, undefined, undefined, { ...at({}, "loc_2"), door });
+    await press("Get in");
+    expect(doors).toContainEqual(["code", "loc_2"]);
+    expect(doors.every((d) => (d as string[])[1] === "loc_2")).toBe(true);
+  });
+
+  it("Book opens on the member's home; another is kept, for Home too", async () => {
+    await open(timetable, undefined, undefined, at());
+    await press("Book");
+    expect(picked()).toEqual(["Kestrel Lane"]);
+    expect(asked.at(-1)).toBe("loc_1");
+    await press("Harbour Road");
+    expect(asked.at(-1)).toBe("loc_2");
+    expect(kept).toEqual(["loc_2"]);
+    await press("Home");
+    expect(picked()).toEqual(["Harbour Road"]);
+  });
+
+  it("opens the location's page, and back again", async () => {
+    await open(timetable, undefined, undefined, at({}, "loc_2"));
+    await press("Book");
+    await press("See more");
+    says("Free parking behind the building");
+    expect(await back()).toBe(true);
+    expect(picked()).toEqual(["Harbour Road"]);
+  });
+
+  it("moves home from Account, with what changes said first", async () => {
+    await open({}, undefined, undefined, at());
+    await press("Account");
+    await press("Your location");
+    await press("Harbour Road");
+    says("£54.00 every 2 weeks from 12 Mar");
+    await press("Make it my location");
+    says("Harbour Road is your location now");
+  });
+
+  it("asks the front desk when somebody else pays for what would change", async () => {
+    const mine: Answers<LocationOperations> = {
+      "me.location.get": ({ to }) => ({ ...myHome({}), canChange: to === undefined }),
+    };
+    await open({}, undefined, undefined, at(mine));
+    await press("Account");
+    await press("Your location");
+    await press("Harbour Road");
+    says("Ask the front desk to change it.");
+    saysNo("What you pay stays the same.");
+    saysNo("Make it my location");
+  });
+
+  it("with one, nothing names it", async () => {
+    await open(timetable, undefined, undefined, at({ "location.shown": oneLocation }));
+    await press("Book");
+    saysNo("Kestrel Lane");
+    expect(asked.at(-1)).toBeUndefined();
+    await press("Account");
+    saysNo("Your location");
   });
 });

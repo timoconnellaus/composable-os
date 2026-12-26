@@ -118,6 +118,11 @@ describe("default closed (criterion 1)", () => {
       // Stage 35 step 8 (ADR 1640): an invoice read and paid by its link (or its quote's).
       "invoice.checkout",
       "invoice.view",
+      // Stage 168 (ADRs 2283, 2286): a public location's own page, and what the records a caller
+      // may read are at a location (a price, an age).
+      "location.page",
+      "location.shown",
+      "location.values.at",
       // Stage 44 step 2 (ADR 0642): a customer's own agreements and their live dependants'.
       "me.agreements.accept",
       // ADR 1900: a child asks a parent, or the gym, and sees whether they were asked.
@@ -171,6 +176,9 @@ describe("default closed (criterion 1)", () => {
       // Getting in (stage 169, ADRs 2291 and 2292): may they come in now, and the door code.
       "me.getIn",
       "me.getIn.code",
+      // Stage 168 (ADR 2282): their own home location, or that of someone they act for.
+      "me.location.get",
+      "me.location.set",
       // On hold (stage 146, ADR 2060): may they, or a live dependant, book now, from core tables.
       "me.may",
       "me.phone.alerts",
@@ -306,6 +314,11 @@ describe("default closed (criterion 1)", () => {
       // Stage 35 step 8 (ADR 1640): an invoice read and paid by its link (or its quote's).
       "invoice.checkout",
       "invoice.view",
+      // Stage 168 (ADRs 2283, 2286): a public location's own page, and what the records a caller
+      // may read are at a location (a price, an age).
+      "location.page",
+      "location.shown",
+      "location.values.at",
       "media.play",
       "media.serve",
       // Stage 157 (ADR 2170): what a class, a plan or a pass needs, in words, and nobody's levels.
@@ -677,6 +690,11 @@ describe("the closed handler context (ADR 0413)", () => {
       // Stage 35 step 8 (ADR 1640): an invoice read and paid by its link (or its quote's).
       "invoice.checkout",
       "invoice.view",
+      // Stage 168 (ADRs 2283, 2286): a public location's own page, and what the records a caller
+      // may read are at a location (a price, an age).
+      "location.page",
+      "location.shown",
+      "location.values.at",
       // Stage 44 step 2 (ADR 0642): acceptances are core tables, not records: the host reads and
       // writes them for the caller's own Person and live dependants only.
       "me.agreements.accept",
@@ -729,6 +747,10 @@ describe("the closed handler context (ADR 0413)", () => {
       // core tables, and the door's code, which only this operation opens.
       "me.getIn",
       "me.getIn.code",
+      // Stage 168 (ADR 2282): a home location is a core table, read and written for the caller,
+      // or someone they act for, only.
+      "me.location.get",
+      "me.location.set",
       // On hold (stage 146, ADR 2060): may they, or a live dependant, book now, from core tables.
       "me.may",
       "me.phone.alerts",

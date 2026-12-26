@@ -258,6 +258,8 @@ describe("places.mine with the fixture's menu and packs", () => {
     expect(answer.settings[0]?.entries.map((e) => e.ref)).toEqual([
       "general",
       "gettingIn",
+      // Locations (stage 168): the business's own set-up, beside its hours.
+      "locations",
       "routineEmail",
       "openingHours",
     ]);

@@ -82,7 +82,7 @@ export function myBookingsProps(
     return {
       id: b.id,
       title: [withDay ? whenOf(b) : formatClock(b.startsAt, b.timeZone), name].join(" · "),
-      lengthAndCoach: lengthAndCoach(b, coachOf(b), b.stream?.name),
+      lengthAndCoach: lengthAndCoach(b, coachOf(b), b.stream?.name, b.location?.name),
       status: statusOf(b),
       strong: !cancelled,
       attention: cancelled ? cancelledWords(b) : undefined,

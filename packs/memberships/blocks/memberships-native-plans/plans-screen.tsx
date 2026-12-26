@@ -33,6 +33,7 @@ import {
   shownPrice,
   thenWords,
   todayWords,
+  worksWhere,
 } from "@composable-os/pack-memberships/client";
 import { t } from "@composable-os/pack-memberships/messages";
 import { type ReactNode, useState } from "react";
@@ -59,7 +60,13 @@ type Join = (plan: { planId: string; priceId: string; personId?: string }) => vo
 
 /** What a plan gives, in a line, with who it is for and what they need first. */
 const linesOf = (plan: Plan) =>
-  [plan.summary ?? allowsWords(plan), forWords(plan.who), plan.ages, needsLineOf(plan)]
+  [
+    plan.summary ?? allowsWords(plan),
+    forWords(plan.who),
+    plan.ages,
+    needsLineOf(plan),
+    worksWhere(plan),
+  ]
     .filter(Boolean)
     .join(" · ");
 

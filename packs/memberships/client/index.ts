@@ -483,6 +483,21 @@ export { day, formatPrice };
 const clock = (minute: number) => (minute === 1440 ? "midnight" : formatMinuteOfDay(minute));
 const DAY_NAMES = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
+/**
+ * Where it works, for a business with more than one location: "All locations", "Your location" or
+ * their names. Null with one, when there is nothing to say (stage 168).
+ */
+export function worksWhere(
+  item: { worksAt: "every" | "home" | "chosen"; locationNames: readonly string[] | null },
+  /** Whose it is, as this reader says it: staff read "Home location". */
+  home = "Your location",
+): string | null {
+  if (!item.locationNames) return null;
+  if (item.worksAt === "every") return "All locations";
+  if (item.worksAt === "home") return home;
+  return new Intl.ListFormat("en-GB").format(item.locationNames) || null;
+}
+
 /** What a plan or pass allows, in words: `3 classes a week · Mon, Wed · from 9:00 am before 4:00 pm`. */
 export function allowsWords(item: {
   uses: number | null;

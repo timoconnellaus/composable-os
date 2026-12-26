@@ -11,6 +11,7 @@ import { agreementsManifestSchema, healthNotesManifestSchema } from "../agreemen
 import { allowanceManifestSchema } from "../allowance.ts";
 import { billableManifestSchema } from "../billable.ts";
 import { bringManifestSchema, bringOfManifestSchema, gearManifestSchema } from "../bring.ts";
+import { worksAtManifestSchema } from "../by-location.ts";
 import { calendarEntryManifestSchema } from "../calendar-entry.ts";
 import { capacityManifestSchema, claimsManifestSchema } from "../capacity.ts";
 import { checklistsManifestSchema } from "../checklists.ts";
@@ -218,6 +219,7 @@ export const objectManifestSchema = z.object({
   occupies: occupiesManifestSchema.optional(),
   keepsHours: keepsHoursManifestSchema.optional(),
   located: locatedManifestSchema.optional(),
+  worksAt: worksAtManifestSchema.optional(),
   agree: agreeManifestSchema.optional(),
   calendarEntry: calendarEntryManifestSchema.optional(),
   circle: circleManifestSchema.optional(),

@@ -28,6 +28,7 @@ wearWords(true);
 
 type Given = Answers<BookingsOperations>;
 type In<K extends keyof BookingsOperations> = BookingsOperations[K]["input"];
+type Out<K extends keyof BookingsOperations> = BookingsOperations[K]["output"];
 
 const { draw, find, press, type } = page(new Date(`${NOW}Z`));
 
@@ -483,6 +484,30 @@ describe("setting a room up", () => {
         ],
       }),
     );
+  });
+
+  it("says where it is, and saves it, where the business has more than one location", async () => {
+    const { rooms, currency } = roomAnswers["x.bookings.roomSetup"] as Out<"x.bookings.roomSetup">;
+    const saves: In<"x.bookings.roomSave">[] = [];
+    await setUp({
+      "x.bookings.roomSetup": {
+        currency,
+        locations: [
+          { id: "loc_main", name: "Kestrel Lane" },
+          { id: "loc_road", name: "Harbour Road" },
+        ],
+        rooms: rooms.map((r) => ({ ...r, location: "loc_road" })),
+      },
+      "x.bookings.roomSave": (input) => {
+        saves.push(input);
+        return { result: "saved", roomId: "rm_sauna", bookable: true, lengthIds: ["a", "b"] };
+      },
+    });
+    says("Harbour Road · ");
+    await press("Sauna");
+    says("Location");
+    await press("Save room");
+    expect(saves[0]).toMatchObject({ location: "loc_road" });
   });
 
   it("a level or a skill somebody needs first is picked and saved", async () => {

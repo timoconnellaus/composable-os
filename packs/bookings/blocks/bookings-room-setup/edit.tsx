@@ -14,7 +14,13 @@ import { Input } from "../ui-input/input.tsx";
 import { NeedsPick } from "../ui-needs-pick/needs-pick.tsx";
 import { PageBack, PageBackMark, PageHeader } from "../ui-page-layout/page-layout.tsx";
 import { Picker } from "../ui-picker/picker.tsx";
-import { SelectItem } from "../ui-select/select.tsx";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../ui-select/select.tsx";
 import { SettingSentence } from "../ui-setting-sentence/setting-sentence.tsx";
 import { Textarea } from "../ui-textarea/textarea.tsx";
 import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
@@ -117,6 +123,7 @@ export function EditRoom({
   plans,
   setsHours,
   currency,
+  locations,
   start,
   mediaUrl,
   onBack,
@@ -128,6 +135,8 @@ export function EditRoom({
   plans: readonly RoomPlan[] | null;
   setsHours: boolean;
   currency: string | null;
+  /** The locations it can be at; none while there is one. */
+  locations: readonly { id: string; name: string }[];
   start: Draft;
   mediaUrl?: (id: string, width: number) => string;
   onBack: () => void;
@@ -286,6 +295,26 @@ export function EditRoom({
               onChange={(e) => change({ name: e.target.value })}
             />
           </Field>
+          {locations.length ? (
+            <Field>
+              <FieldLabel htmlFor={`${id}-where`}>{t("gym.oneToOne.location")}</FieldLabel>
+              <Select
+                value={draft.location ?? ""}
+                onValueChange={(location) => change({ location })}
+              >
+                <SelectTrigger id={`${id}-where`} className="max-md:min-h-11">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {locations.map((l) => (
+                    <SelectItem key={l.id} value={l.id}>
+                      {l.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+          ) : null}
           <SettingSentence
             control="switch"
             before={t("gym.roomSetUp.bookable")}

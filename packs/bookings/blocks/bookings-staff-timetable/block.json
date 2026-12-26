@@ -4,6 +4,7 @@
   "skin": "web",
   "operations": [
     "x.bookings.day",
+    "x.bookings.dayLocations",
     "x.bookings.classList",
     "x.bookings.gearPaid",
     "settings.get",

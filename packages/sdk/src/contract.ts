@@ -9,6 +9,7 @@ import type { AllowanceSpec } from "./allowance.ts";
 import type { AutomationSpec } from "./automation.ts";
 import type { BillableSpec } from "./billable.ts";
 import type { BringOfSpec, BringSpec, GearSpec } from "./bring.ts";
+import type { WorksAtSpec } from "./by-location.ts";
 import type { CalendarEntrySpec } from "./calendar-entry.ts";
 import type { CapacitySpec, ClaimsSpec } from "./capacity.ts";
 import type { ChecklistsSpec } from "./checklists.ts";
@@ -128,6 +129,13 @@ interface FieldBase {
    * (ADR 0480). A gym's booking rules.
    */
   personApproves?: boolean;
+  /**
+   * Its value can differ at a location (ADR 2280): the record's is the usual one, and a person may
+   * give any location its own (`location.values.set`). The host reads the location's wherever a
+   * rule reads this field for something held there: a class type's late cancel for a class at
+   * Harbour Road. One plain value of your own object: a number, currency, boolean, select or text.
+   */
+  byLocation?: boolean;
   /**
    * States of the object's `states` in which the field does not change (stage 59, ADR 0865): a
    * write that changes it while the record is in one of them is refused, for every caller but the
@@ -568,6 +576,11 @@ export interface ObjectSpec {
    * location, gives an empty zone the location's, and refuses a new record at a closed one.
    */
   located?: LocatedSpec;
+  /**
+   * Where each record works (see WorksAtSpec, ADR 2281): every location, its person's home
+   * location, or chosen ones. A new location asks about each record that is sold.
+   */
+  worksAt?: WorksAtSpec;
   /**
    * Relations that must name the same location (see AgreeSpec, ADR 0911): a class's location and
    * its room's. Refused in the database for every writer (`location_mismatch`).
@@ -1036,6 +1049,8 @@ export type SettingSpec = {
   required?: boolean;
   /** A person's to change (ADR 0507): changed by anyone else, it waits for a person. */
   personApproves?: boolean;
+  /** Its value can differ at a location (ADR 2280): this is the usual one. */
+  byLocation?: boolean;
   /**
    * A name a business's own words may state it by (ADR 2392): with `name: "free cancel time"`, the
    * gym's rules and terms write `{free cancel time}` and always say the number set here. `as` is

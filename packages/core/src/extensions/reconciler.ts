@@ -244,6 +244,7 @@ export function planFromState(
       ...(object.occupies ? { occupies: object.occupies } : {}),
       ...(object.keepsHours ? { keepsHours: object.keepsHours } : {}),
       ...(object.located ? { located: object.located } : {}),
+      ...(object.worksAt ? { worksAt: object.worksAt } : {}),
       ...(object.agree?.length ? { agree: object.agree } : {}),
       ...(object.calendarEntry ? { calendarEntry: object.calendarEntry } : {}),
       ...(object.circle ? { circle: object.circle } : {}),

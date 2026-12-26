@@ -104,6 +104,8 @@ import { Route as AppSettingsAgreementsAcceptancesRouteImport } from './routes/_
 import { Route as AppSettingsAgreementsHealthRouteImport } from './routes/_app/settings/agreements.health'
 import { Route as AppSettingsAgreementsKeptRouteImport } from './routes/_app/settings/agreements.kept'
 import { Route as AppSettingsBusinessPlaceRouteImport } from './routes/_app/settings/business.$place'
+import { Route as AppSettingsLocationsIndexRouteImport } from './routes/_app/settings/locations.index'
+import { Route as AppSettingsLocationsNewRouteImport } from './routes/_app/settings/locations.new'
 import { Route as AppSettingsOpeningHoursIndexRouteImport } from './routes/_app/settings/opening-hours.index'
 import { Route as AppSettingsOpeningHoursDateRouteImport } from './routes/_app/settings/opening-hours.$date'
 import { Route as AppXObjectIndexRouteImport } from './routes/_app/x/$object/index'
@@ -112,6 +114,8 @@ import { Route as ApiAssistantThreadStopRouteImport } from './routes/api/assista
 import { Route as ApiAssistantThreadStreamRouteImport } from './routes/api/assistant/thread.stream'
 import { Route as ApiBuildChatStopRouteImport } from './routes/api/build/chat.stop'
 import { Route as ApiBuildChatStreamRouteImport } from './routes/api/build/chat.stream'
+import { Route as AppSettingsLocationsIdIndexRouteImport } from './routes/_app/settings/locations.$id.index'
+import { Route as AppSettingsLocationsIdPricesRouteImport } from './routes/_app/settings/locations.$id.prices'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -601,6 +605,17 @@ const AppSettingsBusinessPlaceRoute =
     path: '/settings/business/$place',
     getParentRoute: () => AppRoute,
   } as any)
+const AppSettingsLocationsIndexRoute =
+  AppSettingsLocationsIndexRouteImport.update({
+    id: '/settings/locations/',
+    path: '/settings/locations/',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppSettingsLocationsNewRoute = AppSettingsLocationsNewRouteImport.update({
+  id: '/settings/locations/new',
+  path: '/settings/locations/new',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSettingsOpeningHoursIndexRoute =
   AppSettingsOpeningHoursIndexRouteImport.update({
     id: '/settings/opening-hours/',
@@ -644,6 +659,18 @@ const ApiBuildChatStreamRoute = ApiBuildChatStreamRouteImport.update({
   path: '/stream',
   getParentRoute: () => ApiBuildChatRoute,
 } as any)
+const AppSettingsLocationsIdIndexRoute =
+  AppSettingsLocationsIdIndexRouteImport.update({
+    id: '/settings/locations/$id/',
+    path: '/settings/locations/$id/',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppSettingsLocationsIdPricesRoute =
+  AppSettingsLocationsIdPricesRouteImport.update({
+    id: '/settings/locations/$id/prices',
+    path: '/settings/locations/$id/prices',
+    getParentRoute: () => AppRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -739,6 +766,7 @@ export interface FileRoutesByFullPath {
   '/settings/agreements/health': typeof AppSettingsAgreementsHealthRoute
   '/settings/agreements/kept': typeof AppSettingsAgreementsKeptRoute
   '/settings/business/$place': typeof AppSettingsBusinessPlaceRoute
+  '/settings/locations/new': typeof AppSettingsLocationsNewRoute
   '/settings/opening-hours/$date': typeof AppSettingsOpeningHoursDateRoute
   '/x/$object/$id': typeof AppXObjectIdRoute
   '/api/assistant/thread/stop': typeof ApiAssistantThreadStopRoute
@@ -746,8 +774,11 @@ export interface FileRoutesByFullPath {
   '/api/build/chat/stop': typeof ApiBuildChatStopRoute
   '/api/build/chat/stream': typeof ApiBuildChatStreamRoute
   '/settings/agreements/': typeof AppSettingsAgreementsIndexRoute
+  '/settings/locations/': typeof AppSettingsLocationsIndexRoute
   '/settings/opening-hours/': typeof AppSettingsOpeningHoursIndexRoute
   '/x/$object/': typeof AppXObjectIndexRoute
+  '/settings/locations/$id/prices': typeof AppSettingsLocationsIdPricesRoute
+  '/settings/locations/$id/': typeof AppSettingsLocationsIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/accept': typeof AcceptRoute
@@ -843,6 +874,7 @@ export interface FileRoutesByTo {
   '/settings/agreements/health': typeof AppSettingsAgreementsHealthRoute
   '/settings/agreements/kept': typeof AppSettingsAgreementsKeptRoute
   '/settings/business/$place': typeof AppSettingsBusinessPlaceRoute
+  '/settings/locations/new': typeof AppSettingsLocationsNewRoute
   '/settings/opening-hours/$date': typeof AppSettingsOpeningHoursDateRoute
   '/x/$object/$id': typeof AppXObjectIdRoute
   '/api/assistant/thread/stop': typeof ApiAssistantThreadStopRoute
@@ -850,8 +882,11 @@ export interface FileRoutesByTo {
   '/api/build/chat/stop': typeof ApiBuildChatStopRoute
   '/api/build/chat/stream': typeof ApiBuildChatStreamRoute
   '/settings/agreements': typeof AppSettingsAgreementsIndexRoute
+  '/settings/locations': typeof AppSettingsLocationsIndexRoute
   '/settings/opening-hours': typeof AppSettingsOpeningHoursIndexRoute
   '/x/$object': typeof AppXObjectIndexRoute
+  '/settings/locations/$id/prices': typeof AppSettingsLocationsIdPricesRoute
+  '/settings/locations/$id': typeof AppSettingsLocationsIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -949,6 +984,7 @@ export interface FileRoutesById {
   '/_app/settings/agreements/health': typeof AppSettingsAgreementsHealthRoute
   '/_app/settings/agreements/kept': typeof AppSettingsAgreementsKeptRoute
   '/_app/settings/business/$place': typeof AppSettingsBusinessPlaceRoute
+  '/_app/settings/locations/new': typeof AppSettingsLocationsNewRoute
   '/_app/settings/opening-hours/$date': typeof AppSettingsOpeningHoursDateRoute
   '/_app/x/$object/$id': typeof AppXObjectIdRoute
   '/api/assistant/thread/stop': typeof ApiAssistantThreadStopRoute
@@ -956,8 +992,11 @@ export interface FileRoutesById {
   '/api/build/chat/stop': typeof ApiBuildChatStopRoute
   '/api/build/chat/stream': typeof ApiBuildChatStreamRoute
   '/_app/settings/agreements/': typeof AppSettingsAgreementsIndexRoute
+  '/_app/settings/locations/': typeof AppSettingsLocationsIndexRoute
   '/_app/settings/opening-hours/': typeof AppSettingsOpeningHoursIndexRoute
   '/_app/x/$object/': typeof AppXObjectIndexRoute
+  '/_app/settings/locations/$id/prices': typeof AppSettingsLocationsIdPricesRoute
+  '/_app/settings/locations/$id/': typeof AppSettingsLocationsIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -1055,6 +1094,7 @@ export interface FileRouteTypes {
     | '/settings/agreements/health'
     | '/settings/agreements/kept'
     | '/settings/business/$place'
+    | '/settings/locations/new'
     | '/settings/opening-hours/$date'
     | '/x/$object/$id'
     | '/api/assistant/thread/stop'
@@ -1062,8 +1102,11 @@ export interface FileRouteTypes {
     | '/api/build/chat/stop'
     | '/api/build/chat/stream'
     | '/settings/agreements/'
+    | '/settings/locations/'
     | '/settings/opening-hours/'
     | '/x/$object/'
+    | '/settings/locations/$id/prices'
+    | '/settings/locations/$id/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/accept'
@@ -1159,6 +1202,7 @@ export interface FileRouteTypes {
     | '/settings/agreements/health'
     | '/settings/agreements/kept'
     | '/settings/business/$place'
+    | '/settings/locations/new'
     | '/settings/opening-hours/$date'
     | '/x/$object/$id'
     | '/api/assistant/thread/stop'
@@ -1166,8 +1210,11 @@ export interface FileRouteTypes {
     | '/api/build/chat/stop'
     | '/api/build/chat/stream'
     | '/settings/agreements'
+    | '/settings/locations'
     | '/settings/opening-hours'
     | '/x/$object'
+    | '/settings/locations/$id/prices'
+    | '/settings/locations/$id'
   id:
     | '__root__'
     | '/_app'
@@ -1264,6 +1311,7 @@ export interface FileRouteTypes {
     | '/_app/settings/agreements/health'
     | '/_app/settings/agreements/kept'
     | '/_app/settings/business/$place'
+    | '/_app/settings/locations/new'
     | '/_app/settings/opening-hours/$date'
     | '/_app/x/$object/$id'
     | '/api/assistant/thread/stop'
@@ -1271,8 +1319,11 @@ export interface FileRouteTypes {
     | '/api/build/chat/stop'
     | '/api/build/chat/stream'
     | '/_app/settings/agreements/'
+    | '/_app/settings/locations/'
     | '/_app/settings/opening-hours/'
     | '/_app/x/$object/'
+    | '/_app/settings/locations/$id/prices'
+    | '/_app/settings/locations/$id/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1966,6 +2017,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsBusinessPlaceRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/settings/locations/': {
+      id: '/_app/settings/locations/'
+      path: '/settings/locations'
+      fullPath: '/settings/locations/'
+      preLoaderRoute: typeof AppSettingsLocationsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings/locations/new': {
+      id: '/_app/settings/locations/new'
+      path: '/settings/locations/new'
+      fullPath: '/settings/locations/new'
+      preLoaderRoute: typeof AppSettingsLocationsNewRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/settings/opening-hours/': {
       id: '/_app/settings/opening-hours/'
       path: '/settings/opening-hours'
@@ -2021,6 +2086,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/build/chat/stream'
       preLoaderRoute: typeof ApiBuildChatStreamRouteImport
       parentRoute: typeof ApiBuildChatRoute
+    }
+    '/_app/settings/locations/$id/': {
+      id: '/_app/settings/locations/$id/'
+      path: '/settings/locations/$id'
+      fullPath: '/settings/locations/$id/'
+      preLoaderRoute: typeof AppSettingsLocationsIdIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings/locations/$id/prices': {
+      id: '/_app/settings/locations/$id/prices'
+      path: '/settings/locations/$id/prices'
+      fullPath: '/settings/locations/$id/prices'
+      preLoaderRoute: typeof AppSettingsLocationsIdPricesRouteImport
+      parentRoute: typeof AppRoute
     }
   }
 }
@@ -2099,11 +2178,15 @@ interface AppRouteChildren {
   AppSettingsAgreementsHealthRoute: typeof AppSettingsAgreementsHealthRoute
   AppSettingsAgreementsKeptRoute: typeof AppSettingsAgreementsKeptRoute
   AppSettingsBusinessPlaceRoute: typeof AppSettingsBusinessPlaceRoute
+  AppSettingsLocationsNewRoute: typeof AppSettingsLocationsNewRoute
   AppSettingsOpeningHoursDateRoute: typeof AppSettingsOpeningHoursDateRoute
   AppXObjectIdRoute: typeof AppXObjectIdRoute
   AppSettingsAgreementsIndexRoute: typeof AppSettingsAgreementsIndexRoute
+  AppSettingsLocationsIndexRoute: typeof AppSettingsLocationsIndexRoute
   AppSettingsOpeningHoursIndexRoute: typeof AppSettingsOpeningHoursIndexRoute
   AppXObjectIndexRoute: typeof AppXObjectIndexRoute
+  AppSettingsLocationsIdPricesRoute: typeof AppSettingsLocationsIdPricesRoute
+  AppSettingsLocationsIdIndexRoute: typeof AppSettingsLocationsIdIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -2180,11 +2263,15 @@ const AppRouteChildren: AppRouteChildren = {
   AppSettingsAgreementsHealthRoute: AppSettingsAgreementsHealthRoute,
   AppSettingsAgreementsKeptRoute: AppSettingsAgreementsKeptRoute,
   AppSettingsBusinessPlaceRoute: AppSettingsBusinessPlaceRoute,
+  AppSettingsLocationsNewRoute: AppSettingsLocationsNewRoute,
   AppSettingsOpeningHoursDateRoute: AppSettingsOpeningHoursDateRoute,
   AppXObjectIdRoute: AppXObjectIdRoute,
   AppSettingsAgreementsIndexRoute: AppSettingsAgreementsIndexRoute,
+  AppSettingsLocationsIndexRoute: AppSettingsLocationsIndexRoute,
   AppSettingsOpeningHoursIndexRoute: AppSettingsOpeningHoursIndexRoute,
   AppXObjectIndexRoute: AppXObjectIndexRoute,
+  AppSettingsLocationsIdPricesRoute: AppSettingsLocationsIdPricesRoute,
+  AppSettingsLocationsIdIndexRoute: AppSettingsLocationsIdIndexRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

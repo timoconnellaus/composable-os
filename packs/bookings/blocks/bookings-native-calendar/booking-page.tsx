@@ -25,6 +25,7 @@ import {
   waitlistPlace,
   weekdayName,
   weekOf,
+  whereLabel,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { useEffect, useState } from "react";
@@ -66,7 +67,10 @@ function factsOf(
   const facts: { label: string; value: string | null | undefined }[] = [
     { label: CALENDAR_SAYS.whose, value: entry && (entry.person.name ?? CALENDAR_SAYS.you) },
     { label: t("gym.bookings.coach"), value: (booking && coachOf(booking, true)) || entry?.who },
-    { label: t("gym.bookings.where"), value: joining ? null : (booking?.room ?? entry?.place) },
+    {
+      label: t("gym.bookings.where"),
+      value: joining ? null : (booking && whereLabel(booking)) || entry?.place,
+    },
     {
       label: t("gym.bookings.yourPlace"),
       value: waiting

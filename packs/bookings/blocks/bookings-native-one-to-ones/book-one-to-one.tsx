@@ -77,6 +77,7 @@ export function BookOneToOne({
   bookings,
   agreements,
   service,
+  location = null,
   currency,
   mediaUrl,
   withStaffMember,
@@ -89,6 +90,8 @@ export function BookOneToOne({
   /** For what must be agreed to first. Without it, the refusal is only named. */
   agreements?: OneToOneAgreements | undefined;
   service: OneToOneService;
+  /** Where it would be (stage 168); null while the business has one location. */
+  location?: string | null;
   currency: string | null;
   /** A picture of the business's media library, at a width. Without it there is none. */
   mediaUrl?: ((id: string, width: number) => string) | undefined;
@@ -101,7 +104,14 @@ export function BookOneToOne({
   onBack: () => void;
   onBooked: (made: OneToOneBooked, forName: string | null) => void;
 }) {
-  const run = useOneToOneBooking({ useState }, bookings, service, onBooked, withStaffMember);
+  const run = useOneToOneBooking(
+    { useState },
+    bookings,
+    service,
+    onBooked,
+    location,
+    withStaffMember,
+  );
   const [about, setAbout] = useState<string | null>(null);
   if (about && coaches) {
     return coaches.render({ id: about, back: service.title, onBack: () => setAbout(null) });
@@ -460,7 +470,7 @@ function CheckAndBook({ run, service }: { run: OneToOneBooking; service: OneToOn
             .filter(Boolean)
             .join(" · ")}
         />
-        <Row title={oneToOneTime(told)} />
+        <Row title={oneToOneTime(told)} detail={told.location?.name ?? ""} />
         {told.staffMember ? (
           <Row
             title={told.staffMember.name ?? t("gym.bookings.coach")}

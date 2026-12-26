@@ -39,6 +39,7 @@ import {
   SettingLine,
   SettingSentence,
 } from "../ui-setting-sentence/setting-sentence.tsx";
+import { type AtLocations, type LocationHooks, RulesAt, useAtLocations } from "./at-locations.tsx";
 import { RulePick } from "./rule-choice.tsx";
 import {
   BeforePick,
@@ -60,7 +61,8 @@ type Hooks = Pick<
   | "useFirstClassType"
   | "useSaveRecord"
   | "useCurrency"
->;
+> &
+  LocationHooks;
 
 /** What a section is given: the settings as they are, the plans on sale, and how to save. */
 export interface SectionProps {
@@ -72,6 +74,8 @@ export interface SectionProps {
     values: Partial<Pick<PlanWindow, "opensDays" | "closesMinutes" | "repeatsClasses">>,
   ) => void;
   currency: string | null;
+  /** What differs at a location (ADR 2280). */
+  at: AtLocations;
 }
 
 /** A card of rules: what they are about, then its sentences. */
@@ -153,7 +157,7 @@ function WindowRow({
 
 const PER_CLASS = "per_class";
 
-function Booking({ values, save, plans, savePlan }: SectionProps) {
+function Booking({ values, save, plans, savePlan, at }: SectionProps) {
   // Added on this visit and not changed yet: shown, with nothing of its own to save.
   const [added, setAdded] = useState<readonly string[]>([]);
   const opensDays = numberOf(values.opensDays);
@@ -183,6 +187,23 @@ function Booking({ values, save, plans, savePlan }: SectionProps) {
           rule={{ value: opensMinute, onPick: (value) => save({ opensMinute: value }) }}
         />
       </SettingLine>
+      <RulesAt
+        at={at}
+        label={t("gym.classSettings.opens.title")}
+        usual={{ opensDays, opensMinute }}
+      >
+        {(rules, label) => (
+          <>
+            <OpensPick label={label} most={56} rule={rules.opensDays} />
+            <span>{t("gym.classSettings.opens.beforeAt")}</span>
+            <OpensAtPick
+              label={t("gym.classSettings.opens.atPlace", { label })}
+              same={t("gym.classSettings.asUsual")}
+              rule={rules.opensMinute}
+            />
+          </>
+        )}
+      </RulesAt>
       <SettingLine>
         <span>{t("gym.classSettings.closes")}</span>
         <BeforePick
@@ -193,6 +214,23 @@ function Booking({ values, save, plans, savePlan }: SectionProps) {
         />
         {beforeWord(closes)}
       </SettingLine>
+      <RulesAt
+        at={at}
+        label={t("gym.classSettings.closes.label")}
+        usual={{ closesMinutes: closes }}
+      >
+        {({ closesMinutes }, label) => (
+          <>
+            <BeforePick
+              label={label}
+              title={t("gym.classSettings.closes.title")}
+              start={t("gym.classSettings.whenStarts")}
+              rule={closesMinutes}
+            />
+            {beforeWord(closesMinutes.value)}
+          </>
+        )}
+      </RulesAt>
       {shown.map((plan) => (
         <WindowRow
           key={plan.id}
@@ -442,10 +480,11 @@ function Repeats({
   );
 }
 
-function Cancelling({ values, save }: SectionProps) {
+function Cancelling({ values, save, at }: SectionProps) {
   return (
     <Section label={t("gym.classSettings.section.cancelling")}>
       <CancelLine
+        at={at}
         rule={{
           value: numberOf(values.lateMinutes) ?? 0,
           onPick: (value) => save({ lateMinutes: value }),
@@ -456,10 +495,11 @@ function Cancelling({ values, save }: SectionProps) {
   );
 }
 
-function Waitlist({ values, save }: SectionProps) {
+function Waitlist({ values, save, at }: SectionProps) {
   return (
     <Section label={t("gym.classSettings.section.waitlist")}>
       <WaitlistLine
+        at={at}
         says={t("gym.classSettings.waitlist.after")}
         rule={{
           value: numberOf(values.promotionMinutes) ?? 0,
@@ -470,10 +510,11 @@ function Waitlist({ values, save }: SectionProps) {
   );
 }
 
-function OnTheDay({ values, save }: SectionProps) {
+function OnTheDay({ values, save, at }: SectionProps) {
   return (
     <Section label={t("gym.classSettings.section.onTheDay")}>
       <ReminderLine
+        at={at}
         rule={{
           value: numberOf(values.reminderMinutes) ?? 0,
           onPick: (value) => save({ reminderMinutes: value }),
@@ -610,11 +651,12 @@ function CoachPages({ values, save }: SectionProps) {
   );
 }
 
-function OneClass({ values, save, currency }: SectionProps) {
+function OneClass({ values, save, currency, at }: SectionProps) {
   const held = numberOf(values.dropInHoldPercent) ?? 0;
   return (
     <Section label={t("gym.classSettings.section.oneClass")}>
       <PriceLine
+        at={at}
         currency={currency}
         rule={{
           value: numberOf(values.dropInPrice),
@@ -638,7 +680,8 @@ function OneClass({ values, save, currency }: SectionProps) {
   );
 }
 
-function OneToOnes({ values, save }: SectionProps) {
+function OneToOnes({ values, save, at }: SectionProps) {
+  const opens = numberOf(values.appointmentOpensDays);
   const closes = numberOf(values.appointmentClosesMinutes) ?? 0;
   const late = numberOf(values.appointmentLateMinutes) ?? 0;
   return (
@@ -649,7 +692,7 @@ function OneToOnes({ values, save }: SectionProps) {
           label={t("gym.classSettings.oneToOnes.opens")}
           most={365}
           rule={{
-            value: numberOf(values.appointmentOpensDays),
+            value: opens,
             onPick: (value) => save({ appointmentOpensDays: value }),
           }}
         />
@@ -663,6 +706,26 @@ function OneToOnes({ values, save }: SectionProps) {
         />
         {beforeWord(closes)}
       </SettingLine>
+      <RulesAt
+        at={at}
+        label={t("gym.classSettings.oneToOnes.opens")}
+        usual={{ appointmentOpensDays: opens, appointmentClosesMinutes: closes }}
+      >
+        {({ appointmentOpensDays, appointmentClosesMinutes }, label) => (
+          <>
+            <OpensPick label={label} most={365} rule={appointmentOpensDays} />
+            <span>{t("gym.classSettings.before")}</span>
+            <span>{t("gym.classSettings.closes")}</span>
+            <BeforePick
+              label={t("gym.classSettings.closes.atPlace", { label })}
+              title={t("gym.classSettings.closes.title")}
+              start={t("gym.classSettings.whenItStarts")}
+              rule={appointmentClosesMinutes}
+            />
+            {beforeWord(appointmentClosesMinutes.value)}
+          </>
+        )}
+      </RulesAt>
       <SettingLine says={t("gym.classSettings.oneToOnes.lateSays")}>
         <span>{t("gym.classSettings.cancel.free")}</span>
         <BeforePick
@@ -673,7 +736,26 @@ function OneToOnes({ values, save }: SectionProps) {
         />
         {beforeWord(late)}
       </SettingLine>
+      <RulesAt
+        at={at}
+        label={t("gym.classSettings.oneToOnes.late")}
+        usual={{ appointmentLateMinutes: late }}
+      >
+        {({ appointmentLateMinutes }, label) => (
+          <>
+            <BeforePick
+              label={label}
+              title={t("gym.classSettings.cancel.title")}
+              start={t("gym.classSettings.itStarts")}
+              rule={appointmentLateMinutes}
+            />
+            {beforeWord(appointmentLateMinutes.value)}
+          </>
+        )}
+      </RulesAt>
       <ReminderLine
+        at={at}
+        setting="appointmentReminderMinutes"
         label={t("gym.classSettings.oneToOnes.reminder")}
         title={t("gym.classSettings.oneToOnes.reminderTitle")}
         rule={{
@@ -830,6 +912,9 @@ function Preview({ values, title }: { values: BookingSettings; title: string }) 
   );
 }
 
+/** Whose values differ: the pack's own settings. */
+const OWNER = { extension: "bookings" };
+
 export function ClassSettings({ bookings }: { bookings: Hooks; links?: ScreenLinks }) {
   const settings = bookings.useSettings();
   const save = bookings.useSaveSettings();
@@ -839,6 +924,7 @@ export function ClassSettings({ bookings }: { bookings: Hooks; links?: ScreenLin
   const savePlan = bookings.useSaveRecord();
   const type = bookings.useFirstClassType();
   const currency = bookings.useCurrency();
+  const at = useAtLocations(bookings, OWNER);
   // What was picked here and not read again yet: the page never shows the old number after a pick.
   const [picked, setPicked] = useState<Record<string, Record<string, unknown>>>({});
   if (settings.isPending) return <p aria-busy="true">{t("gym.classSettings.loading")}</p>;
@@ -848,7 +934,7 @@ export function ClassSettings({ bookings }: { bookings: Hooks; links?: ScreenLin
     ...planWindows("memberships.plan", plans.data?.items ?? []),
     ...planWindows("memberships.passtype", passes.data?.items ?? []),
   ].map((plan): PlanWindow => ({ ...plan, ...picked[plan.id] }));
-  const failed = save.error ?? savePlan.error;
+  const failed = save.error ?? savePlan.error ?? at.error;
   return (
     <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
       <div className="grid w-full max-w-172 gap-3">
@@ -868,6 +954,7 @@ export function ClassSettings({ bookings }: { bookings: Hooks; links?: ScreenLin
               }
             }}
             currency={currency.data?.baseCurrency ?? null}
+            at={at}
           />
         ))}
       </div>

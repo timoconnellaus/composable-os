@@ -49,6 +49,7 @@ import {
   needsLineOf,
   needsRefusalWords,
   refusalWords,
+  worksWhere,
 } from "@composable-os/pack-memberships/client";
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
@@ -340,6 +341,7 @@ export function Passes({
                   forWords(who),
                   type.ages,
                   needsLineOf(type),
+                  worksWhere(type),
                 ]
                   .filter(Boolean)
                   .join(" · ")}

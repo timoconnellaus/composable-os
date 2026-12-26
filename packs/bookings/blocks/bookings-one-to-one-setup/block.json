@@ -6,12 +6,16 @@
     "x.bookings.oneToOneSetup",
     "x.bookings.oneToOneSave",
     "settings.get",
+    "location.list",
+    "location.values.list",
+    "location.values.set",
     "needs.choices"
   ],
-  "files": ["setup.tsx", "edit.tsx", "draft.ts", "preview.tsx", "LICENSE"],
+  "files": ["setup.tsx", "edit.tsx", "at-locations.tsx", "draft.ts", "preview.tsx", "LICENSE"],
   "dependsOn": [
     "ui-alert",
     "ui-button",
+    "ui-different-at",
     "ui-empty-state",
     "ui-field",
     "ui-input",

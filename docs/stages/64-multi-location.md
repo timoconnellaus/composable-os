@@ -649,3 +649,11 @@ between them, which staff work at both, and whether one plan should cover every 
 
 Opening hours, staffed hours and special days are kept for each location (ADR 2050). Settings sets
 the main location's until a switcher between locations is built.
+
+## Note (2026-12-25, stage 168)
+
+Steps 3 and 4, and the screens of step 7 for Bookings and Memberships, were built as stage
+[168](168-more-than-one-location.md), ahead of steps 5 and 6. Two rules changed: a plan says where
+it works in three ways, not by a list alone (ADR 2281), and one plan may have its own price at a
+location (ADR 2283). Not built: staff limited to their locations (step 5), Rostering (step 6) and
+emails that name the location.

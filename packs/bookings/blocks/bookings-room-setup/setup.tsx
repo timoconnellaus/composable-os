@@ -67,8 +67,8 @@ const HOURS = {
   own: "gym.roomSetUp.hoursOwn",
 } as const;
 
-/** "Booked whole · 30 or 45 minutes · 16 and over · Same as the gym". */
-function roomRow(room: RoomSetupRoom): string {
+/** "Harbour Road · Booked whole · 30 or 45 minutes · 16 and over · Same as the gym". */
+function roomRow(room: RoomSetupRoom, locations: readonly { id: string; name: string }[]): string {
   const lengths = room.lengths.map((l) => l.minutes);
   const last = lengths.at(-1);
   const long =
@@ -76,6 +76,7 @@ function roomRow(room: RoomSetupRoom): string {
       ? ""
       : `${lengths.length > 1 ? `${lengths.slice(0, -1).join(", ")} or ` : ""}${last} minutes`;
   return [
+    locations.find((l) => l.id === room.location)?.name ?? "",
     room.bookable
       ? t(room.byPlace ? "gym.roomSetUp.byPlaceRow" : "gym.roomSetUp.wholeRow")
       : t("gym.roomSetUp.classesOnly"),
@@ -126,6 +127,7 @@ export function RoomSetup({ bookings, memberships, links, mediaUrl }: Props) {
         // Set here only by someone who read them.
         setsHours={Boolean(hours.data && bookings.useRoomHoursSave)}
         currency={setup.data.currency}
+        locations={setup.data.locations}
         start={draft}
         onBack={() => {
           setDraft(null);
@@ -136,13 +138,17 @@ export function RoomSetup({ bookings, memberships, links, mediaUrl }: Props) {
       />
     );
   }
+  const { rooms, locations } = setup.data;
   const add = (
-    <Button type="button" className="max-md:h-11" onClick={() => setDraft(blankDraft())}>
+    <Button
+      type="button"
+      className="max-md:h-11"
+      onClick={() => setDraft(blankDraft(locations[0]?.id))}
+    >
       <PlusIcon aria-hidden />
       {t("gym.roomSetUp.add")}
     </Button>
   );
-  const { rooms } = setup.data;
   const open = (room: RoomSetupRoom) =>
     setDraft(
       draftOf(
@@ -165,7 +171,7 @@ export function RoomSetup({ bookings, memberships, links, mediaUrl }: Props) {
                 <ItemButton className="flex-nowrap" onClick={() => open(room)}>
                   <ItemContent>
                     <ItemTitle>{room.name}</ItemTitle>
-                    <ItemDescription>{roomRow(room)}</ItemDescription>
+                    <ItemDescription>{roomRow(room, locations)}</ItemDescription>
                   </ItemContent>
                   {room.bookable ? (
                     <span className="shrink-0 text-muted-foreground text-sm max-sm:hidden">

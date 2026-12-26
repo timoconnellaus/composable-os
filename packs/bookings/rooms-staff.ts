@@ -36,9 +36,10 @@ import {
   roomRefusalOf,
   roomRefused,
   roomTime,
+  somewhere,
   toPay,
 } from "./rooms.ts";
-import { byIds, detailsOf, flag, num, staffCaller, text } from "./tools.ts";
+import { byIds, detailsOf, flag, locationsOf, num, placeIn, staffCaller, text } from "./tools.ts";
 
 export const ROOM_BLOCK = "bookings.roomblock";
 /** The front desk: any member of staff, or a coach granted it. */
@@ -86,6 +87,7 @@ export const roomDay = defineTool({
       z.object({
         id: z.string(),
         name: z.string(),
+        location: somewhere,
         bookable: z.boolean().describe("{Term:customers} book it themselves"),
         byPlace: z.boolean(),
         most: z.number().nullable(),
@@ -132,6 +134,7 @@ export const roomDay = defineTool({
       ctx,
       [...bookings.values()].map((v) => text(v.person)),
     );
+    const locations = await locationsOf(ctx, "location.list", found.items);
     for (const roomId of ids.slice(0, 20)) ctx.live.watch(ROOM_BOOKING, "room", roomId);
     return {
       date,
@@ -141,6 +144,7 @@ export const roomDay = defineTool({
       rooms: found.items.map((r) => ({
         id: r.id,
         name: text(r.values.name) ?? "",
+        location: placeIn(locations, r.values.location),
         bookable: flag(r.values.bookable),
         byPlace: flag(r.values.byPlace),
         most: num(r.values.most),

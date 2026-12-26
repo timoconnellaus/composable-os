@@ -128,6 +128,7 @@ export const check = (
     endsAt: new Date(starts + minutes * 60_000).toISOString(),
     timeZone: TIME_ZONE,
     staffMember: who ?? null,
+    location: null,
     uses: long ? 2 : 1,
     // Ava holds nothing: only paying at the gym is left for her.
     holders:
@@ -170,6 +171,7 @@ const mine = (one: Partial<Mine> & Pick<Mine, "id" | "startsAt" | "endsAt">): Mi
   timeZone: TIME_ZONE,
   staffMember: { id: "stf_kai", name: "Kai Mercer", photo: null },
   room: "Gym floor",
+  location: null,
   uses: 1,
   owes: null,
   freeUntil: null,

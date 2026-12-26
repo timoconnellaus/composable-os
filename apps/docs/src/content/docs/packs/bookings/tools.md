@@ -12,7 +12,7 @@ Each tool is called as `x.bookings.<tool>`. Its description is the one a model r
 
 ### timetable
 
-The business's timetable: its classes between two times (default: the next 7 days), soonest first, each with its name, class type, start and end in its own time zone, staff member, room, notes for customers, how many places are left of how many, how many wait and until when its waitlist moves people in, and until when a place booked now is cancelled in time. A class that is over is left out; one on now stays until it ends (running). A cancelled one stays too (state cancelled), with what the business wrote for customers and the next of its kind. A stand-in names who usually takes it (standsInFor). Filter by class type, staff member, part of the day, label or online: a filter is of every class in the window, total says how many match, and choices what there is to filter by. Only what the public may read: never who is booked, nor an online class's link (joinLink). Each class says when booking opens for the person asking, or for the child they book for (forPersonId). The other booking rules are the host's: book answers with them. Read-only.
+The business's timetable: its classes between two times (default: the next 7 days), soonest first, each with its name, class type, start and end in its own time zone, staff member, room, notes for customers, how many places are left of how many, how many wait and until when its waitlist moves people in, and until when a place booked now is cancelled in time. A class that is over is left out; one on now stays until it ends (running). A cancelled one stays too (state cancelled), with what the business wrote for customers and the next of its kind. A stand-in names who usually takes it (standsInFor). Filter by class type, staff member, location, part of the day, label or online: a filter is of every class in the window, total says how many match, and choices what there is to filter by. Only what the public may read: never who is booked, nor an online class's link (joinLink). Each class says when booking opens for the person asking, or for the child they book for (forPersonId). The other booking rules are the host's: book answers with them. Read-only.
 
 |  |  |
 | --- | --- |
@@ -27,6 +27,7 @@ The business's timetable: its classes between two times (default: the next 7 day
 | `to` | string (date-time) |   | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` | Until this time. Default: 7 days after from |
 | `classType` | string |   | min length 1, max length 64 |   |
 | `staffMember` | string |   | min length 1, max length 64 |   |
+| `location` | string |   | min length 1, max length 64 | Only what is at this location; left out, every location's |
 | `limit` | integer |   | ≥ 1, ≤ 100, default `50` |   |
 | `forPersonId` | string |   | min length 1, max length 64 | A child of theirs to book for instead (a dependant the business linked to them; see family). The child's own membership or pass pays, never the parent's. |
 | `classTypes` | array of string |   | at most 50 | Any of these class types |
@@ -54,6 +55,9 @@ The business's timetable: its classes between two times (default: the next 7 day
 | `classes[].startsAt` | string or null | yes |   | When it starts (ISO 8601, UTC) |
 | `classes[].endsAt` | string or null | yes |   |   |
 | `classes[].timeZone` | string or null | yes |   | The class's IANA time zone: show its times in this zone. |
+| `classes[].location` | object or null | yes |   | The location it is at; null when the business has one |
+| `classes[].location.id` | string | yes |   |   |
+| `classes[].location.name` | string or null | yes |   |   |
 | `classes[].room` | object or null | yes |   |   |
 | `classes[].room.id` | string | yes |   |   |
 | `classes[].room.name` | string or null | yes |   |   |
@@ -148,6 +152,9 @@ One class of the timetable: its name, class type, start and end in its own time 
 | `class.startsAt` | string or null | yes |   | When it starts (ISO 8601, UTC) |
 | `class.endsAt` | string or null | yes |   |   |
 | `class.timeZone` | string or null | yes |   | The class's IANA time zone: show its times in this zone. |
+| `class.location` | object or null | yes |   | The location it is at; null when the business has one |
+| `class.location.id` | string | yes |   |   |
+| `class.location.name` | string or null | yes |   |   |
 | `class.room` | object or null | yes |   |   |
 | `class.room.id` | string | yes |   |   |
 | `class.room.name` | string or null | yes |   |   |
@@ -197,7 +204,7 @@ One class of the timetable: its name, class type, start and end in its own time 
 
 ### streams
 
-Staff's set-up view of classes: every stream in its order with its colour and icon and the classes (class types) in it, each with its ages and the weekly times it is on (days, start, minutes, room, class capacity), its labels, whether it is joined online and with what link, and whether the website hides it; then the classes in no stream; the rooms a new class can be put in; and every label. A class whose stream was deleted is among those in no stream. A weekly time whose last date has passed is left out. Read-only.
+Staff's set-up view of classes: every stream in its order with its colour and icon and the classes (class types) in it, each with its ages and the weekly times it is on (days, start, minutes, room, class capacity), its labels, whether it is joined online and with what link, and whether the website hides it; then the classes in no stream; the rooms a new class can be put in; and every label. A class whose stream was deleted is among those in no stream. A weekly time whose last date has passed is left out. With a location, only the weekly times and rooms there. Read-only.
 
 |  |  |
 | --- | --- |
@@ -207,7 +214,9 @@ Staff's set-up view of classes: every stream in its order with its colour and ic
 
 #### Input
 
-No fields.
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `location` | string |   | min length 1, max length 64 | Only what is at this location; left out, every location's |
 
 #### Output
 
@@ -267,7 +276,7 @@ No fields.
 
 ### classAdd
 
-Add a class to the timetable: makes the class (a class type of this name, in the stream given, or in none) and one weekly class for each time, each time with its own days, start and minutes; all the times or none. The host then makes its dated classes ahead. Refused, with nothing made, when a class of that name is already on (name_taken) or when two of the times are the same day and start (same_time). No staff member is set here: each dated class gets its staff member on the timetable.
+Add a class to the timetable: makes the class (a class type of this name, in the stream given, or in none) and one weekly class for each time, each time with its own days, start and minutes; all the times or none. The host then makes its dated classes ahead. Refused, with nothing made, when a class of that name is already on there (name_taken) or when two of the times are the same day and start (same_time). No staff member is set here: each dated class gets its staff member on the timetable.
 
 |  |  |
 | --- | --- |
@@ -286,6 +295,7 @@ Add a class to the timetable: makes the class (a class type of this name, in the
 | `times[].time` | string | yes | pattern `^([01]\d\|2[0-3]):[0-5]\d$` | When it starts, HH:MM local time |
 | `times[].length` | integer | yes | ≥ 5, ≤ 1440 | In minutes |
 | `roomId` | string |   | min length 1, max length 64 | Where it is on |
+| `location` | string |   | min length 1, max length 64 | The location (loc_…) it is on at; left out, its room's, else the main one |
 | `places` | integer | yes | ≥ 0, ≤ 10000 | Its class capacity |
 | `ages` | object |   |   | Who it is for; leave out for everyone |
 | `ages.from` | integer or null | yes |   |   |
@@ -364,7 +374,7 @@ No fields.
 
 ### classTimes
 
-Change when a class is on, from a date: give every weekly time it is to have from then (each with its days, start and minutes; one it has now by its id, a new one without). A time left out ends the day before the date; a time changed moves its classes from the date, a day swapped for another moves each week's class to the new day with its bookings, and days taken off one time and given as a new time of their own take their classes and bookings to it; earlier classes stay as they were. roomId and places, when given, are set on every time. When classes with people booked or waiting would move or be cancelled, nothing is changed and the answer is confirm with how many classes and bookings move and how many are cancelled: call again with confirm set to that total of classes. The people booked are then emailed the new time, or that their class is cancelled, as when one class is changed. A person's act: called by anyone else it waits for a person to approve it. Refused when two times share a day and start (same_time) or a time is not this class's (not_found).
+Change when a class is on, from a date: give every weekly time it is to have from then (each with its days, start and minutes; one it has now by its id, a new one without). A time left out ends the day before the date; a time changed moves its classes from the date, a day swapped for another moves each week's class to the new day with its bookings, and days taken off one time and given as a new time of their own take their classes and bookings to it; earlier classes stay as they were. roomId and places, when given, are set on every time. When classes with people booked or waiting would move or be cancelled, nothing is changed and the answer is confirm with how many classes and bookings move and how many are cancelled: call again with confirm set to that total of classes. The people booked are then emailed the new time, or that their class is cancelled, as when one class is changed. A person's act: called by anyone else it waits for a person to approve it. With a location, only the times there are changed; those at other locations stay as they are. Refused when two times share a day and start (same_time) or a time is not this class's (not_found).
 
 |  |  |
 | --- | --- |
@@ -386,6 +396,7 @@ Change when a class is on, from a date: give every weekly time it is to have fro
 | `times[].length` | integer | yes | ≥ 5, ≤ 1440 | In minutes |
 | `roomId` | string or null |   |   | Where it is on; null: nowhere |
 | `places` | integer |   | ≥ 0, ≤ 10000 | Its class capacity |
+| `location` | string |   | min length 1, max length 64 | Only what is at this location; left out, every location's |
 | `confirm` | integer |   | ≥ 1, ≤ 9007199254740991 | How many booked classes move or are cancelled, as the confirm answer said |
 
 #### Output
@@ -410,6 +421,7 @@ Close the business for a day or a run of days (a holiday): no class is held or m
 | `from` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` | The first day closed, YYYY-MM-DD |
 | `until` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` | The last day closed, YYYY-MM-DD; the same as from for one day |
 | `reason` | string |   | max length 120 | Why, as staff read it |
+| `locations` | array of string |   | at most 100 | Only these locations close; left out, every one |
 | `membersReason` | string |   | max length 200 | Why, as customers read it: on each class it cancels, and in their email |
 | `today` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` | Today's local date, YYYY-MM-DD |
 | `confirm` | integer |   | ≥ 1, ≤ 9007199254740991 | The classes count a confirm answered |
@@ -571,6 +583,9 @@ The signed-in customer's own bookings, soonest class first: each with its state 
 | `bookings[].classState` | string or null | yes |   | scheduled, cancelled or done |
 | `bookings[].staffMember` | string or null | yes |   |   |
 | `bookings[].room` | string or null | yes |   |   |
+| `bookings[].location` | object or null | yes |   | The location it is at; null when the business has one |
+| `bookings[].location.id` | string | yes |   |   |
+| `bookings[].location.name` | string or null | yes |   |   |
 | `bookings[].stream` | object or null | yes |   | The stream the class's class type is in; null when it is in none |
 | `bookings[].stream.id` | string | yes |   |   |
 | `bookings[].stream.name` | string or null | yes |   |   |
@@ -723,7 +738,8 @@ Staff's day view: every class on one local date (scheduled, cancelled or done), 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `date` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` | The local date, YYYY-MM-DD |
-| `timeZone` | string |   | min length 1, max length 64, default `"UTC"` | The zone the date is in (the business's, e.g. Australia/Sydney) |
+| `timeZone` | string |   | min length 1, max length 64, default `"UTC"` | The zone the date is in (the location's, e.g. Australia/Sydney) |
+| `location` | string |   | min length 1, max length 64 | Only what is at this location; left out, every location's |
 
 #### Output
 
@@ -744,6 +760,9 @@ Staff's day view: every class on one local date (scheduled, cancelled or done), 
 | `classes[].startsAt` | string or null | yes |   |   |
 | `classes[].endsAt` | string or null | yes |   |   |
 | `classes[].timeZone` | string or null | yes |   | The class's IANA time zone: show its times in this zone. |
+| `classes[].location` | object or null | yes |   | The location it is at; null when the business has one |
+| `classes[].location.id` | string | yes |   |   |
+| `classes[].location.name` | string or null | yes |   |   |
 | `classes[].staffMember` | string or null | yes |   |   |
 | `classes[].staffMemberId` | string or null | yes |   | The staff member's record; null when it has no staff member |
 | `classes[].room` | string or null | yes |   |   |
@@ -775,6 +794,29 @@ Staff's day view: every class on one local date (scheduled, cancelled or done), 
 | `special.name` | string | yes |   |   |
 | `special.shut` | boolean | yes |   | Nobody can come in that day |
 | `special.staffed` | boolean | yes |   | Whether anyone is on that day |
+
+### dayLocations
+
+The open locations a timetable or a day's classes can be narrowed to (day's `location`), each with its name and time zone. Empty while the business has one: there is nothing to pick. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `bookings:staffmember`, `bookings:desk` |
+
+#### Input
+
+No fields.
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `items` | array of object | yes |   |   |
+| `items[].id` | string | yes |   |   |
+| `items[].name` | string | yes |   |   |
+| `items[].timezone` | string | yes |   |   |
 
 ### classList
 
@@ -810,6 +852,9 @@ A class's list for staff: the class (as on the day view) and every booking of it
 | `class.startsAt` | string or null | yes |   |   |
 | `class.endsAt` | string or null | yes |   |   |
 | `class.timeZone` | string or null | yes |   | The class's IANA time zone: show its times in this zone. |
+| `class.location` | object or null | yes |   | The location it is at; null when the business has one |
+| `class.location.id` | string | yes |   |   |
+| `class.location.name` | string or null | yes |   |   |
 | `class.staffMember` | string or null | yes |   |   |
 | `class.staffMemberId` | string or null | yes |   | The staff member's record; null when it has no staff member |
 | `class.room` | string or null | yes |   |   |
@@ -893,6 +938,9 @@ A class's list for its staff member: the class (as on the day view) and every bo
 | `class.startsAt` | string or null | yes |   |   |
 | `class.endsAt` | string or null | yes |   |   |
 | `class.timeZone` | string or null | yes |   | The class's IANA time zone: show its times in this zone. |
+| `class.location` | object or null | yes |   | The location it is at; null when the business has one |
+| `class.location.id` | string | yes |   |   |
+| `class.location.name` | string or null | yes |   |   |
 | `class.staffMember` | string or null | yes |   |   |
 | `class.staffMemberId` | string or null | yes |   | The staff member's record; null when it has no staff member |
 | `class.room` | string or null | yes |   |   |
@@ -1110,6 +1158,7 @@ Staff book a one-to-one session (an appointment) for a client: a service, a star
 | `personId` | string | yes | min length 1, max length 64 | The client |
 | `staffMemberId` | string |   | min length 1, max length 64 | Left out: any staff member free then |
 | `roomId` | string |   | min length 1, max length 64 |   |
+| `location` | string |   | min length 1, max length 64 | Where it is; left out, its room's location, else the main one |
 | `holderId` | string |   | min length 1, max length 64 | A pass or membership to spend |
 | `paidAtDesk` | boolean |   | default `false` | Paid at the desk: it spends no session |
 | `note` | string |   | max length 2000 | A staff note, never shown to the client |
@@ -1302,7 +1351,7 @@ Each staff member's day, for the desk: for each staff member (or one, with staff
 
 ### oneToOnes
 
-The one to ones a customer can book themselves (personal training, an assessment, a massage): each with its words, photo, lengths and prices, whether it is by video and whether it can be paid for at the business. Only those a person has opened to customers. Who gives one, and when, is oneToOneTimes. Each says what somebody needs first (a level or a skill) and whether the person asking, or the child they book for (personId), has it. Read-only.
+The one to ones a customer can book themselves (personal training, an assessment, a massage): each with its words, photo, lengths and prices, whether it is by video and whether it can be paid for at the business. Only those a person has opened to customers, at the location asked about, with what they cost there. Who gives one, and when, is oneToOneTimes. Each says what somebody needs first (a level or a skill) and whether the person asking, or the child they book for (personId), has it. Read-only.
 
 |  |  |
 | --- | --- |
@@ -1313,6 +1362,7 @@ The one to ones a customer can book themselves (personal training, an assessment
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
+| `location` | string |   | min length 1, max length 64 | The location it is at; left out, the customer's own, else the main one |
 | `personId` | string |   | min length 1, max length 64 | A child of theirs (see family); left out, themselves |
 
 #### Output
@@ -1361,7 +1411,8 @@ When a one to one can be booked: its free start times for the next 28 days (or f
 | `staffMemberId` | string |   | min length 1, max length 64 | Only this person's; left out, anyone's |
 | `from` | string (date-time) |   | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` | From this time (ISO 8601). Default: now |
 | `personId` | string |   | min length 1, max length 64 | A child of theirs (see family); left out, themselves |
-| `appointmentId` | string |   | min length 1, max length 64 | One of theirs being moved: times as long as it was booked for (lengthId is not read) |
+| `appointmentId` | string |   | min length 1, max length 64 | One of theirs being moved: times as long as it was booked for, at its own location (lengthId and location are not read) |
+| `location` | string |   | min length 1, max length 64 | The location it is at; left out, the customer's own, else the main one |
 
 #### Output
 
@@ -1398,6 +1449,7 @@ What a customer is shown before they book a one to one: what they hold that pays
 | `startsAt` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` |   |
 | `staffMemberId` | string |   | min length 1, max length 64 | Left out: anyone free then |
 | `personId` | string |   | min length 1, max length 64 | A child of theirs (see family); left out, themselves |
+| `location` | string |   | min length 1, max length 64 | The location it is at; left out, the customer's own, else the main one |
 
 #### Output
 
@@ -1421,6 +1473,7 @@ Book a one to one for the signed-in customer, or a child the business linked to 
 | `startsAt` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` |   |
 | `staffMemberId` | string |   | min length 1, max length 64 | Left out: anyone free then |
 | `personId` | string |   | min length 1, max length 64 | A child of theirs (see family); left out, themselves |
+| `location` | string |   | min length 1, max length 64 | The location it is at; left out, the customer's own, else the main one |
 | `holderId` | string |   | min length 1, max length 64 | A pass or membership of theirs (oneToOneCheck's holders) |
 | `payThere` | boolean |   | default `false` | Pay at the business when they come |
 | `amount` | number |   | ≥ 0 | With payThere: what they were told it costs; refused when it has changed |
@@ -1472,6 +1525,9 @@ The signed-in customer's own one to ones, soonest first (or, with upcoming false
 | `oneToOnes[].staffMember.name` | string or null | yes |   |   |
 | `oneToOnes[].staffMember.photo` | string or null | yes |   |   |
 | `oneToOnes[].room` | string or null | yes |   |   |
+| `oneToOnes[].location` | object or null | yes |   | The location it is at; null when the business has one |
+| `oneToOnes[].location.id` | string | yes |   |   |
+| `oneToOnes[].location.name` | string or null | yes |   |   |
 | `oneToOnes[].uses` | number or null | yes |   | Sessions of a pass or membership it used; null: none |
 | `oneToOnes[].owes` | number or null | yes |   | Still to pay at the business; null for nothing |
 | `oneToOnes[].freeUntil` | string or null | yes |   | While booked: until when cancelling or moving it is free; null once it is not |
@@ -1501,7 +1557,7 @@ No fields.
 
 ### moveOneToOne
 
-Move one of the signed-in customer's own one to ones, or a child's of theirs, to another free time, as long as it was booked for though the business has changed its lengths since, with the same person or another who is free (staffMemberId). Free until the moment a cancel stops being free, and refused after it. What paid, and how many sessions it uses, move with it, and when it stops being free to cancel stays counted from the first time it was booked for. All in one step: refused whole, the booking as it was, when the time is taken.
+Move one of the signed-in customer's own one to ones, or a child's of theirs, to another free time, as long as it was booked for though the business has changed its lengths since, with the same person or another who is free (staffMemberId). Free until the moment a cancel stops being free, and refused after it. What paid, and how many sessions it uses, move with it, it stays at the same location, and when it stops being free to cancel stays counted from the first time it was booked for. All in one step: refused whole, the booking as it was, when the time is taken.
 
 |  |  |
 | --- | --- |
@@ -2344,6 +2400,9 @@ The rooms a customer can book for themselves (a sauna, a recovery room, a studio
 | `rooms[].id` | string | yes |   |   |
 | `rooms[].name` | string | yes |   |   |
 | `rooms[].about` | string or null | yes |   |   |
+| `rooms[].location` | object or null | yes |   | Where it is; null while there is one location |
+| `rooms[].location.id` | string | yes |   |   |
+| `rooms[].location.name` | string or null | yes |   |   |
 | `rooms[].photo` | map of any or null | yes |   | Its photo, as the host gives it |
 | `rooms[].photo.media` | string | yes |   |   |
 | `rooms[].byPlace` | boolean | yes |   | Shared with others, by the place; false: theirs alone |
@@ -2397,6 +2456,9 @@ When a room can be booked: its free start times for the next 28 days (or from a 
 | `room.id` | string | yes |   |   |
 | `room.name` | string | yes |   |   |
 | `room.about` | string or null | yes |   |   |
+| `room.location` | object or null | yes |   | Where it is; null while there is one location |
+| `room.location.id` | string | yes |   |   |
+| `room.location.name` | string or null | yes |   |   |
 | `room.photo` | map of any or null | yes |   | Its photo, as the host gives it |
 | `room.photo.media` | string | yes |   |   |
 | `room.byPlace` | boolean | yes |   | Shared with others, by the place; false: theirs alone |
@@ -2503,6 +2565,9 @@ The signed-in customer's own room bookings, soonest first (or, with upcoming fal
 | `rooms[].state` | `"booked"`, `"attended"`, `"cancelled"`, `"cancelled_by_us"`, `"moved"` or null | yes |   |   |
 | `rooms[].roomId` | string or null | yes |   |   |
 | `rooms[].room` | string or null | yes |   |   |
+| `rooms[].location` | object or null | yes |   | Where it is; null while there is one location |
+| `rooms[].location.id` | string | yes |   |   |
+| `rooms[].location.name` | string or null | yes |   |   |
 | `rooms[].about` | string or null | yes |   |   |
 | `rooms[].photo` | map of any or null | yes |   | Its photo, as the host gives it |
 | `rooms[].photo.media` | string | yes |   |   |
@@ -2586,6 +2651,9 @@ Rooms at the desk: every room with what it is (booked whole or by the place, how
 | `rooms` | array of object | yes |   |   |
 | `rooms[].id` | string | yes |   |   |
 | `rooms[].name` | string | yes |   |   |
+| `rooms[].location` | object or null | yes |   | Where it is; null while there is one location |
+| `rooms[].location.id` | string | yes |   |   |
+| `rooms[].location.name` | string or null | yes |   |   |
 | `rooms[].bookable` | boolean | yes |   | Customers book it themselves |
 | `rooms[].byPlace` | boolean | yes |   |   |
 | `rooms[].most` | number or null | yes |   |   |
@@ -2821,8 +2889,12 @@ No fields.
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `currency` | string or null | yes |   |   |
+| `locations` | array of object | yes |   | The open locations, the main one first; none while there is one |
+| `locations[].id` | string | yes |   |   |
+| `locations[].name` | string | yes |   |   |
 | `rooms` | array of object | yes |   |   |
 | `rooms[].id` | string | yes |   |   |
+| `rooms[].location` | string or null | yes |   | Where it is; null while there is one |
 | `rooms[].name` | string | yes | min length 1, max length 120 |   |
 | `rooms[].about` | string or null | yes | default `null` |   |
 | `rooms[].bookable` | boolean | yes |   | Customers can book it |
@@ -2882,6 +2954,7 @@ Save a room from its set-up screen, or make a new one (no roomId): its name and 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `roomId` | string |   | min length 1, max length 64 |   |
+| `location` | string or null |   | default `null` | Where it is; left out, as it is, or the only location there is |
 | `name` | string | yes | min length 1, max length 120 |   |
 | `about` | string or null |   | default `null` |   |
 | `bookable` | boolean | yes |   | Customers can book it |
@@ -3005,6 +3078,9 @@ The classes booked every week for the signed-in customer and the children they a
 | `repeats[].weeks[].endsAt` | string or null | yes |   |   |
 | `repeats[].weeks[].staffMember` | string or null | yes |   |   |
 | `repeats[].weeks[].room` | string or null | yes |   |   |
+| `repeats[].weeks[].location` | object or null | yes |   | The location it is at; null when the business has one |
+| `repeats[].weeks[].location.id` | string | yes |   |   |
+| `repeats[].weeks[].location.name` | string or null | yes |   |   |
 | `repeats[].weeks[].bookingId` | string or null | yes |   |   |
 | `repeats[].weeks[].state` | `"booked"`, `"waiting"`, `"skipped"`, `"opens"`, `"not_booked"` | yes |   | opens: it books itself when booking opens for them (opensAt). not_booked: it could not be booked, or they cancelled it. |
 | `repeats[].weeks[].opensAt` | string or null | yes |   |   |
@@ -3156,7 +3232,7 @@ No fields.
 
 ### changeOptions
 
-The other times one of the signed-in customer's booked classes can be changed to: classes of the same class type, open for them to book now, with a place free and theirs not already, soonest first. Refused once changing is no longer free, or where the business has it turned off. Read-only.
+The other times one of the signed-in customer's booked classes can be changed to: classes of the same class type, open for them to book now, with a place free and theirs not already, at the locations where what paid for it works, soonest first. Refused once changing is no longer free, or where the business has it turned off. Read-only.
 
 |  |  |
 | --- | --- |
@@ -3520,6 +3596,8 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`staffing.hours.list`](/reference/operations/staffing/#staffinghourslist)
 - [`outside.classes`](/reference/operations/outside/#outsideclasses)
 - [`openingHours.day.get`](/reference/operations/openinghours/#openinghoursdayget)
+- [`location.list`](/reference/operations/location/#locationlist)
+- [`location.values.at`](/reference/operations/location/#locationvaluesat)
 - [`staffing.certificates.shown`](/reference/operations/staffing/#staffingcertificatesshown)
 - [`extensionSettings.mine`](/reference/operations/extensionsettings/#extensionsettingsmine)
 - [`bring.options`](/reference/operations/bring/#bringoptions)

@@ -4,6 +4,7 @@
   "skin": "web",
   "operations": [
     "x.bookings.timetable",
+    "location.shown",
     "x.bookings.mine",
     "me.family",
     "x.bookings.book",
@@ -57,6 +58,7 @@
     "ui-page-layout",
     "ui-pressable",
     "ui-queue",
+    "ui-select",
     "ui-toggle-group",
     "ui-utils",
     "web-pay",

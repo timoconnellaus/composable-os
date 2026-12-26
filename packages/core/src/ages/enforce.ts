@@ -29,6 +29,8 @@ import type { Kysely } from "kysely";
 import { ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
+import { homeOf } from "../locations/home.ts";
+import { byLocationFields, everyValue } from "../locations/values.ts";
 import type { HandlerContext } from "../operation.ts";
 import { entryAsked, idIn, textIn } from "../records/entry-asked.ts";
 import { callerOf, type Mover } from "../records/transitions.ts";
@@ -268,7 +270,9 @@ export async function enforceAgesPurchase(
     const object = getObject(item.object);
     if (!object?.ages || seen.has(`${item.object}:${item.id}`)) continue;
     seen.add(`${item.object}:${item.id}`);
-    const { title, own } = await agesOfRecord(ctx.db, object, item.id);
+    // A location with ages of its own: the one they call home (ADR 2280).
+    const at = differsByLocation(object) ? await homeOf(ctx.db, participantId) : null;
+    const { title, own } = await agesOfRecord(ctx.db, object, item.id, at);
     await judge(ctx, {
       personId: participantId,
       title,
@@ -284,14 +288,27 @@ export async function agesOfRecord(
   db: Db,
   object: ObjectDefinition,
   id: string,
+  location: string | null = null,
 ): Promise<{ title: string; own: AgeRange | null }> {
-  return (await agesOfRecords(db, object, [id])).get(id) ?? { title: object.label, own: null };
+  return (
+    (await agesOfRecords(db, object, [id], location)).get(id) ?? { title: object.label, own: null }
+  );
 }
 
+/** Whether an object's ages can differ at a location (ADR 2280). */
+export function differsByLocation(object: ObjectDefinition): boolean {
+  const { ages } = object;
+  return (
+    ages !== undefined && byLocationFields(object).some((f) => Object.values(ages).includes(f))
+  );
+}
+
+/** Records' ages, as they are at `location` where it has its own. */
 export async function agesOfRecords(
   db: Db,
   object: ObjectDefinition,
   ids: readonly string[],
+  location: string | null = null,
 ): Promise<Map<string, { title: string; own: AgeRange | null }>> {
   const { ages } = object;
   if (!ages || !ids.length) return new Map();
@@ -303,7 +320,14 @@ export async function agesOfRecords(
     .selectAll()
     .where("id", "in", [...new Set(ids)])
     .execute()) as Record<string, unknown>[];
+  const own = new Map(
+    (location && differsByLocation(object) ? await everyValue(db, object.name, ids) : [])
+      .filter((v) => v.location === location)
+      .map((v) => [`${v.record}:${v.field}`, v.value]),
+  );
   const value = (row: Record<string, unknown>, name: string | undefined) => {
+    const here = own.get(`${String(row.id)}:${name}`);
+    if (here !== undefined) return here;
     const at = column(name);
     return at ? row[at] : null;
   };

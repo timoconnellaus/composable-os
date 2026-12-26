@@ -3,7 +3,7 @@ title: Bookings
 summary: A gym's or studio's timetable and the bookings members make on it, with places, waitlists, spending a membership's uses, attendance and drop-ins; one to ones and rooms, which members or staff book.
 stage: 31
 spec: docs/stages/31-bookings.md
-adrs: [0404, 0500, 0501, 0502, 0503, 0504, 0505, 0506, 0507, 0520, 0550, 0551, 0552, 0553, 0560, 0570, 0571, 0572, 0600, 0620, 0621, 0723, 0724, 0760, 0761, 0762, 0763, 0764, 0765, 0980, 1350, 2040, 2041, 2060, 2061, 2063, 2120, 2121, 2122, 2123, 2140, 2141, 2142, 2143, 2144, 2145, 2170, 2171, 2172, 2180, 2181, 2182, 2183, 2260, 2262, 2390, 2391, 2392, 2462]
+adrs: [0404, 0500, 0501, 0502, 0503, 0504, 0505, 0506, 0507, 0520, 0550, 0551, 0552, 0553, 0560, 0570, 0571, 0572, 0600, 0620, 0621, 0723, 0724, 0760, 0761, 0762, 0763, 0764, 0765, 0980, 1350, 2040, 2041, 2060, 2061, 2063, 2120, 2121, 2122, 2123, 2140, 2141, 2142, 2143, 2144, 2145, 2170, 2171, 2172, 2180, 2181, 2182, 2183, 2260, 2262, 2280, 2285, 2286, 2390, 2391, 2392, 2462]
 ---
 
 ## What it is for
@@ -67,7 +67,12 @@ training, requires Bookings and assigns its class programs to Bookings' class ty
   host books each week from it. It is active, asking (its class moved to another time) or ended.
 - **Ask for a place** (`bookings.ask`): one person asking for a place in one class of a class type
   nobody books themselves ("Ask first"). It holds no place and spends nothing. Staff say yes or no.
-- **Closure** (`bookings.closure`): dates on which a series makes no classes.
+- **Closure** (`bookings.closure`): dates on which a series makes no classes, at the locations it
+  names or, naming none, at every one.
+- **Location**: with more than one, each room, class, weekly class and appointment is at one, and a
+  class's room is at the same one. The class rules, the ages, the drop-in price and the price of a
+  service may differ at a location, and a service may not be offered at one. A business with one
+  location never sees any of it.
 - **Room** and **coach** (`bookings.room`, `bookings.staffmember`): where a class is and who coaches it.
   A coach is a staff account with a coach profile.
 - **The coach role** (`bookings.staffmember`): a staff role that sees the whole timetable and every
@@ -360,6 +365,10 @@ Stage 31a's steps 3 to 9, as the code has them:
   (`classMove`, this week or every week), the gym is closed for a day or more and opened again
   (`closeGym`, `openGym`), and each asks first with the classes and bookings it moves or cancels.
   A member's bookings and the timetable say the stream a class is in.
+- more than one location (stage 168): the timetable, today's classes and the dashboard for one
+  location or all; in the member's app, Book names the location and lets them pick another, a
+  location's page has its hours and how to get there, and Account has "Your location"; a class in
+  another time zone says which zone its time is in;
 - a timetable members can read (stage 154): days to pick from, the filter, labels, online classes,
   cancelled classes kept with a reason, stand-ins, notes, one-off classes, and settings for places
   left, who the timetable is for, when the link opens and telling people about a change of coach;

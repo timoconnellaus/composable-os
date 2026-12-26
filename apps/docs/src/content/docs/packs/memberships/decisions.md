@@ -37,6 +37,9 @@ The decisions this pack rests on, as recorded in the repository's ADRs.
 | [ADR 2200](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2200-joining-fees-are-records-and-taken-with-the-first-payment.md) | Joining fees are records, taken with the first payment |
 | [ADR 2231](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2231-a-parent-buys-and-the-child-holds.md) | A parent buys, and the child holds it |
 | [ADR 2233](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2233-a-child-too-old-for-their-plan.md) | A child too old for their plan |
+| [ADR 2281](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2281-where-a-plan-works.md) | Where a plan works |
+| [ADR 2282](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2282-a-persons-home-location.md) | A Person's home location |
+| [ADR 2283](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2283-a-price-of-its-own-at-a-location.md) | A price of its own at a location |
 | [ADR 2300](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2300-one-rule-for-who-can-have-something.md) | One rule for who can have something |
 | [ADR 2302](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2302-an-offer-on-a-membership.md) | An offer on a membership |
 

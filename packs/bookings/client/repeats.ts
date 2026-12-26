@@ -95,6 +95,7 @@ export function notBookedWords(reason: string): string {
     no_uses_left: "gym.repeat.why.noUses",
     no_holder: "gym.repeat.why.notCovered",
     not_covered: "gym.repeat.why.notCovered",
+    not_at_location: "gym.repeat.why.notAtLocation",
     ended: "gym.repeat.why.notCovered",
     not_live: "gym.repeat.why.paused",
     person_on_hold: "gym.repeat.why.onHold",

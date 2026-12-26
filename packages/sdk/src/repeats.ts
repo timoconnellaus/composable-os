@@ -33,6 +33,9 @@ import type { ExtensionManifest, ObjectManifest } from "./manifest.ts";
  * - `kept`: a number setting, the most places of one class repeats may take; empty is all of them.
  * - `allowed`: a select setting with the options `everyone`, `plans` and `nobody`, who may set one
  *   themselves; with `plans`, those whose plan gives the term `held` (`allowance.holds.windows`).
+ *
+ * An object also `located` by a field of its own is for the classes at that location only (ADR
+ * 2281): the host copies it from the class, and says in its suggestion where the class moved to.
  */
 export interface RepeatsSpec {
   makes: string;

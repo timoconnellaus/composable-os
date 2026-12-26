@@ -1259,7 +1259,7 @@ Whether you, a signed-in customer, may come in right now, and if not the first r
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
-| `location` | string |   | min length 1, max length 64 | The location (loc_…); left out, the main one |
+| `location` | string |   | min length 1, max length 64 | The location (loc_…); left out, the person's home one |
 
 ### Output
 
@@ -1304,7 +1304,7 @@ The door code, as a signed-in customer who may come in right now; otherwise the 
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
-| `location` | string |   | min length 1, max length 64 | The location (loc_…); left out, the main one |
+| `location` | string |   | min length 1, max length 64 | The location (loc_…); left out, the person's home one |
 
 ### Output
 
@@ -1319,6 +1319,83 @@ The door code, as a signed-in customer who may come in right now; otherwise the 
 | `reason.step` | `"message"`, `"pay"`, `"sign"`, `"birth_date"`, `"book"`, `"plans"`, `"wait"` | yes |   |   |
 | `reason.from` | string or null | yes |   |   |
 | `reason.documentIds` | array of string | yes |   | For sign: what to sign, by document |
+
+## me.location.get
+
+Your home location, or that of someone you act for, as a signed-in customer: which it is, whether you may change it yourself and from when, and, with `to`, what you would pay there. What someone else pays is never said: where it would change, `canChange` is false. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string |   | min length 1, max length 64 | Someone you act for; leave out for yourself |
+| `to` | string |   | min length 1, max length 64 | Also say what moving here would change |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `location` | string or null | yes |   | The home location; the main one until they choose |
+| `chosen` | boolean | yes |   | Whether anyone has said it for them, or it is only the main one |
+| `prices` | array of object | yes |   | What they pay that changes with it; empty: nothing does |
+| `prices[].subscriptionId` | string | yes |   |   |
+| `prices[].title` | string | yes |   | The plan |
+| `prices[].was` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | One payment now, in minor units |
+| `prices[].amount` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | One payment there, in minor units |
+| `prices[].currency` | string | yes |   |   |
+| `prices[].every` | object | yes |   |   |
+| `prices[].every.interval` | `"week"`, `"month"`, `"year"` | yes |   |   |
+| `prices[].every.count` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `prices[].from` | string | yes |   | The first payment at the new price |
+| `canChange` | boolean | yes |   |   |
+| `from` | string or null | yes |   | The first day it can be changed (YYYY-MM-DD) |
+
+## me.location.set
+
+Change your home location, or that of someone you act for, as a signed-in customer. What you pay moves to the new location's price when the business says; pass `prices` as me.location.get showed them, or it is refused with rule home_prices. Refused while the business does not let customers change it, or too soon after the last time.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `location` | string | yes | min length 1, max length 64 | A location's id (loc_…) |
+| `personId` | string |   | min length 1, max length 64 | Someone you act for; leave out for yourself |
+| `prices` | array of object |   | at most 20, default `[]` | The new prices you were shown |
+| `prices[].subscriptionId` | string | yes | max length 64 |   |
+| `prices[].amount` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `location` | string or null | yes |   | The home location; the main one until they choose |
+| `chosen` | boolean | yes |   | Whether anyone has said it for them, or it is only the main one |
+| `prices` | array of object | yes |   | What they pay that changes with it; empty: nothing does |
+| `prices[].subscriptionId` | string | yes |   |   |
+| `prices[].title` | string | yes |   | The plan |
+| `prices[].was` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | One payment now, in minor units |
+| `prices[].amount` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | One payment there, in minor units |
+| `prices[].currency` | string | yes |   |   |
+| `prices[].every` | object | yes |   |   |
+| `prices[].every.interval` | `"week"`, `"month"`, `"year"` | yes |   |   |
+| `prices[].every.count` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `prices[].from` | string | yes |   | The first payment at the new price |
 
 ## me.may
 

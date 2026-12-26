@@ -11,6 +11,7 @@ const klass = (id: string, start: string, end: string, extra: Record<string, unk
   startsAt: start,
   endsAt: end,
   timeZone: "Australia/Sydney",
+  location: null,
   staffMember: "Tess Walker",
   staffMemberId: "stf_1",
   room: null,
@@ -35,6 +36,22 @@ const klass = (id: string, start: string, end: string, extra: Record<string, unk
 
 describe("deskGroups", () => {
   const now = Date.parse("2026-12-08T03:00:00Z"); // 2 pm in Sydney
+  it("says where a class is once the business has more than one location", () => {
+    const [group] = deskGroups(
+      [
+        klass("a", "2026-12-08T04:30:00Z", "2026-12-08T05:30:00Z"),
+        klass("b", "2026-12-08T05:30:00Z", "2026-12-08T06:30:00Z", {
+          location: { id: "loc_2", name: "Harbour Road" },
+        }),
+      ],
+      now,
+    );
+    expect(group?.workRows.map((r) => r.line)).toEqual([
+      "Tess Walker",
+      "Tess Walker · Harbour Road",
+    ]);
+  });
+
   it("puts classes that have ended under done and the rest under still to run", () => {
     const groups = deskGroups(
       [

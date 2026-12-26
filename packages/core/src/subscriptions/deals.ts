@@ -31,13 +31,20 @@ import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import type { Guesses } from "../guesses.ts";
 import { newId } from "../ids.ts";
+import { homeOf } from "../locations/home.ts";
 import type { HandlerContext } from "../operation.ts";
 import type { PaymentsTarget } from "../orders/gateway.ts";
 import { queuePriceMail } from "../proof/mail.ts";
 import { whoFits } from "../who-can/enforce.ts";
 import { childNumber, ON_PLAN_STATES, PersonFacts } from "../who-can/facts.ts";
 import type { SubscriptionRow } from "./events.ts";
-import { type PlanPrice, type PriceForSome, type PriceInterval, priceForSome } from "./prices.ts";
+import {
+  type PlanPrice,
+  type PriceForSome,
+  type PriceInterval,
+  priceAt,
+  priceForSome,
+} from "./prices.ts";
 import { addPeriods, type JoiningTerms, joiningTerms } from "./terms.ts";
 import { closePage } from "./trial.ts";
 
@@ -95,10 +102,13 @@ export async function joiningDeal(
     standing?: boolean | undefined;
     only?: string | undefined;
     ownSubscriptions?: readonly string[] | undefined;
+    /** Where `price` was read (ADR 2283); left out, the home of whoever will hold it. */
+    location?: string | null | undefined;
   },
 ): Promise<JoiningDeal> {
   const { plan, planId, price, buyer, currency } = input;
-  const some = await priceForSome(ctx.db, plan, planId, price.id, currency);
+  const location = input.location ?? (await homeOf(ctx.db, buyer.holderId ?? buyer.personId));
+  const some = await priceForSome(ctx.db, plan, planId, price.id, currency, location);
   let forSome: JoiningDeal["forSome"] = null;
   if (some) {
     const holder = buyer.holderId ?? buyer.personId;
@@ -506,6 +516,44 @@ async function priceOn(db: Db, deal: DealRow, sub: SubscriptionRow, at: string, 
     stands,
     child,
   };
+}
+
+/** What a deal is worked out from once its holder's home is elsewhere, kept in its row. */
+export type DealWithHome = Partial<Pick<DealRow, "amount" | "usual_amount" | "off_value">>;
+
+/**
+ * A running deal with its holder's home at `location` (ADR 2283): the offer comes off that
+ * location's price, and a price for some people is that location's own. Null: there is no deal to
+ * follow (none, one on the first payments, or one whose price cannot be read there).
+ */
+export async function dealWithHome(
+  db: Db,
+  sub: SubscriptionRow,
+  plan: ObjectDefinition,
+  location: string,
+  at: string,
+  now: string,
+): Promise<{ want: DealPrice; set: DealWithHome } | null> {
+  const deal = dealNow(await dealOf(db, sub.id), sub);
+  if (deal?.state !== "running" || deal.payments !== null) return null;
+  const there = async (id: string | null) =>
+    id ? await priceAt(db, plan, sub.plan_id, id, { currency: sub.currency, location }) : null;
+  const usual = await there(deal.usual_price_id);
+  const own = deal.source === "price" ? await there(deal.price_id) : usual;
+  if (!usual || !own) return null;
+  const set: DealWithHome = {
+    usual_amount: usual.amount,
+    ...(deal.source === "price" ? { off_value: own.amount } : {}),
+  };
+  const { price, stands } = await priceOn(db, { ...deal, ...set }, sub, at, now);
+  return { want: price, set: { ...set, ...(stands ? { amount: price.amount } : {}) } };
+}
+
+/** Whether what is paid now is an offer on the first payments: the price it moves to is next. */
+export async function onFirstPayments(db: Db, sub: SubscriptionRow): Promise<boolean> {
+  if (sub.moves_at === null) return false;
+  const deal = dealNow(await dealOf(db, sub.id), sub);
+  return deal?.source === "offer" && deal.payments !== null && deal.amount === sub.amount;
 }
 
 /** More to pay, or paid at other times: said before it is charged. */

@@ -61,3 +61,12 @@ everyone else, on a clock.
 `packages/core/test/repeats.test.ts` (30 people and 20 places, the week the clocks change, a pack
 running out, a pause and after, holds and limits, two ticks at once) and
 `apps/runner/test/bookings-repeats.test.ts` on the shipped packs.
+
+## Note (2026-12-26): at a location (stage 168)
+
+A repeat is at one location, copied from the class it was set on, and only that location's classes
+are booked from it: the same class at the same time elsewhere is another repeat. Each week is asked
+where the member's plan works ([ADR 2281](2281-where-a-plan-works.md)). When a weekly class moves to
+another location, the repeat asks before it follows, and says which location it thinks it moved to.
+Changing a booking to another time leaves out the times at a location where what paid doesn't work,
+and the rules and the price are the new class's location's.

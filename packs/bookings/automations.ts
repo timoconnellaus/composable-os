@@ -26,7 +26,6 @@ import { ASK } from "./asks.ts";
 const CLASS = "bookings.class";
 const BOOKING = "bookings.booking";
 const REPEAT = "bookings.repeat";
-const CLASS_TYPE = "bookings.classtype";
 const STAFF_MEMBER = "bookings.staffmember";
 
 /**
@@ -74,6 +73,7 @@ export function passedOverChoice(
     case "not_live":
       return "notLive";
     case "not_covered":
+    case "not_at_location":
       return "notCovered";
     case "on_hold":
       return "onHold";
@@ -90,7 +90,6 @@ interface ClassFacts {
   id: string;
   startsAt: string | null;
   state: string | null;
-  classType: string | null;
   staffMember: string | null;
 }
 
@@ -104,7 +103,6 @@ async function classFacts(ctx: ExtensionContext, id: string): Promise<ClassFacts
     id,
     startsAt: text(v.startsAt),
     state: text(v.state),
-    classType: text(v.classType),
     staffMember: text(v.staffMember),
   };
 }
@@ -297,6 +295,7 @@ export function weeklyWord(reason: string): { message: string; why?: string } | 
         no_uses_left: "noUsesLeft",
         no_holder: "notCovered",
         not_covered: "notCovered",
+        not_at_location: "notCovered",
         ended: "notCovered",
         person_on_hold: "onHold",
         capacity: "full",
@@ -395,24 +394,6 @@ export const weeklyClassMoved = defineAutomation({
   },
 });
 
-/** The moment nobody is moved in from the waiting list any more: the class type's, else the org's. */
-async function cutOff(ctx: ExtensionContext, cls: ClassFacts): Promise<number | null> {
-  if (!cls.startsAt) return null;
-  let minutes: number | null = null;
-  if (cls.classType) {
-    const type = await ctx.ops
-      .call<RecordShape>("record.get", { object: CLASS_TYPE, id: cls.classType })
-      .catch(() => null);
-    const own = type?.values.promotionMinutes;
-    if (typeof own === "number") minutes = own;
-  }
-  if (minutes === null) {
-    const org = (await settings(ctx)).promotionMinutes;
-    minutes = typeof org === "number" ? org : 120;
-  }
-  return Date.parse(cls.startsAt) - minutes * 60_000;
-}
-
 /**
  * Several runs for one class within a moment are told once (ADR 0572): each run takes the class's
  * turn in the pack's storage (`claimTurn`), waits for things to settle, and only the run that took
@@ -466,8 +447,8 @@ export const placeFree = defineAutomation({
     {
       name: "compose",
       label: "Check the place is free and read who is waiting",
-      reads: [BOOKING, CLASS, CLASS_TYPE],
-      calls: ["capacity.get", "extensionSettings.list"],
+      reads: [BOOKING, CLASS],
+      calls: ["capacity.get"],
     },
     { name: "send", label: "Email each person waiting" },
     { name: "release", label: "Give up the class's turn" },
@@ -482,13 +463,17 @@ export const placeFree = defineAutomation({
       if (!(await heldTurn(ctx, key, chainOf(event)))) return [];
       const cls = await classFacts(ctx, classId);
       if (cls?.state !== "scheduled" || !cls.startsAt) return [];
-      const now = Date.now();
-      const stops = await cutOff(ctx, cls);
-      // Before the cut-off the place went to the waiting list (the host's): nothing to tell.
-      if (stops === null || now < stops || now >= Date.parse(cls.startsAt)) return [];
       const places = await ctx.ops
-        .call<{ available: number | null }>("capacity.get", { object: CLASS, id: classId })
+        .call<{ available: number | null; waitlist?: { closesAt: string | null } }>(
+          "capacity.get",
+          { object: CLASS, id: classId },
+        )
         .catch(() => null);
+      // When the waiting list stops is the host's: the class type's, the location's, the usual one.
+      const stops = places?.waitlist?.closesAt;
+      const now = Date.now();
+      // Before the cut-off the place went to the waiting list (the host's): nothing to tell.
+      if (!stops || now < Date.parse(stops) || now >= Date.parse(cls.startsAt)) return [];
       if (!places?.available || places.available < 1) return [];
       const waiting = await bookingsOf(ctx, classId, ["waiting"]);
       return waiting.map((b) => ({ record: b.id, message: "placeFree" }));

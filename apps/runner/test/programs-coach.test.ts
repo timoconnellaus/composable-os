@@ -454,6 +454,8 @@ describe("the coach role (ADR 0889)", () => {
       "x.bookings.coachOneToOnes",
       "x.bookings.coachTimes",
       "x.bookings.day",
+      // The day's locations, to choose one (stage 168).
+      "x.bookings.dayLocations",
       "x.bookings.findPeople",
       "x.bookings.markAll",
       "x.bookings.markAttended",

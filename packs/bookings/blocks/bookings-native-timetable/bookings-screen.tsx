@@ -21,6 +21,7 @@ import {
   timeAndTitle,
   useBring,
   waitlistPlace,
+  whereLabel,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { useEffect, useState } from "react";
@@ -79,7 +80,7 @@ export function bookingDays(
     (isToday ? today : later).push({
       id: b.id,
       title: isToday ? timeAndTitle(b) : `${dayOf(b)}, ${timeAndTitle(b)}`,
-      detail: lengthAndCoach(b, coachOf(b), b.stream?.name),
+      detail: lengthAndCoach(b, coachOf(b), b.stream?.name, b.location?.name),
       status: statusOf(b),
       mine: b.classState !== "cancelled" && b.state !== "pending",
       onPress: () => open(b),
@@ -100,7 +101,7 @@ export function bookingFacts(booking: MyBooking, now = Date.now()): ClassViewFac
   add(t("gym.bookings.coach"), coachOf(booking, true));
   if (booking.classState === "cancelled") return facts;
   if (booking.online?.joining) add(t("gym.bookings.yourPlace"), t("gym.classes.joiningOnline"));
-  else add(t("gym.bookings.where"), booking.room);
+  else add(t("gym.bookings.where"), whereLabel(booking));
   if (booking.online) {
     add(t("gym.classes.online"), linkLine(booking.online, booking.timeZone, now));
   }

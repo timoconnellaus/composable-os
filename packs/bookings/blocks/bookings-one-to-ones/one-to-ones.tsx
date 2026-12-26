@@ -1,6 +1,7 @@
 // One to ones on a business's website, for a signed-in member: what can be booked, then their own
 // coming up. The same steps, words and answers as the phone app's. A page the site links to, and a
 // section of My account for whoever has booked something.
+import { locationOn, locationsToPick } from "@composable-os/client";
 import type { BookingsHooks, MyOneToOne } from "@composable-os/pack-bookings/client";
 import {
   bookedWith,
@@ -10,12 +11,19 @@ import {
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { ChevronRightIcon } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { CouldNotLoad, Loading } from "../bookings-one-to-one-parts/parts.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
-import { FieldError } from "../ui-field/field.tsx";
+import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { ItemButton, ItemContent, ItemDescription, ItemTitle } from "../ui-item/item.tsx";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../ui-select/select.tsx";
 import {
   BookOneToOne,
   type BookOneToOneHooks,
@@ -27,7 +35,7 @@ export interface OneToOnesProps {
   bookings: BookOneToOneHooks &
     Pick<
       BookingsHooks,
-      "useOneToOnes" | "useMyOneToOnes" | "useCancelOneToOne" | "useMoveOneToOne"
+      "useLocations" | "useOneToOnes" | "useMyOneToOnes" | "useCancelOneToOne" | "useMoveOneToOne"
     >;
   /** For what must be agreed to before booking (a waiver): asked on the way. */
   agreements?: OneToOneAgreements;
@@ -41,7 +49,13 @@ export interface OneToOnesProps {
 type Opened = { book: string } | { mine: string };
 
 export function OneToOnes({ bookings, agreements, mediaUrl, coachHref }: OneToOnesProps) {
-  const offered = bookings.useOneToOnes();
+  // Which location's: the one picked, else the member's home. Nothing with one location.
+  const places = bookings.useLocations();
+  const [picked, setPicked] = useState<string | null>(null);
+  const locations = locationsToPick(places.data?.items);
+  const location = locationOn(places.data?.items, picked, places.data?.home);
+  const placeId = useId();
+  const offered = bookings.useOneToOnes(location);
   const family = bookings.useFamily();
   const people = family.data?.people ?? [];
   // Theirs and their children's in one list: a parent has one place to look.
@@ -82,8 +96,9 @@ export function OneToOnes({ bookings, agreements, mediaUrl, coachHref }: OneToOn
   if (service) {
     return (
       <BookOneToOne
-        key={service.id}
+        key={`${service.id} ${location}`}
         bookings={bookings}
+        location={location}
         agreements={agreements}
         service={service}
         currency={currency}
@@ -131,6 +146,23 @@ export function OneToOnes({ bookings, agreements, mediaUrl, coachHref }: OneToOn
             </Button>
           ) : null}
         </div>
+      ) : null}
+      {location ? (
+        <Field className="gap-1 text-sm">
+          <FieldLabel htmlFor={placeId}>{t("gym.oneToOne.location")}</FieldLabel>
+          <Select value={location} onValueChange={setPicked}>
+            <SelectTrigger id={placeId}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {locations.map((l) => (
+                <SelectItem key={l.id} value={l.id}>
+                  {l.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Field>
       ) : null}
       {offered.error ? (
         <CouldNotLoad onAgain={() => void offered.refetch?.()} />

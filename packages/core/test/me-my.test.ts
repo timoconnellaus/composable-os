@@ -96,6 +96,8 @@ const OPENED = [
   // Getting in (stage 169, ADRs 2291 and 2292): may the caller come in now, and the door code.
   "me.getIn",
   "me.getIn.code",
+  "me.location.get",
+  "me.location.set",
   // Whether the caller may book and come in (stage 146, ADR 2060).
   "me.may",
   // Stage 148 (ADR 2080): alerts on the phone the caller's own app is on.
@@ -179,6 +181,8 @@ describe("what this step opens", () => {
           "me.family.view",
           "me.getIn",
           "me.getIn.code",
+          "me.location.get",
+          "me.location.set",
           "me.may",
           "me.phone.alerts",
           "me.phone.check",

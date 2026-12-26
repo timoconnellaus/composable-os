@@ -9,6 +9,8 @@ export interface TabPartContext {
    * The tab is as it was when they come back.
    */
   show: (screen: (onBack: () => void) => ReactNode) => void;
+  /** The location the tab is about (stage 168); null or left out: the business has one. */
+  location?: string | null;
   /** Opens another tab, and there the thing with this id when one is given. */
   open: (tab: string, at?: string) => void;
 }

@@ -3441,7 +3441,29 @@ says how many records it filed under the main location (`fill_main_location`, a 
 approval and a notice to the admins), and `location.relocate` moves a room with every record that
 uses it in one batch, down the whole chain of records that agree with it (three levels, ten
 objects at most), with one history entry naming them and the target held open at commit.
-Coverage, the zone readers and a limit on what staff see are the stage's later steps.
+A limit on what staff see is the stage's later step.
+
+**More than one location** (stage 168; ADRs [2280](adr/2280-a-value-of-its-own-at-a-location.md) to
+[2286](adr/2286-a-locations-own-page.md), migration 2480, `packages/core/src/locations/`,
+`packages/sdk/src/by-location.ts`). Four things stand on the location record:
+
+- **A value of its own at a location.** A setting or field declared `byLocation` may have a row in
+  `core_location_value`; `pathReader` (`records/windows.ts`) reads it before the usual value, so
+  windows, ages, prices and reminders are the class's location's for every caller.
+  `location.values.set` writes one; `DifferentAt` (`packages/ui`) draws it.
+- **Where a plan works.** An object declares `worksAt` (every, home, chosen); the allowance's
+  condition `worksAt: true` judges the spender's location by it, and a refusal
+  (`not_at_location`) names the plans on sale that work there.
+- **A home location** (`core_person_location`, `rec_person_location`; no row is the main one). A
+  plan or pass is priced there (`orders/orders.ts`, `subscriptions/prices.ts`). Moving it
+  (`locations/home-move.ts`) moves the price through the subscription's planned move.
+- **Opening one** (`location.create`, `locations/opening.ts`): copies records declared
+  `located.copied`, the week's hours and what differs, and takes an answer for each plan that works
+  everywhere or at chosen locations.
+
+A closure names the locations it shuts (`closures.at`), a dashboard may have a `location` filter
+whose zone is then the day's, and an order keeps its location. `location.shown` and `location.page`
+are open to customers and the public. With one location every screen part draws nothing.
 
 **Managers and where people work** (stage 186, [ADR 2461](adr/2461-managers-and-where-people-work.md),
 `packages/core/src/user-locations.ts`, `operations/user-places.ts`). A manager is a member with

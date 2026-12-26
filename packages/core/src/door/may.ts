@@ -17,7 +17,9 @@ import type { Kysely } from "kysely";
 import { savedName } from "../ages/enforce.ts";
 import { businessDayAt, personAgeOn } from "../ages/store.ts";
 import { agreementsDue } from "../agreements/due.ts";
+import { worksThere } from "../allowance/records.ts";
 import { NotFoundError } from "../errors.ts";
+import { homeOf, mainLocation } from "../locations/home.ts";
 import { refusalFor } from "../needs/enforce.ts";
 import { askedItems, needFacts } from "../needs/facts.ts";
 import { type HoursState, openOn, staffedOn, stateAt, type Weekly } from "../opening/hours.ts";
@@ -125,7 +127,8 @@ export const nobodyOn = (here: PlaceNow, asked: "code" | "desk") =>
 
 /**
  * What a person holds now that could open the door, and whether something of theirs is paused. A
- * pass with none left opens nothing by itself: its last class is a booking, which does.
+ * pass with none left opens nothing by itself: its last class is a booking, which does. One that
+ * does not work at this location (stage 168, ADR 2281) never opens it.
  */
 async function holdingsOf(
   ctx: HandlerContext,
@@ -170,21 +173,35 @@ async function holdingsOf(
       !(row.per === "total" && row.uses !== null && Number(row.used ?? 0) >= Number(row.uses))
     );
   });
+  const [home, main] = live.length
+    ? await Promise.all([homeOf(ctx.db, personId), mainLocation(ctx.db)])
+    : [null, null];
+  const places = { home, main };
   const holdings: DoorPlan[] = [];
   for (const source of sources) {
     const ids = live.filter((r) => r.object_type === source.held.name).map((r) => r.record_id);
     const field = source.held.fields.find((f) => f.name === source.field);
     const column = field ? viewColumnOf(field) : null;
     if (!ids.length || !column) continue;
+    const { worksAt } = source.held;
+    const works = source.held.fields.flatMap((f) => {
+      const at = f.name === worksAt?.field || f.name === worksAt?.locations;
+      const own = at ? viewColumnOf(f) : null;
+      return own ? [{ name: f.name, column: own }] : [];
+    });
     // biome-ignore lint/suspicious/noExplicitAny: extension views are not in the typed schema.
     const held = (await (ctx.db as Kysely<any>)
       .selectFrom(visibleSource(orgReader(ctx.db), source.held))
-      .select([`${column} as plan`])
+      .select([`${column} as plan`, ...works.map((f) => f.column)])
       .where("id", "in", jsonList(ids))
-      .execute()) as { plan: string | null }[];
+      .execute()) as ({ plan: string | null } & Record<string, unknown>)[];
     for (const row of held) {
       const set = row.plan ? here.plans.get(planKey(source.plan.name, row.plan)) : undefined;
-      holdings.push(set ?? usualPlan(source.recurring));
+      const plan = set ?? usualPlan(source.recurring);
+      const where = Object.fromEntries(works.map((f) => [f.name, row[f.column]]));
+      holdings.push(
+        worksThere(source.held, where, here.place.id, places) ? plan : { ...plan, getsIn: "never" },
+      );
     }
   }
   const paused = holdings.length
@@ -230,7 +247,13 @@ export async function mayComeIn(
   here: PlaceNow,
   options: { asked: "code" | "desk"; why: boolean; past?: readonly DoorReasonCode[] },
 ): Promise<MayComeIn> {
-  const upcoming = await bookedBetween(ctx, personId, ctx.now, later(ctx.now, NEXT_BOOKING_MS));
+  const upcoming = await bookedBetween(
+    ctx,
+    personId,
+    ctx.now,
+    later(ctx.now, NEXT_BOOKING_MS),
+    here.place.id,
+  );
   const opens = later(ctx.now, here.door.opensBefore * 60_000);
   const booked = upcoming.filter((b) => b.startsAt <= opens);
   const passed: DoorReasonCode[] = [];

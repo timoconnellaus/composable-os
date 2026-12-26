@@ -33,7 +33,18 @@ import {
   type RecordShape,
   ROOM,
 } from "./one-to-ones.ts";
-import { byIds, detailsOf, familyOf, flag, localOf, num, personRuleOf, text } from "./tools.ts";
+import {
+  byIds,
+  detailsOf,
+  familyOf,
+  flag,
+  localOf,
+  locationsOf,
+  num,
+  personRuleOf,
+  placeIn,
+  text,
+} from "./tools.ts";
 
 export const ROOM_BOOKING = "bookings.roombooking";
 export const ROOM_LENGTH = "bookings.roomlength";
@@ -208,10 +219,16 @@ const agesOut = z.object({
   in: z.enum(["years", "months"]),
 });
 
+export const somewhere = z
+  .object({ id: z.string(), name: z.string().nullable() })
+  .nullable()
+  .describe("Where it is; null while there is one location");
+
 const roomOut = z.object({
   id: z.string(),
   name: z.string(),
   about: z.string().nullable(),
+  location: somewhere,
   photo: picture,
   byPlace: z.boolean().describe("Shared with others, by the place; false: theirs alone"),
   most: z.number().nullable().describe("The most people: in it at once, or in one booking"),
@@ -279,6 +296,7 @@ export const rooms = defineTool({
       new Map(found.items.map((r) => [r.id, r.values])),
       async () => (signedIn(ctx) ? (input.personId ?? (await familyOf(ctx)).self.personId) : null),
     );
+    const locations = await locationsOf(ctx, "public.list", found.items);
     const now = Date.now();
     let timeZone: string | null = null;
     const out = await Promise.all(
@@ -303,6 +321,7 @@ export const rooms = defineTool({
           timeZone = free.zone;
           return {
             ...roomFacts(r),
+            location: placeIn(locations, r.values.location),
             needs: needs.get(r.id) ?? null,
             lengths: own.map((l) => ({ id: l.id, minutes: l.minutes })),
             included: held.includes.length > 0,
@@ -446,6 +465,7 @@ export const roomTimes = defineTool({
       currency: room.currency ?? null,
       room: {
         ...facts,
+        location: placeIn(await locationsOf(ctx, "public.list", [room]), room.values.location),
         included: held.includes.length > 0,
         lengths: lengths.map((l) => ({
           id: l.id,
@@ -937,6 +957,7 @@ const mineOut = z.object({
   state: z.enum(ROOM_STATES).nullable(),
   roomId: z.string().nullable(),
   room: z.string().nullable(),
+  location: somewhere,
   about: z.string().nullable(),
   photo: picture,
   lengthId: z.string().nullable(),
@@ -1000,6 +1021,11 @@ export const myRooms = defineTool({
       ROOM,
       page.items.map((b) => text(b.values.room)),
     );
+    const locations = await locationsOf(
+      ctx,
+      "public.list",
+      [...found].map(([id, values]) => ({ id, values })),
+    );
     return {
       currency: page.currency ?? null,
       rooms: page.items.map((b) => {
@@ -1014,6 +1040,7 @@ export const myRooms = defineTool({
           state: (text(v.state) as (typeof ROOM_STATES)[number] | null) ?? null,
           roomId,
           room: text(room.name),
+          location: placeIn(locations, room.location),
           about: facts.about,
           photo: facts.photo,
           lengthId: text(v.length),

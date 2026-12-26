@@ -54,6 +54,7 @@ import { ORDER_STATES } from "../fields/order.ts";
 import type { ObjectDefinition, StockDefinition } from "../fields/types.ts";
 import { filterSchema } from "../filter.ts";
 import { LIST_MAX_LIMIT, sortSchema } from "../list.ts";
+import { joiningHome, requireQuotable } from "../locations/home-move.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { openCheckout } from "../orders/checkout.ts";
 import { changeOrderCode } from "../orders/codes.ts";
@@ -500,6 +501,16 @@ export const orderStartInput = z.object({
   agreements: guestAcceptancesSchema.optional(),
   anyway: anywaySchema.optional(),
   code: codeSchema.optional(),
+  location: z
+    .string()
+    .min(1)
+    .max(64)
+    .optional()
+    .describe(
+      "The home location of a buyer who is new here: whose prices they pay. Kept as theirs. " +
+        "Refused (rule home_location) when it is not the home location they have, which is the " +
+        "main one for anybody who already holds something and never chose",
+    ),
   delivery: deliveryRequestSchema
     .optional()
     .describe(
@@ -588,14 +599,17 @@ export const orderStart = defineOperation({
       email = buyer.email;
       if (caller.kind === "public") token = newOrderToken();
     }
+    const forPersonId = await heldBy(ctx, personId, input.forPersonId, "forPersonId");
+    const location = await joiningHome(ctx, forPersonId ?? personId, input.location);
     const started = await createOrder(ctx, {
       lines: input.lines,
+      location,
       personId,
       email,
       placedAs: placedAs(caller),
       pay: input.pay,
       accessHash: token ? await hashOrderToken(token) : null,
-      forPersonId: await heldBy(ctx, personId, input.forPersonId, "forPersonId"),
+      forPersonId,
       agreements: input.agreements,
       agesPast: letPast(ctx, input.anyway, AGE_RULES),
       whoPast: letPast(ctx, input.anyway, WHO_RULES),
@@ -656,6 +670,12 @@ export const orderQuote = defineOperation({
         "The delivery option chosen, and to post, the address (its country decides whether " +
           "the option posts there). Left out, the quote says one is needed when there are goods.",
       ),
+    location: z
+      .string()
+      .min(1)
+      .max(64)
+      .optional()
+      .describe("The home location to price it at; left out, the caller's own, else the main one"),
     code: codeSchema.optional(),
     forPersonId: orderStartInput.shape.forPersonId,
   }),
@@ -720,6 +740,7 @@ export const orderQuote = defineOperation({
     if (!currency) {
       throw noOrderCurrency();
     }
+    await requireQuotable(ctx, input.location);
     // Whose basket it is, for who a discount is for: a signed-in customer's own Person; staff
     // and guests are nobody proved (order.start, for a Person, may find more).
     const caller = ctx.principal;
@@ -738,6 +759,7 @@ export const orderQuote = defineOperation({
       callerOf(ctx),
       "quote",
       {
+        location: input.location,
         code: input.code,
         guesses: ctx.guesses,
         dealBuyer:
@@ -966,7 +988,7 @@ export const orderList = defineOperation({
   description:
     "A page of orders, newest first unless sorted otherwise, without their lines (order.get has " +
     "them). Filter and sort on an order's fields: state, total, paid, balance, pay, personId, " +
-    "email, createdAt, balanceDueAt. Amounts are in the currency's minor unit. Pass nextCursor " +
+    "email, createdAt, balanceDueAt, location. Amounts are in the currency's minor unit. Pass nextCursor " +
     "back as cursor for the next page. Read-only.",
   input: z.object({
     filter: filterSchema.optional(),

@@ -17,6 +17,7 @@
     "native-account",
     "native-app",
     "native-base",
+    "native-locations",
     "native-get-in",
     "native-opening-hours"
   ],

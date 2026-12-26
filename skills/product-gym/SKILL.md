@@ -305,6 +305,13 @@ timetable's closure, so each shows in the other. The member app's Account opens 
 (`memberTabs({ hours: createOpeningHoursHooks(react, api) })`), and a website reads
 `openingHours.now` without signing in. The demo gym is open 24 hours, staffed twice a weekday.
 
+**More than one location** (stage 168, ADRs 2280 to 2286) is Settings → Locations: "+ Location" copies
+another one's rooms, week and rules, then asks which plans work there. What differs is under each
+setting ("+ Different at a location"), never a second settings page. A plan or a pass says where it
+works: every location, the member's home one, or chosen ones; a price may differ by location. In the
+member app Book names the location and lets them pick another, each has a page, and Account has "Your
+location". A gym with one location sees none of it, and no new screen may show the word there: use
+`IfMoreThanOne` in the app and `LocationPick` or `DifferentAt` for staff.
 **Getting in** (stage 169, ADRs 2290 to 2293). Every tab of the members' app has **Get in** at the top
 once a gym has one door code or a check-in tablet. Pressed, it shows the door code with "Don't pass it
 on", or the member's own code for the tablet, or "The door won't open yet" with why and what to do.
@@ -433,8 +440,8 @@ Masters Weightlifting.
 
 ## Known gaps
 
-My page and My certificates are on the web only: the staff app has neither. A coach's page has no
-location line until stage 168 is on main. Nothing checks a certificate's number with a register.
+My page and My certificates are on the web only: the staff app has neither. A coach's page
+doesn't say which locations they work at. Nothing checks a certificate's number with a register.
 
 A gym still shows some things made for a business that sells to companies, which ADR 1440 leaves
 to the owner: Settings → Assignment rules (its card speaks of leads and deals), a person's job

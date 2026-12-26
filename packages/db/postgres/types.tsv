@@ -1518,6 +1518,11 @@ core_location	created_at	TEXT	timestamptz	kysely-instant
 core_location	created_by	TEXT	text	kysely-text	
 core_location	updated_at	TEXT	timestamptz	kysely-instant	
 core_location	updated_by	TEXT	text	kysely-text	
+core_location	phone	-	text	judgment	migration 2480 (ADR 2280): no SQLite column
+core_location	map_url	-	text	judgment	migration 2480 (ADR 2280): no SQLite column
+core_location	photo	-	text	judgment	migration 2480 (ADR 2280): no SQLite column
+core_location	getting_there	-	text	judgment	migration 2480 (ADR 2280): no SQLite column
+core_location	has	-	jsonb	judgment	migration 2480 (ADR 2280): no SQLite column
 core_media	id	TEXT	text	kysely-text	
 core_media	kind	TEXT	text	kysely-text	
 core_media	key	TEXT	text	kysely-text	
@@ -1679,6 +1684,7 @@ core_order	channel	TEXT	text	kysely-text
 core_order	discount	INTEGER	bigint	kysely-number	
 core_order	invoice_id	TEXT	text	kysely-text	
 core_order	credited	INTEGER	bigint	kysely-number	
+core_order	location	-	text	judgment	migration 2480 (ADR 2280): no SQLite column
 core_order	for_person_id	-	text	judgment	migration 2430 (stage 163): no SQLite column
 core_order_adjustment	id	TEXT	text	kysely-text	
 core_order_adjustment	order_id	TEXT	text	kysely-text	
@@ -2171,6 +2177,11 @@ core_person_link	kept_at	-	timestamptz	judgment	migration 2430 (stage 163): no S
 core_person_link	told_at	-	timestamptz	judgment	migration 2430 (stage 163): no SQLite column
 core_person_link_guard	guardian_id	TEXT	text	kysely-text	
 core_person_link_guard	dependant_id	TEXT	text	kysely-text	
+core_person_location	person_id	-	text	judgment	migration 2480 (ADR 2280): no SQLite column
+core_person_location	location_id	-	text	judgment	migration 2480 (ADR 2280): no SQLite column
+core_person_location	moved_at	-	timestamptz	judgment	migration 2480 (ADR 2280): no SQLite column
+core_person_location	set_at	-	timestamptz	judgment	migration 2480 (ADR 2280): no SQLite column
+core_person_location	set_by	-	text	judgment	migration 2480 (ADR 2280): no SQLite column
 core_person_phones	id	TEXT	text	kysely-text	
 core_person_phones	person_id	TEXT	text	kysely-text	
 core_person_phones	number	TEXT	text	kysely-text	
@@ -2807,6 +2818,7 @@ core_staff_hours	only_for	TEXT	jsonb	check-json
 core_staff_hours	set_by	TEXT	text	kysely-text	
 core_staff_hours	set_at	TEXT	timestamptz	name-instant	
 core_staff_hours	break_minutes	INTEGER	bigint	kysely-number	
+core_staff_hours	location	-	text	judgment	migration 2480 (ADR 2280): no SQLite column
 core_staff_not_worked	object_type	TEXT	text	kysely-text	
 core_staff_not_worked	record_id	TEXT	text	kysely-text	
 core_staff_not_worked	starts	INTEGER	bigint	kysely-number	
@@ -3537,6 +3549,13 @@ core_location_hours	staffed	-	jsonb	judgment	migration 2250 (ADR 2050): no SQLit
 core_location_hours	region	-	text	judgment	migration 2250 (ADR 2050): no SQLite column
 core_location_hours	updated_at	-	timestamptz	judgment	migration 2250 (ADR 2050): no SQLite column
 core_location_hours	updated_by	-	text	judgment	migration 2250 (ADR 2050): no SQLite column
+core_location_value	location_id	-	text	judgment	migration 2480 (ADR 2280): no SQLite column
+core_location_value	owner	-	text	judgment	migration 2480 (ADR 2280): no SQLite column
+core_location_value	record_id	-	text	judgment	migration 2480 (ADR 2280): no SQLite column
+core_location_value	field	-	text	judgment	migration 2480 (ADR 2280): no SQLite column
+core_location_value	value	-	jsonb	judgment	migration 2480 (ADR 2280): no SQLite column
+core_location_value	set_at	-	timestamptz	judgment	migration 2480 (ADR 2280): no SQLite column
+core_location_value	set_by	-	text	judgment	migration 2480 (ADR 2280): no SQLite column
 core_owed_payment	id	-	text	judgment	migration 2400 (stage 160): no SQLite column
 core_owed_payment	provider	-	text	judgment	migration 2400 (stage 160): no SQLite column
 core_owed_payment	invoice_ref	-	text	judgment	migration 2400 (stage 160): no SQLite column

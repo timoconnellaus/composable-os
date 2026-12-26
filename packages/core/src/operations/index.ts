@@ -70,6 +70,7 @@ import { fileOperations } from "./file.ts";
 import { financeOperations } from "./finance.ts";
 import { followUpOperations } from "./follow-up.ts";
 import { giftCardOperations } from "./gift-card.ts";
+import { homeLocationOperations } from "./home-location.ts";
 import { importOperations } from "./import.ts";
 import { importRecordsOperations } from "./import-records.ts";
 import { inboxOperations } from "./inbox.ts";
@@ -82,6 +83,8 @@ import { invoiceOrderOperations } from "./invoice-orders.ts";
 import { journeyOperations } from "./journey.ts";
 import { judgeOperations } from "./judge.ts";
 import { locationOperations } from "./location.ts";
+import { locationPriceOperations } from "./location-prices.ts";
+import { locationValueOperations } from "./location-values.ts";
 import { meOperations } from "./me.ts";
 import { meAttentionOperations } from "./me-attention.ts";
 import { meCalendarOperations } from "./me-calendar.ts";
@@ -210,6 +213,9 @@ export const coreOperations = [
   ...contentOperations,
   ...ackOperations,
   ...locationOperations,
+  ...locationValueOperations,
+  ...locationPriceOperations,
+  ...homeLocationOperations,
   ...openingHoursOperations,
   ...mediaOperations,
   ...mediaVideoOperations,

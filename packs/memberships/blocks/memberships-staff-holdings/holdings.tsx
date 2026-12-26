@@ -15,6 +15,7 @@ import {
   leftWords,
   needsRefusalWords,
   subscriptionStatus,
+  worksWhere,
 } from "@composable-os/pack-memberships/client";
 import { useRef, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
@@ -163,7 +164,11 @@ export function PersonHoldings({
         <Card key={h.id} data-kind={h.kind}>
           <CardHeader>
             <CardTitle>{h.title}</CardTitle>
-            <CardDescription>{`${h.status} · ${allowsWords(h)}`}</CardDescription>
+            <CardDescription>
+              {[h.status, allowsWords(h), worksWhere(h, "Home location")]
+                .filter(Boolean)
+                .join(" · ")}
+            </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-2">
             <p>{leftWords(h)}</p>

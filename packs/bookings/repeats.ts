@@ -7,6 +7,7 @@
 // local time) and never by the link alone: a class booked by hand before it was set counts too.
 import { defineTool, OpsCallError, z } from "@composable-os/sdk";
 import { gearAfter, gearAgain, gearIn, gearValues } from "./gear-said.ts";
+import type { OptionsShape } from "./one-to-ones.ts";
 import { entriesOf } from "./rules.ts";
 import {
   BOOKING,
@@ -26,7 +27,10 @@ import {
   type ListShape,
   localInstant,
   localOf,
+  locationsOf,
+  named,
   num,
+  placeIn,
   type RecordShape,
   type Refused,
   refuse,
@@ -57,6 +61,8 @@ type Slot = z.infer<typeof slot>;
 
 interface SlotOf extends Slot {
   classType: string;
+  /** Where the class is; null for one that names no location, which is every one there. */
+  location: string | null;
 }
 
 /** A class's day and time of the week, on its own clock. */
@@ -76,8 +82,12 @@ function slotOf(klass: Record<string, unknown>): (Slot & { date: string; zone: s
 
 const sameSlot = (klass: Record<string, unknown>, of: SlotOf): boolean => {
   const at = slotOf(klass);
+  const where = text(klass.location);
   return (
-    text(klass.classType) === of.classType && at?.weekday === of.weekday && at.minute === of.minute
+    text(klass.classType) === of.classType &&
+    at?.weekday === of.weekday &&
+    at.minute === of.minute &&
+    (where === null || of.location === null || where === of.location)
   );
 };
 
@@ -110,10 +120,15 @@ const STAFF: Door = {
   update: "record.update",
 };
 
-/** The scheduled classes of the kind on that weekday and time, over the next `weeks` weeks. */
+/** Only what is at the slot's own location. */
+const whereIs = (of: SlotOf) =>
+  of.location ? [{ field: "location", op: "eq", value: of.location }] : [];
+
+/** The scheduled classes of the kind there on that weekday and time, over the next `weeks` weeks. */
 async function comingIn(ctx: Ctx, door: Door, of: SlotOf, weeks: number): Promise<RecordShape[]> {
   const scheduled = [
     { field: "classType", op: "eq", value: of.classType },
+    ...whereIs(of),
     ...(door.classes === "record.list" ? [{ field: "state", op: "eq", value: "scheduled" }] : []),
   ];
   const now = new Date().toISOString();
@@ -199,6 +214,7 @@ async function repeatOn(
         { field: "classType", op: "eq", value: of.classType },
         { field: "weekday", op: "eq", value: of.weekday },
         { field: "minute", op: "eq", value: of.minute },
+        ...whereIs(of),
         { field: "state", op: "in", value: ["active", "asking"] },
       ],
     },
@@ -211,6 +227,7 @@ const slotOfRepeat = (repeat: RecordShape): SlotOf => ({
   classType: text(repeat.values.classType) ?? "",
   weekday: num(repeat.values.weekday) ?? 0,
   minute: num(repeat.values.minute) ?? 0,
+  location: text(repeat.values.location),
 });
 
 /** A child is named in the write; the member's own is the host's to fill. */
@@ -227,6 +244,7 @@ const week = z.object({
   endsAt: z.string().nullable(),
   staffMember: z.string().nullable(),
   room: z.string().nullable(),
+  location: named.describe("The location it is at; null when the business has one"),
   bookingId: z.string().nullable(),
   state: z
     .enum(["booked", "waiting", "skipped", "opens", "not_booked"])
@@ -287,7 +305,12 @@ async function weeksOf(ctx: Ctx, repeat: RecordShape): Promise<z.infer<typeof we
     )
     .sort(([a], [b]) => a.localeCompare(b))
     .slice(0, WEEKS_SHOWN);
-  const [entries, staff, rooms] = await Promise.all([
+  const [locations, entries, staff, rooms] = await Promise.all([
+    locationsOf(
+      ctx,
+      "public.list",
+      days.map(([, day]) => ({ id: day.id, values: day.klass })),
+    ),
     entriesOf(
       ctx,
       days.map(([, day]) => day.id).filter((classId) => !bookings.has(classId)),
@@ -342,6 +365,7 @@ async function weeksOf(ctx: Ctx, repeat: RecordShape): Promise<z.infer<typeof we
         endsAt: text(klass.endsAt),
         staffMember: text(staff.get(text(klass.staffMember) ?? "")?.name),
         room: text(rooms.get(text(klass.room) ?? "")?.name),
+        location: placeIn(locations, klass.location),
         bookingId: booking?.id ?? null,
         state: booking
           ? text(booking.values.state) === "waiting"
@@ -429,7 +453,8 @@ async function classAt(ctx: Ctx, classId: string) {
   const at = slotOf(klass.values);
   const classType = text(klass.values.classType);
   if (!at || !classType) throw new OpsCallError("not_found", "That class cannot be repeated");
-  return { klass, of: { classType, weekday: at.weekday, minute: at.minute } };
+  const location = text(klass.values.location);
+  return { klass, of: { classType, weekday: at.weekday, minute: at.minute, location } };
 }
 
 const mayRepeat = (ctx: Ctx, classId: string, person: string) =>
@@ -932,7 +957,9 @@ export const repeatFollow = defineTool({
       return refuse("changed", "There is no new time to follow. Look again.");
     }
     const own = (await familyOf(ctx)).self.personId === person;
-    const of = { classType: text(values.classType) ?? "", weekday, minute };
+    // The host keeps where the class went with the time it went to.
+    const location = text(values.location);
+    const of = { classType: text(values.classType) ?? "", weekday, minute, location };
     let next = await repeatOn(ctx, MEMBER, person, of);
     if (!next) {
       try {
@@ -1027,12 +1054,41 @@ function changeRefused(
   return bookingRefusal(ctx, error, to, forPersonId);
 }
 
+/**
+ * The locations what paid for a booking does not work at (stage 168), of those these classes are
+ * at: a class there is not offered. The host refuses the change to one all the same.
+ */
+async function worksNotAt(
+  ctx: Ctx,
+  booking: RecordShape,
+  classes: readonly RecordShape[],
+  person: string | undefined,
+): Promise<Set<string>> {
+  const holder = text(booking.values.holder);
+  const one = new Map(classes.map((klass) => [text(klass.values.location) ?? "", klass.id]));
+  if (!holder) return new Set();
+  const asked = await Promise.all(
+    [...one]
+      .filter(([location]) => location)
+      .map(async ([location, classId]) => {
+        const { items } = await ctx.ops.call<OptionsShape>("allowance.options", {
+          object: BOOKING,
+          values: { class: classId },
+          ...(person ? { personId: person } : {}),
+        });
+        const reason = items.find((item) => item.id === holder)?.reason;
+        return reason === "not_at_location" ? location : null;
+      }),
+  );
+  return new Set(asked.filter((location) => location !== null));
+}
+
 export const changeOptions = defineTool({
   description:
     "The other times one of the signed-in customer's booked classes can be changed to: classes of " +
     "the same class type, open for them to book now, with a place free and theirs not already, " +
-    "soonest first. Refused once changing is no longer free, or where the business has it turned " +
-    "off. Read-only.",
+    "at the locations where what paid for it works, soonest first. Refused once changing is no " +
+    "longer free, or where the business has it turned off. Read-only.",
   input: z.object({ bookingId: id }),
   output: z.union([
     z.object({
@@ -1100,7 +1156,9 @@ export const changeOptions = defineTool({
         (entry.closesAt === null || Date.parse(entry.closesAt) > now)
       );
     });
-    const classes = await describeClasses(ctx, open.slice(0, OPTIONS_MOST), person);
+    const elsewhere = await worksNotAt(ctx, booking, open, person);
+    const theirsToTake = open.filter((klass) => !elsewhere.has(text(klass.values.location) ?? ""));
+    const classes = await describeClasses(ctx, theirsToTake.slice(0, OPTIONS_MOST), person);
     return {
       result: "options" as const,
       until: until.until,
@@ -1220,6 +1278,9 @@ export const repeatsFor = defineTool({
         { field: "classType", op: "eq", value: text(klass.values.classType) },
         { field: "weekday", op: "eq", value: at?.weekday ?? 0 },
         { field: "minute", op: "eq", value: at?.minute ?? 0 },
+        ...(text(klass.values.location)
+          ? [{ field: "location", op: "eq", value: text(klass.values.location) }]
+          : []),
       );
     }
     if (input.personId) by.push({ field: "person", op: "eq", value: input.personId });
@@ -1316,7 +1377,8 @@ export const repeatSetFor = defineTool({
     if (!at || !classType || text(klass.values.state) !== "scheduled") {
       return refuse("not_running", "This class was cancelled or is over: it cannot be repeated.");
     }
-    const of = { classType, weekday: at.weekday, minute: at.minute };
+    const location = text(klass.values.location);
+    const of = { classType, weekday: at.weekday, minute: at.minute, location };
     const staff = staffCaller(ctx);
     try {
       const made = await ctx.ops.call<RecordShape>("record.create", {

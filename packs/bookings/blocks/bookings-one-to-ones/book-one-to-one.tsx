@@ -61,6 +61,7 @@ export function BookOneToOne({
   bookings,
   agreements,
   service,
+  location = null,
   currency,
   mediaUrl,
   withStaffMember,
@@ -73,6 +74,8 @@ export function BookOneToOne({
   /** For what must be agreed to first. Without it, the refusal is only named. */
   agreements?: OneToOneAgreements | undefined;
   service: OneToOneService;
+  /** Where it would be (stage 168); null while the business has one location. */
+  location?: string | null;
   currency: string | null;
   mediaUrl?: ((id: string, width: number) => string) | undefined;
   /** Whom it is with to begin with: whose page it was opened from. */
@@ -84,7 +87,14 @@ export function BookOneToOne({
   onBack: () => void;
   onBooked: (made: OneToOneBooked, forName: string | null) => void;
 }) {
-  const run = useOneToOneBooking({ useState }, bookings, service, onBooked, withStaffMember);
+  const run = useOneToOneBooking(
+    { useState },
+    bookings,
+    service,
+    onBooked,
+    location,
+    withStaffMember,
+  );
   if (run.due) {
     return agreements ? (
       <MemberAgreementStep
@@ -391,6 +401,7 @@ function CheckAndBook({
           },
           { label: t("gym.oneToOne.for"), value: run.child?.name ?? "" },
           { label: t("gym.oneToOne.when"), value: oneToOneTime(told) },
+          { label: t("gym.bookings.where"), value: told.location?.name ?? "" },
           {
             label: t("gym.bookings.coach"),
             value: [

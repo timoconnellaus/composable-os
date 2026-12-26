@@ -1153,6 +1153,12 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 64
+          },
+          "location": {
+            "description": "The home location to price them at; left out, the person's own, else the main one",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
           }
         },
         "required": ["object", "ids"]
@@ -1733,6 +1739,227 @@
           "allowPartPayments",
           "payOnline"
         ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "location.page",
+      "description": "What a location's own page says: its name, address, phone, map link, photo, how to get there and what it has (step-free, showers, lockers…). Whether it is open is openingHours.now. Customers and the public read one that is open and shown to the public. Read-only.",
+      "risk": "read",
+      "audiences": ["public"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A location's id (loc_…)"
+          }
+        },
+        "required": ["id"]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "shortName": {
+            "type": ["string", "null"]
+          },
+          "address": {
+            "type": ["string", "null"]
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "phone": {
+            "type": ["string", "null"]
+          },
+          "mapUrl": {
+            "type": ["string", "null"]
+          },
+          "photo": {
+            "type": ["string", "null"]
+          },
+          "gettingThere": {
+            "type": ["string", "null"]
+          },
+          "has": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "enum": [
+                    "step_free",
+                    "lift",
+                    "accessible_toilet",
+                    "hearing_loop",
+                    "showers",
+                    "lockers",
+                    "parking"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "label"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "shortName",
+          "address",
+          "timezone",
+          "phone",
+          "mapUrl",
+          "photo",
+          "gettingThere",
+          "has"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "location.shown",
+      "description": "The locations to choose between: those open and shown to the public (staff: every open one), the main one first, each with its name, address and time zone, and which is the signed-in customer's home. With one there is nothing to choose, and nothing says so. Read-only.",
+      "risk": "read",
+      "audiences": ["public"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "shortName": {
+                  "type": ["string", "null"]
+                },
+                "address": {
+                  "type": ["string", "null"]
+                },
+                "timezone": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "name", "shortName", "address", "timezone"],
+              "additionalProperties": false
+            }
+          },
+          "home": {
+            "description": "A signed-in customer's home location; null otherwise",
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["items", "home"],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "location.values.at",
+      "description": "What some records of one object have of their own at a location, in place of what they say themselves: a plan's price or a class type's ages there. A signed-in customer who names no location is told about their home (or that of someone they act for). Only records and fields the caller may read; one with nothing of its own there is left out. Read-only.",
+      "risk": "read",
+      "audiences": ["public"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 81
+          },
+          "ids": {
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "personId": {
+            "description": "Someone the customer acts for",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": ["object", "ids"]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "description": "The location it is about",
+            "type": ["string", "null"]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "values": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 1000
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "boolean"
+                      }
+                    ]
+                  }
+                }
+              },
+              "required": ["id", "values"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["location", "items"],
         "additionalProperties": false
       },
       "invalidates": []
@@ -3215,6 +3442,12 @@
             "required": ["object", "id"],
             "additionalProperties": false
           },
+          "location": {
+            "description": "The home location to price it at; left out, the caller's own, else the main one",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
           "code": {
             "type": "string",
             "minLength": 1,
@@ -4129,6 +4362,12 @@
             "minLength": 1,
             "maxLength": 64,
             "description": "A promo code the buyer typed. The host decides what it takes off, from the discount it names: the better for the buyer of it and any membership's price applies. One answer for a code that does not apply, whatever the reason."
+          },
+          "location": {
+            "description": "The home location of a buyer who is new here: whose prices they pay. Kept as theirs. Refused (rule home_location) when it is not the home location they have, which is the main one for anybody who already holds something and never chose",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
           },
           "delivery": {
             "description": "How the goods get to the buyer, when the order has goods (records sold as goods): one delivery option (posted, collected, or taken now in person) and, to post, the address. Required with goods, refused without. The host prices it (free over an amount when the option says so) and works out from it whether the order is online or in person; each goods line must be sold there.",
@@ -5951,6 +6190,12 @@
             "minLength": 1,
             "maxLength": 64
           },
+          "location": {
+            "description": "The home location to price it at; left out, the caller's own, else the main one",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
           "once": {
             "default": false,
             "description": "The price is one paid once, upfront",
@@ -6239,6 +6484,12 @@
             "minLength": 1,
             "maxLength": 64
           },
+          "location": {
+            "description": "The home location of someone new here: whose price they pay. Kept as theirs. Refused (rule home_location) when it is not the home location they have, which is the main one for anybody who already holds something and never chose",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
           "returnUrl": {
             "type": "string",
             "minLength": 1,
@@ -6495,6 +6746,23 @@
               }
             },
             "required": ["object", "id"]
+          },
+          "at": {
+            "description": "A record at a location (a class): the numbers as they are there",
+            "type": "object",
+            "properties": {
+              "object": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 81
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              }
+            },
+            "required": ["object", "id"]
           }
         }
       },
@@ -6662,6 +6930,7 @@
                   "closed",
                   "staff_only",
                   "no_use",
+                  "not_in_plan",
                   "already_booked",
                   "full",
                   "too_late",
@@ -6689,7 +6958,7 @@
                   "limited",
                   "gear"
                 ],
-                "description": "needs: they need a level or a skill first (see needs: what, and where they get it). ask_first: nobody books it themselves; ask for a place with askPlace. said_no: they asked for a place in this class and staff said no. gear: it needs something they have not said how they have (see whatToBring), or a way that is no longer offered: ask again with gear. used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail, and offers: what on sale covers it). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "needs: they need a level or a skill first (see needs: what, and where they get it). ask_first: nobody books it themselves; ask for a place with askPlace. said_no: they asked for a place in this class and staff said no. gear: it needs something they have not said how they have (see whatToBring), or a way that is no longer offered: ask again with gear. used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail, and offers: what on sale covers it). not_in_plan: what they hold does not work at the class's location (see plans, what they could have that does). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -6809,6 +7078,26 @@
                 "required": ["personId", "name", "self", "title", "words", "signIn"],
                 "additionalProperties": false,
                 "description": "For ages and birth_date_needed: who it is about, and the ages"
+              },
+              "plans": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "object": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["object", "id", "name"],
+                  "additionalProperties": false
+                },
+                "description": "For not_in_plan: the plans and passes on sale to them that work there"
               },
               "needs": {
                 "type": "object",
@@ -6955,6 +7244,27 @@
               "timeZone": {
                 "description": "The class's IANA time zone: show its times in this zone.",
                 "type": ["string", "null"]
+              },
+              "location": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": ["string", "null"]
+                      }
+                    },
+                    "required": ["id", "name"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The location it is at; null when the business has one"
               },
               "room": {
                 "anyOf": [
@@ -7280,6 +7590,7 @@
               "startsAt",
               "endsAt",
               "timeZone",
+              "location",
               "room",
               "staffMember",
               "notes",
@@ -7622,7 +7933,13 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 64,
-            "description": "One of theirs being moved: times as long as it was booked for (lengthId is not read)"
+            "description": "One of theirs being moved: times as long as it was booked for, at its own location (lengthId and location are not read)"
+          },
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The location it is at; left out, the customer's own, else the main one"
           }
         },
         "required": ["serviceId"],
@@ -7703,13 +8020,19 @@
     },
     {
       "name": "x.bookings.oneToOnes",
-      "description": "The one to ones a customer can book themselves (personal training, an assessment, a massage): each with its words, photo, lengths and prices, whether it is by video and whether it can be paid for at the business. Only those a person has opened to customers. Who gives one, and when, is oneToOneTimes. Each says what somebody needs first (a level or a skill) and whether the person asking, or the child they book for (personId), has it. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "description": "The one to ones a customer can book themselves (personal training, an assessment, a massage): each with its words, photo, lengths and prices, whether it is by video and whether it can be paid for at the business. Only those a person has opened to customers, at the location asked about, with what they cost there. Who gives one, and when, is oneToOneTimes. Each says what somebody needs first (a level or a skill) and whether the person asking, or the child they book for (personId), has it. Read-only. (Extension tool from Bookings 0.1.0.)",
       "risk": "read",
       "audiences": ["public"],
       "kind": "query",
       "input": {
         "type": "object",
         "properties": {
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The location it is at; left out, the customer's own, else the main one"
+          },
           "personId": {
             "type": "string",
             "minLength": 1,
@@ -7943,6 +8266,27 @@
               "about": {
                 "type": ["string", "null"]
               },
+              "location": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": ["string", "null"]
+                      }
+                    },
+                    "required": ["id", "name"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Where it is; null while there is one location"
+              },
               "photo": {
                 "anyOf": [
                   {
@@ -8024,6 +8368,7 @@
               "id",
               "name",
               "about",
+              "location",
               "photo",
               "byPlace",
               "most",
@@ -8132,6 +8477,27 @@
                 },
                 "about": {
                   "type": ["string", "null"]
+                },
+                "location": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": ["string", "null"]
+                        }
+                      },
+                      "required": ["id", "name"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Where it is; null while there is one location"
                 },
                 "photo": {
                   "anyOf": [
@@ -8259,6 +8625,7 @@
                 "id",
                 "name",
                 "about",
+                "location",
                 "photo",
                 "byPlace",
                 "most",
@@ -8281,7 +8648,7 @@
     },
     {
       "name": "x.bookings.timetable",
-      "description": "The business's timetable: its classes between two times (default: the next 7 days), soonest first, each with its name, class type, start and end in its own time zone, staff member, room, notes for customers, how many places are left of how many, how many wait and until when its waitlist moves people in, and until when a place booked now is cancelled in time. A class that is over is left out; one on now stays until it ends (running). A cancelled one stays too (state cancelled), with what the business wrote for customers and the next of its kind. A stand-in names who usually takes it (standsInFor). Filter by class type, staff member, part of the day, label or online: a filter is of every class in the window, total says how many match, and choices what there is to filter by. Only what the public may read: never who is booked, nor an online class's link (joinLink). Each class says when booking opens for the person asking, or for the child they book for (forPersonId). The other booking rules are the host's: book answers with them. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "description": "The business's timetable: its classes between two times (default: the next 7 days), soonest first, each with its name, class type, start and end in its own time zone, staff member, room, notes for customers, how many places are left of how many, how many wait and until when its waitlist moves people in, and until when a place booked now is cancelled in time. A class that is over is left out; one on now stays until it ends (running). A cancelled one stays too (state cancelled), with what the business wrote for customers and the next of its kind. A stand-in names who usually takes it (standsInFor). Filter by class type, staff member, location, part of the day, label or online: a filter is of every class in the window, total says how many match, and choices what there is to filter by. Only what the public may read: never who is booked, nor an online class's link (joinLink). Each class says when booking opens for the person asking, or for the child they book for (forPersonId). The other booking rules are the host's: book answers with them. Read-only. (Extension tool from Bookings 0.1.0.)",
       "risk": "read",
       "audiences": ["public"],
       "kind": "query",
@@ -8321,6 +8688,12 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 64
+          },
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Only what is at this location; left out, every location's"
           },
           "limit": {
             "default": 50,
@@ -8462,6 +8835,27 @@
                 "timeZone": {
                   "description": "The class's IANA time zone: show its times in this zone.",
                   "type": ["string", "null"]
+                },
+                "location": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": ["string", "null"]
+                        }
+                      },
+                      "required": ["id", "name"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The location it is at; null when the business has one"
                 },
                 "room": {
                   "anyOf": [
@@ -8787,6 +9181,7 @@
                 "startsAt",
                 "endsAt",
                 "timeZone",
+                "location",
                 "room",
                 "staffMember",
                 "notes",
@@ -9972,6 +10367,12 @@
               "additionalProperties": {}
             },
             "description": "A guest only: their acceptances of what is due, passed on to the host as they are (each { versionId, typedName, signature?, answers? }); the host checks and records them. A signed-in customer agrees first."
+          },
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The home location of a buyer who has none yet: whose price they pay"
           }
         },
         "required": ["passTypeId"],
@@ -10051,6 +10452,12 @@
               "additionalProperties": {}
             },
             "description": "A guest only: their acceptances of what is due, passed on to the host as they are"
+          },
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The home location of a buyer who has none yet: whose price they pay"
           }
         },
         "required": ["planId", "priceId"],
@@ -10096,6 +10503,12 @@
             "minLength": 1,
             "maxLength": 64,
             "description": "Whose ages to go by: a child linked to them; left out, the signed-in customer's own"
+          },
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The location to price it at; left out, their home location, else the main one"
           }
         },
         "additionalProperties": {}
@@ -10129,6 +10542,18 @@
                 "untilMinute": {
                   "description": "Classes starting before, minutes after midnight",
                   "type": ["number", "null"]
+                },
+                "worksAt": {
+                  "type": "string",
+                  "enum": ["every", "home", "chosen"],
+                  "description": "Where it works: every location, the member's home, or the ones in `locations`"
+                },
+                "locations": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "With `chosen`: location ids"
                 },
                 "id": {
                   "type": "string"
@@ -10209,6 +10634,20 @@
                     }
                   ],
                   "description": "A level or a skill somebody has before they can have it; null when nothing"
+                },
+                "locationNames": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The names of the `locations` it works at (empty unless `chosen`); null while the business has one location, when where it works is not worth saying"
                 },
                 "who": {
                   "type": "object",
@@ -10294,6 +10733,8 @@
                 "weekdays",
                 "fromMinute",
                 "untilMinute",
+                "worksAt",
+                "locations",
                 "id",
                 "title",
                 "summary",
@@ -10305,6 +10746,7 @@
                 "ages",
                 "fits",
                 "needs",
+                "locationNames",
                 "who",
                 "offer"
               ],
@@ -10364,6 +10806,12 @@
             "minLength": 1,
             "maxLength": 64,
             "description": "Whose ages to go by: a child linked to them; left out, the signed-in customer's own"
+          },
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The location to price it at; left out, their home location, else the main one"
           }
         },
         "additionalProperties": {}
@@ -10397,6 +10845,18 @@
                 "untilMinute": {
                   "description": "Classes starting before, minutes after midnight",
                   "type": ["number", "null"]
+                },
+                "worksAt": {
+                  "type": "string",
+                  "enum": ["every", "home", "chosen"],
+                  "description": "Where it works: every location, the member's home, or the ones in `locations`"
+                },
+                "locations": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "With `chosen`: location ids"
                 },
                 "id": {
                   "type": "string"
@@ -10662,6 +11122,20 @@
                   ],
                   "description": "A level or a skill somebody has before they can have it; null when nothing"
                 },
+                "locationNames": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The names of the `locations` it works at (empty unless `chosen`); null while the business has one location, when where it works is not worth saying"
+                },
                 "who": {
                   "type": "object",
                   "properties": {
@@ -10712,6 +11186,8 @@
                 "weekdays",
                 "fromMinute",
                 "untilMinute",
+                "worksAt",
+                "locations",
                 "id",
                 "title",
                 "summary",
@@ -10726,6 +11202,7 @@
                 "ages",
                 "fits",
                 "needs",
+                "locationNames",
                 "who"
               ],
               "additionalProperties": false

@@ -35,6 +35,8 @@ export interface PriceForm extends Every, Length {
   /** The key of the price it moves to after its length; null: it keeps going at this one. */
   next: string | null;
   shown: boolean;
+  /** What is typed for each location that has its own amount, by the location (stage 168). */
+  at: Record<string, string>;
   /** Who this price is for, beside who the plan is for (ADR 2300). */
   who: WhoPick;
   /** For some people: the key of the price they move to once it is not theirs; null: the usual. */
@@ -47,6 +49,8 @@ export interface FeeForm {
   id?: string;
   name: string;
   amount: string;
+  /** What is typed for each location that has its own amount, by the location (stage 168). */
+  at: Record<string, string>;
   /** The key of the only price it goes with; null: every price. */
   price: string | null;
 }
@@ -77,6 +81,9 @@ export interface PlanForm {
   agesFrom: string;
   agesTo: string;
   agesIn: StaffPlan["agesIn"];
+  worksAt: StaffPlan["worksAt"];
+  /** With `chosen`: the locations. */
+  locations: string[];
   who: WhoPick;
   /** On the birthday that makes someone too old for it; null: as Ages and families says. */
   tooOld: StaffPlan["tooOld"];
@@ -133,6 +140,7 @@ export function newPrice(before: readonly PriceForm[]): PriceForm {
     ...(first ? { lengthUnit: "months", length: 12 } : { lengthUnit: "none", length: null }),
     next: null,
     shown: first ? before.some((p) => p.shown) : true,
+    at: {},
     who: anyone(),
     after: null,
   };
@@ -141,11 +149,17 @@ export function newPrice(before: readonly PriceForm[]): PriceForm {
 /** The most joining fees a plan holds, as the tool and the host take. */
 export const FEES_MAX = 10;
 
+/** The amounts at locations as they are typed, by the location; and as they are saved. */
+const typedAt = (at: readonly { location: string; amount: number }[]): Record<string, string> =>
+  Object.fromEntries(at.map((a) => [a.location, String(a.amount)]));
+const savedAt = (at: Record<string, string>) =>
+  Object.entries(at).map(([location, typed]) => ({ location, amount: amountOf(typed) ?? 0 }));
+
 /** A joining fee just added, named as gyms usually name the first and the second. */
 export function newFee(before: readonly FeeForm[]): FeeForm {
   made += 1;
   const usual = before.length ? "gym.memberships.plans.feeKey" : "gym.memberships.plans.feeJoining";
-  return { key: `new-${made}`, name: t(usual), amount: "", price: null };
+  return { key: `new-${made}`, name: t(usual), amount: "", at: {}, price: null };
 }
 
 export const blankPlan = (): PlanForm => ({
@@ -170,6 +184,8 @@ export const blankPlan = (): PlanForm => ({
   agesFrom: "",
   agesTo: "",
   agesIn: "years",
+  worksAt: "every",
+  locations: [],
   who: anyone(),
   tooOld: null,
   tooOldPlan: null,
@@ -202,6 +218,8 @@ export const formOf = (plan: StaffPlan): PlanForm => ({
   agesFrom: plan.agesFrom === null ? "" : String(plan.agesFrom),
   agesTo: plan.agesTo === null ? "" : String(plan.agesTo),
   agesIn: plan.agesIn,
+  worksAt: plan.worksAt,
+  locations: plan.locations,
   who: whoPickOf(plan),
   tooOld: plan.tooOld,
   tooOldPlan: plan.tooOldPlan,
@@ -217,6 +235,7 @@ export const formOf = (plan: StaffPlan): PlanForm => ({
     length: p.length,
     next: p.nextId,
     shown: p.shown,
+    at: typedAt(p.at),
     who: whoPickOf(p),
     after: p.whoAfterId,
   })),
@@ -225,6 +244,7 @@ export const formOf = (plan: StaffPlan): PlanForm => ({
     id: f.id,
     name: f.name,
     amount: String(f.amount),
+    at: typedAt(f.at),
     price: f.priceId,
   })),
 });
@@ -374,6 +394,8 @@ export interface PlanProblems {
   title?: string;
   uses?: string;
   trialDays?: string;
+  /** Chosen locations, and none chosen. */
+  locations?: string;
   who?: string;
   /** By a price's key. */
   prices: Record<string, string>;
@@ -396,6 +418,9 @@ export function problemsOf(form: PlanForm, onSale: boolean): PlanProblems | null
   if (form.trialDays !== "" && (trial === null || trial > 90)) {
     problems.trialDays = t("gym.memberships.plans.trialMissing");
   }
+  if (form.worksAt === "chosen" && !form.locations.length) {
+    problems.locations = t("gym.memberships.plans.locationsMissing");
+  }
   const who = whoPickProblem(form.who);
   if (who) problems.who = who;
   for (const p of form.prices) {
@@ -406,6 +431,8 @@ export function problemsOf(form: PlanForm, onSale: boolean): PlanProblems | null
       problems.prices[p.key] = t("gym.memberships.plans.onceAmount");
     } else if (p.lengthUnit !== "none" && !(p.length && p.length >= 1 && p.length <= 520)) {
       problems.prices[p.key] = t("gym.memberships.plans.lengthMissing");
+    } else if (Object.values(p.at).some((typed) => amountOf(typed) === null)) {
+      problems.prices[p.key] = t("gym.memberships.plans.priceAtMissing");
     } else {
       const wrong = whoPickProblem(p.who);
       if (wrong) problems.prices[p.key] = wrong;
@@ -419,7 +446,9 @@ export function problemsOf(form: PlanForm, onSale: boolean): PlanProblems | null
     if (!onSale && f.amount.trim() === "") continue;
     const wrong = {
       ...(f.name.trim() ? {} : { name: t("gym.memberships.plans.nameMissing") }),
-      ...(amountOf(f.amount) ? {} : { amount: t("gym.memberships.plans.feeMissing") }),
+      ...([f.amount, ...Object.values(f.at)].every(amountOf)
+        ? {}
+        : { amount: t("gym.memberships.plans.feeMissing") }),
     };
     if (wrong.name || wrong.amount) problems.fees[f.key] = wrong;
   }
@@ -429,6 +458,7 @@ export function problemsOf(form: PlanForm, onSale: boolean): PlanProblems | null
   return problems.title ||
     problems.uses ||
     problems.trialDays ||
+    problems.locations ||
     problems.who ||
     problems.noPrice ||
     problems.tooOld ||
@@ -468,6 +498,8 @@ export function inputOf(form: PlanForm, status: PlanForm["status"]): PlanInput {
     agesFrom: wholeOf(form.agesFrom),
     agesTo: wholeOf(form.agesTo),
     agesIn: form.agesIn,
+    worksAt: form.worksAt,
+    ...(form.worksAt === "chosen" ? { locations: form.locations } : {}),
     ...whoSaved(form.who),
     ...tooOldOf(form),
     needs: form.needs,
@@ -480,6 +512,7 @@ export function inputOf(form: PlanForm, status: PlanForm["status"]): PlanInput {
       length: p.lengthUnit === "none" ? null : p.length,
       next: p.next ? (placeOf.get(p.next) ?? null) : null,
       shown: p.shown,
+      at: savedAt(p.at),
       ...whoSaved(p.who),
       whoAfter: p.after ? (placeOf.get(p.after) ?? null) : null,
     })),
@@ -490,6 +523,7 @@ export function inputOf(form: PlanForm, status: PlanForm["status"]): PlanInput {
         ...(f.id ? { id: f.id } : {}),
         name: f.name.trim(),
         amount: amountOf(f.amount) ?? 0,
+        at: savedAt(f.at),
         price: f.price === null ? null : (placeOf.get(f.price) ?? null),
       })),
   };
