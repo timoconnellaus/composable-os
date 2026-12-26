@@ -800,6 +800,87 @@ describe("at a location (stage 168, ADR 2283)", () => {
   });
 });
 
+describe("started in the phone app (stage 171)", () => {
+  /** What the provider's page takes first: the plan's payment and the joining fees on it. */
+  const onPage = (subscriptionId: string) => {
+    const page = gw.subscriptions.find((s) => s.subscriptionId === subscriptionId) as unknown as {
+      amount: number;
+      fees?: { amount: number }[];
+    };
+    return page.amount + (page.fees ?? []).reduce((sum, fee) => sum + fee.amount, 0);
+  };
+
+  it("a child's plan comes to what the quote said: the offer, and the joining fee", async () => {
+    const { id, price: usual } = await plan("Kids", 50);
+    await create(FEE, { name: "Joining fee", plan: id, amount: 75, position: 0 });
+    const on = await offer("Spring", { kind: "percent", percent: 10, plans: [id] });
+    try {
+      const leo = await child(ana, "leo");
+      const holderPersonId = idOf(leo);
+      const shown = await quote(ana, id, usual, { holderPersonId });
+      expect(shown).toMatchObject({ amount: 4500, today: 12_000 });
+      const started = await run<Start>(
+        "subscription.startInApp",
+        { plan: { object: PLAN, id }, priceId: usual, holderPersonId },
+        as(ana),
+      );
+      expect(started).toMatchObject({ amount: shown.amount, today: shown.today });
+      expect(onPage(started.subscriptionId)).toBe(shown.today);
+      await new Schedule(started.subscriptionId).paid();
+      expect(await paid(started.subscriptionId)).toEqual([shown.today]);
+      const { items } = await run<{ items: Record<string, unknown>[] }>(
+        "subscription.list",
+        { filter: { field: "payerPersonId", op: "eq", value: idOf(ana) } },
+        staff(),
+      );
+      expect(items).toMatchObject([{ id: started.subscriptionId, holderPersonId }]);
+    } finally {
+      await end(on);
+    }
+  });
+
+  it("nobody starts one for a person who is not theirs, or leaves a fee out", async () => {
+    const { id, price: usual } = await plan("Unlimited", 50);
+    const fee = await create(FEE, { name: "Joining fee", plan: id, amount: 75, position: 0 });
+    const other = await createBuyer(admin, unique("other"));
+    const begin = (more: object) =>
+      run<Start>(
+        "subscription.startInApp",
+        { plan: { object: PLAN, id }, priceId: usual, ...more },
+        as(ana),
+      );
+    expect(await refusal(begin({ holderPersonId: idOf(other) }))).toMatchObject({
+      code: "not_found",
+    });
+    expect(await begin({ leaveOutFees: [fee] })).toMatchObject({ today: 12_500 });
+  });
+
+  it("a child's pass is asked of the child, priced as they were shown, and theirs", async () => {
+    const pass = await create(PASS_TYPE, { title: "Ten classes", price: 80, uses: 10 });
+    const adults = await create(PASS_TYPE, {
+      title: "Intro",
+      price: 30,
+      uses: 3,
+      whoCan: ["new"],
+    });
+    const leo = await child(ana, "leo");
+    const buy = (id: string) =>
+      run<{ id: string; total: number }>(
+        "order.startInApp",
+        { lines: [{ object: PASS_TYPE, id, quantity: 1 }], forPersonId: idOf(leo) },
+        as(ana),
+      );
+    const order = await buy(pass);
+    expect(order.total).toBe(8_000);
+    await run("order.payInApp", { id: order.id }, as(ana));
+    await payments.providerPays(order.id);
+    expect(await passesOf(leo)).toHaveLength(1);
+    expect(await passesOf(ana)).toHaveLength(0);
+    // Leo has had a pass here, so what is for new people is not his, whoever pays.
+    expect(await refusal(buy(adults))).toMatchObject({ details: { rule: WHO } });
+  });
+});
+
 describe("a family (criterion 4)", () => {
   it("takes more off the second child, and puts it right after the first one leaves", async () => {
     const { id, price: usual } = await plan("Kids", 40);

@@ -2,7 +2,7 @@
 // booking needs, what they pick, and what it comes to. The web's and the phone's pages run it, each
 // with its own React. Every price is the host's: one is shown and added up here, never worked out,
 // and the host prices what is sent again.
-import { formatMajor } from "@composable-os/client";
+import { currencyDigits, formatMajor, formatMinor } from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
 import {
   type GearWay,
@@ -125,6 +125,8 @@ export interface Bring {
   due: number;
   /** "Book · $3.00": a button's words with what the gear adds to it. */
   withPrice: (label: string) => string;
+  /** What the card pays for it and the gear on it: the offer's price, in cents, with what is picked. */
+  byCard: (price: number, currency: string) => string;
   /** "$3.00 to pay at the desk." */
   line: string | null;
   /** Booked on several dates: "$3.00 to pay at the desk each time, for what you borrow." */
@@ -233,6 +235,8 @@ export function useBring(
     gear: said.length ? { gear: said } : {},
     due,
     withPrice: (label) => (due > 0 ? t("gym.bring.withPrice", { label, price }) : label),
+    byCard: (cents, currency) =>
+      formatMinor(cents + Math.round(due * 10 ** currencyDigits(currency)), currency),
     line:
       due <= 0
         ? null

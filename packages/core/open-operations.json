@@ -882,6 +882,12 @@
       "hostInternal": true
     },
     {
+      "name": "order.chargeSavedCard",
+      "audiences": ["customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
       "name": "order.checkout",
       "audiences": ["staff", "customer", "public"],
       "risk": "write",
@@ -907,6 +913,30 @@
       "name": "order.get",
       "audiences": ["staff", "customer"],
       "risk": "read"
+    },
+    {
+      "name": "order.inApp",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
+      "name": "order.inAppState",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
+      "name": "order.letGo",
+      "audiences": ["customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
+      "name": "order.payInApp",
+      "audiences": ["customer"],
+      "risk": "write",
+      "hostInternal": true
     },
     {
       "name": "order.quote",
@@ -960,6 +990,12 @@
         "group": "order.start",
         "guesses": "code"
       }
+    },
+    {
+      "name": "order.startInApp",
+      "audiences": ["customer"],
+      "risk": "write",
+      "hostInternal": true
     },
     {
       "name": "order.toPay",
@@ -1253,6 +1289,12 @@
       "risk": "read"
     },
     {
+      "name": "subscription.inAppState",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
       "name": "subscription.list",
       "audiences": ["staff", "customer"],
       "risk": "read"
@@ -1304,6 +1346,12 @@
         "group": "subscription.start",
         "guesses": "code"
       }
+    },
+    {
+      "name": "subscription.startInApp",
+      "audiences": ["customer"],
+      "risk": "write",
+      "hostInternal": true
     },
     {
       "name": "visit.arrive",

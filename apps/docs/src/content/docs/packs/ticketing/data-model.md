@@ -217,6 +217,7 @@ One kind of ticket for an event, with its own price and places: a package, a roo
   },
   "sellable": {
     "price": "price",
+    "usedIn": "in_person",
     "saleWindow": {
       "from": "onSaleFrom",
       "until": "onSaleUntil"

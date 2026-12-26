@@ -691,7 +691,8 @@ describe("the review of PR #280 on the shipped packs", () => {
       const swept = await run<{ expired: string[] }>(
         "order.expireDue",
         {},
-        staff({ actor: "automation", clock: () => new Date(Date.now() + 16 * 60_000) }),
+        // Past the half hour the host waits to hear from the provider (ADR 2311): the page is open.
+        staff({ actor: "automation", clock: () => new Date(Date.now() + 50 * 60_000) }),
       );
       if (swept.expired.includes(bought.orderId) || !swept.expired.length) break;
     }

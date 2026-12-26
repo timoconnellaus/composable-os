@@ -564,7 +564,7 @@ A room one person has for a time: who for, how many, and what paid for it.
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `bookings`, position 34 |
-| Behaviours | [`located`](/reference/behaviours/#located), [`states`](/reference/behaviours/#states), [`occupies`](/reference/behaviours/#occupies), [`allowance`](/reference/behaviours/#allowance), [`agesOf`](/reference/behaviours/#agesof), [`bringOf`](/reference/behaviours/#bringof), [`personRules`](/reference/behaviours/#personrules), [`customer`](/reference/behaviours/#customer), [`calendarEntry`](/reference/behaviours/#calendarentry) |
+| Behaviours | [`located`](/reference/behaviours/#located), [`states`](/reference/behaviours/#states), [`occupies`](/reference/behaviours/#occupies), [`allowance`](/reference/behaviours/#allowance), [`sellable`](/reference/behaviours/#sellable), [`agesOf`](/reference/behaviours/#agesof), [`bringOf`](/reference/behaviours/#bringof), [`personRules`](/reference/behaviours/#personrules), [`customer`](/reference/behaviours/#customer), [`calendarEntry`](/reference/behaviours/#calendarentry) |
 | Indexes | `room, startsAt`; `person, startsAt`; `state, startsAt`; `startsAt`; `endsAt` |
 
 ### Fields
@@ -579,13 +579,15 @@ A room one person has for a time: who for, how many, and what paid for it.
 | `endsAt` | `datetime` | Ends at | yes |   |   |
 | `timezone` | `timezone` | Time zone |   |   | The time zone its times are read in, set when it is made. |
 | `people` | `number` | People |   | default `1`; min 1; max 1000 |   |
-| `state` | `select` | State |   | one of `booked`, `attended`, `cancelled`, `cancelled_by_us`, `moved` |   |
+| `state` | `select` | State |   | one of `pending`, `booked`, `attended`, `cancelled`, `cancelled_by_us`, `moved`, `expired` |   |
 | `holder` | `text` | Paid from |   |   | The membership whose plan included it (its id). |
 | `roomId` | `text` | Room (for plans) |   | read-only | The room, copied by the host: what a plan's rooms are compared with. |
 | `placeId` | `text` | Location (for plans) |   | read-only | Where the room is, copied by the host: what a plan's locations are compared with. |
 | `owes` | `boolean` | Not in a plan |   | read-only | Booked without a plan that includes it: they pay its price. |
 | `amount` | `currency` | To pay |   | read-only | What it cost when it was booked, extra people included. |
-| `paidAt` | `datetime` | Paid on |   | read-only | When the desk took the money for it. |
+| `paidAt` | `datetime` | Paid on |   | read-only | When it was paid, at the desk or by card in the app. |
+| `paidOtherwise` | `boolean` | Paid on its own |   | read-only | Paid by card in the app, all of it: it uses nothing of a plan. |
+| `paidOrder` | `text` | Order |   | read-only | The order that pays for it, when it is paid by card in the app. |
 | `bookedBy` | `user` | Booked by |   | read-only | The staff account that booked it. |
 | `madeBy` | `relation` | Booked by (customer) |   | to `person`; read-only | The customer who booked it, set by the host: the person themselves, or the parent or guardian who booked for them. Empty when staff booked. |
 | `movedFrom` | `relation` | Moved from |   | to `bookings.roombooking`; read-only | The booking this one replaced when it was moved to another time. |
@@ -619,11 +621,31 @@ A room one person has for a time: who for, how many, and what paid for it.
     "field": "state",
     "initial": "booked",
     "create": {
+      "in": {
+        "pending": [
+          "host"
+        ]
+      },
       "requires": [
         "person"
       ]
     },
     "moves": [
+      {
+        "from": "pending",
+        "to": "booked",
+        "by": [
+          "host"
+        ]
+      },
+      {
+        "from": "pending",
+        "to": "expired",
+        "by": [
+          "host"
+        ],
+        "final": true
+      },
       {
         "from": "booked",
         "to": "cancelled",
@@ -663,6 +685,14 @@ A room one person has for a time: who for, how many, and what paid for it.
         }
       },
       {
+        "from": "pending",
+        "to": "cancelled_by_us",
+        "by": [
+          "host"
+        ],
+        "final": true
+      },
+      {
         "from": "booked",
         "to": "cancelled_by_us",
         "by": [
@@ -700,6 +730,7 @@ A room one person has for a time: who for, how many, and what paid for it.
     "starts": "startsAt",
     "ends": "endsAt",
     "live": [
+      "pending",
       "booked",
       "attended"
     ],
@@ -731,12 +762,14 @@ A room one person has for a time: who for, how many, and what paid for it.
       "person": "person",
       "holder": "holder",
       "spendIn": [
+        "pending",
         "booked"
       ],
       "returnIn": [
         "cancelled",
         "cancelled_by_us",
-        "moved"
+        "moved",
+        "expired"
       ],
       "at": "startsAt",
       "copy": {
@@ -759,11 +792,45 @@ A room one person has for a time: who for, how many, and what paid for it.
       "paidBy": [
         "memberships.membership"
       ],
+      "waived": "paidOtherwise",
       "owed": {
         "field": "owes",
         "when": "room.owable"
       },
       "released": "cancelled_by_us"
+    }
+  },
+  "sellable": {
+    "price": "amount",
+    "usedIn": "in_person",
+    "tax": {
+      "code": "txcd_20030000"
+    },
+    "moves": {
+      "held": "pending",
+      "paid": "booked",
+      "expired": "expired",
+      "refund": [
+        "cancelled",
+        "cancelled_by_us"
+      ],
+      "tool": {
+        "price": true
+      },
+      "title": "room.name",
+      "order": "paidOrder",
+      "paidAt": "paidAt",
+      "hold": {
+        "setting": "payHoldMinutes"
+      }
+    },
+    "finance": {
+      "category": {
+        "key": "rooms",
+        "label": "Rooms"
+      },
+      "earned": "at_date",
+      "at": "startsAt"
     }
   },
   "agesOf": {
@@ -772,6 +839,7 @@ A room one person has for a time: who for, how many, and what paid for it.
     "on": "startsAt",
     "zone": "timezone",
     "enter": [
+      "pending",
       "booked"
     ],
     "anyway": "anywayRules"
@@ -786,12 +854,14 @@ A room one person has for a time: who for, how many, and what paid for it.
     "due": "gearDue",
     "paid": "gearPaid",
     "enter": [
+      "pending",
       "booked"
     ]
   },
   "personRules": {
     "person": "person",
     "enter": [
+      "pending",
       "booked"
     ],
     "at": "startsAt",
@@ -825,6 +895,8 @@ A room one person has for a time: who for, how many, and what paid for it.
       "owes",
       "amount",
       "paidAt",
+      "paidOtherwise",
+      "paidOrder",
       "gear",
       "gearDue",
       "gearPaid"
@@ -862,6 +934,7 @@ A room one person has for a time: who for, how many, and what paid for it.
     ],
     "zone": "timezone",
     "says": {
+      "pending": "to_pay",
       "attended": "came",
       "cancelled": "cancelled",
       "cancelled_by_us": "called_off"
@@ -1920,6 +1993,27 @@ One person's place in one class.
   },
   "sellable": {
     "price": "dropInPrice",
+    "usedIn": {
+      "online": [
+        {
+          "first": [
+            "online"
+          ],
+          "in": [
+            true
+          ]
+        },
+        {
+          "first": [
+            "class.online",
+            "class.classType.online"
+          ],
+          "in": [
+            "only"
+          ]
+        }
+      ]
+    },
     "tax": {
       "code": "txcd_50021003"
     },
@@ -1941,6 +2035,9 @@ One person's place in one class.
       "guest": true,
       "holdCap": {
         "setting": "dropInHoldPercent"
+      },
+      "hold": {
+        "setting": "payHoldMinutes"
       }
     },
     "finance": {
@@ -2688,7 +2785,7 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `bookings`, position 33 |
-| Behaviours | [`staffed`](/reference/behaviours/#staffed), [`occupies`](/reference/behaviours/#occupies), [`byHand`](/reference/behaviours/#byhand), [`located`](/reference/behaviours/#located), [`agree`](/reference/behaviours/#agree), [`allowance`](/reference/behaviours/#allowance), [`personRules`](/reference/behaviours/#personrules), [`joined`](/reference/behaviours/#joined), [`agesOf`](/reference/behaviours/#agesof), [`customer`](/reference/behaviours/#customer), [`bringOf`](/reference/behaviours/#bringof), [`calendarEntry`](/reference/behaviours/#calendarentry), [`agreements`](/reference/behaviours/#agreements), [`states`](/reference/behaviours/#states) |
+| Behaviours | [`staffed`](/reference/behaviours/#staffed), [`occupies`](/reference/behaviours/#occupies), [`byHand`](/reference/behaviours/#byhand), [`located`](/reference/behaviours/#located), [`agree`](/reference/behaviours/#agree), [`allowance`](/reference/behaviours/#allowance), [`sellable`](/reference/behaviours/#sellable), [`personRules`](/reference/behaviours/#personrules), [`joined`](/reference/behaviours/#joined), [`agesOf`](/reference/behaviours/#agesof), [`customer`](/reference/behaviours/#customer), [`bringOf`](/reference/behaviours/#bringof), [`calendarEntry`](/reference/behaviours/#calendarentry), [`agreements`](/reference/behaviours/#agreements), [`states`](/reference/behaviours/#states) |
 | Indexes | `startsAt`; `staffMember, startsAt`; `person, startsAt`; `state, startsAt`; `service`; `endsAt` |
 
 ### Fields
@@ -2716,7 +2813,8 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
 | `paidOtherwise` | `boolean` | Paid at the desk |   | read-only | Paid at the desk or another way: it spends no session. Set when it is made. |
 | `owes` | `boolean` | Pays when they come |   | read-only | Booked without a pass or membership: they pay its price at the desk. |
 | `amount` | `currency` | To pay |   | read-only | What it cost when it was booked, with any extra for the staff member. |
-| `paidAt` | `datetime` | Paid on |   | read-only | When the desk took the money for it. |
+| `paidAt` | `datetime` | Paid on |   | read-only | When it was paid, at the desk or by card in the app. |
+| `paidOrder` | `text` | Order |   | read-only | The order that pays for it, when it is paid by card in the app. |
 | `bookedBy` | `user` | Booked by |   | read-only | The staff account that booked it. |
 | `madeBy` | `relation` | Booked by (customer) |   | to `person`; read-only | The customer who booked it, set by the host: the person themselves, or the parent or guardian who booked for them. Empty when staff booked. |
 | `movedFrom` | `relation` | Moved from |   | to `bookings.appointment`; read-only | The appointment this one replaced when it was moved to another time. |
@@ -2912,6 +3010,55 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
       "released": "cancelled_by_us"
     }
   },
+  "sellable": {
+    "price": "amount",
+    "usedIn": {
+      "online": [
+        {
+          "first": [
+            "service.video"
+          ],
+          "in": [
+            true
+          ]
+        }
+      ]
+    },
+    "tax": {
+      "code": "txcd_50021003"
+    },
+    "moves": {
+      "held": "pending",
+      "paid": "booked",
+      "expired": "expired",
+      "refund": [
+        "cancelled",
+        "excused",
+        "cancelled_by_us"
+      ],
+      "tool": {
+        "price": true,
+        "sets": [
+          "lengthOption",
+          "location"
+        ]
+      },
+      "title": "service.title",
+      "order": "paidOrder",
+      "paidAt": "paidAt",
+      "hold": {
+        "setting": "payHoldMinutes"
+      }
+    },
+    "finance": {
+      "category": {
+        "key": "one_to_ones",
+        "label": "One to ones"
+      },
+      "earned": "at_date",
+      "at": "startsAt"
+    }
+  },
   "personRules": {
     "person": "person",
     "enter": [
@@ -2944,6 +3091,7 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
     "on": "startsAt",
     "zone": "timezone",
     "enter": [
+      "pending",
       "booked"
     ],
     "anyway": "anywayRules"
@@ -2967,6 +3115,7 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
       "owes",
       "amount",
       "paidAt",
+      "paidOrder",
       "gear",
       "gearDue",
       "gearPaid"

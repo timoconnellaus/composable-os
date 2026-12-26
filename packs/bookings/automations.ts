@@ -910,6 +910,21 @@ export const feedbackAfterClass = defineAutomation({
   },
 });
 
+/**
+ * Whether a change to a one to one or a room booking is it becoming booked: made booked, or held
+ * and now paid for. One made held and paid for before its creation's run reads it is told by its
+ * payment's run, so each gets one message.
+ */
+export function becameBooked(
+  change: { action: string; diff: Record<string, { before: unknown; after: unknown }> } | undefined,
+  values: Record<string, unknown>,
+): boolean {
+  if (!change || change.action === "created") {
+    return !text(values.paidOrder) || Boolean(text(values.movedFrom));
+  }
+  return change.diff.state?.before === "pending" && change.diff.state.after === "booked";
+}
+
 // --- One to ones (stage 152) --------------------------------------------------------------------
 
 const APPOINTMENT = "bookings.appointment";
@@ -940,8 +955,10 @@ export const oneToOneBooked = defineAutomation({
     "When a one to one is booked or moved (by the {term:customer}, a parent or staff), emails the " +
     "{term:customer} and their parents or guardians what, when, where and who with, with an " +
     "add-to-calendar file. Routine email: One to one confirmations.",
-  trigger: { type: "record", object: APPOINTMENT, on: ["created"] },
+  // Updated too: one paid for in the app is booked when its payment is verified (stage 171).
+  trigger: { type: "record", object: APPOINTMENT, on: ["created", "updated"] },
   conditions: { field: "state", op: "eq", value: "booked" },
+  rails: { debounceSeconds: 0 },
   connections: [MAIL],
   steps: [
     {
@@ -953,7 +970,9 @@ export const oneToOneBooked = defineAutomation({
   ],
   async run(event, step, ctx) {
     const id = event.record?.id;
-    if (!id) return { skipped: "no one to one" };
+    if (!id || !becameBooked(event.change, event.record?.data ?? {})) {
+      return { skipped: "not a new one to one" };
+    }
     const sends = await step.do("compose", async (): Promise<Send[]> => {
       const found = await oneToOne(ctx, id, ["booked"]);
       if (!found) return [];
@@ -989,6 +1008,9 @@ export const oneToOneChanged = defineAutomation({
   },
 });
 
+/** Paid by card in the app (stage 171): the refund is the host's to ask for, not the desk's. */
+const paidByCard = (v: Record<string, unknown>) => Boolean(text(v.paidOrder) && text(v.paidAt));
+
 export const oneToOneCancelled = defineAutomation({
   label: "One to one cancelled by the {term:business}",
   description:
@@ -1016,7 +1038,13 @@ export const oneToOneCancelled = defineAutomation({
       if (!found) return [];
       const v = found.values;
       const paid = v.paidOtherwise === true || Boolean(text(v.paidAt));
-      const money = paid ? "paid" : v.owes === true ? "unpaid" : "returned";
+      const money = paidByCard(v)
+        ? "refund"
+        : paid
+          ? "paid"
+          : v.owes === true
+            ? "unpaid"
+            : "returned";
       return [{ record: id, message: "cancelled", values: { video: false, money } }];
     });
     if (!sends.length) return { sent: 0 };
@@ -1078,8 +1106,10 @@ export const roomBooked = defineAutomation({
     "When a room is booked or moved (by the {term:customer}, a parent or staff), emails the " +
     "{term:customer} and their parents or guardians which and when, with an add-to-calendar " +
     "file. Routine email: Room booking confirmations.",
-  trigger: { type: "record", object: ROOM_BOOKING, on: ["created"] },
+  // Updated too: one paid for in the app is booked when its payment is verified (stage 171).
+  trigger: { type: "record", object: ROOM_BOOKING, on: ["created", "updated"] },
   conditions: { field: "state", op: "eq", value: "booked" },
+  rails: { debounceSeconds: 0 },
   connections: [MAIL],
   steps: [
     { name: "compose", label: "Check it is still booked", reads: [ROOM_BOOKING] },
@@ -1087,7 +1117,9 @@ export const roomBooked = defineAutomation({
   ],
   async run(event, step, ctx) {
     const id = event.record?.id;
-    if (!id) return { skipped: "no room booking" };
+    if (!id || !becameBooked(event.change, event.record?.data ?? {})) {
+      return { skipped: "not a new room booking" };
+    }
     const sends = await step.do("compose", async (): Promise<Send[]> => {
       const values = await roomBookingIn(ctx, id, "booked");
       if (!values) return [];
@@ -1123,7 +1155,13 @@ export const roomCancelled = defineAutomation({
     const sends = await step.do("compose", async (): Promise<Send[]> => {
       const v = await roomBookingIn(ctx, id, "cancelled_by_us");
       if (!v) return [];
-      const money = text(v.paidAt) ? "paid" : text(v.holder) ? "returned" : "unpaid";
+      const money = paidByCard(v)
+        ? "refund"
+        : text(v.paidAt)
+          ? "paid"
+          : text(v.holder)
+            ? "returned"
+            : "unpaid";
       return [{ record: id, message: "cancelled", values: { money } }];
     });
     if (!sends.length) return { sent: 0 };

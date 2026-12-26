@@ -531,6 +531,7 @@ export default defineExtension({
           "rooms",
           "roomUses",
           "trialDays",
+          "includesOnline",
           "opensDays",
           "closesMinutes",
         ],
@@ -538,6 +539,9 @@ export default defineExtension({
       },
       sellable: {
         price: "price",
+        // Used in person, so it may be started in the app; one with the online courses in it is
+        // started on the website (stage 171, ADR 2310).
+        usedIn: { online: [{ first: ["includesOnline"], in: [true] }] },
         tax: GYM_DUES,
         // In the finance reports (ADR 0792): a paid period is earned day by day over it.
         finance: { category: { key: "memberships", label: "Memberships" }, earned: "over_period" },
@@ -926,6 +930,8 @@ export default defineExtension({
       },
       sellable: {
         price: "price",
+        // Used in person, so it may be paid for in the app (stage 171, ADR 2310).
+        usedIn: "in_person",
         tax: GYM_DUES,
         grants: {
           object: "pass",

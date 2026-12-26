@@ -653,6 +653,7 @@ function CoachPages({ values, save }: SectionProps) {
 
 function OneClass({ values, save, currency, at }: SectionProps) {
   const held = numberOf(values.dropInHoldPercent) ?? 0;
+  const kept = numberOf(values.payHoldMinutes) ?? 10;
   return (
     <Section label={t("gym.classSettings.section.oneClass")}>
       <PriceLine
@@ -676,6 +677,17 @@ function OneClass({ values, save, currency, at }: SectionProps) {
           <span>{t("gym.classSettings.held.after")}</span>
         </SettingLine>
       )}
+      <SettingLine says={t("gym.classSettings.kept.says")}>
+        <span>{t("gym.classSettings.kept.before")}</span>
+        <RulePick
+          label={t("gym.classSettings.kept.label")}
+          value={kept}
+          choices={choicesOf([5, 10, 15, 20, 30], kept, minutesWords)}
+          other={{ title: t("gym.classSettings.kept.label"), unit: "minutes", min: 5, max: 60 }}
+          onPick={(value) => save({ payHoldMinutes: value })}
+        />
+        <span>{t("gym.classSettings.kept.after")}</span>
+      </SettingLine>
     </Section>
   );
 }
