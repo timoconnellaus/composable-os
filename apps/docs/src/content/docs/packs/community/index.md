@@ -30,7 +30,8 @@ type.
 - **Report** (`community.report`): one person's report of one post or comment, with why. It is open
   until someone on the team answers it.
 - **Block** (`community.block`): neither person sees the other's posts and comments.
-- **To check**: what has an open report, and what was removed whose author asked for another look.
+- **To check**: what has an open report, what was removed whose author asked for another look, and
+  each photo someone in it asked to be taken down, whichever pack's record it is on.
 
 ## How the pieces fit
 
@@ -56,6 +57,8 @@ type.
 - **Report and answer.** The admins are told something was reported, without the words. Under To
   check, someone reads it with what is around it, then removes it, puts it back, or removes it and
   pauses its author for seven days.
+- **A photo someone wants down.** It is hidden from everyone at once. Under To check, someone who
+  holds `photos:check` looks at it, then puts it back or deletes it for good. The post stays.
 - **Ask again.** Someone whose post was removed is told so in one line and can ask once for
   another look.
 - **Leave.** Access ends the day a plan or pass ends. Posts stay until their author deletes them;
@@ -75,7 +78,7 @@ Not built, and why:
 
 - **An age rule.** Until ages and families are built, the host's own mark of a child is used, and
   someone whose age isn't known counts as an adult.
-- **Photos** in posts, and **group chats**: each is a piece of its own.
+- **Photos** in posts (To check and the switch for children's photos are ready for them), and **group chats**: each is a piece of its own.
 - **Telling everyone who may check.** Notices go to the admins; an automation cannot yet address
   everyone who holds a permission.
 

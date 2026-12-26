@@ -1,7 +1,8 @@
 // Community's settings (stage 149): whether people post at all, what they can do, and how it is
 // kept friendly, with a small phone showing what they see. Drawn to match
-// .kim/mockups/gym/community/gym-screens.html (Community, in Settings); photos, group chats and
-// the age rule are later pieces. It holds no data: settings-screen.tsx gives it.
+// .kim/mockups/gym/community/gym-screens.html (Community, in Settings). The switch for children's
+// photos is the host's own and covers every place a photo is shared, not only here. Group chats
+// and the age rule are later pieces. It holds no data: settings-screen.tsx gives it.
 import { t } from "@composable-os/pack-community/messages";
 import type { ReactNode } from "react";
 import { Alert, AlertDescription, AlertTitle } from "../ui-alert/alert.tsx";
@@ -33,6 +34,9 @@ export interface SettingsViewProps {
   /** How many words the business added to the starter list. */
   added: number;
   contact: string;
+  /** Whether children share photos, with the host's warning; null for someone who may not set it. */
+  childPhotos: { on: boolean; warning: string } | null;
+  onChildPhotos: (on: boolean) => void;
   refused?: string | null;
   onOn: (on: boolean) => void;
   onSwitch: (name: SwitchName, on: boolean) => void;
@@ -220,7 +224,31 @@ export function CommunitySettingsView(props: SettingsViewProps) {
           />
           <RecordSection
             label={t("community.settings.children")}
-            content={<p className="text-sm">{t("community.settings.childrenSays")}</p>}
+            content={
+              <>
+                <p className="text-sm">{t("community.settings.childrenSays")}</p>
+                {props.childPhotos ? (
+                  <>
+                    <SettingSentence
+                      className="self-stretch"
+                      control="switch"
+                      before={t("community.settings.childPhotos")}
+                      hasSays
+                      says={t("community.settings.childPhotosSays")}
+                      switchProps={{
+                        checked: props.childPhotos.on,
+                        onCheckedChange: props.onChildPhotos,
+                      }}
+                    />
+                    <Alert variant="warning" role="note">
+                      <AlertDescription className="text-current">
+                        {props.childPhotos.warning}
+                      </AlertDescription>
+                    </Alert>
+                  </>
+                ) : null}
+              </>
+            }
           />
         </div>
         <Phone on={on} likes={switches.likeAndComment} post={switches.postToHome} />

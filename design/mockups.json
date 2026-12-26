@@ -12557,6 +12557,38 @@
     },
     {
       "folder": "gym/community",
+      "name": "a-photo-to-check",
+      "title": "A photo someone wants down",
+      "view": "packs/community/blocks/community-check/check-view.tsx#CheckPhotoView",
+      "fixture": "apps/screens/previews/frames/community.ts#photo",
+      "width": 1280,
+      "height": 720,
+      "brand": "Gym",
+      "shell": "kestrel-members-desk",
+      "at": {
+        "slice": "Members",
+        "tabs": ["To check", "Posts", "Groups", "Settings"],
+        "tab": "To check"
+      }
+    },
+    {
+      "folder": "gym/community",
+      "name": "a-photo-to-check-phone",
+      "title": "A photo someone wants down · phone",
+      "view": "packs/community/blocks/community-check/check-view.tsx#CheckPhotoView",
+      "fixture": "apps/screens/previews/frames/community.ts#photo",
+      "width": 390,
+      "height": 800,
+      "brand": "Gym",
+      "shell": "kestrel-members-phone",
+      "at": {
+        "slice": "Members",
+        "tabs": ["To check", "Posts", "Groups", "Settings"],
+        "tab": "To check"
+      }
+    },
+    {
+      "folder": "gym/community",
       "name": "community-settings",
       "title": "Community settings",
       "view": "packs/community/blocks/community-settings/settings-view.tsx#CommunitySettingsView",
@@ -12578,7 +12610,7 @@
       "view": "packs/community/blocks/community-settings/settings-view.tsx#CommunitySettingsView",
       "fixture": "apps/screens/previews/frames/community.ts#settings",
       "width": 390,
-      "height": 1300,
+      "height": 1660,
       "brand": "Gym",
       "shell": "kestrel-members-phone",
       "at": {
@@ -12594,7 +12626,7 @@
       "view": "packs/community/blocks/community-settings/settings-view.tsx#CommunitySettingsView",
       "fixture": "apps/screens/previews/frames/community.ts#settingsOff",
       "width": 1280,
-      "height": 1000,
+      "height": 1080,
       "brand": "Gym",
       "shell": "kestrel-members-desk",
       "at": {
@@ -12610,7 +12642,7 @@
       "view": "packs/community/blocks/community-settings/settings-view.tsx#CommunitySettingsView",
       "fixture": "apps/screens/previews/frames/community.ts#settingsOff",
       "width": 390,
-      "height": 1300,
+      "height": 1780,
       "brand": "Gym",
       "shell": "kestrel-members-phone",
       "at": {

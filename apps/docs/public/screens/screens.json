@@ -33,7 +33,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "065638a903896758"
+    "fingerprint": "cc2a645c02d86bb4"
   },
   "bookings-native-check-in": {
     "skin": "native",
@@ -51,7 +51,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "d1e63d3d700a2a8a"
+    "fingerprint": "fc2da9a704aa79f2"
   },
   "bookings-native-one-to-ones": {
     "skin": "native",
@@ -152,20 +152,20 @@
   "community-check": {
     "skin": "web",
     "width": 1024,
-    "height": 408,
-    "fingerprint": "be3babc7b65acc89"
+    "height": 486,
+    "fingerprint": "2b74325dd12ccb45"
   },
   "community-native-feed": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "1fc255a5652a30f7"
+    "fingerprint": "82d731d20644ecae"
   },
   "community-settings": {
     "skin": "web",
     "width": 768,
-    "height": 859,
-    "fingerprint": "2d12844e7f124c4b"
+    "height": 1017,
+    "fingerprint": "ad1cb4bab9824ec3"
   },
   "content-native-news": {
     "skin": "native",
@@ -501,7 +501,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "39eb8940d822b7b2"
+    "fingerprint": "ed0a641b3488ab7c"
   },
   "native-account-attention": {
     "skin": "native",
@@ -513,7 +513,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "bc33aeac6e1196ec"
+    "fingerprint": "465c3e37dff18642"
   },
   "native-account-credit": {
     "skin": "native",

@@ -17,6 +17,14 @@ import { BookingPage, type BookingPageHooks } from "./booking-page.tsx";
 /** The object a class booking is a record of, as the calendar names it. */
 const BOOKING = "bookings.booking";
 
+/** The entry a link or an alert names: `kind:id`, or a class booking by its id alone. */
+function entryAt(at: string): { kind: string; id: string } {
+  const colon = at.indexOf(":");
+  return colon < 0
+    ? { kind: BOOKING, id: at }
+    : { kind: at.slice(0, colon), id: at.slice(colon + 1) };
+}
+
 export function calendarTab({
   calendar,
   bookings,
@@ -44,8 +52,7 @@ export function calendarTab({
       title={t("gym.app.titleCalendar")}
       calendar={calendar}
       openers={pages}
-      // A link into the app names a class booking (an email about one).
-      at={at ? { kind: BOOKING, id: at } : null}
+      at={at ? entryAt(at) : null}
       book={{ label: bookLabel, onPress: () => open("book") }}
       {...(addToPhone ? { addToPhone } : {})}
     />

@@ -370,6 +370,13 @@ export interface MobileApp {
    * with a `theme`, whose brand has both looks. Left out: light. `colours` alone have one look.
    */
   mode?: "light" | "dark";
+  /**
+   * The app can take the business's alerts (stage 148, ADR 2080): built with the phone's own
+   * notifications, which the iPhone app's id needs switched on at Apple. `firebase` is the path
+   * from the root to the Android app's `google-services.json`; without it alerts reach iPhones
+   * only. Left out: no alerts, and the app never asks.
+   */
+  alerts?: { firebase?: string };
   /** The store listing's folder: one folder per locale (`en-AU/`), see `cos app check`. */
   listing: string;
   /** What the app sells: nothing (decision 8, ADR 0490). The only value accepted. */
@@ -578,6 +585,7 @@ export function appBuild(product: ClientProductDefinition, environment?: string)
           colours: app.colours,
           listing: own?.listing ?? app.listing,
           purchases: app.purchases,
+          ...(app.alerts ? { alerts: app.alerts } : {}),
         }
       : null,
   };
@@ -703,12 +711,21 @@ export interface GatekeeperSettings {
     /** The business's own sender number, in international form (`+61…`). */
     TEXT_SENDER_NUMBER?: string;
   };
+  /**
+   * Alerts to phones (packages/gatekeeper-push, ADR 2080), with the business's own Apple and
+   * Google keys. The keys are secrets of the connections process, set by a person, never here.
+   */
+  push?: {
+    /** `direct` for Apple and Google; `fake` only in an environment marked `live: false`. */
+    PUSH_PROVIDER?: string;
+  };
 }
 
-/** Whether `settings` turn on a fake provider (payments' or texts'), which a live host may not. */
+/** Whether `settings` turn on a fake provider (payments', texts' or alerts'), which a live host may not. */
 export function turnsOnFakeProvider(settings: GatekeeperSettings): string | null {
   if (settings.payments?.PAYMENTS_FAKE_PROVIDER === true) return "the fake payment provider";
   if (settings.text?.TEXT_PROVIDER === "fake") return "the fake text provider";
+  if (settings.push?.PUSH_PROVIDER === "fake") return "the fake alerts provider";
   return null;
 }
 

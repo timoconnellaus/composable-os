@@ -1,0 +1,25 @@
+{
+  "name": "@composable-os/gatekeeper-push",
+  "version": "0.0.0",
+  "license": "FSL-1.1-ALv2",
+  "private": true,
+  "description": "Alerts to the business's own phone app: the provider interface, the fake provider, and one real provider that reaches both phone platforms, run as a module of the connections process.",
+  "type": "module",
+  "exports": {
+    "./types": "./src/types.d.ts",
+    "./direct": "./src/direct.ts",
+    "./fake": "./src/fake.ts",
+    "./message": "./src/message.ts",
+    "./provider": "./src/provider.ts"
+  },
+  "scripts": {
+    "typecheck": "tsgo --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@composable-os/config": "workspace:*",
+    "@types/node": "24.19.2",
+    "typescript": "6.0.3",
+    "vitest": "5.1.0"
+  }
+}

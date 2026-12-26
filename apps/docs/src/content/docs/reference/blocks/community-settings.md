@@ -6,7 +6,7 @@ editUrl: false
 
 Community's settings (stage 149), over core's extensionSettings: a switch or a choice is saved as it is picked, words in a box with Save. The host checks each and refuses what it will not take; the refusal shows here. Switching posts on asks once, with what to have checked first.
 
-<img class="cos-screen" src="/screens/community-settings.png" alt="community-settings, drawn with dummy data" width="768" height="859" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/community-settings.png" alt="community-settings, drawn with dummy data" width="768" height="1017" loading="lazy" decoding="async" />
 
 Drawn with dummy data.
 
@@ -26,5 +26,7 @@ Through its hooks; the host decides what each caller may do.
 - [`extensionSettings.list`](/reference/operations/extensionsettings/#extensionsettingslist)
 - [`extensionSettings.update`](/reference/operations/extensionsettings/#extensionsettingsupdate)
 - [`x.community.starterWords`](/packs/community/tools/#starterwords)
+- [`photo.settings.get`](/reference/operations/photo/#photosettingsget)
+- [`photo.settings.set`](/reference/operations/photo/#photosettingsset)
 
 Source: [packs/community/blocks/community-settings](https://github.com/timoconnellaus/composable-os/tree/main/packs/community/blocks/community-settings).
