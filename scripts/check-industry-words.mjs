@@ -76,6 +76,38 @@ function* files(dir) {
 const isKey = (text) =>
   /^[\w@$#.:/*-]*$/.test(text) && !/^[A-Z][a-z]+(?:[/-][A-Za-z][a-z]+)*[:.]?$/.test(text);
 
+/**
+ * Calls `read(node, text)` with each text of a source file somebody may read: its strings,
+ * templates and JSX text, without the keys, ids, class names and SQL. The wording rules
+ * (scripts/rules/words.mjs) read the same.
+ */
+export function eachText(tree, read) {
+  const visit = (node) => {
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) return;
+    if (ts.isTaggedTemplateExpression(node) && /^sql\b/.test(node.tag.getText())) return;
+    if (ts.isJsxText(node)) read(node, node.text);
+    else if (ts.isStringLiteralLike(node)) {
+      const p = node.parent;
+      const notWords =
+        isKey(node.text) ||
+        (ts.isPropertyAssignment(p) && p.name === node) ||
+        ts.isElementAccessExpression(p) ||
+        ts.isLiteralTypeNode(p) ||
+        (ts.isJsxAttribute(p) &&
+          (/^(?:class|className|key|id|data-.*)$/.test(p.name.getText()) ||
+            (p.name.getText() === "name" && !/\s/.test(node.text)))) ||
+        /\b(?:SELECT|FROM|JOIN|WHERE|AS)\b/.test(node.text);
+      if (!notWords) read(node, node.text);
+    } else if (ts.isTemplateExpression(node)) {
+      const parts = [node.head, ...node.templateSpans.map((span) => span.literal)];
+      if (!parts.some((part) => /\b(?:SELECT|FROM|JOIN|WHERE)\b/.test(part.text)))
+        for (const part of parts) if (/\s/.test(part.text)) read(part, part.text);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(tree);
+}
+
 /** The industry words one source file says: each with its line, the word and the text it is in. */
 export function industryWords(file, source, allowed = []) {
   // Most files say none: only one that has such a word anywhere is parsed.
@@ -104,30 +136,7 @@ export function industryWords(file, source, allowed = []) {
       }
     }
   };
-  const visit = (node) => {
-    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) return;
-    if (ts.isTaggedTemplateExpression(node) && /^sql\b/.test(node.tag.getText())) return;
-    if (ts.isJsxText(node)) read(node, node.text);
-    else if (ts.isStringLiteralLike(node)) {
-      const p = node.parent;
-      const notWords =
-        isKey(node.text) ||
-        (ts.isPropertyAssignment(p) && p.name === node) ||
-        ts.isElementAccessExpression(p) ||
-        ts.isLiteralTypeNode(p) ||
-        (ts.isJsxAttribute(p) &&
-          (/^(?:class|className|key|id|data-.*)$/.test(p.name.getText()) ||
-            (p.name.getText() === "name" && !/\s/.test(node.text)))) ||
-        /\b(?:SELECT|FROM|JOIN|WHERE|AS)\b/.test(node.text);
-      if (!notWords) read(node, node.text);
-    } else if (ts.isTemplateExpression(node)) {
-      const parts = [node.head, ...node.templateSpans.map((span) => span.literal)];
-      if (!parts.some((part) => /\b(?:SELECT|FROM|JOIN|WHERE)\b/.test(part.text)))
-        for (const part of parts) if (/\s/.test(part.text)) read(part, part.text);
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(tree);
+  eachText(tree, read);
   return found;
 }
 
