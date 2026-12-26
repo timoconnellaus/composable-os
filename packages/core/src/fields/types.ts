@@ -554,6 +554,16 @@ export interface CustomerDeclaration {
     | "alone"
     | { readonly field: string; readonly in: readonly string[] }
     | undefined;
+  /**
+   * What the staff who look after them may do with a private record (ADR 2360): `named` are the
+   * user fields one of which must name the account that reads it, `write` the fields it changes.
+   */
+  readonly carers?:
+    | {
+        readonly named?: readonly string[] | undefined;
+        readonly write?: readonly string[] | undefined;
+      }
+    | undefined;
 }
 
 /** Who on the staff looks after the Person a record is about (`team`, ADR 0831). */

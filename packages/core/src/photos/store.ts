@@ -8,7 +8,8 @@
 //   shared    whoever may read the record it is on, now, through the visibility seam, while its
 //             field still holds it and nobody in it has asked for it to be taken down
 //   private   the person it belongs to or their live guardian, while the record is live; and staff
-//             who may read the record and hold the permission the field names
+//             who may read the record and hold the permission the field names; on a private record
+//             (ADR 2360), the staff that record is read by
 //   profile   the person, their live guardian, and staff who may read the person. Nobody else, until
 //             a person can say what others see of them
 import type { CoreDatabase } from "@composable-os/db";
@@ -23,7 +24,7 @@ import { loadRecord } from "../operations/record-shape.ts";
 import { jsonList } from "../records/common.ts";
 import { FILE_PURGE_BATCH, FILE_PURGE_ROUNDS, STAGED_FILE_HOURS } from "../records/files.ts";
 import { isLiveDependant } from "../visibility/guardians.ts";
-import { orgReader, readyCircle } from "../visibility/index.ts";
+import { orgReaderFor, readyCircle } from "../visibility/index.ts";
 
 export const MEMBER_FILE_USES = ["shared", "private", "profile"] as const;
 export type MemberFileUse = (typeof MEMBER_FILE_USES)[number];
@@ -86,6 +87,10 @@ function memberField(
   return object && field && field.options?.members === row.use ? { object, field } : null;
 }
 
+/** Whether the file is on a record its object keeps private, which says itself who reads it. */
+const onPrivateRecord = (row: MemberFileRow): boolean =>
+  memberField(row)?.object.customer?.private === true;
+
 /** Whether the caller is, or acts now for, this Person. */
 export async function actsFor(ctx: HandlerContext, personId: string): Promise<boolean> {
   const caller = ctx.principal;
@@ -95,15 +100,19 @@ export async function actsFor(ctx: HandlerContext, personId: string): Promise<bo
 
 /**
  * Whether the caller may be shown this file now (the rule at the top of this module). `checking`:
- * for staff who check what was asked to be taken down, a hidden picture too.
+ * for staff who check what was asked to be taken down, a hidden picture too. `fixedRole`: the
+ * account holds a pack role.
  */
 export async function mayOpen(
   ctx: HandlerContext,
   row: MemberFileRow,
-  { checking = false }: { checking?: boolean } = {},
+  { checking = false, fixedRole = false }: { checking?: boolean; fixedRole?: boolean } = {},
 ): Promise<boolean> {
   const caller = ctx.principal;
   if (caller.kind !== "staff" && caller.kind !== "customer") return false;
+  // An account with a pack role reads far less than the staff do, and the records here are loaded
+  // as the staff's: it opens only what a client sent it, on a private record (ADR 2360).
+  if (fixedRole && !(row.use === "private" && onPrivateRecord(row))) return false;
   if (row.use === "profile") {
     const person = getObject("person");
     if (!row.person_id || !person) return false;
@@ -123,11 +132,17 @@ export async function mayOpen(
   }
   if (caller.kind === "customer") {
     if (!row.person_id || !(await actsFor(ctx, row.person_id))) return false;
-    // Theirs whatever else they may read, as long as its record is live and still holds it.
-    return holds(await loadRecord(orgReader(ctx.db), at.object, row.record_id));
+    // Theirs whatever else they may read, as long as its record is live and still holds it; one
+    // on a record of theirs kept from other staff (ADR 2030) too.
+    return holds(await loadRecord(orgReaderFor(ctx.db, row.person_id), at.object, row.record_id));
+  }
+  const readers = at.field.options?.readers;
+  // On a private record (ADR 2360): whoever the record itself is read by, and nobody by a grant.
+  if (readers === undefined) {
+    if (at.object.customer?.private !== true) return false;
+    return holds(await loadRecord(ctx, at.object, row.record_id));
   }
   // A restricted permission of the pack (ADR 0625): an admin's, or one an admin granted.
-  const readers = at.field.options?.readers;
   const named =
     readers !== undefined &&
     (ctx.user.role === "admin" || (ctx.permissionGrants ?? []).includes(readers));

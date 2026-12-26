@@ -17,7 +17,13 @@
 import { flag, jsonRows, typed } from "@composable-os/db";
 import { CompiledQuery, type RawBuilder, sql } from "kysely";
 import { z } from "zod";
-import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  UnknownOperationError,
+  ValidationError,
+} from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import { newId } from "../ids.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
@@ -1560,6 +1566,56 @@ export const staffingLeaveAdjust = defineOperation({
   },
 });
 
+/**
+ * Which of these accounts are on leave at a moment (ADR 2361): for a pack's own work that
+ * waits for somebody who is not there (a coach's weekly updates are excused while they are away).
+ * Whose leave it is and why is never read here by a person, an assistant or an MCP client: only a
+ * shipped pack's automation asks, and it hears which accounts, not the kind, the note or the dates.
+ */
+export const staffingLeaveNow = defineOperation({
+  name: "staffing.leave.now",
+  description:
+    "For a shipped pack's automation: which of the staff accounts named are on leave at " +
+    "a moment (now, when left out). Only the accounts; never the kind of leave, its note or its " +
+    "dates. Read-only.",
+  input: z
+    .object({
+      accounts: z.array(z.string().min(1).max(64)).min(1).max(200),
+      at: z.string().datetime().optional(),
+    })
+    .strict(),
+  output: z.object({ accounts: z.array(z.string()) }),
+  permission: "records:read",
+  risk: "read",
+  actors: ["automation"],
+  mcp: { expose: false },
+  async handler(input, ctx) {
+    const pack = ctx.extension?.id;
+    const row = pack
+      ? await ctx.db
+          .selectFrom("core_extensions")
+          .select(["source", "status"])
+          .where("id", "=", pack)
+          .executeTakeFirst()
+      : undefined;
+    if (row?.source !== "shipped" || row.status !== "active") {
+      throw new UnknownOperationError("staffing.leave.now");
+    }
+    const at = new Date(input.at ?? ctx.now).toISOString();
+    const away = await ctx.db
+      .selectFrom("core_staff_away")
+      .select("account_id")
+      .distinct()
+      .where("account_id", "in", jsonList([...new Set(input.accounts)]))
+      .where("kind", "=", "leave")
+      .where("starts_at", "<=", at)
+      .where("ends_at", ">", at)
+      .orderBy("account_id")
+      .execute();
+    return { accounts: away.map((r) => r.account_id) };
+  },
+});
+
 export const staffingLeaveOperations = [
   staffingLeaveTypes,
   staffingLeaveSaveType,
@@ -1574,4 +1630,5 @@ export const staffingLeaveOperations = [
   staffingLeaveBalances,
   staffingLeaveSetBalance,
   staffingLeaveAdjust,
+  staffingLeaveNow,
 ] as const;

@@ -344,7 +344,9 @@ export type FieldSpec =
       members?: "shared" | "private";
       /**
        * A private file only, and then required: one of this extension's `restricted` permissions.
-       * Staff who may read the record but do not hold it are not shown the file.
+       * Staff who may read the record but do not hold it are not shown the file. Left out only on
+       * an object that keeps every record private (`customer.private: true`, ADR 2360): the staff
+       * its records are read by are the ones shown it.
        */
       readers?: string;
     })
@@ -1659,6 +1661,15 @@ export interface CustomerSpec {
    * `guardians`, `public` or `publishable`.
    */
   private?: true | "alone" | { field: string; in: readonly string[] };
+  /**
+   * What the staff who look after the customer may do with a private record (ADR 2360): a weekly
+   * update sent to a coach, who answers it. `named`: user fields of the object; only an account one
+   * of them names reads the record, and only while it looks after the customer too, so a new coach
+   * does not read what was sent to the last one. `write`: the fields such a person may change
+   * (`reply`); they make and delete none. Only beside `private: true` or `{ field, in }`; a `write`
+   * field is not one the customer writes.
+   */
+  carers?: { named?: readonly string[]; write?: readonly string[] };
 }
 
 /** A tool shown as a button on a record page. */

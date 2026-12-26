@@ -168,6 +168,8 @@ function checkMembersField(
       problem("members", `A private file is its person's alone: ${key}.read may not name it`);
     }
   }
+  // On an object that keeps every record private (ADR 2360), who reads the record is who opens it.
+  if (!field.readers && object.customer?.private === true) return;
   if (!field.readers || !(m.restricted ?? []).includes(field.readers)) {
     problem(
       "readers",
