@@ -767,4 +767,27 @@ describe("a side menu (ADR 2700)", () => {
       }).join("\n"),
     ).toContain('"money" is along the foot and not an area of the role');
   });
+
+  it("refuses what the host could not read, and a setting there is not", () => {
+    const shape = "sideMenu: it is not a side menu";
+    const bad: ((side: Record<string, never> & Side, product: Product) => void)[] = [
+      (_, p) => Object.assign(p.menu, { sideMenu: {} }),
+      (_, p) => Object.assign(p.menu, { sideMenu: null }),
+      (side) => Object.assign(area(side, "inbox").pages[0] as object, { words: "texts" }),
+      (side) => Object.assign(area(side, "inbox").pages[0] as object, { holds: [{ parts: [] }] }),
+      (side) => Object.assign(area(side, "money"), { line: "yes" }),
+      (side) => side.settings.groups[0]?.items.push({ settings: "general", label: "x" } as never),
+      (side) => delete (side.roles as Record<string, unknown>).admin,
+    ];
+    for (const change of bad) {
+      const said = broken(change as never).filter((m) => m.includes("sideMenu"));
+      expect(said, String(change)).toHaveLength(1);
+      expect(said[0]).toContain(shape);
+    }
+    expect(
+      broken((side) =>
+        side.settings.groups[0]?.items.push({ setting: "genral", label: "General" }),
+      ).join("\n"),
+    ).toContain('"genral" is not one of core\'s settings pages');
+  });
 });

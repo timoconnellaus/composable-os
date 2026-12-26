@@ -20,9 +20,8 @@
 
 import { host } from "@composable-os/hosts/active";
 import {
-  ACCESS_PAGES,
-  isPlatformPageId,
   isProductTheme,
+  isSideMenu,
   PRODUCT_THEMES,
   type Product,
   type ProductTheme,
@@ -147,64 +146,6 @@ export function parseBespokeProduct(value: unknown): Product | string {
     return "its setupScreen is not a setup screen (title, nameLabel, nameMissing, getStarted)";
   }
   return product as unknown as Product;
-}
-
-/** A side menu's shape (`SideMenu`), as far as arranging it needs. */
-function isSideMenu(value: unknown): boolean {
-  const text = (v: unknown) => typeof v === "string" && v.trim().length > 0;
-  const list = (v: unknown, each: (entry: Record<string, unknown>) => boolean) =>
-    Array.isArray(v) && v.every((entry) => isRecord(entry) && each(entry));
-  const optionalStrings = (v: unknown) => v === undefined || isStrings(v);
-  const item = (v: unknown) =>
-    isRecord(v) && [v.screen, v.list, v.core].filter((ref) => text(ref)).length === 1;
-  if (!isRecord(value) || !isRecord(value.roles) || !isRecord(value.settings)) return false;
-  const areas = list(
-    value.areas,
-    (area) =>
-      text(area.key) &&
-      text(area.label) &&
-      text(area.icon) &&
-      (area.settings === undefined ||
-        (isRecord(area.settings) && text(area.settings.group) && text(area.settings.label))) &&
-      list(
-        area.pages,
-        (page) =>
-          text(page.key) &&
-          text(page.label) &&
-          optionalStrings(page.words) &&
-          list(page.holds, (tab) =>
-            "parts" in tab
-              ? Array.isArray(tab.parts) && tab.parts.length > 0 && tab.parts.every(item)
-              : item(tab),
-          ),
-      ),
-  );
-  const roles = Object.values(value.roles).every(
-    (role) =>
-      isRecord(role) &&
-      isStrings(role.bar) &&
-      Array.isArray(role.areas) &&
-      role.areas.every((a) => text(a) || (isRecord(a) && text(a.key) && isStrings(a.pages))),
-  );
-  const settings =
-    text(value.settings.back) &&
-    list(
-      value.settings.groups,
-      (group) =>
-        text(group.label) &&
-        list(
-          group.items,
-          (line) =>
-            text(line.label) &&
-            optionalStrings(line.words) &&
-            (text(line.setting) ||
-              text(line.group) ||
-              isPlatformPageId(line.platform) ||
-              (typeof line.access === "string" && Object.hasOwn(ACCESS_PAGES, line.access)) ||
-              item(line.page)),
-        ),
-    );
-  return areas && roles && settings;
 }
 
 /** A setup screen's shape (`SetupScreen`): its words, and each Get started item with what it opens. */

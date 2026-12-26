@@ -110,3 +110,19 @@ export const SIDE_BAR_MAX = 5;
 
 /** The core page Settings is: it is the foot of the menu, in no area. */
 export const SIDE_SETTINGS_PAGE: CorePageId = "settings";
+
+/** Core's own set-up pages a settings line may lead to (`setting`): the keys of core's `CORE_SETTINGS`. */
+export const SIDE_SETTINGS: readonly string[] = [
+  "general",
+  "openingHours",
+  "gettingIn",
+  "routineEmail",
+  "agreements",
+  "ages",
+  "proof",
+  "notes",
+  "duplicates",
+  "checklists",
+  "orders",
+  "inbox",
+];

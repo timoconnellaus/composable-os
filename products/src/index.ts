@@ -116,6 +116,7 @@ export {
   SIDE_AREAS_MAX,
   SIDE_BAR_MAX,
   SIDE_PAGES_MAX,
+  SIDE_SETTINGS,
   SIDE_SETTINGS_PAGE,
   type SideArea,
   type SideMenu,
@@ -124,3 +125,4 @@ export {
   type SideSettingsGroup,
   type SideSettingsItem,
 } from "./side-menu.ts";
+export { isSideMenu } from "./side-shape.ts";

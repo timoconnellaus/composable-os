@@ -3,7 +3,7 @@
 // already open. Checked for the fixture and for the gym, with every pack of each installed.
 import { AsyncLocalStorage } from "node:async_hooks";
 import { databaseOf } from "@composable-os/db";
-import type { Product } from "@composable-os/products";
+import { ACCESS_PAGES, type Product, SIDE_SETTINGS } from "@composable-os/products";
 import { PRODUCTS } from "@composable-os/products/built";
 import { defineExtension, screenGateFingerprint, toManifest } from "@composable-os/sdk";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -21,6 +21,7 @@ import {
   sideMenuSwitch,
 } from "../src/index.ts";
 import type { MyPlaces } from "../src/operations/places.ts";
+import { CORE_SETTINGS } from "../src/places.ts";
 import { meterDatabase, rawSql } from "./database.ts";
 import { context, createUser, db } from "./helpers.ts";
 import { releasePackExtensions } from "./release-packs.ts";
@@ -52,6 +53,21 @@ const OWN = toManifest(
         titleField: "name",
         fields: { name: { type: "text", required: true } },
         place: { key: "garden" },
+      },
+      // What a place gains whose area the front desk is not given, or in the place of Settings.
+      kiln: {
+        label: "Kiln",
+        plural: "Kilns",
+        titleField: "name",
+        fields: { name: { type: "text", required: true } },
+        place: { key: "sales" },
+      },
+      firing: {
+        label: "Firing",
+        plural: "Firings",
+        titleField: "name",
+        fields: { name: { type: "text", required: true } },
+        place: { key: "settings" },
       },
     },
   } as never),
@@ -85,6 +101,8 @@ const ROLES = [
   { name: "viewer", role: "viewer" },
   { name: "coach", role: "viewer", pack: "bookings.staffmember" },
   { name: "crew", role: "viewer", pack: "jobs.crew" },
+  // The pack's role replaces the account's own, an admin's too (ADR 0436).
+  { name: "coach with an admin's account", role: "admin", pack: "bookings.staffmember" },
 ] as const;
 type Who = (typeof ROLES)[number];
 
@@ -175,15 +193,37 @@ describe.each(["fixture", "gym"] as const)("the %s's side menu", (product) => {
     for (const area of side.areas) {
       if (area.settings) expect(settings).toContain(area.settings.route);
     }
-    // Settings is there for whoever has it today, and for nobody else.
-    const has = open.has("/settings");
+    // Settings is there for whoever has it today, and for nobody else, nor any link into it.
+    const has = answer.places.some((p) => p.tabs.some((t) => t.key === "settings"));
     expect(side.settings !== null).toBe(has);
+    if (!has) expect(side.areas.filter((a) => a.settings)).toEqual([]);
     if ("pack" in who) expect(has).toBe(false);
+    // Each of its lines is one Settings has for them today.
+    const admin = who.role === "admin";
+    const lines = new Set([
+      ...open,
+      ...settings,
+      ...answer.settings.flatMap((g) => g.entries.map((e) => e.route)),
+      ...answer.platform.map((p) => p.route),
+      ...Object.values(ACCESS_PAGES).flatMap((p) => (admin || !p.adminOnly ? [p.route] : [])),
+    ]);
+    const all = side.settings?.groups.flatMap((g) => g.entries.map((e) => e.route)) ?? [];
+    for (const route of all) expect(lines, route).toContain(route);
+    // A page the product leaves out is nowhere in it.
+    for (const route of answer.leftOut) {
+      expect([...all, ...routes(pagesOf(answer))], route).not.toContain(route);
+    }
     // The foot of a phone: areas the role has, five with Menu.
     const keys = side.areas.map((a) => a.key);
     for (const key of side.bar) expect(keys).toContain(key);
     expect(side.bar.length + (side.more ? 1 : 0)).toBeLessThanOrEqual(5);
     if (!side.more) expect(side.bar).toHaveLength(keys.length);
+  });
+
+  it("has no way to the assistant with AI off", async () => {
+    await use(product, "on");
+    const answer = await mine(owner, { aiEnv: { COS_AI: "off" } });
+    expect(routes(pagesOf(answer))).not.toContain("/assistant");
   });
 
   it("shows the owner everything the places hold, each once", async () => {
@@ -250,6 +290,17 @@ describe("the gym's menu, by role", () => {
 describe("what a side menu does not name", () => {
   beforeAll(() => install([...packsOf("fixture"), OWN]));
 
+  it.each(ROLES)("is in a $name's side menu when it is in their places", async (who) => {
+    const user = await account(who);
+    await use("fixture", "on");
+    const answer = await mine(user);
+    const own = routes(answer.places).filter((route) => route.includes("studio."));
+    const lines = sideOf(answer).settings?.groups.flatMap((g) => g.entries.map((e) => e.route));
+    const shown = [...routes(pagesOf(answer)), ...(lines ?? [])];
+    for (const route of own) expect(shown, route).toContain(route);
+    if (who.name === "owner") expect(own).toHaveLength(4);
+  });
+
   it("is a page of the area its place went to, or an area of its own", async () => {
     await use("fixture", "on");
     const answer = await mine(owner);
@@ -299,6 +350,10 @@ describe("the switch and the shape", () => {
   it("does nothing for a product without a side menu", async () => {
     await use("crm", "on");
     expect(await mine(owner)).not.toHaveProperty("side");
+  });
+
+  it("knows core's settings pages", () => {
+    expect([...SIDE_SETTINGS].sort()).toEqual(Object.keys(CORE_SETTINGS).sort());
   });
 
   it("is read from a client's own product, and refused when it is not one", () => {

@@ -1,4 +1,5 @@
 // The side menu's check (ADR 2700), run by both product checks after the menu's own. It refuses:
+//   - what has not a side menu's shape (side-shape.ts), which the host would refuse;
 //   - more than twelve areas with Settings for a role, or more than six pages in an area;
 //   - an area or page key used twice, or two areas or pages of one role with the same name (an
 //     area of one page shares its page's);
@@ -17,9 +18,11 @@ import {
   SIDE_AREAS_MAX,
   SIDE_BAR_MAX,
   SIDE_PAGES_MAX,
+  SIDE_SETTINGS,
   SIDE_SETTINGS_PAGE,
   type SideArea,
 } from "./side-menu.ts";
+import { isSideMenu } from "./side-shape.ts";
 
 const KEY_RE = /^[a-z][a-zA-Z0-9]{0,39}$/;
 const ICON_RE = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
@@ -28,7 +31,16 @@ const words = (value: unknown): boolean => typeof value === "string" && value.tr
 
 export function checkSideMenu(menu: Menu): ProductIssue[] {
   const side = menu.sideMenu;
-  if (!side) return [];
+  if (side === undefined) return [];
+  // The host refuses a product whose side menu is misshapen, whatever its switch says.
+  if (!isSideMenu(side)) {
+    return [
+      {
+        path: "sideMenu",
+        message: "it is not a side menu (areas, roles with the admin's, settings: SideMenu)",
+      },
+    ];
+  }
   const issues: ProductIssue[] = [];
   const issue = (path: string, message: string) =>
     issues.push({ path: `sideMenu.${path}`, message });
@@ -83,6 +95,9 @@ export function checkSideMenu(menu: Menu): ProductIssue[] {
     if (!words(group.label)) issue(at, "it has a label");
     for (const item of group.items) {
       if (!words(item.label)) issue(at, "a line has a label");
+      if ("setting" in item && !SIDE_SETTINGS.includes(item.setting)) {
+        issue(at, `"${item.setting}" is not one of core's settings pages`);
+      }
       if ("group" in item && !knownGroup(menu, item.group)) {
         issue(at, `"${item.group}" is not a place or a slice`);
       }
@@ -110,7 +125,6 @@ export function checkSideMenu(menu: Menu): ProductIssue[] {
     issue("areas", `${key} is in the menu's places and on no page of the side menu`);
   }
 
-  if (!side.roles.admin) issue("roles", "the admin's side menu is given");
   const order = side.areas.map((a) => a.key);
   for (const [role, held] of Object.entries(side.roles)) {
     const at = `roles.${role}`;

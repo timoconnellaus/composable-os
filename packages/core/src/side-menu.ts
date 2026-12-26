@@ -7,8 +7,9 @@
 // is offered and passes its gate, as in every menu. An area or a page left with nothing is dropped.
 //
 // What the product's side menu does not mention (a pack added to the product, a screen it gained)
-// is never lost: it is a page of the area its place's other pages went to, and a place none of
-// which it mentions is an area of its own, after the product's.
+// is never lost: it is a page of the area its place's other pages went to, or, for a role without
+// that area, an area of its own after the product's; what the place of Settings gained is a line of
+// the settings menu.
 import {
   ACCESS_PAGES,
   type Menu,
@@ -87,6 +88,8 @@ export interface BuildSideInput {
   isAdmin: boolean;
 }
 
+/** The place that holds Settings: it is the foot of the menu, and what it gained a line there. */
+const inSettings = (place: MyPlace) => place.tabs.some((t) => t.key === SIDE_SETTINGS_PAGE);
 const settingsRoute = (group: string) => `/settings/business/${group}`;
 
 export function buildSideMenu(input: BuildSideInput): MySideMenu {
@@ -108,18 +111,18 @@ export function buildSideMenu(input: BuildSideInput): MySideMenu {
   /** Refs shown on a page, so nothing is shown twice. */
   const shown = new Set<string>();
   const show = (tab: ProductTab): PlaceTab | null => {
-    const own = tabItems(tab)
-      .map(held)
-      .filter((p): p is PlacePart => p !== null && !shown.has(p.ref));
-    const first = own[0];
-    if (!first) return null;
-    const today = tabs.get(first.ref);
+    const parts: PlacePart[] = [];
+    const add = (part: PlacePart | null) => {
+      if (!part || shown.has(part.ref)) return;
+      shown.add(part.ref);
+      parts.push(part);
+    };
+    for (const item of tabItems(tab)) add(held(item));
     // The parts today's tab gained by suggestion (ADR 1410) come with it: what no item names.
-    const gained =
-      today?.key === first.ref ? today.parts.filter((p) => !named.has(p.ref)) : ([] as PlacePart[]);
-    const parts = [...own, ...gained];
-    for (const part of parts) shown.add(part.ref);
-    return tabOf(parts, tab.label);
+    for (const part of [...parts]) {
+      for (const gained of tabs.get(part.ref)?.parts ?? []) if (!named.has(gained.ref)) add(gained);
+    }
+    return parts.length ? tabOf(parts, tab.label) : null;
   };
 
   // Everything the side menu names, whoever sees it: never placed again as something extra.
@@ -143,6 +146,8 @@ export function buildSideMenu(input: BuildSideInput): MySideMenu {
   const mine =
     side.roles[role] ??
     (packRole ? { areas: side.areas.map((a) => a.key), bar: [] } : side.roles.admin);
+  // Someone with nothing to change has no Settings (U15), so no area links to its settings either.
+  const hasSettings = places.some(inSettings);
   const areas: MySideArea[] = [];
   for (const entry of mine?.areas ?? []) {
     const { key, pages: only } = typeof entry === "string" ? { key: entry, pages: null } : entry;
@@ -171,7 +176,7 @@ export function buildSideMenu(input: BuildSideInput): MySideMenu {
       line: area.line ?? false,
       pages,
       settings:
-        link && settings.some((g) => g.place === link.group)
+        link && hasSettings && settings.some((g) => g.place === link.group)
           ? { label: link.label, route: settingsRoute(link.group) }
           : null,
       packs: [],
@@ -184,13 +189,12 @@ export function buildSideMenu(input: BuildSideInput): MySideMenu {
   const keys = areas.map((a) => a.key);
   const asked = (mine?.bar ?? []).filter((k) => keys.includes(k));
   const order = [...new Set([...asked, ...keys])];
-  const hasSettings = places.some((p) => p.tabs.some((t) => t.key === SIDE_SETTINGS_PAGE));
   const more = hasSettings || keys.length > SIDE_BAR_MAX;
   return {
     areas,
     bar: more ? order.slice(0, SIDE_BAR_MAX - 1) : order,
     more,
-    settings: hasSettings ? settingsMenu(input, held) : null,
+    settings: hasSettings ? settingsMenu(input, held, named) : null,
   };
 }
 
@@ -213,6 +217,7 @@ function addExtras(
     return key;
   };
   for (const place of places) {
+    if (inSettings(place)) continue;
     const extra = place.tabs.filter((tab) => tab.parts.every((p) => !named.has(p.ref)));
     if (!extra.length) continue;
     const home = place.tabs
@@ -233,15 +238,13 @@ function addExtras(
       }
       continue;
     }
-    // A place whose area this role is not given is found by search, as the product decided.
-    if (extra.length < place.tabs.length) continue;
     const key = freeKey(place.key);
     areas.push({
       key,
       label: place.label,
       icon: place.icon,
       line: false,
-      pages: [{ ...place, key: freeKey(`${key}Page`), group: null, words: [] }],
+      pages: [{ ...place, key: freeKey(`${key}Page`), group: null, tabs: extra, words: [] }],
       settings: null,
       packs: [],
     });
@@ -261,10 +264,14 @@ function packsOf(pages: readonly MySidePage[]): string[] {
   return [...packs].sort();
 }
 
-/** The settings menu: each line the caller may open, and the groups of settings no line names. */
+/**
+ * The settings menu: each line the caller may open, then the groups of settings no line names and
+ * what the place of Settings gained. The full list of settings stays the page Settings opens on.
+ */
 function settingsMenu(
-  { menu, settings, platform, isAdmin }: BuildSideInput,
+  { menu, places, settings, platform, isAdmin }: BuildSideInput,
   held: (item: PlaceItem) => PlacePart | null,
+  named: ReadonlySet<string>,
 ): NonNullable<MySideMenu["settings"]> {
   const side = menu.sideMenu.settings;
   const core = new Set(
@@ -283,8 +290,8 @@ function settingsMenu(
         : null;
     }
     if ("access" in item) {
-      const page = ACCESS_PAGES[item.access];
-      return isAdmin || !page.adminOnly ? page.route : null;
+      const page = Object.hasOwn(ACCESS_PAGES, item.access) ? ACCESS_PAGES[item.access] : null;
+      return page && (isAdmin || !page.adminOnly) ? page.route : null;
     }
     return held(item.page)?.route ?? null;
   };
@@ -297,6 +304,9 @@ function settingsMenu(
       !namedGroups.has(g.place) &&
       g.entries.some((e) => e.kind !== "core" || !namedCore.has(e.ref)),
   );
+  const gained = places
+    .filter(inSettings)
+    .flatMap((p) => p.tabs.filter((tab) => tab.parts.every((part) => !named.has(part.ref))));
   const groups = side.groups.map((group) => ({
     label: group.label,
     entries: [
@@ -305,7 +315,14 @@ function settingsMenu(
         return route ? [{ label: item.label, route, words: [...(item.words ?? [])] }] : [];
       }),
       ...(group.rest
-        ? rest.map((g) => ({ label: g.label, route: settingsRoute(g.place), words: [] }))
+        ? [
+            ...rest.map((g) => ({ label: g.label, route: settingsRoute(g.place), words: [] })),
+            ...gained.map((tab) => ({
+              label: tab.label,
+              route: tab.parts[0]?.route ?? "",
+              words: [],
+            })),
+          ]
         : []),
     ],
   }));

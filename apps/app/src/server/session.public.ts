@@ -61,7 +61,7 @@ export const getSession = createServerFn({ method: "GET" }).handler(async ({ con
     ai,
     // Whether the staff app has the one side menu here (ADR 2700): which frame is drawn, before the
     // menu itself is read. It opens nothing: what a person may reach is `places.mine`'s either way.
-    sideMenu: sideMenuOn(),
+    sideMenu: user !== null && sideMenuOn(),
     // A support session (ADR 0212): the app shows a banner with when access ends.
     support: user ? await supportSession(db, user) : null,
     signOutUrl: provider.signOutUrl,
