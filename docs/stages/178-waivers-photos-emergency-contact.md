@@ -97,13 +97,13 @@ lawyer first) and a parent signing for a child (stage 163's switch, which stays 
 
 ## Status
 
-- **Step 1** — built — PR #PRNUM — The host: how long, who signs, locations, witness, guest links, photos,
+- **Step 1** — built — PR #1382 — The host: how long, who signs, locations, witness, guest links, photos,
   contact and care details; migration 2580, ADRs 2380 to 2383
 
-- **Step 2** — built — PR #PRNUM — Settings (Waivers and photos), the person's page, the class list, writing
+- **Step 2** — built — PR #1382 — Settings (Waivers and photos), the person's page, the class list, writing
   down an accident; a new gym's starting values and the demo gym's answers
 
-- **Step 3** — built — PR #PRNUM — Photos and emergencies in the account on the web and in the app, a waiver
+- **Step 3** — built — PR #1382 — Photos and emergencies in the account on the web and in the app, a waiver
   about to run out, the page a guest signs on
 
 ### Changes from the brief
