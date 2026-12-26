@@ -179,7 +179,7 @@ export async function queueEraseAgreements(
   if (!personIds.length) return none;
   const people = list(personIds);
 
-  const [own, approvals] = await Promise.all([
+  const [own, papers, notes] = await Promise.all([
     sql<{ n: number }>`SELECT count(*) AS n FROM core_agreement_acceptance
       WHERE (person_id IN ${people} OR agent_person_id IN ${people}) AND erased_at IS NULL`.execute(
       ctx.db,
@@ -196,9 +196,11 @@ export async function queueEraseAgreements(
       UNION SELECT m.pending_action_id FROM core_agreement_ask_mail m
       JOIN core_agreement_ask k ON k.id = m.ask_id
       WHERE (k.person_id IN ${people} OR m.person_id IN ${people})
-        AND m.pending_action_id IS NOT NULL
+        AND m.pending_action_id IS NOT NULL`.execute(ctx.db),
+    // The host's other emails, in a read of their own: one read joins five tables at most.
+    sql<{ id: string }>`
       -- An email about a hold on them, or to them as a parent of who it is on (ADR 2062).
-      UNION SELECT s.pending_action_id FROM core_person_stop_mail s
+      SELECT s.pending_action_id FROM core_person_stop_mail s
       WHERE s.person_id IN ${people} AND s.pending_action_id IS NOT NULL
       -- An email about their proof or their price (ADRs 2301, 2302).
       UNION SELECT o.pending_action_id FROM core_offer_mail o
@@ -210,6 +212,7 @@ export async function queueEraseAgreements(
       UNION SELECT w.pending_action_id FROM core_owing_mail w
       WHERE w.person_id IN ${people} AND w.pending_action_id IS NOT NULL`.execute(ctx.db),
   ]);
+  const approvals = [...papers.rows, ...notes.rows];
   const guests = await buyerAcceptances(ctx, personIds, addresses);
   // Their dependants (any family link of theirs, live or ended; read before erase deletes the
   // links): a paper form for one of them may name them in who signed it or in staff's note.
@@ -247,7 +250,7 @@ export async function queueEraseAgreements(
   }
   const unpaid = guests.filter((g) => g.unpaid).map((g) => g.id);
   const unsettled = guests.filter((g) => !g.unpaid && g.paidUnsettled).map((g) => g.id);
-  const turnedDown = approvals.rows.map((r) => r.id);
+  const turnedDown = approvals.map((r) => r.id);
 
   if (turnedDown.length) {
     const ids = list(turnedDown);
