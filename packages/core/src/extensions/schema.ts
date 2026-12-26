@@ -44,6 +44,7 @@ import {
   type StockMovesManifest,
   sellableFinance,
   spendsOnList,
+  type TeamManifest,
   type UniqueManifest,
   type WorkedOnManifest,
 } from "@composable-os/sdk";
@@ -175,7 +176,7 @@ export interface ObjectDefinitionJson {
     write: string[];
     requireAccess?: string[] | undefined;
     createOnly?: string[] | undefined;
-    delete?: boolean | undefined;
+    delete?: boolean | "private" | undefined;
     guardians?:
       | {
           write?: boolean | undefined;
@@ -183,7 +184,10 @@ export interface ObjectDefinitionJson {
           when?: ReadConditionJson | ReadConditionJson[] | undefined;
         }
       | undefined;
+    private?: true | "alone" | { field: string; in: string[] } | undefined;
   };
+  /** Who on the staff looks after the Person a record is about (ADR 0831), its states resolved. */
+  team?: { person: string; staff: string[]; live?: { field: string; states: string[] } };
   /** What the public may read (ADR 0438), as declared. */
   public?: {
     read: string[];
@@ -541,9 +545,16 @@ export function buildViews(state: SchemaState): ViewBuild {
       columns.push(...held.columns);
       joins.push(...held.joins);
     }
+    const select = `SELECT ${columns.join(", ")} FROM ${ident(object.tableName)} t${joins.length ? ` ${joins.join(" ")}` : ""} WHERE t.deleted_at IS NULL`;
+    const isPrivate = privateCondition(object, own);
     build.creates.push(
-      `CREATE VIEW ${view} AS SELECT ${columns.join(", ")} FROM ${ident(object.tableName)} t${joins.length ? ` ${joins.join(" ")}` : ""} WHERE t.deleted_at IS NULL`,
+      `CREATE VIEW ${view} AS ${select}${isPrivate ? ` AND NOT ${isPrivate}` : ""}`,
     );
+    // The records kept to their customer and who looks after them (ADR 2030): the same columns,
+    // in a view of their own that nothing but the visibility seam reads.
+    if (isPrivate) {
+      build.creates.push(`CREATE VIEW ${privateViewOf(object.name)} AS ${select} AND ${isPrivate}`);
+    }
     if (object.definition.publishable) {
       build.creates.push(liveViewSql(object, own));
     }
@@ -551,6 +562,7 @@ export function buildViews(state: SchemaState): ViewBuild {
   // The live views of objects that are no longer publishable (or gone) go with the rest.
   for (const object of state.objects) {
     build.drops.push(`DROP VIEW IF EXISTS ${liveViewOf(object.name)}`);
+    build.drops.push(`DROP VIEW IF EXISTS ${privateViewOf(object.name)}`);
   }
   return build;
 }
@@ -624,6 +636,27 @@ export function liveViewOf(objectName: string): string {
   const parts = splitObjectName(objectName);
   if (!parts) throw new Error(`Not an extension object: ${objectName}`);
   return ident(`pub_x_${parts.extension}_${parts.object}`);
+}
+
+/**
+ * The view of an object's private records: `own_x_<ext>_<object>` (ADR 2030). Not a rec_* view:
+ * `query.sql` refuses it and its reader has no grant on it. visibility/private.ts reads it.
+ */
+export function privateViewOf(objectName: string): string {
+  const parts = splitObjectName(objectName);
+  if (!parts) throw new Error(`Not an extension object: ${objectName}`);
+  return ident(`own_x_${parts.extension}_${parts.object}`);
+}
+
+/** Whether a row aliased `t` is private, as SQL that is never null; null: the object has none. */
+function privateCondition(object: ObjectState, own: FieldState[]): string | null {
+  const kept = object.definition.customer?.private;
+  if (kept === undefined) return null;
+  if (kept === true || kept === "alone") return "true";
+  const column = own.find((f) => f.localName === kept.field)?.columnName;
+  // Its field is gone: no record is anyone's to read (fail closed).
+  if (!column) return "true";
+  return `(coalesce(t.${ident(column)}, '') IN (${kept.in.map(sqlString).join(", ")}))`;
 }
 
 const sqlString = (value: string) => `'${value.replaceAll("'", "''")}'`;
@@ -1199,6 +1232,26 @@ function staffedDefinition(
           }
         : {}),
       ...(timesFromObject ? { timesFromObject } : {}),
+    },
+  };
+}
+
+/**
+ * Who on the staff looks after the Person a record is about (ADR 0831), as the registry holds it:
+ * its live states with the field that holds them. A `live` naming states the object no longer has
+ * is left out whole, so it counts nobody (fail closed).
+ */
+export function teamDefinition(object: {
+  team?: TeamManifest;
+  states?: StatesManifest;
+}): Pick<ObjectDefinitionJson, "team"> {
+  const { team, states } = object;
+  if (!team || (team.live && !states)) return {};
+  return {
+    team: {
+      person: team.person,
+      staff: [...team.staff],
+      ...(team.live && states ? { live: { field: states.field, states: [...team.live] } } : {}),
     },
   };
 }
@@ -1818,6 +1871,7 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
       ...checklistsDefinition(object, own),
       ...(object.definition.owner ? { ownerField: object.definition.owner } : {}),
       ...(object.definition.customer ? { customer: object.definition.customer } : {}),
+      ...(object.definition.team ? { team: object.definition.team } : {}),
       ...(object.definition.public ? { public: object.definition.public } : {}),
       ...(object.definition.signedIn
         ? {

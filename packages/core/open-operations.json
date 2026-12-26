@@ -227,6 +227,13 @@
       }
     },
     {
+      "name": "extensionSettings.mine",
+      "audiences": ["staff", "customer"],
+      "risk": "read",
+      "hostInternal": true,
+      "toolOnly": true
+    },
+    {
       "name": "giftCard.add",
       "audiences": ["staff", "customer"],
       "risk": "write",
@@ -1513,6 +1520,12 @@
       "pack": "programs"
     },
     {
+      "name": "x.programs.goalSet",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "programs"
+    },
+    {
       "name": "x.programs.history",
       "audiences": ["staff", "customer"],
       "risk": "read",
@@ -1561,6 +1574,30 @@
       "pack": "programs"
     },
     {
+      "name": "x.programs.ownBank",
+      "audiences": ["customer"],
+      "risk": "read",
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.ownDelete",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.ownSave",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.ownTraining",
+      "audiences": ["customer"],
+      "risk": "read",
+      "pack": "programs"
+    },
+    {
       "name": "x.programs.progress",
       "audiences": ["staff", "customer"],
       "risk": "read",
@@ -1594,6 +1631,18 @@
       "name": "x.programs.today",
       "audiences": ["staff", "customer"],
       "risk": "read",
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.workoutDelete",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.workoutSave",
+      "audiences": ["customer"],
+      "risk": "write",
       "pack": "programs"
     },
     {

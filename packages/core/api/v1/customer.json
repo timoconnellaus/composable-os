@@ -22212,6 +22212,13 @@
                 "state": {
                   "type": ["string", "null"]
                 },
+                "own": {
+                  "type": "boolean",
+                  "description": "The person's own workout: no program and no coach set it"
+                },
+                "ownKey": {
+                  "type": ["string", "null"]
+                },
                 "plan": {
                   "anyOf": [
                     {
@@ -22344,6 +22351,78 @@
       "pack": "programs"
     },
     {
+      "name": "x.programs.goalSet",
+      "description": "For the signed-in member: how many workouts a week they go for, 1 to 7, from this week on. Weeks they already met on the number they had stay met. Returns this week against it and the weeks in a row. (Extension tool from Programs 0.1.0.)",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "perWeek": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 7
+          }
+        },
+        "required": ["perWeek"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "perWeek": {
+            "type": "number"
+          },
+          "thisWeek": {
+            "type": "number",
+            "description": "Workouts finished this week, Monday to Sunday"
+          },
+          "weeksInARow": {
+            "type": "number",
+            "description": "Weeks in a row the goal was met, up to this week or last"
+          }
+        },
+        "required": ["perWeek", "thisWeek", "weeksInARow"],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.get",
+        "me.getIn",
+        "me.may",
+        "me.phone.alerts",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.given",
+        "my.list",
+        "x.programs.classToday",
+        "x.programs.history",
+        "x.programs.levels",
+        "x.programs.ownBank",
+        "x.programs.ownTraining",
+        "x.programs.progress",
+        "x.programs.sessionGet",
+        "x.programs.startsMine",
+        "x.programs.today"
+      ],
+      "pack": "programs"
+    },
+    {
       "name": "x.programs.history",
       "description": "Every set a person logged of one exercise, oldest first (date, set, level, target and what was done, effort), and their bests at it (heaviest load, most reps, longest time). A member reads their own; staff name the person. At most 2,000 sets; `capped` says when there were more. Read-only. (Extension tool from Programs 0.1.0.)",
       "risk": "read",
@@ -22446,6 +22525,10 @@
                     },
                     "load": {
                       "type": ["number", "null"]
+                    },
+                    "metres": {
+                      "description": "A set of a workout of their own",
+                      "type": ["number", "null"]
                     }
                   },
                   "required": ["reps", "seconds", "load"],
@@ -22504,6 +22587,10 @@
               },
               "seconds": {
                 "description": "Longest time in one set",
+                "type": ["number", "null"]
+              },
+              "metres": {
+                "description": "Furthest in one set, when one had a distance",
                 "type": ["number", "null"]
               }
             },
@@ -22589,6 +22676,8 @@
         "x.programs.classToday",
         "x.programs.history",
         "x.programs.levels",
+        "x.programs.ownBank",
+        "x.programs.ownTraining",
         "x.programs.progress",
         "x.programs.sessionGet",
         "x.programs.startsMine",
@@ -22689,6 +22778,8 @@
         "x.programs.classToday",
         "x.programs.history",
         "x.programs.levels",
+        "x.programs.ownBank",
+        "x.programs.ownTraining",
         "x.programs.progress",
         "x.programs.sessionGet",
         "x.programs.startsMine",
@@ -22790,6 +22881,8 @@
         "x.programs.classToday",
         "x.programs.history",
         "x.programs.levels",
+        "x.programs.ownBank",
+        "x.programs.ownTraining",
         "x.programs.progress",
         "x.programs.sessionGet",
         "x.programs.startsMine",
@@ -23059,6 +23152,10 @@
               },
               "load": {
                 "type": ["number", "null"]
+              },
+              "metres": {
+                "description": "A set of a workout of their own",
+                "type": ["number", "null"]
               }
             },
             "required": ["reps", "seconds", "load"],
@@ -23126,6 +23223,8 @@
         "x.programs.classToday",
         "x.programs.history",
         "x.programs.levels",
+        "x.programs.ownBank",
+        "x.programs.ownTraining",
         "x.programs.progress",
         "x.programs.sessionGet",
         "x.programs.startsMine",
@@ -23222,6 +23321,8 @@
         "x.programs.classToday",
         "x.programs.history",
         "x.programs.levels",
+        "x.programs.ownBank",
+        "x.programs.ownTraining",
         "x.programs.progress",
         "x.programs.sessionGet",
         "x.programs.startsMine",
@@ -23339,6 +23440,10 @@
               },
               "load": {
                 "type": ["number", "null"]
+              },
+              "metres": {
+                "description": "A set of a workout of their own",
+                "type": ["number", "null"]
               }
             },
             "required": ["reps", "seconds", "load"],
@@ -23406,6 +23511,8 @@
         "x.programs.classToday",
         "x.programs.history",
         "x.programs.levels",
+        "x.programs.ownBank",
+        "x.programs.ownTraining",
         "x.programs.progress",
         "x.programs.sessionGet",
         "x.programs.startsMine",
@@ -23414,8 +23521,686 @@
       "pack": "programs"
     },
     {
+      "name": "x.programs.ownBank",
+      "description": "For the signed-in member: every exercise they can put in a workout, the gym's bank and their own, by name; and for each one they have logged, the sets of the last time they did it, that day, and their best before today's workout (heaviest, most reps, longest, furthest). What the picker and the workout screen read, kept on the phone. Read-only. (Extension tool from Programs 0.1.0.)",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "exceptKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "description": "Leave out the sets of this workout: the one under way"
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "exercises": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "measure": {
+                  "type": "string",
+                  "enum": ["weight_reps", "reps", "time", "hold", "distance"]
+                },
+                "own": {
+                  "type": "boolean"
+                },
+                "lastDay": {
+                  "type": ["string", "null"]
+                },
+                "last": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "reps": {
+                        "type": "number"
+                      },
+                      "seconds": {
+                        "type": "number"
+                      },
+                      "load": {
+                        "type": "number"
+                      },
+                      "metres": {
+                        "type": "number"
+                      },
+                      "done": {
+                        "type": "boolean"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "best": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "load": {
+                          "type": ["number", "null"]
+                        },
+                        "reps": {
+                          "type": ["number", "null"]
+                        },
+                        "seconds": {
+                          "type": ["number", "null"]
+                        },
+                        "metres": {
+                          "type": ["number", "null"]
+                        }
+                      },
+                      "required": ["load", "reps", "seconds", "metres"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": ["id", "name", "measure", "own", "lastDay", "last", "best"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["exercises"],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.ownDelete",
+      "description": "For the signed-in member: delete a workout of their own, finished or not, with the sets logged on it. It leaves their history, their bests and their weekly goal. Never a session of a program. One that is not there changes nothing. It cannot be undone by the gym's staff, who do not read it. (Extension tool from Programs 0.1.0.)",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "description": "Made on the phone and kept by it: a save sent twice makes one record"
+          }
+        },
+        "required": ["key"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "boolean"
+          }
+        },
+        "required": ["deleted"],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.get",
+        "me.getIn",
+        "me.may",
+        "me.phone.alerts",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.given",
+        "my.list",
+        "x.programs.classToday",
+        "x.programs.history",
+        "x.programs.levels",
+        "x.programs.ownBank",
+        "x.programs.ownTraining",
+        "x.programs.progress",
+        "x.programs.sessionGet",
+        "x.programs.startsMine",
+        "x.programs.today"
+      ],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.ownSave",
+      "description": "For the signed-in member: save a workout of their own, whole, as it is now: its name, day, exercises in order with their sets, which sets are done, and whether it is set up for later (planned), under way (started) or finished (done). The first save under a key makes it, each later one changes it to match: a set ticked is logged, one no longer ticked is taken back. Sending it twice, or an older save late, changes nothing. An exercise the gym doesn't have is made the member's own when the gym allows it. No program and no coach is needed. Only the member and the coach they are with now can read it. Returns the session's id. (Extension tool from Programs 0.1.0.)",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "description": "Made on the phone and kept by it: a save sent twice makes one record"
+          },
+          "changedAt": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8640000000000000,
+            "description": "The phone's clock when it was last changed, in milliseconds: an older save is ignored"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "The day it is done, or set for"
+          },
+          "state": {
+            "type": "string",
+            "enum": ["planned", "started", "done"]
+          },
+          "startedAt": {
+            "type": "string",
+            "allOf": [
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              }
+            ]
+          },
+          "minutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1440,
+            "description": "How long it took"
+          },
+          "workoutKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "description": "The saved workout it was made from"
+          },
+          "exercises": {
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "exerciseId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "description": "An exercise of the bank, or one of the member's own"
+                },
+                "own": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "minLength": 8,
+                      "maxLength": 64,
+                      "pattern": "^[A-Za-z0-9_-]+$",
+                      "description": "Made on the phone and kept by it: a save sent twice makes one record"
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "measure": {
+                      "type": "string",
+                      "enum": ["weight_reps", "reps", "time", "hold", "distance"]
+                    }
+                  },
+                  "required": ["key", "name", "measure"],
+                  "additionalProperties": {},
+                  "description": "An exercise the gym doesn't have: made the member's own the first time it is saved"
+                },
+                "sets": {
+                  "minItems": 1,
+                  "maxItems": 12,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "reps": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 999
+                      },
+                      "seconds": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 7200
+                      },
+                      "load": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1000,
+                        "multipleOf": 0.25,
+                        "description": "Kilograms"
+                      },
+                      "metres": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100000
+                      },
+                      "done": {
+                        "type": "boolean",
+                        "description": "Ticked: it is logged"
+                      }
+                    },
+                    "additionalProperties": {}
+                  }
+                }
+              },
+              "required": ["sets"],
+              "additionalProperties": {}
+            }
+          }
+        },
+        "required": ["key", "changedAt", "name", "date", "state", "exercises"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "saved": {
+            "type": "boolean",
+            "description": "False: a newer save was already there, and stays"
+          },
+          "exercises": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The exercises' ids in order, new ones of the member's own included"
+          }
+        },
+        "required": ["id", "saved", "exercises"],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.get",
+        "me.getIn",
+        "me.may",
+        "me.phone.alerts",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.given",
+        "my.list",
+        "x.programs.classToday",
+        "x.programs.history",
+        "x.programs.levels",
+        "x.programs.ownBank",
+        "x.programs.ownTraining",
+        "x.programs.progress",
+        "x.programs.sessionGet",
+        "x.programs.startsMine",
+        "x.programs.today"
+      ],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.ownTraining",
+      "description": "For the signed-in member: their own workouts. Whether the gym lets members make them and add exercises of their own, their weekly goal (this week and the weeks in a row they met it, counting every finished session, their own or not), the workouts they keep to do again, one they have started or set up for today or later, and the ones they finished, newest first. Each with its exercises and sets, so a phone starts one with no signal. Read-only. (Extension tool from Programs 0.1.0.)",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "today": {
+            "type": "string"
+          },
+          "allowed": {
+            "type": "boolean",
+            "description": "The gym lets members make their own workouts"
+          },
+          "ownExercises": {
+            "type": "boolean",
+            "description": "The gym lets them add an exercise it doesn't have"
+          },
+          "goal": {
+            "type": "object",
+            "properties": {
+              "perWeek": {
+                "type": "number"
+              },
+              "thisWeek": {
+                "type": "number",
+                "description": "Workouts finished this week, Monday to Sunday"
+              },
+              "weeksInARow": {
+                "type": "number",
+                "description": "Weeks in a row the goal was met, up to this week or last"
+              }
+            },
+            "required": ["perWeek", "thisWeek", "weeksInARow"],
+            "additionalProperties": false
+          },
+          "workouts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": ["string", "null"]
+                },
+                "changedAt": {
+                  "type": ["number", "null"]
+                },
+                "name": {
+                  "type": ["string", "null"]
+                },
+                "exercises": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "exercise": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": ["string", "null"]
+                      },
+                      "measure": {
+                        "type": "string",
+                        "enum": ["weight_reps", "reps", "time", "hold", "distance"]
+                      },
+                      "sets": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "reps": {
+                              "type": "number"
+                            },
+                            "seconds": {
+                              "type": "number"
+                            },
+                            "load": {
+                              "type": "number"
+                            },
+                            "metres": {
+                              "type": "number"
+                            },
+                            "done": {
+                              "type": "boolean"
+                            }
+                          },
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": ["exercise", "name", "measure", "sets"],
+                    "additionalProperties": false
+                  }
+                },
+                "lastDone": {
+                  "description": "The day last done",
+                  "type": ["string", "null"]
+                }
+              },
+              "required": ["id", "key", "changedAt", "name", "exercises", "lastDone"],
+              "additionalProperties": false
+            }
+          },
+          "open": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": ["string", "null"]
+                },
+                "changedAt": {
+                  "type": ["number", "null"]
+                },
+                "name": {
+                  "type": ["string", "null"]
+                },
+                "exercises": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "exercise": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": ["string", "null"]
+                      },
+                      "measure": {
+                        "type": "string",
+                        "enum": ["weight_reps", "reps", "time", "hold", "distance"]
+                      },
+                      "sets": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "reps": {
+                              "type": "number"
+                            },
+                            "seconds": {
+                              "type": "number"
+                            },
+                            "load": {
+                              "type": "number"
+                            },
+                            "metres": {
+                              "type": "number"
+                            },
+                            "done": {
+                              "type": "boolean"
+                            }
+                          },
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": ["exercise", "name", "measure", "sets"],
+                    "additionalProperties": false
+                  }
+                },
+                "date": {
+                  "type": ["string", "null"]
+                },
+                "state": {
+                  "type": "string",
+                  "enum": ["planned", "started", "done"]
+                },
+                "startedAt": {
+                  "type": ["string", "null"]
+                },
+                "minutes": {
+                  "type": ["number", "null"]
+                },
+                "workoutKey": {
+                  "type": ["string", "null"]
+                }
+              },
+              "required": [
+                "id",
+                "key",
+                "changedAt",
+                "name",
+                "exercises",
+                "date",
+                "state",
+                "startedAt",
+                "minutes",
+                "workoutKey"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Started and not finished, or set for today or later"
+          },
+          "done": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": ["string", "null"]
+                },
+                "changedAt": {
+                  "type": ["number", "null"]
+                },
+                "name": {
+                  "type": ["string", "null"]
+                },
+                "exercises": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "exercise": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": ["string", "null"]
+                      },
+                      "measure": {
+                        "type": "string",
+                        "enum": ["weight_reps", "reps", "time", "hold", "distance"]
+                      },
+                      "sets": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "reps": {
+                              "type": "number"
+                            },
+                            "seconds": {
+                              "type": "number"
+                            },
+                            "load": {
+                              "type": "number"
+                            },
+                            "metres": {
+                              "type": "number"
+                            },
+                            "done": {
+                              "type": "boolean"
+                            }
+                          },
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": ["exercise", "name", "measure", "sets"],
+                    "additionalProperties": false
+                  }
+                },
+                "date": {
+                  "type": ["string", "null"]
+                },
+                "state": {
+                  "type": "string",
+                  "enum": ["planned", "started", "done"]
+                },
+                "startedAt": {
+                  "type": ["string", "null"]
+                },
+                "minutes": {
+                  "type": ["number", "null"]
+                },
+                "workoutKey": {
+                  "type": ["string", "null"]
+                }
+              },
+              "required": [
+                "id",
+                "key",
+                "changedAt",
+                "name",
+                "exercises",
+                "date",
+                "state",
+                "startedAt",
+                "minutes",
+                "workoutKey"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Finished, newest first: at most 20"
+          }
+        },
+        "required": ["today", "allowed", "ownExercises", "goal", "workouts", "open", "done"],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "programs"
+    },
+    {
       "name": "x.programs.progress",
-      "description": "A person's training at a glance: for each exercise they logged, how many sets, the first and last date, and their bests; for each of their assignments, sessions planned, done and skipped; and `tally`, the sessions they trained this week (Monday to Sunday, in the business's time zone), the weeks in a row they trained, and their sessions in all. A session counts on the date its sets carry: a planned session's own date, a weekly class's day. Optionally only one assignment (the tally is always all their training). A member reads their own; staff name the person. Worked out over at most 2,000 sets (`capped`). Read-only. (Extension tool from Programs 0.1.0.)",
+      "description": "A person's training at a glance: for each exercise they logged, how many sets, the first and last date, and their bests; for each of their assignments, sessions planned, done and skipped; the workouts of their own they finished; and `tally`, the sessions they trained this week (Monday to Sunday, in the business's time zone), the weeks in a row they trained, and their sessions in all. A session counts on the date its sets carry: a planned session's own date, a weekly class's day. Optionally only one assignment (the tally is always all their training). A member reads their own; staff name the person. Worked out over at most 2,000 sets (`capped`). Read-only. (Extension tool from Programs 0.1.0.)",
       "risk": "read",
       "audiences": ["customer"],
       "kind": "query",
@@ -23473,6 +24258,10 @@
                     "seconds": {
                       "description": "Longest time in one set",
                       "type": ["number", "null"]
+                    },
+                    "metres": {
+                      "description": "Furthest in one set, when one had a distance",
+                      "type": ["number", "null"]
                     }
                   },
                   "required": ["load", "reps", "seconds"],
@@ -23510,6 +24299,10 @@
               "required": ["id", "title", "sessions", "done", "skipped", "planned"],
               "additionalProperties": false
             }
+          },
+          "own": {
+            "type": "number",
+            "description": "Workouts of their own they finished"
           },
           "tally": {
             "type": "object",
@@ -23623,6 +24416,13 @@
               "state": {
                 "type": ["string", "null"]
               },
+              "own": {
+                "type": "boolean",
+                "description": "The person's own workout: no program and no coach set it"
+              },
+              "ownKey": {
+                "type": ["string", "null"]
+              },
               "plan": {
                 "anyOf": [
                   {
@@ -23689,6 +24489,8 @@
         "x.programs.classToday",
         "x.programs.history",
         "x.programs.levels",
+        "x.programs.ownBank",
+        "x.programs.ownTraining",
         "x.programs.progress",
         "x.programs.sessionGet",
         "x.programs.startsMine",
@@ -23776,6 +24578,13 @@
                 "type": ["string", "null"]
               },
               "state": {
+                "type": ["string", "null"]
+              },
+              "own": {
+                "type": "boolean",
+                "description": "The person's own workout: no program and no coach set it"
+              },
+              "ownKey": {
                 "type": ["string", "null"]
               },
               "plan": {
@@ -23922,6 +24731,10 @@
                     },
                     "load": {
                       "type": ["number", "null"]
+                    },
+                    "metres": {
+                      "description": "A set of a workout of their own",
+                      "type": ["number", "null"]
                     }
                   },
                   "required": ["reps", "seconds", "load"],
@@ -24050,7 +24863,7 @@
     },
     {
       "name": "x.programs.today",
-      "description": "A person's own sessions on a date (default today, the gym's day); for an online program, done in order on any day, its next session not yet done and any done that day. Each with its plan (blocks, items, levels and typed targets), the bank exercises it uses and the numbers of the last time they did each. A member sees their own; staff name the person. A class type's sessions are programs.classToday. coachName is who assigned the person's latest active program, when someone did, so an empty day can name who programs them. Read-only. (Extension tool from Programs 0.1.0.)",
+      "description": "A person's own sessions on a date (default today, the gym's day); for an online program, done in order on any day, its next session not yet done and any done that day. A workout of their own is not here (ownTraining). Each with its plan (blocks, items, levels and typed targets), the bank exercises it uses and the numbers of the last time they did each. A member sees their own; staff name the person. A class type's sessions are programs.classToday. coachName is who assigned the person's latest active program, when someone did, so an empty day can name who programs them. Read-only. (Extension tool from Programs 0.1.0.)",
       "risk": "read",
       "audiences": ["customer"],
       "kind": "query",
@@ -24126,6 +24939,13 @@
                   "type": ["string", "null"]
                 },
                 "state": {
+                  "type": ["string", "null"]
+                },
+                "own": {
+                  "type": "boolean",
+                  "description": "The person's own workout: no program and no coach set it"
+                },
+                "ownKey": {
                   "type": ["string", "null"]
                 },
                 "plan": {
@@ -24227,6 +25047,231 @@
         "additionalProperties": false
       },
       "invalidates": [],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.workoutDelete",
+      "description": "For the signed-in member: stop keeping a workout to do again. The times they did it stay in their history. One that is not there changes nothing. (Extension tool from Programs 0.1.0.)",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "description": "Made on the phone and kept by it: a save sent twice makes one record"
+          }
+        },
+        "required": ["key"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "boolean"
+          }
+        },
+        "required": ["deleted"],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.get",
+        "me.getIn",
+        "me.may",
+        "me.phone.alerts",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.given",
+        "my.list",
+        "x.programs.classToday",
+        "x.programs.history",
+        "x.programs.levels",
+        "x.programs.ownBank",
+        "x.programs.ownTraining",
+        "x.programs.progress",
+        "x.programs.sessionGet",
+        "x.programs.startsMine",
+        "x.programs.today"
+      ],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.workoutSave",
+      "description": "For the signed-in member: keep a workout to do again, or change one they keep: its name and its exercises with their sets. Under a key, so saving it twice keeps one, and an older save arriving late changes nothing. Theirs alone. Returns its id. (Extension tool from Programs 0.1.0.)",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "description": "Made on the phone and kept by it: a save sent twice makes one record"
+          },
+          "changedAt": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8640000000000000,
+            "description": "The phone's clock when it was last changed, in milliseconds: an older save is ignored"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "exercises": {
+            "minItems": 1,
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "exerciseId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "description": "An exercise of the bank, or one of the member's own"
+                },
+                "own": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "minLength": 8,
+                      "maxLength": 64,
+                      "pattern": "^[A-Za-z0-9_-]+$",
+                      "description": "Made on the phone and kept by it: a save sent twice makes one record"
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "measure": {
+                      "type": "string",
+                      "enum": ["weight_reps", "reps", "time", "hold", "distance"]
+                    }
+                  },
+                  "required": ["key", "name", "measure"],
+                  "additionalProperties": {},
+                  "description": "An exercise the gym doesn't have: made the member's own the first time it is saved"
+                },
+                "sets": {
+                  "minItems": 1,
+                  "maxItems": 12,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "reps": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 999
+                      },
+                      "seconds": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 7200
+                      },
+                      "load": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1000,
+                        "multipleOf": 0.25,
+                        "description": "Kilograms"
+                      },
+                      "metres": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100000
+                      },
+                      "done": {
+                        "type": "boolean",
+                        "description": "Ticked: it is logged"
+                      }
+                    },
+                    "additionalProperties": {}
+                  }
+                }
+              },
+              "required": ["sets"],
+              "additionalProperties": {}
+            }
+          }
+        },
+        "required": ["key", "changedAt", "name", "exercises"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "saved": {
+            "type": "boolean"
+          }
+        },
+        "required": ["id", "saved"],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.get",
+        "me.getIn",
+        "me.may",
+        "me.phone.alerts",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.given",
+        "my.list",
+        "x.programs.classToday",
+        "x.programs.history",
+        "x.programs.levels",
+        "x.programs.ownBank",
+        "x.programs.ownTraining",
+        "x.programs.progress",
+        "x.programs.sessionGet",
+        "x.programs.startsMine",
+        "x.programs.today"
+      ],
       "pack": "programs"
     },
     {

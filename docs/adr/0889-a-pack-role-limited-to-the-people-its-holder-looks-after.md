@@ -11,6 +11,10 @@ blocks' ADR ranges overlap. Builds on [ADR 0436](0436-pack-roles-and-the-door-ro
 today). Builds the "shipped pack's team" that stage 56 decided (ADR 0831, in review as PR #373)
 and left for the first pack that needs it.
 
+Amended 2026-12-25 by [ADR 2030](2030-records-only-their-customer-and-their-coach-read.md): a member's
+own workouts and exercises are read by the coach a live assignment names, and by no other staff
+account, an admin included. A coach reads them and does not change them.
+
 ## Context
 The native coach's client view (`programs-native-coach-client`) and the session screen it opens
 need `record.list` on `programs.session` and logging for a named client (`personId` on the log

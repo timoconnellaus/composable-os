@@ -46,13 +46,13 @@ Web. A class type's session for a day (stage 41): its plan with every level, for
 
 Web. The coach's view of one client (stage 41): their sessions, newest first, each opened to see what was logged and to log on their behalf, and their progress. [The block](/reference/blocks/programs-coach-client/).
 
-<img class="cos-screen" src="/screens/programs-coach-client.png" alt="programs-coach-client, drawn with dummy data" width="880" height="919" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/programs-coach-client.png" alt="programs-coach-client, drawn with dummy data" width="880" height="879" loading="lazy" decoding="async" />
 
 ### programs-history
 
 Web. A person's past sessions (stage 41): newest first, each with its date, its name and how many of its sets were logged; one opened shows it set by set, read-only, with the target beside what was done, and a logged set can be corrected. [The block](/reference/blocks/programs-history/).
 
-<img class="cos-screen" src="/screens/programs-history.png" alt="programs-history, drawn with dummy data" width="880" height="1265" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/programs-history.png" alt="programs-history, drawn with dummy data" width="880" height="1327" loading="lazy" decoding="async" />
 
 ### programs-native-class-today
 
@@ -71,6 +71,12 @@ Native. The coach's view of one client, for the staff app (stage 41): their sess
 Native. A person's past sessions, for the mobile app (stage 41; its look stage 96 step 10): newest first by month, each with its day, its name and how many of its sets were logged; pressing one shows it set by set, and pressing a logged set corrects or removes it. [The block](/reference/blocks/programs-native-history/).
 
 <img class="cos-screen cos-screen-native" src="/screens/programs-native-history.png" alt="programs-native-history, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
+
+### programs-native-own
+
+Native. A member's own workouts, from the draft on the phone to the views (stage 143). [The block](/reference/blocks/programs-native-own/).
+
+<img class="cos-screen cos-screen-native" src="/screens/programs-native-own.png" alt="programs-native-own, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 
 ### programs-native-parts
 
@@ -98,7 +104,7 @@ Native. A member's training, for the mobile app (stage 41; its look stage 96 ste
 
 ### programs-native-training
 
-Native. The Training tab of a gym's phone app (agreed mock-up: .kim/mockups/gym/members-app-two-themes/the-members-app.html): today's session first, and the session, the member's history and their progress opened from it, each over the whole phone. [The block](/reference/blocks/programs-native-training/).
+Native. The Training tab of a gym's phone app (agreed mock-ups: .kim/mockups/gym/members-app-two-themes/the-members-app.html, and for their own workouts .kim/mockups/gym/own-workouts/mock.html): today's session first, and the session, the member's history and their progress opened from it, each over the whole phone; and the member's own workouts (stage 143): started, set up for a day, kept to do again, with a weekly goal. [The block](/reference/blocks/programs-native-training/).
 
 <img class="cos-screen cos-screen-native" src="/screens/programs-native-training.png" alt="programs-native-training, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 
