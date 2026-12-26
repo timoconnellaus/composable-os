@@ -147,6 +147,8 @@ describe("bookings pack (test host)", () => {
       "class",
       "closure",
       "booking",
+      // Stage 165: somebody who asked to be told if a place opens in a full class.
+      "placebell",
       // Stage 49 step 5 (ADR 0764): one-to-one sessions (test/appointments.test.ts).
       "service",
       // Stage 152 (ADR 2120): a service's other lengths, and what one of the staff costs on top.
@@ -169,6 +171,10 @@ describe("bookings pack (test host)", () => {
       "closesMinutes",
       "lateMinutes",
       "promotionMinutes",
+      // Stage 165: what happens to a place that comes free.
+      "waitlistWay",
+      "answerMinutes",
+      "waitlistMost",
       "reminderMinutes",
       "dropInPrice",
       "staffOnly",
@@ -315,6 +321,9 @@ describe("bookings pack (test host)", () => {
       "capacity.clashes",
       "duplicate.check",
       "waitlist.position",
+      "waitlist.answer",
+      "waitlist.offer",
+      "waitlist.moveUp",
       "me.family",
       // The messages (step 9): a child's live guardians, a drop-in's order, the pack's settings,
       // and the staff notice. No record.* or my.* operation (granted by object).
@@ -391,6 +400,9 @@ describe("bookings pack (test host)", () => {
       ["buy", ["customer", "public"], "write"],
       ["cancel", ["customer"], "write"],
       ["leaveWaitlist", ["customer"], "write"],
+      // Stage 165: yes or no to a place, and the bell on a full class.
+      ["answerPlace", ["customer"], "write"],
+      ["tellMeIfPlaceOpens", ["customer"], "write"],
       ["mine", ["customer"], "read"],
       ["joinLink", ["customer"], "read"],
       ["family", ["customer"], "read"],
@@ -461,7 +473,8 @@ describe("bookings pack (test host)", () => {
 
   it("declares a waitlist on the booking's place, stopping at the class type's or the org's time", () => {
     const m = host().manifest;
-    expect(m.objects.booking?.claims?.waitlist).toEqual({
+    // What a business chooses about it is in waitlist-ways.test.ts.
+    expect(m.objects.booking?.claims?.waitlist).toMatchObject({
       state: "waiting",
       promote: "booked",
       until: {
@@ -576,16 +589,23 @@ describe("bookings pack (test host)", () => {
     const free = host({
       "my.create": () => dup(),
       "my.list": () => ({ items: [{ id: "bkg_w", values: { class: "cls_1", state: "waiting" } }] }),
+      // Nobody asked them about it: it is a place free to anyone.
+      "waitlist.answer": () => refusal("waitlist", { reason: "not_asked" }),
       "my.update": (input) => {
         writes.push(input);
         return { id: "bkg_w", values: { state: "booked", holder: "pass_1" } };
       },
+      "my.get": () => ({
+        id: "bkg_w",
+        values: { class: "cls_1", state: "booked", holder: "pass_1" },
+      }),
     });
     expect(await free.runTool("book", { classId: "cls_1" }, { caller: MEMBER })).toEqual({
       result: "booked",
       bookingId: "bkg_w",
       classId: "cls_1",
       holderId: "pass_1",
+      freeUntil: null,
     });
     expect(writes).toEqual([
       { object: "bookings.booking", id: "bkg_w", from: "waiting", values: { state: "booked" } },
@@ -1172,6 +1192,7 @@ describe("bookings pack (test host)", () => {
         healthNote: true,
         onHold: false,
         passedOver: null,
+        waitlist: null,
         online: false,
       },
     ]);
@@ -1409,6 +1430,8 @@ describe("bookings pack (test host)", () => {
         markedAt: null,
         markedBy: null,
         promotedAt: null,
+        passedOver: null,
+        waitlist: null,
         healthNote: true,
         online: false,
         onHold: false,
