@@ -13,6 +13,8 @@ import { e2ePort } from "./dev-database.ts";
 //   differs at phone width (the nav drawer, sheets, a reflowing table or grid, touch in place of
 //   drag or hover, a phone-only assertion), not by default. See CONTRIBUTING.md (End-to-end tests).
 //   A walkthrough or screen-check run (below) runs every test at phone width too.
+// The specs in e2e/side-menu run against a host with the one side menu on, by their own config
+// (playwright.side-menu.config.ts, ADR 2700).
 // CI splits the run across runners with `--shard=N/4` (.github/workflows/ci.yml).
 const PORT = e2ePort(process.env);
 const baseURL = `http://localhost:${PORT}`;
@@ -52,7 +54,7 @@ export default defineConfig({
     { name: "smoke", testMatch: "smoke.spec.ts", use: { ...devices["Desktop Chrome"] } },
     {
       name: "desktop",
-      testIgnore: ["smoke.spec.ts", "live/**"],
+      testIgnore: ["smoke.spec.ts", "live/**", "side-menu/**"],
       use: {
         ...devices["Desktop Chrome"],
         viewport: { width: 1280, height: 900 },
@@ -62,7 +64,7 @@ export default defineConfig({
     },
     {
       name: "phone",
-      testIgnore: ["smoke.spec.ts", "live/**"],
+      testIgnore: ["smoke.spec.ts", "live/**", "side-menu/**"],
       grep: everyWidth ? undefined : /@phone/,
       use: {
         ...devices["Desktop Chrome"],

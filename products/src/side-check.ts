@@ -8,6 +8,8 @@
 //     lost by turning the side menu on;
 //   - a role with an area or page there is not, out of the menu's order, or more than five areas
 //     along the foot of a phone, or one there the role does not have;
+//   - something to add that opens what the menu's places do not hold, or that a role is given and
+//     there is not;
 //   - a settings line naming what does not exist.
 import type { ProductIssue } from "./check.ts";
 import { isPlatformPageId } from "./platform-pages.ts";
@@ -17,6 +19,7 @@ import {
   ACCESS_PAGES,
   SIDE_AREAS_MAX,
   SIDE_BAR_MAX,
+  SIDE_CREATES,
   SIDE_MANAGER,
   SIDE_PAGES_MAX,
   SIDE_SETTINGS,
@@ -88,6 +91,23 @@ export function checkSideMenu(menu: Menu): ProductIssue[] {
       if (!words(page.label)) issue(pageAt, "a page has a label");
       if (page.holds.length === 0) issue(pageAt, "a page holds at least one thing");
       for (const tab of page.holds) for (const item of tabItems(tab)) hold(item, pageAt);
+    }
+  }
+
+  const adds = new Set<string>();
+  for (const add of side.add) {
+    const at = `add.${add.key}`;
+    if (!KEY_RE.test(add.key)) issue(at, `"${add.key}" is not a key (camelCase)`);
+    if (adds.has(add.key)) issue(at, `"${add.key}" is declared twice`);
+    adds.add(add.key);
+    if (!words(add.label)) issue(at, "it has a label");
+    if (!ICON_RE.test(add.icon)) issue(at, `"${add.icon}" is not a lucide icon name`);
+    if ("create" in add) {
+      if (!SIDE_CREATES.includes(add.create)) {
+        issue(at, `"${String(add.create)}" has no form of its own (${SIDE_CREATES.join(", ")})`);
+      }
+    } else if (!offered.has(itemKey(add.opens))) {
+      issue(at, `opens ${itemKey(add.opens)}, which is in none of the menu's places`);
     }
   }
 
@@ -168,6 +188,10 @@ export function checkSideMenu(menu: Menu): ProductIssue[] {
         else if (p <= lastPage) issue(at, `page "${page}" is out of order, or named twice`);
         lastPage = Math.max(lastPage, p);
       }
+    }
+    if (new Set(held.add).size !== held.add.length) issue(at, "something to add is given twice");
+    for (const key of held.add) {
+      if (!adds.has(key)) issue(at, `there is nothing to add called "${key}"`);
     }
     if (held.bar.length > SIDE_BAR_MAX) issue(at, `${SIDE_BAR_MAX} along the foot at most`);
     if (new Set(held.bar).size !== held.bar.length) issue(at, "an area is along the foot twice");

@@ -458,7 +458,9 @@ _Avoid_: section, module, area (a line of the side menu), app (a slice is not in
 The staff app's one menu down the side, for a business whose switch (`COS_SIDE_MENU`) is on, in
 place of the slices. It has areas, each with its pages (`menu.sideMenu`), rearranges what the
 places hold and opens nothing more. An **area** is one line of it (Classes, Money); a **page** is
-one line under an area, and shows tabs where it holds several things.
+one line under an area, and shows tabs where it holds several things. **Settings** is one entry at
+its foot with a menu of its own. **Add** lists what the role adds every day. The **foot bar** is the
+phone's row of up to five places along the bottom, the last of them **Menu**, which holds everything.
 _Avoid_: section, module, slice (what the places are grouped into while the switch is off)
 
 **Element name** (ADR 1331, stage 105)
