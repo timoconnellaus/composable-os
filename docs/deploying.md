@@ -872,6 +872,21 @@ to where data already is: a bucket cannot be moved by a setting. Given a differe
 data is an export into a new install, which no command does.
 
 
+## The one side menu
+
+A product may have one side menu for its staff app in place of the slices across the top
+([ADR 2700](adr/2700-one-side-menu-behind-a-switch.md)). It is off for every client until it is
+turned on for that client, and a fleet's own environment does not turn it on:
+
+```sh
+cos client setting set gyma COS_SIDE_MENU on --env live    # its staff have the side menu
+cos client setting unset gyma COS_SIDE_MENU --env live     # they have the menu they had before
+```
+
+The host uses the new value within 10 seconds, and a page already open within five minutes or when
+it is loaded again. Off, everything is as it was. For a single-client install or local development,
+set `COS_SIDE_MENU=on` in the host's environment.
+
 ## In-app AI
 
 Model roles (ADR 0009, ADR 0150), summaries (ADR 0153) and search by meaning (ADR 0154, ADR 0155).
@@ -1151,6 +1166,7 @@ cos client remove gym-a $P --env staging
 - **A running client's settings** (`cos client setting list|set|unset <id> [NAME] [value]`, and
   `cos client add --setting NAME=VALUE`): only `COS_PRODUCT` (at add; later by `cos client
   product set`), `COS_ADDITIONS`, `COS_CLIENT_NAME`, `COS_BUILD_MONTHLY_USD`, `COS_AI`,
+  `COS_SIDE_MENU`,
   `API_ALLOWED_ORIGINS`, `NATIVE_REDIRECT_URIS` and `APPROVAL_EXPIRY_DAYS`, each value checked
   before it is written; replacing or removing one asks for the client's id (or `--yes`). Every other
   setting is refused, at `add` too, with the reason: the deployment's value applies

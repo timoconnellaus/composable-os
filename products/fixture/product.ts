@@ -8,6 +8,7 @@
 //     menu (Bookings' coach, `staffmember`);
 //   - slices (stage 86, ADR 1080): Sales, Jobs, Bookings and Members across the top, the rest
 //     across every slice, and a coach who sees one slice and so no links;
+//   - the one side menu (ADR 2700, side-menu.ts), which shows only with its switch on;
 //   - a retired pack (Offers): updated where a business has it, installed for none anew;
 //   - setup with every kind of entry and reference, and an upgrade entry (setup.ts);
 //   - a small demo (demo/) and a scenario across two packs (scenarios/).
@@ -15,6 +16,7 @@
 // variant of it in the test, with an id `fixture-<name>` (`fixture-b` for the two-client tests).
 import { defineProduct } from "../src/product.ts";
 import { setup } from "./setup.ts";
+import { sideMenu } from "./side-menu.ts";
 
 /** Every place an admin sees, in order. */
 const ALL = [
@@ -146,6 +148,7 @@ export const fixture = defineProduct({
       },
     ],
     across: ["inbox", "people", "organisations", "payments", "reports", "settings"],
+    sideMenu,
     settings: {
       sales: { packs: ["deals", "leads"], lists: ["deals.pipeline", "deals.stage"] },
       jobs: {

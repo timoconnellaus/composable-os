@@ -99,7 +99,8 @@ the steps are in [docs/deploying.md](../deploying.md), "A host of many clients")
 - **A client's settings after `add`.** `cos client setting list|set|unset <id> [NAME] [value]`
   changes `COS_ADDITIONS`, `COS_CLIENT_NAME`, `COS_BUILD_MONTHLY_USD` (the builder's monthly
   allowance in US dollars; none, the host's default), `COS_AI` (`on` or `off`: whether the client
-  has AI; none, its fleet's, which is off on live), `API_ALLOWED_ORIGINS`,
+  has AI; none, its fleet's, which is off on live), `COS_SIDE_MENU` (`on` or `off`: whether the staff app
+  has the one side menu; none, off), `API_ALLOWED_ORIGINS`,
   `NATIVE_REDIRECT_URIS` and `APPROVAL_EXPIRY_DAYS`, each checked, and `add --setting` takes only these and `COS_PRODUCT`; a
   running host serves the change within 10 seconds. A client's product changes only by `cos
   client product set <id> <product>`, which prints the client's packs, menu and name before and

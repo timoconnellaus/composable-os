@@ -572,7 +572,8 @@ describe("a bespoke product's menu", () => {
     });
     writeFileSync(
       join(dir, "product.ts"),
-      read(dir, "product.ts").replace('"staffmember": {', '"coach": {'),
+      // The word's own entry: the menu's roles have one of the same name.
+      read(dir, "product.ts").replace(/"staffmember": \{(?=\s*"one")/, '"coach": {'),
     );
     world.cf.calls.length = 0;
     const refused = await cos("deploy", "--skip-build", "--no-typecheck");

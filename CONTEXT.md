@@ -452,7 +452,14 @@ places that serve every slice (People, Payments, Reports, Settings); every place
 of them, and settings are filed by slice. The staff app shows the slices as links across the top,
 a dot on one where something waits, and the open slice's places as the sidebar; a person who sees
 one slice gets no links. The host gives each person their slices (`places.mine`).
-_Avoid_: section, module, area, app (a slice is not installed; packs are)
+_Avoid_: section, module, area (a line of the side menu), app (a slice is not installed; packs are)
+
+**Side menu** (ADR 2700)
+The staff app's one menu down the side, for a business whose switch (`COS_SIDE_MENU`) is on, in
+place of the slices. It has areas, each with its pages (`menu.sideMenu`), rearranges what the
+places hold and opens nothing more. An **area** is one line of it (Classes, Money); a **page** is
+one line under an area, and shows tabs where it holds several things.
+_Avoid_: section, module, slice (what the places are grouped into while the switch is off)
 
 **Element name** (ADR 1331, stage 105)
 What an element that means something is called on the screen, written as `data-cos="kind:key"`:

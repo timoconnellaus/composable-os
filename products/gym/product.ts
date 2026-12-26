@@ -8,6 +8,7 @@
 // Reports' own pages) is stage 80's, and the design's slice homes and the door are not built yet.
 import { defineProduct } from "../src/product.ts";
 import { setup } from "./setup.ts";
+import { sideMenu } from "./side-menu.ts";
 
 /** An owner's places, in order: the admin's menu. */
 const OWNER = [
@@ -351,6 +352,8 @@ export const gym = defineProduct({
       { key: "website", label: "Website", icon: "globe", places: ["website", "screens"] },
     ],
     across: ["people", "payments", "reports", "settings"],
+    // The one side menu (ADR 2700), for a gym whose switch is on; the menu above until then.
+    sideMenu,
     absorbs: { bookings: "timetable" },
     // What a gym does not have (ADR 1440): Suggested contacts, the companies a business emails
     // with, grouped by their domain and read from a connected mailbox. A gym's people are its

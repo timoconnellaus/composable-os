@@ -79,7 +79,14 @@ a yes from somebody on file who did not sign in stays on the submission for staf
 
 ## Screens
 
-The staff app is in slices (stage 86, ADR 1080): links across the top, the open slice's places as
+A gym whose switch is on (`COS_SIDE_MENU`, off for everyone; ADR 2700) has the one side menu the
+owner agreed on 2026-12-26 instead of what follows: `products/gym/side-menu.ts` has its areas and
+pages for the owner, the front desk (the `member` role) and a coach. It opens the same pages by the
+same addresses. A screen or list added to a place goes on a page there too; the product check says
+when it is missing. A coach's Clients is listed for when a coach may write a client; today it may
+not, so it is not shown.
+
+With the switch off, the staff app is in slices (stage 86, ADR 1080): links across the top, the open slice's places as
 the sidebar with its settings link, then the places across the business. The owner's menu (the
 `admin` menu; `member` and `viewer` see the same menu, cut down by what they may open):
 

@@ -271,13 +271,14 @@ export function corePageOffer(id: CorePageId, passes: boolean): Offer {
 }
 
 /** The ref an item of a preset has among the offers. */
-function refOf(item: PlaceItem): string {
+export function refOf(item: PlaceItem): string {
   if ("screen" in item) return item.screen;
   if ("list" in item) return item.view ? `${item.list}@${item.view}` : item.list;
   return item.core;
 }
 
-function tabOf(parts: PlacePart[], label: string | undefined): PlaceTab {
+/** A tab of these parts (at least one), named by `label` or by its first part. */
+export function tabOf(parts: PlacePart[], label: string | undefined): PlaceTab {
   const first = parts[0] as PlacePart;
   const named = label ?? first.label;
   const keywords = [...new Set(parts.map((p) => p.label).filter((l) => l !== named))];
@@ -550,7 +551,7 @@ export interface MySlices {
 }
 
 /** The pack a part comes from (`bookings/desk`, `shop.item@stock`), or null for core's own. */
-function packOfPart(part: PlacePart): string | null {
+export function packOfPart(part: PlacePart): string | null {
   if (part.kind === "core") return null;
   const pack = part.ref.split(/[./]/)[0] ?? "";
   return pack && pack !== "core" ? pack : null;

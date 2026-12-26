@@ -32,6 +32,12 @@ beforeAll(async () => {
 
 /** A copy of a product to break. */
 const copy = (product: Product): Product => structuredClone(product);
+/** A copy without its side menu, to break a place alone: the side menu's own check is below. */
+const placesOnly = (product: Product): Product => {
+  const p = copy(product);
+  delete p.menu.sideMenu;
+  return p;
+};
 const messages = (product: Product, against = catalog) =>
   checkProduct(product, against).map((i) => `${i.path}: ${i.message}`);
 
@@ -256,7 +262,7 @@ describe("the check refuses", () => {
   });
 
   it("a screen that does not exist", () => {
-    const p = copy(gym);
+    const p = placesOnly(gym);
     p.menu.places[1]?.holds.push({ screen: "bookings/frontDesk" });
     expect(messages(p)).toEqual([
       'places.timetable.holds[5]: pack bookings has no screen "frontDesk"',
@@ -264,7 +270,7 @@ describe("the check refuses", () => {
   });
 
   it("a list, a saved view, a core page or a pack that does not exist", () => {
-    const p = copy(gym);
+    const p = placesOnly(gym);
     p.menu.places[1]?.holds.push(
       { list: "bookings.lesson" },
       { list: "bookings.class", view: "lateCancels" },
@@ -344,7 +350,7 @@ describe("the check refuses", () => {
   });
 
   it("an unplaced list, set-up list or settings of a listed pack", () => {
-    const p = copy(gym);
+    const p = placesOnly(gym);
     p.menu.places = p.menu.places.map((x) =>
       x.key === "events"
         ? { ...x, holds: x.holds.filter((t) => !("list" in t && t.list === "ticketing.ticket")) }
@@ -478,7 +484,7 @@ describe("the check refuses", () => {
 
 describe("the product check (stage 81 step 2)", () => {
   it("refuses a menu naming a pack the product does not list", () => {
-    const p = copy(gym);
+    const p = placesOnly(gym);
     p.menu.places[1]?.holds.push({ list: "deals.deal" });
     p.menu.settings = { ...p.menu.settings, classes: { packs: ["bookings", "deals"] } };
     expect(messages(p)).toEqual([
@@ -677,5 +683,111 @@ describe("a product's scenarios (stage 91 step 7)", () => {
         `productTest("${id}")`,
       );
     }
+  });
+});
+
+describe("a side menu (ADR 2700)", () => {
+  type Side = NonNullable<Product["menu"]["sideMenu"]>;
+  const broken = (change: (side: Side, product: Product) => void) => {
+    const product = copy(gym);
+    change(product.menu.sideMenu as Side, product);
+    return messages(product);
+  };
+  const area = (side: Side, key: string) =>
+    side.areas.find((a) => a.key === key) as Side["areas"][0];
+
+  it("is optional, and changes no place, slice or role's menu of the product", () => {
+    const without = copy(gym);
+    delete without.menu.sideMenu;
+    expect(messages(without)).toEqual([]);
+    expect(crm.menu.sideMenu).toBeUndefined();
+  });
+
+  it("gives the gym's roles the areas the owner agreed", () => {
+    const side = gym.menu.sideMenu as Side;
+    const said = (role: string) =>
+      side.roles[role]?.areas.map((a) => area(side, typeof a === "string" ? a : a.key).label);
+    expect(said("admin")).toEqual([
+      "Today",
+      "Inbox",
+      "Classes",
+      "Members",
+      "Programs",
+      "Shop",
+      "Money",
+      "Team",
+      "Equipment",
+      "Marketing",
+      "Reports",
+    ]);
+    expect(said("staffmember")).toEqual(["Today", "Classes", "Members", "Programs", "My shifts"]);
+  });
+
+  it("refuses more than twelve areas or six pages", () => {
+    expect(
+      broken((side) => {
+        for (const key of ["one", "two"]) {
+          side.areas.push({ ...area(side, "reports"), key, label: key });
+          const admin = side.roles.admin as Side["roles"][string];
+          admin.areas = [...admin.areas, key];
+        }
+      }).join("\n"),
+    ).toContain("12 areas at most with Settings, not 14");
+    expect(
+      broken((side) => {
+        const team = area(side, "team");
+        team.pages.push({ key: "seventh", label: "Seventh", holds: [] });
+      }).join("\n"),
+    ).toContain("an area has 6 pages at most, not 7");
+  });
+
+  it("refuses a page lost, held twice or not the menu's", () => {
+    expect(broken((side) => area(side, "classes").pages.pop()).join("\n")).toMatch(
+      /ticketing\.event is in the menu's places and on no page of the side menu/,
+    );
+    expect(
+      broken((side) => area(side, "reports").pages[0]?.holds.push({ core: "inbox" })).join("\n"),
+    ).toContain("core inbox is held twice");
+    expect(
+      broken((side) => area(side, "reports").pages[0]?.holds.push({ screen: "deals/none" })).join(
+        "\n",
+      ),
+    ).toContain("which is in none of the menu's places");
+  });
+
+  it("refuses one name for two things a role sees, and a foot of what the role has not", () => {
+    expect(
+      broken((side) => {
+        area(side, "reports").label = "Payments";
+      }).join("\n"),
+    ).toContain('"Payments" names two of its areas or pages');
+    expect(
+      broken((side) => {
+        (side.roles.staffmember as { bar: readonly string[] }).bar = ["today", "money"];
+      }).join("\n"),
+    ).toContain('"money" is along the foot and not an area of the role');
+  });
+
+  it("refuses what the host could not read, and a setting there is not", () => {
+    const shape = "sideMenu: it is not a side menu";
+    const bad: ((side: Record<string, never> & Side, product: Product) => void)[] = [
+      (_, p) => Object.assign(p.menu, { sideMenu: {} }),
+      (_, p) => Object.assign(p.menu, { sideMenu: null }),
+      (side) => Object.assign(area(side, "inbox").pages[0] as object, { words: "texts" }),
+      (side) => Object.assign(area(side, "inbox").pages[0] as object, { holds: [{ parts: [] }] }),
+      (side) => Object.assign(area(side, "money"), { line: "yes" }),
+      (side) => side.settings.groups[0]?.items.push({ settings: "general", label: "x" } as never),
+      (side) => delete (side.roles as Record<string, unknown>).admin,
+    ];
+    for (const change of bad) {
+      const said = broken(change as never).filter((m) => m.includes("sideMenu"));
+      expect(said, String(change)).toHaveLength(1);
+      expect(said[0]).toContain(shape);
+    }
+    expect(
+      broken((side) =>
+        side.settings.groups[0]?.items.push({ setting: "genral", label: "General" }),
+      ).join("\n"),
+    ).toContain('"genral" is not one of core\'s settings pages');
   });
 });
