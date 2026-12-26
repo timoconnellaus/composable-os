@@ -11,7 +11,7 @@ Since stage 73 step 6 it is a module of the connections process
 `cos-gatekeeper-email-send` Worker, its `EmailSendGatekeeper` Durable Object and its Workers tests
 are deleted (the tests are ported to `apps/runner/test/email-send-module-*.test.ts`). This package
 keeps the message's shape, the sender's domain, consent and stop links, the calendar file, the
-agreement's copy, the quote and invoice attachment, the SES transport, the configurator and the types, with no Worker imports.
+agreement's copy, the quote and invoice attachment, the SES transport, the configurator and the types.
 
 ## Shape
 

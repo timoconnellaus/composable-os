@@ -10,7 +10,7 @@ Since stage 73 step 5 it is a module of the connections process
 (`apps/runner/src/connections/modules/text.ts`, ADR 1310 decision 17), not a Worker: the
 `cos-gatekeeper-text` Worker, its `TextEvents` and `FakeTextLedger` Durable Objects and its Workers
 tests are deleted. This package keeps the provider interface, the fake provider, the webhook's
-route, the words' rules and the types, with no Worker imports.
+route, the words' rules and the types.
 
 - **Only the host sends a text.** Its routine messages and its phone check each reach the
   gatekeeper through a queue the host opened for that purpose (`hostPurpose`: `routine-mail`,

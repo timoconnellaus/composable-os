@@ -183,8 +183,7 @@ footer, which scrolls).
 A part's own element takes the rest of its element's props (an `id`, a `data-cos`, an
 `aria-label`). What a part is, its element says: a heading is a real `h1` to `h4` and the page
 chooses its level by a prop, a list is a list, and a landmark, a button and a link are their own
-elements (U23). No heading sits inside a button. A part with a link takes the link component in its `link` prop (the app gives its router's; an anchor without), so nothing
-here imports a router.
+elements (U23). No heading sits inside a button. A part with a link takes the link component in its `link` prop (the app gives its router's; an anchor without).
 
 An element's name (ADR 1331, `data-cos="kind:key"`) is passed through to a part's own element
 untouched, as its other props are: the screens that draw from metadata write it with `named`

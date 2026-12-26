@@ -3,13 +3,33 @@
 // accessibility check reads (design/README.md; ADR 1830). The tools that draw them need a browser,
 // so they are not in `pnpm lint`: this is, and refuses an entry that names a file, an export, a
 // fixture's state or a shell that is not there, so moving or renaming a screen or a part takes its
-// entry along.
+// entry along. It refuses a shared part (a file of packages/ui/src/components) with no entry too:
+// a part axe-core never draws is one nobody has checked with a keyboard or a screen reader.
 //
 //   node scripts/check-design-lists.mjs
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
+
+/** Shared parts with no entry, and why. One that says "not read yet" gets its entry when next changed. */
+export const UNLISTED = {
+  "address-field.tsx": "not read yet",
+  "ages-pick.tsx": "not read yet",
+  "at-width.tsx": "draws nothing of its own: it shows its children at one width",
+  "birth-date.tsx": "not read yet",
+  "conversation.tsx": "not read yet",
+  "let-past.tsx": "not read yet",
+  "line-chart.tsx": "not read yet",
+  "message-writer.tsx": "not read yet",
+  "pressable.tsx": "draws nothing of its own: it makes its child pressable",
+  "review.tsx": "not read yet",
+  "sale-page.tsx": "not read yet",
+  "side-dock.tsx": "not read yet",
+  "wall.tsx": "a TV's screens, which nobody presses or tabs through",
+  "weekly-times.tsx": "not read yet",
+};
+const PARTS = "packages/ui/src/components";
 
 const parse = (source, path) =>
   ts.createSourceFile(
@@ -65,7 +85,7 @@ export function statesOf(source, path = "file.ts") {
 }
 
 /** What is wrong with the two lists of the repository at `root`, one line each. */
-export function problems(root) {
+export function problems(root, unlisted = UNLISTED) {
   const read = (path) => JSON.parse(readFileSync(join(root, path), "utf8"));
   const { mockups, shells } = read("design/mockups.json");
   const { parts } = read("design/parts.json");
@@ -99,15 +119,29 @@ export function problems(root) {
       out.push(`${entry}: the list has no shell ${m.shell}`);
   }
   for (const part of parts) check(`design/parts.json, ${part.name}`, part.ref, exportsOf, "export");
+  if (existsSync(join(root, PARTS))) {
+    const listed = new Set(parts.map((part) => (part.ref ?? "").split("#")[0]));
+    const there = readdirSync(join(root, PARTS)).filter((name) => /^[\w-]+\.tsx$/.test(name));
+    for (const name of there)
+      if (!listed.has(`${PARTS}/${name}`) && !unlisted[name])
+        out.push(
+          `${PARTS}/${name}: has no entry in design/parts.json, so axe-core never reads it: add the part and its variants`,
+        );
+    for (const name of Object.keys(unlisted))
+      if (listed.has(`${PARTS}/${name}`) || !there.includes(name))
+        out.push(
+          `scripts/check-design-lists.mjs: UNLISTED names ${name}, which ${there.includes(name) ? "has an entry now" : "is gone"}: remove it`,
+        );
+  }
   return out;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const found = problems(join(dirname(fileURLToPath(import.meta.url)), ".."));
   if (found.length) {
-    console.error("A list in design/ names something that is not there:");
+    console.error("The lists in design/ and what is there differ:");
     for (const line of found) console.error(`  ${line}`);
-    console.error("Change the entry to the new name, or remove it with the screen or part.");
+    console.error("Bring the entry along with what was moved, renamed, removed or added.");
     process.exit(1);
   }
   console.log("The design lists name screens, states and parts that are there.");
