@@ -279,6 +279,25 @@ describe("a make-up", () => {
     await expect(run("x.bookings.makeUpClasses", { makeUpId }, as(stranger))).rejects.toThrow(
       "No bookings.makeup",
     );
+    // Neither a make-up nor a term is read by its id: it answers as an id that does not exist.
+    const term = await create("bookings.term", {
+      name: unique("Term "),
+      from: "2031-02-01",
+      until: "2031-04-01",
+    });
+    const answer = (object: string, recordId: string) =>
+      run("record.get", { object, id: recordId }, as(stranger)).then(
+        () => "read",
+        (error: Error) => error.message.replaceAll(recordId, "<id>"),
+      );
+    for (const [object, theirs] of [
+      ["bookings.makeup", makeUpId],
+      ["bookings.term", term],
+    ] as const) {
+      const missing = await answer(object, crypto.randomUUID());
+      expect(await answer(object, theirs)).toBe(missing);
+      expect(missing).not.toBe("read");
+    }
   });
 
   it("a parent cancelling for a child gives the child one, and booking starts the child's pass", async () => {
