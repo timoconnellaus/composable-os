@@ -3,8 +3,8 @@
 // the host's (room-objects.ts): what is free, how many fit, how far ahead and how often, the ages,
 // which plan includes it and until when it can be changed. What these add is the price: a length has
 // one for members and one for everyone else, more for each extra person, and others at chosen times.
-// They work it out, show it, and write it on the booking; no money moves here.
-
+// They work it out, show it, and write it on the booking. Paid for in the app (stage 171), the
+// host holds the room and starts the order at that price (pay-now.ts); no money moves here.
 import {
   AGE_RULES,
   agesRefusal,
@@ -33,6 +33,7 @@ import {
   type RecordShape,
   ROOM,
 } from "./one-to-ones.ts";
+import { heldFields, holdToPay, payNowInput } from "./pay-now.ts";
 import {
   byIds,
   detailsOf,
@@ -500,6 +501,7 @@ export const roomRefused = z.object({
       "gear",
       "nothing_pays",
       "price_changed",
+      "being_paid",
       "too_late",
       "not_booked",
       "same_time",
@@ -516,7 +518,8 @@ export const roomRefused = z.object({
         "on_hold, limited: their bookings are on hold, or it is " +
         "outside what they can book, as `message` says; staff may let them past these, the " +
         "ages and what it needs by naming `code` in anyway.rules. nothing_pays: no plan of theirs includes it then and it " +
-        "cannot be paid for (detail says why). too_late: past when it can be cancelled or moved. " +
+        "cannot be paid for (detail says why). being_paid: a payment in the app is " +
+        "going through, for this one or another of theirs. too_late: past when it can be cancelled or moved. " +
         "other: another of the business's rules, in `code` and `message` as the host gave them.",
     ),
   message: z.string().describe("What to do next, in words the person can be shown"),
@@ -636,6 +639,12 @@ export function roomRefusalOf(
           : "Your plan does not include this room.",
       { code, detail },
     );
+  }
+  if (code === "being_paid") return noRoom("being_paid", error.message, { code });
+  if (details.reason === "payments_not_connected") {
+    return noRoom("nothing_pays", "Card payments are not set up here yet. Ask at the desk.", {
+      code: "payments_not_connected",
+    });
   }
   if (code === "state_final" || (!code && error.code === "conflict")) {
     return noRoom("changed", "It has changed since you opened it. Go back and look again.", {
@@ -859,6 +868,12 @@ export function bookedRoom(
   };
 }
 
+const roomHeld = z.object({
+  result: z.literal("pending"),
+  roomBookingId: z.string(),
+  ...heldFields,
+});
+
 const PRICE_CHANGED = "The price has changed. Check it and book again.";
 
 export const bookRoom = defineTool({
@@ -867,7 +882,8 @@ export const bookRoom = defineTool({
     "(personId): which, how long, when and for how many. A membership of theirs whose plan " +
     "includes it covers the first person (holderId, or the one the host picks), and any extra " +
     "people are paid for at the business; or, with payThere, all of it is, where the business " +
-    "allows that. The host refuses a time that is taken or outside the room's hours, more " +
+    "allows that. With payNow, in the phone app, what there is to pay is paid by card instead. " +
+    "The host refuses a time that is taken or outside the room's hours, more " +
     "people than fit, too far ahead, too many in a day or a week, and an age it is not for, and " +
     "says what is left that day. Of two people booking the last place at once one gets it. No " +
     "money moves here.",
@@ -879,6 +895,11 @@ export const bookRoom = defineTool({
     personId: personIn,
     holderId: id.optional().describe("A membership of theirs (roomCheck's holders)"),
     payThere: z.boolean().default(false).describe("Pay for all of it at the business"),
+    payNow: payNowInput.describe(
+      "Pay by card in the phone app: with holderId only what the extra people add, else all of " +
+        "it. The room is held for a few minutes and booked once the payment has gone through. " +
+        "Answers pending, with the order to pay",
+    ),
     amount: z
       .number()
       .min(0)
@@ -886,7 +907,7 @@ export const bookRoom = defineTool({
       .describe("What they were told there is to pay; refused when it has changed"),
     gear: gearIn,
   }),
-  output: z.union([roomBooked, roomRefused]),
+  output: z.union([roomBooked, roomHeld, roomRefused]),
   risk: "write",
   audiences: ["customer"],
   customerFields: { [ROOM_BOOKING]: ["owes", "amount"] },
@@ -911,7 +932,8 @@ export const bookRoom = defineTool({
       ]);
       member = held.member;
       const at = { startsAt: starts, zone, people: input.people, shared, member };
-      const amount = input.payThere
+      const alone = input.payThere || (input.payNow && !input.holderId);
+      const amount = alone
         ? costOfRoom(length, at)
         : extrasFor(length, input.people, shared, priceAt(length, starts, zone, member));
       if (amount === null) {
@@ -920,20 +942,36 @@ export const bookRoom = defineTool({
       if (input.amount !== undefined && amount !== input.amount) {
         return noRoom("price_changed", PRICE_CHANGED);
       }
+      const what = {
+        room: input.roomId,
+        length: length.id,
+        startsAt: starts,
+        endsAt: new Date(Date.parse(starts) + length.minutes * MINUTE).toISOString(),
+        people: input.people,
+        ...(input.holderId && !alone ? { holder: input.holderId } : {}),
+        ...gearValues(input.gear),
+      };
+      // Nothing to pay by card is booked as it is: a free room, or a plan that includes it.
+      if (input.payNow && amount > 0) {
+        const whose = input.personId ?? (await familyOf(ctx)).self.personId;
+        const made = await holdToPay(ctx, {
+          object: ROOM_BOOKING,
+          values: what,
+          price: amount,
+          forPersonId: input.personId,
+          instead: [{ field: "person", op: "eq", value: whose }],
+        });
+        return { ...made.said, roomBookingId: made.recordId };
+      }
       if (amount > 0 && !flag(room.values.payThere)) {
         return noRoom("nothing_pays", "It cannot be paid for when you come. Ask at the desk.");
       }
       const made = await ctx.ops.call<RecordShape>("my.create", {
         object: ROOM_BOOKING,
         values: {
-          room: input.roomId,
-          length: length.id,
-          startsAt: starts,
-          endsAt: new Date(Date.parse(starts) + length.minutes * MINUTE).toISOString(),
-          people: input.people,
+          ...what,
           ...(amount > 0 ? { amount } : {}),
-          ...gearValues(input.gear),
-          ...(input.payThere ? { owes: true } : input.holderId ? { holder: input.holderId } : {}),
+          ...(alone ? { owes: true } : {}),
         },
         ...(input.personId ? { forPersonId: input.personId } : {}),
       });
@@ -949,7 +987,15 @@ export const bookRoom = defineTool({
 
 // --- Their own -------------------------------------------------------------------------------------
 
-export const ROOM_STATES = ["booked", "attended", "cancelled", "cancelled_by_us", "moved"] as const;
+export const ROOM_STATES = [
+  "pending",
+  "booked",
+  "attended",
+  "cancelled",
+  "cancelled_by_us",
+  "moved",
+  "expired",
+] as const;
 
 const mineOut = z.object({
   id: z.string(),
@@ -969,6 +1015,11 @@ const mineOut = z.object({
   byPlace: z.boolean(),
   included: z.boolean().describe("A plan of theirs includes it"),
   owes: z.number().nullable().describe("Still to pay at the business; null for nothing"),
+  paid: money.describe("Paid by card in the app: goes back to the card when cancelled in time"),
+  orderId: z
+    .string()
+    .nullable()
+    .describe("While it is held to be paid for (pending): its order; null otherwise"),
   freeUntil: z
     .string()
     .nullable()
@@ -986,7 +1037,10 @@ export const myRooms = defineTool({
     personId: personIn,
     everyone: z.boolean().default(false).describe("Theirs and their children's, in one list"),
     roomBookingId: id.optional().describe("Only this one"),
-    upcoming: z.boolean().default(true).describe("Only those booked and not over yet"),
+    upcoming: z
+      .boolean()
+      .default(true)
+      .describe("Only those booked, or held while they are paid for, and not over yet"),
     limit: z.number().int().min(1).max(50).default(30),
   }),
   output: z.object({ currency, rooms: z.array(mineOut) }),
@@ -1006,7 +1060,7 @@ export const myRooms = defineTool({
             ? [{ field: "id", op: "eq", value: input.roomBookingId }]
             : input.upcoming
               ? [
-                  { field: "state", op: "in", value: ["booked", "attended"] },
+                  { field: "state", op: "in", value: ["pending", "booked", "attended"] },
                   { field: "endsAt", op: "gte", value: new Date().toISOString() },
                 ]
               : []),
@@ -1052,6 +1106,8 @@ export const myRooms = defineTool({
           byPlace: facts.byPlace,
           included: text(v.holder) !== null && !flag(v.owes),
           owes: toPay(v),
+          paid: text(v.paidOrder) && text(v.paidAt) ? num(v.amount) : null,
+          orderId: v.state === "pending" ? text(v.paidOrder) : null,
           freeUntil:
             v.state === "booked" ? freeUntilOf(startsAt, num(room.changeMinutes) ?? 0) : null,
           open: flag(room.bookable),
@@ -1065,7 +1121,8 @@ export const cancelRoom = defineTool({
   description:
     "Cancel one of the signed-in {term:customer}'s own room bookings, or a child's of theirs, " +
     "while it is free to (myRooms' freeUntil): the time is open again, a plan's booking goes " +
-    "back, and there is nothing to pay. After that it is refused, and they can still come.",
+    "back, and there is nothing to pay; what was paid by card goes back to it once a " +
+    "{term:staffmember} approves the refund. After that it is refused, and they can still come.",
   input: z.object({ roomBookingId: id }),
   output: z.union([
     z.object({ result: z.literal("cancelled"), roomBookingId: z.string(), message: z.string() }),
@@ -1089,7 +1146,14 @@ export const cancelRoom = defineTool({
         from: "booked",
         values: { state: "cancelled" },
       });
-      return { result: "cancelled" as const, roomBookingId: own.id, message: "Cancelled." };
+      return {
+        result: "cancelled" as const,
+        roomBookingId: own.id,
+        message:
+          text(own.values.paidOrder) && text(own.values.paidAt)
+            ? "Cancelled. Your payment goes back to your card once the {term:business} approves it."
+            : "Cancelled.",
+      };
     } catch (error) {
       return roomRefusalOf(error, "cancel", {
         startsAt: text(own?.values.startsAt),

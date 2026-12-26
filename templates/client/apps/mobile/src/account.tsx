@@ -5,8 +5,10 @@
 // account-sections.gen.ts, which names the sections of the packs product.ts lists: after adding a
 // pack, run `cos add native-account` again. This file names no pack.
 //
-// Money in the app is the website's (ADR 0714): the card, cancelling, changing plan and paying an
-// order open the business's website account page (`websiteUrl`). Changing the sign-in address and
+// What somebody pays every time is the website's (ADR 0714): their card, cancelling, changing plan and
+// an order from before open the business's website account page (`websiteUrl`). Paying for something
+// used in person is done in the app, in the payment provider's own page (stage 171: src/pay-sheet.ts,
+// given to the members' tabs). Changing the sign-in address and
 // deleting the account work here; when the host asks for a recent sign-in they sign in again in
 // place with the app's own sign-in by code, which ends the session it replaces on the host.
 // Deleting the account ends this device's session at once (`endSession`), then `onDeleted`, which
