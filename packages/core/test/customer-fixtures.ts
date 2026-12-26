@@ -76,6 +76,11 @@ export const LOG = `${SHOP}.log`;
  */
 export const WORKOUT = `${SHOP}.workout`;
 /**
+ * Stage 176 (ADR 2360): what a customer sent to a member of staff, private to them and, while that
+ * person looks after them, whoever it names, who may answer it. Only its customer makes one.
+ */
+export const REPORT = `${SHOP}.report`;
+/**
  * Stage 28 (ADR 0442): a post, publishable, that the public reads by its slug: only its published
  * version, only the declared fields. Its working copy, a draft and an unpublished one are hidden.
  */
@@ -443,6 +448,25 @@ export async function installShop(): Promise<void> {
             write: ["label", "minutes", "source"],
             createOnly: ["source"],
             private: { field: "source", in: ["own"] },
+          },
+        },
+        report: {
+          label: "Report",
+          plural: "Reports",
+          titleField: "label",
+          fields: {
+            label: { type: "text", label: "Label", required: true },
+            person: { type: "relation", label: "Person", to: "person", required: true },
+            coach: { type: "user", label: "Sent to" },
+            slept: { type: "number", label: "Slept" },
+            reply: { type: "text", label: "Reply" },
+          },
+          customer: {
+            field: "person",
+            read: ["label", "coach", "slept", "reply"],
+            write: ["label", "coach", "slept"],
+            private: true,
+            carers: { named: ["coach"], write: ["reply"] },
           },
         },
         log: {
@@ -813,6 +837,17 @@ async function givePrograms(
   customer.records[WORKOUT] = [id];
   customer.values[WORKOUT] = workout;
   customer.secrets.push(id, workout.label, String(workout.minutes));
+  // Sent to a member of staff, and theirs alone to make too (stage 176).
+  const report = { label: `Report-${tag}`, slept: secretNumber() };
+  const sent = await invoker.invokeByName(
+    "fixture.myCreate",
+    { object: REPORT, values: report },
+    outside(customer.principal),
+  );
+  const { id: reportId } = sent as { id: string };
+  customer.records[REPORT] = [reportId];
+  customer.values[REPORT] = report;
+  customer.secrets.push(reportId, report.label, String(report.slept));
   customer.secrets.push(
     `Assignment-${tag}`,
     `Goal-${tag}`,

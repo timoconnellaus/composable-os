@@ -174,6 +174,8 @@ export function TodayScreen({
   onHistory,
   onProgress,
   own,
+  top,
+  updates,
   fallbackDay,
 }: {
   programs: Hooks;
@@ -184,6 +186,9 @@ export function TodayScreen({
   onProgress?: () => void;
   /** Their own workouts (`TrainingTab` gives them): drawn with no signal too. */
   own?: TrainingViewOwn | undefined;
+  /** Over the rest, and the way to the updates they sent (`TrainingTab` gives them). */
+  top?: TrainingViewProps["top"];
+  updates?: TrainingViewProps["updates"];
   /** The day to go by while the gym's can't be read. */
   fallbackDay?: string | null | undefined;
 }) {
@@ -199,6 +204,8 @@ export function TodayScreen({
       onHistory={onHistory}
       onProgress={onProgress}
       own={own}
+      top={top}
+      updates={updates}
     />
   );
 }
@@ -220,6 +227,8 @@ function TrainingFor({
   onHistory,
   onProgress,
   own,
+  top,
+  updates,
 }: {
   programs: Hooks;
   day: string;
@@ -227,7 +236,7 @@ function TrainingFor({
   onHistory?: (() => void) | undefined;
   onProgress?: (() => void) | undefined;
   own: TrainingViewOwn | undefined;
-}) {
+} & Pick<TrainingViewProps, "top" | "updates">) {
   const today = programs.useToday({ date: day });
   const week = programs.usePastSessions({ until: addDays(weekOf(day), 6) });
   const progress = programs.useProgress({});
@@ -258,7 +267,7 @@ function TrainingFor({
     { day, today: today.data, week: week.data?.sessions, progress: progress.data, own: shown },
     { onOpen, onHistory, onProgress },
   );
-  const training = <TrainingView {...props} />;
+  const training = <TrainingView {...props} top={top} updates={updates} />;
   return programs.useStartsMine && programs.useKeyDateSet ? (
     <AskForDate
       programs={{ useStartsMine: programs.useStartsMine, useKeyDateSet: programs.useKeyDateSet }}

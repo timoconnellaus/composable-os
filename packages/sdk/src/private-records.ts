@@ -43,6 +43,45 @@ const NOT_WITH_PRIVATE = [
   "agesOf",
 ] as const satisfies readonly (keyof ObjectManifest)[];
 
+/** What `customer.carers` is held to (ADR 2360): fields of the object, and none of the customer's. */
+function checkCarers(
+  name: string,
+  object: ObjectManifest,
+  contract: (path: string, message: string) => void,
+): void {
+  const { carers, private: kept, field, write, read } = object.customer ?? {};
+  if (!carers) return;
+  const at = `objects.${name}.customer.carers`;
+  if (kept === undefined || kept === "alone") {
+    contract(at, "Only an object that keeps records private from other staff declares carers");
+    return;
+  }
+  const typeOf = (f: string) =>
+    Object.hasOwn(object.fields, f) ? object.fields[f]?.type : undefined;
+  for (const [i, named] of (carers.named ?? []).entries()) {
+    if (typeOf(named) !== "user") {
+      contract(`${at}.named.${i}`, `"${named}" must be a user field of ${name}`);
+    }
+  }
+  // Who a record is about, who reads it and whether it is private are never theirs to change.
+  const settled = [field, ...(carers.named ?? []), ...(kept === true ? [] : [kept.field])];
+  for (const [i, theirs] of (carers.write ?? []).entries()) {
+    const type = typeOf(theirs);
+    if (type === undefined) {
+      contract(`${at}.write.${i}`, `"${theirs}" is not a field of ${name}`);
+    } else if (settled.includes(theirs) || type === "file" || type === "relation") {
+      contract(`${at}.write.${i}`, `"${theirs}" says whose a record is or who reads it`);
+    } else if (write?.includes(theirs)) {
+      contract(
+        `${at}.write.${i}`,
+        `"${theirs}" is the customer's to write: it is one or the other`,
+      );
+    } else if (!read?.includes(theirs)) {
+      contract(`${at}.write.${i}`, `The customer reads what staff write: name "${theirs}" in read`);
+    }
+  }
+}
+
 /** Reports problems with `objects.<name>.customer.private` through `contract`. */
 export function checkPrivateRecords(
   m: ExtensionManifest,
@@ -57,6 +96,7 @@ export function checkPrivateRecords(
         `${name} keeps no record private: declare private`,
       );
     }
+    checkCarers(name, object, contract);
     if (!customer || kept === undefined) continue;
     const at = `objects.${name}.customer.private`;
     if (customer.guardians) {

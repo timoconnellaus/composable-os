@@ -8,6 +8,7 @@ import {
   type DemoStep,
   imports,
   localInstant,
+  me,
   type Random,
   ref,
   weekday,
@@ -645,6 +646,70 @@ export function trainingSteps(o: DemoOptions, r: Random, list: Member[]): DemoSt
       },
       at: at(start - 1),
       makes: { object: "programs.assignment", idField: "assignmentId" },
+    });
+  }
+  steps.push(...updateSteps(clients));
+  return steps;
+}
+
+/**
+ * Weekly updates (stage 176), turned on, and asked of three clients whoever loads the demo coaches:
+ * two each week and one a short one every day. Nobody has answered: only a member can send one.
+ * The setting stays when the demo is cleared, as the door's do.
+ */
+function updateSteps(clients: readonly Member[]): DemoStep[] {
+  const steps: DemoStep[] = [
+    {
+      key: "updates:on",
+      op: "extensionSettings.update",
+      input: { extension: "programs", values: { updates: true } },
+    },
+  ];
+  const training = {
+    id: "training",
+    kind: "rating",
+    words: "How did training go?",
+    low: "Tough",
+    high: "Great",
+  };
+  const sleep = {
+    id: "sleep",
+    kind: "rating",
+    words: "How did you sleep?",
+    low: "Badly",
+    high: "Well",
+  };
+  const weekly = {
+    every: "week",
+    day: "sun",
+    hour: 18,
+    questions: [
+      training,
+      sleep,
+      { id: "sore", kind: "words", words: "Anything sore?" },
+      { id: "need", kind: "words", words: "What do you need from me?" },
+    ],
+  };
+  const daily = {
+    every: "day",
+    day: "sun",
+    hour: 20,
+    questions: [
+      sleep,
+      { id: "hours", kind: "number", words: "How many hours did you sleep?", unit: "hours" },
+    ],
+  };
+  for (const [i, m] of clients.slice(0, 3).entries()) {
+    steps.push({
+      key: `coach:${m.n}`,
+      op: "record.update",
+      input: { object: "programs.assignment", id: ref(`assign:${m.n}`), values: { coach: me } },
+    });
+    steps.push({
+      key: `update:${m.n}`,
+      op: "x.programs.updateSave",
+      input: { personId: ref(m.key), ...(i === 2 ? daily : weekly) },
+      makes: { object: "programs.update" },
     });
   }
   return steps;

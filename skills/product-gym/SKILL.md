@@ -126,7 +126,10 @@ the sidebar with its settings link, then the places across the business. The own
   week, each one's sales page with "Sold on its own" and its price, and the members' reviews
   shown or hidden there), and Progressions (their list until the library screen is drawn;
   each person's levels and level changes are left out of the menu, and so are the gym's phases and
-  saved warm-ups, kept in the class program builder). Program settings holds what members may record themselves (stage 143). The builder is "the sheet" (the owner,
+  saved warm-ups, kept in the class program builder). Program settings holds what members may record themselves (stage 143). **Weekly updates**
+  (`programs/updates`, stage 176) is a coach's page: answers to read and reply to beside last time's, who has missed
+  several, who is still to send one, and what each client is asked. It is off until the gym turns it on in Program
+  settings, and Today shows who has missed several and how many there are to read. The builder is "the sheet" (the owner,
   2026-12-12): a block is a letter in the margin with a line down it, an exercise a flat row whose
   sets are a grid of cells typed into, a progression a ladder of levels each with its own sets, a
   week's sessions tabs (a class's by day, one person's numbered). One person's program shows where
@@ -220,6 +223,12 @@ a weekly goal. Only they and the coach they are with now can read one; an admin 
 own workouts or own exercises off, and picks the goal members begin with, in Program settings.
 Recording is in the phone app; the website shows them in History and Progress. The demo gym has none,
 because staff cannot make one.
+A coach's **weekly update** is on Training too (stage 176, ADR 2364): a card on the day it's due, one
+question a screen, "Sent to Tess", and the replies. Say "Weekly update", never "check-in", which means
+arriving. Only the member and the coach it was sent to read the answers, so never put one in a list, a
+report, a message or anything an assistant reads, and never score or colour how someone feels. Under the
+last question there is always the crisis line of the gym's country, and nobody is told it was pressed.
+The demo gym asks three clients and has no answers.
 A class or a session takes the whole phone, with its own button along the foot. Each gym
 publishes its own branded app; the exercise video and the buzz after a rest or a timed set are
 that app's to give. What a member must agree to before a class is asked for on the way from
@@ -350,6 +359,9 @@ The reasons are written elsewhere; read them, do not copy them here.
 - [ADR 2030](../../docs/adr/2030-records-only-their-customer-and-their-coach-read.md) and
   [ADR 2032](../../docs/adr/2032-a-members-own-workouts.md): a member's own workouts, read by them and
   their coach alone.
+- [ADR 2364](../../docs/adr/2364-weekly-updates.md) and
+  [ADR 2360](../../docs/adr/2360-a-private-record-sent-to-someone-who-may-answer.md): weekly updates, read by the
+  client and the coach they were sent to.
 - [ADR 2080](../../docs/adr/2080-alerts-to-the-businesss-own-app.md) and
   [2082](../../docs/adr/2082-the-ways-a-message-goes.md): alerts on members' phones from the gym's own
   app, with the gym's own keys. Settings, Messages ticks App, Email and Text for each kind and sets

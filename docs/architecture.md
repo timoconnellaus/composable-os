@@ -2890,7 +2890,11 @@ record of the same pack, asked at every read (`looks-after.ts`); an admin has no
 never an assistant or MCP client working for that account (`StaffPrincipal.person`).
 Only their customer writes them, through the pack's tools. The audit log keeps their changes with no
 values and shows them to no staff. Erasing the person deletes them. Merging two people moves them;
-where a uniqueness rule allows one, the survivor's stays (`records/relations.ts`).
+where a uniqueness rule allows one, the survivor's stays (`records/relations.ts`). With `customer.carers`
+([ADR 2360](adr/2360-a-private-record-sent-to-someone-who-may-answer.md)) a record is sent to somebody:
+`named` user fields narrow its staff reader to the account they name, and `write` lists what that person may
+change (a reply). Their change is audited with no values and raises nothing else (`pipeline.ts`). A private
+file on a record that is always private is opened by whoever reads the record (`photos/store.ts`).
 
 **Through their own records** ([ADR 0439](adr/0439-what-a-customer-reads-through-their-own-records.md),
 `packages/core/src/visibility/via.ts`). `customerVia: { from, field, read }` on an object: a
@@ -3513,6 +3517,16 @@ outbox) and one call saves it, `ownSave`, which makes the session and its sets m
 twice or late changes nothing. `ownTraining`, `ownBank`, `ownDelete`, `workoutSave`, `workoutDelete`
 and `goalSet` are the rest. A tool the member calls reads the pack's settings with
 `extensionSettings.mine` ([ADR 2031](adr/2031-a-packs-settings-in-a-customers-call.md)).
+
+**Weekly updates** (stage 176, [ADR 2364](adr/2364-weekly-updates.md)): a coach's few questions, due on a day.
+`programs.update` is what is asked of a client or of a membership plan, `programs.updatedue` one asked for on
+a day (waiting, sent, missed, excused; no answer on it), and `programs.updateanswer` the answers and the
+reply, private to the client and the coach it was sent to. `updates-automations.ts` makes the next ones each
+night, tells the client, marks the missed ones and tells the coach once; it asks the host who is on leave with
+`staffing.now` ([ADR 2361](adr/2361-a-packs-automation-asks-who-is-away.md)) and reads no answer.
+`updates-tools.ts` holds what the client and the coach call; `updates-plans.ts` a whole plan's. The crisis line
+under the last question is the host's, by country: `settings.helpLine`
+([ADR 2362](adr/2362-a-crisis-line-for-the-businesss-country.md)).
 
 **Bookings** (`packs/bookings`, stage 31a, step 3 the spine, steps 4 and 5 spending and the
 waitlist; [ADRs 0504](adr/0504-the-bookings-pack.md) and [0520](adr/0520-a-waitlist-on-a-claimant.md)):

@@ -1370,6 +1370,34 @@ Tool-only (a shipped pack's tool): the pay periods a person may look up their ow
 | `periods[].ended` | boolean | yes |   |   |
 | `periods[].version` | integer or null | yes |   | The locked version; null when open |
 
+## staffing.now
+
+For a shipped pack's automation: of the staff accounts asked about, each one's name and whether they are on leave at a moment (now, when left out). Never the kind of leave, its note or its dates. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff` |
+| Actors | `automation` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `accounts` | array of string | yes | at least 1, at most 200 |   |
+| `at` | string (date-time) |   | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `accounts` | array of object | yes |   |   |
+| `accounts[].account` | string | yes |   |   |
+| `accounts[].name` | string or null | yes |   |   |
+| `accounts[].onLeave` | boolean | yes |   |   |
+
 ## staffing.offer
 
 Tool-only (a shipped pack's tool): offer a shift for someone else to take, to everyone eligible (qualified for its kind, free and available) or to one named person. The shift's person offers their own; someone who rosters may offer anyone's, and an uncovered one. A person's own act. Until it is taken the shift stays its person's. Offers close at the cut-off (the Rostering setting, 60 minutes before the shift starts by default). Eligible people are told.

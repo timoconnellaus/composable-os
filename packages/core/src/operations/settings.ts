@@ -7,6 +7,7 @@
 
 import { z } from "zod";
 import { isCountryCode } from "../fields/places.ts";
+import { helpLineOf } from "../help-lines.ts";
 import { defineOperation } from "../operation.ts";
 import { currentProduct } from "../product.ts";
 import { rowUserId } from "../users.ts";
@@ -219,9 +220,41 @@ export const settingsMemberApp = defineOperation({
   },
 });
 
+/**
+ * Who to ring now when somebody is not OK (ADR 2362): the crisis line of the business's country,
+ * for a screen to show beside a question about how somebody is. The same for every caller; nothing
+ * is said, kept or told to anyone about who asked.
+ */
+export const settingsHelpLine = defineOperation({
+  name: "settings.helpLine",
+  description:
+    "The free crisis line for the country the business is in: its name, number, website and the " +
+    "country's emergency number; a directory of every country's lines when there is none here or " +
+    "no country is set. For a screen to show to somebody who may not be OK. Read-only.",
+  input: z.object({}).strict(),
+  output: z.object({
+    country: z.string().nullable().describe("ISO 3166-1 alpha-2; null for the directory"),
+    name: z.string(),
+    phone: z.string().nullable().describe("As people read it; null when there is no one number"),
+    dial: z.string().nullable().describe("The digits to dial"),
+    emergency: z.string().nullable().describe("The country's emergency number"),
+    url: z.string(),
+  }),
+  permission: "records:read",
+  risk: "read",
+  audiences: ["staff", "customer"],
+  // Reads core_settings alone, which the visibility seam does not cover (ADR 0413).
+  hostInternal: true,
+  mcp: { idempotent: true },
+  async handler(_input, ctx) {
+    return helpLineOf((await loadGeneralSettings(ctx.db)).country);
+  },
+});
+
 export const settingsOperations = [
   settingsGet,
   settingsUpdate,
   settingsTimezone,
   settingsMemberApp,
+  settingsHelpLine,
 ] as const;

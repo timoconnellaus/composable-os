@@ -139,6 +139,9 @@ const MEMBER_ELSE = [
   "programs/library",
   "programs/online",
   "programs/plan",
+  // Weekly updates, and who missed a few on Today (stage 176).
+  "programs/updates",
+  "programs/updatesToday",
 ];
 
 let owner: ActingUser;
@@ -231,6 +234,8 @@ describe("screens.mine (ADR 0660)", () => {
       "bookings/timetable",
       "bookings/today",
       "memberships/queue",
+      // Its own list, empty: nobody sends a viewer an update.
+      "programs/updatesToday",
       "rostering/roster",
     ]);
   });
@@ -255,6 +260,9 @@ describe("screens.mine (ADR 0660)", () => {
     // The bank (adding to it) and the builder (their own clients' programs), ADR 1001.
     "programs/bank",
     "programs/builder",
+    // Their clients' weekly updates (stage 176).
+    "programs/updates",
+    "programs/updatesToday",
     ...TEAM,
   ].sort();
 
@@ -292,7 +300,14 @@ describe("screens.mine (ADR 0660)", () => {
     expect(await mine(coach)).toEqual(COACH);
     await install("bookings", "disabled");
     try {
-      const programsPart = ["programs/bank", "programs/builder", "programs/client", ...TEAM].sort();
+      const programsPart = [
+        "programs/bank",
+        "programs/builder",
+        "programs/client",
+        "programs/updates",
+        "programs/updatesToday",
+        ...TEAM,
+      ].sort();
       expect(await mine(coach)).toEqual(programsPart);
       // Bookings' spelling of it, held while Bookings is off: Programs' part still holds.
       expect(await mine(await account("viewer", "bookings.staffmember"))).toEqual(programsPart);

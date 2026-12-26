@@ -51,6 +51,9 @@ const AUTOMATION_ONLY_EXCEPTIONS: Readonly<Partial<Record<CoreOperationName, str
   // Run as the connection's real user, never the system user, from the integration event's
   // origin: a queued ingest can be approved and applied (COS-51, out of scope).
   "sync.ingest": "runs as a real user; a queued call can be approved",
+  // A read, which the gate never queues: a shipped pack's automation asks who is on leave (stage
+  // 176, ADR 2361).
+  "staffing.now": "a read; no call of it is ever queued",
 };
 
 const REVIEW_FLOOR: GateFloor = { automation: { "*": "review" } };

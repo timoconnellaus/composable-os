@@ -187,6 +187,8 @@ export function openOf(response: unknown): AlertOpen | null {
 const TAB_OF: Readonly<Record<string, { tab: string; at: (id: string) => string }>> = {
   "bookings.booking": { tab: "calendar", at: (id) => id },
   "bookings.appointment": { tab: "calendar", at: (id) => `bookings.appointment:${id}` },
+  // The update a coach asks for is at the top of Training.
+  "programs.updatedue": { tab: "training", at: (id) => id },
   "bookings.roombooking": { tab: "calendar", at: (id) => `bookings.roombooking:${id}` },
 };
 

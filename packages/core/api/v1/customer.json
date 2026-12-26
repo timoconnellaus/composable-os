@@ -11098,6 +11098,48 @@
       "invalidates": []
     },
     {
+      "name": "settings.helpLine",
+      "description": "The free crisis line for the country the business is in: its name, number, website and the country's emergency number; a directory of every country's lines when there is none here or no country is set. For a screen to show to somebody who may not be OK. Read-only.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "country": {
+            "description": "ISO 3166-1 alpha-2; null for the directory",
+            "type": ["string", "null"]
+          },
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "description": "As people read it; null when there is no one number",
+            "type": ["string", "null"]
+          },
+          "dial": {
+            "description": "The digits to dial",
+            "type": ["string", "null"]
+          },
+          "emergency": {
+            "description": "The country's emergency number",
+            "type": ["string", "null"]
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": ["country", "name", "phone", "dial", "emergency", "url"],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "settings.memberApp",
       "description": "Get whether the phone app the business's customers use is light or dark. mode is null when nobody chose, and the app then keeps the look it was built with. offered says whether this kind of business has such an app. Nothing else from the settings. Read-only.",
       "risk": "read",
@@ -22418,7 +22460,8 @@
         "x.programs.progress",
         "x.programs.sessionGet",
         "x.programs.startsMine",
-        "x.programs.today"
+        "x.programs.today",
+        "x.programs.updatesMine"
       ],
       "pack": "programs"
     },
@@ -22681,7 +22724,8 @@
         "x.programs.progress",
         "x.programs.sessionGet",
         "x.programs.startsMine",
-        "x.programs.today"
+        "x.programs.today",
+        "x.programs.updatesMine"
       ],
       "pack": "programs"
     },
@@ -22783,7 +22827,8 @@
         "x.programs.progress",
         "x.programs.sessionGet",
         "x.programs.startsMine",
-        "x.programs.today"
+        "x.programs.today",
+        "x.programs.updatesMine"
       ],
       "pack": "programs"
     },
@@ -22886,7 +22931,8 @@
         "x.programs.progress",
         "x.programs.sessionGet",
         "x.programs.startsMine",
-        "x.programs.today"
+        "x.programs.today",
+        "x.programs.updatesMine"
       ],
       "pack": "programs"
     },
@@ -23228,7 +23274,8 @@
         "x.programs.progress",
         "x.programs.sessionGet",
         "x.programs.startsMine",
-        "x.programs.today"
+        "x.programs.today",
+        "x.programs.updatesMine"
       ],
       "pack": "programs"
     },
@@ -23326,7 +23373,8 @@
         "x.programs.progress",
         "x.programs.sessionGet",
         "x.programs.startsMine",
-        "x.programs.today"
+        "x.programs.today",
+        "x.programs.updatesMine"
       ],
       "pack": "programs"
     },
@@ -23516,7 +23564,8 @@
         "x.programs.progress",
         "x.programs.sessionGet",
         "x.programs.startsMine",
-        "x.programs.today"
+        "x.programs.today",
+        "x.programs.updatesMine"
       ],
       "pack": "programs"
     },
@@ -23687,7 +23736,8 @@
         "x.programs.progress",
         "x.programs.sessionGet",
         "x.programs.startsMine",
-        "x.programs.today"
+        "x.programs.today",
+        "x.programs.updatesMine"
       ],
       "pack": "programs"
     },
@@ -23886,7 +23936,8 @@
         "x.programs.progress",
         "x.programs.sessionGet",
         "x.programs.startsMine",
-        "x.programs.today"
+        "x.programs.today",
+        "x.programs.updatesMine"
       ],
       "pack": "programs"
     },
@@ -24494,7 +24545,8 @@
         "x.programs.progress",
         "x.programs.sessionGet",
         "x.programs.startsMine",
-        "x.programs.today"
+        "x.programs.today",
+        "x.programs.updatesMine"
       ],
       "pack": "programs"
     },
@@ -25050,6 +25102,439 @@
       "pack": "programs"
     },
     {
+      "name": "x.programs.updateSend",
+      "description": "For the signed-in member: send an update to their coach, the answer to each question by its id (one left out is sent empty) and the photo's file if it asks for one. Only the newest of each can be sent, late or not; one sent already stays as it was sent. Read by the member and that coach alone. (Extension tool from Programs 0.1.0.)",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "answers": {
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                },
+                "number": {
+                  "type": "number",
+                  "minimum": -100000,
+                  "maximum": 100000
+                },
+                "yes": {
+                  "type": "boolean"
+                },
+                "text": {
+                  "type": "string",
+                  "maxLength": 2000
+                }
+              },
+              "required": ["id"],
+              "additionalProperties": {}
+            }
+          },
+          "photo": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A private photo uploaded for it"
+          }
+        },
+        "required": ["id", "answers"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "sent": {
+            "type": "boolean"
+          },
+          "late": {
+            "type": "boolean"
+          },
+          "coach": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["sent", "late", "coach"],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.get",
+        "me.getIn",
+        "me.may",
+        "me.phone.alerts",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.given",
+        "my.list",
+        "x.programs.classToday",
+        "x.programs.history",
+        "x.programs.levels",
+        "x.programs.ownBank",
+        "x.programs.ownTraining",
+        "x.programs.progress",
+        "x.programs.sessionGet",
+        "x.programs.startsMine",
+        "x.programs.today",
+        "x.programs.updatesMine"
+      ],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.updatesMine",
+      "description": "For the signed-in member: the updates their coach asks for. The ones to send now (the newest of each, late ones too) with their questions, the ones they sent with their answers and the coach's reply, newest first, and the crisis line of the gym's country, shown under the last question of every update. If their coach has changed, how many earlier updates the new one can't read (earlier): theirs to share or not. Read-only. (Extension tool from Programs 0.1.0.)",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "today": {
+            "type": "string"
+          },
+          "toSend": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "every": {
+                  "type": "string",
+                  "enum": ["day", "week", "fortnight", "month"]
+                },
+                "day": {
+                  "type": "string",
+                  "description": "The gym's day it is due"
+                },
+                "dueAt": {
+                  "type": "string"
+                },
+                "hour": {
+                  "type": "number",
+                  "description": "The hour of that day it is due by"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": ["waiting", "sent", "missed", "excused"]
+                },
+                "coach": {
+                  "type": ["string", "null"]
+                },
+                "questions": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 40
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": ["rating", "number", "yesno", "words", "photo", "body"],
+                        "description": "rating: 1 to 5; number; yesno; words; photo (one at most); body: a body number"
+                      },
+                      "words": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "low": {
+                        "type": "string",
+                        "maxLength": 30,
+                        "description": "rating: what 1 means"
+                      },
+                      "high": {
+                        "type": "string",
+                        "maxLength": 30,
+                        "description": "rating: what 5 means"
+                      },
+                      "unit": {
+                        "type": "string",
+                        "maxLength": 12,
+                        "description": "A number's unit: hours, kg"
+                      }
+                    },
+                    "required": ["id", "kind", "words"],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": ["id", "every", "day", "dueAt", "hour", "state", "coach", "questions"],
+              "additionalProperties": false
+            }
+          },
+          "sent": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "every": {
+                  "type": "string",
+                  "enum": ["day", "week", "fortnight", "month"]
+                },
+                "day": {
+                  "type": "string"
+                },
+                "dueAt": {
+                  "type": "string"
+                },
+                "hour": {
+                  "type": "number"
+                },
+                "sentAt": {
+                  "type": ["string", "null"]
+                },
+                "late": {
+                  "type": "boolean"
+                },
+                "coach": {
+                  "type": ["string", "null"]
+                },
+                "answers": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 40
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": ["rating", "number", "yesno", "words", "photo", "body"],
+                        "description": "rating: 1 to 5; number; yesno; words; photo (one at most); body: a body number"
+                      },
+                      "words": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "low": {
+                        "type": "string",
+                        "maxLength": 30,
+                        "description": "rating: what 1 means"
+                      },
+                      "high": {
+                        "type": "string",
+                        "maxLength": 30,
+                        "description": "rating: what 5 means"
+                      },
+                      "unit": {
+                        "type": "string",
+                        "maxLength": 12,
+                        "description": "A number's unit: hours, kg"
+                      },
+                      "number": {
+                        "type": "number"
+                      },
+                      "yes": {
+                        "type": "boolean"
+                      },
+                      "text": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["id", "kind", "words"],
+                    "additionalProperties": false
+                  }
+                },
+                "photo": {
+                  "type": ["string", "null"]
+                },
+                "reply": {
+                  "type": ["string", "null"]
+                },
+                "repliedAt": {
+                  "type": ["string", "null"]
+                }
+              },
+              "required": [
+                "id",
+                "every",
+                "day",
+                "dueAt",
+                "hour",
+                "sentAt",
+                "late",
+                "coach",
+                "answers",
+                "photo",
+                "reply",
+                "repliedAt"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "coach": {
+                  "type": ["string", "null"]
+                },
+                "words": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "coach", "words", "at"],
+              "additionalProperties": false
+            },
+            "description": "What the coach or the gym wrote after some were missed, newest first"
+          },
+          "earlier": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "coach": {
+                    "type": "string"
+                  },
+                  "count": {
+                    "type": "number"
+                  }
+                },
+                "required": ["coach", "count"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "help": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "phone": {
+                "type": ["string", "null"]
+              },
+              "dial": {
+                "type": ["string", "null"]
+              },
+              "emergency": {
+                "type": ["string", "null"]
+              },
+              "url": {
+                "type": "string"
+              }
+            },
+            "required": ["name", "phone", "dial", "emergency", "url"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["today", "toSend", "sent", "messages", "earlier", "help"],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.updatesShare",
+      "description": "For the signed-in member whose coach has changed: let the new coach read the updates they sent before, with their answers and the replies. Until they say so the new coach reads only those sent since they became their coach. Returns how many were shared. (Extension tool from Programs 0.1.0.)",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "shared": {
+            "type": "number"
+          }
+        },
+        "required": ["shared"],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.get",
+        "me.getIn",
+        "me.may",
+        "me.phone.alerts",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.given",
+        "my.list",
+        "x.programs.classToday",
+        "x.programs.history",
+        "x.programs.levels",
+        "x.programs.ownBank",
+        "x.programs.ownTraining",
+        "x.programs.progress",
+        "x.programs.sessionGet",
+        "x.programs.startsMine",
+        "x.programs.today",
+        "x.programs.updatesMine"
+      ],
+      "pack": "programs"
+    },
+    {
       "name": "x.programs.workoutDelete",
       "description": "For the signed-in member: stop keeping a workout to do again. The times they did it stay in their history. One that is not there changes nothing. (Extension tool from Programs 0.1.0.)",
       "risk": "write",
@@ -25111,7 +25596,8 @@
         "x.programs.progress",
         "x.programs.sessionGet",
         "x.programs.startsMine",
-        "x.programs.today"
+        "x.programs.today",
+        "x.programs.updatesMine"
       ],
       "pack": "programs"
     },
@@ -25270,7 +25756,8 @@
         "x.programs.progress",
         "x.programs.sessionGet",
         "x.programs.startsMine",
-        "x.programs.today"
+        "x.programs.today",
+        "x.programs.updatesMine"
       ],
       "pack": "programs"
     },

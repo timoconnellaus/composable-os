@@ -1,0 +1,43 @@
+{
+  "name": "programs-updates",
+  "pack": "programs",
+  "skin": "web",
+  "operations": [
+    "x.programs.updates",
+    "x.programs.updateHistory",
+    "x.programs.updateReply",
+    "x.programs.updateExcuse",
+    "x.programs.updateMessage",
+    "x.programs.updateSetUps",
+    "x.programs.updateSave",
+    "x.programs.updatePlans",
+    "x.programs.updatePlanSave",
+    "photo.open"
+  ],
+  "files": [
+    "update-rows.tsx",
+    "update-set-up.tsx",
+    "update-words.ts",
+    "updates-screen.tsx",
+    "updates-today.tsx",
+    "updates-view.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-button",
+    "ui-empty-state",
+    "ui-field",
+    "ui-input",
+    "ui-item",
+    "ui-page-layout",
+    "ui-select",
+    "ui-table",
+    "ui-textarea",
+    "ui-today"
+  ],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-programs": "*",
+    "lucide-react": "*"
+  }
+}

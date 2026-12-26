@@ -356,6 +356,9 @@ describe("the coach role (ADR 0889)", () => {
         "access.mine",
         "ack.confirm",
         "ack.mine",
+        // The photo or file on a record it may open (ADRs 2100, 2360).
+        "photo.open",
+        "photo.serve",
         // Published versions every staff account reads (ADR 0701), on a staff-read object only.
         "content.search",
         "content.staffGet",
@@ -393,6 +396,14 @@ describe("the coach role (ADR 0889)", () => {
         // A member's own pick of a starting level on an online program (stage 93 step 19), as
         // the level operations are.
         "x.programs.levelPick",
+        // Their clients' weekly updates: read, answered and set up (stage 176).
+        "x.programs.updates",
+        "x.programs.updateHistory",
+        "x.programs.updateReply",
+        "x.programs.updateExcuse",
+        "x.programs.updateMessage",
+        "x.programs.updateSetUps",
+        "x.programs.updateSave",
         "screens.mine",
         // Its menu of them (stage 79, ADR 1000).
         "places.mine",
@@ -463,9 +474,14 @@ describe("the coach role (ADR 0889)", () => {
     // only by the two parts together (Bookings' basics and Programs' looks-after limit), so
     // neither part's list in roles.json holds it. Tested below; nothing else of texts is reached.
     const BOTH_PARTS = new Set(["text.thread"]);
+    // Reached by the tools it calls, for its own pack's settings (ADR 2031), so no list in
+    // roles.json holds it: called by the account itself it answers nothing.
+    const FROM_TOOLS = "extensionSettings.mine";
+    expect((await refusal(run(FROM_TOOLS, {}, staff(kim)))).code).toBe("invalid_input");
+    const elsewhere = new Set([...COACH_MAY, ...BOOKINGS_PART, ...BOTH_PARTS, FROM_TOOLS]);
     const leaked: string[] = [];
     for (const op of all) {
-      if (COACH_MAY.has(op.name) || BOOKINGS_PART.has(op.name) || BOTH_PARTS.has(op.name)) continue;
+      if (elsewhere.has(op.name)) continue;
       const outcome = await refusal(run(op.name, {}, staff(kim))).catch(() => ({ code: "ran" }));
       if (outcome.code !== "forbidden" && outcome.code !== "unknown_operation") {
         leaked.push(`${op.name}: ${outcome.code}`);

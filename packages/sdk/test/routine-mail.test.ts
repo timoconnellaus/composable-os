@@ -54,6 +54,7 @@ function gym(routineMail: object, modules = ["ops", "routine-mail"]) {
           title: { type: "text", label: "Title" },
           class: { type: "relation", label: "Class", to: "gym.class" },
           person: { type: "relation", label: "Person", to: "person" },
+          coach: { type: "user", label: "Coach" },
         },
       },
       guest: {
@@ -169,6 +170,22 @@ describe("the declaration", () => {
     expect(
       issues({ confirmation: kind({ slots: { link: { link: "size" } } }) }).join("\n"),
     ).toMatch(/not a text setting/);
+  });
+
+  it("a staff member's name is of a user field, and a setting's words are ones a person approves (ADR 2363)", () => {
+    const withSlot = (slot: object) =>
+      issues({
+        confirmation: kind({
+          slots: { extra: slot },
+          messages: { booked: { subject: "Booked", text: "Booked. {extra}" } },
+        }),
+      }).join("\n");
+    expect(withSlot({ staff: "coach" })).toBe("");
+    expect(withSlot({ staff: "title" })).toMatch(/"title" is not a user field of booking/);
+    expect(withSlot({ staff: "person" })).toMatch(/not a user field/);
+    expect(withSlot({ setting: "url" })).toBe("");
+    expect(withSlot({ setting: "size" })).toMatch(/not a text setting/);
+    expect(withSlot({ setting: "plain" })).toMatch(/must be a setting a person approves/);
   });
 
   it("a link's setting is one a person approves, and an each slot's lines are tied by a host-set field (the fourth review)", () => {

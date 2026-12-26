@@ -120,6 +120,7 @@ import {
   outOfReach,
   ownView,
 } from "./own.ts";
+import { UPDATES_HOOKS_CALL, type UpdateOperations, updatesHooks } from "./updates.ts";
 
 /** A date as every screen words it: `3 Dec 2026` (issue #577). */
 export { formatDay } from "@composable-os/client";
@@ -149,6 +150,7 @@ export * from "./logging.ts";
 export * from "./online.ts";
 export * from "./own.ts";
 export * from "./sheet.ts";
+export * from "./updates.ts";
 export type {
   Block,
   Item,
@@ -194,8 +196,9 @@ export interface VersionSummary {
   bytes: number;
 }
 
+type HeadlessOperations = OwnOperations & UpdateOperations;
 /** The operations this entry calls, as the generated client types them. */
-export type ProgramsOperations = OwnOperations & {
+export type ProgramsOperations = HeadlessOperations & {
   "x.programs.assign": { kind: "mutation" } & Io<typeof assign>;
   "x.programs.today": { kind: "query" } & Io<typeof today>;
   "x.programs.sessionGet": { kind: "query" } & Io<typeof sessionGet>;
@@ -303,7 +306,10 @@ export type ProgramsOperations = OwnOperations & {
   "media.list": {
     kind: "query";
     input: { filter?: unknown; limit?: number };
-    output: { items: { id: string; values: Record<string, unknown> }[]; nextCursor: string | null };
+    output: {
+      items: { id: string; values: Record<string, unknown> }[];
+      nextCursor: string | null;
+    };
   };
   "record.restoreVersion": {
     kind: "mutation";
@@ -1797,6 +1803,8 @@ export const PROGRAMS_HOOKS_CALL = {
     "x.programs.workoutDelete",
     "x.programs.goalSet",
   ],
+  // Weekly updates (stage 176).
+  ...UPDATES_HOOKS_CALL,
   useCoursesOffering: ["record.list"],
   // An online program's sales page (stage 101): the course that sells it, written from the program.
   useSalesPage: ["record.get", "record.list"],
@@ -2671,6 +2679,7 @@ function allProgramsHooks(
     useStartsMine() {
       return useQuery(api.query("x.programs.startsMine", {}));
     },
+    ...updatesHooks({ useQuery, useMutation }, api as unknown as PackClient<UpdateOperations>),
     /**
      * The courses that sell each online program (Courses, ADR 1280): a program is sold as the
      * course whose outline names it. Empty where the host has no Courses.

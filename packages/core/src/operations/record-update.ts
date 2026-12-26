@@ -49,7 +49,7 @@ import {
   staffedWritten,
   warningsOf,
 } from "../staffing/index.ts";
-import { assertPrivateWriter, isPrivateRecord } from "../visibility/index.ts";
+import { assertPrivateWriter, isPrivateRecord, writesAsCarer } from "../visibility/index.ts";
 import { titleOf } from "./record-defaults.ts";
 import { loadRecord, snapshot } from "./record-shape.ts";
 import {
@@ -153,8 +153,10 @@ export async function updateRecord(
 ): Promise<boolean> {
   const before = await loadRecord(ctx, object, id);
   if (!before) throw new NotFoundError(object.name, id);
-  // A private record is its customer's to change (ADR 2030): a coach who reads it does not.
-  assertPrivateWriter(ctx, object, before.values);
+  // A private record is its customer's to change (ADR 2030): a coach who reads it does not, but
+  // for the fields the object lets them answer in (ADR 2360).
+  const answering = writesAsCarer(ctx, object, Object.keys(values));
+  if (!answering) assertPrivateWriter(ctx, object, before.values);
   const by = options.by ?? callerMover(ctx);
   // A move asked for by name (`cancel`) becomes the state the host picks (ADR 0503).
   // A located record moved takes the new location's zone, unless its zone was set by hand or
@@ -229,7 +231,9 @@ export async function updateRecord(
     "write",
   );
   // Nor does a record become private, or a private one everyone's.
-  assertPrivateWriter(ctx, object, before.values, { ...before.values, ...valuesOf(prepared) });
+  if (!answering) {
+    assertPrivateWriter(ctx, object, before.values, { ...before.values, ...valuesOf(prepared) });
+  }
   const outcome = await applyTransition(ctx, object, id, before.values, valuesOf(prepared), {
     by,
     imported: options.imported,

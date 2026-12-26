@@ -244,6 +244,14 @@ export const objectManifestSchema = z.object({
             .strict(),
         ])
         .optional(),
+      // What the staff who look after them may do with a private record (ADR 2360).
+      carers: z
+        .object({
+          named: z.array(z.string().max(40)).min(1).max(4).optional(),
+          write: z.array(z.string().max(40)).min(1).max(20).optional(),
+        })
+        .strict()
+        .optional(),
     })
     .strict()
     .optional(),

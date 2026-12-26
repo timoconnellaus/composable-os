@@ -956,6 +956,12 @@
       "hostInternal": true
     },
     {
+      "name": "settings.helpLine",
+      "audiences": ["staff", "customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
       "name": "settings.memberApp",
       "audiences": ["staff", "customer"],
       "risk": "read",
@@ -1631,6 +1637,24 @@
       "name": "x.programs.today",
       "audiences": ["staff", "customer"],
       "risk": "read",
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.updateSend",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.updatesMine",
+      "audiences": ["customer"],
+      "risk": "read",
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.updatesShare",
+      "audiences": ["customer"],
+      "risk": "write",
       "pack": "programs"
     },
     {
