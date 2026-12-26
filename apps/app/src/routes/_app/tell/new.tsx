@@ -109,26 +109,50 @@ interface Form {
   time: string;
 }
 
-/** The form as the host takes it, or what is still missing. */
+/** The parts of the form that Send goes to when something is missing. */
+const AT = {
+  price: "notice-price",
+  to: "notice-to",
+  rule: "notice-rule",
+  start: "notice-start",
+  who: "notice-who",
+  title: "notice-title",
+  words: "notice-words",
+  how: "notice-how",
+} as const;
+type At = (typeof AT)[keyof typeof AT];
+
+/** Puts the person in the part, or in the first control it holds. */
+function goTo(at: At) {
+  const part = document.getElementById(at);
+  const control = part?.matches("input, textarea, button")
+    ? part
+    : part?.querySelector<HTMLElement>("input:enabled, textarea:enabled, button:enabled");
+  control?.scrollIntoView({ block: "center" });
+  control?.focus();
+}
+
+/** The form as the host takes it, or what is still missing and where it goes. */
 function draftOf(
   f: Form,
   options: NoticeOptions,
   start: { title: string; words: string },
   zone: string | null,
-): { draft: NoticeDraft } | { missing: string } {
-  if (!f.what) return { missing: "Pick what's changing" };
+): { draft: NoticeDraft } | { missing: string; at: At } {
+  if (!f.what) return { missing: "Pick what's changing", at: AT.price };
   const price = options.prices.find((p) => priceKey(p) === f.price);
   const rule = options.rules.find((r) => `${r.extension}.${r.setting}` === f.rule);
   const to = price ? fromMajorInput(f.to, price.currency) : null;
   if (f.what === "price") {
-    if (!price) return { missing: "Pick the price that changes" };
-    if (!to) return { missing: "Type the new price" };
-    if (!f.startsOn) return { missing: "Pick the day it starts" };
+    if (!price) return { missing: "Pick the price that changes", at: AT.price };
+    if (!to) return { missing: "Type the new price", at: AT.to };
+    if (!f.startsOn) return { missing: "Pick the day it starts", at: AT.start };
   }
   const value = Number(f.ruleValue);
   if (f.what === "rules" && rule) {
-    if (!f.ruleValue.trim() || !Number.isInteger(value)) return { missing: "Type the new rule" };
-    if (!f.startsOn) return { missing: "Pick the day it starts" };
+    if (!f.ruleValue.trim() || !Number.isInteger(value))
+      return { missing: "Type the new rule", at: AT.rule };
+    if (!f.startsOn) return { missing: "Pick the day it starts", at: AT.start };
   }
   const klass = options.classes.find((c) => `${c.object}/${c.id}` === f.booked);
   const who = f.what === "class" ? "booked" : f.who;
@@ -147,13 +171,14 @@ function draftOf(
                 ? ({ kind: "people", people: f.people.map((p) => p.id) } as const)
                 : undefined;
   if (audience === undefined) {
-    return { missing: who === "booked" ? "Pick the class" : "Pick who hears" };
+    return { missing: who === "booked" ? "Pick the class" : "Pick who hears", at: AT.who };
   }
   const title = (f.title ?? start.title).trim();
   const words = (f.words ?? start.words).trim();
-  if (!title) return { missing: "Give it a title" };
-  if (!words && f.what !== "price") return { missing: "Write what's changing" };
-  if (words.includes("{starts on}") && !f.startsOn) return { missing: "Pick the day it starts" };
+  if (!title) return { missing: "Give it a title", at: AT.title };
+  if (!words && f.what !== "price") return { missing: "Write what's changing", at: AT.words };
+  if (words.includes("{starts on}") && !f.startsOn)
+    return { missing: "Pick the day it starts", at: AT.start };
   const [hour = 9, minute = 0] = f.time.split(":").map(Number);
   return {
     draft: {
@@ -231,18 +256,21 @@ function Writer({ options }: { options: NoticeOptions }) {
     (c) => form.channels.includes(c) || (isPrice && c === "email"),
   );
   const count = checked?.count ?? 0;
-  const problem =
+  const nobody = isPrice ? AT.to : AT.who;
+  const problem: { missing: string; at: At } | null =
     "missing" in answer
-      ? answer.missing
+      ? answer
       : check.isError
-        ? errorMessage(check.error)
+        ? { missing: errorMessage(check.error), at: nobody }
         : checked?.tooSoon && checked.soonest
-          ? `The soonest it can start is ${dayWords(checked.soonest)}`
+          ? { missing: `The soonest it can start is ${dayWords(checked.soonest)}`, at: AT.start }
           : checked && count === 0 && !checked.later.length
-            ? "Nobody would hear this"
+            ? { missing: "Nobody would hear this", at: nobody }
             : channels.length === 0
-              ? "Pick how it goes"
+              ? { missing: "Pick how it goes", at: AT.how }
               : null;
+  // The host hasn't answered yet for what is on the screen.
+  const checking = !checked || settled !== JSON.stringify(draft);
 
   return (
     <PageLayout
@@ -250,13 +278,13 @@ function Writer({ options }: { options: NoticeOptions }) {
       back={BACK()}
       footer={
         form.what ? (
-          <SaveBar dirty message={off ? "New prices are switched off" : (problem ?? "")}>
+          <SaveBar dirty message={off ? "New prices are switched off" : (problem?.missing ?? "")}>
             <Button variant="outline" onClick={() => void navigate({ to: "/tell" })}>
               Cancel
             </Button>
             <Button
-              disabled={off || problem !== null || !checked || settled !== JSON.stringify(draft)}
-              onClick={() => setAsking(true)}
+              disabled={off || (!problem && checking)}
+              onClick={() => (problem ? goTo(problem.at) : setAsking(true))}
             >
               {checked ? `Send to ${peopleWords(count)}` : "Send"}
             </Button>
@@ -335,19 +363,19 @@ function Writer({ options }: { options: NoticeOptions }) {
                     <StartsOn form={form} set={set} min={options.today} />
                   )}
                   <div className="grid gap-2">
-                    <FieldLabel htmlFor="notice-title">Title</FieldLabel>
+                    <FieldLabel htmlFor={AT.title}>Title</FieldLabel>
                     <Input
-                      id="notice-title"
+                      id={AT.title}
                       maxLength={60}
                       value={form.title ?? start.title}
                       onChange={(event) => set({ title: event.target.value })}
                     />
                   </div>
                   <div className="grid gap-2">
-                    <FieldLabel htmlFor="notice-words">Message</FieldLabel>
+                    <FieldLabel htmlFor={AT.words}>Message</FieldLabel>
                     <MessageWriter
                       alone
-                      fieldId="notice-words"
+                      fieldId={AT.words}
                       label="Message"
                       value={form.words ?? start.words}
                       onValueChange={(words) => set({ words: words.slice(0, 2000) })}
@@ -464,7 +492,7 @@ function PriceCard({ form, set, options, checked }: PartProps & { checked: Notic
   const bad = form.to.trim() !== "" && price && !fromMajorInput(form.to, price.currency);
   return (
     <Card>
-      <CardContent className="grid gap-3" data-cos="part:notice.price">
+      <CardContent className="grid gap-3" id={AT.price} data-cos="part:notice.price">
         <SettingLine>
           <SettingChoice
             value={form.price}
@@ -481,6 +509,7 @@ function PriceCard({ form, set, options, checked }: PartProps & { checked: Notic
           <span>goes to</span>
           <Input
             className="h-8 w-28 max-sm:h-11"
+            id={AT.to}
             inputMode="decimal"
             autoComplete="off"
             aria-label={`New price${price ? ` in ${price.currency}` : ""}`}
@@ -499,6 +528,7 @@ function PriceCard({ form, set, options, checked }: PartProps & { checked: Notic
           <Input
             type="date"
             className="h-8 w-40 max-sm:h-11"
+            id={AT.start}
             aria-label="The first day of the new price"
             aria-invalid={checked?.tooSoon ? true : undefined}
             min={checked?.soonest ?? options.today}
@@ -614,6 +644,7 @@ function RuleCard({ form, set, options, today }: PartProps & { today: string }) 
                 <span>to</span>
                 <Input
                   className="h-8 w-20 max-sm:h-11"
+                  id={AT.rule}
                   inputMode="numeric"
                   aria-label={`The new ${rule.name}, in ${rule.as}`}
                   value={form.ruleValue}
@@ -637,6 +668,7 @@ function StartsOn({ form, set, min }: Omit<PartProps, "options"> & { min: string
       <Input
         type="date"
         className="h-8 w-40 max-sm:h-11"
+        id={AT.start}
         aria-label="Starts on"
         min={min}
         value={form.startsOn}
@@ -711,22 +743,24 @@ function WhoCard({
             </SettingChoice>
           )}
           {second && (
-            <SettingChoice
-              value={second.value}
-              onValueChange={second.on}
-              shown={seconds.find((s) => s.value === second.value)?.label ?? "pick one"}
-              aria-label={second.label}
-            >
-              {seconds.map((s) => (
-                <SelectItem key={s.value} value={s.value}>
-                  {s.label}
-                </SelectItem>
-              ))}
-            </SettingChoice>
+            <span id={AT.who} className="contents">
+              <SettingChoice
+                value={second.value}
+                onValueChange={second.on}
+                shown={seconds.find((s) => s.value === second.value)?.label ?? "pick one"}
+                aria-label={second.label}
+              >
+                {seconds.map((s) => (
+                  <SelectItem key={s.value} value={s.value}>
+                    {s.label}
+                  </SelectItem>
+                ))}
+              </SettingChoice>
+            </span>
           )}
         </SettingLine>
         {who === "people" && (
-          <div className="grid gap-2">
+          <div className="grid gap-2" id={AT.who}>
             {form.people.length > 0 && (
               <ul className="flex flex-wrap gap-2" aria-label="People picked">
                 {form.people.map((p) => (
@@ -786,7 +820,7 @@ function HowCard({ form, set, options, channels }: PartProps & { channels: Chann
         <CardTitle>How and when</CardTitle>
       </CardHeader>
       <CardContent className="grid gap-3">
-        <fieldset className="flex flex-wrap gap-x-6 gap-y-2">
+        <fieldset id={AT.how} className="flex flex-wrap gap-x-6 gap-y-2">
           <legend className="sr-only">How it goes</legend>
           {CHANNELS.map((c) => {
             const always = form.what === "price" && c.value === "email";

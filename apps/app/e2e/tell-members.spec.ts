@@ -45,6 +45,9 @@ test("staff tell somebody about new hours and see that they were told", async ({
     await page.getByRole("radio", { name: "Opening hours" }).click();
     await page.getByRole("combobox", { name: "Who hears" }).filter({ visible: true }).click();
     await page.getByRole("option", { name: "people you pick" }).click();
+    // Send works from the start, and goes to what is missing.
+    await page.getByRole("button", { name: "Send", exact: true }).click();
+    await expect(page.getByPlaceholder("Find someone")).toBeFocused();
     await page.getByPlaceholder("Find someone").fill(last);
     await page.getByRole("option", { name: new RegExp(last) }).click();
     await page.getByRole("textbox", { name: "Message" }).fill("We open at 5 am from Monday.");
