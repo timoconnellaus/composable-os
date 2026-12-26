@@ -15,6 +15,7 @@ import type {
 import {
   dayStrip,
   extrasLine,
+  oneToOneNeeds,
   peopleLabel,
   pricesDiffer,
   roomCostLine,
@@ -149,6 +150,8 @@ function Pick({
 }) {
   const zone = run.times.data?.timeZone ?? null;
   const { chosen, told } = run;
+  /** What somebody needs first, and what to do without it (stage 157). */
+  const needs = oneToOneNeeds(room, Boolean(run.child));
   return (
     <Page
       back={back}
@@ -182,6 +185,7 @@ function Pick({
         />
       ) : null}
       {room.about ? <Text tone="muted">{room.about}</Text> : null}
+      {needs ? <Text>{needs}</Text> : null}
       {run.everyone.length > 1 ? (
         <Choices
           label={t("gym.oneToOne.whoFor")}

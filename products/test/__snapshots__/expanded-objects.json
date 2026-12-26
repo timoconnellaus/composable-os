@@ -23,7 +23,9 @@
         "online",
         "agesFrom",
         "agesTo",
-        "agesIn"
+        "agesIn",
+        "needs",
+        "askFirst"
       ]
     },
     "description": "A kind of class (Strength, Yoga, Kids): what a series and its classes are of, with its booking rules when they differ from the organisation's.",
@@ -156,6 +158,12 @@
         "personApproves": true,
         "type": "boolean"
       },
+      "askFirst": {
+        "description": "{Term:customers} ask for a place in its classes, and staff say yes or no on Today.",
+        "label": "Ask first",
+        "personApproves": true,
+        "type": "boolean"
+      },
       "agesFrom": {
         "description": "The youngest it is for. Empty: no youngest.",
         "label": "Ages from",
@@ -190,6 +198,60 @@
         "personApproves": true,
         "type": "select"
       },
+      "needs": {
+        "description": "What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`). needs.choices lists what can be asked for. Empty: nothing.",
+        "label": "Needs",
+        "personApproves": true,
+        "schema": {
+          "root": {
+            "fields": {
+              "match": {
+                "optional": true,
+                "options": [
+                  "all",
+                  "any"
+                ],
+                "type": "choice"
+              },
+              "under": {
+                "integer": true,
+                "max": 100,
+                "min": 1,
+                "optional": true,
+                "type": "number"
+              },
+              "items": {
+                "max": 10,
+                "min": 1,
+                "of": {
+                  "fields": {
+                    "of": {
+                      "max": 81,
+                      "min": 1,
+                      "type": "text"
+                    },
+                    "id": {
+                      "max": 64,
+                      "min": 1,
+                      "type": "text"
+                    },
+                    "upTo": {
+                      "max": 64,
+                      "min": 1,
+                      "optional": true,
+                      "type": "text"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "document"
+      },
       "rosterBeforeMinutes": {
         "description": "Minutes before each class counted in its {term:staffmember}'s pay hours (set-up). Empty: none. They never stop a {term:staffmember} taking the class before.",
         "label": "Set-up minutes (pay)",
@@ -212,6 +274,9 @@
     "icon": "users",
     "label": "Class type",
     "navigation": "settings",
+    "needs": {
+      "field": "needs"
+    },
     "place": {
       "key": "bookings"
     },
@@ -225,7 +290,9 @@
         "online",
         "agesFrom",
         "agesTo",
-        "agesIn"
+        "agesIn",
+        "needs",
+        "askFirst"
       ],
       "when": [
         {
@@ -659,6 +726,60 @@
         "personApproves": true,
         "type": "select"
       },
+      "needs": {
+        "description": "What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`). needs.choices lists what can be asked for. Empty: nothing.",
+        "label": "Needs",
+        "personApproves": true,
+        "schema": {
+          "root": {
+            "fields": {
+              "match": {
+                "optional": true,
+                "options": [
+                  "all",
+                  "any"
+                ],
+                "type": "choice"
+              },
+              "under": {
+                "integer": true,
+                "max": 100,
+                "min": 1,
+                "optional": true,
+                "type": "number"
+              },
+              "items": {
+                "max": 10,
+                "min": 1,
+                "of": {
+                  "fields": {
+                    "of": {
+                      "max": 81,
+                      "min": 1,
+                      "type": "text"
+                    },
+                    "id": {
+                      "max": 64,
+                      "min": 1,
+                      "type": "text"
+                    },
+                    "upTo": {
+                      "max": 64,
+                      "min": 1,
+                      "optional": true,
+                      "type": "text"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "document"
+      },
       "notes": {
         "label": "Notes",
         "type": "longText"
@@ -670,6 +791,9 @@
     },
     "label": "Room",
     "navigation": "settings",
+    "needs": {
+      "field": "needs"
+    },
     "place": {
       "key": "bookings"
     },
@@ -687,7 +811,8 @@
         "payThere",
         "agesFrom",
         "agesTo",
-        "agesIn"
+        "agesIn",
+        "needs"
       ]
     },
     "titleField": "name"
@@ -1142,6 +1267,10 @@
           {
             "label": "No date of birth",
             "value": "birth_date_needed"
+          },
+          {
+            "label": "Without what it needs",
+            "value": "needs"
           },
           {
             "label": "On hold",
@@ -2451,6 +2580,10 @@
             "value": "birth_date_needed"
           },
           {
+            "label": "Without what it needs",
+            "value": "needs"
+          },
+          {
             "label": "On hold",
             "value": "person_on_hold"
           },
@@ -2693,7 +2826,10 @@
             "host"
           ]
         },
-        "staffOnly": "class.classType.staffOnly",
+        "staffOnly": [
+          "class.classType.staffOnly",
+          "class.classType.askFirst"
+        ],
         "window": {
           "from": {
             "at": "class.startsAt",
@@ -2758,7 +2894,10 @@
             "customer"
           ],
           "from": "waiting",
-          "staffOnly": "class.classType.staffOnly",
+          "staffOnly": [
+            "class.classType.staffOnly",
+            "class.classType.askFirst"
+          ],
           "to": "booked",
           "window": {
             "from": {
@@ -3250,6 +3389,218 @@
       }
     ]
   },
+  "bookings.ask": {
+    "agesOf": {
+      "enter": [
+        "asked"
+      ],
+      "of": "class.classType",
+      "on": "class.startsAt",
+      "person": "person",
+      "zone": "class.timezone"
+    },
+    "customer": {
+      "createOnly": [
+        "class"
+      ],
+      "field": "person",
+      "guardians": {
+        "madeBy": "madeBy",
+        "write": true
+      },
+      "read": [
+        "person",
+        "class",
+        "state"
+      ],
+      "write": [
+        "class",
+        "state"
+      ]
+    },
+    "description": "One person asking for a place in one class of a class type that is asked for first. Staff answer it on Today.",
+    "fields": {
+      "title": {
+        "label": "Title",
+        "type": "text"
+      },
+      "class": {
+        "label": "Class",
+        "required": true,
+        "to": "bookings.class",
+        "type": "relation"
+      },
+      "person": {
+        "label": "Person",
+        "required": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "state": {
+        "label": "Answer",
+        "options": [
+          {
+            "label": "Asked",
+            "value": "asked"
+          },
+          {
+            "label": "Yes",
+            "value": "yes"
+          },
+          {
+            "label": "No",
+            "value": "no"
+          },
+          {
+            "label": "Taken back",
+            "value": "withdrawn"
+          },
+          {
+            "label": "Not answered",
+            "value": "ended"
+          }
+        ],
+        "track": "timeline",
+        "type": "select"
+      },
+      "madeBy": {
+        "description": "The {term:customer} who asked, set by the host: the person themselves, or the parent or guardian who asked for them.",
+        "label": "Asked by ({term:customer})",
+        "readOnly": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "answeredAt": {
+        "label": "Answered",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "answeredBy": {
+        "description": "The staff account that said yes or no.",
+        "label": "Answered by",
+        "readOnly": true,
+        "type": "user"
+      }
+    },
+    "icon": "hand",
+    "indexes": [
+      [
+        "class",
+        "state"
+      ],
+      [
+        "person",
+        "state"
+      ],
+      [
+        "state"
+      ]
+    ],
+    "label": "Ask for a place",
+    "personRules": {
+      "at": "class.startsAt",
+      "enter": [
+        "asked"
+      ],
+      "person": "person",
+      "what": [
+        "class.classType"
+      ],
+      "zone": "class.timezone"
+    },
+    "place": {
+      "key": "bookings",
+      "order": 34
+    },
+    "plural": "Asks for a place",
+    "states": {
+      "after": [
+        {
+          "at": "class.startsAt",
+          "from": "asked",
+          "minutesAfter": 0,
+          "to": "ended"
+        }
+      ],
+      "create": {
+        "closed": "class.closed",
+        "window": {
+          "until": {
+            "at": "class.startsAt",
+            "minutesBefore": {
+              "field": "class.classType.closesMinutes",
+              "setting": "closesMinutes"
+            }
+          }
+        }
+      },
+      "field": "state",
+      "follows": {
+        "from": [
+          "asked"
+        ],
+        "relation": "class",
+        "when": {
+          "cancelled": "ended"
+        }
+      },
+      "initial": "asked",
+      "moves": [
+        {
+          "by": [
+            "staff"
+          ],
+          "from": "asked",
+          "to": "yes"
+        },
+        {
+          "by": [
+            "staff"
+          ],
+          "from": "asked",
+          "to": "no"
+        },
+        {
+          "by": [
+            "staff",
+            "customer"
+          ],
+          "final": true,
+          "from": "asked",
+          "to": "withdrawn"
+        },
+        {
+          "by": [
+            "host"
+          ],
+          "final": true,
+          "from": "asked",
+          "to": "ended"
+        }
+      ]
+    },
+    "timelineLinks": [
+      "person"
+    ],
+    "titleDefault": {
+      "from": [
+        "person"
+      ]
+    },
+    "titleField": "title",
+    "unique": [
+      {
+        "fields": [
+          "person",
+          "class"
+        ],
+        "states": [
+          "asked",
+          "no"
+        ]
+      }
+    ]
+  },
   "bookings.service": {
     "ages": {
       "from": "agesFrom",
@@ -3277,6 +3628,7 @@
         "payThere",
         "whoBooks",
         "video",
+        "needs",
         "videoLink"
       ]
     },
@@ -3410,6 +3762,60 @@
         "personApproves": true,
         "type": "select"
       },
+      "needs": {
+        "description": "What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`). needs.choices lists what can be asked for. Empty: nothing.",
+        "label": "Needs",
+        "personApproves": true,
+        "schema": {
+          "root": {
+            "fields": {
+              "match": {
+                "optional": true,
+                "options": [
+                  "all",
+                  "any"
+                ],
+                "type": "choice"
+              },
+              "under": {
+                "integer": true,
+                "max": 100,
+                "min": 1,
+                "optional": true,
+                "type": "number"
+              },
+              "items": {
+                "max": 10,
+                "min": 1,
+                "of": {
+                  "fields": {
+                    "of": {
+                      "max": 81,
+                      "min": 1,
+                      "type": "text"
+                    },
+                    "id": {
+                      "max": 64,
+                      "min": 1,
+                      "type": "text"
+                    },
+                    "upTo": {
+                      "max": 64,
+                      "min": 1,
+                      "optional": true,
+                      "type": "text"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "document"
+      },
       "whoBooks": {
         "default": "members_visitors",
         "label": "Who books it",
@@ -3494,6 +3900,9 @@
     ],
     "label": "Service",
     "navigation": "settings",
+    "needs": {
+      "field": "needs"
+    },
     "place": {
       "key": "bookings"
     },
@@ -3508,7 +3917,8 @@
         "uses",
         "payThere",
         "whoBooks",
-        "video"
+        "video",
+        "needs"
       ],
       "when": [
         {
@@ -4070,6 +4480,10 @@
           {
             "label": "No date of birth",
             "value": "birth_date_needed"
+          },
+          {
+            "label": "Without what it needs",
+            "value": "needs"
           },
           {
             "label": "On hold",
@@ -13452,6 +13866,16 @@
     ],
     "label": "Level",
     "navigation": "settings",
+    "needed": {
+      "as": "level",
+      "by": "levels.standing",
+      "in": "set",
+      "order": "order",
+      "person": "person",
+      "states": [
+        "given"
+      ]
+    },
     "place": {
       "key": "people",
       "order": 41
@@ -13520,6 +13944,20 @@
     ],
     "label": "Skill",
     "navigation": "settings",
+    "needed": {
+      "as": "skill",
+      "by": "levels.done",
+      "from": [
+        "fromClass",
+        "fromOneToOne"
+      ],
+      "in": "set",
+      "person": "person",
+      "states": [
+        "done"
+      ],
+      "until": "runsOut"
+    },
     "place": {
       "key": "people",
       "order": 42
@@ -14151,6 +14589,60 @@
         "to": "memberships.plan",
         "type": "relation"
       },
+      "needs": {
+        "description": "What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`). needs.choices lists what can be asked for. Empty: nothing.",
+        "label": "Needs",
+        "personApproves": true,
+        "schema": {
+          "root": {
+            "fields": {
+              "match": {
+                "optional": true,
+                "options": [
+                  "all",
+                  "any"
+                ],
+                "type": "choice"
+              },
+              "under": {
+                "integer": true,
+                "max": 100,
+                "min": 1,
+                "optional": true,
+                "type": "number"
+              },
+              "items": {
+                "max": 10,
+                "min": 1,
+                "of": {
+                  "fields": {
+                    "of": {
+                      "max": 81,
+                      "min": 1,
+                      "type": "text"
+                    },
+                    "id": {
+                      "max": 64,
+                      "min": 1,
+                      "type": "text"
+                    },
+                    "upTo": {
+                      "max": 64,
+                      "min": 1,
+                      "optional": true,
+                      "type": "text"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "document"
+      },
       "trialDays": {
         "description": "Empty or 0: charged from the start. A person gets one trial on any plan.",
         "label": "Free trial (days)",
@@ -14320,6 +14812,9 @@
     },
     "icon": "repeat",
     "label": "Membership plan",
+    "needs": {
+      "field": "needs"
+    },
     "place": {
       "key": "people",
       "order": 30
@@ -14340,11 +14835,12 @@
         "weekdays",
         "fromMinute",
         "untilMinute",
-        "rooms",
-        "roomUses",
         "agesFrom",
         "agesTo",
         "agesIn",
+        "needs",
+        "rooms",
+        "roomUses",
         "trialDays",
         "opensDays",
         "closesMinutes"
@@ -15413,6 +15909,60 @@
         "to": "memberships.plan",
         "type": "relation"
       },
+      "needs": {
+        "description": "What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`). needs.choices lists what can be asked for. Empty: nothing.",
+        "label": "Needs",
+        "personApproves": true,
+        "schema": {
+          "root": {
+            "fields": {
+              "match": {
+                "optional": true,
+                "options": [
+                  "all",
+                  "any"
+                ],
+                "type": "choice"
+              },
+              "under": {
+                "integer": true,
+                "max": 100,
+                "min": 1,
+                "optional": true,
+                "type": "number"
+              },
+              "items": {
+                "max": 10,
+                "min": 1,
+                "of": {
+                  "fields": {
+                    "of": {
+                      "max": 81,
+                      "min": 1,
+                      "type": "text"
+                    },
+                    "id": {
+                      "max": 64,
+                      "min": 1,
+                      "type": "text"
+                    },
+                    "upTo": {
+                      "max": 64,
+                      "min": 1,
+                      "optional": true,
+                      "type": "text"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "document"
+      },
       "onePerPerson": {
         "description": "A person buys one of these once, across every pass type marked so, signed in.",
         "label": "Intro offer: one per person",
@@ -15446,6 +15996,9 @@
     },
     "icon": "ticket",
     "label": "Pass type",
+    "needs": {
+      "field": "needs"
+    },
     "place": {
       "key": "people",
       "order": 32
@@ -15459,6 +16012,7 @@
         "price",
         "uses",
         "validDays",
+        "covers",
         "classTypes",
         "weekdays",
         "fromMinute",
@@ -15466,6 +16020,7 @@
         "agesFrom",
         "agesTo",
         "agesIn",
+        "needs",
         "onePerPerson",
         "opensDays",
         "closesMinutes"
@@ -15795,6 +16350,10 @@
           {
             "label": "No date of birth",
             "value": "birth_date_needed"
+          },
+          {
+            "label": "Without what it needs",
+            "value": "needs"
           },
           {
             "label": "On hold",

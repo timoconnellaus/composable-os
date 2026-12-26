@@ -149,6 +149,8 @@ describe("bookings pack (test host)", () => {
       "booking",
       // Stage 166 (ADR 2260): the same class every week.
       "repeat",
+      // Stage 157 (ADR 2172): somebody asking for a place, in a class type that is asked for.
+      "ask",
       // Stage 49 step 5 (ADR 0764): one-to-one sessions (test/appointments.test.ts).
       "service",
       // Stage 152 (ADR 2120): a service's other lengths, and what one of the staff costs on top.
@@ -174,10 +176,14 @@ describe("bookings pack (test host)", () => {
       "reminderMinutes",
       "dropInPrice",
       "staffOnly",
+      // Whose places are asked for (stage 157, ADR 2172).
+      "askFirst",
       // Who it is for (stage 144, ADR 2041).
       "agesFrom",
       "agesTo",
       "agesIn",
+      // What somebody needs first (stage 157, ADR 2170).
+      "needs",
       // Pay only (stage 45 step 6, ADR 0627): set-up and pack-down minutes for the coach.
       "rosterBeforeMinutes",
       "rosterAfterMinutes",
@@ -240,7 +246,10 @@ describe("bookings pack (test host)", () => {
         },
       },
     });
-    expect(states?.create?.staffOnly).toEqual("class.classType.staffOnly");
+    expect(states?.create?.staffOnly).toEqual([
+      "class.classType.staffOnly",
+      "class.classType.askFirst",
+    ]);
     // A class that is not scheduled binds staff too (ADR 0507).
     expect(states?.create?.closed).toEqual("class.closed");
     // A class the host cancels moves its live bookings with it.
@@ -346,6 +355,9 @@ describe("bookings pack (test host)", () => {
       "outside.classes",
       // A special day (stage 145).
       "openingHours.day.get",
+      // What a class type needs first (stage 157).
+      "needs.choices",
+      "needs.check",
       // Rooms (stage 158): a room's free times, which of its limits a time booked at the desk passes,
       // and what is in the rooms.
       "rooms.free",
@@ -411,6 +423,9 @@ describe("bookings pack (test host)", () => {
       ["myOneToOnes", ["customer"], "read"],
       ["cancelOneToOne", ["customer"], "write"],
       ["moveOneToOne", ["customer"], "write"],
+      // Asking for a place (stage 157).
+      ["askPlace", ["customer"], "write"],
+      ["takeBackAsk", ["customer"], "write"],
       // Rooms a member books (stage 158).
       ["rooms", ["customer", "public"], "read"],
       ["roomTimes", ["customer", "public"], "read"],
@@ -666,6 +681,9 @@ describe("bookings pack (test host)", () => {
         classType: "ct_1",
         stream: null,
         ages: null,
+        needs: null,
+        askFirst: false,
+        asked: null,
         startsAt: CLASS.startsAt,
         endsAt: CLASS.endsAt,
         timeZone: "Australia/Sydney",
@@ -1183,6 +1201,7 @@ describe("bookings pack (test host)", () => {
         id: "bkg_1",
         person: { id: "per_ann", name: "Ann" },
         state: "booked",
+        missing: false,
         paidAtDesk: true,
         holderId: null,
         bookedBy: null,
@@ -1439,6 +1458,7 @@ describe("bookings pack (test host)", () => {
         healthNote: true,
         online: false,
         onHold: false,
+        missing: false,
       },
     ]);
     // A list the host gives no mark for (the assistant reading it): no mark, the list as before.

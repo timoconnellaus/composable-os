@@ -16,6 +16,7 @@ import { useId, useState } from "react";
 export type AnywayRule =
   | "ages"
   | "birth_date_needed"
+  | "needs"
   | "person_on_hold"
   | "person_limited"
   | "not_open"

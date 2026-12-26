@@ -16,6 +16,7 @@
 //
 // The code is answered by `door.code.get` and `me.getIn.code` alone, and each hides it from its own
 // audit row. None of the three code operations is open to an AI, MCP, an automation or pack code.
+import { needsSchema } from "@composable-os/sdk";
 import { z } from "zod";
 import { attachedDocuments } from "../agreements/due.ts";
 import { type BookedNow, bookedBetween } from "../door/booked.ts";
@@ -39,6 +40,7 @@ import {
   type PlaceNow,
   placeNow,
 } from "../door/may.ts";
+import { writeDoorNeeds } from "../door/needs.ts";
 import {
   DOOR_WAYS,
   GETS_IN,
@@ -52,6 +54,7 @@ import { queueVisit, tickedValues, VISIT_HOURS, VISIT_HOWS } from "../door/visit
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import { MAIN_LOCATION_ID } from "../fields/location.ts";
+import { assertNeedsHere } from "../needs/write.ts";
 import { type Weekly, weeklySchema } from "../opening/hours.ts";
 import { storedHours } from "../opening/load.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
@@ -125,6 +128,9 @@ const settingsFields = {
   helpPhone: line(40).describe("Who to call after hours, shown when nobody is on"),
   defibrillator: line(200).describe("Where it is, shown when nobody is on"),
   firstAid: line(200).describe("Where the kit is, shown when nobody is on"),
+  needs: needsSchema
+    .nullable()
+    .describe("Levels or skills people must have first (needs.choices lists them); null: nothing"),
 };
 
 const planOut = z.object({
@@ -231,6 +237,7 @@ export const doorSettingsUpdate = defineOperation({
     helpPhone: settingsFields.helpPhone.optional(),
     defibrillator: settingsFields.defibrillator.optional(),
     firstAid: settingsFields.firstAid.optional(),
+    needs: settingsFields.needs.optional(),
     plans: z
       .array(
         z.object({
@@ -262,6 +269,10 @@ export const doorSettingsUpdate = defineOperation({
       throw new ConflictError("Set the door code first.", { rule: "no_door_code", field: "way" });
     }
     if (JSON.stringify(after) !== JSON.stringify(before)) {
+      if (JSON.stringify(after.needs) !== JSON.stringify(before.needs)) {
+        if (after.needs) await assertNeedsHere(ctx.db, after.needs, "needs");
+        writeDoorNeeds(ctx, id, after.needs);
+      }
       const values = {
         way: after.way,
         remind_weeks: after.remindWeeks,
@@ -406,6 +417,7 @@ const REASON_LABELS: Record<DoorReasonCode, string> = {
   plan_hours: "Outside their plan's times",
   bookings_only: "Nothing booked now",
   staffed_only: "Only while staff are here",
+  needs: "Something they need first",
   birth_date_needed: "No date of birth",
   too_young: "Too young when nobody is on",
   sign_alone: "Extra document not signed",
@@ -463,7 +475,7 @@ export const doorMay = defineOperation({
   name: "door.may",
   description:
     "Whether a person may come in at a location right now, and the first thing that stops them: a " +
-    "hold, no plan, closed, outside their plan's times, too young when nobody is on, something to " +
+    "hold, no plan, closed, outside their plan's times, something they need first, too young when nobody is on, something to " +
     "sign, money owed. Also what they are booked into about now. asked code judges it as the " +
     "door code on their own phone is; desk as staff and the check-in tablet do. Read-only.",
   input: z.object({

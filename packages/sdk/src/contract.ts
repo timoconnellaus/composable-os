@@ -26,6 +26,7 @@ import type { FieldFormat } from "./manifest.ts";
 import type { MeasureSpec } from "./measures.ts";
 import type { MessageBlanksObjectSpec } from "./message-blanks.ts";
 import type { MineSpec } from "./mine.ts";
+import type { NeededSpec, NeedsSpec } from "./needs.ts";
 import type { OccupiesSpec } from "./occupies.ts";
 import type { PartiesSpec } from "./parties.ts";
 import type { PersonRulesSpec } from "./person-rules.ts";
@@ -463,6 +464,16 @@ export interface ObjectSpec {
    * a class attended. New and coming back are read from it.
    */
   joined?: JoinedSpec;
+  /**
+   * What someone must have first (see NeedsSpec, ADR 2170): the field that holds it. Checked when
+   * someone buys it, and on the records that name it with `agesOf`.
+   */
+  needs?: NeedsSpec;
+  /**
+   * A record of it is something a person can have and something else can need (see NeededSpec, ADR
+   * 2170): a level, a skill. Names the records that say who has it.
+   */
+  needed?: NeededSpec;
   /**
    * A health-note list (see HealthNotesSpec, ADR 0643): this object's records make a list staff
    * read (a class's bookings), on which the host may mark a yes on someone's health form.
@@ -1091,6 +1102,26 @@ export interface ExtensionContext {
    * personId)`). Anywhere else the host refuses the call's answer.
    */
   live: LiveModule;
+  /**
+   * Saves several things as one unit (ADR 2601): everything called through the `ops` it gives is
+   * kept when `work` finishes, and none of it when `work` throws or any save in it fails.
+   *
+   *   const order = await ctx.together(async (ops) => {
+   *     const made = await ops.call<{ id: string }>("record.create", { object, values });
+   *     await ops.call("record.update", { object: stock, id, values: { left } });
+   *     return made.id;
+   *   });
+   *
+   * Each call is checked, and recorded, as `ctx.ops.call` is, and a read in it sees the saves
+   * before it. The business's other saves wait while it runs, so work out what to save first: at
+   * most 20 calls and 5 seconds, of the record, task and activity operations only. A call that
+   * would wait for a person's approval undoes it all. While it is open, `ctx.ops`, `ctx.storage`
+   * and the rest are refused.
+   *
+   * Only for a pack this release runs in the host process, and not in a tool a customer called;
+   * anywhere else it throws and saves nothing.
+   */
+  together<T>(work: (ops: OpsModule) => Promise<T>): Promise<T>;
 }
 
 /** `ctx.live` (ADR 1030). */

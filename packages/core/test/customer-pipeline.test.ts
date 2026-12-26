@@ -201,6 +201,8 @@ describe("default closed (criterion 1)", () => {
       // Stage 154 (ADR 2141): what they are given for their own record (a class's online link).
       "my.given",
       "my.list",
+      // Stage 157 (ADR 2170): what something needs, and whether they or their child have it.
+      "needs.check",
       // Stage 145 (ADR 2050): when the business is open and staffed.
       "openingHours.now",
       // Stage 34 step 4 (ADR 0693): a promo code on their own pending order, and off it.
@@ -304,6 +306,8 @@ describe("default closed (criterion 1)", () => {
       "invoice.view",
       "media.play",
       "media.serve",
+      // Stage 157 (ADR 2170): what a class, a plan or a pass needs, in words, and nobody's levels.
+      "needs.check",
       // Stage 145 (ADR 2050): the website says the opening hours.
       "openingHours.now",
       "order.applyCode",
@@ -743,6 +747,8 @@ describe("the closed handler context (ADR 0413)", () => {
       // Stage 42 (ADR 0476) and stage 28 (ADR 0444): they read which records show an item.
       "media.play",
       "media.serve",
+      // Stage 157 (ADR 2170): what something needs, and whether they or their child have it.
+      "needs.check",
       // Stage 145 (ADR 2050): the hours and the closed dates; rooms go through the seam.
       "openingHours.now",
       // Stage 34 step 4 (ADR 0693): the host reprices the caller's own pending order with a code.

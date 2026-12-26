@@ -223,6 +223,8 @@ export function planFromState(
       ...(object.agesOf ? { agesOf: object.agesOf } : {}),
       ...(object.whoCan ? { whoCan: object.whoCan } : {}),
       ...(object.joined ? { joined: object.joined } : {}),
+      ...(object.needs ? { needs: object.needs } : {}),
+      ...(object.needed ? { needed: object.needed } : {}),
       ...(object.healthNotes ? { healthNotes: object.healthNotes } : {}),
       ...(object.personRules ? { personRules: object.personRules } : {}),
       ...(object.states ? { states: object.states } : {}),

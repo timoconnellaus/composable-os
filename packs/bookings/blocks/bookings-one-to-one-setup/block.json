@@ -2,7 +2,12 @@
   "name": "bookings-one-to-one-setup",
   "pack": "bookings",
   "skin": "web",
-  "operations": ["x.bookings.oneToOneSetup", "x.bookings.oneToOneSave", "settings.get"],
+  "operations": [
+    "x.bookings.oneToOneSetup",
+    "x.bookings.oneToOneSave",
+    "settings.get",
+    "needs.choices"
+  ],
   "files": ["setup.tsx", "edit.tsx", "draft.ts", "preview.tsx", "LICENSE"],
   "dependsOn": [
     "ui-alert",
@@ -11,6 +16,7 @@
     "ui-field",
     "ui-input",
     "ui-item",
+    "ui-needs-pick",
     "ui-page-layout",
     "ui-picker",
     "ui-select",

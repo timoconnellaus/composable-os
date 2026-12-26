@@ -12525,6 +12525,222 @@
           "width": 480
         }
       ]
+    },
+    {
+      "name": "Needs pick",
+      "ref": "packages/ui/src/components/needs-pick.tsx#NeedsPick",
+      "variants": [
+        {
+          "values": {},
+          "props": {
+            "lists": [
+              {
+                "of": "levels.level",
+                "label": "Level",
+                "id": "belts",
+                "title": "Belts",
+                "ordered": true,
+                "items": [
+                  {
+                    "id": "white",
+                    "title": "White belt"
+                  },
+                  {
+                    "id": "yellow",
+                    "title": "Yellow belt"
+                  },
+                  {
+                    "id": "orange",
+                    "title": "Orange belt"
+                  }
+                ]
+              },
+              {
+                "of": "levels.skill",
+                "label": "Skill",
+                "id": "intro",
+                "title": "Start here",
+                "ordered": false,
+                "items": [
+                  {
+                    "id": "induction",
+                    "title": "Induction"
+                  }
+                ]
+              }
+            ],
+            "value": null
+          },
+          "width": 480
+        },
+        {
+          "values": {},
+          "props": {
+            "lists": [
+              {
+                "of": "levels.level",
+                "label": "Level",
+                "id": "belts",
+                "title": "Belts",
+                "ordered": true,
+                "items": [
+                  {
+                    "id": "white",
+                    "title": "White belt"
+                  },
+                  {
+                    "id": "yellow",
+                    "title": "Yellow belt"
+                  },
+                  {
+                    "id": "orange",
+                    "title": "Orange belt"
+                  }
+                ]
+              },
+              {
+                "of": "levels.skill",
+                "label": "Skill",
+                "id": "intro",
+                "title": "Start here",
+                "ordered": false,
+                "items": [
+                  {
+                    "id": "induction",
+                    "title": "Induction"
+                  }
+                ]
+              }
+            ],
+            "value": {
+              "match": "all",
+              "under": null,
+              "items": [
+                {
+                  "of": "levels.level",
+                  "id": "yellow"
+                }
+              ]
+            }
+          },
+          "width": 480
+        },
+        {
+          "values": {},
+          "props": {
+            "lists": [
+              {
+                "of": "levels.level",
+                "label": "Level",
+                "id": "belts",
+                "title": "Belts",
+                "ordered": true,
+                "items": [
+                  {
+                    "id": "white",
+                    "title": "White belt"
+                  },
+                  {
+                    "id": "yellow",
+                    "title": "Yellow belt"
+                  },
+                  {
+                    "id": "orange",
+                    "title": "Orange belt"
+                  }
+                ]
+              },
+              {
+                "of": "levels.skill",
+                "label": "Skill",
+                "id": "intro",
+                "title": "Start here",
+                "ordered": false,
+                "items": [
+                  {
+                    "id": "induction",
+                    "title": "Induction"
+                  }
+                ]
+              }
+            ],
+            "value": {
+              "match": "any",
+              "under": 17,
+              "items": [
+                {
+                  "of": "levels.level",
+                  "id": "white",
+                  "upTo": "orange"
+                },
+                {
+                  "of": "levels.skill",
+                  "id": "induction"
+                }
+              ]
+            }
+          },
+          "width": 480
+        },
+        {
+          "values": {},
+          "props": {
+            "lists": [
+              {
+                "of": "levels.level",
+                "label": "Level",
+                "id": "belts",
+                "title": "Belts",
+                "ordered": true,
+                "items": [
+                  {
+                    "id": "white",
+                    "title": "White belt"
+                  },
+                  {
+                    "id": "yellow",
+                    "title": "Yellow belt"
+                  },
+                  {
+                    "id": "orange",
+                    "title": "Orange belt"
+                  }
+                ]
+              },
+              {
+                "of": "levels.skill",
+                "label": "Skill",
+                "id": "intro",
+                "title": "Start here",
+                "ordered": false,
+                "items": [
+                  {
+                    "id": "induction",
+                    "title": "Induction"
+                  }
+                ]
+              }
+            ],
+            "value": {
+              "match": "any",
+              "under": 17,
+              "items": [
+                {
+                  "of": "levels.level",
+                  "id": "white",
+                  "upTo": "orange"
+                },
+                {
+                  "of": "levels.skill",
+                  "id": "induction"
+                }
+              ]
+            },
+            "disabled": true
+          },
+          "width": 480
+        }
+      ]
     }
   ]
 }

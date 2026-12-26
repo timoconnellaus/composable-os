@@ -3,8 +3,8 @@
 // and the step that fixes it. The first that stops them is the one said, in this order:
 //
 //   a hold · what they have (a plan or pass that opens here, or a booking around now) · the hours it
-//   is open · when their plan gets in · nobody on: the plan, their age, the extra documents · the
-//   documents for getting in · money owed
+//   is open · when their plan gets in · what they must have first · nobody on: the plan, their age, the
+//   extra documents · the documents for getting in · money owed
 //
 // A booking with money still to pay opens nothing by itself (`personRules.came.paid`): where nothing
 // else lets them in, paying for it is what they are asked to do.
@@ -14,9 +14,12 @@
 import { flag } from "@composable-os/db";
 import { formatMinor } from "@composable-os/sdk/display";
 import type { Kysely } from "kysely";
+import { savedName } from "../ages/enforce.ts";
 import { businessDayAt, personAgeOn } from "../ages/store.ts";
 import { agreementsDue } from "../agreements/due.ts";
 import { NotFoundError } from "../errors.ts";
+import { refusalFor } from "../needs/enforce.ts";
+import { askedItems, needFacts } from "../needs/facts.ts";
 import { type HoursState, openOn, staffedOn, stateAt, type Weekly } from "../opening/hours.ts";
 import { hoursOf, type Place } from "../opening/load.ts";
 import type { HandlerContext } from "../operation.ts";
@@ -53,6 +56,7 @@ export const DOOR_REASONS = [
   "plan_hours",
   "bookings_only",
   "staffed_only",
+  "needs",
   "birth_date_needed",
   "too_young",
   "sign_alone",
@@ -267,7 +271,9 @@ async function* reasonsFor(
   // What they are booked into lets them in by itself, a little before it starts until it ends.
   if (!booked.some((b) => !b.unpaid)) {
     const toPay = booked[0];
+    let onPlan = true;
     for await (const reason of planReasons()) {
+      onPlan = false;
       if (!toPay) {
         yield reason;
         continue;
@@ -277,6 +283,9 @@ async function* reasonsFor(
       });
       break;
     }
+    // Needs are asked of whoever comes in on a plan, with something booked still to pay for or not: a
+    // booking that lets them in, an induction say, was asked its own.
+    if (!toPay || onPlan) yield* needsReason();
   }
 
   if (alone && here.door.aloneAge !== null) {
@@ -328,6 +337,24 @@ async function* reasonsFor(
           "message",
           "A payment for your plan is overdue. Message the {term:business}.",
         );
+  }
+
+  /** What the location asks people to have first (stage 157). */
+  async function* needsReason(): AsyncGenerator<DoorReason> {
+    const { needs } = here.door;
+    if (!needs || !askedItems(needs).length) return;
+    const today = await businessDayAt(ctx.db, now, zone);
+    const refusal = await refusalFor(ctx, await needFacts(ctx.db, [needs], [personId], today), {
+      title: needs.under === null ? "Getting in" : "getting in",
+      needs,
+      who: { personId, name: await savedName(ctx.db, personId), self: true },
+      toThem: true,
+      age: () => personAgeOn(ctx.db, personId, today),
+    });
+    if (!refusal) return;
+    yield refusal.rule === "birth_date_needed"
+      ? says("birth_date_needed", "birth_date", refusal.message)
+      : says("needs", refusal.from.length ? "book" : "message", refusal.message);
   }
 
   /** What their plans and passes, and the hours it is open, say. */

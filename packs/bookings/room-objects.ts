@@ -3,7 +3,15 @@
 // declared here: what shares the room and what takes it whole (`occupies.people`), the times it can
 // be booked and the most one person has of it (`occupies.open`), what pays (`allowance`), and until
 // when a cancel or a move is free (the states' windows).
-import { AGES, ageFields, anywayFields, type FieldSpec, type ObjectSpec } from "@composable-os/sdk";
+import {
+  AGES,
+  ageFields,
+  anywayFields,
+  type FieldSpec,
+  NEEDS,
+  needsField,
+  type ObjectSpec,
+} from "@composable-os/sdk";
 
 /** What a booked room's bookings hold it in: booked, and once they have come. */
 const LIVE = ["booked", "attended"];
@@ -96,6 +104,8 @@ export const roomBookingFields = {
   // staff; {term:customers} only where it is theirs to book, which the host sees to first.
   owable: { type: "formula", label: "Booked now, paid for later", expression: "true" },
   ...ageFields(),
+  // A level or a skill they need first (stage 157, ADR 2170).
+  ...needsField(),
 } as const satisfies Record<string, FieldSpec>;
 
 /** What anyone reads of a room, before they book it. Its name and hours were public already. */
@@ -112,6 +122,7 @@ export const ROOM_READ = [
   AGES.from,
   AGES.to,
   AGES.in,
+  NEEDS.field,
 ];
 
 const price = (label: string, description: string) =>

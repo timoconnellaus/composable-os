@@ -57,6 +57,8 @@ Bookings'. It needs no Programs.
   for students also says what they pay once it stops being theirs.
 - **Plan to suggest**: a pass type may name a plan. Three days before the pass ends its holder is emailed
   that plan, once, unless they have a membership or a longer pass, or it is not for them.
+- **Needs**: a plan or a pass type may need a level or a skill first (an induction). It goes by what the
+  person who will hold it has. Its page shows what is needed, and where to get it, in place of Join.
 
 ## How the pieces fit
 

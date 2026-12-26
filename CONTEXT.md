@@ -569,6 +569,12 @@ permissions, and in the sandbox everywhere else. An extension written by a busin
 does.
 _Avoid_: trusted extension, native pack
 
+**Unit** (ADR 2601)
+Several operations a pack in the host saves together, with `ctx.together`: all are kept or none is.
+Each still has its own checks and audit row. It is short, because the client's other saves wait for
+it.
+_Avoid_: transaction (in what a pack author reads), batch (one operation's own writes)
+
 **Sandbox function** (stage 69, ADR 1315)
 A client's own Lambda function on a fleet, `<functionPrefix>-<client>`, where its pack code,
 extension code, saved producers and Code Mode scripts run, a new process per run. It sits in the
@@ -4233,6 +4239,17 @@ _Avoid_: competency, requirement, certificate
 **Ready** (the Levels pack; stage 147)
 Said of a person who has done everything their next level takes. Someone is never ready for a level
 that asks for nothing: staff give it.
+
+**Needs** (stage 157, ADR 2170)
+What somebody must have before they book, join, buy or get in: a level or higher, or a skill. All of a
+list or any one, for everyone or for people under an age. Set on a class type, a one to one, a plan, a pass
+type or a location's door, and asked by the host. Shown as "Needs Reformer Intro".
+_Avoid_: prerequisite, requirement, eligibility
+
+**Ask first** and **ask for a place** (the Bookings pack; stage 157, ADR 2172)
+A class type nobody books themselves, where a person asks for a place and staff say yes or no on Today. The
+ask (`bookings.ask`) holds no place and spends nothing. Yes books them as the desk would.
+_Avoid_: request, application, approval (a held call an AI made)
 
 **Item** (the Equipment pack; stage 59, ADR 0862)
 One thing a business owns and looks after (`equipment.item`): a treadmill, a rack, the sauna, a

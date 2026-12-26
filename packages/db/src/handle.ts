@@ -15,6 +15,11 @@ export interface CrmDb {
   /** The database's size in bytes, or null where the runtime does not report it. */
   size?(): Promise<number | null>;
   /**
+   * Set on the handle of an open unit only (ADR 2601, open-unit.ts): several operations saved as
+   * one. Everything run through such a handle is kept or undone with the rest of the unit.
+   */
+  readonly unit?: UnitHooks;
+  /**
    * The same database, read-only: a statement that writes (insert, update, delete, replace, DDL)
    * is refused when it runs, not when it is built, and `batch` refuses. What a dry run reads with
    * (ADR 0022 amendment, 2026-11-22).
@@ -23,7 +28,7 @@ export interface CrmDb {
   /**
    * Runs one read with server settings that hold for it alone (`set_config(name, value, true)`,
    * in the read's own unit), for a read whose plan needs one: pgvector's iterative index scan
-   * (issue #923). Interactive transactions are refused (ADR 0014), so a `SET LOCAL` before the
+   * (issue #923). Interactive transactions are refused (ADR 0014; an open unit is the one exception, ADR 2601), so a `SET LOCAL` before the
    * read could not reach it. Left out by a handle with no server (a test's fake): the caller
    * then reads without the settings.
    */
@@ -31,6 +36,14 @@ export interface CrmDb {
     settings: Readonly<Record<string, string>>,
     query: CompiledQuery,
   ): Promise<R[]>;
+}
+
+/** What an operation in an open unit hands over for when the unit ends. */
+export interface UnitHooks {
+  /** Statements written once the unit has ended, whether it was kept or undone (a refusal's audit). */
+  apart(statements: readonly (Compilable | CompiledQuery)[]): void;
+  /** Runs once the unit is kept; never when it is undone (what others are told of a change). */
+  kept(run: () => void): void;
 }
 
 /**

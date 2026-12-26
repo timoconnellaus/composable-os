@@ -31,6 +31,8 @@ import {
   type KeepsHoursManifest,
   type LimitsManifest,
   type LocatedManifest,
+  type NeededManifest,
+  type NeedsManifest,
   type OccupiesManifest,
   onlyOf,
   type PersonRulesManifest,
@@ -137,6 +139,9 @@ export interface ObjectDefinitionJson {
   /** Who can have it, and records that mean someone has been here (stage 170, ADR 2300). */
   whoCan?: WhoCanManifest;
   joined?: JoinedManifest;
+  /** What someone must have first, and what can be needed (stage 157, ADR 2170). */
+  needs?: NeedsManifest;
+  needed?: NeededManifest;
   /** A health-note list (stage 44, ADR 0643), as declared. */
   healthNotes?: { list: string; person: string };
   /** Records that book a Person (stage 146, ADR 2060), as declared. */
@@ -1858,6 +1863,8 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
       ...(object.definition.agesOf ? { agesOf: object.definition.agesOf } : {}),
       ...(object.definition.whoCan ? { whoCan: object.definition.whoCan } : {}),
       ...(object.definition.joined ? { joined: object.definition.joined } : {}),
+      ...(object.definition.needs ? { needs: object.definition.needs } : {}),
+      ...(object.definition.needed ? { needed: object.definition.needed } : {}),
       ...(object.definition.healthNotes ? { healthNotes: object.definition.healthNotes } : {}),
       ...(object.definition.personRules ? { personRules: object.definition.personRules } : {}),
       ...(restricted.length ? { restricted } : {}),

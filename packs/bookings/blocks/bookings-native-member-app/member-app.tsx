@@ -48,6 +48,9 @@ const ARE_TABS = new Set(["bookings.mine", "bookings.bookings", "programs.traini
 
 const TABS: readonly string[] = ["home", "book", "calendar", "training", "account"];
 
+/** The key of the one to ones part of Book (`oneToOnesPart`), where a skill can be earned. */
+const ONE_TO_ONES = "one-to-ones";
+
 /** Whether a part names one of the app's own tabs. */
 const isMemberTab = (tab: string): tab is MemberTab => TABS.includes(tab);
 
@@ -152,12 +155,17 @@ export function memberTabs({
             {
               key: "classes",
               label: t("gym.app.titleClasses"),
-              render: ({ from }) => (
+              render: ({ from, open: toPart }) => (
                 <TimetableScreen
                   title={from}
                   bookings={bookings}
                   agreements={account.agreements}
                   storage={storage}
+                  onOneToOne={
+                    book.some((part) => part?.key === ONE_TO_ONES)
+                      ? () => toPart("book", ONE_TO_ONES)
+                      : undefined
+                  }
                 />
               ),
             },

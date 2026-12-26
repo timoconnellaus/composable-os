@@ -21,6 +21,8 @@ import {
   type RoutineSendInput,
 } from "@composable-os/sdk";
 
+import { ASK } from "./asks.ts";
+
 const CLASS = "bookings.class";
 const BOOKING = "bookings.booking";
 const REPEAT = "bookings.repeat";
@@ -219,6 +221,32 @@ export const bookingConfirmed = defineAutomation({
   },
 });
 
+// --- Asked for a place --------------------------------------------------------------------------
+
+export const placeRefused = defineAutomation({
+  label: "A place asked for and not given",
+  description:
+    "When staff say no to someone who asked for a place in a class, emails the {term:customer} and " +
+    "their parents or guardians. A yes books them, and Booking confirmed tells them. Routine " +
+    "email: Answers to asking for a place.",
+  trigger: { type: "fieldChanged", object: ASK, field: "state", to: "no" },
+  connections: [MAIL],
+  steps: [
+    { name: "compose", label: "Check the answer is still no", reads: [ASK] },
+    { name: "send", label: "Email the {term:customer} (and their guardians)" },
+  ],
+  async run(event, step, ctx) {
+    const id = event.record?.id;
+    if (!id) return { skipped: "nothing asked" };
+    const sends = await step.do("compose", async (): Promise<Send[]> => {
+      const ask = await ctx.ops.call<RecordShape>("record.get", { object: ASK, id });
+      return text(ask.values.state) === "no" ? [{ record: id, message: "no" }] : [];
+    });
+    if (!sends.length) return { sent: 0 };
+    return step.do("send", () => sendAll(ctx, "placeAnswer", sends));
+  },
+});
+
 // --- The waiting list ---------------------------------------------------------------------------
 
 export const waitlistPassedOver = defineAutomation({
@@ -275,12 +303,15 @@ export function weeklyWord(reason: string): { message: string; why?: string } | 
         closed: "full",
         agreements_due: "agreement",
         guardian_signs: "signs",
+        needs: "needs",
+        ages: "ages",
+        birth_date_needed: "birthDate",
       }[reason] ?? "other");
   return { message: "notBooked", why };
 }
 
-/** What someone holds is used up or over: the same every week, until they do something about it. */
-const TOLD_ONCE = new Set(["noUsesLeft", "notCovered"]);
+/** What someone holds is used up or over, or it is not for them yet: the same every week, until they do something about it. */
+const TOLD_ONCE = new Set(["noUsesLeft", "notCovered", "needs", "ages", "birthDate"]);
 
 /**
  * Whether the week before was refused for the same reason, told then: `lastReason` is in the change
@@ -299,7 +330,7 @@ export const weeklyBooking = defineAutomation({
   description:
     "When a class someone has every week could not be booked, went on its waiting list or was at " +
     "another time this week, emails them why (once, not every week, while nothing they hold " +
-    "covers it); and when it was booked with a pass that has two " +
+    "covers it or they are without what it needs); and when it was booked with a pass that has two " +
     "classes left, says so. Routine email: Weekly bookings.",
   trigger: { type: "fieldChanged", object: REPEAT, field: "lastAt" },
   connections: [MAIL],
@@ -1086,6 +1117,7 @@ export const bookingsAutomations = {
   oneToOneCancelled,
   oneToOneReminder,
   bookingConfirmed,
+  placeRefused,
   waitlistPassedOver,
   weeklyBooking,
   weeklyClassMoved,

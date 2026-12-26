@@ -30,13 +30,14 @@
 // `end_outcome`), written with an audit row: only a refusal closes a change; an unknown outcome
 // leaves it open for verified reads to decide, until it expires.
 import { type CoreDatabase, type CoreSubscriptionChangeTable, flag } from "@composable-os/db";
-import { AGE_RULES, type Anyway } from "@composable-os/sdk";
+import { AGE_RULES, type Anyway, NEEDS_RULE } from "@composable-os/sdk";
 import { formatDay } from "@composable-os/sdk/display";
 import type { Kysely, Selectable } from "kysely";
 import { enforceAgesPurchase } from "../ages/enforce.ts";
 import { ConflictError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import { newId } from "../ids.ts";
+import { enforceNeedsPurchase } from "../needs/enforce.ts";
 import { type AfterCommit, afterCommit, type HandlerContext } from "../operation.ts";
 import type { ProviderInvoice, ProviderSubscription } from "../orders/gateway.ts";
 import { callSubscriptionGatekeeper, paymentsTarget } from "../orders/gateway.ts";
@@ -398,6 +399,12 @@ export async function requestPlanChange(
     [{ object: plan.object, id: plan.recordId }, ...priceItem(plan.object, plan.price?.id)],
     row.holder_person_id,
     letPast(ctx, input.anyway, WHO_RULES),
+  );
+  await enforceNeedsPurchase(
+    ctx,
+    [{ object: plan.object, id: plan.recordId }],
+    row.holder_person_id,
+    letPast(ctx, input.anyway, [...AGE_RULES, NEEDS_RULE]),
   );
   // An offer on every payment goes with them when it is for the plan they change to; one on the
   // first payments ends (stage 170, ADR 2302).

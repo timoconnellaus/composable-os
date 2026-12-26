@@ -389,8 +389,17 @@ screen. A coach ticks skills and moves people up; "Ready" shows once the classes
 every skill are done. A parent sees their child's unless the set says not. The member app's Training
 tab shows it (`levelsPart` from `levels-native-mine`), and nothing for someone with no level. The
 demo gym's Junior Movers (`products/gym/demo/levels.ts`) have a child who is ready. An exercise's levels
-in the Programs pack are a different thing and stay as they are (ADR 1270). Not built: stopping a
-booking by level, grading days, certificates and telling a parent.
+in the Programs pack are a different thing and stay as they are (ADR 1270). Not built: grading days, certificates and
+telling a parent.
+
+**Needs** (stage 157, ADRs 2170 to 2173): a class type, a one to one, a plan, a pass type and a
+location's Getting in can each need a level or higher, or a skill, first: all or any, for everyone or for
+people under an age. A skill says where people get it, and the refusal has that button. **Ask first**, in a
+class type's "Who can book", lets members ask for a place; staff say yes or no at the top of Today. A
+refusal for a plan names the plans and passes that cover the class. A gym that sets none of these is as it
+was, and nothing shows where Levels is left out. In the demo gym (`demo/needs.ts`) Heavy Barbell needs
+Barbell Basics, Junior Sparring is for Yellow belt to Green belt, and two members have asked for a place in
+Masters Weightlifting.
 
 ## Known gaps
 

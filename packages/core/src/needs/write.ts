@@ -1,0 +1,62 @@
+// What a `needs` field may hold (stage 157, ADR 2170): records that are here and can be needed. The
+// ids are another pack's, so the host checks them as they are written, and finds what names a
+// record before it goes in the Trash (records/document-rules.ts).
+import type { CoreDatabase } from "@composable-os/db";
+import { type Needs, needsIn } from "@composable-os/sdk";
+import type { Kysely } from "kysely";
+import { ValidationError } from "../errors.ts";
+import { getObject } from "../fields/index.ts";
+import type { ObjectDefinition } from "../fields/types.ts";
+import { type NeededRecord, neededRecords } from "./facts.ts";
+
+/** Refuses a need for something that is not here, or a range that runs backwards or across groups. */
+export async function assertNeeds(
+  db: Kysely<CoreDatabase>,
+  object: ObjectDefinition,
+  values: Readonly<Record<string, unknown>>,
+): Promise<void> {
+  const field = object.needs?.field;
+  const needs = field ? needsIn(values[field]) : null;
+  if (field && needs) await assertNeedsHere(db, needs, field);
+}
+
+/** The same for `needs` kept anywhere else: a location's door. `field` is where a refusal points. */
+export async function assertNeedsHere(
+  db: Kysely<CoreDatabase>,
+  needs: Needs,
+  field: string,
+): Promise<void> {
+  const refuse = (at: number, message: string, extra: Record<string, unknown> = {}) =>
+    new ValidationError(message, { reason: "needs", field, item: at, ...extra });
+  const known = new Map<string, NeededRecord>();
+  for (const of of new Set(needs.items.map((item) => item.of))) {
+    const target = getObject(of);
+    const ids = needs.items
+      .filter((item) => item.of === of)
+      .flatMap((item) => [item.id, ...(item.upTo ? [item.upTo] : [])]);
+    const found = target?.needed ? await neededRecords(db, target, { by: "id", ids }) : [];
+    for (const record of found) known.set(`${of}:${record.id}`, record);
+  }
+  const seen = new Set<string>();
+  for (const [at, item] of needs.items.entries()) {
+    const from = known.get(`${item.of}:${item.id}`);
+    if (!from) {
+      throw refuse(at, "One of the things it needs is not here any more. Take it off, then save.", {
+        id: item.id,
+      });
+    }
+    if (seen.has(`${item.of}:${item.id}`)) throw refuse(at, `${from.title} is there twice.`);
+    seen.add(`${item.of}:${item.id}`);
+    if (!item.upTo) continue;
+    const to = known.get(`${item.of}:${item.upTo}`);
+    if (!to || from.order === null || to.order === null || to.group !== from.group) {
+      throw refuse(at, "A highest level is one from the same list.", { id: item.upTo });
+    }
+    if (to.order < from.order) throw refuse(at, `${to.title} is below ${from.title}.`);
+  }
+}
+
+/** Whether a stored `needs` names this record. */
+export const needsName = (doc: unknown, object: string, id: string): boolean =>
+  needsIn(doc)?.items.some((item) => item.of === object && (item.id === id || item.upTo === id)) ??
+  false;

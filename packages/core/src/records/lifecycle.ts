@@ -9,6 +9,7 @@ import { waitlistMove } from "../capacity/waitlist.ts";
 import { ForbiddenError, ValidationError } from "../errors.ts";
 import { enforceSignedEntry } from "../family/signed.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
+import { enforceNeedsEntry } from "../needs/enforce.ts";
 import { assertThingBookable } from "../occupies/open.ts";
 import type { HandlerContext } from "../operation.ts";
 import { enforceHold, enforceLimit } from "../person-stops/enforce.ts";
@@ -188,6 +189,15 @@ export async function applyTransition(
       { written, imported: options.imported === true },
     );
     const outcome = { ...placed, values: { ...placed.values, ...aged } };
+    // Nor without the level or skill it needs first (ADR 2171), at the same moments.
+    await enforceNeedsEntry(
+      ctx,
+      object,
+      before,
+      { ...(before ?? {}), ...written, ...outcome.values },
+      options.by,
+      { written, imported: options.imported === true },
+    );
     // Nor before a parent or guardian signed that they may join (ADR 2232), where that is on.
     await enforceSignedEntry(
       ctx,

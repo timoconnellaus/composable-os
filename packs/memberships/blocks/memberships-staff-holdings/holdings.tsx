@@ -6,13 +6,14 @@
 // automation (the tools are human only), and staff without the memberships:passes permission.
 // A pass may be for some ages (stage 144): the host's refusal is shown in orange, and staff add the
 // date of birth or give it anyway.
-import { type AgeRefusal, ageRefusal, birthDateErrorWords } from "@composable-os/client";
+import { ageRefusal, birthDateErrorWords } from "@composable-os/client";
 import type { MembershipsHooks } from "@composable-os/pack-memberships/client";
 import {
   allowsWords,
   changeWords,
   day,
   leftWords,
+  needsRefusalWords,
   subscriptionStatus,
 } from "@composable-os/pack-memberships/client";
 import { useRef, useState } from "react";
@@ -20,7 +21,7 @@ import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
 import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
-import { type AnywayCall, LetPast, passAlso } from "../ui-let-past/let-past.tsx";
+import { type AnywayCall, type AnywayRule, LetPast, passAlso } from "../ui-let-past/let-past.tsx";
 import {
   Select,
   SelectContent,
@@ -81,8 +82,15 @@ export function PersonHoldings({
   const [reason, setReason] = useState("");
   const [said, setSaid] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  // The pass the host would not give at their age, and what it said.
-  const [aged, setAged] = useState<{ passTypeId: string; refusal: AgeRefusal } | null>(null);
+  // The pass the host would not give at their age or without what it needs first, what it said, and
+  // the call it stopped: with the rules staff already passed.
+  const [aged, setAged] = useState<{
+    passTypeId: string;
+    rule: AnywayRule;
+    message: string;
+    name: string | null;
+    tried: AnywayCall | undefined;
+  } | null>(null);
   const [ageProblem, setAgeProblem] = useState<string | null>(null);
   const addBirthDate = memberships.useAddBirthDate();
   // Voiding a pass and pausing need the reason too, which is asked for once, in the form at the
@@ -118,9 +126,15 @@ export function PersonHoldings({
       setAged(null);
       setSaid("The pass is given.");
     } catch (e) {
-      const refusal = ageRefusal(e);
-      setAged(refusal ? { passTypeId, refusal } : null);
-      if (!refusal) setProblem(e instanceof Error ? e.message : "That did not work");
+      const age = ageRefusal(e);
+      const without = needsRefusalWords(e);
+      const stopped = age
+        ? { rule: age.rule, message: age.message, name: age.name }
+        : without
+          ? { rule: "needs" as const, message: without, name: null }
+          : null;
+      setAged(stopped ? { passTypeId, ...stopped, tried: anyway } : null);
+      if (!stopped) setProblem(e instanceof Error ? e.message : "That did not work");
     }
   }
 
@@ -296,14 +310,14 @@ export function PersonHoldings({
       </Form>
       {aged ? (
         <LetPast
-          key={aged.refusal.message}
+          key={aged.message}
           className="max-w-sm"
-          message={aged.refusal.message}
+          message={aged.message}
           action="Give it anyway"
           birthDate={
-            aged.refusal.rule === "birth_date_needed"
+            aged.rule === "birth_date_needed"
               ? {
-                  name: aged.refusal.name,
+                  name: aged.name,
                   action: "Add and give the pass",
                   onAdd: (date) => void addDate(aged.passTypeId, date),
                 }
@@ -311,9 +325,7 @@ export function PersonHoldings({
           }
           problem={ageProblem}
           busy={give.isPending || addBirthDate.isPending}
-          onLetPast={(why) =>
-            void givePass(aged.passTypeId, passAlso(undefined, aged.refusal.rule, why))
-          }
+          onLetPast={(why) => void givePass(aged.passTypeId, passAlso(aged.tried, aged.rule, why))}
         />
       ) : null}
       {said ? <p role="status">{said}</p> : null}

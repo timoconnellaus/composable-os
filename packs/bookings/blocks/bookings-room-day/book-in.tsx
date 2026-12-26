@@ -1,6 +1,6 @@
 // Booking someone into a room at the desk: which room, who, how long, how many, when and what
 // pays. A time is typed, or one of the free ones pressed. What it passes (the room's hours, how far
-// ahead, how often) is said once and booked anyway; its ages, a hold or a limit on the person are let
+// ahead, how often) is said once and booked anyway; its ages, what it needs, a hold or a limit on the person are let
 // past with a reason. Which of these there is to say is the host's.
 import { formatClock } from "@composable-os/client";
 import {
@@ -78,7 +78,7 @@ export interface Stopped {
   tried: AnywayCall | undefined;
 }
 
-const ABOUT_THEM = new Set(["ages", "birth_date_needed", "on_hold", "limited"]);
+const ABOUT_THEM = new Set(["ages", "birth_date_needed", "needs", "on_hold", "limited"]);
 
 /** The rule about the person in a refusal, or null when it is about something else. */
 export function stoppedBy(

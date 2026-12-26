@@ -11,6 +11,7 @@ import type {
 } from "@composable-os/pack-bookings/client";
 import {
   extrasLine,
+  oneToOneNeeds,
   peopleLabel,
   pricesDiffer,
   roomCostLine,
@@ -131,6 +132,8 @@ function Pick({
   onBack: () => void;
 }) {
   const { chosen, told } = run;
+  /** What somebody needs first, and what to do without it (stage 157). */
+  const needs = oneToOneNeeds(room, Boolean(run.child));
   const cost = told ? roomCostLine(told, run.people) : "";
   return (
     <Page
@@ -148,6 +151,7 @@ function Pick({
         />
       ) : null}
       {room.about ? <p>{room.about}</p> : null}
+      {needs ? <p>{needs}</p> : null}
       {run.everyone.length > 1 ? (
         <Tiles
           label={t("gym.oneToOne.whoFor")}

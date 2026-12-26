@@ -79,6 +79,26 @@ describe.each([
   ["on the phone", phone, phoneOne, "Increase How many people?"],
   ["on the website", web, webOne, "One more"],
 ])("a member's rooms %s", (_where, open, openOne, more) => {
+  it("says what they need first on the room's page, before a time is picked", async () => {
+    await open({
+      "x.bookings.rooms": {
+        currency: "AUD",
+        timeZone: "UTC",
+        rooms: roomAnswersRooms().map((r) => ({
+          ...r,
+          needs: {
+            words: "Needs Barbell Basics",
+            met: false,
+            message: "Sauna needs Barbell Basics first. Book Reformer Intro to get it.",
+            from: [],
+          },
+        })),
+      },
+    });
+    await press("SaunaYours");
+    says("Sauna needs Barbell Basics first. Book Reformer Intro to get it.");
+  });
+
   it("sees what a second person adds and what it fits before pressing, then books with Undo", async () => {
     const sent: In<"x.bookings.bookRoom">[] = [];
     const undone: In<"x.bookings.cancelRoom">[] = [];
@@ -430,6 +450,31 @@ describe("setting a room up", () => {
         ],
       }),
     );
+  });
+
+  it("a level or a skill somebody needs first is picked and saved", async () => {
+    const saves: In<"x.bookings.roomSave">[] = [];
+    await setUp({
+      "x.bookings.roomSave": (input) => {
+        saves.push(input);
+        return { result: "saved", roomId: "rm_sauna", bookable: true, lengthIds: ["a", "b"] };
+      },
+    });
+    await press("Sauna");
+    await press("Needs");
+    await press("What it needs");
+    await press("Barbell Basics");
+    await press("Save room");
+    expect(saves[0]?.needs).toMatchObject({
+      match: "all",
+      items: [{ of: "levels.skill", id: "skl_basics" }],
+    });
+  });
+
+  it("offers no needs where nothing says what people have", async () => {
+    await setUp({ "needs.choices": { lists: [] } });
+    await press("Sauna");
+    saysNo("What somebody needs first");
   });
 
   it("with no memberships in the business, has nothing about plans", async () => {

@@ -68,7 +68,9 @@ import {
   classLine,
   classTime,
   everyDay,
+  inTheWay,
   linkOpen,
+  type NeedsPlace,
   nextOne,
   opensLabel,
   refusalMessage,
@@ -108,6 +110,8 @@ type Hooks = Pick<
   | "useBook"
   | "useCancel"
   | "useLeaveWaitlist"
+  | "useAskPlace"
+  | "useTakeBackAsk"
   | "useFamily"
   | "useJoinLink"
   | "useGiveBirthDate"
@@ -187,6 +191,24 @@ interface RowPresses {
   book: (klass: TimetableClass, press: Press) => void;
 }
 
+/** The end of a row that cannot be booked with one press (stage 157): why, or "Ask". */
+function wayRow(klass: TimetableClass, on: RowPresses): Partial<TimetableViewRow> {
+  const way = inTheWay(klass);
+  if (way?.kind === "needs") return { status: way.status };
+  if (way?.kind === "asked") return { status: t("gym.needs.asked"), mine: true };
+  // Told no: its own page says so.
+  if (way?.kind !== "ask") return {};
+  return {
+    action: {
+      label: t("gym.needs.askShort"),
+      said: `${t("gym.needs.ask")}: ${klass.title ?? "Class"}, ${startsLabel(klass)}`,
+      quiet: true,
+      busy: false,
+      onPress: () => on.open(klass),
+    },
+  };
+}
+
 /** One class's row: what it says, and the button or the word at its end. */
 export function classRow(
   klass: TimetableClass,
@@ -214,7 +236,9 @@ export function classRow(
   if (klass.state === "cancelled") row.status = t("gym.classes.cancelled");
   else if (booking) Object.assign(row, { status: t("gym.bookings.booked"), mine: true });
   else if (waiting) Object.assign(row, { status: waitlistPlace(waiting.position), mine: true });
-  else if (bookings && !klass.running && !opensLabel(klass)) {
+  else if (bookings && !klass.running && !opensLabel(klass) && inTheWay(klass)) {
+    Object.assign(row, wayRow(klass, on));
+  } else if (bookings && !klass.running && !opensLabel(klass)) {
     const full = klass.places.status === "sold_out";
     // A full class can still be joined online where it is that too: its own page has both.
     const also = klass.online && !klass.online.only;
@@ -256,6 +280,7 @@ export function TimetableScreen({
   bookings,
   agreements,
   storage,
+  onOneToOne,
 }: {
   /** The screen's title, which an opened class's way back names. */
   title?: string;
@@ -264,6 +289,8 @@ export function TimetableScreen({
   agreements?: TimetableAgreements;
   /** Where the phone keeps what the classes are filtered by. Without it, until the app closes. */
   storage?: DeviceStorage | undefined;
+  /** Opens one to ones, where somebody gets a skill in one. Without it, its button is left out. */
+  onOneToOne?: ((serviceId: string) => void) | undefined;
 }) {
   const now = useClock();
   const family = bookings.useFamily();
@@ -276,6 +303,8 @@ export function TimetableScreen({
   const book = bookings.useBook();
   const cancel = bookings.useCancel();
   const leave = bookings.useLeaveWaitlist();
+  const ask = bookings.useAskPlace();
+  const takeBack = bookings.useTakeBackAsk();
   // What just happened (on the list, with its Undo for a booking), and what was refused, with
   // the class it was refused for (none: an Undo's, from the list).
   const [notice, setNotice] = useState<{
@@ -564,6 +593,70 @@ export function TimetableScreen({
     }
   }
 
+  /** Asks for a place, or takes the ask back; the class's page then says where it stands. */
+  async function askPlace(klass: TimetableClass, askId: string | null) {
+    setProblem(null);
+    try {
+      const answer = askId
+        ? await takeBack.mutateAsync({ askId })
+        : await ask.mutateAsync({
+            classId: klass.id,
+            ...(forPerson ? { forPersonId: forPerson.id } : {}),
+          });
+      if (answer.result === "refused") refuse(klass.id, answer.message);
+      else void reload().catch(() => undefined);
+    } catch (error) {
+      refuse(klass.id, purchaseErrorWords(error) ?? t("gym.needs.couldNot"));
+    }
+  }
+
+  /** Where they get what they are missing: its own classes, or one to ones. */
+  function goTo(place: NeedsPlace): ClassViewAction[] {
+    if (place.kind === "oneToOne" && !onOneToOne) return [];
+    return [
+      {
+        label: place.label,
+        onPress: () => {
+          setOpenId(null);
+          clear();
+          if (place.kind === "oneToOne") onOneToOne?.(place.id);
+          else find.seeOnly(place.id);
+        },
+      },
+    ];
+  }
+
+  /** The foot of a class that cannot be booked with one press (stage 157). */
+  function wayFoot(
+    klass: TimetableClass,
+    way: NonNullable<ReturnType<typeof inTheWay>>,
+  ): { line?: string; actions: ClassViewAction[] } {
+    const busy = ask.isPending || takeBack.isPending;
+    switch (way.kind) {
+      case "needs":
+        return { line: way.line, actions: way.places.flatMap(goTo) };
+      case "ask":
+        return {
+          line: t("gym.needs.askLine"),
+          actions: [{ label: t("gym.needs.ask"), busy, onPress: () => void askPlace(klass, null) }],
+        };
+      case "asked":
+        return {
+          line: t("gym.needs.askedLine"),
+          actions: [
+            {
+              label: t("gym.needs.takeBack"),
+              quiet: true,
+              busy,
+              onPress: () => void askPlace(klass, way.askId),
+            },
+          ],
+        };
+      default:
+        return { line: t("gym.needs.noPlace"), actions: [] };
+    }
+  }
+
   /** Emails the parent or guardian again: the host says from when. */
   async function askThemAgain(klass: TimetableClass, documentIds: string[]) {
     if (asking) return;
@@ -826,6 +919,8 @@ export function TimetableScreen({
     }
     // Nothing to press before it opens: the page says when that is.
     if (!waiting && opensLabel(klass)) return { actions: [] };
+    const way = waiting ? null : inTheWay(klass);
+    if (way) return wayFoot(klass, way);
     const full = klass.places.status === "sold_out";
     // Here or online: which one is theirs to say.
     const also = Boolean(klass.online && !klass.online.only);
@@ -973,7 +1068,8 @@ export function TimetableScreen({
       setOpenId(klass.id);
       clear();
       // Agreed to on another phone since, perhaps.
-      if (waits) void reload().catch(() => undefined);
+      // So may a coach have ticked off what it needs.
+      if (waits || klass.needs?.met === false) void reload().catch(() => undefined);
     },
     book: (klass, press) => {
       if (book.isPending) return;

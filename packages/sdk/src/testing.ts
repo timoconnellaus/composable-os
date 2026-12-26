@@ -43,7 +43,13 @@ import { automationOf, mergeParts } from "./parts.ts";
 import { checkGrant } from "./permissions.ts";
 import { documentMaxBytesOf, documentSchemaOf } from "./rich-text.ts";
 import type { RoutineSendInput, RoutineSendResult } from "./routine-mail.ts";
-import { buildContext, type RawHostModules, runExtension } from "./runtime.ts";
+import {
+  buildContext,
+  type RawHostModules,
+  type RunResponse,
+  runExtension,
+  type Together,
+} from "./runtime.ts";
 import { guardedStateTools } from "./states.ts";
 
 type Values = Record<string, unknown> & { id: string };
@@ -54,6 +60,12 @@ export interface TestHostOptions {
   records?: Record<string, Values[]>;
   /** Fakes for operations the harness does not implement, by name. */
   operations?: Record<string, OperationFake>;
+  /**
+   * False runs the pack as the sandbox does, where `ctx.together` is refused (ADR 2601). By default
+   * it works, as for a pack in the host's process: a unit undone puts the records and
+   * notifications back, and nothing a fake of `operations` keeps itself.
+   */
+  together?: boolean;
   /** Fakes for the AI module. Default: deterministic stand-ins. */
   ai?: Partial<AiModule>;
   /** Passed to validateManifest. */
@@ -934,6 +946,30 @@ export function createTestHost(extension: Extension, options: TestHostOptions = 
         }
       },
     };
+  }
+  if (raw.ops && options.together !== false) {
+    // One unit, as the host in whose process a proved pack runs (ADR 2601): a write that failed,
+    // or code that threw, puts back every record and drops what else its calls made.
+    const one = raw.ops.call;
+    const together: Together = async (work) => {
+      const before = structuredClone(records);
+      const sent = notifications.length;
+      const keys = new Set(delivered);
+      let failed: { code: string; message: string; details?: unknown } | undefined;
+      const finished = await work(async (operation, input) => {
+        const reply = (await one(operation, input)) as RunResponse;
+        if (!reply.ok && riskOf(String(operation)) !== "read") failed ??= reply.error;
+        return reply;
+      });
+      if (finished && !failed) return { ok: true, value: null };
+      records.clear();
+      for (const [object, rows] of before) records.set(object, rows);
+      notifications.length = sent;
+      delivered.clear();
+      for (const key of keys) delivered.add(key);
+      return { ok: false, error: failed ?? { code: "forbidden", message: "Nothing was saved" } };
+    };
+    raw.ops.together = together as (...args: unknown[]) => Promise<unknown>;
   }
   if (has("storage")) {
     raw.storage = {

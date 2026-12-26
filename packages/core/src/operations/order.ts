@@ -40,7 +40,7 @@
 // the order they made or the one the caller proved is theirs (their own Person through the seam,
 // or the order's token), and answer only with what a customer may read of an order.
 
-import { AGE_RULES, anywaySchema } from "@composable-os/sdk";
+import { AGE_RULES, anywaySchema, NEEDS_RULE } from "@composable-os/sdk";
 import { z } from "zod";
 import { isMinor, personFacts } from "../agreements/due.ts";
 import { enforcePurchase, guestAcceptancesSchema, pointsOfObjects } from "../agreements/enforce.ts";
@@ -600,6 +600,7 @@ export const orderStart = defineOperation({
       agesPast: letPast(ctx, input.anyway, AGE_RULES),
       whoPast: letPast(ctx, input.anyway, WHO_RULES),
       leaveOutFees: input.leaveOutFees,
+      needsPast: letPast(ctx, input.anyway, [NEEDS_RULE]),
       delivery: input.delivery,
       code: input.code,
     });

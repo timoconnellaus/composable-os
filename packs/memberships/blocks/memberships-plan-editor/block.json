@@ -6,7 +6,10 @@
     "x.memberships.staffPlans",
     "x.memberships.savePlan",
     "record.list",
-    "proof.kinds"
+    "needs.choices",
+    "proof.kinds",
+    "record.get",
+    "record.update"
   ],
   "files": [
     "plans-and-passes.tsx",
@@ -15,13 +18,16 @@
     "joining-fees.tsx",
     "amount-input.tsx",
     "plan-preview.tsx",
+    "pass-type-needs.tsx",
     "LICENSE"
   ],
   "dependsOn": [
     "ui-button",
+    "ui-card",
     "ui-empty-state",
     "ui-field",
     "ui-input",
+    "ui-needs-pick",
     "ui-page-layout",
     "ui-pressable",
     "ui-queue",

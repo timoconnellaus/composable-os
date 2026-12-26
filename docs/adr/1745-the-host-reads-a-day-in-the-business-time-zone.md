@@ -36,6 +36,10 @@ settings (`loadGeneralSettings`), with the helpers in `packages/core/src/time/lo
 Built here: a discount's `from` and `until` (`packages/core/src/discounts/deal.ts`), for a code
 and for an automatic discount, including the query that picks the automatic candidates.
 
+Added 2026-12-26: a stage's closed date when it is a plain date (`records/stages.ts`), and the
+last day of access from a source whose `until` is one (`visibility/access.ts`). No pack in this
+repo declares either as a date, so no stored value of theirs changes.
+
 ## Not built, and why
 
 - **Balance reminders.** The pack's windows and the instant the host stores as a balance's due

@@ -70,6 +70,7 @@ import {
   leadPriceWords,
   lengthWords,
   needOf,
+  needsLineOf,
   offered,
   PLAN,
   paymentRows,
@@ -151,6 +152,8 @@ export interface PlansProps {
   forPersonId?: string;
   /** Where "Contact us" goes, for a plan whose price is not shown. Left out, only the words. */
   contactUrl?: string;
+  /** Where a class or a one to one that gives what a plan needs is booked. Left out, no button. */
+  placeHref?: (place: { object: string; id: string }) => string | undefined;
 }
 
 /** Plans under their headings, in the business's order; those with none first. */
@@ -273,9 +276,11 @@ export function Plans({ planId, forPersonId, ...props }: PlansProps) {
   );
 }
 
-/** What a plan gives, in a line, with who it is for. */
+/** What a plan gives, in a line, with who it is for and what they need first. */
 const linesOf = (plan: Plan) =>
-  [plan.summary ?? allowsWords(plan), forWords(plan.who), plan.ages].filter(Boolean).join(" · ");
+  [plan.summary ?? allowsWords(plan), forWords(plan.who), plan.ages, needsLineOf(plan)]
+    .filter(Boolean)
+    .join(" · ");
 
 /** A plan's lowest price in the list, crossed out when an offer is on all of them. */
 function LeadPrice({ plan, currency }: { plan: Plan; currency: string | null }) {
@@ -314,6 +319,29 @@ function WhoForFamily({
 }) {
   const family = useFamily();
   return <WhoFor people={family.data?.dependants ?? []} value={value} onChange={onChange} />;
+}
+
+/** What somebody needs before they can have a plan, in place of Join, and where they get it. */
+function NeedsFirst({
+  missing,
+  placeHref,
+}: {
+  missing: NonNullable<Plan["needs"]>;
+  placeHref: PlansProps["placeHref"];
+}) {
+  return (
+    <div className="grid justify-items-start gap-3">
+      <p>{missing.message ?? missing.words}</p>
+      {missing.from.map((place) => {
+        const href = placeHref?.(place);
+        return href ? (
+          <Button key={place.id} asChild size="touch">
+            <a href={href}>{t("gym.memberships.needs.book", { name: place.title })}</a>
+          </Button>
+        ) : null;
+      })}
+    </div>
+  );
 }
 
 /** A line of the plan's page: what it is, and its value. */
@@ -386,6 +414,7 @@ function PlanPage({
   signedIn,
   signIn,
   contactUrl,
+  placeHref,
   plan,
   currency,
   person,
@@ -722,6 +751,8 @@ function PlanPage({
         person,
       )
     : null;
+  // Known already to be without what it needs first; the host refuses them when they press Join.
+  const missing = plan.needs?.met === false ? plan.needs : null;
   // What the host says of the price chosen; while it answers, the price itself.
   const comes = quote.data && quote.data.priceId === price?.id ? quote.data : null;
   const rows = comes ? paymentRows(comes) : [];
@@ -890,21 +921,25 @@ function PlanPage({
                 </>
               ) : null}
             </div>
-            <Button
-              type="submit"
-              size="touch"
-              disabled={pending || Boolean(quote.error) || (promo !== null && quote.isPending)}
-              {...(ask ? { type: "button" as const, onClick: () => setOpening(ask) } : {})}
-            >
-              {need
-                ? openWords(need.needs)
-                : asCustomer && trial && (!comes || comes.trialDays)
-                  ? `Start ${forChild?.name ? `${forChild.name}'s` : "your"} ${trial}-day free trial`
-                  : forChild?.name
-                    ? `Join ${forChild.name}`
-                    : "Join"}
-            </Button>
-            {!need && asCustomer && trial && (!comes || comes.trialDays) ? (
+            {missing && !need ? (
+              <NeedsFirst missing={missing} placeHref={placeHref} />
+            ) : (
+              <Button
+                type="submit"
+                size="touch"
+                disabled={pending || Boolean(quote.error) || (promo !== null && quote.isPending)}
+                {...(ask ? { type: "button" as const, onClick: () => setOpening(ask) } : {})}
+              >
+                {need
+                  ? openWords(need.needs)
+                  : asCustomer && trial && (!comes || comes.trialDays)
+                    ? `Start ${forChild?.name ? `${forChild.name}'s` : "your"} ${trial}-day free trial`
+                    : forChild?.name
+                      ? `Join ${forChild.name}`
+                      : "Join"}
+              </Button>
+            )}
+            {!need && !missing && asCustomer && trial && (!comes || comes.trialDays) ? (
               <p className="text-sm">
                 {comes?.fees.length
                   ? t("gym.memberships.plans.trialWithFee")

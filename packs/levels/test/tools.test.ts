@@ -88,6 +88,41 @@ describe("setting up", () => {
   });
 });
 
+describe("what something else needs", () => {
+  it("keeps where people get a skill, and the choices for it", async () => {
+    const host = hostOf();
+    const made = async (from: object | null) =>
+      (await save(host, { name: "Induction", kind: "skill", skill: { name: "Induction", from } }))
+        .skill?.from;
+    expect(await made({ kind: "class", id: "ct_open" })).toEqual({ kind: "class", id: "ct_open" });
+    const oneToOne = { kind: "oneToOne", id: "svc_intro" };
+    expect(await made(oneToOne)).toEqual(oneToOne);
+    expect(await made(null)).toBeNull();
+    expect(await run(host, "sets", {})).toMatchObject({
+      oneToOnes: [{ id: "svc_intro", name: "Intro session" }],
+    });
+  });
+
+  it("stays while a class needs it, and says which, with nothing written", async () => {
+    let needed = true;
+    const host = hostOf({
+      operations: {
+        "record.usedBy": () => ({ usedBy: needed ? [{ id: "ct_open", title: "Open mat" }] : [] }),
+      },
+    });
+    const set = await save(host, belts());
+    const without = { ...set, name: "Renamed", remove: { levels: [level(set, 2).id] } };
+    const named = { result: "needed", by: ["Open mat"] };
+    expect(await run(host, "save", { ...without, levels: set.levels.slice(0, 2) })).toMatchObject(
+      named,
+    );
+    expect(await run(host, "remove", { id: set.id })).toMatchObject({ ...named, name: set.name });
+    expect((await run<SetUp>(host, "sets", {})).sets[0]).toMatchObject({ name: set.name });
+    needed = false;
+    expect(await run(host, "remove", { id: set.id })).toEqual({ result: "removed" });
+  });
+});
+
 describe("a business with no classes", () => {
   it("sets up a licence that runs out, and has nothing that counts classes", async () => {
     const host = hostOf({ withoutBookings: true });

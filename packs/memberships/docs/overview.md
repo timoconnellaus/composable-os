@@ -3,7 +3,7 @@ title: Memberships
 summary: What a gym sells its members, membership plans at one or more prices and passes bought once, and the classes and one-to-one sessions each pays for.
 stage: 32
 spec: docs/stages/32-memberships.md
-adrs: [0485, 0487, 0489, 0493, 0494, 0510, 0511, 0512, 0513, 0530, 0531, 0532, 0647, 0764, 0980, 2040, 2041, 2110, 2111, 2112, 2113, 2182, 2200, 2231, 2233, 2300, 2302]
+adrs: [0485, 0487, 0489, 0493, 0494, 0510, 0511, 0512, 0513, 0530, 0531, 0532, 0647, 0764, 0980, 2040, 2041, 2110, 2111, 2112, 2113, 2170, 2171, 2182, 2200, 2231, 2233, 2300, 2302]
 ---
 
 ## What it is for
@@ -53,6 +53,8 @@ Bookings'. It needs no Programs.
   for students also says what they pay once it stops being theirs.
 - **Plan to suggest**: a pass type may name a plan. Three days before the pass ends its holder is emailed
   that plan, once, unless they have a membership or a longer pass, or it is not for them.
+- **Needs**: a plan or a pass type may need a level or a skill first (an induction). It goes by what the
+  person who will hold it has. Its page shows what is needed, and where to get it, in place of Join.
 
 ## How the pieces fit
 

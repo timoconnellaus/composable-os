@@ -9,9 +9,12 @@ import {
   agesRefusal,
   agesRefusalOf,
   defineTool,
+  needsRefusal,
+  needsRefusalOf,
   OpsCallError,
   z,
 } from "@composable-os/sdk";
+import { needsLine, needsLines } from "./needs.ts";
 import {
   allWith,
   type Ctx,
@@ -215,6 +218,7 @@ const roomOut = z.object({
   included: z.boolean().describe("A plan of theirs includes it"),
   from: money.describe("The lowest it costs them for one person; null: not sold to them"),
   next: z.string().nullable().describe("The next time they can start; null: none soon"),
+  needs: needsLine,
 });
 
 /** A room as its own record says it. */
@@ -267,6 +271,12 @@ export const rooms = defineTool({
       "public.list",
       found.items.map((r) => r.id),
     );
+    const needs = await needsLines(
+      ctx,
+      ROOM,
+      new Map(found.items.map((r) => [r.id, r.values])),
+      async () => (signedIn(ctx) ? (input.personId ?? (await familyOf(ctx)).self.personId) : null),
+    );
     const now = Date.now();
     let timeZone: string | null = null;
     const out = await Promise.all(
@@ -291,6 +301,7 @@ export const rooms = defineTool({
           timeZone = free.zone;
           return {
             ...roomFacts(r),
+            needs: needs.get(r.id) ?? null,
             lengths: own.map((l) => ({ id: l.id, minutes: l.minutes })),
             included: held.includes.length > 0,
             from: lowest(own, held.member),
@@ -362,7 +373,7 @@ export const roomTimes = defineTool({
   output: z.object({
     timeZone: z.string(),
     currency,
-    room: roomOut.omit({ next: true, from: true, lengths: true }).extend({
+    room: roomOut.omit({ needs: true, next: true, from: true, lengths: true }).extend({
       lengths: z.array(
         lengthOut.extend({
           extra: money.describe("What each person after the first adds; null for nothing said"),
@@ -461,6 +472,7 @@ export const roomRefused = z.object({
       "in_day",
       "in_week",
       ...AGE_RULES,
+      "needs",
       "on_hold",
       "limited",
       "nothing_pays",
@@ -476,9 +488,10 @@ export const roomRefused = z.object({
       "taken: the room is not free then, `times` are what is left that day. overlap, in_row, " +
         "in_day, in_week: a limit of the room's on one person. ages: they are too young or too " +
         "old for it. birth_date_needed: it has ages and no date of birth is held; the customer " +
-        "gives it once (see ages), then tries again. on_hold, limited: their bookings are on hold, or it is " +
-        "outside what they can book, as `message` says; staff may let them past these and the " +
-        "ages by naming `code` in anyway.rules. nothing_pays: no plan of theirs includes it then and it " +
+        "gives it once (see ages), then tries again. needs: they need a level or a skill first (see needs). " +
+        "on_hold, limited: their bookings are on hold, or it is " +
+        "outside what they can book, as `message` says; staff may let them past these, the " +
+        "ages and what it needs by naming `code` in anyway.rules. nothing_pays: no plan of theirs includes it then and it " +
         "cannot be paid for (detail says why). too_late: past when it can be cancelled or moved. " +
         "other: another of the business's rules, in `code` and `message` as the host gave them.",
     ),
@@ -487,6 +500,7 @@ export const roomRefused = z.object({
   detail: z.string().nullable(),
   times: z.array(roomTime).describe("With taken: the times left that day"),
   ages: agesRefusal.optional(),
+  needs: needsRefusal.optional(),
 });
 export type RoomRefused = z.infer<typeof roomRefused>;
 
@@ -533,6 +547,10 @@ export function roomRefusalOf(
   const stays = what === "move" ? " This booking stays as it is." : "";
   const aged = agesRefusalOf(error);
   if (aged) return { ...noRoom(aged.reason, `${aged.message}${stays}`, { code }), ages: aged.ages };
+  const needs = needsRefusalOf(error);
+  if (needs) {
+    return { ...noRoom(needs.reason, `${needs.message}${stays}`, { code }), needs: needs.needs };
+  }
   const stopped = personRuleOf(error);
   if (stopped) return noRoom(stopped.reason, `${stopped.message}${stays}`, { code });
   if (error.code === "not_found") {

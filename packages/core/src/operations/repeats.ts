@@ -13,6 +13,7 @@
 import type { CrmDb } from "@composable-os/db";
 import { REPEAT_ALLOWED } from "@composable-os/sdk";
 import { z } from "zod";
+import { enforceAgesEntry } from "../ages/enforce.ts";
 import { enforceEntry } from "../agreements/enforce.ts";
 import { heldTerms } from "../allowance/held.ts";
 import { openUse } from "../allowance/records.ts";
@@ -23,6 +24,7 @@ import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import type { GateFloor } from "../gate.ts";
 import { invoke } from "../invoke.ts";
+import { enforceNeedsEntry } from "../needs/enforce.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { bookedPerson } from "../person-stops/enforce.ts";
 import { assertCreateRules } from "../records/states.ts";
@@ -155,8 +157,11 @@ export const repeatTake = defineOperation({
       }
     }
     await assertCreateRules(early, t.makes, values, "customer");
-    // The host's own records are not asked for a parent's signature (ADR 2232) or agreements; this
-    // one is the Person's.
+    // The host's own records are not asked for ages, needs, a parent's signature (ADR 2232) or
+    // agreements; this one is the Person's, so each week is asked them again: a skill may have run
+    // out, and a child grown too old, since the last.
+    await enforceAgesEntry(early, t.makes, null, values, "customer", { written: values });
+    await enforceNeedsEntry(early, t.makes, null, values, "customer", { written: values });
     await requireSigned(early, bookedPerson(t.makes, null, values));
     await enforceEntry(early, t.makes, null, values, "customer");
     if (input.wait) {

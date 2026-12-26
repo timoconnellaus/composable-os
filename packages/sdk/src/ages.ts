@@ -163,10 +163,10 @@ export function checkObjectAges(
     of?.field.type === "relation" && !of.field.many && of.field.to?.startsWith(`${m.id}.`)
       ? m.objects[of.field.to.slice(m.id.length + 1)]
       : undefined;
-  if (!target?.ages) {
+  if (!target?.ages && !target?.needs) {
     contract(
       `${at}.of`,
-      `"${declared.of}" must reach one of this extension's objects that declares ages, at most two relations away`,
+      `"${declared.of}" must reach one of this extension's objects that declares ages or needs, at most two relations away`,
     );
   }
   if (declared.on !== undefined) {

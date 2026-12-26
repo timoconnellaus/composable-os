@@ -3,8 +3,9 @@
 // it is opened or holds something. It holds what is typed (the pack's plan-form.ts), and saves it
 // with `x.memberships.savePlan`; what may be sold, and what a member is charged, is the host's.
 //
-// Joining fees (stage 160), ages (stage 144) and who can have it (stage 170) have a section here.
-// Later pieces add their own sentences: cancelling and pausing each in a Section between the prices
+// Joining fees (stage 160), ages (stage 144), who can have it (stage 170) and what somebody needs
+// first (stage 157) have a section here. Later pieces add their own sentences: cancelling and
+// pausing each in a Section between the prices
 // and the "+" links.
 //
 // Drawn from the mock-up .kim/mockups/gym/plan-prices/gym.html, "New plan".
@@ -31,6 +32,7 @@ import { type ReactNode, useId, useRef, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
+import { NeedsPick } from "../ui-needs-pick/needs-pick.tsx";
 import {
   PageBack,
   PageBackMark,
@@ -47,7 +49,10 @@ import { JoiningFees } from "./joining-fees.tsx";
 import { PlanPreview } from "./plan-preview.tsx";
 import { PriceRow, type WhoChoices } from "./price-row.tsx";
 
-type Hooks = Pick<MembershipsHooks, "useSavePlan" | "usePlanChoices" | "useProofKinds">;
+type Hooks = Pick<
+  MembershipsHooks,
+  "useSavePlan" | "usePlanChoices" | "useProofKinds" | "useNeedsChoices"
+>;
 type Choice = { value: string; label: string };
 
 /** A part of the plan, with a line over it. Its heading is left out for the "+" links. */
@@ -248,7 +253,16 @@ function TooOldChoice({
   );
 }
 
-type Extra = "who" | "ages" | "trial" | "payDay" | "description" | "group" | "hide" | "showAs";
+type Extra =
+  | "who"
+  | "ages"
+  | "needs"
+  | "trial"
+  | "payDay"
+  | "description"
+  | "group"
+  | "hide"
+  | "showAs";
 
 export function PlanEditor({
   memberships,
@@ -289,6 +303,8 @@ export function PlanEditor({
     plans: plans.filter((p) => p.id !== plan?.id).map((p) => ({ value: p.id, label: p.title })),
     proofsHref,
   };
+  /** What a plan could need first: none where nothing here says what people have (stage 157). */
+  const needsLists = memberships.useNeedsChoices().data?.lists ?? [];
   const body = useRef<HTMLDivElement>(null);
   const nameId = useId();
 
@@ -301,6 +317,7 @@ export function PlanEditor({
   const shows: Record<Extra, boolean> = {
     who: opened.has("who") || form.who.whoCan.length > 0,
     ages: opened.has("ages") || form.agesFrom !== "" || form.agesTo !== "",
+    needs: opened.has("needs") || form.needs !== null,
     trial: opened.has("trial") || form.trialDays !== "",
     payDay: opened.has("payDay") || form.payDay !== null,
     description: opened.has("description") || form.summary !== "" || form.description !== "",
@@ -662,6 +679,20 @@ export function PlanEditor({
             </Section>
           ) : null}
 
+          {shows.needs ? (
+            <Section title={t("gym.memberships.needs.first")}>
+              <NeedsPick
+                lists={needsLists}
+                value={form.needs}
+                onChange={(needs) => {
+                  open("needs");
+                  set({ needs });
+                }}
+              />
+              <p className="text-sm text-muted-foreground">{t("gym.memberships.needs.says")}</p>
+            </Section>
+          ) : null}
+
           {shows.trial ? (
             <Section title={t("gym.memberships.plans.trial")}>
               <Sentence
@@ -792,6 +823,9 @@ export function PlanEditor({
               )}
               {shows.ages ? null : (
                 <AddLink onClick={() => open("ages")}>{t("gym.memberships.plans.ages")}</AddLink>
+              )}
+              {shows.needs || !needsLists.length ? null : (
+                <AddLink onClick={() => open("needs")}>{t("gym.memberships.plans.needs")}</AddLink>
               )}
               {shows.payDay ? null : (
                 <AddLink onClick={() => open("payDay")}>

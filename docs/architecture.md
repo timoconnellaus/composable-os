@@ -276,7 +276,8 @@ client's id.
   for a read), for a write the client's advisory lock (keyed on the schema's name), the schema path
   (transaction-local, never left on a connection), then the statements. Postgres runs the group as
   one transaction: a failure anywhere rolls it all back. Every write, batched or single, holds the
-  lock; interactive transactions are refused. Booleans, `timestamptz`, `date`, `time` and `jsonb`
+  lock; interactive transactions are refused, but for the host's own short open unit
+  ([ADR 2601](adr/2601-several-saves-as-one-unit.md), `packages/db/src/open-unit.ts`). Booleans, `timestamptz`, `date`, `time` and `jsonb`
   are Postgres's own types; instants and dates come back as the strings the wire carries, never
   JavaScript `Date`; money is whole minor units in `bigint`; every `text` column is `COLLATE "C"`.
 - **Errors** are read once into a normal form (`@composable-os/db/errors`: `rule` with the code a
@@ -580,6 +581,14 @@ approvals, audit, run history, the time limit and quarantine are the same. Every
 the sandbox as below: runtime extensions, an organisation's own, an ejected or edited pack, one on
 an earlier release's version, drafts, Code Mode, saved producers, and every build and type check.
 Taking the name out puts the pack back.
+
+A pack there may save several things as one unit
+([ADR 2601](adr/2601-several-saves-as-one-unit.md)): `ctx.together` opens one transaction
+(`openUnit`, `packages/db/src/open-unit.ts`) holding the client's lock, and every operation called in
+it goes through the pipeline on that handle, with its own checks and audit row. All of it is kept, or
+none. `RunHost.together` holds it to 20 calls and 5 seconds, and `unit-operations.ts` in core lists
+what may be called in one. The sandbox refuses it, and so does a customer's call. No pack uses it
+yet.
 
 **The sandbox's security statement** ([ADR 1315](adr/1315-pack-and-extension-code-in-lambda-as-built.md),
 stage 69):
@@ -2394,7 +2403,7 @@ subscriptions' `paidUpMoment` and stage 32b's allowances.
 stage 169). `mayComeIn` answers whether a Person may come in at a location now, for `me.getIn` (their
 phone), `visit.arrive` (the check-in tablet) and `visit.checkIn` (staff): `personMay`'s holds, the
 plans and passes they hold and when each gets in there (`core_door_plan`), what they have booked
-around now, the opening and staffed hours, their age, the documents at the points `door` and
+around now, the opening and staffed hours, what the location needs first (stage 157), their age, the documents at the points `door` and
 `door_alone`, and money owed. The first reason is said, with its step. A visit is a `core_visit` row,
 one for a Person in three hours, written by the host's own check-ins and by a move into the state an
 object names in `personRules.came`. One with money of its own still to pay (`came.paid`, a room
@@ -2846,6 +2855,16 @@ that counts. A membership's offer is a row beside its subscription (`core_subscr
 `subscriptions/deals.ts`): the host works out the price and asks the provider for it, and a daily sweep
 works out again the ones that stand on a family, proof or a plan, after telling the payer
 (`core_offer_mail`).
+
+**Needs** (stage 157, ADRs [2170](adr/2170-a-thing-says-what-it-needs-and-a-pack-says-what-can-be-needed.md)
+and [2171](adr/2171-needs-are-asked-where-ages-are.md), `packages/core/src/needs/`). An object declares
+`needs`, a document naming levels or skills somebody has first; another pack's object declares `needed` and
+says which of its records mean a person has it. The host asks at the two moments ages are asked and right
+after them (`enforceNeedsEntry`, `enforceNeedsPurchase`; `records/entry-asked.ts` decides whether a write
+asks about somebody at all), and at the door (`door/needs.ts`, kept in `core_settings` by location, ADR
+[2173](adr/2173-the-door-asks-for-the-same-needs.md)). `needs.choices` lists what can be needed and
+`needs.check` says what some records need and who has it. What is needed is held out of the Trash
+(`records/document-rules.ts`).
 
 `sellable.moves` ([ADR 0560](adr/0560-a-paid-line-moves-a-record-that-exists.md),
 `packages/core/src/orders/moves.ts` and `refund-due.ts`) is a paid line that moves a record that
@@ -4491,7 +4510,7 @@ event counted once (`core_accounting_item`). Summaries, matching a contact the b
 hold, paid in the books and the screens are later steps.
 
 Two reasons this is the centre of the design. Extension tools cannot run several writes as one
-transaction, so anything that must be atomic (take the last place and create the order) has to be
+transaction (but for a proved pack's `ctx.together`, ADR 2601, whose lock is the host's), so anything that must be atomic (take the last place and create the order) has to be
 the host's. And a rule in the host holds for a person, an MCP client, an import and a client app
 alike, and can be simulated for approval.
 
@@ -4752,7 +4771,7 @@ client's copy of its block exports what the release declares, says which copy is
 | Invoicing | no objects: the Invoices screen and two reads (`x.invoicing.invoices`, `x.invoicing.invoice`) over the host's `invoice.list`, `invoice.get` and `invoice.settings.get`; the screen calls the host's `invoice.issue`, `invoice.send` and `invoice.recordPayment` as the person at it | in progress (stage 35 step 10): To send, Unpaid and Paid, one invoice as its sheet, a payment recorded; the price list, editor, quotes and credit notes not built; requires nothing |
 | Forms | `publishable` with a slug and no public half, `intake` (form and submission), `states` (moves into and out of spam only by `personApproves` tools), a status, dates, cap and address a person approves, an old address that redirects, a setting a person approves, a low-rating automation, routine mail (the receipt) | stage 29: step 3 built (forms and submissions, the inbox's tools, views among them "Asked to hear from us", the hourly cap setting, the low-rating notice, the staff form kind, [ADR 0726](adr/0726-the-forms-pack-forms-submissions-and-who-reads-them.md)); step 5 built (personal links, answered with `link` or `linkId`, and the receipt, ADRs 0723 and 0724); step 4 built (the form page `/f/<slug>` and `/form` on the host and through the binding, the `forms-form` and `forms-native-form` blocks and the headless entry, ADR 0728); Leads as a destination, erase, and the screens and dashboard to come |
 | Shop | `sellable.goods` (sold where its item says) with `stock` and a reorder level told to `shop:stock`, `sellable.delivery` with seeded options and a shipment `grants`, `publishable` items, `public` with a list of conditions and `via` alone, a buyer's `customer` read of their shipments, prices a person approves, supplier fields on Organisation, a pack role (`shop.stockroom`), grantable permissions | stage 37: step 5 built (items, variants, delivery options, shipments, supplier fields, the stockroom role, the country setting, views, the Shop dashboard, the stock and shipment tools, [ADR 0689](adr/0689-the-shop-pack-and-public-reads-through-a-public-record.md)); purchase orders, receipts, counts and write-offs, recorded returns and routine mail, blocks and screens, and the import to come |
-| Levels | `customer` with `guardians.when`, `signedIn` joined by a part's own fields (`readWith`), `unique` over a state (one given standing a level, one done tick a skill), `states`, a pack role and a grantable permission, a record screen on another pack's object | stage 147 built; stopping a booking by level and grading days to come |
+| Levels | `customer` with `guardians.when`, `signedIn` joined by a part's own fields (`readWith`), `unique` over a state (one given standing a level, one done tick a skill), `states`, a pack role and a grantable permission, a record screen on another pack's object, `needed` (what a booking, a plan or a door can need first) | stages 147 and 157 built; grading days to come |
 | Equipment | `unique` (an item's tag), `states` whose moves only the pack's tools make (out of service by `takeOut` and `reportFault`, `personApproves`; back by `putBack`, `humanOnly`; retired by `retire`; a fault's triage), grantable and restricted permissions (`equipment:report`, `equipment:manage`) | stage 59: step 1 built (the interval rule in `recurring`, [ADR 0860](adr/0860-the-interval-rule-in-recurring.md)); step 3 built (items, faults, the tag, out of service and back, the staff tools, [ADR 0862](adr/0862-the-equipment-pack.md)); step 5 built (the member's report, the listed items members read, My reports, the notice of a member's report); overseers, service plans, maintenance and inspections, the other automations, the dashboard and the blocks to come |
 | Stock (`stockkeeping`) | `stock` kept in several places (`stock: { places }`, a part at each stock place), `stockMoves` with `set`, `through` and `place` (a count line sets its stocktake's place when the stocktake is finished), `unique` over states (one stocktake not finished for a place), `states` moved only by `personApproves` tools, a pack role (`stockkeeping.stockroom`), tools open to every staff account that answer only for a place the caller holds (`anyStaff`), the host read `stock.levels` |
 | Jobs | `stages` with host facts (ADR 0750), `staffed` with `timesFrom` (ADR 0751), `billable` lines (ADR 0757), `quoted` (ADR 1850), `states` whose moves only the pack's tools or the host make (visits, crew places, lines, variations) with `follows`, `checklists`, `unique`, read-only fields only the tools write, a pack role with `mine` (`jobs.crew`, ADR 0755), restricted and grantable `jobs:prices`, a read tool audited on every call | stage 39: steps 1 to 3 built (host facts, times that follow, the mine reach); step 5 built (the pack's spine, [ADR 0756](adr/0756-the-jobs-pack.md)); step 8 built (`billable`, [ADR 0757](adr/0757-billable-lines-taken-once-released-on-void.md)); time, the acceptance of a record, the customer's link and screens to come |

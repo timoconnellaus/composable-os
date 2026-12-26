@@ -6,6 +6,7 @@ import {
   createBookingsHooks,
 } from "@composable-os/pack-bookings/client";
 import { type Answers, at, dayAfter, fakeClient, react, TIME_ZONE, TODAY } from "../../src/fake.ts";
+import { needsLists } from "./bookings.ts";
 
 type Out<K extends keyof BookingsOperations> = BookingsOperations[K]["output"];
 type Service = Out<"x.bookings.oneToOnes">["services"][number];
@@ -30,6 +31,7 @@ const service = (s: Partial<Service> & Pick<Service, "id" | "title" | "lengths">
   video: false,
   membersOnly: false,
   payThere: true,
+  needs: null,
   ...s,
 });
 
@@ -296,6 +298,7 @@ export const setup: Out<"x.bookings.oneToOneSetup"> = {
       payThere: true,
       video: false,
       videoLink: null,
+      needs: null,
     },
     {
       id: "svc_massage",
@@ -314,6 +317,7 @@ export const setup: Out<"x.bookings.oneToOneSetup"> = {
       payThere: true,
       video: false,
       videoLink: null,
+      needs: null,
     },
   ],
   staffMembers: [
@@ -372,6 +376,7 @@ export const oneToOneAnswers: Answers<BookingsOperations> = {
     message: "Priya Nair is booked.",
   }),
   "x.bookings.oneToOneSetup": setup,
+  "needs.choices": needsLists,
   "x.bookings.oneToOneSave": (input) => ({
     result: "saved",
     serviceId: input.serviceId ?? "svc_new",
