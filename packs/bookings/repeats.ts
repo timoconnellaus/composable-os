@@ -6,6 +6,7 @@
 // A weekly booking's classes are found by what they are (the class type, on that weekday, at that
 // local time) and never by the link alone: a class booked by hand before it was set counts too.
 import { defineTool, OpsCallError, z } from "@composable-os/sdk";
+import { gearAfter, gearAgain, gearIn, gearValues } from "./gear-said.ts";
 import { entriesOf } from "./rules.ts";
 import {
   BOOKING,
@@ -498,9 +499,16 @@ type OneDate = z.infer<typeof oneDate>;
 async function bookEach(
   ctx: Ctx,
   classes: readonly RecordShape[],
-  options: { wait: boolean; repeatId?: string; forPersonId?: string; holderId?: string },
+  options: {
+    wait: boolean;
+    repeatId?: string;
+    forPersonId?: string;
+    holderId?: string;
+    gear?: z.infer<typeof gearIn>;
+  },
 ): Promise<OneDate[]> {
   const out: OneDate[] = [];
+  let { gear } = options;
   for (const klass of classes) {
     const one = { classId: klass.id, startsAt: text(klass.values.startsAt) };
     try {
@@ -511,10 +519,12 @@ async function bookEach(
           class: klass.id,
           ...(options.repeatId ? { repeat: options.repeatId } : {}),
           ...(options.holderId ? { holder: options.holderId } : {}),
+          ...gearValues(gear),
         },
         options.wait,
         options.forPersonId,
       );
+      gear = gearAfter(gear);
       out.push({ ...one, result: waiting ? "waiting" : "booked", message: null });
     } catch (error) {
       // Something to agree to first is thrown by bookingRefusal, for the screen to show.
@@ -576,10 +586,12 @@ export const repeatSet = defineTool({
     "Each is booked by the same rules as pressing Book and paid from what they hold; one that " +
     "cannot be is told with the reason and the next week is tried again. Asked for one they have " +
     "already, it books the dates open now that a first try did not get to. Refused, with nothing " +
-    "set, when this class cannot be booked for a reason that will not pass by next week.",
+    "set, when this class cannot be booked for a reason that will not pass by next week. What " +
+    "they need (gear) is asked once and kept for each week; something bought is bought once.",
   input: z.object({
     classId: id,
     forPersonId: forPerson,
+    gear: gearIn,
     waitlist: z.boolean().default(true).describe("Join the waitlist in a week it is full"),
     until: localDate.optional().describe("The last day; left out, until they stop it"),
   }),
@@ -616,6 +628,7 @@ export const repeatSet = defineTool({
       const booked = await bookEach(ctx, left, {
         wait: flag(already.values.waits),
         repeatId: already.id,
+        gear: input.gear ?? gearAfter(gearAgain(already.values.gear)),
         ...(input.forPersonId ? { forPersonId: input.forPersonId } : {}),
       });
       return { result: "set" as const, repeatId: already.id, ...slotNow, dates: booked };
@@ -625,15 +638,19 @@ export const repeatSet = defineTool({
 
     const dates: OneDate[] = [];
     const held = await heldIn(ctx, MEMBER, person, of);
-    if (!held.some((one) => one.classId === klass.id)) {
+    const theirs = held.find((one) => one.classId === klass.id);
+    // Booked already: what they said on that booking goes on, with what they bought there theirs.
+    let gear = theirs ? gearAfter(gearAgain(theirs.booking.values.gear)) : input.gear;
+    if (!theirs) {
       try {
         const { waiting } = await bookOrWait(
           ctx,
           "my.create",
-          { class: klass.id },
+          { class: klass.id, ...gearValues(gear) },
           input.waitlist,
           input.forPersonId,
         );
+        gear = gearAfter(gear);
         dates.push({
           classId: klass.id,
           startsAt: text(klass.values.startsAt),
@@ -667,6 +684,7 @@ export const repeatSet = defineTool({
           from: day,
           ...(input.until ? { until: input.until } : {}),
           waits: input.waitlist,
+          ...gearValues(gear),
           lastClass: klass.id,
           // What is open now is booked here; the host has the rest.
           through: [text(klass.values.startsAt), text(last.values.startsAt)].sort().at(-1),
@@ -676,6 +694,9 @@ export const repeatSet = defineTool({
       repeatId = made.id;
     } catch (error) {
       // Set twice at once: the one that is there.
+      if (detailsOf(error).rule === "gear") {
+        return bookingRefusal(ctx, error, klass.id, input.forPersonId);
+      }
       const there =
         detailsOf(error).rule === "unique" ? await repeatOn(ctx, MEMBER, person, of) : null;
       if (!there) throw error;
@@ -685,6 +706,7 @@ export const repeatSet = defineTool({
       ...(await bookEach(ctx, wanted, {
         wait: input.waitlist,
         repeatId,
+        gear,
         ...(input.forPersonId ? { forPersonId: input.forPersonId } : {}),
       })),
     );
@@ -697,12 +719,14 @@ export const bookDates = defineTool({
     "Book the signed-in customer (or a child, forPersonId) into several classes in one go: the " +
     "next dates of the same class (repeatFor lists them), at most 12. Each is booked by the same " +
     "rules as pressing Book; one that cannot be is answered with the reason and the others are " +
-    "booked all the same.",
+    "booked all the same. What they need (gear) is said once for them all; something bought is " +
+    "bought with the first.",
   input: z.object({
     classIds: z.array(id).min(1).max(DATES_MOST),
     forPersonId: forPerson,
     holderId: id.optional().describe("A membership or pass of theirs to spend"),
     waitlist: z.boolean().default(false).describe("Join the waitlist of a full one"),
+    gear: gearIn,
   }),
   output: z.object({ dates: z.array(oneDate) }),
   risk: "write",
@@ -719,6 +743,7 @@ export const bookDates = defineTool({
     );
     const booked = await bookEach(ctx, known, {
       wait: input.waitlist,
+      gear: input.gear,
       ...(input.forPersonId ? { forPersonId: input.forPersonId } : {}),
       ...(input.holderId ? { holderId: input.holderId } : {}),
     });
@@ -825,6 +850,7 @@ export const repeatSkip = defineTool({
     const [one] = await bookEach(ctx, [klass], {
       wait: flag(repeat.values.waits),
       repeatId: repeat.id,
+      gear: gearAfter(gearAgain(repeat.values.gear)),
       ...(own ? {} : { forPersonId: person }),
     });
     return {
@@ -916,6 +942,7 @@ export const repeatFollow = defineTool({
             ...of,
             setAt: text(values.setAt),
             waits: flag(values.waits),
+            ...gearValues(gearAfter(gearAgain(values.gear))),
             ...(text(values.until) ? { until: text(values.until) } : {}),
           },
           ...whoseOf(own ? undefined : person),

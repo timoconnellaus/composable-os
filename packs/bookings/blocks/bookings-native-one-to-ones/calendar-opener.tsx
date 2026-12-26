@@ -21,6 +21,8 @@ export type OneToOneEntryHooks = Pick<
   | "useCancelOneToOne"
   | "useMoveOneToOne"
   | "useGiveBirthDate"
+  | "useWhatToBring"
+  | "useChangeGear"
 >;
 
 /** The calendar's page for a one to one, by the object it is a record of. */

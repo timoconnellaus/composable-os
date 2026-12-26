@@ -2693,6 +2693,27 @@ is ever given it (stage 154, ADRs 2141 and 2142).
 What members read about a cancelled class or a closed day, apart from the reason staff keep for
 themselves (stage 154, ADR 2143).
 
+**Gear** (Bookings)
+A thing people need for a class, a one to one or a room (grip socks): `bookings.gear`, a **must-have**
+or nice to have. Whoever books says how they have it: their own, **borrow** or **buy**. The host asks,
+prices and refuses, never a screen (stage 179, ADR 2390).
+_Avoid_: kit, equipment (Equipment's records, which are looked after and counted), accessory
+
+**Good to know** (Bookings, Ticketing)
+Short lines on a class type, a one to one, a room or an event, some with a time ("No shaving in the 12
+hours before"), read before booking, on the booking and in the reminder (stage 179, ADR 2391).
+
+**House rule** (Bookings)
+One line people keep to, everywhere, in one room or on one class type: `bookings.houserule`. None ship
+with the pack; the set-up screen offers six common ones (stage 179).
+_Avoid_: rule alone (a booking rule is a class type's), policy
+
+**Stated number**
+A setting's number written by name in the business's own words, `{free cancel time}`, so the words
+follow the setting. A published paper keeps the number of its day, and staff are told it needs a new
+version (stage 179, ADR 2392).
+_Avoid_: variable, merge field
+
 **Class type** (Bookings)
 A kind of class (Strength, Yoga, Kids): Bookings' own `bookings.classtype` (Programs' until stage
 78, ADR 0980), with its **booking rules** (when booking opens and closes, when a cancel is late,

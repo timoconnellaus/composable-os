@@ -76,6 +76,7 @@ import {
   refusalMessage,
   startsLabel,
   streamHex,
+  useBring,
   useClassFinder,
   useWeeklyBooking,
   waitingFor,
@@ -87,6 +88,7 @@ import {
 import { t } from "@composable-os/pack-bookings/messages";
 import { useEffect, useRef, useState } from "react";
 import { AppState, View } from "react-native";
+import { WhatToBring } from "../bookings-native-parts/what-to-bring.tsx";
 import { AgreementStep } from "../native-agree/agreement-step.tsx";
 import type { AskHooks, AskWords } from "../native-agree/ask-guardian.tsx";
 import { useWholeScreen } from "../native-base/whole-screen.ts";
@@ -121,6 +123,8 @@ type Hooks = Pick<
   | "useRepeatStop"
   | "useRepeatFollow"
   | "useBookDates"
+  | "useWhatToBring"
+  | "useChangeGear"
 > &
   Partial<SigningHooks>;
 
@@ -441,6 +445,8 @@ export function TimetableScreen({
       setDue(null);
     };
     setProblem(null);
+    // Pressed on the class's own page: what they picked there.
+    const gear = shown.current.openId === klass.id ? bring.gear : {};
     let outcome: AgreementsOutcome<BookResult>;
     try {
       outcome = await withAgreements(() =>
@@ -449,6 +455,7 @@ export function TimetableScreen({
           ...(who ? { forPersonId: who.id } : {}),
           ...(press === "online" ? { online: true } : {}),
           ...(agreed && press === "book" ? { waitlist: false } : {}),
+          ...gear,
         }),
       );
     } catch (error) {
@@ -508,6 +515,11 @@ export function TimetableScreen({
         setNeeds({ klass, asked: age, press, who });
         return;
       }
+      // Pressed on its row: the class's page asks what it needs, so nothing is refused yet.
+      if (result.reason === "gear" && from !== klass.id && here) {
+        setOpenId(klass.id);
+        return;
+      }
       await refused(
         agreed && result.reason === "full" ? t("gym.app.agree.nowFull") : refusalMessage(result),
       );
@@ -530,7 +542,8 @@ export function TimetableScreen({
     // Every week too: said in place of the booking, and taken back whole.
     if (repeating) {
       if (result.result === "booked") shown.current = { ...shown.current, openId: null };
-      await weekly.set(klass.id, name, klass.timeZone, who?.id);
+      // The picks on its page are this press's: the page may be another's by now.
+      await weekly.set(klass.id, name, klass.timeZone, who?.id, gear);
       return;
     }
     // Waiting: the page now says their place on the waitlist.
@@ -759,6 +772,23 @@ export function TimetableScreen({
   const answering = cancel.isPending || leave.isPending;
   const openedBooking = opened && bookingFor(opened.id, mine.data?.bookings);
   const link = useClassLink(bookings, openedBooking ?? null, now);
+  const openedWaiting = opened && waitingFor(opened.id, mine.data?.bookings);
+  const place = openedBooking ?? openedWaiting;
+  // What it needs, for whoever it is booked for: before it is booked, and on the booking.
+  const bring = useBring(
+    { useState },
+    bookings,
+    opened && opened.state !== "cancelled" && mine.data
+      ? place
+        ? { bookingId: place.id }
+        : { classId: opened.id, ...(forPerson ? { forPersonId: forPerson.id } : {}) }
+      : null,
+    {
+      locked: Boolean(opened?.running),
+      who: forPerson?.name ?? null,
+      later: Boolean(opened && !place && inTheWay(opened)),
+    },
+  );
   // A class that has started or ended since it was read: the host says what is on now.
   const passed = classes.some(
     (k) =>
@@ -814,7 +844,9 @@ export function TimetableScreen({
           count: offer.dates.length,
           day: weekdayName(offer.weekday),
         }),
+        // How they have what it needs is said once, on this page, for every date.
         onPress: () => {
+          if (!bring.ready()) return;
           clear();
           setDatesOpen(true);
         },
@@ -828,13 +860,18 @@ export function TimetableScreen({
     const offer = offered.data;
     if (everyWeek !== klass.id || !offer || foot.actions.length) return foot;
     // Not open yet, or full with its waitlist closed: the weeks after it are still theirs to set.
+    const said = bring.missing ?? bring.eachTime;
     return {
+      ...(said ? { line: said } : {}),
       actions: [
         {
           label: t("gym.repeat.bookEvery", { day: weekdayName(offer.weekday) }),
           busy: weekly.busy,
-          onPress: () =>
-            void weekly.set(klass.id, klass.title ?? "Class", klass.timeZone, forPerson?.id),
+          onPress: () => {
+            if (!bring.ready()) return;
+            const name = klass.title ?? "Class";
+            void weekly.set(klass.id, name, klass.timeZone, forPerson?.id, bring.gear);
+          },
         },
       ],
     };
@@ -889,7 +926,13 @@ export function TimetableScreen({
     }
     if (booking) {
       // Once it has begun there is nothing left to cancel.
-      return withLink({ actions: klass.running ? [] : [cancelIt(klass, booking.id)] }, link);
+      return withLink(
+        {
+          ...(bring.line ? { line: bring.line } : {}),
+          actions: klass.running ? [] : [cancelIt(klass, booking.id)],
+        },
+        link,
+      );
     }
     if (klass.running) return { line: t("gym.classes.started"), actions: [] };
     // Whether it is theirs already is not known: it is never offered as one to book.
@@ -937,13 +980,16 @@ export function TimetableScreen({
           ]
         : [];
     const bookClass: ClassViewAction = {
-      label:
+      label: bring.withPrice(
         repeating && offered.data
           ? t("gym.repeat.bookEvery", { day: weekdayName(offered.data.weekday) })
           : t(also ? "gym.classes.bookHere" : "gym.app.class.bookClass"),
+      ),
       // Until the member's own bookings are read, a class of theirs would look unbooked.
       busy: book.isPending || mine.isPending,
-      onPress: () => void bookIt(klass, "book", forPerson),
+      onPress: () => {
+        if (bring.ready()) void bookIt(klass, "book", forPerson);
+      },
     };
     if (waiting) {
       return {
@@ -980,7 +1026,14 @@ export function TimetableScreen({
     return {
       // What would pay for the class is not given by the host before booking: the words name
       // what a member holds.
-      line: t("gym.bookings.bookedWith", { membershipName: "your membership or pass" }),
+      line:
+        bring.missing ??
+        [
+          t("gym.bookings.bookedWith", { membershipName: "your membership or pass" }),
+          repeating ? (bring.eachTime ?? bring.line) : bring.line,
+        ]
+          .filter(Boolean)
+          .join(" "),
       actions: [bookClass, ...joinOnline],
     };
   }
@@ -1053,6 +1106,7 @@ export function TimetableScreen({
         className={opened.title ?? "Class"}
         zone={opened.timeZone}
         forPersonId={forPerson?.id}
+        bring={opened && !place ? bring : undefined}
         onBack={() => setDatesOpen(false)}
         onBooked={(said) => {
           setDatesOpen(false);
@@ -1109,7 +1163,9 @@ export function TimetableScreen({
           repeat={repeatOf(opened)}
           rows={datesOf(opened)}
           {...footOf(opened)}
-        />
+        >
+          <WhatToBring bring={bring} />
+        </ClassView>
       ) : (
         <TimetableView
           title={title}

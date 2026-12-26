@@ -18,6 +18,7 @@ import { enforceEntry } from "../agreements/enforce.ts";
 import { heldTerms } from "../allowance/held.ts";
 import { openUse } from "../allowance/records.ts";
 import type { EventSink } from "../automations/types.ts";
+import { boughtOnce, gearForRepeat } from "../bring/enforce.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
 import { requireSigned } from "../family/signed.ts";
 import { getObject } from "../fields/index.ts";
@@ -34,6 +35,7 @@ import {
   type Coming,
   comingOf,
   followsAsked,
+  hasMade,
   lookAgainStatement,
   madeOn,
   madeValues,
@@ -138,6 +140,10 @@ export const repeatTake = defineOperation({
       : (t.makes.states?.initial as string | undefined);
     if (!state) throw new ValidationError(`${t.makes.label} has no waitlist`, { rule: "waitlist" });
     const values = madeValues(t, repeat, input.on, state);
+    const gear = t.makes.bringOf?.choices;
+    if (gear && values[gear] && (await hasMade(ctx.db, t, repeat.id))) {
+      values[gear] = boughtOnce(values[gear]);
+    }
     const { opens } = await bookingTimes(ctx.db, t, values, ctx.now, readCache());
     // Judged as at the moment booking opens: the host is a little ahead of it, so that nobody who
     // presses Book as it opens is before someone whose place is kept every week.
@@ -394,11 +400,12 @@ onRepeatMade(async (ctx, object: ObjectDefinition, values, by) => {
       field: t.def.weekday,
     });
   }
-  if (by === "customer") {
+  // Following a class that moved is the weekly booking they had, which goes on whatever the setting
+  // says now, and whatever the class has come to ask for.
+  const follows = by === "customer" && (await followsAsked(ctx.db, t, repeat));
+  if (by === "customer" && !follows) {
     const why = await refusedTo(ctx, t, repeat.person, first.id);
-    // Following a class that moved is the weekly booking they had, which goes on whatever the
-    // setting says now.
-    if (why && !(await followsAsked(ctx.db, t, repeat))) {
+    if (why) {
       throw new ForbiddenError(
         why === "nobody"
           ? "Repeating a class is turned off here"
@@ -407,7 +414,19 @@ onRepeatMade(async (ctx, object: ObjectDefinition, values, by) => {
       );
     }
   }
+  // The gear is asked for once, here, and kept for each week (ADR 2390).
+  const gear = t.def.gear
+    ? {
+        [t.def.gear]: await gearForRepeat(
+          ctx,
+          t.makes,
+          madeValues(t, repeat, first.id),
+          by === "customer" && !follows,
+        ),
+      }
+    : {};
   return {
+    ...gear,
     [t.def.setAt]: textOf(values[t.def.setAt]) ?? ctx.now,
     [t.def.series]:
       repeat.series ?? named?.series ?? matches.find((c) => c.series !== null)?.series ?? null,

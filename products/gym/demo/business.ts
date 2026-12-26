@@ -156,6 +156,14 @@ export function shopSteps(o: DemoOptions): DemoStep[] {
       variants: [["Single", 6, 40]],
     },
     {
+      key: "socks",
+      name: "Grip socks",
+      category: "Apparel",
+      supplier: "threads",
+      options: null,
+      variants: [["Pair", 15, 24]],
+    },
+    {
       key: "bands",
       name: "Resistance band set",
       category: "Training",

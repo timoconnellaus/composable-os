@@ -28,6 +28,8 @@ Through its hooks; the host decides what each caller may do.
 - [`x.bookings.roomTimes`](/packs/bookings/tools/#roomtimes)
 - [`x.bookings.roomCheck`](/packs/bookings/tools/#roomcheck)
 - [`x.bookings.bookRoom`](/packs/bookings/tools/#bookroom)
+- [`x.bookings.whatToBring`](/packs/bookings/tools/#whattobring)
+- [`x.bookings.changeGear`](/packs/bookings/tools/#changegear)
 - [`x.bookings.myRooms`](/packs/bookings/tools/#myrooms)
 - [`x.bookings.cancelRoom`](/packs/bookings/tools/#cancelroom)
 - [`x.bookings.moveRoom`](/packs/bookings/tools/#moveroom)

@@ -22,6 +22,17 @@ import {
 } from "@composable-os/sdk";
 import { type AskOf, askOf, asksOf } from "./asks.ts";
 import {
+  gearIn,
+  gearLine,
+  gearLineOf,
+  gearOn,
+  gearOnlyOn,
+  gearValues,
+  listedGear,
+  listedGearOnly,
+  paidHow,
+} from "./gear-said.ts";
+import {
   covering,
   needsLine,
   needsLines,
@@ -486,11 +497,14 @@ const refusalReason = z
     "said_no",
     "on_hold",
     "limited",
+    "gear",
   ])
   .describe(
     "needs: they need a level or a skill first (see needs: what, and where they get it). " +
       "ask_first: nobody books it themselves; ask for a place with askPlace. " +
       "said_no: they asked for a place in this class and staff said no. " +
+      "gear: it needs something they have not said how they have (see whatToBring), or a way that " +
+      "is no longer offered: ask again with gear. " +
       "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). " +
       "overlap: they are in another class at the same time. in_row: straight before or after " +
       "another, and two in a row is not allowed. most_in_day, most_at_once: they have as many " +
@@ -752,6 +766,8 @@ export function refusalOf(
     return out("already_booked", "You already have a place in this class, or are waiting for one.");
   }
   if (rule === "capacity") return out("full", "This class is full.");
+  // What it needs is not answered, or changed meanwhile (stage 179): the host's words say which.
+  if (rule === "gear") return out("gear", error.message);
   if (rule === "claim_unless") {
     return out("not_online", "This class cannot be joined online. Book a place in it instead.");
   }
@@ -1147,6 +1163,7 @@ async function takeFreePlace(
   ctx: Ctx,
   classId: string,
   personId: string,
+  gear?: z.infer<typeof gearIn>,
 ): Promise<z.infer<typeof booked> | z.infer<typeof waiting> | null> {
   const mine = await ctx.ops.call<ListShape>("my.list", {
     object: BOOKING,
@@ -1166,7 +1183,7 @@ async function takeFreePlace(
       object: BOOKING,
       id: queued.id,
       from: "waiting",
-      values: { state: "booked" },
+      values: { state: "booked", ...gearValues(gear) },
     });
     return {
       result: "booked",
@@ -1276,6 +1293,7 @@ export const book = defineTool({
       .default(true)
       .describe("When the class is full, join its waitlist (default) rather than be refused"),
     online: joinsOnline,
+    gear: gearIn,
   }),
   output: z.union([booked, waiting, refused]),
   risk: "write",
@@ -1293,6 +1311,7 @@ export const book = defineTool({
             class: input.classId,
             ...(input.holderId ? { holder: input.holderId } : {}),
             ...(online ? { online: true } : {}),
+            ...gearValues(input.gear),
           },
           // Joining online takes no place, so there is never one to wait for.
           input.waitlist && !online,
@@ -1305,7 +1324,7 @@ export const book = defineTool({
         // Already waiting on it: take a free place if there is one (finding 5, ADR 0520).
         try {
           const whose = input.forPersonId ?? (await familyOf(ctx)).self.personId;
-          const taken = await takeFreePlace(ctx, input.classId, whose);
+          const taken = await takeFreePlace(ctx, input.classId, whose, input.gear);
           if (taken) return taken;
         } catch (inner) {
           return bookingRefusal(ctx, inner, input.classId, input.forPersonId);
@@ -1330,7 +1349,8 @@ export const buy = defineTool({
     "with a membership or pass wait for a place). A signed-in customer buys as themselves, or for a " +
     "child the business linked to them (forPersonId; they pay, it is the child's booking); a guest " +
     "gives their email address. Cancelled in time, or by the business, the money goes back to the " +
-    "card once a member of staff approves the refund; cancelled late, it is kept. Amounts in the " +
+    "card once a member of staff approves the refund; cancelled late, it is kept. What they borrow " +
+    "or buy for it (gear) is added to the one price. Amounts in the " +
     "currency's minor unit.",
   input: z.object({
     classId: z.string().min(1).max(64),
@@ -1346,6 +1366,7 @@ export const buy = defineTool({
           "signed-in customer agrees first.",
       ),
     online: joinsOnline,
+    gear: gearIn,
   }),
   output: z.union([
     z.object({
@@ -1376,7 +1397,11 @@ export const buy = defineTool({
           token: string | null;
         }>("order.startHeld", {
           object: BOOKING,
-          values: { class: input.classId, ...(online ? { online: true } : {}) },
+          values: {
+            class: input.classId,
+            ...(online ? { online: true } : {}),
+            ...gearValues(input.gear),
+          },
           ...(input.forPersonId ? { forPersonId: input.forPersonId } : {}),
           ...(input.email === undefined ? {} : { email: input.email }),
           ...(input.agreements === undefined ? {} : { agreements: input.agreements }),
@@ -1946,6 +1971,7 @@ export const bookFor = defineTool({
     note: z.string().max(2000).optional(),
     anyway: anywaySchema.optional(),
     online: joinsOnline,
+    gear: gearIn,
   }),
   output: z.union([
     booked.extend({ personId: z.string() }),
@@ -1978,6 +2004,7 @@ export const bookFor = defineTool({
       ...(input.paidAtDesk ? { paidOtherwise: true } : {}),
       ...(staff?.userId ? { bookedBy: staff.userId } : {}),
       ...(input.note ? { note: input.note } : {}),
+      ...gearValues(input.gear),
     };
     const valuesWith = (online: boolean) => ({ ...values, ...(online ? { online: true } : {}) });
     try {
@@ -3514,8 +3541,12 @@ export const classList = defineTool({
           .nullable()
           .describe("While waiting: why a free place could not be theirs (what they hold)"),
         online: z.boolean().describe("They join online, and take no place in the room"),
+        gear: listedGear,
+        gearDue: z.number().describe("What the gear comes to, in the currency's major unit"),
+        gearPaid: z.enum(["with_booking", "at_desk"]).nullable(),
       }),
     ),
+    gearLine: gearLine,
   }),
   risk: "read",
   // The front desk (ADR 0600): any staff member holds it as any tool; a coach is granted it.
@@ -3553,8 +3584,12 @@ export const classList = defineTool({
           cancelBy: cancelBy.get(booking.id) ?? null,
           passedOver: text(booking.values.passedOverReason),
           online: flag(booking.values.online),
+          gear: gearOn(booking.values),
+          gearDue: num(booking.values.gearDue) ?? 0,
+          gearPaid: paidHow(booking.values.gearPaid),
         };
       }),
+      gearLine: gearLineOf(bookings),
     };
   },
 });
@@ -3868,9 +3903,11 @@ export const roster = defineTool({
         healthNote,
         online: z.boolean().describe("They join online, and take no place in the room"),
         onHold,
+        gear: listedGearOnly,
         missing,
       }),
     ),
+    gearLine: gearLine,
   }),
   risk: "read",
   permission: "bookings:staffmember",
@@ -3899,9 +3936,11 @@ export const roster = defineTool({
           healthNote: notes && personId ? notes.has(personId) : null,
           online: flag(booking.values.online),
           onHold: held && personId ? held.has(personId) : null,
+          gear: gearOnlyOn(booking.values),
           missing: personId !== null && without.has(personId),
         };
       }),
+      gearLine: gearLineOf(bookings),
     };
   },
 });

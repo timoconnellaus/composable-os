@@ -7,9 +7,12 @@
 import type {
   AcknowledgeNotices,
   ArchetypeMark,
+  BringManifest,
+  BringOfManifest,
   CalendarWord,
   DocumentRuleSpec,
   FirstChoice,
+  GearManifest,
   GivesManifest,
   PersonRulesManifest,
 } from "@composable-os/sdk";
@@ -271,6 +274,11 @@ export interface ObjectDefinition {
     enter: readonly string[];
     anyway?: string;
   };
+  /** Extension objects: a thing people need, and what a record asks for (stage 179, ADR 2390). */
+  gear?: GearManifest;
+  bring?: BringManifest;
+  /** Extension objects: a record that keeps what its person said about the gear, as declared. */
+  bringOf?: BringOfManifest;
   /** Extension objects: who can have it (stage 170, ADR 2300), local field names. */
   whoCan?: { who: string; away: string; postcodes: string; proofs: string; plans?: string };
   /** Extension objects: a record means its person has been here (ADR 2300), local field names. */

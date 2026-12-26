@@ -15,7 +15,7 @@ Drawn with dummy data.
 | Skin | native |
 | Pack | [bookings](/packs/bookings/screens/) |
 | Add it | `cos add bookings-native-member-app` |
-| Files | `member-app.tsx`, `home-screen.tsx`, `book-tab.tsx`, `LICENSE` |
+| Files | `member-app.tsx`, `home-screen.tsx`, `book-tab.tsx`, `house-rules-screen.tsx`, `LICENSE` |
 | Depends on | [bookings-native-check-in](/reference/blocks/bookings-native-check-in/), [bookings-native-parts](/reference/blocks/bookings-native-parts/), [bookings-native-timetable](/reference/blocks/bookings-native-timetable/), [native-account](/reference/blocks/native-account/), [native-app](/reference/blocks/native-app/), [native-base](/reference/blocks/native-base/), [native-get-in](/reference/blocks/native-get-in/), [native-opening-hours](/reference/blocks/native-opening-hours/) |
 | Packages | `@composable-os/pack-bookings`, `lucide-react-native` |
 
@@ -23,6 +23,6 @@ Drawn with dummy data.
 
 Through its hooks; the host decides what each caller may do.
 
-None.
+- [`x.bookings.houseRules`](/packs/bookings/tools/#houserules)
 
 Source: [packs/bookings/blocks/bookings-native-member-app](https://github.com/timoconnellaus/composable-os/tree/main/packs/bookings/blocks/bookings-native-member-app).

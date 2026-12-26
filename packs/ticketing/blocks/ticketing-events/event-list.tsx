@@ -64,6 +64,16 @@ export function EventSection({ event, children }: { event: EventOnSale; children
         {[when(event), when(event, "endsAt"), event.venue].filter(Boolean).join(" · ")}
       </p>
       {event.description ? <p className="whitespace-pre-line">{event.description}</p> : null}
+      {event.know.length ? (
+        <div className="grid gap-1">
+          <h3 className="font-medium">Good to know</h3>
+          <ul className="list-disc pl-5">
+            {event.know.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       <ul className="grid gap-2">
         {event.ticketTypes.map((type) => (
           <li key={type.id} className="flex justify-between gap-4">

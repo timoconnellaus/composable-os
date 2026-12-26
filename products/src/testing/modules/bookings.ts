@@ -88,6 +88,59 @@ async function foundAndCalledOff(host: ProductHost, customer: Customer): Promise
 }
 
 /**
+ * A session needs safety boots: the customer reads what to bring in the business's own words, the
+ * rules everyone keeps to, and says they borrow a pair, at the business's price.
+ */
+async function whatToBring(host: ProductHost, customer: Customer): Promise<void> {
+  const { gearId } = await host.admin.call<{ gearId: string }>("x.bookings.gearSave", {
+    name: "Safety boots",
+    must: true,
+    borrow: true,
+    borrowPrice: 4,
+  });
+  const site = await create(host.admin, "bookings.classtype", { name: "Site session" });
+  await host.admin.call("x.bookings.bringSave", {
+    kind: "classType",
+    id: site.id,
+    gearIds: [gearId],
+    know: { lines: [{ text: "Arrive", when: "early", amount: 10, unit: "minutes" }] },
+  });
+  await host.admin.call("x.bookings.houseRulesSave", {
+    rules: [{ rule: "Cancel up to {free cancel time} before" }],
+  });
+  const starts = new Date(Date.now() + 36 * HOUR);
+  const session = await create(host.admin, "bookings.class", {
+    classType: site.id,
+    startsAt: starts.toISOString(),
+    endsAt: new Date(starts.getTime() + HOUR).toISOString(),
+    timezone: ZONE,
+    places: 6,
+  });
+  const read = await customer.call("x.bookings.whatToBring", { classId: session.id });
+  expect(read).toMatchObject({
+    gear: [{ name: "Safety boots", must: true }],
+    know: ["Arrive 10 minutes early"],
+  });
+  const rules = JSON.stringify(await customer.call("x.bookings.houseRules", {}));
+  expect(rules).toMatch(/Cancel up to \d+ (minutes?|hours?|days?) before/);
+  const { bookingId } = await host.staff.call<{ bookingId: string }>("x.bookings.bookFor", {
+    classId: session.id,
+    personId: customer.personId,
+    paidAtDesk: true,
+  });
+  const list = () =>
+    host.staff.call<{ gearLine: string }>("x.bookings.classList", { classId: session.id });
+  expect((await list()).gearLine).toBe("1 still to ask");
+  expect(
+    await customer.call("x.bookings.changeGear", {
+      bookingId,
+      gear: [{ item: gearId, way: "borrow" }],
+    }),
+  ).toMatchObject({ result: "saved", due: 4 });
+  expect((await list()).gearLine).toBe("1 to borrow");
+}
+
+/**
  * Staff book the same class every week for a customer (stage 166); the customer reads theirs and
  * stops it, and nobody else sees it.
  */
@@ -129,8 +182,8 @@ async function weekly(
  * Then a room is open only while someone is on, and a day the business is closed cancels that
  * day's session once the person has been told how many are booked on it (stage 145). And a room
  * opened to customers by the place is shared up to its most, not past it, and the desk sees who has
- * it (stage 158). Last, one is found by its label, joined online and called off (stage
- * 154).
+ * it (stage 158). Last, one is found by its label, joined online and called off (stage 154), and one
+ * asks what they bring (stage 179).
  */
 export const bookings: Journey = async (host) => {
   const type = await create(host.admin, "bookings.classtype", { name: "Saturday session" });
@@ -303,4 +356,5 @@ export const bookings: Journey = async (host) => {
   }>("x.bookings.roomDay", { date: dateOf(new Date(slot.startsAt)), roomId: bay.roomId });
   expect(JSON.stringify(desk.rooms)).toContain("booker");
   await foundAndCalledOff(host, customer);
+  await whatToBring(host, customer);
 };

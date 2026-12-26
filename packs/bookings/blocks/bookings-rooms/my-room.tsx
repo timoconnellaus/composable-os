@@ -10,11 +10,13 @@ import {
   roomSpan,
   roomTooLate,
   shortPrice,
+  useBring,
   useRoomChange,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { useState } from "react";
 import { Facts, Page } from "../bookings-one-to-one-parts/parts.tsx";
+import { WhatToBring } from "../bookings-one-to-one-parts/what-to-bring.tsx";
 import { Button } from "../ui-button/button.tsx";
 import {
   Dialog,
@@ -38,7 +40,12 @@ export function MyRoomPage({
 }: {
   bookings: Pick<
     BookingsHooks,
-    "useRoomTimes" | "useCancelRoom" | "useMoveRoom" | "useGiveBirthDate"
+    | "useRoomTimes"
+    | "useCancelRoom"
+    | "useMoveRoom"
+    | "useGiveBirthDate"
+    | "useWhatToBring"
+    | "useChangeGear"
   >;
   one: MyRoom;
   /** The child it is for; nothing for the member's own. */
@@ -51,6 +58,12 @@ export function MyRoomPage({
   onStale: () => void;
 }) {
   const run = useRoomChange({ useState }, bookings, one, { changed: onChanged, stale: onStale });
+  const bring = useBring(
+    { useState },
+    bookings,
+    one.state === "booked" ? { roomBookingId: one.id } : null,
+    { locked: Date.parse(one.startsAt) <= Date.now(), who: forName ?? null },
+  );
   const title = one.room ?? t("gym.room.room");
   const people = one.people > 1 ? peopleLabel(one.people) : "";
   if (run.birth) {
@@ -126,6 +139,8 @@ export function MyRoomPage({
       {booked && !one.freeUntil && !over ? (
         <p className="text-muted-foreground text-sm">{roomTooLate(one)}</p>
       ) : null}
+      <WhatToBring bring={bring} />
+      {bring.line ? <p className="text-muted-foreground text-sm">{bring.line}</p> : null}
       {booked && one.freeUntil ? (
         <div className="flex flex-wrap gap-2">
           {one.open ? (

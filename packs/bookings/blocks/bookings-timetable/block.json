@@ -7,6 +7,8 @@
     "x.bookings.mine",
     "me.family",
     "x.bookings.book",
+    "x.bookings.whatToBring",
+    "x.bookings.changeGear",
     "x.bookings.askPlace",
     "x.bookings.takeBackAsk",
     "x.bookings.joinLink",
@@ -41,6 +43,7 @@
     "LICENSE"
   ],
   "dependsOn": [
+    "bookings-one-to-one-parts",
     "bookings-parts",
     "ui-alert",
     "ui-button",

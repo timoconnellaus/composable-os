@@ -19,6 +19,8 @@
     "x.bookings.repeatFollow",
     "x.bookings.bookDates",
     "x.bookings.joinLink",
+    "x.bookings.whatToBring",
+    "x.bookings.changeGear",
     "me.birthDate.set",
     "me.agreements.due",
     "me.agreements.accept",
@@ -41,7 +43,13 @@
     "repeat-parts.tsx",
     "LICENSE"
   ],
-  "dependsOn": ["native-agree", "native-base", "native-birth-date", "native-family"],
+  "dependsOn": [
+    "bookings-native-parts",
+    "native-agree",
+    "native-base",
+    "native-birth-date",
+    "native-family"
+  ],
   "packages": {
     "@composable-os/client": "*",
     "@composable-os/pack-bookings": "*",

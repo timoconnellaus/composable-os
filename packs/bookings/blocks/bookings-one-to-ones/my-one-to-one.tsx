@@ -9,11 +9,13 @@ import {
   minutesWith,
   oneToOneTime,
   paidLine,
+  useBring,
   useOneToOneChange,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { useState } from "react";
 import { CouldNotLoad, Facts, Loading, Page, Times } from "../bookings-one-to-one-parts/parts.tsx";
+import { WhatToBring } from "../bookings-one-to-one-parts/what-to-bring.tsx";
 import { Button } from "../ui-button/button.tsx";
 import {
   Dialog,
@@ -36,7 +38,12 @@ export function MyOneToOnePage({
 }: {
   bookings: Pick<
     BookingsHooks,
-    "useOneToOneTimes" | "useCancelOneToOne" | "useMoveOneToOne" | "useGiveBirthDate"
+    | "useOneToOneTimes"
+    | "useCancelOneToOne"
+    | "useMoveOneToOne"
+    | "useGiveBirthDate"
+    | "useWhatToBring"
+    | "useChangeGear"
   >;
   one: MyOneToOne;
   /** The child it is for; nothing for the member's own. */
@@ -52,6 +59,12 @@ export function MyOneToOnePage({
     changed: onChanged,
     stale: onStale,
   });
+  const bring = useBring(
+    { useState },
+    bookings,
+    one.state === "booked" ? { appointmentId: one.id } : null,
+    { locked: Date.parse(one.startsAt ?? "") <= Date.now(), who: forName ?? null },
+  );
   const title = one.title ?? t("gym.oneToOne.one");
   const { birth } = run;
   if (birth) {
@@ -131,6 +144,8 @@ export function MyOneToOnePage({
             : t("gym.oneToOne.nowUses", { count: one.uses })}
         </p>
       ) : null}
+      <WhatToBring bring={bring} />
+      {bring.line ? <p className="text-muted-foreground text-sm">{bring.line}</p> : null}
       <div className="flex flex-wrap gap-2">
         {one.videoLink ? (
           <Button asChild size="touch">

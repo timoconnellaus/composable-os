@@ -28,6 +28,8 @@ const MADE_BY_HAND: Record<string, string | { none: string }> = {
   "bookings.staffmember": "New {term:staffmember} | name, user",
   "bookings.repeat": { none: "set from a class: by the member, or the desk on its page" },
   "bookings.room": "New room | name, places, exclusive, hours",
+  "bookings.gear": { none: "set up on House rules and gear (gearSave), with its price" },
+  "bookings.houserule": { none: "written on House rules and gear (houseRulesSave)" },
   "bookings.series":
     "New weekly class | classType, weekdays, time, length, firstDate, room, staffMember, places",
   "bookings.service": "New service | title, length, price",

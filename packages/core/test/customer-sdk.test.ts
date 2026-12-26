@@ -205,6 +205,8 @@ describe("the generic writes are for tools only", () => {
       "access.check",
       // Stage 152 (ADR 2122): what the caller holds that could pay, for a pack's booking tool.
       "allowance.options",
+      // Stage 179 (ADR 2390): what a record asks people to bring, from a pack's tool.
+      "bring.options",
       // Stage 149 (ADR 2090): a circle, posts people make for each other: whether the caller takes
       // part, and how many replies a post has, for a pack's tool.
       "circle.replies",

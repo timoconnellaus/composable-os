@@ -174,6 +174,7 @@ export const fixture = defineProduct({
           "bookings.closure",
           "bookings.service",
         ],
+        screens: ["bookings/bringSetup"],
       },
       members: { packs: ["memberships"], lists: ["memberships.passtype"] },
     },

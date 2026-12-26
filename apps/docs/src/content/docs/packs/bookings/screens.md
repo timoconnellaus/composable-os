@@ -21,6 +21,7 @@ Screens a shipped pack declares are built into the admin and shown to whoever co
 | `asks` | Asked for a place | [bookings-today](/reference/blocks/bookings-today/) (`TodayAsks`) |   | [placeAsks](/packs/bookings/tools/#placeasks), [answerPlace](/packs/bookings/tools/#answerplace) |   |
 | `oneToOnes` | My one to ones | [bookings-coach-day](/reference/blocks/bookings-coach-day/) (`CoachDay`) | `bookings`, 25 | [coachOneToOnes](/packs/bookings/tools/#coachonetoones), [coachMark](/packs/bookings/tools/#coachmark) |   |
 | `oneToOneSetup` | One to ones | [bookings-one-to-one-setup](/reference/blocks/bookings-one-to-one-setup/) (`OneToOneSetup`) | `bookings`, 60 | [oneToOneSetup](/packs/bookings/tools/#onetoonesetup), [oneToOneSave](/packs/bookings/tools/#onetoonesave) |   |
+| `bringSetup` | House rules and gear | [bookings-bring-setup](/reference/blocks/bookings-bring-setup/) (`BringSetup`) | `bookings`, 65 | [bringSetup](/packs/bookings/tools/#bringsetup), [houseRulesSave](/packs/bookings/tools/#houserulessave), [bringSave](/packs/bookings/tools/#bringsave) |   |
 | `settings` | Class settings | [bookings-settings](/reference/blocks/bookings-settings/) (`ClassSettings`) |   |  writes `bookings.classtype` |   |
 | `classTypeRules` | Its own rules | [bookings-settings](/reference/blocks/bookings-settings/) (`ClassTypeRules`) |   |  writes `bookings.classtype` | `bookings.classtype`, tab `overview` |
 | `roomDay` | Rooms | [bookings-room-day](/reference/blocks/bookings-room-day/) (`RoomDay`) | `bookings`, 15 | [roomDay](/packs/bookings/tools/#roomday), [roomFor](/packs/bookings/tools/#roomfor) |   |
@@ -29,6 +30,12 @@ Screens a shipped pack declares are built into the admin and shown to whoever co
 ## Blocks
 
 Each drawn with dummy data.
+
+### bookings-bring-setup
+
+Web. House rules and gear, set up by staff: the rules and where each shows, the things people need, and what each class, one to one and room asks for. [The block](/reference/blocks/bookings-bring-setup/).
+
+<img class="cos-screen" src="/screens/bookings-bring-setup.png" alt="bookings-bring-setup, drawn with dummy data" width="1280" height="1352" loading="lazy" decoding="async" />
 
 ### bookings-check-in-code
 
@@ -40,7 +47,7 @@ Web. The member's check-in code on the gym's website, for a member at the door w
 
 Web. A class's list, for its coach and the desk (stage 31a step 7; stage 96 step 7): who is booked and who waits, drawn by the generated ClassListView. [The block](/reference/blocks/bookings-class-list/).
 
-<img class="cos-screen" src="/screens/bookings-class-list.png" alt="bookings-class-list, drawn with dummy data" width="390" height="551" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/bookings-class-list.png" alt="bookings-class-list, drawn with dummy data" width="390" height="710" loading="lazy" decoding="async" />
 
 ### bookings-coach-day
 
@@ -59,6 +66,12 @@ Web. The front desk, for staff (stage 31a): one day's classes, and booking someo
 Web. Paying for one class on a gym's site (stage 31a step 8, a drop-in): the week's classes for a visitor, each with "Pay for this class". [The block](/reference/blocks/bookings-drop-in/).
 
 <img class="cos-screen" src="/screens/bookings-drop-in.png" alt="bookings-drop-in, drawn with dummy data" width="720" height="700" loading="lazy" decoding="async" />
+
+### bookings-house-rules
+
+Web. The house rules on a gym's own site, for anyone to read (stage 179): the ones for everywhere, then each room's and each class's under its name. [The block](/reference/blocks/bookings-house-rules/).
+
+<img class="cos-screen" src="/screens/bookings-house-rules.png" alt="bookings-house-rules, drawn with dummy data" width="640" height="330" loading="lazy" decoding="async" />
 
 ### bookings-native-calendar
 
@@ -112,7 +125,7 @@ Native. The timetable in the gym's app (stage 31a, decision 9; stage 154: the da
 
 Web. What the pages of a one to one are built from, for a member on the website and for staff: a page with its way back, one choice of a few as tiles, one of a list as rows, and a day's start times. [The block](/reference/blocks/bookings-one-to-one-parts/).
 
-<img class="cos-screen" src="/screens/bookings-one-to-one-parts.png" alt="bookings-one-to-one-parts, drawn with dummy data" width="480" height="394" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/bookings-one-to-one-parts.png" alt="bookings-one-to-one-parts, drawn with dummy data" width="480" height="1212" loading="lazy" decoding="async" />
 
 ### bookings-one-to-one-setup
 
@@ -160,7 +173,7 @@ Web. Today's classes on a wall screen (stage 83 step 5; decision 17): from the b
 
 Web. Class settings (stage 153, ADR 2132; the mock-up .kim/mockups/gym/classes, `set`): how classes are booked, as sentences in the order they happen: Booking, Cancelling, Waitlist, On the day. [The block](/reference/blocks/bookings-settings/).
 
-<img class="cos-screen" src="/screens/bookings-settings.png" alt="bookings-settings, drawn with dummy data" width="1100" height="1893" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/bookings-settings.png" alt="bookings-settings, drawn with dummy data" width="1100" height="1963" loading="lazy" decoding="async" />
 
 ### bookings-staff-timetable
 

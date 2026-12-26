@@ -12,6 +12,8 @@
     "x.bookings.roomTimes",
     "x.bookings.roomCheck",
     "x.bookings.bookRoom",
+    "x.bookings.whatToBring",
+    "x.bookings.changeGear",
     "x.bookings.myRooms",
     "x.bookings.cancelRoom",
     "x.bookings.moveRoom",
@@ -32,6 +34,7 @@
   ],
   "dependsOn": [
     "bookings-native-one-to-ones",
+    "bookings-native-parts",
     "native-agree",
     "native-base",
     "native-birth-date",

@@ -37,6 +37,7 @@ import {
 } from "../bookings-native-one-to-ones/book-one-to-one.tsx";
 import { Choices, DayStrip } from "../bookings-native-one-to-ones/choices.tsx";
 import { Page } from "../bookings-native-one-to-ones/page.tsx";
+import { WhatToBring } from "../bookings-native-parts/what-to-bring.tsx";
 import { AgreementStep } from "../native-agree/agreement-step.tsx";
 import { Button } from "../native-base/button.tsx";
 import { GroupHeading } from "../native-base/group-heading.tsx";
@@ -53,7 +54,13 @@ import { RoomTimes } from "./room-times.tsx";
 
 export type BookRoomHooks = Pick<
   BookingsHooks,
-  "useFamily" | "useRoomTimes" | "useRoomCheck" | "useBookRoom" | "useGiveBirthDate"
+  | "useFamily"
+  | "useRoomTimes"
+  | "useRoomCheck"
+  | "useBookRoom"
+  | "useGiveBirthDate"
+  | "useWhatToBring"
+  | "useChangeGear"
 > &
   Partial<SigningHooks>;
 
@@ -343,7 +350,7 @@ function CheckAndBook({ run, room }: { run: RoomBooking; room: BookableRoom }) {
         pay ? (
           <Button
             size="large"
-            label={t("gym.oneToOne.book")}
+            label={run.bring.withPrice(t("gym.oneToOne.book"))}
             busy={run.booking}
             onPress={() => void run.confirm()}
           />
@@ -392,6 +399,10 @@ function CheckAndBook({ run, room }: { run: RoomBooking; room: BookableRoom }) {
             ) : null}
           </List>
           <Text tone="muted">{roomTerms(told)}</Text>
+          <WhatToBring bring={run.bring} />
+          {(run.bring.missing ?? run.bring.line) ? (
+            <Text tone="muted">{run.bring.missing ?? run.bring.line}</Text>
+          ) : null}
         </>
       ) : (
         <NoticeCard title={t("gym.room.notCovered")} line={t("gym.room.notCoveredLine")} />

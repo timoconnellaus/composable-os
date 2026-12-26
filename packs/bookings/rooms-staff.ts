@@ -3,6 +3,7 @@
 // passes (the room's hours, how far ahead, how often) and go on when they say so; the room itself,
 // how many it fits and the ages stay the host's to refuse.
 import { anywaySchema, defineTool, OpsCallError, throughAnyway, z } from "@composable-os/sdk";
+import { gearOn, listedGear, paidHow } from "./gear-said.ts";
 import {
   type Ctx,
   DAY,
@@ -61,6 +62,9 @@ const dayItem = z.object({
   paid: z.boolean(),
   lengthId: z.string().nullable(),
   note: z.string().nullable(),
+  gear: listedGear.describe("What they said about each thing the room needs"),
+  gearDue: z.number(),
+  gearPaid: z.enum(["with_booking", "at_desk"]).nullable(),
 });
 
 export const roomDay = defineTool({
@@ -169,6 +173,9 @@ export const roomDay = defineTool({
               paid: v ? text(v.paidAt) !== null : false,
               lengthId: text(v?.length),
               note: text(v?.note),
+              gear: v ? gearOn(v) : [],
+              gearDue: num(v?.gearDue) ?? 0,
+              gearPaid: paidHow(v?.gearPaid),
             };
           }),
       })),

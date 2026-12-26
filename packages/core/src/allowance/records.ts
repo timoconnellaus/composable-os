@@ -1130,7 +1130,8 @@ export async function spenderWrite(
       // One that costs more is not the same purchase: they cancel and buy that one (ADR 2262).
       if (by === "customer") {
         const { assertNotDearer } = await import("../orders/moves.ts");
-        await assertNotDearer(ctx, object, after, sourcePrice);
+        const { withoutGear } = await import("../bring/enforce.ts");
+        await assertNotDearer(ctx, object, after, withoutGear(object, source, sourcePrice));
       }
     }
     if (anchor) sourceAnchor = source[anchor.field] ?? source[anchor.from] ?? null;

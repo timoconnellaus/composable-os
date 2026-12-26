@@ -10,6 +10,7 @@ import { agesManifestSchema, agesOfManifestSchema } from "../ages.ts";
 import { agreementsManifestSchema, healthNotesManifestSchema } from "../agreements.ts";
 import { allowanceManifestSchema } from "../allowance.ts";
 import { billableManifestSchema } from "../billable.ts";
+import { bringManifestSchema, bringOfManifestSchema, gearManifestSchema } from "../bring.ts";
 import { calendarEntryManifestSchema } from "../calendar-entry.ts";
 import { capacityManifestSchema, claimsManifestSchema } from "../capacity.ts";
 import { checklistsManifestSchema } from "../checklists.ts";
@@ -194,6 +195,9 @@ export const objectManifestSchema = z.object({
   agreements: agreementsManifestSchema.optional(),
   ages: agesManifestSchema.optional(),
   agesOf: agesOfManifestSchema.optional(),
+  gear: gearManifestSchema.optional(),
+  bring: bringManifestSchema.optional(),
+  bringOf: bringOfManifestSchema.optional(),
   whoCan: whoCanManifestSchema.optional(),
   joined: joinedManifestSchema.optional(),
   needs: needsManifestSchema.optional(),

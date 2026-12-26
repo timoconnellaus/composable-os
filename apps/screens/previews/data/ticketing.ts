@@ -35,6 +35,7 @@ function event(e: Partial<Event> & Pick<Event, "id" | "name" | "startsAt" | "tic
     description: null,
     image: null,
     availability: { status: "available" },
+    know: [],
     ...e,
   };
 }
@@ -184,6 +185,7 @@ function mine(
     timeZone: TIME_ZONE,
     venue: "The Old Granary, Bristol",
     eventStatus: "on_sale",
+    know: [],
     ...t,
   };
 }

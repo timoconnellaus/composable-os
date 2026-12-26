@@ -8,6 +8,7 @@ import type { AgreementsSpec, HealthNotesSpec } from "./agreements.ts";
 import type { AllowanceSpec } from "./allowance.ts";
 import type { AutomationSpec } from "./automation.ts";
 import type { BillableSpec } from "./billable.ts";
+import type { BringOfSpec, BringSpec, GearSpec } from "./bring.ts";
 import type { CalendarEntrySpec } from "./calendar-entry.ts";
 import type { CapacitySpec, ClaimsSpec } from "./capacity.ts";
 import type { ChecklistsSpec } from "./checklists.ts";
@@ -454,6 +455,15 @@ export interface ObjectSpec {
    * against its class's type, on the day of the class. The host refuses it for every caller.
    */
   agesOf?: AgesOfSpec;
+  /** A thing people need (see GearSpec, ADR 2390): must have or nice to have; own, borrow or buy. */
+  gear?: GearSpec;
+  /** What people should bring and know before it (see BringSpec, ADR 2390). */
+  bring?: BringSpec;
+  /**
+   * A record that keeps what its person said about the gear (see BringOfSpec, ADR 2390). The host
+   * asks before a customer books, works out every price and writes them.
+   */
+  bringOf?: BringOfSpec;
   /**
    * Who can have it (see WhoCanSpec, ADR 2300): new people, people coming back, locals, people with
    * proof, families, people on a plan. Asked by the host when someone buys it.
@@ -1014,12 +1024,25 @@ export interface RecordViewSpec {
 export type RecordPanelSpec = Omit<RecordViewSpec, "tab"> & { tab?: string };
 
 /** A typed extension setting, edited by admins in Settings → Your business (ADR 0058, ADR 1000). */
+export interface SettingSaysSpec {
+  name: string;
+  as: "minutes" | "days" | "number";
+  fields?: readonly string[];
+}
+
 export type SettingSpec = {
   label: string;
   description?: string;
   required?: boolean;
   /** A person's to change (ADR 0507): changed by anyone else, it waits for a person. */
   personApproves?: boolean;
+  /**
+   * A name a business's own words may state it by (ADR 2392): with `name: "free cancel time"`, the
+   * gym's rules and terms write `{free cancel time}` and always say the number set here. `as` is
+   * what it counts; `fields` are the fields of this extension that hold a record's own number in
+   * its place (`classtype.lateMinutes`). Only a number setting with a default.
+   */
+  says?: SettingSaysSpec;
 } & (
   | { type: "text"; default?: string }
   | { type: "number"; default?: number; min?: number; max?: number }

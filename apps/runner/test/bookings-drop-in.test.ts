@@ -995,6 +995,50 @@ describe("refunds through approval (decision 15, criterion 6's drop-in part)", (
     expect(await owed(bought.orderId)).toEqual({ state: "due", entered: "cancelled" });
   });
 
+  it("what was paid for gear is not part of a class's price when it is changed", async () => {
+    const type = await create("bookings.classtype", { name: unique("Reformer"), dropInPrice: 25 });
+    const { gearId: item } = await run<{ gearId: string }>(
+      "x.bookings.gearSave",
+      { name: "Grip socks", must: true, borrow: true, borrowPrice: 3.5 },
+      staff(),
+    );
+    await run(
+      "x.bookings.bringSave",
+      { kind: "classType", id: type, gearIds: [item], know: { lines: [] } },
+      staff(),
+    );
+    const who = await member("changes-with-gear");
+    const bought = await buy(await klass(type, 5 * HOUR), as(who), {
+      gear: [{ item, way: "borrow" }],
+    });
+    await pay(bought, as(who));
+    await waitForBooked(bought.bookingId);
+    const toClassId = await klass(type, 7 * HOUR);
+    const change = () =>
+      run<{ result: string; reason?: string; bookingId: string }>(
+        "x.bookings.change",
+        { bookingId: bought.bookingId, toClassId },
+        as(who),
+      );
+    const priced = (dropInPrice: number) =>
+      run(
+        "record.update",
+        { object: "bookings.classtype", id: type, values: { dropInPrice } },
+        staff(),
+      );
+    // $28.50 was paid, $25 of it for the class: one at $27 costs more.
+    await priced(27);
+    expect(await change()).toMatchObject({ result: "refused", reason: "dearer" });
+    await priced(25);
+    const changed = await change();
+    expect(changed).toMatchObject({ result: "changed" });
+    expect(await get(BOOKING, changed.bookingId)).toMatchObject({
+      dropInPrice: 28.5,
+      gearDue: 3.5,
+      gearPaid: "with_booking",
+    });
+  });
+
   it("a paid one its member changes keeps its price and order; to a dearer time it says so", async () => {
     const type = await create("bookings.classtype", { name: unique("Barre"), dropInPrice: 25 });
     const priced = (dropInPrice: number) =>

@@ -7,6 +7,7 @@
 import { purchaseErrorWords } from "@composable-os/client";
 import {
   type BookingsHooks,
+  type Bring,
   datesSaid,
   dayAndTime,
   keepLabel,
@@ -87,6 +88,7 @@ export function DatesPage({
   className,
   zone,
   forPersonId,
+  bring,
   onBack,
   onBooked,
 }: {
@@ -95,6 +97,8 @@ export function DatesPage({
   className: string;
   zone: string | null;
   forPersonId?: string | undefined;
+  /** What they picked on the class's page, for each of the dates. */
+  bring?: Pick<Bring, "gear" | "eachTime"> | undefined;
   onBack: () => void;
   /** What came of them, in words. */
   onBooked: (said: string) => void;
@@ -111,6 +115,7 @@ export function DatesPage({
       const { dates } = await book.mutateAsync({
         classIds: wanted.map((date) => date.classId),
         ...(forPersonId ? { forPersonId } : {}),
+        ...bring?.gear,
       });
       const said = datesSaid(dates, zone);
       // None of them booked is a refusal: it stays here, with the dates.
@@ -152,7 +157,8 @@ export function DatesPage({
         </Screen>
       </View>
       <ActionBar
-        hasLine={false}
+        hasLine={Boolean(bring?.eachTime)}
+        line={bring?.eachTime ?? undefined}
         actions={
           <Button
             size="large"

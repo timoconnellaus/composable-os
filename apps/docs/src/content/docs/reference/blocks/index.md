@@ -10,11 +10,13 @@ A block is a screen, or part of one, for a pack or the base layer, in a web or a
 
 | Block | Skin | Pack | What it shows |
 | --- | --- | --- | --- |
+| [bookings-bring-setup](/reference/blocks/bookings-bring-setup/) | web | [bookings](/packs/bookings/) | House rules and gear, set up by staff: the rules and where each shows, the things people need, and what each class, one to one and room asks for. |
 | [bookings-check-in-code](/reference/blocks/bookings-check-in-code/) | web | [bookings](/packs/bookings/) | The member's check-in code on the gym's website, for a member at the door without the app: a QR code that changes every 30 seconds. |
 | [bookings-class-list](/reference/blocks/bookings-class-list/) | web | [bookings](/packs/bookings/) | A class's list, for its coach and the desk (stage 31a step 7; stage 96 step 7): who is booked and who waits, drawn by the generated ClassListView. |
 | [bookings-coach-day](/reference/blocks/bookings-coach-day/) | web | [bookings](/packs/bookings/) | A coach's own one to ones today, on their phone. |
 | [bookings-desk](/reference/blocks/bookings-desk/) | web | [bookings](/packs/bookings/) | The front desk, for staff (stage 31a): one day's classes, and booking someone into one, a member on file or a walk-in. |
 | [bookings-drop-in](/reference/blocks/bookings-drop-in/) | web | [bookings](/packs/bookings/) | Paying for one class on a gym's site (stage 31a step 8, a drop-in): the week's classes for a visitor, each with "Pay for this class". |
+| [bookings-house-rules](/reference/blocks/bookings-house-rules/) | web | [bookings](/packs/bookings/) | The house rules on a gym's own site, for anyone to read (stage 179): the ones for everywhere, then each room's and each class's under its name. |
 | [bookings-native-calendar](/reference/blocks/bookings-native-calendar/) | native | [bookings](/packs/bookings/) | The Calendar tab of a gym's phone app (stage 142): the shared calendar (native-calendar), with class bookings opened on their own page. |
 | [bookings-native-check-in](/reference/blocks/bookings-native-check-in/) | native | [bookings](/packs/bookings/) | The member's code to check in at the door (stage 96 step 9), opened from Account in the gym's app: the code to scan, its digits to type instead, and the way to the check-in PIN. |
 | [bookings-native-class-list](/reference/blocks/bookings-native-class-list/) | native | [bookings](/packs/bookings/) | The coach's class list in the gym's app (stage 31a step 9, decision 10): today's classes, and for the one picked, who is booked, ticked, not come and waiting, with a button to tick each name, untick it, or mark them as not come. |

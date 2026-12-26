@@ -202,6 +202,25 @@ describe.each([
     expect(sent).toEqual([]);
   });
 
+  it("says how they have what the room needs, the child named (stage 179)", async () => {
+    const sent: unknown[] = [];
+    await open({
+      "x.bookings.bookRoom": (input) => {
+        sent.push(input);
+        return booked(input);
+      },
+    });
+    await press("SaunaYours");
+    await press("Ava");
+    await press("4:00");
+    await press("Check and book");
+    says("Has Ava got their towel?");
+    says("Shower before you go in");
+    await press("Borrow$2.00");
+    await press("Book · $2.00");
+    expect(sent).toMatchObject([{ gear: [{ item: "gear_towel", way: "borrow" }] }]);
+  });
+
   it("no date of birth held: asked for in place, with nothing booked", async () => {
     await open({
       "x.bookings.bookRoom": () =>
@@ -333,6 +352,20 @@ describe("the desk's day of rooms", () => {
     says("Paying by card when she comes.");
     await press("Mark as paid");
     expect(sent).toEqual([{ roomBookingId: "rbk_3", paid: true }]);
+  });
+
+  it("says what to hand over with it, and marks that paid (stage 179)", async () => {
+    const sent: In<"x.bookings.gearPaid">[] = [];
+    await day({
+      "x.bookings.gearPaid": (input) => {
+        sent.push(input);
+        return { result: "saved", due: 2, paid: "at_desk" };
+      },
+    });
+    await press("Priya Nair");
+    says("Towel to borrow");
+    await press("Gear paid $2");
+    expect(sent).toEqual([{ roomBookingId: "rbk_1", paid: true }]);
   });
 
   it("someone on hold is moved only with a reason, naming the rule that was shown", async () => {

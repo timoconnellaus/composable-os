@@ -19,6 +19,7 @@ import {
   type MyBooking,
   refusalMessage,
   startsLabel,
+  useBring,
   useWeeklyBooking,
   type WeeklyBooking,
   waitlistPlace,
@@ -27,6 +28,7 @@ import {
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { useEffect, useState } from "react";
+import { WhatToBring } from "../bookings-native-parts/what-to-bring.tsx";
 import { useBookingCancel } from "../bookings-native-timetable/cancel-booking.ts";
 import { useClassLink, useClock, withLink } from "../bookings-native-timetable/class-link.tsx";
 import type { ClassViewAction } from "../bookings-native-timetable/class-view.tsx";
@@ -45,6 +47,8 @@ export type BookingPageHooks = Pick<
   | "useJoinLink"
   | "useChangeOptions"
   | "useChange"
+  | "useWhatToBring"
+  | "useChangeGear"
 > &
   RepeatHooks;
 
@@ -102,6 +106,15 @@ export function BookingPage({
   const now = useClock();
   const link = useClassLink(bookings, booking && hasPlace(booking) ? booking : null, now);
   const cancelledClass = booking?.classState === "cancelled";
+  const bring = useBring(
+    { useState },
+    bookings,
+    booking && !cancelledClass ? { bookingId: booking.id } : null,
+    {
+      locked: Date.parse(booking?.startsAt ?? "") <= now,
+      who: entry && !entry.person.self ? entry.person.name : null,
+    },
+  );
   const cancelling = useBookingCancel({
     bookings,
     onRefused: () => void mine.refetch?.(),
@@ -172,6 +185,8 @@ export function BookingPage({
         ...(child ? { forPersonId: child } : {}),
         ...(was.holderId ? { holderId: was.holderId } : {}),
         ...(was.online?.joining ? { online: true } : {}),
+        // How they had what it needs, as it stood.
+        ...bring.gear,
         waitlist: false,
       });
       say({
@@ -232,7 +247,9 @@ export function BookingPage({
             : ((booking && cancelling.problemOf(booking)) ?? steps.problem)
         }
         {...(booking && !cancelledClass ? withLink(footOf(booking), link) : {})}
-      />
+      >
+        <WhatToBring bring={bring} />
+      </EntryPage>
       <StopSheet steps={steps} />
     </>
   );

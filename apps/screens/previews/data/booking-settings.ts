@@ -18,6 +18,7 @@ export const bookingSettings: Out<"extensionSettings.list"> = {
         lateMinutes: 240,
         promotionMinutes: 120,
         reminderMinutes: 180,
+        remindWhatToBring: true,
         dropInPrice: 28,
         dropInHoldPercent: 50,
         appointmentOpensDays: 28,

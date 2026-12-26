@@ -33,6 +33,7 @@ import {
   Tiles,
   Times,
 } from "../bookings-one-to-one-parts/parts.tsx";
+import { WhatToBring } from "../bookings-one-to-one-parts/what-to-bring.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
@@ -45,7 +46,13 @@ const STRIP_DAYS = 28;
 
 export type BookOneToOneHooks = Pick<
   BookingsHooks,
-  "useFamily" | "useOneToOneTimes" | "useOneToOneCheck" | "useBookOneToOne" | "useGiveBirthDate"
+  | "useFamily"
+  | "useOneToOneTimes"
+  | "useOneToOneCheck"
+  | "useBookOneToOne"
+  | "useGiveBirthDate"
+  | "useWhatToBring"
+  | "useChangeGear"
 > &
   Partial<SigningHooks>;
 export type OneToOneAgreements = Pick<AgreementsHooks, "useDue" | "useAccept">;
@@ -401,6 +408,10 @@ function CheckAndBook({ run, service }: { run: OneToOneBooking; service: OneToOn
           <p className="text-muted-foreground text-sm">
             {cancelTerms(told, holder ? { uses: told.uses } : { there: true })}
           </p>
+          <WhatToBring bring={run.bring} />
+          {(run.bring.missing ?? run.bring.line) ? (
+            <p className="text-muted-foreground text-sm">{run.bring.missing ?? run.bring.line}</p>
+          ) : null}
           {run.problem ? <FieldError>{run.problem}</FieldError> : null}
           <Button
             type="button"
@@ -409,7 +420,7 @@ function CheckAndBook({ run, service }: { run: OneToOneBooking; service: OneToOn
             disabled={run.booking}
             onClick={() => void run.confirm()}
           >
-            {t("gym.oneToOne.book")}
+            {run.bring.withPrice(t("gym.oneToOne.book"))}
           </Button>
         </>
       ) : (

@@ -29,6 +29,17 @@ import {
 } from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
 import type { answerPlace, askPlace, placeAsks, takeBackAsk } from "../ask-tools.ts";
+import type {
+  bringRemove,
+  bringSave,
+  bringSetup,
+  changeGear,
+  gearPaid,
+  gearSave,
+  houseRules,
+  houseRulesSave,
+  whatToBring,
+} from "../bring.ts";
 import { t } from "../messages/en.ts";
 import type {
   bookOneToOne,
@@ -112,8 +123,10 @@ import type {
   timetable,
   undoAttended,
 } from "../tools.ts";
+import type { BringOf } from "./bring.ts";
 import type { ExtensionSettings, SettingChanges } from "./settings.ts";
 
+export * from "./bring.ts";
 export * from "./needs.ts";
 export * from "./settings.ts";
 
@@ -174,6 +187,16 @@ export type BookingsOperations = SigningOperations & {
   "x.bookings.markAll": { kind: "mutation" } & Io<typeof markAll>;
   "x.bookings.move": { kind: "mutation" } & Io<typeof move>;
   "x.bookings.cancelClass": { kind: "mutation" } & Io<typeof cancelClass>;
+  // What to bring and the house rules (stage 179).
+  "x.bookings.whatToBring": { kind: "query" } & Io<typeof whatToBring>;
+  "x.bookings.houseRules": { kind: "query" } & Io<typeof houseRules>;
+  "x.bookings.changeGear": { kind: "mutation" } & Io<typeof changeGear>;
+  "x.bookings.gearPaid": { kind: "mutation" } & Io<typeof gearPaid>;
+  "x.bookings.bringSetup": { kind: "query" } & Io<typeof bringSetup>;
+  "x.bookings.houseRulesSave": { kind: "mutation" } & Io<typeof houseRulesSave>;
+  "x.bookings.gearSave": { kind: "mutation" } & Io<typeof gearSave>;
+  "x.bookings.bringSave": { kind: "mutation" } & Io<typeof bringSave>;
+  "x.bookings.bringRemove": { kind: "mutation" } & Io<typeof bringRemove>;
   // Staff: who coaches, and one class's coach changed (the host tells who it concerns).
   "record.list": {
     kind: "query";
@@ -808,6 +831,15 @@ export const BOOKINGS_HOOKS_CALL = {
   useCoachBookNext: ["x.bookings.coachBookNext"],
   useOneToOneSetup: ["x.bookings.oneToOneSetup"],
   useOneToOneSave: ["x.bookings.oneToOneSave"],
+  useWhatToBring: ["x.bookings.whatToBring"],
+  useHouseRules: ["x.bookings.houseRules"],
+  useChangeGear: ["x.bookings.changeGear"],
+  useGearPaid: ["x.bookings.gearPaid"],
+  useBringSetup: ["x.bookings.bringSetup"],
+  useHouseRulesSave: ["x.bookings.houseRulesSave"],
+  useGearSave: ["x.bookings.gearSave"],
+  useBringSave: ["x.bookings.bringSave"],
+  useBringRemove: ["x.bookings.bringRemove"],
   useRooms: ["x.bookings.rooms"],
   useRoomTimes: ["x.bookings.roomTimes"],
   useRoomCheck: ["x.bookings.roomCheck"],
@@ -1247,6 +1279,45 @@ function allBookingsHooks(
     /** A person on the staff: saves a one to one, or makes a new one. */
     useOneToOneSave() {
       return useMutation(api.mutation("x.bookings.oneToOneSave"));
+    },
+    /** What a class or a one to one needs, before it is booked or once it is (null: nothing open). */
+    useWhatToBring(input: BringOf | null) {
+      return useQuery({
+        ...api.query("x.bookings.whatToBring", input ?? { classId: "none" }),
+        enabled: input !== null,
+      });
+    },
+    /** The business's house rules, as its customers read them. */
+    useHouseRules() {
+      return useQuery(api.query("x.bookings.houseRules", {}));
+    },
+    /** How somebody has the things a booking needs: their own booking, or anyone's for staff. */
+    useChangeGear() {
+      return useMutation(api.mutation("x.bookings.changeGear"));
+    },
+    /** The desk: takes the money for a booking's gear, or puts that right. */
+    useGearPaid() {
+      return useMutation(api.mutation("x.bookings.gearPaid"));
+    },
+    /** Staff: everything the House rules and gear screen shows. */
+    useBringSetup() {
+      return useQuery(api.query("x.bookings.bringSetup", {}));
+    },
+    /** Staff: saves house rules, new and changed. */
+    useHouseRulesSave() {
+      return useMutation(api.mutation("x.bookings.houseRulesSave"));
+    },
+    /** A person on the staff: saves a thing people need, or a new one. */
+    useGearSave() {
+      return useMutation(api.mutation("x.bookings.gearSave"));
+    },
+    /** Staff: what a class type, a one to one or a room needs, and what is good to know. */
+    useBringSave() {
+      return useMutation(api.mutation("x.bookings.bringSave"));
+    },
+    /** Staff: removes a house rule or a thing people need. */
+    useBringRemove() {
+      return useMutation(api.mutation("x.bookings.bringRemove"));
     },
     /** The rooms a customer can book themselves, each with when it is next free. */
     useRooms() {

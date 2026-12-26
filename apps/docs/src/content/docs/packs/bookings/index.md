@@ -79,6 +79,13 @@ training, requires Bookings and assigns its class programs to Bookings' class ty
   hold and their bookings, and ticks names on today's classes only; no cancelling, moving or money.
   Programs and Rostering give parts of the same role (the same key, `staffmember`): with them installed,
   a coach also sees the clients they coach and their own shifts, and an admin gives one Coach.
+- **Gear** (`bookings.gear`): a thing people need for a class, a one to one or a room, such as grip
+  socks: a must-have or nice to have, which they can borrow, free or at a price. With the Shop pack
+  they can buy one, and with Memberships it can be free with some plans.
+- **Good to know** (`goodToKnow`): short lines on a class type, a one to one or a room, some with a
+  time ("Arrive 10 minutes early").
+- **House rule** (`bookings.houserule`): one line people keep to, everywhere, in one room or on one
+  class type. Anyone may read them.
 - **Service** (`bookings.service`): a kind of one-to-one session: its length, a buffer before and
   after, the rooms it may use in order, the step its start times keep, and its own booking rules
   when they differ from the business's. Who gives it is a qualification (Rostering's), not a list
@@ -158,6 +165,14 @@ the host's operations and add no rules of their own.
   takes one class at a time is never double booked).
 - A booking declares [`gives`](/reference/behaviours/#gives): the online link, answered by the host
   to the person booked and between two times.
+- Class types, services and rooms declare [`bring`](/reference/behaviours/#bring), gear declares
+  [`gear`](/reference/behaviours/#gear), and a booking and an appointment declare
+  [`bringOf`](/reference/behaviours/#bringof). The host asks how somebody has each thing, works out
+  the price from the gear, the shop and their plan, writes both on the booking, and refuses a
+  member's booking while a must-have is not said. "I have some" is always enough. Staff are not
+  refused: the class list says who is still to ask. A class joined online needs nothing.
+- A setting with `says` can be stated in the business's own words: `{free cancel time}` in a house
+  rule, a good to know line or a paper people sign is that setting's number, or the class type's own.
 - Which classes the public reads is on the class: scheduled and cancelled ones, but not to visitors
   when its class type is left off the website or the business keeps its timetable for members. The
   host holds it for every read, not only the timetable's.
@@ -266,20 +281,27 @@ are booked, from the day view. It is placed in no menu: the screen says it leads
    (`coachTimes`, `coachBookNext`). Another coach's is answered as not there.
 15. **Set one up.** The One to ones screen reads and saves it whole (`oneToOneSetup`, `oneToOneSave`,
    a person only), and says why nobody can book it yet: nobody gives it, or they have no hours set.
-16. **Book a room.** A member sees the rooms open to them (`rooms`), the free times with the price of each
+16. **Say what to bring.** Staff write the house rules and the gear, and what each class type, one to
+   one and room needs, on one screen (`bringSetup`, `houseRulesSave`, `gearSave`, `bringSave`). A
+   page asks the host what somebody needs (`whatToBring`) and sends their answers with the booking;
+   they change them until it starts (`changeGear`). What they borrow or buy is paid with a drop-in,
+   or at the desk (`gearPaid`). A class booked every week asks once and keeps the
+   answer: something bought is bought with the first week, something borrowed is owed each week. The class list says "3 to borrow, 1 to buy", and the reminder says
+   what this person still needs and what is good to know.
+17. **Book a room.** A member sees the rooms open to them (`rooms`), the free times with the price of each
    (`roomTimes`), what pays and until when it can be changed (`roomCheck`), then books (`bookRoom`), for
    themselves or a linked child. They read theirs (`myRooms`), move one (`moveRoom`) or cancel it
    (`cancelRoom`) while it is free to change; after that neither, and they are told they can still come.
-17. **The rooms at the desk.** Staff see a day of the rooms (`roomDay`), pick a time for someone
+18. **The rooms at the desk.** Staff see a day of the rooms (`roomDay`), pick a time for someone
    (`roomSlots`) and book it (`roomFor`), told first what it passes; move, cancel or mark one paid
    (`roomMoveFor`, `roomCancelFor`, `roomPaid`). Blocking a time (`roomBlock`, `roomUnblock`) shows who is in
    the way, and cancels them only when asked again.
-18. **Set a room up.** Rooms in the settings reads and saves a room whole (`roomSetup`, `roomSave`, a person
+19. **Set a room up.** Rooms in the settings reads and saves a room whole (`roomSetup`, `roomSave`, a person
    only). With Memberships installed, the plans that include it are set there too.
-19. **Tell people.** The host emails confirmations, waitlist news, changes, cancellations, a
+20. **Tell people.** The host emails confirmations, waitlist news, changes, cancellations, a
    reminder before the class with an add-to-calendar file, and drop-in refunds; staff are told of
    a class whose list was not taken.
-20. **Ask for feedback.** Choose a Forms form in the settings; members ticked as come are asked
+21. **Ask for feedback.** Choose a Forms form in the settings; members ticked as come are asked
    by email (`feedbackAfterClass`) and in the app, and answer once by their personal link.
 
 ## What is built
@@ -335,6 +357,10 @@ Stage 31a's steps 3 to 9, as the code has them:
 - a timetable members can read (stage 154): days to pick from, the filter, labels, online classes,
   cancelled classes kept with a reason, stand-ins, notes, one-off classes, and settings for places
   left, who the timetable is for, when the link opens and telling people about a change of coach;
+- house rules, gear and good to know (stage 179): the question on a class's and a one to one's page
+  in the app and on the website, on a booking, at the desk and on the class list; House rules in the
+  app's Account and as a website block (`bookings-house-rules`); the set-up screen
+  (`bookings-bring-setup`); and numbers in the business's words that follow its settings;
 - what a class or a one to one needs first, asking for a place (`askPlace`, `takeBackAsk`; staff:
   `placeAsks`, `answerPlace`, on Today), and a refusal for plans that names the ones that cover the class
   (stage 157);

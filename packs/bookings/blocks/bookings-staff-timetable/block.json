@@ -5,6 +5,8 @@
   "operations": [
     "x.bookings.day",
     "x.bookings.classList",
+    "x.bookings.gearPaid",
+    "settings.get",
     "x.bookings.cancelFor",
     "x.bookings.move",
     "x.bookings.bookFor",
@@ -36,6 +38,7 @@
     "LICENSE"
   ],
   "dependsOn": [
+    "bookings-one-to-one-parts",
     "bookings-parts",
     "ui-alert-dialog",
     "ui-at-width",

@@ -10,6 +10,7 @@ import { checkAutomation, laterObject } from "../automation-check.ts";
 import { checkObjectBehaviour } from "../behaviour.ts";
 import { checkObjectBillable } from "../billable.ts";
 import { checkObjectBrief } from "../brief.ts";
+import { checkObjectBring } from "../bring.ts";
 import { checkObjectByHand } from "../by-hand.ts";
 import { checkObjectCalendarEntry } from "../calendar-entry.ts";
 import { checkObjectCapacity, checkObjectClaims } from "../capacity.ts";
@@ -622,6 +623,7 @@ function validateWhole(
     checkObjectDiscount(m, name, object, contract);
     checkObjectAgreements(m, name, object, contract);
     checkObjectAges(m, name, object, contract);
+    checkObjectBring(m, name, object, contract);
     checkObjectWhoCan(m, name, object, contract);
     checkObjectNeeds(m, name, object, contract);
     checkObjectHealthNotes(m, name, object, contract);
@@ -2094,6 +2096,24 @@ function validateWhole(
       }
     } else if (setting.options) {
       contract(`${path}.options`, "Only select settings take options");
+    }
+    if (setting.says) {
+      if (setting.type !== "number" || setting.default === undefined) {
+        contract(`${path}.says`, "Only a number setting with a default can be stated in words");
+      }
+      const twin = Object.entries(m.settings).find(
+        ([other, s]) => other < name && s.says?.name === setting.says?.name,
+      );
+      if (twin) contract(`${path}.says.name`, `"${twin[0]}" is already stated by this name`);
+      for (const [i, declared] of (setting.says.fields ?? []).entries()) {
+        const [on = "", field = ""] = declared.split(".");
+        if (m.objects[on]?.fields[field]?.type !== "number") {
+          contract(
+            `${path}.says.fields.${i}`,
+            `"${declared}" must be a number field of one of this extension's objects`,
+          );
+        }
+      }
     }
     const expected = { text: "string", select: "string", number: "number", boolean: "boolean" };
     if (setting.default !== undefined && typeof setting.default !== expected[setting.type]) {

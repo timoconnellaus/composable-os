@@ -39,6 +39,7 @@ The events on sale now, soonest first, each with its ticket types (name, price a
 | `events[].venue` | string or null | yes |   |   |
 | `events[].description` | string or null | yes |   |   |
 | `events[].image` | string or null | yes |   |   |
+| `events[].know` | array of string | yes |   | Good to know before it, each a line as people read it (Bring water and a towel) |
 | `events[].availability` | object | yes |   |   |
 | `events[].availability.status` | `"available"`, `"low"`, `"sold_out"` | yes |   |   |
 | `events[].availability.available` | number or null |   |   | Places left, when the type says so |
@@ -150,6 +151,7 @@ The signed-in customer's own tickets: each with its event (id, name, start, end,
 | `items[].venue` | string or null | yes |   |   |
 | `items[].eventStatus` | string or null | yes |   | The event's state now: draft, on_sale, ended or cancelled |
 | `items[].ticketTypeName` | string or null | yes |   |   |
+| `items[].know` | array of string | yes |   | Good to know before it, each a line as people read it (Bring water and a towel) |
 | `nextCursor` | string or null | yes |   |   |
 
 ### salesSummary
@@ -327,5 +329,6 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`discount.onSale`](/reference/operations/discount/#discountonsale)
 - [`extensionSettings.list`](/reference/operations/extensionsettings/#extensionsettingslist)
 - [`order.settings.get`](/reference/operations/order/#ordersettingsget)
+- [`wording.numbers`](/reference/operations/wording/#wordingnumbers)
 
 Host modules it asks for: `ops`, `routine-mail`, `email-send`.

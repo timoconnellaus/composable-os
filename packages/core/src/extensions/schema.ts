@@ -9,6 +9,8 @@ import {
   type AgreementsManifest,
   type AllowanceManifest,
   type BillableManifest,
+  type BringManifest,
+  type BringOfManifest,
   type CalendarEntryManifest,
   type CapacityManifest,
   type ChecklistsManifest,
@@ -23,6 +25,7 @@ import {
   type FieldManifest,
   type FieldTypeName,
   formulaTypeOf,
+  type GearManifest,
   type GivesManifest,
   type IntakeManifest,
   isDocumentType,
@@ -136,6 +139,10 @@ export interface ObjectDefinitionJson {
   /** Who it is for by age, and what a record is checked against (stage 144, ADR 2041). */
   ages?: AgesManifest;
   agesOf?: AgesOfManifest;
+  /** What people should bring (stage 179, ADR 2390), as declared. */
+  gear?: GearManifest;
+  bring?: BringManifest;
+  bringOf?: BringOfManifest;
   /** Who can have it, and records that mean someone has been here (stage 170, ADR 2300). */
   whoCan?: WhoCanManifest;
   joined?: JoinedManifest;
@@ -1861,6 +1868,9 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
       ...(object.definition.agreements ? { agreements: object.definition.agreements } : {}),
       ...(object.definition.ages ? { ages: object.definition.ages } : {}),
       ...(object.definition.agesOf ? { agesOf: object.definition.agesOf } : {}),
+      ...(object.definition.gear ? { gear: object.definition.gear } : {}),
+      ...(object.definition.bring ? { bring: object.definition.bring } : {}),
+      ...(object.definition.bringOf ? { bringOf: object.definition.bringOf } : {}),
       ...(object.definition.whoCan ? { whoCan: object.definition.whoCan } : {}),
       ...(object.definition.joined ? { joined: object.definition.joined } : {}),
       ...(object.definition.needs ? { needs: object.definition.needs } : {}),

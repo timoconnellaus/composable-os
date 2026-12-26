@@ -13,17 +13,21 @@ import {
   type ObjectManifest,
   RECORD_TAB_KEYS,
   type RecordViewManifest,
+  type SaidNumber,
   type ScreenManifest,
   type SettingManifest,
+  saidAs,
   type ToolManifest,
   tabLabel,
 } from "@composable-os/sdk";
 import { z } from "zod";
+import { papersToRenew } from "../agreements/numbers.ts";
 import { ValidationError } from "../errors.ts";
 import { extensionLabel } from "../extensions/label.ts";
 import { getObject } from "../fields/index.ts";
 import type { Filter } from "../filter.ts";
-import { defineOperation } from "../operation.ts";
+import { notifyStatements } from "../notifications/send.ts";
+import { defineOperation, type HandlerContext } from "../operation.ts";
 import { currentProduct, inProductWords } from "../product.ts";
 import { assertRecordedFrom } from "../staffing/pay.ts";
 import { recordedFromDeclaration } from "../staffing/rosterers.ts";
@@ -504,6 +508,40 @@ export const extensionSettingsList = defineOperation({
 });
 
 /**
+ * A number a paper states changed (ADR 2392): the admins are told which papers now say the old one.
+ * The papers people signed, and the version in force, keep their words.
+ */
+async function tellOfPapers(
+  ctx: HandlerContext,
+  declared: Record<string, SettingManifest>,
+  before: Record<string, unknown>,
+  after: Record<string, unknown>,
+): Promise<void> {
+  const say = (values: Record<string, unknown>): SaidNumber[] =>
+    Object.entries(declared).flatMap(([name, s]) => {
+      const value = values[name] ?? s.default;
+      return s.says && typeof value === "number"
+        ? [{ name: s.says.name, words: saidAs(value, s.says.as), label: s.label }]
+        : [];
+    });
+  for (const paper of await papersToRenew(ctx.db, say(before), say(after))) {
+    const plan = await notifyStatements(
+      ctx.db,
+      {
+        to: [{ role: "admin" }],
+        type: "system.message",
+        title: paper.title,
+        body: paper.body,
+        dedupeKey: `agreement.numbers:${paper.id}:${ctx.now}`,
+        source: { actor: "system" },
+      },
+      ctx.now,
+    );
+    ctx.write(...plan.statements);
+  }
+}
+
+/**
  * The settings of the extension whose tool asks, and of no other (stage 143, ADR 2031): a member's
  * call follows a setting of its pack (whether members may make their own workouts) without
  * `extensionSettings.list`, which is staff's. The host names the extension, never the input, and
@@ -609,6 +647,7 @@ export const extensionSettingsUpdate = defineOperation({
           }),
         ),
     );
+    await tellOfPapers(ctx, declared, stored?.value ?? {}, next);
     ctx.recordChange({
       object: "extension",
       id: ext.id,

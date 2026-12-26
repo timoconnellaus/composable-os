@@ -68,12 +68,18 @@ import {
   anywayFields,
   archetypes,
   defineExtension,
+  GEAR,
+  GEAR_CHOICES,
+  gearChoiceFields,
+  gearFields,
+  knowField,
   NEEDS,
   needsField,
 } from "@composable-os/sdk";
 import { askTools } from "./ask-tools.ts";
 import { askObject } from "./asks.ts";
 import { bookingsAutomations } from "./automations.ts";
+import { bringTools } from "./bring.ts";
 import { bookingsDashboards } from "./dashboards.ts";
 import { memberOneToOneTools } from "./one-to-ones.ts";
 import { coachOneToOneTools } from "./one-to-ones-coach.ts";
@@ -371,6 +377,20 @@ const usesOf = (description: string) => ({
 // A booking rule is a person's to change (spec 31: "Change the booking rules: a person only"):
 // set by the assistant, an MCP client, an automation or extension code, it waits for a person's
 // approval (`personApproves`, ADR 0507).
+/** Where a class type, a one to one and a room keep what to bring (stage 179, ADR 2390). */
+const BRING = { gear: "gear", know: "goodToKnow" } as const;
+
+const bringFields = () => ({
+  gear: {
+    type: "relation" as const,
+    label: "Gear",
+    to: "bookings.gear",
+    many: true,
+    description: "What people need for it. They say how they have each while they book.",
+  },
+  goodToKnow: knowField(),
+});
+
 const minutes = (label: string, description: string) => ({
   type: "number" as const,
   label,
@@ -449,6 +469,9 @@ export default defineExtension({
       "outside.classes",
       // A special day (stage 145): whether that date has hours of its own.
       "openingHours.day.get",
+      // What to bring, for one person, and the numbers the business's own words state (stage 179).
+      "bring.options",
+      "wording.numbers",
       // What a class type or a one to one needs first (stage 157): what can be asked for, on its
       // settings, and whether somebody has it, before they press Book and on a class's list.
       "needs.choices",
@@ -497,6 +520,7 @@ export default defineExtension({
         read: ["name", "order", "stream", "labels", "online", ...WHO_READS],
       },
       ages: AGES,
+      bring: BRING,
       needs: NEEDS,
       fields: {
         name: { type: "text", label: "Name", required: true },
@@ -609,6 +633,8 @@ export default defineExtension({
         },
         // Who may book its classes, by age on the day of the class (stage 144, ADR 2041).
         ...ageFields(),
+        // What to bring, and what is good to know (stage 179, ADR 2390).
+        ...bringFields(),
         // A level or a skill they need first (stage 157, ADR 2170).
         ...needsField(),
         // Preparation and pack-down (stage 45 decision 19, ADR 0627): minutes added to the coach's
@@ -724,11 +750,67 @@ export default defineExtension({
         // Booked by {term:customers} themselves (stage 158): its rules, off until turned on.
         ...roomBookingFields,
         notes: { type: "longText", label: "Notes" },
+        // Gear and good to know (stage 179): for every class and one to one held in it.
+        ...bringFields(),
       },
+      bring: BRING,
       keepsHours: { field: "hours" },
       ages: AGES,
       needs: NEEDS,
       public: { read: ROOM_READ },
+    },
+    // A thing people need (stage 179, ADR 2390): grip socks, a towel. Asked for by the class types,
+    // one to ones and rooms that list it; the host asks, prices and refuses (the SDK's `gear`).
+    gear: {
+      label: "Gear",
+      plural: "Gear",
+      icon: "shirt",
+      titleField: "name",
+      description:
+        "A thing people need for a class, a one to one or a room (grip socks, a towel): whether " +
+        "they must have it, and whether they can borrow or buy it.",
+      // Set up on the House rules and gear screen alone, as the rules below are.
+      navigation: "none",
+      gear: GEAR,
+      fields: {
+        name: { type: "text", label: "Name", required: true },
+        ...gearFields(),
+      },
+      unique: [{ fields: ["name"] }],
+    },
+    // A house rule (stage 179): one line, with a sentence more when it needs one. Shown everywhere,
+    // or only for one room or one class type. None to start with.
+    houserule: {
+      label: "House rule",
+      plural: "House rules",
+      icon: "list-checks",
+      titleField: "rule",
+      description:
+        "One line people keep to (Re-rack your weights), everywhere, in one room or on one class " +
+        "type. {Term:customers} read them in Account and on the class.",
+      navigation: "none",
+      fields: {
+        rule: { type: "text", label: "Rule", required: true },
+        more: {
+          type: "text",
+          label: "A sentence more",
+          description: "Why, or how. Empty: the rule says enough.",
+        },
+        room: {
+          type: "relation",
+          label: "Only in this room",
+          to: "bookings.room",
+          description: "Empty, with no class type: it shows everywhere.",
+        },
+        classType: {
+          type: "relation",
+          label: "Only on this class type",
+          to: "bookings.classtype",
+        },
+        order: { type: "number", label: "Order", min: 0, step: 1, internal: true },
+      },
+      // The rules are the business's own public words, as its opening hours are.
+      public: { read: ["rule", "more", "room", "classType", "order"] },
     },
     ...roomObjects,
     staffmember: {
@@ -1151,6 +1233,8 @@ export default defineExtension({
         // payment is verified (`sellable.moves.guest`: the host keeps it set in every other state).
         person: { type: "relation", label: "Person", to: "person" },
         state: { type: "select", label: "State", track: "timeline", options: BOOKING_STATES },
+        // What they said about each thing the class needs, and what it comes to (stage 179).
+        ...gearChoiceFields(),
         // Joined online (stage 154, ADR 2142): it takes no place in the room. Chosen when it is
         // made, and only for a class that is here or online.
         online: {
@@ -1562,8 +1646,11 @@ export default defineExtension({
           "dropInOrder",
           "repeat",
           "online",
+          "gear",
+          "gearDue",
+          "gearPaid",
         ],
-        write: ["class", "state", "holder", "online"],
+        write: ["class", "state", "holder", "online", "gear"],
         // Which class, which holder and whether online are chosen when it is made, never after
         // (ADR 0507).
         createOnly: ["class", "holder", "online"],
@@ -1598,6 +1685,16 @@ export default defineExtension({
         },
       },
       timelineLinks: ["person"],
+      // The gear (stage 179, ADR 2390): nobody books with a must-have not answered.
+      bringOf: {
+        person: "person",
+        of: ["class.classType", "class.room"],
+        at: "class.startsAt",
+        ...GEAR_CHOICES,
+        enter: ["booked", "pending"],
+        // Joined online, nothing is borrowed or bought at the desk.
+        unless: "online",
+      },
       indexes: [["class", "state"], ["person", "state"], ["state"]],
     },
     // The same class every week (stage 166, ADR 2260): someone wants a place at one weekday and
@@ -1646,6 +1743,11 @@ export default defineExtension({
           type: "boolean",
           label: "Joins the waitlist when full",
           default: true,
+        },
+        // Asked once, when it is set, and kept for each week (stage 179, ADR 2390).
+        gear: {
+          ...gearChoiceFields().gear,
+          description: "What they said about each thing they need, for every week it books.",
         },
         skips: {
           type: "longText",
@@ -1738,6 +1840,7 @@ export default defineExtension({
         until: "until",
         skips: "skips",
         waits: "waits",
+        gear: "gear",
         setAt: "setAt",
         series: "series",
         suggests: { weekday: "newWeekday", minute: "newMinute" },
@@ -1763,6 +1866,7 @@ export default defineExtension({
           "from",
           "until",
           "waits",
+          "gear",
           "skips",
           "state",
           "setAt",
@@ -1772,8 +1876,18 @@ export default defineExtension({
           "lastReason",
           "lastAt",
         ],
-        write: ["classType", "weekday", "minute", "from", "until", "waits", "skips", "state"],
-        createOnly: ["classType", "weekday", "minute", "from"],
+        write: [
+          "classType",
+          "weekday",
+          "minute",
+          "from",
+          "until",
+          "waits",
+          "gear",
+          "skips",
+          "state",
+        ],
+        createOnly: ["classType", "weekday", "minute", "from", "gear"],
         guardians: { write: true, madeBy: "madeBy" },
       },
       timelineLinks: ["person"],
@@ -1796,6 +1910,7 @@ export default defineExtension({
       navigation: "settings",
       place: { key: "bookings" },
       ages: AGES,
+      bring: BRING,
       needs: NEEDS,
       fields: {
         title: { type: "text", label: "Title", required: true },
@@ -1877,6 +1992,7 @@ export default defineExtension({
         ),
         // Who may book it, by age on the day (stage 144, ADR 2041).
         ...ageFields(),
+        ...bringFields(),
         // A level or a skill they need first (stage 157, ADR 2170).
         ...needsField(),
         whoBooks: {
@@ -2203,6 +2319,7 @@ export default defineExtension({
           readOnly: true,
           description: "The appointment this one replaced when it was moved to another time.",
         },
+        ...gearChoiceFields(),
         note: { type: "longText", label: "Staff note" },
         // "Book anyway" (stage 144, ADR 2041): what staff let them past, written by the desk's tools.
         ...anywayFields(),
@@ -2460,10 +2577,20 @@ export default defineExtension({
           "owes",
           "amount",
           "paidAt",
+          "gear",
+          "gearDue",
+          "gearPaid",
         ],
-        write: ["service", "staffMember", "startsAt", "endsAt", "state", "holder"],
+        write: ["service", "staffMember", "startsAt", "endsAt", "state", "holder", "gear"],
         createOnly: ["service", "staffMember", "startsAt", "endsAt", "holder"],
         guardians: { write: true, madeBy: "madeBy" },
+      },
+      bringOf: {
+        person: "person",
+        of: ["service", "room"],
+        at: "startsAt",
+        ...GEAR_CHOICES,
+        enter: ["booked", "pending"],
       },
       calendarEntry: {
         starts: "startsAt",
@@ -2527,6 +2654,9 @@ export default defineExtension({
         "bookedBy",
         "madeBy",
         "movedFrom",
+        "gear",
+        "gearDue",
+        "gearPaid",
         "note",
         "anywayRules",
         "anywayReason",
@@ -2821,6 +2951,7 @@ export default defineExtension({
         "{Term:customers} may book a class this many days before it. At most 56, the timetable's " +
         "horizon; a class type may open further ahead.",
       default: 7,
+      says: { name: "booking window", as: "days", fields: ["classtype.opensDays"] },
       min: 0,
       max: 56,
       step: 0.5,
@@ -2946,6 +3077,8 @@ export default defineExtension({
       label: "Late cancel from (minutes before)",
       description: "A cancel this close to the start is late: it keeps the class it used.",
       default: 60,
+      // Stated in the business's own words as {free cancel time} (stage 179, ADR 2392).
+      says: { name: "free cancel time", as: "minutes", fields: ["classtype.lateMinutes"] },
       min: 0,
       max: 10_080,
       personApproves: true,
@@ -2957,6 +3090,7 @@ export default defineExtension({
         "Nobody is moved in from the waitlist after this: a place freed later goes to whoever " +
         "books first.",
       default: 120,
+      says: { name: "waitlist cut off", as: "minutes", fields: ["classtype.promotionMinutes"] },
       min: 0,
       max: 10_080,
       personApproves: true,
@@ -2991,6 +3125,16 @@ export default defineExtension({
       default: 180,
       min: 0,
       max: 2_880,
+      personApproves: true,
+    },
+    // Both reminders, a class's and a one to one's (stage 179, ADR 2391).
+    remindWhatToBring: {
+      type: "boolean",
+      label: "Remind people what to bring",
+      description:
+        "Reminder emails list the gear someone still needs and what is good to know. Never what " +
+        "they said they have.",
+      default: true,
       personApproves: true,
     },
     // The timetable members read (stage 154). Each starts as the timetable always was.
@@ -3065,6 +3209,7 @@ export default defineExtension({
         "A cancel this close to a session's start is late: the session is used, with no fee " +
         "(1,440: 24 hours). Staff can give it back.",
       default: 1_440,
+      says: { name: "one to one cancel time", as: "minutes", fields: ["service.lateMinutes"] },
       min: 0,
       max: 10_080,
       personApproves: true,
@@ -3212,6 +3357,8 @@ export default defineExtension({
     ...memberOneToOneTools,
     ...coachOneToOneTools,
     ...oneToOneSetupTools,
+    // What to bring and the house rules (stage 179).
+    ...bringTools,
     // Asking for a place in a class type that is asked for first (stage 157, ADR 2172).
     ...askTools,
     // Rooms a member books, the desk's day of a room, and the set-up screen (stage 158).
@@ -3234,6 +3381,44 @@ export default defineExtension({
   },
   automations: bookingsAutomations,
   dashboards: bookingsDashboards,
+  parts: {
+    // Gear people buy (stage 179): a size or colour from the shop, at its price there.
+    shopGear: {
+      label: "Gear from the shop",
+      description: "Gear a class needs can be bought with the booking, at the shop's price.",
+      needs: ["shop"],
+      permissions: { read: ["shop.item", "shop.variant"] },
+      fields: {
+        gear: {
+          buy: {
+            type: "relation",
+            label: "Buy from the shop",
+            to: "shop.variant",
+            description: "What they buy when they have none. Empty: it is not sold.",
+            personApproves: true,
+          },
+        },
+      },
+    },
+    planGear: {
+      label: "Gear that comes with a plan",
+      description: "Gear is free to borrow or buy for whoever holds one of the plans chosen.",
+      needs: ["memberships"],
+      permissions: { read: ["memberships.plan"] },
+      fields: {
+        gear: {
+          freeWith: {
+            type: "relation",
+            label: "Free with",
+            to: "memberships.plan",
+            many: true,
+            description: "The plans it is free with. Empty: none.",
+            personApproves: true,
+          },
+        },
+      },
+    },
+  },
   // Staff screens in the product's admin (stage 47, ADR 0660): the front desk, and a class's list
   // (a tab on the class, and in the navigation for a coach, who opens today's classes there). Each
   // is gated by the tools that decide who may work it (its main read and the write it is for; the
@@ -3322,6 +3507,15 @@ export default defineExtension({
       width: "standard",
       place: { key: "bookings", order: 60 },
       opens: ["oneToOneSetup", "oneToOneSave"],
+    },
+    // House rules, what people need and what is good to know (stage 179, ADR 2390).
+    bringSetup: {
+      label: "House rules and gear",
+      block: "bookings-bring-setup",
+      export: "BringSetup",
+      width: "standard",
+      place: { key: "bookings", order: 65 },
+      opens: ["bringSetup", "houseRulesSave", "bringSave"],
     },
     // Class settings (stage 153, ADR 2132): every setting of this pack as sentences, in Settings in
     // place of the host's list of them, for whoever sets the classes up and may change settings.

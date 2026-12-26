@@ -3,6 +3,7 @@
 
 import { z } from "zod";
 import { automationManifestSchema } from "../automation.ts";
+import { SAID_NAME } from "../bring-words.ts";
 import {
   HOST_MODULES,
   PAGE_WIDTHS,
@@ -255,6 +256,15 @@ export const settingManifestSchema = z.object({
   max: z.number().optional(),
   options: z.array(optionSchema).max(200).optional(),
   personApproves: z.boolean().optional(),
+  // The name a business's own words state it by (ADR 2392).
+  says: z
+    .object({
+      name: z.string().regex(SAID_NAME, "two to six words in small letters").max(60),
+      as: z.enum(["minutes", "days", "number"]),
+      fields: z.array(z.string().max(81)).max(5).optional(),
+    })
+    .strict()
+    .optional(),
 });
 export type SettingManifest = z.infer<typeof settingManifestSchema>;
 

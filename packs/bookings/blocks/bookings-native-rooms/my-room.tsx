@@ -10,12 +10,14 @@ import {
   roomSpan,
   roomTooLate,
   shortPrice,
+  useBring,
   useRoomChange,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { Page } from "../bookings-native-one-to-ones/page.tsx";
+import { WhatToBring } from "../bookings-native-parts/what-to-bring.tsx";
 import { Button } from "../native-base/button.tsx";
 import { Fact } from "../native-base/fact.tsx";
 import { List } from "../native-base/list.tsx";
@@ -41,7 +43,12 @@ export function MyRoomPage({
 }: {
   bookings: Pick<
     BookingsHooks,
-    "useRoomTimes" | "useCancelRoom" | "useMoveRoom" | "useGiveBirthDate"
+    | "useRoomTimes"
+    | "useCancelRoom"
+    | "useMoveRoom"
+    | "useGiveBirthDate"
+    | "useWhatToBring"
+    | "useChangeGear"
   >;
   one: MyRoom;
   /** The child it is for; nothing for the member's own. */
@@ -61,6 +68,12 @@ export function MyRoomPage({
   said?: string | null;
 }) {
   const run = useRoomChange({ useState }, bookings, one, { changed: onChanged, stale: onStale });
+  const bring = useBring(
+    { useState },
+    bookings,
+    one.state === "booked" ? { roomBookingId: one.id } : null,
+    { locked: Date.parse(one.startsAt) <= Date.now(), who: forName ?? null },
+  );
   const title = one.room ?? t("gym.room.room");
   if (run.birth) {
     return (
@@ -136,6 +149,8 @@ export function MyRoomPage({
           ))}
         </List>
         {booked && !one.freeUntil && !over ? <Text tone="muted">{roomTooLate(one)}</Text> : null}
+        <WhatToBring bring={bring} />
+        {bring.line ? <Text tone="muted">{bring.line}</Text> : null}
         {toPhone ? (
           <Button quiet size="large" label={toPhone.label} onPress={toPhone.onPress} />
         ) : null}

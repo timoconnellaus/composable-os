@@ -33,6 +33,7 @@ import {
   Rows,
   Tiles,
 } from "../bookings-one-to-one-parts/parts.tsx";
+import { WhatToBring } from "../bookings-one-to-one-parts/what-to-bring.tsx";
 import type { OneToOneAgreements } from "../bookings-one-to-ones/book-one-to-one.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { FieldError, FieldTitle } from "../ui-field/field.tsx";
@@ -43,7 +44,13 @@ import { RoomTimes } from "./room-times.tsx";
 
 export type BookRoomHooks = Pick<
   BookingsHooks,
-  "useFamily" | "useRoomTimes" | "useRoomCheck" | "useBookRoom" | "useGiveBirthDate"
+  | "useFamily"
+  | "useRoomTimes"
+  | "useRoomCheck"
+  | "useBookRoom"
+  | "useGiveBirthDate"
+  | "useWhatToBring"
+  | "useChangeGear"
 > &
   Partial<SigningHooks>;
 
@@ -297,6 +304,10 @@ function CheckAndBook({ run, room }: { run: RoomBooking; room: BookableRoom }) {
             onChoose={run.payWith}
           />
           <p className="text-muted-foreground text-sm">{roomTerms(told)}</p>
+          <WhatToBring bring={run.bring} />
+          {(run.bring.missing ?? run.bring.line) ? (
+            <p className="text-muted-foreground text-sm">{run.bring.missing ?? run.bring.line}</p>
+          ) : null}
           {run.problem ? <FieldError>{run.problem}</FieldError> : null}
           <Button
             type="button"
@@ -305,7 +316,7 @@ function CheckAndBook({ run, room }: { run: RoomBooking; room: BookableRoom }) {
             disabled={run.booking}
             onClick={() => void run.confirm()}
           >
-            {t("gym.oneToOne.book")}
+            {run.bring.withPrice(t("gym.oneToOne.book"))}
           </Button>
         </>
       ) : (

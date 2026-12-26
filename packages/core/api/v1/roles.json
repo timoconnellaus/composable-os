@@ -24,6 +24,7 @@
         "today.get",
         "today.rows",
         "x.bookings.bookFor",
+        "x.bookings.changeGear",
         "x.bookings.coachBookNext",
         "x.bookings.coachMark",
         "x.bookings.coachOneToOne",
@@ -36,6 +37,7 @@
         "x.bookings.markNoShow",
         "x.bookings.roster",
         "x.bookings.undoAttended",
+        "x.bookings.whatToBring",
         "x.dailychecks.day",
         "x.dailychecks.done",
         "x.dailychecks.tick",
@@ -498,10 +500,12 @@
         "x.bookings.bookFor",
         "x.bookings.cancelAppointment",
         "x.bookings.cancelFor",
+        "x.bookings.changeGear",
         "x.bookings.classList",
         "x.bookings.day",
         "x.bookings.excuseAppointment",
         "x.bookings.findPeople",
+        "x.bookings.gearPaid",
         "x.bookings.markAppointment",
         "x.bookings.move",
         "x.bookings.moveAppointment",
@@ -519,7 +523,8 @@
         "x.bookings.roomPaid",
         "x.bookings.roomSlots",
         "x.bookings.roomUnblock",
-        "x.bookings.staffMemberDay"
+        "x.bookings.staffMemberDay",
+        "x.bookings.whatToBring"
       ]
     },
     {
@@ -859,6 +864,16 @@
     ]
   },
   "parts": {
+    "bookings": {
+      "shopGear": {
+        "label": "Gear from the shop",
+        "needs": ["shop"]
+      },
+      "planGear": {
+        "label": "Gear that comes with a plan",
+        "needs": ["memberships"]
+      }
+    },
     "community": {
       "classGroups": {
         "label": "Groups for a class type",

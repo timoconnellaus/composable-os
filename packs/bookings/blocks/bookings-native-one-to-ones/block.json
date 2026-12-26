@@ -12,6 +12,8 @@
     "x.bookings.oneToOneTimes",
     "x.bookings.oneToOneCheck",
     "x.bookings.bookOneToOne",
+    "x.bookings.whatToBring",
+    "x.bookings.changeGear",
     "x.bookings.myOneToOnes",
     "x.bookings.cancelOneToOne",
     "x.bookings.moveOneToOne",
@@ -31,6 +33,7 @@
     "LICENSE"
   ],
   "dependsOn": [
+    "bookings-native-parts",
     "native-agree",
     "native-base",
     "native-birth-date",

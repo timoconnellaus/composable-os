@@ -210,6 +210,7 @@ describe("ticketing pack (test host)", () => {
         venue: "Phuket",
         eventStatus: "ended",
         ticketTypeName: "Shared",
+        know: [],
       },
     ]);
     await h.runTool("myTickets", { code: CODE, event: "ev1" }, { caller: { kind: "customer" } });

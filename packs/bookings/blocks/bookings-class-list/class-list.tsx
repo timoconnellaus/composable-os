@@ -18,6 +18,7 @@ import {
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { useState } from "react";
+import { ClassGear } from "../bookings-one-to-one-parts/class-gear.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
@@ -223,6 +224,9 @@ export function ClassList({
         </Button>
       ) : null}
       <ClassListView {...props} />
+      <div className="px-4 pb-4 empty:hidden">
+        <ClassGear list={list.data} />
+      </div>
       {/* Not designed yet: the host's answer after a tick, and who has a health note. */}
       {message ? (
         <p role="status" className="px-4">

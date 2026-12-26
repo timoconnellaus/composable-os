@@ -265,6 +265,12 @@ become the Person's that the verified payment matches the address to, in the pay
 A class held while a signed-in customer pays counts towards their limits, and is refused past one
 as a booking is. A visitor with no account cannot be counted.
 
+## Amended 2026-12-25: gear on the line
+
+A held place's price includes the gear its person borrows or buys with it, worked out by the host, and
+the line says so ("with grip socks") ([ADR
+2390](2390-a-business-says-what-to-bring-and-the-host-asks.md)).
+
 ## Amended 2026-12-25 (stage 166, [ADR 2262](2262-a-customer-changes-a-booking-to-another-time.md))
 
 A paid drop-in its buyer moves keeps its order and the price it was bought at. The buyer is refused

@@ -5,6 +5,8 @@
   "operations": [
     "x.bookings.timetable",
     "x.bookings.buy",
+    "x.bookings.whatToBring",
+    "x.bookings.changeGear",
     "order.checkout",
     "me.agreements.due",
     "me.agreements.accept",
@@ -19,6 +21,7 @@
   ],
   "files": ["drop-in.tsx", "LICENSE"],
   "dependsOn": [
+    "bookings-one-to-one-parts",
     "ui-button",
     "ui-empty-state",
     "ui-field",

@@ -4,6 +4,7 @@
 // which plan includes it and until when it can be changed. What these add is the price: a length has
 // one for members and one for everyone else, more for each extra person, and others at chosen times.
 // They work it out, show it, and write it on the booking; no money moves here.
+
 import {
   AGE_RULES,
   agesRefusal,
@@ -14,6 +15,7 @@ import {
   OpsCallError,
   z,
 } from "@composable-os/sdk";
+import { gearIn, gearValues } from "./gear-said.ts";
 import { needsLine, needsLines } from "./needs.ts";
 import {
   allWith,
@@ -475,6 +477,7 @@ export const roomRefused = z.object({
       "needs",
       "on_hold",
       "limited",
+      "gear",
       "nothing_pays",
       "price_changed",
       "too_late",
@@ -485,7 +488,8 @@ export const roomRefused = z.object({
       "other",
     ])
     .describe(
-      "taken: the room is not free then, `times` are what is left that day. overlap, in_row, " +
+      "gear: the room needs something they have not said how they have (see whatToBring): ask " +
+        "again with gear. taken: the room is not free then, `times` are what is left that day. overlap, in_row, " +
         "in_day, in_week: a limit of the room's on one person. ages: they are too young or too " +
         "old for it. birth_date_needed: it has ages and no date of birth is held; the customer " +
         "gives it once (see ages), then tries again. needs: they need a level or a skill first (see needs). " +
@@ -558,6 +562,7 @@ export function roomRefusalOf(
       ? noRoom("not_found", "You cannot book for that person.", { code })
       : noRoom("not_found", "That is not there any more. Go back and look again.", { code });
   }
+  if (code === "gear") return noRoom("gear", error.message, { code });
   if (code && TAKEN.has(code)) {
     return noRoom("taken", "That time has just been taken. Pick another.", { code });
   }
@@ -859,6 +864,7 @@ export const bookRoom = defineTool({
       .min(0)
       .optional()
       .describe("What they were told there is to pay; refused when it has changed"),
+    gear: gearIn,
   }),
   output: z.union([roomBooked, roomRefused]),
   risk: "write",
@@ -906,6 +912,7 @@ export const bookRoom = defineTool({
           endsAt: new Date(Date.parse(starts) + length.minutes * MINUTE).toISOString(),
           people: input.people,
           ...(amount > 0 ? { amount } : {}),
+          ...gearValues(input.gear),
           ...(input.payThere ? { owes: true } : input.holderId ? { holder: input.holderId } : {}),
         },
         ...(input.personId ? { forPersonId: input.personId } : {}),

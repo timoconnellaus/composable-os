@@ -13,7 +13,7 @@
 //   - the door role (`roles`, ADR 0436): check tickets in and read events, ticket types and
 //     tickets, and nothing else.
 // The tools in tools.ts compose the host's operations and add no rules of their own.
-import { defineExtension, WHO_CAN_FIELDS, whoFields } from "@composable-os/sdk";
+import { defineExtension, knowField, WHO_CAN_FIELDS, whoFields } from "@composable-os/sdk";
 import { ticketingAutomations } from "./automations.ts";
 import { ticketingDashboards } from "./dashboards.ts";
 import { ticketingRoutineMail } from "./routine-mail.ts";
@@ -59,6 +59,7 @@ export default defineExtension({
       "discount.onSale",
       "extensionSettings.list",
       "order.settings.get",
+      "wording.numbers",
     ],
     modules: ["ops", "routine-mail", "email-send"],
   },
@@ -147,7 +148,10 @@ export default defineExtension({
             "How many people the event holds across all its ticket types. Empty: no limit " +
             "beyond each ticket type's own.",
         },
+        // Lines worth knowing before it (stage 179): on its page, on a ticket and in the reminder.
+        goodToKnow: knowField(),
       },
+      bring: { know: "goodToKnow" },
       states: {
         field: "status",
         initial: "draft",
@@ -161,7 +165,17 @@ export default defineExtension({
       capacity: { places: "places" },
       // The public reads an event while it is on sale (ADR 0438): what its page shows.
       public: {
-        read: ["name", "startsAt", "endsAt", "timezone", "venue", "description", "image", "status"],
+        read: [
+          "name",
+          "startsAt",
+          "endsAt",
+          "timezone",
+          "venue",
+          "description",
+          "image",
+          "status",
+          "goodToKnow",
+        ],
         when: { field: "status", in: ["on_sale"] },
       },
       // A ticket's holder reads its event whatever the event's state (ADR 0439): an ended
@@ -169,7 +183,7 @@ export default defineExtension({
       customerVia: {
         from: "ticketing.ticket",
         field: "event",
-        read: ["name", "startsAt", "endsAt", "timezone", "venue", "status"],
+        read: ["name", "startsAt", "endsAt", "timezone", "venue", "status", "goodToKnow"],
       },
       indexes: [["status", "startsAt"], ["startsAt"]],
     },

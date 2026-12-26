@@ -38,6 +38,7 @@ import {
 import type {
   BookingsHooks,
   BookResult,
+  Bring,
   BuyResult,
   DeviceStorage,
   MyBooking,
@@ -60,6 +61,7 @@ import {
   refusalMessage,
   startsLabel,
   streamHex,
+  useBring,
   useClassFinder,
   waitingFor,
   waitlistCloses,
@@ -68,6 +70,7 @@ import {
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { useEffect, useRef, useState } from "react";
+import { WhatToBring } from "../bookings-one-to-one-parts/what-to-bring.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { MemberAgreementStep } from "../web-agree/agreement-step.tsx";
 import { BirthDateStep } from "../web-birth-date/birth-date-step.tsx";
@@ -97,6 +100,8 @@ type Hooks = Pick<
   | "useBuy"
   | "useJoinLink"
   | "useGiveBirthDate"
+  | "useWhatToBring"
+  | "useChangeGear"
 > &
   Partial<SigningHooks>;
 
@@ -347,6 +352,30 @@ export function openedClass(
   };
 }
 
+/** An opened class with what its gear costs, and a press that first asks what is not said. */
+function withGear(page: TimetableViewClass, bring: Bring): TimetableViewClass {
+  const books = (key: string) => key === "book" || key === "pay";
+  if (!page.actions.some((a) => books(a.key))) {
+    return { ...page, line: [page.line, bring.line].filter(Boolean).join(" ") || null };
+  }
+  const pays = page.actions.some((a) => a.key === "pay");
+  return {
+    ...page,
+    line: bring.missing ?? (pays ? bring.added : bring.line) ?? page.line,
+    actions: page.actions.map((a) =>
+      books(a.key)
+        ? {
+            ...a,
+            label: a.key === "book" ? bring.withPrice(a.label) : a.label,
+            onPress: () => {
+              if (bring.ready()) a.onPress?.();
+            },
+          }
+        : a,
+    ),
+  };
+}
+
 /** This browser's own storage; none where the page may not use it. */
 function browserStorage(): DeviceStorage | undefined {
   try {
@@ -436,6 +465,28 @@ export function Timetable({
     (opened && bookingFor(opened.id, mine.data?.bookings)) ?? null,
     now,
   );
+  // What the opened class needs: before it is booked, and on the booking.
+  const place =
+    opened &&
+    (bookingFor(opened.id, mine.data?.bookings) ?? waitingFor(opened.id, mine.data?.bookings));
+  const bring = useBring(
+    { useState },
+    bookings,
+    opened && opened.state !== "cancelled" && mine.data
+      ? place
+        ? { bookingId: place.id }
+        : { classId: opened.id, ...(chosen ? { forPersonId: chosen.personId } : {}) }
+      : null,
+    {
+      locked: Boolean(opened?.running),
+      who: chosen?.name ?? null,
+      later: Boolean(opened && !place && inTheWay(opened)),
+    },
+  );
+  // What they picked on the class's page, kept while something else is asked first.
+  const [said, setSaid] = useState<{ classId: string; gear: Bring["gear"] } | null>(null);
+  const gearFor = (klass: TimetableClass): Bring["gear"] =>
+    openId === klass.id ? bring.gear : said?.classId === klass.id ? said.gear : {};
   // A class that has started or ended since it was read: the host says what is on now.
   const passed = classes.some(
     (k) =>
@@ -498,6 +549,16 @@ export function Timetable({
     return true;
   }
 
+  /** Pressed on its row, and it needs something: its own page asks how they have it. */
+  function gearAsked(klass: TimetableClass, result: BookResult | BuyResult): boolean {
+    if (result.result !== "refused" || result.reason !== "gear" || openId === klass.id) {
+      return false;
+    }
+    setMessage(null);
+    setOpenId(klass.id);
+    return true;
+  }
+
   /** A refusal until a parent or guardian signs: signed here, or a link sent. */
   function signingAsked(klass: TimetableClass, error: unknown, then: Then): boolean {
     const asked = signingRefusal(error);
@@ -516,7 +577,12 @@ export function Timetable({
     let outcome: AgreementsOutcome<BookResult>;
     try {
       outcome = await withAgreements(() =>
-        book.mutateAsync({ classId: klass.id, ...forWhom, ...(online ? { online: true } : {}) }),
+        book.mutateAsync({
+          classId: klass.id,
+          ...forWhom,
+          ...(online ? { online: true } : {}),
+          ...gearFor(klass),
+        }),
       );
     } catch (error) {
       if (signingAsked(klass, error, online ? "online" : "book")) return;
@@ -529,6 +595,7 @@ export function Timetable({
       return;
     const result = outcome.value;
     if (birthDateAsked(klass, result, online ? "online" : "book")) return;
+    if (gearAsked(klass, result)) return;
     const noUse =
       result.result === "refused" && (result.reason === "no_use" || result.reason === "used_up");
     setPayable((was) => {
@@ -593,7 +660,7 @@ export function Timetable({
     let outcome: AgreementsOutcome<BuyResult>;
     try {
       outcome = await withAgreements(() =>
-        forgetAfter(buy.start, { classId: klass.id, ...forWhom }),
+        forgetAfter(buy.start, { classId: klass.id, ...forWhom, ...gearFor(klass) }),
       );
     } catch (error) {
       if (signingAsked(klass, error, "pay")) return;
@@ -605,6 +672,7 @@ export function Timetable({
     if (agreementsRefused(klass, outcome, "pay") || outcome.kind !== "done") return;
     const held = outcome.value;
     if (birthDateAsked(klass, held, "pay")) return;
+    if (gearAsked(klass, held)) return;
     if (held.result === "refused") {
       done(refusalMessage(held));
       return;
@@ -638,10 +706,12 @@ export function Timetable({
       if (klass.needs?.met === false) void find.refetch().catch(() => undefined);
     },
     book(klass, online) {
+      setSaid(openId === klass.id ? { classId: klass.id, gear: bring.gear } : null);
       setOpenId(null);
       void bookIt(klass, online);
     },
     pay(klass) {
+      setSaid(openId === klass.id ? { classId: klass.id, gear: bring.gear } : null);
       setOpenId(null);
       void pay(klass);
     },
@@ -801,7 +871,8 @@ export function Timetable({
         }
         empty={find.empty()}
         more={find.more}
-        opened={opened ? openedClass(opened, data, link, on, now) : null}
+        opened={opened ? withGear(openedClass(opened, data, link, on, now), bring) : null}
+        openedMore={<WhatToBring bring={bring} />}
         onClose={() => setOpenId(null)}
         sheet={{
           ...find.sheet,

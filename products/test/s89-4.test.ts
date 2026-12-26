@@ -1261,6 +1261,15 @@ describe("adopted by Bookings and Jobs", () => {
     for (const [name, before] of Object.entries(BEFORE)) {
       const after = await packObject(name);
       if (name !== "jobs.assignment") expect(after.archetype?.name, name).toBe("scheduled");
+      if (name === "bookings.appointment") {
+        // What somebody booked said about the gear it needs, since stage 179 (ADR 2390).
+        expect(after.bringOf).toBeDefined();
+        delete after.bringOf;
+        for (const field of ["gear", "gearDue", "gearPaid"]) {
+          expect(after.fields[field], field).toBeDefined();
+          delete after.fields[field];
+        }
+      }
       expect(Object.keys(after.fields), `${name}: fields and their order`).toEqual(
         Object.keys(before.fields as Obj),
       );

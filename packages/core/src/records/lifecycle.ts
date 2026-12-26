@@ -4,6 +4,7 @@
 
 import { enforceAgesEntry } from "../ages/enforce.ts";
 import { enforceEntry } from "../agreements/enforce.ts";
+import { settleGear } from "../bring/enforce.ts";
 import { assertClaimRelationKept, claimantMove } from "../capacity/claimants.ts";
 import { waitlistMove } from "../capacity/waitlist.ts";
 import { ForbiddenError, ValidationError } from "../errors.ts";
@@ -237,6 +238,19 @@ export async function applyTransition(
       before,
       { ...(before ?? {}), ...written, ...outcome.values },
       options.by,
+    );
+    // The gear it needs (ADR 2390): a customer answers for what they must have; the host writes
+    // which way each thing, and what it costs.
+    Object.assign(
+      outcome.values,
+      await settleGear(
+        ctx,
+        object,
+        before,
+        { ...(before ?? {}), ...written, ...outcome.values },
+        options.by,
+        { id, written, imported: options.imported === true },
+      ),
     );
     // How much one Person may hold (ADR 2131): a customer's own write, never staff's or the host's.
     if (options.by === "customer") {

@@ -19,11 +19,13 @@ import {
   lengthAndCoach,
   linkLine,
   timeAndTitle,
+  useBring,
   waitlistPlace,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
+import { WhatToBring } from "../bookings-native-parts/what-to-bring.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
 import { useWholeScreen } from "../native-base/whole-screen.ts";
@@ -34,7 +36,12 @@ import { ClassesView, type ClassesViewDay, type ClassesViewRow } from "./classes
 
 type Hooks = Pick<
   BookingsHooks,
-  "useMyBookings" | "useCancel" | "useLeaveWaitlist" | "useJoinLink"
+  | "useMyBookings"
+  | "useCancel"
+  | "useLeaveWaitlist"
+  | "useJoinLink"
+  | "useWhatToBring"
+  | "useChangeGear"
 >;
 
 const NOTHING_TO_DO = { actions: [] };
@@ -144,6 +151,12 @@ export function BookingsScreen({
   useWholeScreen(Boolean(opened));
   const now = useClock();
   const link = useClassLink(bookings, opened && hasPlace(opened) ? opened : null, now);
+  const bring = useBring(
+    { useState },
+    bookings,
+    opened && opened.classState !== "cancelled" ? { bookingId: opened.id } : null,
+    { locked: Date.parse(opened?.startsAt ?? "") <= now },
+  );
 
   if (!mine.data)
     return (
@@ -175,8 +188,13 @@ export function BookingsScreen({
           problem={cancelling.problemOf(opened)}
           {...(opened.classState === "cancelled"
             ? NOTHING_TO_DO
-            : withLink(cancelling.footOf(opened), link))}
-        />
+            : withLink(
+                { ...(bring.line ? { line: bring.line } : {}), ...cancelling.footOf(opened) },
+                link,
+              ))}
+        >
+          <WhatToBring bring={bring} />
+        </ClassView>
       ) : (
         <ClassesView
           title={title}

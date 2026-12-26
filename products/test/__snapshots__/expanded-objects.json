@@ -5,6 +5,10 @@
       "in": "agesIn",
       "to": "agesTo"
     },
+    "bring": {
+      "gear": "gear",
+      "know": "goodToKnow"
+    },
     "byHand": {
       "fields": [
         "name",
@@ -197,6 +201,66 @@
         ],
         "personApproves": true,
         "type": "select"
+      },
+      "gear": {
+        "description": "What people need for it. They say how they have each while they book.",
+        "label": "Gear",
+        "many": true,
+        "to": "bookings.gear",
+        "type": "relation"
+      },
+      "goodToKnow": {
+        "description": "Short lines people read before they book and in their reminder. A line may have a time: No shaving in the 12 hours before, Arrive 10 minutes early.",
+        "label": "Good to know",
+        "maxBytes": 16384,
+        "schema": {
+          "root": {
+            "fields": {
+              "lines": {
+                "max": 20,
+                "of": {
+                  "fields": {
+                    "text": {
+                      "max": 140,
+                      "min": 1,
+                      "noMarkup": true,
+                      "type": "text"
+                    },
+                    "when": {
+                      "optional": true,
+                      "options": [
+                        "before",
+                        "early"
+                      ],
+                      "type": "choice"
+                    },
+                    "amount": {
+                      "integer": true,
+                      "max": 999,
+                      "min": 1,
+                      "optional": true,
+                      "type": "number"
+                    },
+                    "unit": {
+                      "optional": true,
+                      "options": [
+                        "minutes",
+                        "hours",
+                        "days",
+                        "weeks"
+                      ],
+                      "type": "choice"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "document"
       },
       "needs": {
         "description": "What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`). needs.choices lists what can be asked for. Empty: nothing.",
@@ -537,6 +601,10 @@
       "in": "agesIn",
       "to": "agesTo"
     },
+    "bring": {
+      "gear": "gear",
+      "know": "goodToKnow"
+    },
     "byHand": {
       "fields": [
         "name",
@@ -783,6 +851,66 @@
       "notes": {
         "label": "Notes",
         "type": "longText"
+      },
+      "gear": {
+        "description": "What people need for it. They say how they have each while they book.",
+        "label": "Gear",
+        "many": true,
+        "to": "bookings.gear",
+        "type": "relation"
+      },
+      "goodToKnow": {
+        "description": "Short lines people read before they book and in their reminder. A line may have a time: No shaving in the 12 hours before, Arrive 10 minutes early.",
+        "label": "Good to know",
+        "maxBytes": 16384,
+        "schema": {
+          "root": {
+            "fields": {
+              "lines": {
+                "max": 20,
+                "of": {
+                  "fields": {
+                    "text": {
+                      "max": 140,
+                      "min": 1,
+                      "noMarkup": true,
+                      "type": "text"
+                    },
+                    "when": {
+                      "optional": true,
+                      "options": [
+                        "before",
+                        "early"
+                      ],
+                      "type": "choice"
+                    },
+                    "amount": {
+                      "integer": true,
+                      "max": 999,
+                      "min": 1,
+                      "optional": true,
+                      "type": "number"
+                    },
+                    "unit": {
+                      "optional": true,
+                      "options": [
+                        "minutes",
+                        "hours",
+                        "days",
+                        "weeks"
+                      ],
+                      "type": "choice"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "document"
       }
     },
     "icon": "door-open",
@@ -816,6 +944,126 @@
       ]
     },
     "titleField": "name"
+  },
+  "bookings.gear": {
+    "description": "A thing people need for a class, a one to one or a room (grip socks, a towel): whether they must have it, and whether they can borrow or buy it.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "must": {
+        "default": false,
+        "description": "Nobody books without saying how they have it. Off: it is nice to have.",
+        "label": "Must have",
+        "personApproves": true,
+        "type": "boolean"
+      },
+      "borrow": {
+        "default": false,
+        "label": "Can be borrowed",
+        "personApproves": true,
+        "type": "boolean"
+      },
+      "borrowPrice": {
+        "description": "What borrowing it costs, in the organisation's currency. Empty: free.",
+        "label": "Borrow price",
+        "max": 10000,
+        "min": 0,
+        "personApproves": true,
+        "step": 0.01,
+        "type": "number"
+      },
+      "start": {
+        "default": "none",
+        "description": "What is picked for them before they say. They can always change it to their own.",
+        "label": "Everybody starts on",
+        "options": [
+          {
+            "label": "Nothing, they pick",
+            "value": "none"
+          },
+          {
+            "label": "Borrow",
+            "value": "borrow"
+          },
+          {
+            "label": "Buy",
+            "value": "buy"
+          }
+        ],
+        "personApproves": true,
+        "type": "select"
+      }
+    },
+    "gear": {
+      "borrow": "borrow",
+      "borrowPrice": "borrowPrice",
+      "buy": "buy",
+      "freeWith": "freeWith",
+      "must": "must",
+      "start": "start"
+    },
+    "icon": "shirt",
+    "label": "Gear",
+    "navigation": "none",
+    "plural": "Gear",
+    "titleField": "name",
+    "unique": [
+      {
+        "fields": [
+          "name"
+        ]
+      }
+    ]
+  },
+  "bookings.houserule": {
+    "description": "One line people keep to (Re-rack your weights), everywhere, in one room or on one class type. {Term:customers} read them in Account and on the class.",
+    "fields": {
+      "rule": {
+        "label": "Rule",
+        "required": true,
+        "type": "text"
+      },
+      "more": {
+        "description": "Why, or how. Empty: the rule says enough.",
+        "label": "A sentence more",
+        "type": "text"
+      },
+      "room": {
+        "description": "Empty, with no class type: it shows everywhere.",
+        "label": "Only in this room",
+        "to": "bookings.room",
+        "type": "relation"
+      },
+      "classType": {
+        "label": "Only on this class type",
+        "to": "bookings.classtype",
+        "type": "relation"
+      },
+      "order": {
+        "internal": true,
+        "label": "Order",
+        "min": 0,
+        "step": 1,
+        "type": "number"
+      }
+    },
+    "icon": "list-checks",
+    "label": "House rule",
+    "navigation": "none",
+    "plural": "House rules",
+    "public": {
+      "read": [
+        "rule",
+        "more",
+        "room",
+        "classType",
+        "order"
+      ]
+    },
+    "titleField": "rule"
   },
   "bookings.roomlength": {
     "customerVia": {
@@ -1065,6 +1313,19 @@
         ]
       }
     },
+    "bringOf": {
+      "at": "startsAt",
+      "choices": "gear",
+      "due": "gearDue",
+      "enter": [
+        "booked"
+      ],
+      "of": [
+        "room"
+      ],
+      "paid": "gearPaid",
+      "person": "person"
+    },
     "calendarEntry": {
       "ends": "endsAt",
       "live": [
@@ -1106,7 +1367,10 @@
         "holder",
         "owes",
         "amount",
-        "paidAt"
+        "paidAt",
+        "gear",
+        "gearDue",
+        "gearPaid"
       ],
       "write": [
         "room",
@@ -1115,7 +1379,8 @@
         "endsAt",
         "people",
         "state",
-        "holder"
+        "holder",
+        "gear"
       ]
     },
     "description": "A room one person has for a time: who for, how many, and what paid for it.",
@@ -1255,6 +1520,85 @@
         "label": "Why it was cancelled",
         "readOnly": true,
         "type": "longText"
+      },
+      "gear": {
+        "description": "What they said about each thing they need: their own, borrow or buy. The host writes the names and prices.",
+        "label": "Gear",
+        "maxBytes": 16384,
+        "schema": {
+          "root": {
+            "fields": {
+              "items": {
+                "max": 20,
+                "of": {
+                  "fields": {
+                    "item": {
+                      "description": "The thing's id",
+                      "max": 64,
+                      "min": 1,
+                      "type": "text"
+                    },
+                    "way": {
+                      "description": "own, borrow, buy, or none (goes without). Left out: not said",
+                      "optional": true,
+                      "options": [
+                        "own",
+                        "borrow",
+                        "buy",
+                        "none"
+                      ],
+                      "type": "choice"
+                    },
+                    "name": {
+                      "description": "Written by the host",
+                      "max": 200,
+                      "optional": true,
+                      "type": "text"
+                    },
+                    "must": {
+                      "description": "Written by the host",
+                      "optional": true,
+                      "type": "boolean"
+                    },
+                    "price": {
+                      "description": "Written by the host",
+                      "min": 0,
+                      "optional": true,
+                      "type": "number"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array",
+                "unique": "item"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "document"
+      },
+      "gearDue": {
+        "description": "What the gear they borrow or buy comes to, worked out by the host.",
+        "label": "Gear to pay",
+        "readOnly": true,
+        "type": "number"
+      },
+      "gearPaid": {
+        "description": "Paid with the booking, or at the desk. Empty: nothing paid yet.",
+        "label": "Gear paid",
+        "options": [
+          {
+            "label": "With the booking",
+            "value": "with_booking"
+          },
+          {
+            "label": "At the desk",
+            "value": "at_desk"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
       },
       "anywayRules": {
         "description": "What staff let them past when they were booked.",
@@ -2317,6 +2661,22 @@
         "waived": "paidOtherwise"
       }
     },
+    "bringOf": {
+      "at": "class.startsAt",
+      "choices": "gear",
+      "due": "gearDue",
+      "enter": [
+        "booked",
+        "pending"
+      ],
+      "of": [
+        "class.classType",
+        "class.room"
+      ],
+      "paid": "gearPaid",
+      "person": "person",
+      "unless": "online"
+    },
     "calendarEntry": {
       "ends": "class.endsAt",
       "live": [
@@ -2400,13 +2760,17 @@
         "dropInPrice",
         "dropInOrder",
         "repeat",
-        "online"
+        "online",
+        "gear",
+        "gearDue",
+        "gearPaid"
       ],
       "write": [
         "class",
         "state",
         "holder",
-        "online"
+        "online",
+        "gear"
       ]
     },
     "description": "One person's place in one class.",
@@ -2479,6 +2843,85 @@
           }
         ],
         "track": "timeline",
+        "type": "select"
+      },
+      "gear": {
+        "description": "What they said about each thing they need: their own, borrow or buy. The host writes the names and prices.",
+        "label": "Gear",
+        "maxBytes": 16384,
+        "schema": {
+          "root": {
+            "fields": {
+              "items": {
+                "max": 20,
+                "of": {
+                  "fields": {
+                    "item": {
+                      "description": "The thing's id",
+                      "max": 64,
+                      "min": 1,
+                      "type": "text"
+                    },
+                    "way": {
+                      "description": "own, borrow, buy, or none (goes without). Left out: not said",
+                      "optional": true,
+                      "options": [
+                        "own",
+                        "borrow",
+                        "buy",
+                        "none"
+                      ],
+                      "type": "choice"
+                    },
+                    "name": {
+                      "description": "Written by the host",
+                      "max": 200,
+                      "optional": true,
+                      "type": "text"
+                    },
+                    "must": {
+                      "description": "Written by the host",
+                      "optional": true,
+                      "type": "boolean"
+                    },
+                    "price": {
+                      "description": "Written by the host",
+                      "min": 0,
+                      "optional": true,
+                      "type": "number"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array",
+                "unique": "item"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "document"
+      },
+      "gearDue": {
+        "description": "What the gear they borrow or buy comes to, worked out by the host.",
+        "label": "Gear to pay",
+        "readOnly": true,
+        "type": "number"
+      },
+      "gearPaid": {
+        "description": "Paid with the booking, or at the desk. Empty: nothing paid yet.",
+        "label": "Gear paid",
+        "options": [
+          {
+            "label": "With the booking",
+            "value": "with_booking"
+          },
+          {
+            "label": "At the desk",
+            "value": "at_desk"
+          }
+        ],
+        "readOnly": true,
         "type": "select"
       },
       "online": {
@@ -3103,7 +3546,8 @@
         "classType",
         "weekday",
         "minute",
-        "from"
+        "from",
+        "gear"
       ],
       "field": "person",
       "guardians": {
@@ -3118,6 +3562,7 @@
         "from",
         "until",
         "waits",
+        "gear",
         "skips",
         "state",
         "setAt",
@@ -3134,6 +3579,7 @@
         "from",
         "until",
         "waits",
+        "gear",
         "skips",
         "state"
       ]
@@ -3189,6 +3635,63 @@
         "default": true,
         "label": "Joins the waitlist when full",
         "type": "boolean"
+      },
+      "gear": {
+        "description": "What they said about each thing they need, for every week it books.",
+        "label": "Gear",
+        "maxBytes": 16384,
+        "schema": {
+          "root": {
+            "fields": {
+              "items": {
+                "max": 20,
+                "of": {
+                  "fields": {
+                    "item": {
+                      "description": "The thing's id",
+                      "max": 64,
+                      "min": 1,
+                      "type": "text"
+                    },
+                    "way": {
+                      "description": "own, borrow, buy, or none (goes without). Left out: not said",
+                      "optional": true,
+                      "options": [
+                        "own",
+                        "borrow",
+                        "buy",
+                        "none"
+                      ],
+                      "type": "choice"
+                    },
+                    "name": {
+                      "description": "Written by the host",
+                      "max": 200,
+                      "optional": true,
+                      "type": "text"
+                    },
+                    "must": {
+                      "description": "Written by the host",
+                      "optional": true,
+                      "type": "boolean"
+                    },
+                    "price": {
+                      "description": "Written by the host",
+                      "min": 0,
+                      "optional": true,
+                      "type": "number"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array",
+                "unique": "item"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "document"
       },
       "skips": {
         "description": "The dates left out (2027-02-09), separated by spaces.",
@@ -3308,6 +3811,7 @@
       },
       "asks": "asking",
       "from": "from",
+      "gear": "gear",
       "kept": "repeatPlaces",
       "last": {
         "at": "lastAt",
@@ -3607,6 +4111,10 @@
       "in": "agesIn",
       "to": "agesTo"
     },
+    "bring": {
+      "gear": "gear",
+      "know": "goodToKnow"
+    },
     "byHand": {
       "fields": [
         "title",
@@ -3761,6 +4269,66 @@
         ],
         "personApproves": true,
         "type": "select"
+      },
+      "gear": {
+        "description": "What people need for it. They say how they have each while they book.",
+        "label": "Gear",
+        "many": true,
+        "to": "bookings.gear",
+        "type": "relation"
+      },
+      "goodToKnow": {
+        "description": "Short lines people read before they book and in their reminder. A line may have a time: No shaving in the 12 hours before, Arrive 10 minutes early.",
+        "label": "Good to know",
+        "maxBytes": 16384,
+        "schema": {
+          "root": {
+            "fields": {
+              "lines": {
+                "max": 20,
+                "of": {
+                  "fields": {
+                    "text": {
+                      "max": 140,
+                      "min": 1,
+                      "noMarkup": true,
+                      "type": "text"
+                    },
+                    "when": {
+                      "optional": true,
+                      "options": [
+                        "before",
+                        "early"
+                      ],
+                      "type": "choice"
+                    },
+                    "amount": {
+                      "integer": true,
+                      "max": 999,
+                      "min": 1,
+                      "optional": true,
+                      "type": "number"
+                    },
+                    "unit": {
+                      "optional": true,
+                      "options": [
+                        "minutes",
+                        "hours",
+                        "days",
+                        "weeks"
+                      ],
+                      "type": "choice"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "document"
       },
       "needs": {
         "description": "What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`). needs.choices lists what can be asked for. Empty: nothing.",
@@ -4185,6 +4753,21 @@
         "unpaid": "scheduled"
       }
     },
+    "bringOf": {
+      "at": "startsAt",
+      "choices": "gear",
+      "due": "gearDue",
+      "enter": [
+        "booked",
+        "pending"
+      ],
+      "of": [
+        "service",
+        "room"
+      ],
+      "paid": "gearPaid",
+      "person": "person"
+    },
     "byHand": {
       "fields": [
         "person",
@@ -4265,7 +4848,10 @@
         "paidOtherwise",
         "owes",
         "amount",
-        "paidAt"
+        "paidAt",
+        "gear",
+        "gearDue",
+        "gearPaid"
       ],
       "write": [
         "service",
@@ -4273,7 +4859,8 @@
         "startsAt",
         "endsAt",
         "state",
-        "holder"
+        "holder",
+        "gear"
       ]
     },
     "description": "One booked one-to-one session: a client, a {term:staffmember}, a service, a start and an end, and the room it takes.",
@@ -4464,6 +5051,85 @@
         "readOnly": true,
         "to": "bookings.appointment",
         "type": "relation"
+      },
+      "gear": {
+        "description": "What they said about each thing they need: their own, borrow or buy. The host writes the names and prices.",
+        "label": "Gear",
+        "maxBytes": 16384,
+        "schema": {
+          "root": {
+            "fields": {
+              "items": {
+                "max": 20,
+                "of": {
+                  "fields": {
+                    "item": {
+                      "description": "The thing's id",
+                      "max": 64,
+                      "min": 1,
+                      "type": "text"
+                    },
+                    "way": {
+                      "description": "own, borrow, buy, or none (goes without). Left out: not said",
+                      "optional": true,
+                      "options": [
+                        "own",
+                        "borrow",
+                        "buy",
+                        "none"
+                      ],
+                      "type": "choice"
+                    },
+                    "name": {
+                      "description": "Written by the host",
+                      "max": 200,
+                      "optional": true,
+                      "type": "text"
+                    },
+                    "must": {
+                      "description": "Written by the host",
+                      "optional": true,
+                      "type": "boolean"
+                    },
+                    "price": {
+                      "description": "Written by the host",
+                      "min": 0,
+                      "optional": true,
+                      "type": "number"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array",
+                "unique": "item"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "document"
+      },
+      "gearDue": {
+        "description": "What the gear they borrow or buy comes to, worked out by the host.",
+        "label": "Gear to pay",
+        "readOnly": true,
+        "type": "number"
+      },
+      "gearPaid": {
+        "description": "Paid with the booking, or at the desk. Empty: nothing paid yet.",
+        "label": "Gear paid",
+        "options": [
+          {
+            "label": "With the booking",
+            "value": "with_booking"
+          },
+          {
+            "label": "At the desk",
+            "value": "at_desk"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
       },
       "note": {
         "label": "Staff note",
@@ -26876,6 +27542,9 @@
     ]
   },
   "ticketing.event": {
+    "bring": {
+      "know": "goodToKnow"
+    },
     "byHand": {
       "fields": [
         "name",
@@ -26902,7 +27571,8 @@
         "endsAt",
         "timezone",
         "venue",
-        "status"
+        "status",
+        "goodToKnow"
       ]
     },
     "description": "Something tickets are sold for: a camp, a workshop, a night.",
@@ -26997,6 +27667,59 @@
         "description": "How many people the event holds across all its ticket types. Empty: no limit beyond each ticket type's own.",
         "label": "Places",
         "type": "number"
+      },
+      "goodToKnow": {
+        "description": "Short lines people read before they book and in their reminder. A line may have a time: No shaving in the 12 hours before, Arrive 10 minutes early.",
+        "label": "Good to know",
+        "maxBytes": 16384,
+        "schema": {
+          "root": {
+            "fields": {
+              "lines": {
+                "max": 20,
+                "of": {
+                  "fields": {
+                    "text": {
+                      "max": 140,
+                      "min": 1,
+                      "noMarkup": true,
+                      "type": "text"
+                    },
+                    "when": {
+                      "optional": true,
+                      "options": [
+                        "before",
+                        "early"
+                      ],
+                      "type": "choice"
+                    },
+                    "amount": {
+                      "integer": true,
+                      "max": 999,
+                      "min": 1,
+                      "optional": true,
+                      "type": "number"
+                    },
+                    "unit": {
+                      "optional": true,
+                      "options": [
+                        "minutes",
+                        "hours",
+                        "days",
+                        "weeks"
+                      ],
+                      "type": "choice"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "document"
       }
     },
     "icon": "calendar",
@@ -27024,7 +27747,8 @@
         "venue",
         "description",
         "image",
-        "status"
+        "status",
+        "goodToKnow"
       ],
       "when": {
         "field": "status",

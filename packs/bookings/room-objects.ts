@@ -8,6 +8,8 @@ import {
   ageFields,
   anywayFields,
   type FieldSpec,
+  GEAR_CHOICES,
+  gearChoiceFields,
   NEEDS,
   needsField,
   type ObjectSpec,
@@ -344,6 +346,8 @@ export const roomObjects = {
         readOnly: true,
         description: "Read by staff only.",
       },
+      // What they said about each thing the room needs, and what it comes to (stage 179).
+      ...gearChoiceFields(),
       ...anywayFields(),
     },
     states: {
@@ -436,6 +440,14 @@ export const roomObjects = {
       enter: ["booked"],
       anyway: "anywayRules",
     },
+    // What the room needs them to bring (stage 179, ADR 2390).
+    bringOf: {
+      person: "person",
+      of: ["room"],
+      at: "startsAt",
+      ...GEAR_CHOICES,
+      enter: ["booked"],
+    },
     // On hold, or limited in what they can book, rooms included (stage 146, ADR 2060).
     personRules: {
       person: "person",
@@ -464,8 +476,11 @@ export const roomObjects = {
         "owes",
         "amount",
         "paidAt",
+        "gear",
+        "gearDue",
+        "gearPaid",
       ],
-      write: ["room", "length", "startsAt", "endsAt", "people", "state", "holder"],
+      write: ["room", "length", "startsAt", "endsAt", "people", "state", "holder", "gear"],
       createOnly: ["room", "length", "startsAt", "endsAt", "people", "holder"],
       guardians: { write: true, madeBy: "madeBy" },
     },

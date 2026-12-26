@@ -10,6 +10,7 @@
 //   has any booking on, in any state, is theirs already: one they cancelled is never booked again.
 import type { CoreDatabase } from "@composable-os/db";
 import { CompiledQuery, type Kysely } from "kysely";
+import { documentIn } from "../bring/gear.ts";
 import { objectTableOf } from "../extensions/schema.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import type { ObjectDefinition, RepeatsDefinition } from "../fields/types.ts";
@@ -271,17 +272,35 @@ export async function madeOn(
   return rows.map((row) => row.id);
 }
 
+/** Whether a repeat has made one already, in any state it is in now. */
+export async function hasMade(
+  db: Kysely<CoreDatabase>,
+  t: RepeatTarget,
+  repeatId: string,
+): Promise<boolean> {
+  const { rows } = await db.executeQuery(
+    CompiledQuery.raw(
+      `SELECT 1 FROM ${ident(t.makes.source)} b WHERE b.${columnOf(t.makes, t.def.link)} = ? LIMIT 1`,
+      [repeatId],
+    ),
+  );
+  return rows.length > 0;
+}
+
 /** The record a repeat makes on a class: what the host writes, and what its window is judged by. */
 export function madeValues(t: RepeatTarget, repeat: Repeat, on: string, state?: string): Values {
   const { def, makes } = t;
   const madeBy = def.madeBy ? textOf(repeat.values[def.madeBy]) : null;
   const madeByField = makes.customer?.guardians?.madeBy;
+  // What they said they need when they set it, kept for each week (ADR 2390).
+  const gear = def.gear ? documentIn(repeat.values[def.gear]) : null;
   return {
     [t.on]: on,
     [def.person]: repeat.person,
     [def.link]: repeat.id,
     [makes.states?.field as string]: state ?? makes.states?.initial,
     ...(madeBy && madeByField ? { [madeByField]: madeBy } : {}),
+    ...(gear && makes.bringOf ? { [makes.bringOf.choices]: gear } : {}),
   };
 }
 
