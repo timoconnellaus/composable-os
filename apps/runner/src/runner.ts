@@ -53,6 +53,7 @@ import {
   sendAgreementAskMail,
   sendAgreementCopies,
   sendFamilyMail,
+  sendOfferMail,
   sendPersonStopMail,
   sendReadyPushes,
   sendReadyTexts,
@@ -599,6 +600,7 @@ export async function minuteTick(env: Env, at: Date) {
       agreementCopies: null,
       agreementAsks: null,
       personStopMail: null,
+      offerMail: null,
       familyMail: null,
       owing: null,
       quotes: null,
@@ -744,6 +746,13 @@ export async function minuteTick(env: Env, at: Date) {
       { waiting: hostMail?.holds },
     ),
   );
+  // The emails about proof and prices (stage 170, ADRs 2301 and 2302).
+  const offerMail = await minuteStep("price emails", () =>
+    sendOfferMail(
+      { db: env.DB.query, integrations: integrationRuntime(env), clock: () => at },
+      { waiting: hostMail?.prices },
+    ),
+  );
   // Emails to families (stage 163): a parent's link to sign, a birthday too old for a plan, 18.
   const familyMail = await minuteStep("family emails", () =>
     sendFamilyMail(
@@ -835,6 +844,7 @@ export async function minuteTick(env: Env, at: Date) {
     agreementCopies,
     agreementAsks,
     personStopMail,
+    offerMail,
     familyMail,
     owing,
     quotes,

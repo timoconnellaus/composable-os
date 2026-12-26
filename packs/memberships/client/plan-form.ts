@@ -1,7 +1,17 @@
 // What the plan editor holds while a plan is typed (stage 151): the sentences' choices, a plan read
 // into them and written back for `savePlan`, and what is missing before it is saved. No markup and
 // no rule of its own: the tool and the host refuse what they will not take.
-import { ageWords, formatRate, priceWords, weeksWorth } from "@composable-os/client";
+import {
+  ageWords,
+  anyone,
+  formatRate,
+  priceWords,
+  type WhoPick,
+  weeksWorth,
+  whoPickOf,
+  whoPickProblem,
+  whoSaved,
+} from "@composable-os/client";
 import { t } from "../messages/en.ts";
 import type { PlanInput, StaffPlan } from "./index.ts";
 import {
@@ -24,6 +34,10 @@ export interface PriceForm extends Every, Length {
   /** The key of the price it moves to after its length; null: it keeps going at this one. */
   next: string | null;
   shown: boolean;
+  /** Who this price is for, beside who the plan is for (ADR 2300). */
+  who: WhoPick;
+  /** For some people: the key of the price they move to once it is not theirs; null: the usual. */
+  after: string | null;
 }
 
 export interface FeeForm {
@@ -62,6 +76,7 @@ export interface PlanForm {
   agesFrom: string;
   agesTo: string;
   agesIn: StaffPlan["agesIn"];
+  who: WhoPick;
   /** On the birthday that makes someone too old for it; null: as Ages and families says. */
   tooOld: StaffPlan["tooOld"];
   tooOldPlan: string | null;
@@ -115,6 +130,8 @@ export function newPrice(before: readonly PriceForm[]): PriceForm {
     ...(first ? { lengthUnit: "months", length: 12 } : { lengthUnit: "none", length: null }),
     next: null,
     shown: first ? before.some((p) => p.shown) : true,
+    who: anyone(),
+    after: null,
   };
 }
 
@@ -150,6 +167,7 @@ export const blankPlan = (): PlanForm => ({
   agesFrom: "",
   agesTo: "",
   agesIn: "years",
+  who: anyone(),
   tooOld: null,
   tooOldPlan: null,
   tooOldPrice: null,
@@ -180,6 +198,7 @@ export const formOf = (plan: StaffPlan): PlanForm => ({
   agesFrom: plan.agesFrom === null ? "" : String(plan.agesFrom),
   agesTo: plan.agesTo === null ? "" : String(plan.agesTo),
   agesIn: plan.agesIn,
+  who: whoPickOf(plan),
   tooOld: plan.tooOld,
   tooOldPlan: plan.tooOldPlan,
   tooOldPrice: plan.tooOldPrice,
@@ -193,6 +212,8 @@ export const formOf = (plan: StaffPlan): PlanForm => ({
     length: p.length,
     next: p.nextId,
     shown: p.shown,
+    who: whoPickOf(p),
+    after: p.whoAfterId,
   })),
   fees: plan.fees.map((f) => ({
     key: f.id,
@@ -284,6 +305,15 @@ export const movesToChoices = (form: PlanForm, price: PriceForm): PriceForm[] =>
     ? []
     : form.prices.filter((p) => p.key !== price.key && p.unit !== "once" && p.next === null);
 
+/** Whether a price is for some people only. */
+export const forSome = (price: PriceForm) => price.who.whoCan.length > 0;
+
+/** The prices someone may move to once `price` is not theirs: one for anyone, that goes on. */
+export const afterChoices = (form: PlanForm, price: PriceForm): PriceForm[] =>
+  price.unit === "once" || !forSome(price)
+    ? []
+    : form.prices.filter((p) => p.key !== price.key && p.unit !== "once" && !forSome(p));
+
 /** The form with one price changed; what no longer fits it is put right. */
 export function withPrice(form: PlanForm, key: string, change: Partial<PriceForm>): PlanForm {
   const prices = form.prices.map((p) => {
@@ -294,12 +324,20 @@ export function withPrice(form: PlanForm, key: string, change: Partial<PriceForm
       next.length = 12;
     }
     if (next.unit === "once" || next.lengthUnit === "none") next.next = null;
+    if (next.unit === "once" || !forSome(next)) next.after = null;
     return next;
   });
   const goesOn = new Set(prices.filter((p) => p.unit !== "once" && !p.next).map((p) => p.key));
+  const forAnyone = new Set(
+    prices.filter((p) => p.unit !== "once" && !forSome(p)).map((p) => p.key),
+  );
   return {
     ...form,
-    prices: prices.map((p) => (p.next && !goesOn.has(p.next) ? { ...p, next: null } : p)),
+    prices: prices.map((p) => ({
+      ...p,
+      next: p.next && goesOn.has(p.next) ? p.next : null,
+      after: p.after && forAnyone.has(p.after) ? p.after : null,
+    })),
   };
 }
 
@@ -307,7 +345,11 @@ export const withoutPrice = (form: PlanForm, key: string): PlanForm => ({
   ...form,
   prices: form.prices
     .filter((p) => p.key !== key)
-    .map((p) => (p.next === key ? { ...p, next: null } : p)),
+    .map((p) => ({
+      ...p,
+      next: p.next === key ? null : p.next,
+      after: p.after === key ? null : p.after,
+    })),
   // A fee of that price alone goes with it: left, it would be charged with every price.
   fees: form.fees.filter((f) => f.price !== key),
 });
@@ -327,6 +369,7 @@ export interface PlanProblems {
   title?: string;
   uses?: string;
   trialDays?: string;
+  who?: string;
   /** By a price's key. */
   prices: Record<string, string>;
   /** By a joining fee's key. */
@@ -348,6 +391,8 @@ export function problemsOf(form: PlanForm, onSale: boolean): PlanProblems | null
   if (form.trialDays !== "" && (trial === null || trial > 90)) {
     problems.trialDays = t("gym.memberships.plans.trialMissing");
   }
+  const who = whoPickProblem(form.who);
+  if (who) problems.who = who;
   for (const p of form.prices) {
     const amount = amountOf(p.amount);
     if (amount === null && (onSale || p.amount.trim() !== "")) {
@@ -356,6 +401,9 @@ export function problemsOf(form: PlanForm, onSale: boolean): PlanProblems | null
       problems.prices[p.key] = t("gym.memberships.plans.onceAmount");
     } else if (p.lengthUnit !== "none" && !(p.length && p.length >= 1 && p.length <= 520)) {
       problems.prices[p.key] = t("gym.memberships.plans.lengthMissing");
+    } else {
+      const wrong = whoPickProblem(p.who);
+      if (wrong) problems.prices[p.key] = wrong;
     }
   }
   if (form.agesTo !== "" && form.tooOld === "move" && !form.tooOldPlan) {
@@ -376,6 +424,7 @@ export function problemsOf(form: PlanForm, onSale: boolean): PlanProblems | null
   return problems.title ||
     problems.uses ||
     problems.trialDays ||
+    problems.who ||
     problems.noPrice ||
     problems.tooOld ||
     Object.keys(problems.prices).length ||
@@ -414,6 +463,7 @@ export function inputOf(form: PlanForm, status: PlanForm["status"]): PlanInput {
     agesFrom: wholeOf(form.agesFrom),
     agesTo: wholeOf(form.agesTo),
     agesIn: form.agesIn,
+    ...whoSaved(form.who),
     ...tooOldOf(form),
     prices: prices.map((p) => ({
       ...(p.id ? { id: p.id } : {}),
@@ -424,6 +474,8 @@ export function inputOf(form: PlanForm, status: PlanForm["status"]): PlanInput {
       length: p.lengthUnit === "none" ? null : p.length,
       next: p.next ? (placeOf.get(p.next) ?? null) : null,
       shown: p.shown,
+      ...whoSaved(p.who),
+      whoAfter: p.after ? (placeOf.get(p.after) ?? null) : null,
     })),
     fees: form.fees
       // One of a price with no amount yet goes as its price does.

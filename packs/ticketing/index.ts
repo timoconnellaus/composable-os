@@ -13,7 +13,7 @@
 //   - the door role (`roles`, ADR 0436): check tickets in and read events, ticket types and
 //     tickets, and nothing else.
 // The tools in tools.ts compose the host's operations and add no rules of their own.
-import { defineExtension } from "@composable-os/sdk";
+import { defineExtension, WHO_CAN_FIELDS, whoFields } from "@composable-os/sdk";
 import { ticketingAutomations } from "./automations.ts";
 import { ticketingDashboards } from "./dashboards.ts";
 import { ticketingRoutineMail } from "./routine-mail.ts";
@@ -25,6 +25,9 @@ import {
   salesSummary,
   undoCheckIn,
 } from "./tools.ts";
+
+/** Who can buy a ticket: anyone on a plan, not chosen plans, which are another pack's. */
+const { plans: _plans, ...BUYERS } = WHO_CAN_FIELDS;
 
 export default defineExtension({
   id: "ticketing",
@@ -51,6 +54,9 @@ export default defineExtension({
       "query.sql",
       "public.list",
       "capacity.get",
+      // Who each ticket type is for, and the offer on it (stage 170).
+      "person.whoFits",
+      "discount.onSale",
       "extensionSettings.list",
       "order.settings.get",
     ],
@@ -202,7 +208,11 @@ export default defineExtension({
           description: "Set with a balance due date to let buyers pay a deposit now.",
         },
         balanceDue: { type: "date", label: "Balance due" },
+        ...whoFields(),
       },
+      // Who can buy one (stage 170, ADR 2300): the buyer, whom the host knows. No ages here: a
+      // parent buys a child's ticket, and an order doesn't say who will come.
+      whoCan: BUYERS,
       capacity: { places: "places", pool: "event", show: "low", lowAt: 10 },
       // Where agreement may be needed (stage 44, ADR 0641): nothing is attached by default, so a
       // ticket sells as before until the business attaches a document (a waiver) to "event". The

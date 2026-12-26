@@ -15,6 +15,7 @@ import {
   formatMinor,
   formatMinuteOfDay,
   formatMajor as formatPrice,
+  type OrderQuoteOperation,
   type PackClient,
   packHooks,
   SIGNING_HOOKS_CALL,
@@ -249,6 +250,18 @@ export interface PlanQuote {
   committedUntil: string | null;
   movesAt: string | null;
   endsAt: string | null;
+  /** What makes it cheaper than the usual price: an offer, or a price for some people (ADR 2302). */
+  offer: {
+    title: string;
+    usual: number;
+    gift: string | null;
+    /** Theirs only while something stays true, and what is paid once it does not. */
+    standing: {
+      until: string | null;
+      after: { amount: number; every: SubscriptionEvery };
+    } | null;
+  } | null;
+  code: "applied" | "better_offer" | "not_valid" | null;
 }
 
 /** The operations this entry calls, as the generated client types them. */
@@ -281,6 +294,25 @@ export type MembershipsOperations = SigningOperations & {
     input: { object: string; sort?: { field: string; direction?: "asc" | "desc" }; limit?: number };
     output: { items: { id: string; values: Record<string, unknown> }[]; nextCursor: string | null };
   };
+  // Who a price is for (stage 170): a member sends their proof or gives their postcode; staff read
+  // the kinds of proof the business takes.
+  "me.proof.send": {
+    kind: "mutation";
+    input: { kindId: string; personId?: string | undefined; photoId?: string | undefined };
+    output: { id: string };
+  };
+  "me.postcode.set": {
+    kind: "mutation";
+    input: { postcode: string; personId?: string | undefined };
+    output: { postcode: string | null };
+  };
+  // What a pass comes to with a promo code (stage 170).
+  "order.quote": OrderQuoteOperation;
+  "proof.kinds": {
+    kind: "query";
+    input: { closed?: boolean };
+    output: { items: { id: string; name: string }[] };
+  };
   // A date of birth, asked for where the host needs one (stage 144): the member's own or that of a
   // child linked to them, given once; and staff's, with a list's ages for today.
   "me.birthDate.set": {
@@ -305,6 +337,7 @@ export type MembershipsOperations = SigningOperations & {
       plan: { object: string; id: string };
       priceId?: string;
       once?: boolean;
+      code?: string;
       personId?: string;
     };
     output: PlanQuote;
@@ -316,6 +349,7 @@ export type MembershipsOperations = SigningOperations & {
       plan: { object: string; id: string };
       /** Which of the plan's prices; needed when it has several. */
       priceId?: string;
+      code?: string;
       returnUrl: string;
       email?: string;
       /** The child it is for, linked to the parent who joins them and pays (ADR 2231). */
@@ -708,6 +742,7 @@ export const MEMBERSHIPS_HOOKS_CALL = {
   usePlanChoices: ["record.list"],
   usePassTypes: ["x.memberships.passTypes"],
   useBuyPass: ["x.memberships.buy", "order.checkout"],
+  usePassQuote: ["order.quote"],
   useMine: ["x.memberships.mine"],
   useFamily: ["me.family"],
   useHoldings: ["x.memberships.holdings"],
@@ -720,6 +755,9 @@ export const MEMBERSHIPS_HOOKS_CALL = {
   useGiveBirthDate: ["me.birthDate.set"],
   ...SIGNING_HOOKS_CALL,
   useAddBirthDate: ["person.birthDate.set"],
+  useSendProof: ["me.proof.send"],
+  useGivePostcode: ["me.postcode.set"],
+  useProofKinds: ["proof.kinds"],
   // A membership's billing (stage 32a's flows). Every action is the web's: a native block may
   // read the subscription only (the block lint).
   useSubscribe: ["subscription.start"],
@@ -778,6 +816,18 @@ function allMembershipsHooks(
     useGiveBirthDate() {
       return useMutation({ ...api.mutation("me.birthDate.set"), gcTime: 0 });
     },
+    /** Ask for a price that needs proof (stage 170): theirs once the gym has checked their card. */
+    useSendProof() {
+      return useMutation(api.mutation("me.proof.send"));
+    },
+    /** Their postcode, or their child's, given once, for what is for locals. */
+    useGivePostcode() {
+      return useMutation({ ...api.mutation("me.postcode.set"), gcTime: 0 });
+    },
+    /** Staff: the kinds of proof the business takes. */
+    useProofKinds() {
+      return useQuery(api.query("proof.kinds", {}));
+    },
     /** A parent or guardian signs first (ADR 2232): a parent here, or a child asks theirs. */
     ...signingHooks(react, api),
     /**
@@ -789,11 +839,13 @@ function allMembershipsHooks(
       planId: string,
       price: { id: string; once: boolean } | null,
       forPersonId?: string | null,
+      code?: string,
     ) {
       return useQuery({
         ...api.query("subscription.quote", {
           plan: { object: PLAN, id: planId },
           ...(price ? { priceId: price.id, once: price.once } : {}),
+          ...(code ? { code } : {}),
           ...(forPersonId ? { personId: forPersonId } : {}),
         }),
         enabled: price !== null,
@@ -840,6 +892,17 @@ function allMembershipsHooks(
           limit: 100,
         }),
       );
+    },
+    /** What one pass comes to with a promo code, as the host prices it; asked for once there is one. */
+    usePassQuote(passTypeId: string, code: string | null, forPersonId?: string | null) {
+      return useQuery({
+        ...api.query("order.quote", {
+          lines: [{ object: PASSTYPE, id: passTypeId, quantity: 1 }],
+          ...(code ? { code } : {}),
+          ...(forPersonId ? { forPersonId } : {}),
+        }),
+        enabled: code !== null,
+      });
     },
     /** Start an order for a pass; then `checkout` it on the provider's page (web only). */
     useBuyPass() {

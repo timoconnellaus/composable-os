@@ -10,9 +10,18 @@ import { priceLines } from "../orders/orders.ts";
 import { loadOrderCurrency, noOrderCurrency } from "../orders/settings.ts";
 import { callerOf } from "../records/transitions.ts";
 import { loadGeneralSettings } from "../settings.ts";
+import { PersonFacts } from "../who-can/facts.ts";
+import {
+  dealTerms,
+  freeByOffer,
+  type JoiningDeal,
+  joiningDeal,
+  openHolds,
+  standing,
+} from "./deals.ts";
 import { feesFor, feesTotal, type JoiningFee } from "./fees.ts";
 import type { PlanPrice, PriceInterval } from "./prices.ts";
-import { addLocalLength, addPeriods, type JoiningTerms, joiningTerms } from "./terms.ts";
+import { addLocalLength, addPeriods, type JoiningTerms } from "./terms.ts";
 import { hasContinuation, trialUsed } from "./trial.ts";
 
 /** Payments of one amount, in the order they are taken. */
@@ -42,6 +51,17 @@ export interface PlanQuote {
   committedUntil: string | null;
   movesAt: string | null;
   endsAt: string | null;
+  /** The offer on it, or whose price it is. */
+  offer: {
+    title: string;
+    usual: number;
+    gift: string | null;
+    standing: {
+      until: string | null;
+      after: { amount: number; every: { interval: PriceInterval; count: number } };
+    } | null;
+  } | null;
+  code: "applied" | "better_offer" | "not_valid" | null;
 }
 
 /** Every payment `terms` come to, in order: a first part, the price, a last part, the next price. */
@@ -86,7 +106,8 @@ export async function quotePlan(
     plan: { object: string; id: string };
     priceId?: string | undefined;
     once?: boolean;
-    /** Who would hold it, for whether they pay to join: staff, anyone; a customer, their child. */
+    code?: string | undefined;
+    /** Who would hold it, for the offers, the trial and the fees: staff, anyone; a customer, their child. */
     personId?: string | undefined;
   },
 ): Promise<PlanQuote> {
@@ -103,7 +124,7 @@ export async function quotePlan(
   );
   if (!plan) throw noOrderCurrency();
   const timeZone = (await loadGeneralSettings(ctx.db)).timezone || "UTC";
-  const price: PlanPrice = plan.price ?? {
+  const usual: PlanPrice = plan.price ?? {
     id: null,
     amount: plan.unitPrice,
     every: plan.recurring
@@ -117,32 +138,51 @@ export async function quotePlan(
   // As `subscription.start` would answer this caller: a guest gets no trial, a customer one, once.
   let trialDays = plan.recurring?.trialDays ?? null;
   if (trialDays && caller.kind === "public") trialDays = null;
-  const holder = await wouldHold(
+  const personId = await wouldHold(
     ctx,
     caller.kind === "customer" ? caller.personId : null,
     input.personId,
     "personId",
   );
-  if (trialDays && caller.kind === "customer" && holder) {
+  if (trialDays && personId) {
     if (
-      (await trialUsed(ctx, holder, plan.object)) ||
-      (await hasContinuation(ctx, holder, plan.object))
+      (await trialUsed(ctx, personId, plan.object)) ||
+      (await hasContinuation(ctx, personId, plan.object))
     ) {
       trialDays = null;
     }
   }
-  const object = getObject(plan.object);
-  const fees = object
+  const definition = getObject(plan.object);
+  const joined: JoiningDeal = definition
+    ? await joiningDeal(ctx, {
+        plan: definition,
+        planId: plan.recordId,
+        price: usual,
+        buyer: {
+          personId,
+          holderId: personId,
+          placedAs: caller.kind === "public" || !personId ? "public" : "customer",
+        },
+        code: input.code,
+        currency,
+        guesses: ctx.guesses,
+        // Their own unfinished page gives its offer back when they start again.
+        ownSubscriptions: personId
+          ? (await openHolds(ctx.db, personId)).map((hold) => hold.id)
+          : [],
+      })
+    : { price: usual, usual, deal: null, forSome: null, code: { given: false } };
+  const { price } = joined;
+  const fees = definition
     ? await feesFor(
         ctx.db,
-        object,
-        { planId: plan.recordId, priceId: price.id, currency, now: ctx.now },
-        { personId: holder },
+        definition,
+        { planId: plan.recordId, priceId: usual.id, currency, now: ctx.now },
+        { personId },
       )
     : [];
-  const terms = joiningTerms({
+  const terms = dealTerms(joined, {
     fees: feesTotal(fees),
-    price,
     now: ctx.now,
     trialDays,
     freeUntil: null,
@@ -160,10 +200,48 @@ export async function quotePlan(
     trialDays,
     freeUntil: terms.freeUntil,
     fees,
-    payments: paymentsOf(price, terms, ctx.now),
+    payments: paymentsOf(freeByOffer(joined) ? usual : price, terms, ctx.now),
     committedUntil: terms.committedUntil,
     movesAt: terms.move?.at ?? null,
     endsAt:
       !price.every && price.length ? addLocalLength(ctx.now, price.length, null, timeZone) : null,
+    offer: await offerOf(ctx, joined, personId),
+    code: !joined.code.given
+      ? null
+      : !joined.code.valid
+        ? "not_valid"
+        : joined.code.applied
+          ? "applied"
+          : "better_offer",
+  };
+}
+
+/** What the member is told about the offer, or about a price that is only for some people. */
+async function offerOf(
+  ctx: Pick<HandlerContext, "db" | "now">,
+  joined: JoiningDeal,
+  personId: string | null,
+): Promise<PlanQuote["offer"]> {
+  const { deal, forSome, usual } = joined;
+  const holds = deal ? deal.holds : standing(joined);
+  const after = deal ? usual : (forSome?.after ?? null);
+  if (!deal && !forSome) return null;
+  let until: string | null = null;
+  if (holds?.proofs && !holds.families && !holds.plans && personId) {
+    const held = await new PersonFacts(ctx.db, personId, ctx.now).proofs();
+    until =
+      [...held]
+        .flatMap(([kind, day]) =>
+          !holds.proofs?.length || holds.proofs.includes(kind) ? [day] : [],
+        )
+        .sort()
+        .at(-1) ?? null;
+  }
+  return {
+    title: deal?.title ?? forSome?.who.title ?? "",
+    usual: after?.amount ?? usual.amount,
+    gift: deal?.gift?.words ?? null,
+    standing:
+      holds && after?.every ? { until, after: { amount: after.amount, every: after.every } } : null,
   };
 }

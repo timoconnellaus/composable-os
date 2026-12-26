@@ -60,7 +60,7 @@ async function peopleOf(ctx: HandlerContext, ids: readonly string[]) {
   return new Map(rows.map((row) => [row.id, row.given_name?.trim() || row.display_name || ""]));
 }
 
-async function requireSeen(ctx: HandlerContext, id: string): Promise<void> {
+export async function requireSeen(ctx: HandlerContext, id: string): Promise<void> {
   if (!(await peopleOf(ctx, [id])).has(id)) throw new NotFoundError("person", id);
 }
 

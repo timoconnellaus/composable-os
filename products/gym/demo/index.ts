@@ -26,6 +26,7 @@ import { doorSteps } from "./door.ts";
 import { familySteps } from "./family.ts";
 import { levelSteps } from "./levels.ts";
 import { holdSteps, memberSteps, members } from "./members.ts";
+import { offerSteps } from "./offers.ts";
 import { paymentSteps } from "./payments.ts";
 import { roomSteps } from "./rooms.ts";
 import { calledOff, plannedClasses, thisWeekSteps, timetableSteps } from "./timetable.ts";
@@ -65,6 +66,7 @@ function steps(o: DemoOptions): DemoStep[] {
     ...duplicateSteps(o),
     ...waitingSteps(),
     ...paymentSteps(random(o.seed + 1), people),
+    ...offerSteps(o),
   ];
 }
 
@@ -75,7 +77,8 @@ export const gym: DemoDataset = {
     "About 180 members with memberships and passes, a weekly timetable with eight weeks of " +
     "classes and attendance and two weeks booked ahead, a parent with two children, children " +
     "working through their belts, programs, courses, an event, a shop, " +
-    "the team's roster, equipment, procedures, a form and tasks; and memberships, orders and " +
+    "the team's roster, equipment, procedures, a form and tasks, and offers with a price for " +
+    "students; and memberships, orders and " +
     "tickets paid through a pretend payment provider when no real one is connected.",
   gaps: [
     "The Inbox is empty: it fills from email the business receives.",
@@ -84,6 +87,14 @@ export const gym: DemoDataset = {
   paidGap:
     "Members → Memberships, Events → Tickets, Shop → To send, and Payments → Orders and Recurring payments are empty: this business has a real payment provider connected, and the demo pays for nothing for real. Members hold class packs given at the desk instead, and pay for other classes at the desk.",
   release: {
+    // An offer on sale goes in the Trash once it has ended.
+    "offers.discount": [
+      {
+        field: "state",
+        from: ["active", "paused"],
+        call: { op: "x.offers.endDiscount", input: { discountId: "$id" } },
+      },
+    ],
     // `cancel` is the pack's request (ADR 0503): in time or late by the host's clock. A plain
     // `cancelled` is refused once the late window has begun, so a demo booked for tomorrow could
     // not be cleared.

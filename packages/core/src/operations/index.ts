@@ -116,6 +116,7 @@ import { placeOperations } from "./places.ts";
 import { planOperations } from "./plan.ts";
 import { policyOperations } from "./policy.ts";
 import { practitionerOperations } from "./practitioner.ts";
+import { proofOperations } from "./proof.ts";
 import { publicReadOperations } from "./public-read.ts";
 import { queryOperations } from "./query.ts";
 import { quoteOperations } from "./quote.ts";
@@ -277,6 +278,7 @@ export const coreOperations = [
   ...familyOperations,
   ...owingOperations,
   ...personHoldOperations,
+  ...proofOperations,
   ...doorOperations,
   ...noteOperations,
   ...partyOperations,

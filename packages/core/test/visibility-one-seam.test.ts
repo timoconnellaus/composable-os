@@ -183,6 +183,12 @@ const WHY = {
    */
   ages: "ages: the name a refusal says, and the birthday a date of birth sets, of one settled Person",
   /**
+   * Who can have something (stage 170, ADRs 2300 and 2301), about one settled Person: whether they
+   * have a family, how many of a parent's children came before them, and the first name a refusal
+   * says; and the names of whose cards wait to be checked, for `proof:check` holders only.
+   */
+  who: "who can have something: family facts and the name of one settled Person, and whose card waits",
+  /**
    * The accounting outbox's runner (stage 61 step 6, ADR 1660), org-wide with no caller: an issued
    * invoice or credit note it sends to the books, its lines and its bill-to as printed, which the
    * `rec_*` views do not carry (the bill-to's own columns; lines are no object).
@@ -209,6 +215,8 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // Stage 32b (ADR 0493): a spend checks its Person is not in the Trash, in the write's own path.
   "ages/adults.ts": [2, WHY.ages],
   "ages/enforce.ts": [1, WHY.ages],
+  "who-can/enforce.ts": [1, WHY.who],
+  "who-can/facts.ts": [3, WHY.who],
   "agreements/due.ts": [2, WHY.agreements],
   // Stage 44 step 4 (ADR 0645): the signed PDF names whom it is for, and a paper copy goes to
   // the Person's own address; read only after the operation checked who may have it. A child's
@@ -253,6 +261,8 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "capacity/waitlist.ts": [5, WHY.org],
   "dashboards/describe.ts": [5, WHY.sql],
   "dashboards/overview.ts": [12, WHY.sql],
+  // Which order was a membership's first payment, as one of its orders is refunded (ADR 2302).
+  "discounts/uses.ts": [1, WHY.host],
   // The Person's row locked, so two signs of one arrival are taken in turn (ADR 2290).
   "door/visits.ts": [1, WHY.write],
   "duplicates/check.ts": [5, WHY.write],
@@ -339,6 +349,7 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "operations/document-link.ts": [2, WHY.documents],
   "operations/ages.ts": [2, WHY.ages],
   "operations/person.ts": [7, WHY.write],
+  "operations/proof.ts": [1, WHY.who],
   // Stage 35 step 6: the deposit invoice's number and total, after an acceptance by the link.
   "operations/quote.ts": [1, WHY.documents],
   // A record coming back from the Trash (ADR 1340): its own document, read to write a deleted
@@ -355,6 +366,8 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "operations/setup.ts": [1, WHY.write],
   "operations/suggestions.ts": [6, WHY.write],
   "orders/checkout.ts": [1, WHY.host],
+  // Whose a held record on the order is, to ask a code of who it is for (stage 170, ADR 2303).
+  "orders/codes.ts": [1, WHY.host],
   "orders/grants.ts": [1, WHY.host],
   "orders/guests.ts": [1, WHY.host],
   "orders/holds.ts": [1, WHY.host],
@@ -477,7 +490,7 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // `hasBought` (ADR 0458, #221): whose address it is, before anyone has signed in (no caller).
   // `samePeople` (ADR 0692): the ids of the People sharing a folded address with one the host
   // already has, for its own one-per-Person checks; never answered to a caller.
-  "customers/accounts.ts": [5, WHY.org],
+  "customers/accounts.ts": [2, WHY.org],
   // Changing a sign-in address (stage 48, ADR 0712): whether another Person holds the new address,
   // and the member's own emails the host is about to rewrite.
   "customers/email-change.ts": [2, WHY.write],

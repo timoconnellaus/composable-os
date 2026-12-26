@@ -8,17 +8,21 @@
 //     a draft applies to nobody;
 //   - making one live, pausing it, ending it and changing its terms are a person's, with
 //     `offers:manage` (`personApproves`: the assistant may ask, and its call waits for a person);
+//   - `saveOffer` is the offer editor's: the whole offer at once, on sale or kept as a draft;
 //   - single-use codes are made by a person at the screen (`generateCodes`, `humanOnly`): they are
 //     shown once, in that answer only, and kept as their hash (ADR 0699). An approved call shows its
 //     answer to nobody, so an assistant cannot ask for codes: it drafts the discount and says so.
 import {
   CODE_MIN_LENGTH,
   codeHash,
+  DISCOUNT_PAYMENTS_MAX,
   defineTool,
   type ExtensionContext,
   foldCode,
   OpsCallError,
   randomCodes,
+  WHO_AWAY_MAX,
+  WHO_CAN,
   z,
 } from "@composable-os/sdk";
 
@@ -29,6 +33,8 @@ export const CODE = "offers.code";
 export const SOLD_OBJECTS = [
   { value: "bookings.booking", label: "Drop-in classes" },
   { value: "ticketing.tickettype", label: "Event tickets" },
+  // A plan's payments, not an order's lines (stage 170, ADR 2302).
+  { value: "memberships.plan", label: "Memberships" },
   { value: "memberships.passtype", label: "Class passes" },
   { value: "courses.course", label: "Courses" },
   { value: "courses.bundle", label: "Course bundles" },
@@ -84,15 +90,19 @@ const many = (value: unknown): string[] => {
 };
 
 const whoValues = DISCOUNT_WHO_OPTIONS.map((o) => o.value) as [string, ...string[]];
-const soldValues = SOLD_OBJECTS.map((o) => o.value) as [string, ...string[]];
+type Sold = (typeof SOLD_OBJECTS)[number]["value"];
+const soldValues = SOLD_OBJECTS.map((o) => o.value) as [Sold, ...Sold[]];
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "a day, YYYY-MM-DD");
 
 /** A discount's terms, as a tool takes them. Every bound is also the field's, kept by the host. */
 const terms = {
   note: z.string().max(2000).describe("Why it exists, for staff"),
   kind: z
-    .enum(["percent", "amount", "price"])
-    .describe("percent: a percentage off; amount: money off the order; price: a set price each"),
+    .enum(["percent", "amount", "price", "free"])
+    .describe(
+      "percent: a percentage off; amount: money off the order, or off each payment of a " +
+        "membership; price: a set price each; free: something given with it (gift, giftPass)",
+    ),
   percent: z.number().min(1).max(100).describe("For percent: 1 to 100"),
   amount: z
     .number()
@@ -122,7 +132,43 @@ const terms = {
   totalUses: z.number().int().min(1).describe("Most orders in total"),
   perPerson: z.number().int().min(1).describe("Most orders per person"),
   minSpend: z.number().min(0).describe("Least the covered lines must cost"),
+  payments: z
+    .number()
+    .int()
+    .min(1)
+    .max(DISCOUNT_PAYMENTS_MAX)
+    .describe(
+      "On a membership: the first so many payments. Left out: every payment, for as long as it is " +
+        "theirs; with a code, the first",
+    ),
+  second: z.number().min(1).max(100).describe("For families: % off the second child's plan"),
+  third: z.number().min(1).max(100).describe("% off the third child's; left out: the second's"),
+  later: z.number().min(1).max(100).describe("% off every later child's; left out: the third's"),
+  gift: z.string().trim().max(120).describe("For free: what they get, as they read it"),
+  giftPass: id.describe("For free: the pass type they are given when they pay (Memberships)"),
+  plans: z
+    .array(id)
+    .max(50)
+    .describe("Only these membership plans; leave memberships.plan out of appliesTo with it"),
+  whoCan: z
+    .array(z.enum(WHO_CAN))
+    .max(WHO_CAN.length)
+    .describe(
+      "Who can have it, more than one: new (never a plan, a pass or a class), returning (away " +
+        "whoAway months), locals (whoPostcodes), proof (whoProofs), families, members (whoPlans). " +
+        "Empty: anyone",
+    ),
+  whoAway: z.number().int().min(1).max(WHO_AWAY_MAX).describe("For returning: months away"),
+  whoPostcodes: z.string().max(2000).describe("For locals: postcodes with commas between"),
+  whoProofs: z.array(id).max(50).describe("For proof: the kinds taken. Empty: any"),
+  whoPlans: z.array(id).max(50).describe("For members: on these plans. Empty: any"),
+  agesFrom: z.number().int().min(0).max(120).describe("The youngest it is for"),
+  agesTo: z.number().int().min(0).max(120).describe("The oldest it is for, included"),
+  agesIn: z.enum(["years", "months"]).describe("What the ages are in"),
 };
+
+/** The fields a part adds with Memberships: written only where they are. */
+const WITH_MEMBERSHIPS = ["plans", "giftPass", "whoPlans"] as const;
 
 const discountOut = z.object({
   id: z.string(),
@@ -140,6 +186,24 @@ const discountOut = z.object({
   totalUses: z.number().nullable(),
   perPerson: z.number().nullable(),
   minSpend: z.number().nullable(),
+  note: z.string().nullable(),
+  organisations: z.array(z.string()),
+  tag: z.string().nullable(),
+  payments: z.number().nullable().describe("Of a membership's first payments; null: every one"),
+  second: z.number().nullable(),
+  third: z.number().nullable(),
+  later: z.number().nullable(),
+  gift: z.string().nullable(),
+  giftPass: z.string().nullable(),
+  plans: z.array(z.string()).describe("Only these membership plans; empty: as appliesTo says"),
+  whoCan: z.array(z.string()).describe("Who can have it; empty: anyone"),
+  whoAway: z.number().nullable(),
+  whoPostcodes: z.string().nullable(),
+  whoProofs: z.array(z.string()),
+  whoPlans: z.array(z.string()),
+  agesFrom: z.number().nullable(),
+  agesTo: z.number().nullable(),
+  agesIn: z.enum(["years", "months"]),
 });
 
 function discountShape(row: HostRecord): z.infer<typeof discountOut> {
@@ -160,6 +224,24 @@ function discountShape(row: HostRecord): z.infer<typeof discountOut> {
     totalUses: num(v.totalUses),
     perPerson: num(v.perPerson),
     minSpend: num(v.minSpend),
+    note: text(v.note),
+    organisations: many(v.organisations),
+    tag: text(v.tag),
+    payments: num(v.payments),
+    second: num(v.second),
+    third: num(v.third),
+    later: num(v.later),
+    gift: text(v.gift),
+    giftPass: text(v.giftPass),
+    plans: many(v.plans),
+    whoCan: many(v.whoCan),
+    whoAway: num(v.whoAway),
+    whoPostcodes: text(v.whoPostcodes),
+    whoProofs: many(v.whoProofs),
+    whoPlans: many(v.whoPlans),
+    agesFrom: num(v.agesFrom),
+    agesTo: num(v.agesTo),
+    agesIn: v.agesIn === "months" ? "months" : "years",
   };
 }
 
@@ -175,77 +257,99 @@ const callerName = (ctx: ExtensionContext): string | null =>
 // --- Reading -------------------------------------------------------------------------------------
 
 const listRow = discountOut.extend({
-  used: z.number().describe("Orders paid with it"),
-  held: z.number().describe("Unpaid orders holding a use of it"),
-  given: z.number().describe("Money it took off paid orders, in the currency's minor unit"),
+  used: z.number().describe("Orders and memberships paid with it"),
+  held: z.number().describe("Unpaid ones holding a use of it"),
+  given: z.number().describe("Money it took off what was paid, in the currency's minor unit"),
+  paidAfter: z
+    .number()
+    .describe(
+      "What the people who used it have paid since, beside that purchase, less refunds, in the " +
+        "minor unit",
+    ),
 });
 
 export const DISCOUNTS_LIMIT = 100;
 
+/** Who paid for each use of an offer, and when they first had it: a parent, for a child's plan. */
+const PAYERS =
+  "SELECT u.discount_id AS discount_id, coalesce(s.payer_person_id, u.person_id) AS person_id, " +
+  "min(u.created_at) AS first_at FROM rec_discount_use u " +
+  "LEFT JOIN rec_subscription s ON s.id = u.subscription_id " +
+  "WHERE u.state = 'used' GROUP BY u.discount_id, coalesce(s.payer_person_id, u.person_id)";
+
+/** An order the offer itself was on: that order, or the first payment of that membership. */
+const ITS_OWN =
+  "SELECT 1 FROM rec_discount_use v WHERE v.discount_id = p.discount_id AND v.state = 'used' " +
+  "AND (v.order_id = o.id OR (v.subscription_id = o.subscription_id AND NOT EXISTS (SELECT 1 " +
+  "FROM rec_order e WHERE e.subscription_id = o.subscription_id AND e.created_at < o.created_at)))";
+
 export const discounts = defineTool({
   description:
-    "The business's discounts (promo codes, members' prices and customer rates): their terms, " +
-    "state (draft, active = live, paused, ended), and how often each was used and what it took " +
-    "off paid orders (in minor units, cents). Use state to narrow it ('which codes are live?'). " +
+    "The business's offers (promo codes, members' prices, offers on memberships and passes): " +
+    "their terms, who can have each, state (draft, active = live, paused, ended), how often each " +
+    "was used, what it took off and what the people who used it have paid since (in minor units, " +
+    "cents). Use state to narrow it ('which codes are live?'). " +
     "Never shows single-use codes (they are kept as their hash). Read-only.",
   input: z.object({
     state: z.enum(["draft", "active", "paused", "ended"]).optional(),
     automatic: z.boolean().optional().describe("Only prices that apply by themselves, or not"),
   }),
-  output: z.object({ discounts: z.array(listRow), truncated: z.boolean() }),
+  output: z.object({
+    discounts: z.array(listRow),
+    truncated: z.boolean(),
+    currency: z.string().nullable().describe("What the amounts are in; null: not chosen yet"),
+    sold: z.array(z.enum(soldValues)).describe("What this business has for an offer to be on"),
+  }),
   risk: "read",
   async handler(input, ctx) {
-    const where: string[] = [];
-    const params: unknown[] = [];
-    if (input.state) {
-      where.push("d.state = ?");
-      params.push(input.state);
-    }
-    if (input.automatic !== undefined) {
-      where.push(input.automatic ? "d.automatic = TRUE" : "coalesce(d.automatic, FALSE) = FALSE");
-    }
-    const result = await ctx.ops.call<{ rows: Record<string, unknown>[] }>("query.sql", {
-      sql:
-        "SELECT d.id AS id, d.name AS name, d.state AS state, d.kind AS kind, " +
-        "d.percent AS percent, d.amount AS amount, d.automatic AS automatic, d.code AS code, " +
-        // `from` is a reserved word: its column is `from_`.
-        "d.who AS who, d.applies_to AS applies_to, d.from_ AS from_day, d.until AS until, " +
-        "d.total_uses AS total_uses, d.per_person AS per_person, d.min_spend AS min_spend, " +
-        "(SELECT count(*) FROM rec_discount_use u WHERE u.discount_id = d.id AND u.state = 'used') AS used, " +
-        "(SELECT count(*) FROM rec_discount_use u WHERE u.discount_id = d.id AND u.state = 'held') AS held, " +
-        "(SELECT coalesce(sum(u.amount), 0) FROM rec_discount_use u WHERE u.discount_id = d.id AND u.state = 'used') AS given " +
-        "FROM rec_x_offers_discount d" +
-        (where.length ? ` WHERE ${where.join(" AND ")}` : "") +
-        ` ORDER BY d.name ASC LIMIT ${DISCOUNTS_LIMIT + 1}`,
-      params,
-    });
-    const rows = result.rows.slice(0, DISCOUNTS_LIMIT);
+    const filters = [
+      ...(input.state ? [{ field: "state", op: "eq", value: input.state }] : []),
+      ...(input.automatic ? [{ field: "automatic", op: "eq", value: true }] : []),
+    ];
+    const [page, settings, schema] = await Promise.all([
+      ctx.ops.call<{ items: HostRecord[] }>("record.list", {
+        object: DISCOUNT,
+        ...(filters.length ? { filter: { and: filters } } : {}),
+        sort: { field: "name", direction: "asc" },
+        limit: DISCOUNTS_LIMIT + 1,
+      }),
+      ctx.ops.call<{ currency: string | null }>("order.settings.get", {}),
+      ctx.ops.call<{ objects: { name: string }[] }>("schema.objects", {}),
+    ]);
+    const has = new Set(schema.objects.map((o) => o.name));
+    const rows = page.items
+      .map(discountShape)
+      .filter((d) => input.automatic !== false || !d.automatic);
+    const sql = (query: string) =>
+      ctx.ops.call<{ rows: Record<string, unknown>[] }>("query.sql", { sql: query, params: [] });
+    const [uses, after] = rows.length
+      ? await Promise.all([
+          sql(
+            "SELECT u.discount_id AS id, " +
+              "sum(CASE WHEN u.state = 'used' THEN 1 ELSE 0 END) AS used, " +
+              "sum(CASE WHEN u.state = 'held' THEN 1 ELSE 0 END) AS held, " +
+              "coalesce(sum(CASE WHEN u.state = 'used' THEN u.amount END), 0) AS given " +
+              "FROM rec_discount_use u GROUP BY u.discount_id",
+          ),
+          sql(
+            "SELECT p.discount_id AS id, sum(o.paid - o.refunded) AS paid " +
+              `FROM (${PAYERS}) p JOIN rec_order o ON o.person_id = p.person_id ` +
+              `AND o.created_at >= p.first_at WHERE NOT EXISTS (${ITS_OWN}) GROUP BY p.discount_id`,
+          ),
+        ])
+      : [{ rows: [] }, { rows: [] }];
+    const byId = (found: Record<string, unknown>[]) => new Map(found.map((r) => [String(r.id), r]));
+    const [counts, paid] = [byId(uses.rows), byId(after.rows)];
     return {
-      truncated: result.rows.length > DISCOUNTS_LIMIT,
-      discounts: rows.map((r) => ({
-        ...discountShape({
-          id: String(r.id),
-          title: text(r.name),
-          values: {
-            name: r.name,
-            state: r.state,
-            kind: r.kind,
-            percent: r.percent,
-            amount: r.amount,
-            automatic: r.automatic,
-            code: r.code,
-            who: r.who,
-            appliesTo: r.applies_to,
-            from: r.from_day,
-            until: r.until,
-            totalUses: r.total_uses,
-            perPerson: r.per_person,
-            minSpend: r.min_spend,
-          },
-        }),
-        used: Number(r.used ?? 0),
-        held: Number(r.held ?? 0),
-        given: Number(r.given ?? 0),
+      truncated: page.items.length > DISCOUNTS_LIMIT,
+      currency: settings.currency,
+      sold: soldValues.filter((name) => has.has(name)),
+      discounts: rows.slice(0, DISCOUNTS_LIMIT).map((d) => ({
+        ...d,
+        used: Number(counts.get(d.id)?.used ?? 0),
+        held: Number(counts.get(d.id)?.held ?? 0),
+        given: Number(counts.get(d.id)?.given ?? 0),
+        paidAfter: Number(paid.get(d.id)?.paid ?? 0),
       })),
     };
   },
@@ -301,10 +405,13 @@ const opened = z.object({ object: z.string(), id: z.string() });
 
 export const draftDiscount = defineTool({
   description:
-    "Draft a discount: a promo code for a campaign (code = a word such as JANUARY26), a member's " +
+    "Draft an offer: a promo code for a campaign (code = a word such as JANUARY26), a member's " +
     "price (automatic = true, who = members, kind = price or percent, appliesTo = what it " +
-    "covers), a customer rate (automatic, who = organisation with organisations) or a discount " +
-    "for single-use codes (no code; a person then makes a batch). It is made as a draft and " +
+    "covers), an offer on memberships (appliesTo memberships.plan, or plans, with payments for " +
+    "the first few), a family discount (whoCan families, with second, third and later), something " +
+    "free with a purchase (kind free), a customer rate (automatic, who = organisation with " +
+    "organisations) or one " +
+    "for single-use codes (no code; a person then makes a batch). whoCan says who can have it. It is made as a draft and " +
     "applies to nobody until a person makes it live with activateDiscount. The host refuses a " +
     "code shorter than 6 characters or one another discount has. Returns the draft.",
   input: z.object({
@@ -324,6 +431,21 @@ export const draftDiscount = defineTool({
     perPerson: terms.perPerson.optional(),
     minSpend: terms.minSpend.optional(),
     note: terms.note.optional(),
+    payments: terms.payments.optional(),
+    second: terms.second.optional(),
+    third: terms.third.optional(),
+    later: terms.later.optional(),
+    gift: terms.gift.optional(),
+    giftPass: terms.giftPass.optional(),
+    plans: terms.plans.optional(),
+    whoCan: terms.whoCan.optional(),
+    whoAway: terms.whoAway.optional(),
+    whoPostcodes: terms.whoPostcodes.optional(),
+    whoProofs: terms.whoProofs.optional(),
+    whoPlans: terms.whoPlans.optional(),
+    agesFrom: terms.agesFrom.optional(),
+    agesTo: terms.agesTo.optional(),
+    agesIn: terms.agesIn.optional(),
   }),
   output: discountOut.extend({ open: opened }),
   risk: "write",
@@ -339,7 +461,38 @@ export const draftDiscount = defineTool({
   },
 });
 
+/** Every term but the name, each one that may be cleared: what a change and the editor share. */
 const nullable = <T extends z.ZodType>(schema: T) => schema.nullable().optional();
+
+const clearable = {
+  percent: nullable(terms.percent),
+  amount: nullable(terms.amount),
+  code: nullable(terms.code),
+  organisations: nullable(terms.organisations),
+  tag: nullable(terms.tag),
+  appliesTo: nullable(terms.appliesTo),
+  from: nullable(terms.from),
+  until: nullable(terms.until),
+  totalUses: nullable(terms.totalUses),
+  perPerson: nullable(terms.perPerson),
+  minSpend: nullable(terms.minSpend),
+  note: nullable(terms.note),
+  payments: nullable(terms.payments),
+  second: nullable(terms.second),
+  third: nullable(terms.third),
+  later: nullable(terms.later),
+  gift: nullable(terms.gift),
+  giftPass: nullable(terms.giftPass),
+  plans: nullable(terms.plans),
+  whoCan: nullable(terms.whoCan),
+  whoAway: nullable(terms.whoAway),
+  whoPostcodes: nullable(terms.whoPostcodes),
+  whoProofs: nullable(terms.whoProofs),
+  whoPlans: nullable(terms.whoPlans),
+  agesFrom: nullable(terms.agesFrom),
+  agesTo: nullable(terms.agesTo),
+  agesIn: nullable(terms.agesIn),
+};
 
 export const changeDiscount = defineTool({
   description:
@@ -352,20 +505,9 @@ export const changeDiscount = defineTool({
     discountId: id,
     name: z.string().trim().min(1).max(120).optional(),
     kind: terms.kind.optional(),
-    percent: nullable(terms.percent),
-    amount: nullable(terms.amount),
     automatic: terms.automatic.optional(),
-    code: nullable(terms.code),
     who: terms.who.optional(),
-    organisations: nullable(terms.organisations),
-    tag: nullable(terms.tag),
-    appliesTo: nullable(terms.appliesTo),
-    from: nullable(terms.from),
-    until: nullable(terms.until),
-    totalUses: nullable(terms.totalUses),
-    perPerson: nullable(terms.perPerson),
-    minSpend: nullable(terms.minSpend),
-    note: nullable(terms.note),
+    ...clearable,
   }),
   output: discountOut,
   risk: "write",
@@ -394,7 +536,36 @@ function lacks(values: Record<string, unknown>): { field: string; message: strin
   const percent = num(values.percent);
   const amount = num(values.amount);
   const then = "Add one, then make it live.";
-  if (kind === "percent" && !(percent !== null && percent > 0)) {
+  const steps = [values.second, values.third, values.later].some((v) => (num(v) ?? 0) > 0);
+  const on = many(values.appliesTo);
+  const onPlans = on.includes("memberships.plan") || many(values.plans).length > 0;
+  if (kind === "free" && !text(values.gift)?.trim() && !text(values.giftPass)) {
+    return {
+      field: "gift",
+      message: "This offer gives something free but doesn't say what. Say what they get.",
+    };
+  }
+  if (kind === "percent" && percent === 100 && onPlans && !num(values.payments)) {
+    return {
+      field: "payments",
+      message:
+        "This offer would make every payment of a membership free. Say how many payments it is for.",
+    };
+  }
+  const whoCan = many(values.whoCan);
+  if (whoCan.includes("locals") && !text(values.whoPostcodes)?.trim()) {
+    return {
+      field: "whoPostcodes",
+      message: "This offer is for locals but has no postcode, so nobody would get it. Add one.",
+    };
+  }
+  if (steps && !onPlans) {
+    return {
+      field: "appliesTo",
+      message: "A family discount is on memberships. Add them to what this offer is on.",
+    };
+  }
+  if (kind === "percent" && !steps && !(percent !== null && percent > 0)) {
     return {
       field: "percent",
       message: `This discount has no percentage, so it would take nothing off. ${then}`,
@@ -440,6 +611,23 @@ function lacks(values: Record<string, unknown>): { field: string; message: strin
   return null;
 }
 
+/** `values` with the fields Memberships adds left out where they are not there to write. */
+function present(values: Record<string, unknown>, held: Record<string, unknown> | null) {
+  const out: Record<string, unknown> = { ...values };
+  for (const name of WITH_MEMBERSHIPS) {
+    const empty = out[name] == null || many(out[name]).length === 0;
+    if (empty && !(held && Object.hasOwn(held, name))) delete out[name];
+  }
+  return out;
+}
+
+const refuseLacking = (lacking: { field: string; message: string }): never => {
+  throw new OpsCallError("invalid_input", lacking.message, {
+    field: lacking.field,
+    reason: "never_applies",
+  });
+};
+
 /** Moves a discount from its current state (ADR 0437: of two moves at once, one goes through). */
 async function move(ctx: ExtensionContext, discountId: string, to: string) {
   const row = await getDiscount(ctx, discountId);
@@ -447,12 +635,7 @@ async function move(ctx: ExtensionContext, discountId: string, to: string) {
   if (from === to) return discountShape(row);
   if (to === "active") {
     const lacking = lacks(row.values);
-    if (lacking) {
-      throw new OpsCallError("invalid_input", lacking.message, {
-        field: lacking.field,
-        reason: "never_applies",
-      });
-    }
+    if (lacking) refuseLacking(lacking);
   }
   // The host refuses a move the object does not declare (from ended, say), in its own words.
   await ctx.ops.call("record.update", {
@@ -463,6 +646,66 @@ async function move(ctx: ExtensionContext, discountId: string, to: string) {
   });
   return discountShape(await getDiscount(ctx, discountId));
 }
+
+export const saveOffer = defineTool({
+  description:
+    "Save a whole offer from the offer editor, a new one or one there is: what they get, on what, " +
+    "who can have it, when, and how it is taken. A term left out is emptied; who it was for under " +
+    "the older `who` stays unless given. `live` true puts it on sale, or keeps it on sale; false " +
+    "leaves its state as it is (a new one is a draft). An offer that could never apply is not put " +
+    "on sale, and the answer says what it lacks. What people already bought stays as it was. For a " +
+    "person with offers:manage; the assistant's call waits for one. Returns the offer.",
+  input: z.object({
+    offerId: id.optional().describe("The offer to change; left out, a new one"),
+    name: z.string().trim().min(1).max(120),
+    kind: terms.kind,
+    automatic: terms.automatic.default(true),
+    who: terms.who.optional(),
+    ...clearable,
+    live: z.boolean().default(false),
+  }),
+  output: discountOut,
+  risk: "write",
+  permission: "offers:manage",
+  personApproves: true,
+  async handler(input, ctx) {
+    const { offerId, live, ...given } = input;
+    const held = offerId ? await getDiscount(ctx, offerId) : null;
+    if (held?.values.state === "ended") {
+      throw new OpsCallError("invalid_input", "This offer has ended. Make a new one instead.", {
+        field: "offerId",
+        reason: "ended",
+      });
+    }
+    // The whole offer: a term left out is emptied. The organisations and the tag go with the older
+    // `who`, which the editor does not change.
+    const values: Record<string, unknown> = {
+      ...Object.fromEntries(
+        Object.keys(clearable)
+          .filter((name) => name !== "organisations" && name !== "tag")
+          .map((name) => [name, null]),
+      ),
+      ...given,
+    };
+    const onSale = live || held?.values.state === "active";
+    if (onSale) {
+      const lacking = lacks({ ...held?.values, ...values });
+      if (lacking) refuseLacking(lacking);
+    }
+    const saved = present(values, held?.values ?? null);
+    let savedId = offerId;
+    if (savedId) {
+      await ctx.ops.call("record.update", { object: DISCOUNT, id: savedId, values: saved });
+    } else {
+      const made = await ctx.ops.call<{ id: string }>("record.create", {
+        object: DISCOUNT,
+        values: saved,
+      });
+      savedId = made.id;
+    }
+    return live ? move(ctx, savedId, "active") : discountShape(await getDiscount(ctx, savedId));
+  },
+});
 
 const moveInput = z.object({ discountId: id });
 

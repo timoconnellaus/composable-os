@@ -107,7 +107,7 @@ const MADE_BY_HAND: Record<string, string | { none: string }> = {
   "pipelines.step": { none: "saved with its pipeline (pipelineSave), which keeps the order" },
   "pipelines.template": { none: "made by a product's setup, to start a pipeline from" },
   "offers.code": { none: "made with Generate codes on a discount" },
-  "offers.discount": "New discount | name, kind, percent, amount",
+  "offers.discount": { none: "made in the offer editor (saveOffer), with who it is for" },
   "programs.assignment": { none: "made by assigning a program from the builder" },
   "programs.client": { none: "added on the Clients screen, with its people" },
   "programs.exercise": "New exercise | name, type, measure",

@@ -114,6 +114,9 @@ function hostWith(): TestHost {
       ],
     },
     operations: {
+      // Nobody is told apart and nothing is on offer (stage 170).
+      "person.whoFits": () => ({ personId: null, items: [] }),
+      "discount.onSale": () => ({ items: [] }),
       "public.list": (input) => ({
         items: [...(host.records.get(String(input.object))?.values() ?? [])].map((v) => ({
           id: v.id,
@@ -258,6 +261,8 @@ describe("the manifest", () => {
       "order.settings.get",
       "allowance.list",
       "person.agesFit",
+      "person.whoFits",
+      "discount.onSale",
       "order.start",
       "me.family",
     ]);
@@ -291,12 +296,21 @@ describe("the tools", () => {
             lengthUnit: "none",
             length: null,
             next: null,
+            who: { words: null, fits: true, needs: null, proofs: [] },
+            offer: null,
           },
         ],
       }),
     ]);
     expect(out.currency).toBe("AUD");
-    expect(host.calls.map((c) => c.operation)).toEqual(["public.list", "public.list"]);
+    expect(host.calls.map((c) => c.operation)).toEqual([
+      "public.list",
+      "public.list",
+      // The plan, its price, and the offers on both (stage 170).
+      "person.whoFits",
+      "person.whoFits",
+      "discount.onSale",
+    ]);
   });
 
   it("passTypes: the passes on sale, the intro offer marked", async () => {

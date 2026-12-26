@@ -266,6 +266,16 @@ export interface ObjectDefinition {
   ages?: AgesManifest;
   /** Extension objects: what a record is checked against by age (ADR 2041), as declared. */
   agesOf?: AgesOfManifest;
+  /** Extension objects: who can have it (stage 170, ADR 2300), local field names. */
+  whoCan?: { who: string; away: string; postcodes: string; proofs: string; plans?: string };
+  /** Extension objects: a record means its person has been here (ADR 2300), local field names. */
+  joined?: {
+    person: string;
+    states?: readonly string[];
+    live?: readonly string[];
+    until?: string;
+    plan?: string;
+  };
   /**
    * Extension objects: an agreement point (stage 44, ADR 0641), as declared (it names no field the
    * registry renames; `person` and `enter` are local names, read only from step 3 on).
@@ -625,6 +635,14 @@ export interface DiscountDefinition {
   readonly totalUses?: string | undefined;
   readonly perPerson?: string | undefined;
   readonly minSpend?: string | undefined;
+  /** On a plan (stage 170, ADR 2302): how many first payments, and a family's steps. */
+  readonly payments?: string | undefined;
+  readonly steps?:
+    | { readonly second: string; readonly third: string; readonly later: string }
+    | undefined;
+  /** What is given instead of money off: in words, and a record the host grants. */
+  readonly gift?: string | undefined;
+  readonly giftRecord?: string | undefined;
 }
 
 /**
@@ -814,6 +832,8 @@ export interface PlanPricesDefinition {
   lengthUnit: string;
   length: string;
   next?: string | undefined;
+  /** The price somebody moves to when they stop being who this one is for (stage 170, ADR 2302). */
+  after?: string | undefined;
   shown?: string | undefined;
   order?: string | undefined;
   saleWindow?: { from?: string | undefined; until?: string | undefined } | undefined;

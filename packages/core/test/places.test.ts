@@ -190,6 +190,7 @@ describe("places.mine with the fixture's menu and packs", () => {
       "Recent activity",
       "Sign at the desk",
       "Who's in now",
+      "Cards to check",
     ]);
     expect(tabsOf(answer, "sales")).toEqual(["Leads", "Deals"]);
     // The memberships that need someone (stage 96 step 9) come first, by their pack's place.
@@ -365,7 +366,7 @@ describe("places.mine with the fixture's menu and packs", () => {
     }
   });
 
-  it("places an addition where it suggests: the fixture with Offers has Discounts in Payments (stage 81 step 3)", async () => {
+  it("places an addition where it suggests: the fixture with Offers has Offers in Payments (stage 81 step 3)", async () => {
     await install(manifestOf("offers"));
     try {
       const answer = await placesOf(await account("admin"));
@@ -375,7 +376,7 @@ describe("places.mine with the fixture's menu and packs", () => {
       );
       expect(labels(answer)).toEqual(owner);
       expect(answer.places.map((p) => p.key)).not.toContain("offers");
-      expect(tabsOf(answer, "payments")).toContain("Discounts");
+      expect(tabsOf(answer, "payments")).toContain("Offers");
       expect(tabsOf(answer, "payments").slice(0, 2)).toEqual(["Orders", "Subscriptions"]);
     } finally {
       await rawSql.run("DELETE FROM core_extensions WHERE id = 'offers'");

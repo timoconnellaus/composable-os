@@ -36,6 +36,7 @@ unchanged) or **domain** (serves one kind of business); see
 | `knowledge` | general | Staff procedures read and confirmed, and help pages for members |
 | `levels` | general | Belts, swim levels, beginner to advanced, or one skill such as an induction: what each takes, who is at which, and who is ready to move up (stage 147) |
 | `memberships` | general | Membership plans, each with one or more prices (weekly to yearly, or once upfront), and class passes bought once |
+| `offers` | general | Money off or something free, for new people, students, families or anyone, by itself or with a code |
 | `pipelines` | general | Boards of enquiries and members to win back: a card per person, the sources people arrive from, and follow-ups on each step |
 | `programs` | domain | The exercise bank, programs and logged training |
 | `rostering` | general | Who works when: duties, shifts, offers, time off |
@@ -206,6 +207,16 @@ A member's page has six tabs: **Overview**, **Bookings**, **Training**, **Paymen
 balance, what went in and out, Give credit and Take back (stage 155). Credit starts as never
 running out and gift cards as not sold; both are in Settings, Orders. Credit never pays for a
 membership yet.
+
+**Offers and who can have them** (stage 170, ADRs 2300 to 2303): Members has **Offers** (the list and the
+editor, `offers/offers`) and **Cards to check** (a core page, for staff with `proof:check`). A plan, a
+price, a pass type, a ticket type and an offer each say **Who can have it**: new people, coming back,
+locals, people with proof, families, people on a plan. A price for students is a price on the plan, not
+an offer. The kinds of proof are in Settings, **Proof for prices**; a member
+sends a photo of their card from the app or shows it at the desk, and the photo goes with the answer. A pass type can name a plan to
+suggest, emailed once three days before the pass ends. A gym starts with no offers and no kinds of proof. In the
+demo: Student and Senior, a student price on Two a week, five offers, and three people who just joined
+(`demo/offers.ts`). Say "offer", never discount or promotion, and never "free" without what follows it.
 
 **On hold** (stage 146, ADRs 2060 to 2063): from a member's Bookings tab, staff with `people:hold`
 put them on hold (a page that shows what it does first, with the email they get) or limit what they

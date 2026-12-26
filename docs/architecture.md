@@ -2842,6 +2842,18 @@ business's settings are `adult_under`, `adult_most` and `adult_place`; `ages.adu
 what is asked and who can come. `ages.tick` holds words to tick first
 ([ADR 2272](adr/2272-words-to-tick-and-people-who-watch.md)).
 
+**Who can have it, proof and offers on memberships** (stage 170, ADRs
+[2300](adr/2300-one-rule-for-who-can-have-something.md) to [2303](adr/2303-once-each-is-by-person.md),
+migration 2500). An object declares `whoCan` (its fields that hold who it is for) and `joined` (having
+one means someone has been here). `packages/core/src/who-can/` answers from `PersonFacts`, asked right
+after ages where an order, a subscription or a pass starts; `person.whoFits` answers for a list. Proof
+(`core_proof_kind`, `core_person_proof`, `packages/core/src/proof/`) is decided by a person with
+`proof:check` and has a last day. `core_same_people` says which records are one person, for every rule
+that counts. A membership's offer is a row beside its subscription (`core_subscription_deal`,
+`subscriptions/deals.ts`): the host works out the price and asks the provider for it, and a daily sweep
+works out again the ones that stand on a family, proof or a plan, after telling the payer
+(`core_offer_mail`).
+
 `sellable.moves` ([ADR 0560](adr/0560-a-paid-line-moves-a-record-that-exists.md),
 `packages/core/src/orders/moves.ts` and `refund-due.ts`) is a paid line that moves a record that
 already exists: `order.startHeld` (a tool's only) makes the record in its `held` state (a drop-in

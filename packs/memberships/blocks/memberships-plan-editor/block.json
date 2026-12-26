@@ -2,7 +2,12 @@
   "name": "memberships-plan-editor",
   "pack": "memberships",
   "skin": "web",
-  "operations": ["x.memberships.staffPlans", "x.memberships.savePlan", "record.list"],
+  "operations": [
+    "x.memberships.staffPlans",
+    "x.memberships.savePlan",
+    "record.list",
+    "proof.kinds"
+  ],
   "files": [
     "plans-and-passes.tsx",
     "plan-editor.tsx",
@@ -25,7 +30,8 @@
     "ui-skeleton",
     "ui-textarea",
     "ui-toggle-group",
-    "ui-utils"
+    "ui-utils",
+    "ui-who-pick"
   ],
   "packages": {
     "@composable-os/client": "*",

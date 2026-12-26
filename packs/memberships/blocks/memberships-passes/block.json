@@ -12,7 +12,10 @@
     "order.toPay",
     "order.applyGiftCard",
     "order.removeGiftCard",
+    "order.quote",
     "me.birthDate.set",
+    "me.proof.send",
+    "me.postcode.set",
     "me.family.statement",
     "me.family.sign",
     "me.family.askToSign",
@@ -26,9 +29,11 @@
     "ui-field",
     "ui-hooks",
     "ui-input",
+    "ui-offer-price",
     "web-agree",
     "web-pay",
     "web-birth-date",
+    "web-who-can",
     "web-family"
   ],
   "packages": {

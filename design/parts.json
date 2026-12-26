@@ -12340,6 +12340,191 @@
           "viewport": 390
         }
       ]
+    },
+    {
+      "name": "OfferPrice",
+      "ref": "packages/ui/src/components/offer-price.tsx#OfferPrice",
+      "variants": [
+        {
+          "values": {},
+          "props": {
+            "usual": "$50.00",
+            "now": "$25.00",
+            "per": "a week",
+            "after": "for 3 payments, then $50.00"
+          },
+          "width": 300
+        },
+        {
+          "values": {},
+          "props": {
+            "usual": "$25.00",
+            "now": "$20.00",
+            "after": "Members' price",
+            "end": true
+          },
+          "width": 300
+        }
+      ]
+    },
+    {
+      "name": "WhoPick",
+      "ref": "packages/ui/src/components/who-pick.tsx#WhoPick",
+      "variants": [
+        {
+          "values": {},
+          "props": {
+            "value": {
+              "whoCan": [],
+              "whoAway": "3",
+              "whoPostcodes": "2500",
+              "whoProofs": [],
+              "whoPlans": []
+            },
+            "proofs": [
+              {
+                "value": "student",
+                "label": "Student"
+              },
+              {
+                "value": "senior",
+                "label": "Senior"
+              }
+            ],
+            "plans": [
+              {
+                "value": "unlimited",
+                "label": "Unlimited"
+              }
+            ],
+            "proofsHref": "/settings/proof"
+          },
+          "width": 480
+        },
+        {
+          "values": {},
+          "props": {
+            "value": {
+              "whoCan": ["new", "returning", "locals", "proof", "families", "members"],
+              "whoAway": "3",
+              "whoPostcodes": "2500",
+              "whoProofs": ["student"],
+              "whoPlans": []
+            },
+            "proofs": [
+              {
+                "value": "student",
+                "label": "Student"
+              },
+              {
+                "value": "senior",
+                "label": "Senior"
+              }
+            ],
+            "plans": [
+              {
+                "value": "unlimited",
+                "label": "Unlimited"
+              }
+            ],
+            "proofsHref": "/settings/proof"
+          },
+          "width": 480
+        },
+        {
+          "values": {},
+          "props": {
+            "value": {
+              "whoCan": ["new", "returning", "locals", "proof", "families", "members"],
+              "whoAway": "3",
+              "whoPostcodes": "2500",
+              "whoProofs": ["student"],
+              "whoPlans": []
+            },
+            "proofs": [
+              {
+                "value": "student",
+                "label": "Student"
+              },
+              {
+                "value": "senior",
+                "label": "Senior"
+              }
+            ],
+            "plans": [
+              {
+                "value": "unlimited",
+                "label": "Unlimited"
+              }
+            ],
+            "proofsHref": "/settings/proof"
+          },
+          "width": 358,
+          "viewport": 390
+        },
+        {
+          "values": {},
+          "props": {
+            "value": {
+              "whoCan": ["proof"],
+              "whoAway": "3",
+              "whoPostcodes": "2500",
+              "whoProofs": [],
+              "whoPlans": []
+            },
+            "proofs": [
+              {
+                "value": "student",
+                "label": "Student"
+              },
+              {
+                "value": "senior",
+                "label": "Senior"
+              }
+            ],
+            "plans": [
+              {
+                "value": "unlimited",
+                "label": "Unlimited"
+              }
+            ],
+            "proofsHref": "/settings/proof",
+            "problem": "Tick a kind of proof."
+          },
+          "width": 480
+        },
+        {
+          "values": {},
+          "props": {
+            "value": {
+              "whoCan": ["new"],
+              "whoAway": "3",
+              "whoPostcodes": "2500",
+              "whoProofs": [],
+              "whoPlans": []
+            },
+            "proofs": [
+              {
+                "value": "student",
+                "label": "Student"
+              },
+              {
+                "value": "senior",
+                "label": "Senior"
+              }
+            ],
+            "plans": [
+              {
+                "value": "unlimited",
+                "label": "Unlimited"
+              }
+            ],
+            "proofsHref": "/settings/proof",
+            "disabled": true
+          },
+          "width": 480
+        }
+      ]
     }
   ]
 }

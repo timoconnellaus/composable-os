@@ -55,8 +55,8 @@ Move a subscription to another plan of the same kind (a membership from 3 a week
 | `planId` | string | yes | min length 1, max length 64 | The plan to move to (a record of the same object) |
 | `priceId` | string |   | min length 1, max length 64 | Which of that plan's prices; needed when it has several |
 | `reason` | string |   | min length 1, max length 500, default `"Changed by the payer"` | Why |
-| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, no adult with a child, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
-| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"adult_needed"`, `"adult_full"`, `"adult_place"`, `"tick_needed"`, `"person_on_hold"`, `"person_limited"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 14 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, no adult with a child, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"adult_needed"`, `"adult_full"`, `"adult_place"`, `"tick_needed"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 15 | The rules you were shown: each refusal's code. Any other rule still refuses |
 | `anyway.reason` | string |   | max length 300 | Why, in your words |
 
 ### Output
@@ -228,6 +228,31 @@ No fields.
 | `unread` | number | yes |   |   |
 | `lapsed` | number | yes |   |   |
 | `mailed` | number | yes |   |   |
+
+## subscription.dealSweep
+
+The host's daily look at what a membership's price stands on: ends proof whose last day has passed, tells people four weeks before theirs ends, and works out the next payment of each membership on a price or an offer that can stop being theirs. Bounded; nothing when nothing is due. The host's own cron only.
+
+|  |  |
+| --- | --- |
+| Permission | `subscriptions:manage` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `automation` |
+| Also | a host step: never queued for review when the host itself calls it (`hostStep`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `ended` | number | yes |   | Proofs ended |
+| `told` | number | yes |   | People told theirs ends soon |
+| `looked` | number | yes |   | Memberships looked at |
+| `changed` | number | yes |   | Memberships whose next payment changed |
 
 ## subscription.get
 
@@ -681,7 +706,8 @@ What a plan costs at one of its prices, before anyone pays: what is taken today,
 | `plan.id` | string | yes | min length 1, max length 64 | The plan |
 | `priceId` | string |   | min length 1, max length 64 | Which of the plan's prices; needed when it has several |
 | `once` | boolean |   | default `false` | The price is one paid once, upfront |
-| `personId` | string |   | min length 1, max length 64 | Who would hold it: for staff, anyone; for a signed-in customer, a child on their account. Someone already on such a plan pays no joining fee. |
+| `code` | string |   | min length 1, max length 64 | A promo code to try |
+| `personId` | string |   | min length 1, max length 64 | Who would hold it, whose offers and trial are counted: for staff, anyone; for a signed-in customer, a child on their account. Someone already on such a plan pays no joining fee. |
 
 ### Output
 
@@ -712,6 +738,18 @@ What a plan costs at one of its prices, before anyone pays: what is taken today,
 | `committedUntil` | string or null | yes |   | The contract's last moment; null with no contract |
 | `movesAt` | string or null | yes |   | When the price moves to the next one |
 | `endsAt` | string or null | yes |   | When a plan paid once ends by itself |
+| `offer` | object or null | yes |   | What makes this cheaper than the usual price; null: nothing does |
+| `offer.title` | string | yes |   | The offer, or the price for some people |
+| `offer.usual` | number | yes |   | One payment without it, in minor units |
+| `offer.gift` | string or null | yes |   | Something given free with it |
+| `offer.standing` | object or null | yes |   | Theirs only while something stays true; what is paid once it does not |
+| `offer.standing.until` | string or null | yes |   | The last day of the proof it stands on; null: no day is known |
+| `offer.standing.after` | object | yes |   |   |
+| `offer.standing.after.amount` | number | yes |   |   |
+| `offer.standing.after.every` | object | yes |   |   |
+| `offer.standing.after.every.interval` | `"week"`, `"month"`, `"year"` | yes |   |   |
+| `offer.standing.after.every.count` | number | yes |   |   |
+| `code` | `"applied"`, `"better_offer"`, `"not_valid"` or null | yes |   | What came of the code: it applies, a better offer already does, or it does not |
 
 ## subscription.resume
 
@@ -773,8 +811,9 @@ Start a subscription to a plan (a record of an object sold every week, month or 
 | `agreements[].answers[].key` | string | yes | min length 1, max length 40 |   |
 | `agreements[].answers[].yes` | boolean | yes |   |   |
 | `agreements[].answers[].note` | string |   | max length 1000 |   |
-| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, no adult with a child, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
-| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"adult_needed"`, `"adult_full"`, `"adult_place"`, `"tick_needed"`, `"person_on_hold"`, `"person_limited"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 14 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `code` | string |   | min length 1, max length 64 | A promo code: refused when it does not apply to this plan for this person |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, no adult with a child, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"adult_needed"`, `"adult_full"`, `"adult_place"`, `"tick_needed"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 15 | The rules you were shown: each refusal's code. Any other rule still refuses |
 | `anyway.reason` | string |   | max length 300 | Why, in your words |
 | `leaveOutFees` | array of string |   | at most 10 | Staff only: joining fees not charged to this person, by id |
 

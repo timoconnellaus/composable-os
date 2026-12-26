@@ -44281,6 +44281,109 @@
       "invalidates": []
     },
     {
+      "name": "discount.onSale",
+      "description": "What the offers that apply by themselves take off things on sale, for a list of them: the usual price and the price with the one offer that is best for this person, and for a plan how many first payments it is on (null: every payment). Only things with an offer are answered. A visitor is told of offers for anyone. A signed-in customer asks for themselves or someone they act for; staff name a person. What a purchase comes to is order.quote's and subscription.quote's. Amounts are in the currency's minor unit. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 81,
+            "description": "What is sold, e.g. memberships.plan"
+          },
+          "ids": {
+            "minItems": 1,
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "personId": {
+            "description": "Who it is for (per_…)",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "object",
+          "ids"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "priceId": {
+                  "description": "The plan's price it is on; null: its own price",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "title": {
+                  "type": "string",
+                  "description": "The offer"
+                },
+                "usual": {
+                  "type": "number"
+                },
+                "amount": {
+                  "type": "number",
+                  "description": "With the offer; 0: free, for so many payments"
+                },
+                "payments": {
+                  "description": "Of a plan's first payments; null: every one",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "gift": {
+                  "description": "What is given free with it",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "priceId",
+                "title",
+                "usual",
+                "amount",
+                "payments",
+                "gift"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "door.code.get",
       "description": "The door code at a location, for a person on the staff who sets how people get in. Never answered to an AI, MCP, an automation or code. Each time it is read is audited, without it.",
       "risk": "read",
@@ -83433,7 +83536,7 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 14,
+                "maxItems": 15,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -83446,6 +83549,7 @@
                     "tick_needed",
                     "person_on_hold",
                     "person_limited",
+                    "who_can",
                     "not_open",
                     "closed",
                     "overlap",
@@ -83466,7 +83570,7 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
           },
           "code": {
             "type": "string",
@@ -90600,7 +90704,9 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
-        "person.may"
+        "person.may",
+        "person.postcode.get",
+        "person.whoFits"
       ]
     },
     {
@@ -91124,7 +91230,9 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
-        "person.may"
+        "person.may",
+        "person.postcode.get",
+        "person.whoFits"
       ]
     },
     {
@@ -91239,7 +91347,9 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
-        "person.may"
+        "person.may",
+        "person.postcode.get",
+        "person.whoFits"
       ]
     },
     {
@@ -91769,7 +91879,9 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
-        "person.may"
+        "person.may",
+        "person.postcode.get",
+        "person.whoFits"
       ]
     },
     {
@@ -92042,7 +92154,9 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
-        "person.may"
+        "person.may",
+        "person.postcode.get",
+        "person.whoFits"
       ]
     },
     {
@@ -92102,7 +92216,9 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
-        "person.may"
+        "person.may",
+        "person.postcode.get",
+        "person.whoFits"
       ]
     },
     {
@@ -92175,7 +92291,9 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
-        "person.may"
+        "person.may",
+        "person.postcode.get",
+        "person.whoFits"
       ]
     },
     {
@@ -92407,7 +92525,9 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
-        "person.may"
+        "person.may",
+        "person.postcode.get",
+        "person.whoFits"
       ]
     },
     {
@@ -92813,7 +92933,9 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
-        "person.may"
+        "person.may",
+        "person.postcode.get",
+        "person.whoFits"
       ]
     },
     {
@@ -93241,7 +93363,9 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
-        "person.may"
+        "person.may",
+        "person.postcode.get",
+        "person.whoFits"
       ]
     },
     {
@@ -93356,7 +93480,9 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
-        "person.may"
+        "person.may",
+        "person.postcode.get",
+        "person.whoFits"
       ]
     },
     {
@@ -93570,7 +93696,9 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
-        "person.may"
+        "person.may",
+        "person.postcode.get",
+        "person.whoFits"
       ]
     },
     {
@@ -93621,7 +93749,9 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
-        "person.may"
+        "person.may",
+        "person.postcode.get",
+        "person.whoFits"
       ]
     },
     {
@@ -93908,7 +94038,9 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
-        "person.may"
+        "person.may",
+        "person.postcode.get",
+        "person.whoFits"
       ]
     },
     {
@@ -94064,7 +94196,9 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
-        "person.may"
+        "person.may",
+        "person.postcode.get",
+        "person.whoFits"
       ]
     },
     {
@@ -94233,7 +94367,9 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
-        "person.may"
+        "person.may",
+        "person.postcode.get",
+        "person.whoFits"
       ]
     },
     {
@@ -95169,7 +95305,119 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
-        "person.may"
+        "person.may",
+        "person.postcode.get",
+        "person.whoFits"
+      ]
+    },
+    {
+      "name": "person.postcode.get",
+      "description": "The postcode someone lives in, which decides what is theirs of the things for locals. Null when nobody has given it. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The person (per_…)"
+          }
+        },
+        "required": [
+          "personId"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "postcode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "postcode"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "person.postcode.set",
+      "description": "Record or change the postcode someone lives in (null removes it). It decides what is theirs of the things for locals, from the next purchase. Only a person on the staff.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The person (per_…)"
+          },
+          "postcode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 12,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9 -]*$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "personId",
+          "postcode"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "postcode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "postcode"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "person.ages",
+        "person.agesFit",
+        "person.basics",
+        "person.birthDate.get",
+        "person.find",
+        "person.get",
+        "person.hold.list",
+        "person.hold.preview",
+        "person.hold.settings.get",
+        "person.limit.get",
+        "person.link.list",
+        "person.link.mergePlan",
+        "person.list",
+        "person.may",
+        "person.postcode.get",
+        "person.whoFits"
       ]
     },
     {
@@ -95469,7 +95717,9 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
-        "person.may"
+        "person.may",
+        "person.postcode.get",
+        "person.whoFits"
       ]
     },
     {
@@ -95801,7 +96051,9 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
-        "person.may"
+        "person.may",
+        "person.postcode.get",
+        "person.whoFits"
       ]
     },
     {
@@ -96296,7 +96548,9 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
-        "person.may"
+        "person.may",
+        "person.postcode.get",
+        "person.whoFits"
       ]
     },
     {
@@ -96422,8 +96676,132 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
-        "person.may"
+        "person.may",
+        "person.postcode.get",
+        "person.whoFits"
       ]
+    },
+    {
+      "name": "person.whoFits",
+      "description": "Which of some records that say who can have them (plans, prices, passes, tickets, offers) are for a person today. fits says so; words says who each is for, null when anyone; needs says what would open one that is not: a proof to send, one being checked, or a postcode. Staff ask about anyone they see; a customer about themselves or someone they act for; a visitor is told who each is for. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 81,
+            "description": "The object, e.g. x.memberships.plan"
+          },
+          "ids": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "personId": {
+            "description": "Who; a customer may leave it out for themselves",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "object",
+          "ids"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "description": "Who it is about; null for a visitor",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "words": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "fits": {
+                  "type": "boolean"
+                },
+                "needs": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "sign_in",
+                        "proof",
+                        "proof_waiting",
+                        "postcode"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "proofs": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "The kinds of proof that would open it"
+                }
+              },
+              "required": [
+                "id",
+                "words",
+                "fits",
+                "needs",
+                "proofs"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "personId",
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
     },
     {
       "name": "personCode.issueCard",
@@ -98664,6 +99042,727 @@
                 "endedBy",
                 "endedReason",
                 "lastSignInAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "proof.decide",
+      "description": "Say yes or no to the proof someone sent. A yes has a last day (left out: what this kind usually lasts) and makes its prices theirs from now; a no says why, in words they read. They are emailed either way (a child's parents or guardians are). Only a person on the staff with proof:check can do this. Audited.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The proof (ppf_…)"
+          },
+          "yes": {
+            "type": "boolean"
+          },
+          "goodUntil": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "A day (YYYY-MM-DD) in the business's calendar: the last one it counts"
+          },
+          "words": {
+            "description": "Why not, as they read it",
+            "type": "string",
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "id",
+          "yes"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "goodUntil": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "goodUntil"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "proof.kinds",
+        "proof.ofPerson",
+        "proof.toCheck"
+      ]
+    },
+    {
+      "name": "proof.end",
+      "description": "Say that someone's proof does not count any more (they left the company). What they have bought stays; a membership at its price moves to the usual one from its next payment, once they have been told. Only a person on the staff with proof:check can do this. Audited.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The proof (ppf_…)"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "proof.kinds",
+        "proof.ofPerson",
+        "proof.toCheck"
+      ]
+    },
+    {
+      "name": "proof.give",
+      "description": "Record that someone showed their proof at the desk: its prices are theirs from now, until the last day given (left out: what this kind usually lasts). Replaces the one they had. Only a person on the staff with proof:check can do this. Audited.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The person (per_…)"
+          },
+          "kindId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "goodUntil": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "A day (YYYY-MM-DD) in the business's calendar: the last one it counts"
+          }
+        },
+        "required": [
+          "personId",
+          "kindId"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "goodUntil": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "goodUntil"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "proof.kinds",
+        "proof.ofPerson",
+        "proof.toCheck"
+      ]
+    },
+    {
+      "name": "proof.kind.save",
+      "description": "Add a kind of proof (Senior, the staff of a company) or change one: its name, what to show, and how long a yes lasts, so many months or until a day of the year. A change holds for the next yes; what someone was given stays as it is.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "The kind to change; left out: a new one",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "ask": {
+            "description": "Your card, with this year on it",
+            "type": "string",
+            "maxLength": 200
+          },
+          "lasts": {
+            "default": "months",
+            "type": "string",
+            "enum": [
+              "months",
+              "until"
+            ]
+          },
+          "months": {
+            "default": 12,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 120
+          },
+          "untilMonth": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12
+          },
+          "untilDay": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 31
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ask": {
+            "description": "What to show, as the person reads it",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lasts": {
+            "type": "string",
+            "enum": [
+              "months",
+              "until"
+            ]
+          },
+          "months": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "untilMonth": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "untilDay": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "closed"
+            ]
+          },
+          "nextUntil": {
+            "type": "string",
+            "description": "The last day of a yes given today"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "ask",
+          "lasts",
+          "months",
+          "untilMonth",
+          "untilDay",
+          "state",
+          "nextUntil"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "proof.kinds",
+        "proof.ofPerson",
+        "proof.toCheck"
+      ]
+    },
+    {
+      "name": "proof.kind.setOpen",
+      "description": "Stop taking a kind of proof, or take it again. Stopped, nobody can send it or be given it; whoever has a yes keeps it until its last day.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "open": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "open"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ask": {
+            "description": "What to show, as the person reads it",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lasts": {
+            "type": "string",
+            "enum": [
+              "months",
+              "until"
+            ]
+          },
+          "months": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "untilMonth": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "untilDay": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "closed"
+            ]
+          },
+          "nextUntil": {
+            "type": "string",
+            "description": "The last day of a yes given today"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "ask",
+          "lasts",
+          "months",
+          "untilMonth",
+          "untilDay",
+          "state",
+          "nextUntil"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "proof.kinds",
+        "proof.ofPerson",
+        "proof.toCheck"
+      ]
+    },
+    {
+      "name": "proof.kinds",
+      "description": "The kinds of proof this business takes for a price or an offer (seniors, people who work at a company), what someone shows for each, and how long a yes lasts. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "closed": {
+            "default": false,
+            "description": "With the ones no longer taken",
+            "type": "boolean"
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "ask": {
+                  "description": "What to show, as the person reads it",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "lasts": {
+                  "type": "string",
+                  "enum": [
+                    "months",
+                    "until"
+                  ]
+                },
+                "months": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "untilMonth": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "untilDay": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "open",
+                    "closed"
+                  ]
+                },
+                "nextUntil": {
+                  "type": "string",
+                  "description": "The last day of a yes given today"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "ask",
+                "lasts",
+                "months",
+                "untilMonth",
+                "untilDay",
+                "state",
+                "nextUntil"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "proof.ofPerson",
+      "description": "One person's proof, newest first: what counts now and until when, what waits to be checked, and what is over. For a person on the staff with proof:check only. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The person (per_…)"
+          }
+        },
+        "required": [
+          "personId"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "personId": {
+                  "type": "string"
+                },
+                "personName": {
+                  "type": "string"
+                },
+                "kindId": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "waiting",
+                    "approved",
+                    "refused",
+                    "ended"
+                  ]
+                },
+                "sentBy": {
+                  "type": "string",
+                  "enum": [
+                    "person",
+                    "guardian",
+                    "staff"
+                  ]
+                },
+                "sentAt": {
+                  "type": "string"
+                },
+                "goodUntil": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "suggestedUntil": {
+                  "type": "string",
+                  "description": "The last day of a yes given today"
+                },
+                "words": {
+                  "description": "Why not, as they read it",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "decidedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "cardId": {
+                  "description": "The photo of the card (mfl_…, opened with photo.open), until it is answered",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "personId",
+                "personName",
+                "kindId",
+                "kind",
+                "state",
+                "sentBy",
+                "sentAt",
+                "goodUntil",
+                "suggestedUntil",
+                "words",
+                "decidedAt",
+                "cardId"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "proof.toCheck",
+      "description": "The proof people have sent that nobody has checked yet, oldest first, with the last day a yes today would give. For a person on the staff with proof:check only. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "personId": {
+                  "type": "string"
+                },
+                "personName": {
+                  "type": "string"
+                },
+                "kindId": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "waiting",
+                    "approved",
+                    "refused",
+                    "ended"
+                  ]
+                },
+                "sentBy": {
+                  "type": "string",
+                  "enum": [
+                    "person",
+                    "guardian",
+                    "staff"
+                  ]
+                },
+                "sentAt": {
+                  "type": "string"
+                },
+                "goodUntil": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "suggestedUntil": {
+                  "type": "string",
+                  "description": "The last day of a yes given today"
+                },
+                "words": {
+                  "description": "Why not, as they read it",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "decidedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "cardId": {
+                  "description": "The photo of the card (mfl_…, opened with photo.open), until it is answered",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "personId",
+                "personName",
+                "kindId",
+                "kind",
+                "state",
+                "sentBy",
+                "sentAt",
+                "goodUntil",
+                "suggestedUntil",
+                "words",
+                "decidedAt",
+                "cardId"
               ],
               "additionalProperties": false
             }
@@ -119385,7 +120484,7 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 14,
+                "maxItems": 15,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -119398,6 +120497,7 @@
                     "tick_needed",
                     "person_on_hold",
                     "person_limited",
+                    "who_can",
                     "not_open",
                     "closed",
                     "overlap",
@@ -119418,7 +120518,7 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
           }
         },
         "required": [
@@ -120019,6 +121119,56 @@
         "additionalProperties": false
       },
       "invalidates": []
+    },
+    {
+      "name": "subscription.dealSweep",
+      "description": "The host's daily look at what a membership's price stands on: ends proof whose last day has passed, tells people four weeks before theirs ends, and works out the next payment of each membership on a price or an offer that can stop being theirs. Bounded; nothing when nothing is due. The host's own cron only.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "ended": {
+            "type": "number",
+            "description": "Proofs ended"
+          },
+          "told": {
+            "type": "number",
+            "description": "People told theirs ends soon"
+          },
+          "looked": {
+            "type": "number",
+            "description": "Memberships looked at"
+          },
+          "changed": {
+            "type": "number",
+            "description": "Memberships whose next payment changed"
+          }
+        },
+        "required": [
+          "ended",
+          "told",
+          "looked",
+          "changed"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "subscription.coolingOff",
+        "subscription.get",
+        "subscription.list",
+        "subscription.offer.export",
+        "subscription.offer.list",
+        "subscription.payments",
+        "subscription.quote"
+      ]
     },
     {
       "name": "subscription.get",
@@ -121751,8 +122901,14 @@
             "description": "The price is one paid once, upfront",
             "type": "boolean"
           },
+          "code": {
+            "description": "A promo code to try",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
           "personId": {
-            "description": "Who would hold it: for staff, anyone; for a signed-in customer, a child on their account. Someone already on such a plan pays no joining fee.",
+            "description": "Who would hold it, whose offers and trial are counted: for staff, anyone; for a signed-in customer, a child on their account. Someone already on such a plan pays no joining fee.",
             "type": "string",
             "minLength": 1,
             "maxLength": 64
@@ -121935,6 +123091,116 @@
               "string",
               "null"
             ]
+          },
+          "offer": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "description": "The offer, or the price for some people"
+                  },
+                  "usual": {
+                    "type": "number",
+                    "description": "One payment without it, in minor units"
+                  },
+                  "gift": {
+                    "description": "Something given free with it",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "standing": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "until": {
+                            "description": "The last day of the proof it stands on; null: no day is known",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "after": {
+                            "type": "object",
+                            "properties": {
+                              "amount": {
+                                "type": "number"
+                              },
+                              "every": {
+                                "type": "object",
+                                "properties": {
+                                  "interval": {
+                                    "type": "string",
+                                    "enum": [
+                                      "week",
+                                      "month",
+                                      "year"
+                                    ]
+                                  },
+                                  "count": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "interval",
+                                  "count"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "amount",
+                              "every"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "until",
+                          "after"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Theirs only while something stays true; what is paid once it does not"
+                  }
+                },
+                "required": [
+                  "title",
+                  "usual",
+                  "gift",
+                  "standing"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What makes this cheaper than the usual price; null: nothing does"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "applied",
+                  "better_offer",
+                  "not_valid"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What came of the code: it applies, a better offer already does, or it does not"
           }
         },
         "required": [
@@ -121951,7 +123217,9 @@
           "payments",
           "committedUntil",
           "movesAt",
-          "endsAt"
+          "endsAt",
+          "offer",
+          "code"
         ],
         "additionalProperties": false
       },
@@ -122171,12 +123439,18 @@
             },
             "description": "A visitor without an account only: what they agreed to on the way to paying, one entry per document the host says is due (each document's current version, the name they typed, a signature for a document agreed to by drawing, every answer for a health form). A signed-in customer agrees first (me.agreements.accept); staff never agree for anyone."
           },
+          "code": {
+            "description": "A promo code: refused when it does not apply to this plan for this person",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
           "anyway": {
             "type": "object",
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 14,
+                "maxItems": 15,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -122189,6 +123463,7 @@
                     "tick_needed",
                     "person_on_hold",
                     "person_limited",
+                    "who_can",
                     "not_open",
                     "closed",
                     "overlap",
@@ -122209,7 +123484,7 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
           },
           "leaveOutFees": {
             "description": "Staff only: joining fees not charged to this person, by id",
@@ -139127,7 +140402,7 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 14,
+                "maxItems": 15,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -139140,6 +140415,7 @@
                     "tick_needed",
                     "person_on_hold",
                     "person_limited",
+                    "who_can",
                     "not_open",
                     "closed",
                     "overlap",
@@ -139160,7 +140436,7 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
           }
         },
         "required": [
@@ -139476,7 +140752,7 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 14,
+                "maxItems": 15,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -139489,6 +140765,7 @@
                     "tick_needed",
                     "person_on_hold",
                     "person_limited",
+                    "who_can",
                     "not_open",
                     "closed",
                     "overlap",
@@ -139509,7 +140786,7 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
           },
           "online": {
             "default": false,
@@ -144685,7 +145962,7 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 14,
+                "maxItems": 15,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -144698,6 +145975,7 @@
                     "tick_needed",
                     "person_on_hold",
                     "person_limited",
+                    "who_can",
                     "not_open",
                     "closed",
                     "overlap",
@@ -144718,7 +145996,7 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
           }
         },
         "required": [
@@ -145427,7 +146705,7 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 14,
+                "maxItems": 15,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -145440,6 +146718,7 @@
                     "tick_needed",
                     "person_on_hold",
                     "person_limited",
+                    "who_can",
                     "not_open",
                     "closed",
                     "overlap",
@@ -145460,7 +146739,7 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
           }
         },
         "required": [
@@ -149120,7 +150399,7 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 14,
+                "maxItems": 15,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -149133,6 +150412,7 @@
                     "tick_needed",
                     "person_on_hold",
                     "person_limited",
+                    "who_can",
                     "not_open",
                     "closed",
                     "overlap",
@@ -149153,7 +150433,7 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
           },
           "adult": {
             "type": "object",
@@ -149599,7 +150879,7 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 14,
+                "maxItems": 15,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -149612,6 +150892,7 @@
                     "tick_needed",
                     "person_on_hold",
                     "person_limited",
+                    "who_can",
                     "not_open",
                     "closed",
                     "overlap",
@@ -149632,7 +150913,7 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
           }
         },
         "required": [
@@ -151941,7 +153222,7 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 14,
+                "maxItems": 15,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -151954,6 +153235,7 @@
                     "tick_needed",
                     "person_on_hold",
                     "person_limited",
+                    "who_can",
                     "not_open",
                     "closed",
                     "overlap",
@@ -151974,7 +153256,7 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
           }
         },
         "required": [
@@ -171175,7 +172457,7 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 14,
+                "maxItems": 15,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -171188,6 +172470,7 @@
                     "tick_needed",
                     "person_on_hold",
                     "person_limited",
+                    "who_can",
                     "not_open",
                     "closed",
                     "overlap",
@@ -171208,7 +172491,7 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
           }
         },
         "required": [
@@ -171850,6 +173133,70 @@
               "months"
             ]
           },
+          "whoCan": {
+            "default": [],
+            "description": "Who can have it, more than one: new (never a plan, a pass or a class), returning (away whoAway months), locals (whoPostcodes), proof (whoProofs), families, members (whoPlans). Empty: anyone",
+            "maxItems": 6,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "new",
+                "returning",
+                "locals",
+                "proof",
+                "families",
+                "members"
+              ]
+            }
+          },
+          "whoAway": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 120
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "whoPostcodes": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "whoProofs": {
+            "default": [],
+            "description": "The kinds of proof taken; empty: any",
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "whoPlans": {
+            "default": [],
+            "description": "On these plans; empty: any",
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
           "tooOld": {
             "default": null,
             "description": "On the birthday that makes someone too old for it: move them to tooOldPlan at tooOldPrice, end it, or ask the family; null: as Settings, Ages and families, says",
@@ -171977,6 +173324,84 @@
                 "shown": {
                   "default": true,
                   "type": "boolean"
+                },
+                "whoCan": {
+                  "default": [],
+                  "description": "Who can have it, more than one: new (never a plan, a pass or a class), returning (away whoAway months), locals (whoPostcodes), proof (whoProofs), families, members (whoPlans). Empty: anyone",
+                  "maxItems": 6,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "new",
+                      "returning",
+                      "locals",
+                      "proof",
+                      "families",
+                      "members"
+                    ]
+                  }
+                },
+                "whoAway": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 120
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "whoPostcodes": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 2000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "whoProofs": {
+                  "default": [],
+                  "description": "The kinds of proof taken; empty: any",
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "whoPlans": {
+                  "default": [],
+                  "description": "On these plans; empty: any",
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "whoAfter": {
+                  "default": null,
+                  "description": "The place in this list of the price they move to once this one is not theirs; null: the plan's usual one",
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "required": [
@@ -172240,6 +173665,44 @@
                     "months"
                   ]
                 },
+                "whoCan": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "new",
+                      "returning",
+                      "locals",
+                      "proof",
+                      "families",
+                      "members"
+                    ]
+                  }
+                },
+                "whoAway": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "whoPostcodes": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "whoProofs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "whoPlans": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
                 "tooOld": {
                   "anyOf": [
                     {
@@ -172321,6 +173784,51 @@
                         "type": "boolean",
                         "description": "Members see it; false: only staff"
                       },
+                      "whoCan": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "new",
+                            "returning",
+                            "locals",
+                            "proof",
+                            "families",
+                            "members"
+                          ]
+                        }
+                      },
+                      "whoAway": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "whoPostcodes": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "whoProofs": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "whoPlans": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "whoAfterId": {
+                        "description": "The plan's price they move to once it is not theirs; null: the usual one",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
                       "saleFrom": {
                         "type": [
                           "string",
@@ -172343,6 +173851,12 @@
                       "id",
                       "nextId",
                       "shown",
+                      "whoCan",
+                      "whoAway",
+                      "whoPostcodes",
+                      "whoProofs",
+                      "whoPlans",
+                      "whoAfterId",
                       "saleFrom",
                       "saleTo"
                     ],
@@ -172406,6 +173920,11 @@
                 "agesFrom",
                 "agesTo",
                 "agesIn",
+                "whoCan",
+                "whoAway",
+                "whoPostcodes",
+                "whoProofs",
+                "whoPlans",
                 "tooOld",
                 "tooOldPlan",
                 "tooOldPrice",
@@ -172596,6 +174115,118 @@
               "number",
               "null"
             ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "organisations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "tag": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payments": {
+            "description": "Of a membership's first payments; null: every one",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "second": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "third": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "later": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "gift": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "giftPass": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plans": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Only these membership plans; empty: as appliesTo says"
+          },
+          "whoCan": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Who can have it; empty: anyone"
+          },
+          "whoAway": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "whoPostcodes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "whoProofs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "whoPlans": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "agesFrom": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "agesTo": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "agesIn": {
+            "type": "string",
+            "enum": [
+              "years",
+              "months"
+            ]
           }
         },
         "required": [
@@ -172613,7 +174244,25 @@
           "until",
           "totalUses",
           "perPerson",
-          "minSpend"
+          "minSpend",
+          "note",
+          "organisations",
+          "tag",
+          "payments",
+          "second",
+          "third",
+          "later",
+          "gift",
+          "giftPass",
+          "plans",
+          "whoCan",
+          "whoAway",
+          "whoPostcodes",
+          "whoProofs",
+          "whoPlans",
+          "agesFrom",
+          "agesTo",
+          "agesIn"
         ],
         "additionalProperties": false
       },
@@ -172649,9 +174298,26 @@
             "enum": [
               "percent",
               "amount",
-              "price"
+              "price",
+              "free"
             ],
-            "description": "percent: a percentage off; amount: money off the order; price: a set price each"
+            "description": "percent: a percentage off; amount: money off the order, or off each payment of a membership; price: a set price each; free: something given with it (gift, giftPass)"
+          },
+          "automatic": {
+            "type": "boolean",
+            "description": "True: applies by itself with no code (a member's price, a customer rate)"
+          },
+          "who": {
+            "type": "string",
+            "enum": [
+              "anyone",
+              "signed_in",
+              "members",
+              "new_customers",
+              "organisation",
+              "tag"
+            ],
+            "description": "Who it is for. Anything but anyone needs a signed-in buyer"
           },
           "percent": {
             "anyOf": [
@@ -172678,10 +174344,6 @@
               }
             ]
           },
-          "automatic": {
-            "type": "boolean",
-            "description": "True: applies by itself with no code (a member's price, a customer rate)"
-          },
           "code": {
             "anyOf": [
               {
@@ -172693,18 +174355,6 @@
                 "type": "null"
               }
             ]
-          },
-          "who": {
-            "type": "string",
-            "enum": [
-              "anyone",
-              "signed_in",
-              "members",
-              "new_customers",
-              "organisation",
-              "tag"
-            ],
-            "description": "Who it is for. Anything but anyone needs a signed-in buyer"
           },
           "organisations": {
             "anyOf": [
@@ -172738,13 +174388,14 @@
           "appliesTo": {
             "anyOf": [
               {
-                "maxItems": 6,
+                "maxItems": 7,
                 "type": "array",
                 "items": {
                   "type": "string",
                   "enum": [
                     "bookings.booking",
                     "ticketing.tickettype",
+                    "memberships.plan",
                     "memberships.passtype",
                     "courses.course",
                     "courses.bundle",
@@ -172826,6 +174477,223 @@
                 "type": "string",
                 "maxLength": 2000,
                 "description": "Why it exists, for staff"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "payments": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 12,
+                "description": "On a membership: the first so many payments. Left out: every payment, for as long as it is theirs; with a code, the first"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "second": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 100,
+                "description": "For families: % off the second child's plan"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "third": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 100,
+                "description": "% off the third child's; left out: the second's"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "later": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 100,
+                "description": "% off every later child's; left out: the third's"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gift": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "description": "For free: what they get, as they read it"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "giftPass": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "For free: the pass type they are given when they pay (Memberships)"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "plans": {
+            "anyOf": [
+              {
+                "maxItems": 50,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "description": "Only these membership plans; leave memberships.plan out of appliesTo with it"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "whoCan": {
+            "anyOf": [
+              {
+                "maxItems": 6,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "new",
+                    "returning",
+                    "locals",
+                    "proof",
+                    "families",
+                    "members"
+                  ]
+                },
+                "description": "Who can have it, more than one: new (never a plan, a pass or a class), returning (away whoAway months), locals (whoPostcodes), proof (whoProofs), families, members (whoPlans). Empty: anyone"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "whoAway": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 120,
+                "description": "For returning: months away"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "whoPostcodes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "description": "For locals: postcodes with commas between"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "whoProofs": {
+            "anyOf": [
+              {
+                "maxItems": 50,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "description": "For proof: the kinds taken. Empty: any"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "whoPlans": {
+            "anyOf": [
+              {
+                "maxItems": 50,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "description": "For members: on these plans. Empty: any"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "agesFrom": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 120,
+                "description": "The youngest it is for"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "agesTo": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 120,
+                "description": "The oldest it is for, included"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "agesIn": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "years",
+                  "months"
+                ],
+                "description": "What the ages are in"
               },
               {
                 "type": "null"
@@ -172925,6 +174793,118 @@
               "number",
               "null"
             ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "organisations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "tag": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payments": {
+            "description": "Of a membership's first payments; null: every one",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "second": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "third": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "later": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "gift": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "giftPass": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plans": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Only these membership plans; empty: as appliesTo says"
+          },
+          "whoCan": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Who can have it; empty: anyone"
+          },
+          "whoAway": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "whoPostcodes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "whoProofs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "whoPlans": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "agesFrom": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "agesTo": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "agesIn": {
+            "type": "string",
+            "enum": [
+              "years",
+              "months"
+            ]
           }
         },
         "required": [
@@ -172942,7 +174922,25 @@
           "until",
           "totalUses",
           "perPerson",
-          "minSpend"
+          "minSpend",
+          "note",
+          "organisations",
+          "tag",
+          "payments",
+          "second",
+          "third",
+          "later",
+          "gift",
+          "giftPass",
+          "plans",
+          "whoCan",
+          "whoAway",
+          "whoPostcodes",
+          "whoProofs",
+          "whoPlans",
+          "agesFrom",
+          "agesTo",
+          "agesIn"
         ],
         "additionalProperties": false
       },
@@ -173041,7 +175039,7 @@
     },
     {
       "name": "x.offers.discounts",
-      "description": "The business's discounts (promo codes, members' prices and customer rates): their terms, state (draft, active = live, paused, ended), and how often each was used and what it took off paid orders (in minor units, cents). Use state to narrow it ('which codes are live?'). Never shows single-use codes (they are kept as their hash). Read-only. (Extension tool from Offers 0.1.0.)",
+      "description": "The business's offers (promo codes, members' prices, offers on memberships and passes): their terms, who can have each, state (draft, active = live, paused, ended), how often each was used, what it took off and what the people who used it have paid since (in minor units, cents). Use state to narrow it ('which codes are live?'). Never shows single-use codes (they are kept as their hash). Read-only. (Extension tool from Offers 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -173159,17 +175157,133 @@
                     "null"
                   ]
                 },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "organisations": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "tag": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "payments": {
+                  "description": "Of a membership's first payments; null: every one",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "second": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "third": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "later": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "gift": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "giftPass": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "plans": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Only these membership plans; empty: as appliesTo says"
+                },
+                "whoCan": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Who can have it; empty: anyone"
+                },
+                "whoAway": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "whoPostcodes": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "whoProofs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "whoPlans": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "agesFrom": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "agesTo": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "agesIn": {
+                  "type": "string",
+                  "enum": [
+                    "years",
+                    "months"
+                  ]
+                },
                 "used": {
                   "type": "number",
-                  "description": "Orders paid with it"
+                  "description": "Orders and memberships paid with it"
                 },
                 "held": {
                   "type": "number",
-                  "description": "Unpaid orders holding a use of it"
+                  "description": "Unpaid ones holding a use of it"
                 },
                 "given": {
                   "type": "number",
-                  "description": "Money it took off paid orders, in the currency's minor unit"
+                  "description": "Money it took off what was paid, in the currency's minor unit"
+                },
+                "paidAfter": {
+                  "type": "number",
+                  "description": "What the people who used it have paid since, beside that purchase, less refunds, in the minor unit"
                 }
               },
               "required": [
@@ -173188,20 +175302,64 @@
                 "totalUses",
                 "perPerson",
                 "minSpend",
+                "note",
+                "organisations",
+                "tag",
+                "payments",
+                "second",
+                "third",
+                "later",
+                "gift",
+                "giftPass",
+                "plans",
+                "whoCan",
+                "whoAway",
+                "whoPostcodes",
+                "whoProofs",
+                "whoPlans",
+                "agesFrom",
+                "agesTo",
+                "agesIn",
                 "used",
                 "held",
-                "given"
+                "given",
+                "paidAfter"
               ],
               "additionalProperties": false
             }
           },
           "truncated": {
             "type": "boolean"
+          },
+          "currency": {
+            "description": "What the amounts are in; null: not chosen yet",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sold": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "bookings.booking",
+                "ticketing.tickettype",
+                "memberships.plan",
+                "memberships.passtype",
+                "courses.course",
+                "courses.bundle",
+                "shop.variant"
+              ]
+            },
+            "description": "What this business has for an offer to be on"
           }
         },
         "required": [
           "discounts",
-          "truncated"
+          "truncated",
+          "currency",
+          "sold"
         ],
         "additionalProperties": false
       },
@@ -173210,7 +175368,7 @@
     },
     {
       "name": "x.offers.draftDiscount",
-      "description": "Draft a discount: a promo code for a campaign (code = a word such as JANUARY26), a member's price (automatic = true, who = members, kind = price or percent, appliesTo = what it covers), a customer rate (automatic, who = organisation with organisations) or a discount for single-use codes (no code; a person then makes a batch). It is made as a draft and applies to nobody until a person makes it live with activateDiscount. The host refuses a code shorter than 6 characters or one another discount has. Returns the draft. (Extension tool from Offers 0.1.0.)",
+      "description": "Draft an offer: a promo code for a campaign (code = a word such as JANUARY26), a member's price (automatic = true, who = members, kind = price or percent, appliesTo = what it covers), an offer on memberships (appliesTo memberships.plan, or plans, with payments for the first few), a family discount (whoCan families, with second, third and later), something free with a purchase (kind free), a customer rate (automatic, who = organisation with organisations) or one for single-use codes (no code; a person then makes a batch). whoCan says who can have it. It is made as a draft and applies to nobody until a person makes it live with activateDiscount. The host refuses a code shorter than 6 characters or one another discount has. Returns the draft. (Extension tool from Offers 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -173229,9 +175387,10 @@
             "enum": [
               "percent",
               "amount",
-              "price"
+              "price",
+              "free"
             ],
-            "description": "percent: a percentage off; amount: money off the order; price: a set price each"
+            "description": "percent: a percentage off; amount: money off the order, or off each payment of a membership; price: a set price each; free: something given with it (gift, giftPass)"
           },
           "percent": {
             "type": "number",
@@ -173281,13 +175440,14 @@
             "description": "The tag, for who = tag"
           },
           "appliesTo": {
-            "maxItems": 6,
+            "maxItems": 7,
             "type": "array",
             "items": {
               "type": "string",
               "enum": [
                 "bookings.booking",
                 "ticketing.tickettype",
+                "memberships.plan",
                 "memberships.passtype",
                 "courses.course",
                 "courses.bundle",
@@ -173327,6 +175487,118 @@
             "type": "string",
             "maxLength": 2000,
             "description": "Why it exists, for staff"
+          },
+          "payments": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12,
+            "description": "On a membership: the first so many payments. Left out: every payment, for as long as it is theirs; with a code, the first"
+          },
+          "second": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "For families: % off the second child's plan"
+          },
+          "third": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "% off the third child's; left out: the second's"
+          },
+          "later": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "% off every later child's; left out: the third's"
+          },
+          "gift": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "For free: what they get, as they read it"
+          },
+          "giftPass": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "For free: the pass type they are given when they pay (Memberships)"
+          },
+          "plans": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "description": "Only these membership plans; leave memberships.plan out of appliesTo with it"
+          },
+          "whoCan": {
+            "maxItems": 6,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "new",
+                "returning",
+                "locals",
+                "proof",
+                "families",
+                "members"
+              ]
+            },
+            "description": "Who can have it, more than one: new (never a plan, a pass or a class), returning (away whoAway months), locals (whoPostcodes), proof (whoProofs), families, members (whoPlans). Empty: anyone"
+          },
+          "whoAway": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 120,
+            "description": "For returning: months away"
+          },
+          "whoPostcodes": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "For locals: postcodes with commas between"
+          },
+          "whoProofs": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "description": "For proof: the kinds taken. Empty: any"
+          },
+          "whoPlans": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "description": "For members: on these plans. Empty: any"
+          },
+          "agesFrom": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 120,
+            "description": "The youngest it is for"
+          },
+          "agesTo": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 120,
+            "description": "The oldest it is for, included"
+          },
+          "agesIn": {
+            "type": "string",
+            "enum": [
+              "years",
+              "months"
+            ],
+            "description": "What the ages are in"
           }
         },
         "required": [
@@ -173423,6 +175695,118 @@
               "null"
             ]
           },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "organisations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "tag": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payments": {
+            "description": "Of a membership's first payments; null: every one",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "second": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "third": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "later": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "gift": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "giftPass": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plans": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Only these membership plans; empty: as appliesTo says"
+          },
+          "whoCan": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Who can have it; empty: anyone"
+          },
+          "whoAway": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "whoPostcodes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "whoProofs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "whoPlans": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "agesFrom": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "agesTo": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "agesIn": {
+            "type": "string",
+            "enum": [
+              "years",
+              "months"
+            ]
+          },
           "open": {
             "type": "object",
             "properties": {
@@ -173456,6 +175840,24 @@
           "totalUses",
           "perPerson",
           "minSpend",
+          "note",
+          "organisations",
+          "tag",
+          "payments",
+          "second",
+          "third",
+          "later",
+          "gift",
+          "giftPass",
+          "plans",
+          "whoCan",
+          "whoAway",
+          "whoPostcodes",
+          "whoProofs",
+          "whoPlans",
+          "agesFrom",
+          "agesTo",
+          "agesIn",
           "open"
         ],
         "additionalProperties": false
@@ -173575,6 +175977,118 @@
               "number",
               "null"
             ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "organisations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "tag": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payments": {
+            "description": "Of a membership's first payments; null: every one",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "second": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "third": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "later": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "gift": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "giftPass": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plans": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Only these membership plans; empty: as appliesTo says"
+          },
+          "whoCan": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Who can have it; empty: anyone"
+          },
+          "whoAway": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "whoPostcodes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "whoProofs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "whoPlans": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "agesFrom": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "agesTo": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "agesIn": {
+            "type": "string",
+            "enum": [
+              "years",
+              "months"
+            ]
           }
         },
         "required": [
@@ -173592,7 +176106,25 @@
           "until",
           "totalUses",
           "perPerson",
-          "minSpend"
+          "minSpend",
+          "note",
+          "organisations",
+          "tag",
+          "payments",
+          "second",
+          "third",
+          "later",
+          "gift",
+          "giftPass",
+          "plans",
+          "whoCan",
+          "whoAway",
+          "whoPostcodes",
+          "whoProofs",
+          "whoPlans",
+          "agesFrom",
+          "agesTo",
+          "agesIn"
         ],
         "additionalProperties": false
       },
@@ -173797,6 +176329,118 @@
               "number",
               "null"
             ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "organisations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "tag": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payments": {
+            "description": "Of a membership's first payments; null: every one",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "second": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "third": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "later": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "gift": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "giftPass": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plans": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Only these membership plans; empty: as appliesTo says"
+          },
+          "whoCan": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Who can have it; empty: anyone"
+          },
+          "whoAway": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "whoPostcodes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "whoProofs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "whoPlans": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "agesFrom": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "agesTo": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "agesIn": {
+            "type": "string",
+            "enum": [
+              "years",
+              "months"
+            ]
           }
         },
         "required": [
@@ -173814,7 +176458,710 @@
           "until",
           "totalUses",
           "perPerson",
-          "minSpend"
+          "minSpend",
+          "note",
+          "organisations",
+          "tag",
+          "payments",
+          "second",
+          "third",
+          "later",
+          "gift",
+          "giftPass",
+          "plans",
+          "whoCan",
+          "whoAway",
+          "whoPostcodes",
+          "whoProofs",
+          "whoPlans",
+          "agesFrom",
+          "agesTo",
+          "agesIn"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.offers.codeBatches",
+        "x.offers.discounts"
+      ],
+      "pack": "offers"
+    },
+    {
+      "name": "x.offers.saveOffer",
+      "description": "Save a whole offer from the offer editor, a new one or one there is: what they get, on what, who can have it, when, and how it is taken. A term left out is emptied; who it was for under the older `who` stays unless given. `live` true puts it on sale, or keeps it on sale; false leaves its state as it is (a new one is a draft). An offer that could never apply is not put on sale, and the answer says what it lacks. What people already bought stays as it was. For a person with offers:manage; the assistant's call waits for one. Returns the offer. (Extension tool from Offers 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "offerId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The offer to change; left out, a new one"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "percent",
+              "amount",
+              "price",
+              "free"
+            ],
+            "description": "percent: a percentage off; amount: money off the order, or off each payment of a membership; price: a set price each; free: something given with it (gift, giftPass)"
+          },
+          "automatic": {
+            "default": true,
+            "description": "True: applies by itself with no code (a member's price, a customer rate)",
+            "type": "boolean"
+          },
+          "who": {
+            "type": "string",
+            "enum": [
+              "anyone",
+              "signed_in",
+              "members",
+              "new_customers",
+              "organisation",
+              "tag"
+            ],
+            "description": "Who it is for. Anything but anyone needs a signed-in buyer"
+          },
+          "percent": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 100,
+                "description": "For percent: 1 to 100"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "description": "For amount: the money off, in the currency's major unit; for price: what each costs"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "description": "A shared promo code anyone may type, at least 6 letters or digits (the host keeps it in capitals without spaces and refuses one another discount has)"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "organisations": {
+            "anyOf": [
+              {
+                "maxItems": 50,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "description": "Organisation ids, for who = organisation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tag": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "description": "The tag, for who = tag"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "appliesTo": {
+            "anyOf": [
+              {
+                "maxItems": 7,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "bookings.booking",
+                    "ticketing.tickettype",
+                    "memberships.plan",
+                    "memberships.passtype",
+                    "courses.course",
+                    "courses.bundle",
+                    "shop.variant"
+                  ]
+                },
+                "description": "What it covers (drop-ins, tickets, passes, courses, goods). Empty: everything"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "description": "First day it applies, in the business's time zone"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "description": "Last day it applies, in the business's time zone"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "totalUses": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991,
+                "description": "Most orders in total"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "perPerson": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991,
+                "description": "Most orders per person"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "minSpend": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "description": "Least the covered lines must cost"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "description": "Why it exists, for staff"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "payments": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 12,
+                "description": "On a membership: the first so many payments. Left out: every payment, for as long as it is theirs; with a code, the first"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "second": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 100,
+                "description": "For families: % off the second child's plan"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "third": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 100,
+                "description": "% off the third child's; left out: the second's"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "later": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 100,
+                "description": "% off every later child's; left out: the third's"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gift": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "description": "For free: what they get, as they read it"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "giftPass": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "For free: the pass type they are given when they pay (Memberships)"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "plans": {
+            "anyOf": [
+              {
+                "maxItems": 50,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "description": "Only these membership plans; leave memberships.plan out of appliesTo with it"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "whoCan": {
+            "anyOf": [
+              {
+                "maxItems": 6,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "new",
+                    "returning",
+                    "locals",
+                    "proof",
+                    "families",
+                    "members"
+                  ]
+                },
+                "description": "Who can have it, more than one: new (never a plan, a pass or a class), returning (away whoAway months), locals (whoPostcodes), proof (whoProofs), families, members (whoPlans). Empty: anyone"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "whoAway": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 120,
+                "description": "For returning: months away"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "whoPostcodes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "description": "For locals: postcodes with commas between"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "whoProofs": {
+            "anyOf": [
+              {
+                "maxItems": 50,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "description": "For proof: the kinds taken. Empty: any"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "whoPlans": {
+            "anyOf": [
+              {
+                "maxItems": 50,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "description": "For members: on these plans. Empty: any"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "agesFrom": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 120,
+                "description": "The youngest it is for"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "agesTo": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 120,
+                "description": "The oldest it is for, included"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "agesIn": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "years",
+                  "months"
+                ],
+                "description": "What the ages are in"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "live": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "kind"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "percent": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "automatic": {
+            "type": "boolean"
+          },
+          "code": {
+            "description": "The shared promo code, if it has one",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "who": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "appliesTo": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "from": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "until": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "totalUses": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "perPerson": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "minSpend": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "organisations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "tag": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payments": {
+            "description": "Of a membership's first payments; null: every one",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "second": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "third": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "later": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "gift": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "giftPass": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plans": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Only these membership plans; empty: as appliesTo says"
+          },
+          "whoCan": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Who can have it; empty: anyone"
+          },
+          "whoAway": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "whoPostcodes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "whoProofs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "whoPlans": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "agesFrom": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "agesTo": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "agesIn": {
+            "type": "string",
+            "enum": [
+              "years",
+              "months"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "state",
+          "kind",
+          "percent",
+          "amount",
+          "automatic",
+          "code",
+          "who",
+          "appliesTo",
+          "from",
+          "until",
+          "totalUses",
+          "perPerson",
+          "minSpend",
+          "note",
+          "organisations",
+          "tag",
+          "payments",
+          "second",
+          "third",
+          "later",
+          "gift",
+          "giftPass",
+          "plans",
+          "whoCan",
+          "whoAway",
+          "whoPostcodes",
+          "whoProofs",
+          "whoPlans",
+          "agesFrom",
+          "agesTo",
+          "agesIn"
         ],
         "additionalProperties": false
       },

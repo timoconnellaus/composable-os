@@ -48,6 +48,7 @@ import {
   upgradeNeedsAction,
 } from "./changes.ts";
 import { followCoolOff } from "./cooling-off.ts";
+import { followDealStart, lookAgainAtFamily } from "./deals.ts";
 import { askEraseEnd, eraseEndFor } from "./erase.ts";
 import { agreedFees } from "./fees.ts";
 import { followSubscriptionGrant } from "./grants.ts";
@@ -730,6 +731,7 @@ async function createFromCheckout(
   // trigger in this batch (migration 0853).
   await guestMinorNotice(ctx, { subscriptionCheckout: checkout.id }, checkout.holder_person_id);
   await followSubscriptionGrant(ctx, row);
+  await followDealStart(ctx, row);
   await trialConfirmed(ctx, row);
   if (checkout.offer_id) await offerConfirmed(ctx, checkout.offer_id, checkout.trial_end, row);
   return { row };
@@ -846,6 +848,10 @@ async function moveFromRead(
   });
   if (next.state !== row.state) postSubscriptionMove(ctx, next, row.state);
   await followSubscriptionGrant(ctx, next, { planChanged });
+  // Somebody's plan started or ended, or changed: who is second or third in the family may have.
+  if (planChanged || FINAL.has(next.state) || next.cancel_at !== row.cancel_at) {
+    await lookAgainAtFamily(ctx, next.holder_person_id);
+  }
   if (next.trial_end && !row.trial_end) await trialConfirmed(ctx, next);
   return next;
 }

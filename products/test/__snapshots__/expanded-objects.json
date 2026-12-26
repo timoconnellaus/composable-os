@@ -1322,6 +1322,10 @@
             "value": "person_limited"
           },
           {
+            "label": "Not who it is for",
+            "value": "who_can"
+          },
+          {
             "label": "Booking had not opened",
             "value": "not_open"
           },
@@ -2696,6 +2700,10 @@
             "value": "person_limited"
           },
           {
+            "label": "Not who it is for",
+            "value": "who_can"
+          },
+          {
             "label": "Booking had not opened",
             "value": "not_open"
           },
@@ -2815,6 +2823,12 @@
         "state"
       ]
     ],
+    "joined": {
+      "person": "person",
+      "states": [
+        "attended"
+      ]
+    },
     "label": "Booking",
     "limits": {
       "atOnce": "mostAtOnce",
@@ -4350,6 +4364,10 @@
             "value": "person_limited"
           },
           {
+            "label": "Not who it is for",
+            "value": "who_can"
+          },
+          {
             "label": "Booking had not opened",
             "value": "not_open"
           },
@@ -4432,6 +4450,12 @@
         "endsAt"
       ]
     ],
+    "joined": {
+      "person": "person",
+      "states": [
+        "attended"
+      ]
+    },
     "label": "Appointment",
     "live": [
       "staffMember"
@@ -14348,6 +14372,69 @@
         "personApproves": true,
         "type": "select"
       },
+      "whoCan": {
+        "description": "Empty: anyone. The host asks when someone buys, wherever they buy.",
+        "label": "Who can have it",
+        "options": [
+          {
+            "label": "New people",
+            "value": "new"
+          },
+          {
+            "label": "Coming back",
+            "value": "returning"
+          },
+          {
+            "label": "Locals",
+            "value": "locals"
+          },
+          {
+            "label": "People with proof",
+            "value": "proof"
+          },
+          {
+            "label": "Families",
+            "value": "families"
+          },
+          {
+            "label": "People on a plan",
+            "value": "members"
+          }
+        ],
+        "personApproves": true,
+        "type": "multiSelect"
+      },
+      "whoAway": {
+        "description": "For Coming back: no plan or pass in this many months. Empty: 1.",
+        "label": "Months away",
+        "max": 120,
+        "min": 1,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "whoPostcodes": {
+        "description": "For Locals: 2261, 2260, 2250.",
+        "label": "Postcodes",
+        "personApproves": true,
+        "type": "text"
+      },
+      "whoProofs": {
+        "description": "For People with proof: any one of these. Empty: any kind.",
+        "label": "Proof of",
+        "many": true,
+        "personApproves": true,
+        "to": "proof",
+        "type": "relation"
+      },
+      "whoPlans": {
+        "description": "For People on a plan. Empty: any plan.",
+        "label": "On these plans",
+        "many": true,
+        "personApproves": true,
+        "to": "memberships.plan",
+        "type": "relation"
+      },
       "trialDays": {
         "description": "Empty or 0: charged from the start. A person gets one trial on any plan.",
         "label": "Free trial (days)",
@@ -14622,6 +14709,7 @@
           }
         },
         "prices": {
+          "after": "whoAfter",
           "amount": "amount",
           "count": "count",
           "length": "length",
@@ -14648,7 +14736,14 @@
         "code": "txcd_50021001"
       }
     },
-    "titleField": "title"
+    "titleField": "title",
+    "whoCan": {
+      "away": "whoAway",
+      "plans": "whoPlans",
+      "postcodes": "whoPostcodes",
+      "proofs": "whoProofs",
+      "who": "whoCan"
+    }
   },
   "memberships.price": {
     "description": "One price of a membership plan: how much, how often it is paid, how long it lasts and the price it moves to after. A plan can have several, for the {term:customer} to choose from.",
@@ -14761,6 +14856,75 @@
         ],
         "type": "select"
       },
+      "whoCan": {
+        "description": "Empty: anyone. The host asks when someone buys, wherever they buy.",
+        "label": "Who can have it",
+        "options": [
+          {
+            "label": "New people",
+            "value": "new"
+          },
+          {
+            "label": "Coming back",
+            "value": "returning"
+          },
+          {
+            "label": "Locals",
+            "value": "locals"
+          },
+          {
+            "label": "People with proof",
+            "value": "proof"
+          },
+          {
+            "label": "Families",
+            "value": "families"
+          },
+          {
+            "label": "People on a plan",
+            "value": "members"
+          }
+        ],
+        "personApproves": true,
+        "type": "multiSelect"
+      },
+      "whoAway": {
+        "description": "For Coming back: no plan or pass in this many months. Empty: 1.",
+        "label": "Months away",
+        "max": 120,
+        "min": 1,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "whoPostcodes": {
+        "description": "For Locals: 2261, 2260, 2250.",
+        "label": "Postcodes",
+        "personApproves": true,
+        "type": "text"
+      },
+      "whoProofs": {
+        "description": "For People with proof: any one of these. Empty: any kind.",
+        "label": "Proof of",
+        "many": true,
+        "personApproves": true,
+        "to": "proof",
+        "type": "relation"
+      },
+      "whoPlans": {
+        "description": "For People on a plan. Empty: any plan.",
+        "label": "On these plans",
+        "many": true,
+        "personApproves": true,
+        "to": "memberships.plan",
+        "type": "relation"
+      },
+      "whoAfter": {
+        "description": "The price they move to when their proof ends, or they stop being who it is for; they are told first. Empty: the plan's usual one.",
+        "label": "If it stops being theirs",
+        "to": "memberships.price",
+        "type": "relation"
+      },
       "saleFrom": {
         "label": "On sale from",
         "type": "datetime"
@@ -14805,7 +14969,14 @@
         }
       ]
     },
-    "titleField": "title"
+    "titleField": "title",
+    "whoCan": {
+      "away": "whoAway",
+      "plans": "whoPlans",
+      "postcodes": "whoPostcodes",
+      "proofs": "whoProofs",
+      "who": "whoCan"
+    }
   },
   "memberships.fee": {
     "description": "A fee taken once, with the first payment on a membership plan. A {term:customer} who moves between plans without a break is not charged it again.",
@@ -15158,6 +15329,18 @@
         "status"
       ]
     ],
+    "joined": {
+      "live": [
+        "trialing",
+        "active",
+        "past_due",
+        "unpaid",
+        "paused"
+      ],
+      "person": "person",
+      "plan": "plan",
+      "until": "until"
+    },
     "label": "Membership",
     "place": {
       "key": "people",
@@ -15451,10 +15634,79 @@
         "personApproves": true,
         "type": "select"
       },
+      "whoCan": {
+        "description": "Empty: anyone. The host asks when someone buys, wherever they buy.",
+        "label": "Who can have it",
+        "options": [
+          {
+            "label": "New people",
+            "value": "new"
+          },
+          {
+            "label": "Coming back",
+            "value": "returning"
+          },
+          {
+            "label": "Locals",
+            "value": "locals"
+          },
+          {
+            "label": "People with proof",
+            "value": "proof"
+          },
+          {
+            "label": "Families",
+            "value": "families"
+          },
+          {
+            "label": "People on a plan",
+            "value": "members"
+          }
+        ],
+        "personApproves": true,
+        "type": "multiSelect"
+      },
+      "whoAway": {
+        "description": "For Coming back: no plan or pass in this many months. Empty: 1.",
+        "label": "Months away",
+        "max": 120,
+        "min": 1,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "whoPostcodes": {
+        "description": "For Locals: 2261, 2260, 2250.",
+        "label": "Postcodes",
+        "personApproves": true,
+        "type": "text"
+      },
+      "whoProofs": {
+        "description": "For People with proof: any one of these. Empty: any kind.",
+        "label": "Proof of",
+        "many": true,
+        "personApproves": true,
+        "to": "proof",
+        "type": "relation"
+      },
+      "whoPlans": {
+        "description": "For People on a plan. Empty: any plan.",
+        "label": "On these plans",
+        "many": true,
+        "personApproves": true,
+        "to": "memberships.plan",
+        "type": "relation"
+      },
       "onePerPerson": {
         "description": "A person buys one of these once, across every pass type marked so, signed in.",
         "label": "Intro offer: one per person",
         "type": "boolean"
+      },
+      "suggestPlan": {
+        "description": "Three days before the pass ends, its {term:customer} is emailed this plan, once. Empty: nothing is sent.",
+        "label": "Plan to suggest before it ends",
+        "to": "memberships.plan",
+        "type": "relation"
       },
       "status": {
         "default": "draft",
@@ -15545,7 +15797,14 @@
         "code": "txcd_50021001"
       }
     },
-    "titleField": "title"
+    "titleField": "title",
+    "whoCan": {
+      "away": "whoAway",
+      "plans": "whoPlans",
+      "postcodes": "whoPostcodes",
+      "proofs": "whoProofs",
+      "who": "whoCan"
+    }
   },
   "memberships.pass": {
     "agesOf": {
@@ -15846,6 +16105,10 @@
             "value": "person_limited"
           },
           {
+            "label": "Not who it is for",
+            "value": "who_can"
+          },
+          {
             "label": "Booking had not opened",
             "value": "not_open"
           },
@@ -15910,6 +16173,16 @@
         "status"
       ]
     ],
+    "joined": {
+      "live": [
+        "active"
+      ],
+      "person": "person",
+      "states": [
+        "active"
+      ],
+      "until": "until"
+    },
     "label": "Pass",
     "place": {
       "key": "people",
@@ -15939,16 +16212,12 @@
     "titleField": "title"
   },
   "offers.discount": {
-    "byHand": {
-      "fields": [
-        "name",
-        "kind",
-        "percent",
-        "amount"
-      ],
-      "label": "New discount"
+    "ages": {
+      "from": "agesFrom",
+      "in": "agesIn",
+      "to": "agesTo"
     },
-    "description": "Money off: a percentage, an amount or a set price, on what it covers, for whom, when and how often. Applied by a promo code or by itself (a member's price). Made as a draft and made live by a person.",
+    "description": "Money off or something free: on what it covers, for whom, when and how often. Taken by itself or with a promo code. Made as a draft and made live by a person.",
     "discount": {
       "amount": "amount",
       "automatic": "automatic",
@@ -15962,6 +16231,8 @@
         "word": "word"
       },
       "from": "from",
+      "gift": "gift",
+      "giftRecord": "giftPass",
       "kind": "kind",
       "live": [
         "active"
@@ -15969,8 +16240,17 @@
       "minSpend": "minSpend",
       "objects": "appliesTo",
       "organisations": "organisations",
+      "payments": "payments",
       "perPerson": "perPerson",
       "percent": "percent",
+      "records": [
+        "plans"
+      ],
+      "steps": {
+        "later": "later",
+        "second": "second",
+        "third": "third"
+      },
       "tag": "tag",
       "totalUses": "totalUses",
       "until": "until",
@@ -16003,6 +16283,10 @@
           {
             "label": "A set price for each",
             "value": "price"
+          },
+          {
+            "label": "Something free",
+            "value": "free"
           }
         ],
         "required": true,
@@ -16016,10 +16300,44 @@
         "type": "number"
       },
       "amount": {
-        "description": "For an amount off: the money off the order, spread over what it covers. For a set price: what each one costs (never more than its own price).",
+        "description": "For an amount off: the money off the order, spread over what it covers, or off each payment of a membership. For a set price: what each one costs (never more than its own price).",
         "label": "Amount",
         "min": 0,
         "type": "currency"
+      },
+      "payments": {
+        "description": "On a membership: it is off this many first payments, then the usual price. Empty: every payment, for as long as it is theirs; with a code, the first.",
+        "label": "First payments",
+        "max": 12,
+        "min": 1,
+        "step": 1,
+        "type": "number"
+      },
+      "second": {
+        "description": "For families: worked out again when a child joins or leaves.",
+        "label": "Second child, % off",
+        "max": 100,
+        "min": 1,
+        "type": "number"
+      },
+      "third": {
+        "description": "Empty: as the second.",
+        "label": "Third child, % off",
+        "max": 100,
+        "min": 1,
+        "type": "number"
+      },
+      "later": {
+        "description": "Empty: as the third.",
+        "label": "Each child after, % off",
+        "max": 100,
+        "min": 1,
+        "type": "number"
+      },
+      "gift": {
+        "description": "As they read it: A water bottle. Staff hand it over at the desk.",
+        "label": "What they get free",
+        "type": "text"
       },
       "automatic": {
         "default": false,
@@ -16035,7 +16353,7 @@
       "who": {
         "default": "anyone",
         "description": "Anyone includes a guest. Every other choice needs a buyer who signed in (or staff buying for a person): a guest never gets it.",
-        "label": "Who it is for",
+        "label": "Who it is for, more",
         "options": [
           {
             "label": "Anyone, guests included",
@@ -16064,6 +16382,95 @@
         ],
         "type": "select"
       },
+      "whoCan": {
+        "description": "Empty: anyone. The host asks when someone buys, wherever they buy.",
+        "label": "Who can have it",
+        "options": [
+          {
+            "label": "New people",
+            "value": "new"
+          },
+          {
+            "label": "Coming back",
+            "value": "returning"
+          },
+          {
+            "label": "Locals",
+            "value": "locals"
+          },
+          {
+            "label": "People with proof",
+            "value": "proof"
+          },
+          {
+            "label": "Families",
+            "value": "families"
+          },
+          {
+            "label": "People on a plan",
+            "value": "members"
+          }
+        ],
+        "personApproves": false,
+        "type": "multiSelect"
+      },
+      "whoAway": {
+        "description": "For Coming back: no plan or pass in this many months. Empty: 1.",
+        "label": "Months away",
+        "max": 120,
+        "min": 1,
+        "personApproves": false,
+        "step": 1,
+        "type": "number"
+      },
+      "whoPostcodes": {
+        "description": "For Locals: 2261, 2260, 2250.",
+        "label": "Postcodes",
+        "personApproves": false,
+        "type": "text"
+      },
+      "whoProofs": {
+        "description": "For People with proof: any one of these. Empty: any kind.",
+        "label": "Proof of",
+        "many": true,
+        "personApproves": false,
+        "to": "proof",
+        "type": "relation"
+      },
+      "agesFrom": {
+        "description": "The youngest it is for. Empty: no youngest.",
+        "label": "Ages from",
+        "max": 120,
+        "min": 0,
+        "personApproves": false,
+        "step": 1,
+        "type": "number"
+      },
+      "agesTo": {
+        "description": "The oldest it is for, included. Empty: no oldest.",
+        "label": "Ages to",
+        "max": 120,
+        "min": 0,
+        "personApproves": false,
+        "step": 1,
+        "type": "number"
+      },
+      "agesIn": {
+        "description": "Years, or months for little ones. Empty: years.",
+        "label": "Ages in",
+        "options": [
+          {
+            "label": "Years",
+            "value": "years"
+          },
+          {
+            "label": "Months",
+            "value": "months"
+          }
+        ],
+        "personApproves": false,
+        "type": "select"
+      },
       "organisations": {
         "description": "For an organisation's people: a customer rate.",
         "label": "Organisations",
@@ -16087,6 +16494,10 @@
           {
             "label": "Event tickets",
             "value": "ticketing.tickettype"
+          },
+          {
+            "label": "Memberships",
+            "value": "memberships.plan"
           },
           {
             "label": "Class passes",
@@ -16125,7 +16536,7 @@
         "type": "number"
       },
       "perPerson": {
-        "description": "The most orders one person may use it on (addresses with a +tag count as one). A guest never gets a discount with this limit. Empty: no limit.",
+        "description": "The most times one person may use it: the same address, mobile, or name and birthday is one person. A guest never gets an offer with this limit. Empty: no limit.",
         "label": "Uses per person",
         "min": 1,
         "step": 1,
@@ -16172,12 +16583,12 @@
         "state"
       ]
     ],
-    "label": "Discount",
+    "label": "Offer",
     "place": {
       "key": "payments",
       "order": 30
     },
-    "plural": "Discounts",
+    "plural": "Offers",
     "states": {
       "field": "state",
       "initial": "draft",
@@ -16192,7 +16603,8 @@
           ],
           "to": "active",
           "tools": [
-            "activateDiscount"
+            "activateDiscount",
+            "saveOffer"
           ]
         },
         {
@@ -16222,10 +16634,17 @@
         }
       ]
     },
-    "titleField": "name"
+    "titleField": "name",
+    "whoCan": {
+      "away": "whoAway",
+      "plans": "whoPlans",
+      "postcodes": "whoPostcodes",
+      "proofs": "whoProofs",
+      "who": "whoCan"
+    }
   },
   "offers.code": {
-    "description": "One of a batch of codes made for a discount, each good for a set number of orders (one, by default). Kept as its hash: the codes are shown once, to the person who makes them.",
+    "description": "One of a batch of codes made for an offer, each good for a set number of orders (one, by default). Kept as its hash: the codes are shown once, to the person who makes them.",
     "fields": {
       "label": {
         "description": "The batch and the code's number in it.",
@@ -16234,7 +16653,7 @@
         "type": "text"
       },
       "discount": {
-        "label": "Discount",
+        "label": "Offer",
         "readOnly": true,
         "to": "offers.discount",
         "type": "relation"
@@ -26475,6 +26894,61 @@
       "balanceDue": {
         "label": "Balance due",
         "type": "date"
+      },
+      "whoCan": {
+        "description": "Empty: anyone. The host asks when someone buys, wherever they buy.",
+        "label": "Who can have it",
+        "options": [
+          {
+            "label": "New people",
+            "value": "new"
+          },
+          {
+            "label": "Coming back",
+            "value": "returning"
+          },
+          {
+            "label": "Locals",
+            "value": "locals"
+          },
+          {
+            "label": "People with proof",
+            "value": "proof"
+          },
+          {
+            "label": "Families",
+            "value": "families"
+          },
+          {
+            "label": "People on a plan",
+            "value": "members"
+          }
+        ],
+        "personApproves": true,
+        "type": "multiSelect"
+      },
+      "whoAway": {
+        "description": "For Coming back: no plan or pass in this many months. Empty: 1.",
+        "label": "Months away",
+        "max": 120,
+        "min": 1,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "whoPostcodes": {
+        "description": "For Locals: 2261, 2260, 2250.",
+        "label": "Postcodes",
+        "personApproves": true,
+        "type": "text"
+      },
+      "whoProofs": {
+        "description": "For People with proof: any one of these. Empty: any kind.",
+        "label": "Proof of",
+        "many": true,
+        "personApproves": true,
+        "to": "proof",
+        "type": "relation"
       }
     },
     "icon": "ticket",
@@ -26552,7 +27026,13 @@
         }
       }
     },
-    "titleField": "name"
+    "titleField": "name",
+    "whoCan": {
+      "away": "whoAway",
+      "postcodes": "whoPostcodes",
+      "proofs": "whoProofs",
+      "who": "whoCan"
+    }
   },
   "ticketing.ticket": {
     "agreements": {

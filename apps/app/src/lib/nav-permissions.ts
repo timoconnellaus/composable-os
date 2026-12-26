@@ -9,6 +9,8 @@
 // - `texts:send`: the box under a person's texts, and saved messages.
 // - `people:hold`: putting someone on hold and what they can book, on their page (stage 146,
 //   components/people/hold-access.tsx).
+// - `proof:check`: the cards people show for a price: the page of those to check, and someone's own
+//   on their page (stage 170, components/people/person-proof.tsx).
 // - `subscriptions:manage`: pausing their payments while they are on hold.
 // - `orders:discount`: giving a person credit and taking it back, sending a gift card again.
 // - `orders:payments`: paying an order with the person's credit at the desk.
@@ -19,6 +21,7 @@ export const NAV_PERMISSIONS = [
   "texts:read",
   "texts:send",
   "people:hold",
+  "proof:check",
   "subscriptions:manage",
   "orders:discount",
   "orders:payments",
