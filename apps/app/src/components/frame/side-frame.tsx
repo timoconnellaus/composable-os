@@ -33,7 +33,7 @@ import {
   SideTopBar,
 } from "@composable-os/ui/components/side-shell";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
-import { COS_ATTRIBUTE } from "@composable-os/ui/lib/cos-name";
+import { COS_ATTRIBUTE, cosName, named } from "@composable-os/ui/lib/cos-name";
 import { useRouterState } from "@tanstack/react-router";
 import { MenuIcon, SearchIcon, SettingsIcon } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
@@ -59,6 +59,7 @@ import { MenuLink } from "./menu-link.tsx";
 import type { Badge } from "./slice-frame.tsx";
 
 const MENU_ID = "phone-menu";
+const FOOT_MENU = cosName("part", "foot-menu");
 
 /** Where the open page is in the menu: its own place, else the one the person came from. */
 export function useSideWhere(side: MySide | null): SideWhere | null {
@@ -136,7 +137,7 @@ function AreaLink({
         route={areaRoute(area)}
         current={here && area.pages.length === 1}
         aria-label={nameOf(area, waits)}
-        data-testid={`${id}-area-${area.key}`}
+        {...named("part", `${id}-area-${area.key}`)}
       >
         <Icon aria-hidden />
         <span className="min-w-0 truncate">{area.label}</span>
@@ -155,7 +156,7 @@ function PageLinks({ area, where, id }: Pick<MenuProps, "where" | "id"> & { area
             <MenuLink
               route={pageRoute(page)}
               current={where?.kind === "area" && where.page.key === page.key}
-              data-testid={`${id}-page-${page.key}`}
+              {...named("part", `${id}-page-${page.key}`)}
             >
               {page.label}
             </MenuLink>
@@ -177,7 +178,7 @@ function DeskAreas({ side, where, waitsIn, id }: MenuProps) {
       return next;
     });
   return (
-    <ul data-testid="side-areas">
+    <ul {...named("part", "side-areas")}>
       {side.areas.map((area) => {
         const many = area.pages.length > 1;
         const current = here === area.key;
@@ -200,7 +201,7 @@ function DeskAreas({ side, where, waitsIn, id }: MenuProps) {
                 <SideToggle
                   open={open}
                   aria-label={`Show what is in ${area.label}`}
-                  data-testid={`side-toggle-${area.key}`}
+                  {...named("part", `side-toggle-${area.key}`)}
                   onClick={() => toggle(area.key)}
                 />
               ) : undefined
@@ -217,7 +218,7 @@ function SettingsLink({ side, id }: { side: MySide; id: MenuProps["id"] }) {
   if (!side.settings) return null;
   return (
     <SideItem asChild>
-      <MenuLink route={side.settings.route} data-testid={`${id}-settings`}>
+      <MenuLink route={side.settings.route} {...named("part", `${id}-settings`)}>
         <SettingsIcon aria-hidden />
         Settings
       </MenuLink>
@@ -233,7 +234,7 @@ function SettingsLines({ side, where, id }: Omit<MenuProps, "waitsIn">) {
   return (
     <>
       <SideBack asChild>
-        <MenuLink route={first ? areaRoute(first) : "/"} data-testid={`${id}-back`}>
+        <MenuLink route={first ? areaRoute(first) : "/"} {...named("part", `${id}-back`)}>
           <SideBackMark />
           {settings.back}
         </MenuLink>
@@ -285,7 +286,7 @@ function PhoneMenu({
       tabIndex={-1}
       aria-label={settings ? "Settings" : "Everything"}
       className="outline-none"
-      data-testid="phone-menu"
+      {...named("part", "phone-menu")}
       onKeyDown={(event) => {
         if (event.key === "Escape") onEscape();
       }}
@@ -360,24 +361,22 @@ function PageRow({ where, onMenu }: { where: SideWhere | null; onMenu: () => voi
   if (where?.kind === "settings") {
     return (
       <SidePageRow aria-label="Settings">
-        <SidePageTab asChild>
-          <button type="button" onClick={onMenu} data-testid="settings-row">
-            <SideBackMark />
-            Settings
-          </button>
+        <SidePageTab onClick={onMenu} {...named("part", "settings-row")}>
+          <SideBackMark />
+          Settings
         </SidePageTab>
       </SidePageRow>
     );
   }
   if (where?.kind !== "area" || !where.exact || where.area.pages.length < 2) return null;
   return (
-    <SidePageRow ref={row} aria-label={where.area.label} data-testid="page-row">
+    <SidePageRow ref={row} aria-label={where.area.label} {...named("part", "page-row")}>
       {where.area.pages.map((page) => (
         <SidePageTab key={page.key} asChild>
           <MenuLink
             route={pageRoute(page)}
             current={page.key === where.page.key}
-            data-testid={`row-page-${page.key}`}
+            {...named("part", `row-page-${page.key}`)}
           >
             {page.label}
           </MenuLink>
@@ -403,7 +402,7 @@ function PhoneFoot({
     return !areas.includes(a) && (waits.some || waits.count > 0);
   });
   return (
-    <FootBar aria-label="Main" data-testid="foot-bar">
+    <FootBar aria-label="Main" {...named("part", "foot-bar")}>
       {areas.map((area) => {
         const Icon = placeIcon(area.icon);
         const waits = waitsIn(area);
@@ -420,7 +419,7 @@ function PhoneFoot({
               route={areaRoute(area)}
               current={current}
               aria-label={nameOf(area, waits)}
-              data-testid={`foot-${area.key}`}
+              {...named("part", `foot-${area.key}`)}
             />
           </FootBarItem>
         );
@@ -431,16 +430,12 @@ function PhoneFoot({
           label="Menu"
           current={open || elsewhere}
           waiting={more}
-        >
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-controls={open ? MENU_ID : undefined}
-            aria-label={more ? "Menu, something waiting" : undefined}
-            onClick={onMenu}
-            data-testid="foot-menu"
-          />
-        </FootBarItem>
+          aria-expanded={open}
+          aria-controls={open ? MENU_ID : undefined}
+          aria-label={more ? "Menu, something waiting" : undefined}
+          onClick={onMenu}
+          data-cos={FOOT_MENU}
+        />
       )}
     </FootBar>
   );
@@ -464,7 +459,7 @@ function PageFrame({ where, children }: { where: SideWhere | null; children: Rea
                 variant="ghost"
                 className="desk:px-2 text-muted-foreground phone:size-11 phone:px-0"
               >
-                <MenuLink route={route} aria-label={words} data-testid="area-settings">
+                <MenuLink route={route} aria-label={words} {...named("part", "area-settings")}>
                   <SettingsIcon />
                   <span className="phone:hidden">{words}</span>
                 </MenuLink>
@@ -558,12 +553,12 @@ export function SideFrame({
   useEffect(() => setMenu(false), [href]);
   const closeMenu = () => {
     setMenu(false);
-    document.querySelector<HTMLElement>('[data-testid="foot-menu"]')?.focus();
+    document.querySelector<HTMLElement>(`[${COS_ATTRIBUTE}="${FOOT_MENU}"]`)?.focus();
   };
 
   const settings = where?.kind === "settings";
   const panel = !side ? (
-    <SideMenuPanel aria-label="Main" aria-busy data-testid="side-menu">
+    <SideMenuPanel aria-label="Main" aria-busy {...named("part", "side-menu")}>
       <div className="grid gap-1.5 p-1">
         {Array.from({ length: 7 }, (_, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: placeholders have no identity.
@@ -572,14 +567,14 @@ export function SideFrame({
       </div>
     </SideMenuPanel>
   ) : settings ? (
-    <SideMenuPanel key="settings" aria-label="Settings" data-testid="side-menu">
+    <SideMenuPanel key="settings" aria-label="Settings" {...named("part", "side-menu")}>
       <SettingsLines side={side} where={where} id="side" />
     </SideMenuPanel>
   ) : (
     <SideMenuPanel
       key="main"
       aria-label="Main"
-      data-testid="side-menu"
+      {...named("part", "side-menu")}
       foot={side.settings ? <SettingsLink side={side} id="side" /> : undefined}
     >
       <DeskAreas side={side} where={where} waitsIn={waitsIn} id="side" />
@@ -592,22 +587,22 @@ export function SideFrame({
       topBar={
         <SideTopBar
           className="@container box-content pt-[env(safe-area-inset-top)] [&_[data-variant=ghost]]:hover:bg-topbar-muted [&_[data-variant=ghost]]:hover:text-topbar-foreground"
-          data-testid="app-header"
+          {...named("part", "app-header")}
           businessName={businessName?.trim() || productName}
           search={
-            <button
-              type="button"
-              className="flex h-9 w-full min-w-0 items-center gap-2 rounded-full border border-topbar-foreground/16 px-3.5 text-left text-sm text-topbar-muted-foreground outline-none hover:border-topbar-foreground/30 focus-visible:ring-2 focus-visible:ring-slice-current focus-visible:ring-offset-1 focus-visible:ring-offset-topbar"
+            <Button
+              variant="outline"
+              className="w-full min-w-0 justify-start rounded-full border-topbar-foreground/16 bg-transparent px-3.5 font-normal text-topbar-muted-foreground shadow-none hover:border-topbar-foreground/30 hover:bg-transparent hover:text-topbar-muted-foreground focus-visible:ring-2 focus-visible:ring-slice-current focus-visible:ring-offset-1 focus-visible:ring-offset-topbar dark:bg-transparent dark:hover:bg-transparent"
               onClick={onSearch}
               aria-keyshortcuts="Meta+K Control+K"
-              data-testid="open-palette"
+              {...named("part", "open-palette")}
             >
-              <SearchIcon className="size-4 shrink-0" aria-hidden />
-              <span className="min-w-0 flex-1 truncate">{searchPlaceholder}</span>
+              <SearchIcon aria-hidden />
+              <span className="min-w-0 flex-1 truncate text-left">{searchPlaceholder}</span>
               <kbd className="shrink-0 font-sans text-xs" aria-hidden>
                 ⌘K
               </kbd>
-            </button>
+            </Button>
           }
           searchIcon={
             <Button
@@ -615,7 +610,7 @@ export function SideFrame({
               className="size-11 px-0"
               aria-label="Search"
               onClick={onSearch}
-              data-testid="open-search"
+              {...named("part", "open-search")}
             >
               <SearchIcon className="size-5" />
             </Button>

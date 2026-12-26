@@ -13,6 +13,8 @@ import {
   SheetTrigger,
 } from "@composable-os/ui/components/sheet";
 import { useIsMobile } from "@composable-os/ui/hooks/use-mobile";
+import { named } from "@composable-os/ui/lib/cos-name";
+import { cn } from "@composable-os/ui/lib/utils";
 import { PlusIcon } from "lucide-react";
 import { useState } from "react";
 import { moveState } from "#/lib/back-trail";
@@ -38,7 +40,7 @@ export function SideAddMenu({
     <Button
       className="desk:h-9 desk:gap-1.5 desk:pr-3.5 desk:pl-2.5 phone:size-11 phone:bg-transparent phone:px-0 phone:text-topbar-foreground phone:shadow-none phone:hover:bg-topbar-muted"
       aria-label="Add"
-      data-testid="side-add"
+      {...named("part", "side-add")}
     >
       <PlusIcon className="desk:size-4 phone:size-5" />
       <span className="phone:hidden">Add</span>
@@ -52,10 +54,10 @@ export function SideAddMenu({
         return (
           <li key={entry.key}>
             {create ? (
-              <button
-                type="button"
-                className={ROW}
-                data-testid={`side-add-${entry.key}`}
+              <Button
+                variant="ghost"
+                className={cn(ROW, "h-auto justify-start has-[>svg]:px-2.5")}
+                {...named("part", `side-add-${entry.key}`)}
                 onClick={() => {
                   setOpen(false);
                   onCreate(create);
@@ -63,12 +65,12 @@ export function SideAddMenu({
               >
                 <Icon aria-hidden />
                 {entry.label}
-              </button>
+              </Button>
             ) : (
               <RouteLink
                 route={route ?? "/"}
                 className={ROW}
-                data-testid={`side-add-${entry.key}`}
+                {...named("part", `side-add-${entry.key}`)}
                 {...(entry.form ? { state: moveState({ add: true }) } : {})}
                 onClick={() => setOpen(false)}
               >

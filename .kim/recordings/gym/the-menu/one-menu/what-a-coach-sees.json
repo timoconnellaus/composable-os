@@ -9,7 +9,7 @@
       "nth": 2
     },
     {
-      "wait": "css:[data-testid=foot-bar]"
+      "wait": "css:[data-cos='part:foot-bar']"
     },
     {
       "wait": 3000
@@ -20,15 +20,15 @@
       "wait": 1500
     },
     {
-      "click": "css:[data-testid=foot-classes]",
+      "click": "css:[data-cos='part:foot-classes']",
       "pause": 2500
     },
     {
-      "click": "css:[data-testid=foot-programs]",
+      "click": "css:[data-cos='part:foot-programs']",
       "pause": 2500
     },
     {
-      "click": "css:[data-testid=foot-myShifts]",
+      "click": "css:[data-cos='part:foot-myShifts']",
       "pause": 2500
     }
   ],

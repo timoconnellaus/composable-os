@@ -8,7 +8,7 @@
       "click": "css:[data-testid=dev-quick-sign-in] button"
     },
     {
-      "wait": "css:[data-testid=side-areas]"
+      "wait": "css:[data-cos='part:side-areas']"
     },
     {
       "wait": 3000
@@ -19,7 +19,7 @@
       "wait": 800
     },
     {
-      "click": "css:[data-testid=open-palette]",
+      "click": "css:[data-cos='part:open-palette']",
       "pause": 1000
     },
     {
@@ -38,7 +38,7 @@
       "pause": 1800
     },
     {
-      "click": "css:[data-testid=side-search-result]",
+      "click": "css:[data-cos='part:side-search-result']",
       "pause": 3000
     }
   ],

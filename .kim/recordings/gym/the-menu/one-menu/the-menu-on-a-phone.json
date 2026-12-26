@@ -8,7 +8,7 @@
       "click": "css:[data-testid=dev-quick-sign-in] button"
     },
     {
-      "wait": "css:[data-testid=foot-bar]"
+      "wait": "css:[data-cos='part:foot-bar']"
     },
     {
       "wait": 3000
@@ -19,23 +19,23 @@
       "wait": 1200
     },
     {
-      "click": "css:[data-testid=foot-classes]",
+      "click": "css:[data-cos='part:foot-classes']",
       "pause": 2500
     },
     {
-      "click": "css:[data-testid=row-page-rooms]",
+      "click": "css:[data-cos='part:row-page-rooms']",
       "pause": 2200
     },
     {
-      "click": "css:[data-testid=foot-menu]",
+      "click": "css:[data-cos='part:foot-menu']",
       "pause": 2500
     },
     {
-      "click": "css:[data-testid=menu-page-everyone]",
+      "click": "css:[data-cos='part:menu-page-everyone']",
       "pause": 2500
     },
     {
-      "click": "css:[data-testid=side-add]",
+      "click": "css:[data-cos='part:side-add']",
       "pause": 2500
     }
   ],

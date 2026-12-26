@@ -20,6 +20,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
+import { named } from "@composable-os/ui/lib/cos-name";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import {
@@ -85,7 +86,7 @@ function Row({
       value={value}
       onSelect={onSelect}
       className="min-h-11 gap-2.5 rounded-lg px-2.5 py-1.5"
-      data-testid="side-search-result"
+      {...named("part", "side-search-result")}
     >
       <Icon />
       <span className="grid min-w-0 flex-1">{children}</span>
@@ -189,7 +190,10 @@ export function SideSearch({
         {hit.titleHighlight?.length ? <Highlighted segments={hit.titleHighlight} /> : hit.title}
       </span>
       {hit.snippet?.length ? (
-        <span className="truncate text-xs text-muted-foreground" data-testid="search-snippet">
+        <span
+          className="truncate text-xs text-muted-foreground"
+          {...named("part", "search-snippet")}
+        >
           <Highlighted segments={hit.snippet} />
         </span>
       ) : null}

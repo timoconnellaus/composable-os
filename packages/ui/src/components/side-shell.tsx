@@ -292,10 +292,10 @@ export function SidePageRow({ className, ...props }: ComponentProps<"nav">) {
   );
 }
 
-export function SidePageTab({ asChild = false, className, ...props }: LinkLook) {
-  const Comp = asChild ? Slot.Root : "a";
+/** One of the row's: a link, or without an address a button. */
+export function SidePageTab({ asChild = false, className, children, ...props }: LinkLook) {
   return (
-    <Comp
+    <Slot.Root
       data-slot="side-page-tab"
       className={cn(
         "flex h-11 shrink-0 items-center border-b-2 border-transparent text-sm font-medium whitespace-nowrap text-topbar-muted-foreground aria-[current=page]:border-slice-current aria-[current=page]:text-topbar-foreground",
@@ -304,7 +304,15 @@ export function SidePageTab({ asChild = false, className, ...props }: LinkLook) 
         className,
       )}
       {...props}
-    />
+    >
+      {asChild ? (
+        children
+      ) : props.href ? (
+        <a href={props.href}>{children}</a>
+      ) : (
+        <button type="button">{children}</button>
+      )}
+    </Slot.Root>
   );
 }
 
@@ -328,8 +336,8 @@ export interface FootBarItemProps extends Omit<LinkLook, "children"> {
   current?: boolean;
   /** Something waits in it: a dot. */
   waiting?: boolean;
-  /** The app's link or button, which the look goes on. */
-  children: ReactNode;
+  /** The app's link, which the look goes on; without one, a button. */
+  children?: ReactNode;
 }
 
 export function FootBarItem({
@@ -352,7 +360,7 @@ export function FootBarItem({
       )}
       {...props}
     >
-      <Slot.Slottable>{children}</Slot.Slottable>
+      <Slot.Slottable>{children ?? <button type="button" />}</Slot.Slottable>
       <span className={cn("relative [&>svg]:size-5.25", current && "text-slice-current")}>
         {icon}
         {waiting && (
