@@ -1,34 +1,46 @@
 // What a page shows while its route's loader still waits for its data (the router's
-// `defaultPendingComponent`, router.tsx): the page's frame with its title and body as skeletons,
-// in the shell, which stays. Shown only when the wait is longer than `defaultPendingMs`: a page
-// whose data the hover already fetched opens with it at once (ADR 1250). Its width is the page's
-// own (its route's `pageWidth`; a pack's screen's from its manifest), so the title stands where
-// the loaded page's will.
+// `defaultPendingComponent`, router.tsx): the page's frame, its title when it is known, and its
+// body in the page's own shape (ADR 2900), in the shell, which stays. Shown only when the wait is
+// longer than `defaultPendingMs`: a page whose data the hover already fetched opens with it at once
+// (ADR 1250). Its width and shape are the page's own (its route's static data; a pack's screen's
+// from its manifest), so everything stands where the loaded page's will.
+import { PageSkeleton } from "@composable-os/ui/components/page-skeleton";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { useMatch, useMatches } from "@tanstack/react-router";
 import { PageLayout, useRoutePageWidth } from "./layout/page-layout.tsx";
-import { screenWidth } from "./screens/screens.tsx";
+import { drawsOwnHeader, screenSkeleton, screenWidth, useMyScreens } from "./screens/screens.tsx";
 
 export function PagePending() {
   // Pages of their own (the desk, the TV, sign-in) draw their own waiting: this is the shell's.
   const inShell = useMatch({ from: "/_app", shouldThrow: false });
+  return inShell ? <ShellPending /> : null;
+}
+
+function ShellPending() {
   const routeWidth = useRoutePageWidth();
-  // A pack's screen: the page is one route for every screen, and the screen says its width.
+  const shape = useMatches({ select: (matches) => matches.at(-1)?.staticData.skeleton });
+  // A pack's screen: the page is one route for every screen, and the screen says its own.
   const screen = useMatches({
     select: (matches) => {
       const params = matches.at(-1)?.params as { pack?: string; screen?: string } | undefined;
       return params?.pack && params.screen ? `${params.pack}/${params.screen}` : null;
     },
   });
-  if (!inShell) return null;
+  const mine = useMyScreens();
   const [pack, key] = screen?.split("/") ?? [];
-  const width = routeWidth ?? (pack && key ? screenWidth(pack, key) : "standard");
+  const label = mine.data?.screens.find((s) => s.pack === pack && s.key === key)?.label;
   return (
-    <PageLayout width={width} title={<Skeleton className="h-7 w-40" />}>
-      <div aria-busy="true" data-testid="page-pending" className="grid gap-3">
-        <Skeleton className="h-10 w-full" />
-        <Skeleton className="h-64 w-full" />
-      </div>
+    <PageLayout
+      width={routeWidth ?? (pack && key ? screenWidth(pack, key) : "standard")}
+      title={label ?? <Skeleton className="h-7 w-40" />}
+      // A screen's own header holds its actions, which are taller than its title.
+      actions={pack && key && drawsOwnHeader(pack, key) ? <Skeleton className="h-9 w-24" /> : null}
+    >
+      <PageSkeleton
+        shape={shape ?? (pack && key ? screenSkeleton(pack, key) : "cards")}
+        {...(label ? { label } : {})}
+        data-testid="page-pending"
+      />
     </PageLayout>
   );
 }

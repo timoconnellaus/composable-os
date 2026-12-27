@@ -52,6 +52,8 @@ export interface DeclaredScreen {
   export: string;
   /** The screen's page width as its manifest gives it ("" when it gives none: the build fails). */
   width: string;
+  /** The shape it loads as (`skeleton`, ADR 2900; "" when it gives none: the build fails). */
+  skeleton: string;
   /** The other packs whose hooks it is given (`uses`, ADR 1385). */
   uses?: readonly string[];
   /** Those it is given only where they are installed (`usesIfInstalled`). */
@@ -60,6 +62,8 @@ export interface DeclaredScreen {
 
 /** The three page widths a screen may declare (the SDK's `PAGE_WIDTHS`, ADR 1316). */
 const SCREEN_WIDTHS = ["wide", "standard", "narrow"];
+/** The shapes a screen may load as (the SDK's `SKELETON_SHAPES`, ADR 2900). */
+const SKELETONS = ["board", "table", "calendar", "form", "record", "cards", "list"];
 
 /** A declared screen, found: the block's file with the export, and the pack's hooks. */
 export interface ResolvedScreen extends DeclaredScreen {
@@ -99,7 +103,14 @@ function packIds(root: string): string[] {
 
 type ScreensOf = Record<
   string,
-  { block?: unknown; export?: unknown; width?: unknown; uses?: unknown; usesIfInstalled?: unknown }
+  {
+    block?: unknown;
+    export?: unknown;
+    width?: unknown;
+    skeleton?: unknown;
+    uses?: unknown;
+    usesIfInstalled?: unknown;
+  }
 >;
 
 /** The SDK the build reads manifests with: this repository's, wherever the packs are. */
@@ -189,6 +200,7 @@ export async function readPackScreens(root: string): Promise<PackScreens> {
           block: String(screen.block ?? ""),
           export: String(screen.export ?? ""),
           width: String(screen.width ?? ""),
+          skeleton: String(screen.skeleton ?? ""),
           ...(Array.isArray(screen.uses) && screen.uses.length
             ? { uses: screen.uses.map(String) }
             : {}),
@@ -344,6 +356,11 @@ export function resolveScreen(root: string, screen: DeclaredScreen): ResolvedScr
       `${name}: its manifest names no page width (width: ${SCREEN_WIDTHS.map((w) => `"${w}"`).join(", ")}; docs/screen-standards.md, Page widths)`,
     );
   }
+  if (!SKELETONS.includes(screen.skeleton)) {
+    throw new Error(
+      `${name}: its manifest names no shape to load as (skeleton: ${SKELETONS.map((s) => `"${s}"`).join(", ")}; the nearest to what it draws, docs/ui-rules.md, U54)`,
+    );
+  }
   const hooks = packHooksOf(root, screen.pack);
   if (!hooks) {
     throw new Error(
@@ -448,6 +465,9 @@ export function registrySource(screens: readonly ResolvedScreen[]): string {
     `export const SCREEN_BLOCKS = ${JSON.stringify(blocks)};\n` +
     `export const SCREEN_WIDTHS = ${JSON.stringify(
       Object.fromEntries(screens.map((s) => [`${s.pack}/${s.key}`, s.width])),
+    )};\n` +
+    `export const SCREEN_SKELETONS = ${JSON.stringify(
+      Object.fromEntries(screens.map((s) => [`${s.pack}/${s.key}`, s.skeleton])),
     )};\n`
   );
 }
@@ -555,7 +575,7 @@ export function packScreens(root: string): Plugin {
       if (id !== RESOLVED) return null;
       // No screen renders on the server: its build holds none of their code.
       if (this.environment?.config.consumer === "server") {
-        return "export const SCREENS = {};\nexport const OWN_HEADER = [];\nexport const SCREEN_WIDTHS = {};\nexport const SCREEN_BLOCKS = {};\nexport const PACK_HOOKS = {};\n";
+        return "export const SCREENS = {};\nexport const OWN_HEADER = [];\nexport const SCREEN_WIDTHS = {};\nexport const SCREEN_SKELETONS = {};\nexport const SCREEN_BLOCKS = {};\nexport const PACK_HOOKS = {};\n";
       }
       return registrySource((await resolved()).screens) + packHooksSource(allPackHooks(root));
     },

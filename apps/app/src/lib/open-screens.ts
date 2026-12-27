@@ -1,0 +1,127 @@
+// Which screens' data is held, and for how long (ADR 0660, ADR 2900). A screen's data is fetched
+// when it is about to open (hover, focus) or as it opens, held while it is open, and forgotten
+// when it closes, or after HOLD_MS when it was never opened.
+//
+// Hovering along the menu must not send every screen's reads: one screen's are fetched ahead at a
+// time, and of those waiting only the last one hovered is kept.
+import { hashKey, type QueryClient, type QueryKey } from "@tanstack/react-query";
+import { HOLD_MS } from "./screen-reads.ts";
+import { forgetScreen } from "./staff-client.ts";
+
+/** A slow read never keeps a screen from being shown: it opens after this with what has come. */
+const OPEN_AFTER_MS = 8_000;
+
+interface Opening {
+  scope: string;
+  /** The hashes of what was fetched for it. */
+  keys: Set<string>;
+  /** Fetching, or null when it is here. */
+  coming: Promise<void> | null;
+  /** How many times it is on the page now. */
+  shown: number;
+  timer?: ReturnType<typeof setTimeout>;
+}
+
+export class OpenScreens {
+  private readonly openings = new Map<string, Opening>();
+  private ahead: Promise<void> | null = null;
+  private waiting: (() => Promise<void>) | null = null;
+
+  constructor(private readonly client: QueryClient) {}
+
+  /** Whether the screen's data is here, so it opens finished. */
+  ready(id: string): boolean {
+    const opening = this.openings.get(id);
+    return Boolean(opening && !opening.coming);
+  }
+
+  /** Fetches the screen's data, once however often it is asked for. */
+  open(id: string, scope: string, fetch: () => Promise<QueryKey[]>): Promise<void> {
+    const held = this.openings.get(id);
+    if (held?.coming) return held.coming;
+    if (held?.shown) return Promise.resolve();
+    clearTimeout(held?.timer);
+    const opening: Opening = { scope, keys: held?.keys ?? new Set(), coming: null, shown: 0 };
+    this.openings.set(id, opening);
+    let late: ReturnType<typeof setTimeout>;
+    const done = fetch().then(
+      (keys) => {
+        for (const key of keys) opening.keys.add(hashKey(key));
+      },
+      () => undefined,
+    );
+    const limit = new Promise<void>((resolve) => {
+      late = setTimeout(resolve, OPEN_AFTER_MS);
+    });
+    opening.coming = Promise.race([done, limit]).then(() => {
+      clearTimeout(late);
+      opening.coming = null;
+      if (!opening.shown) this.forgetLater(id, HOLD_MS);
+    });
+    return opening.coming;
+  }
+
+  /** The same for a link hovered or focused: one at a time, and the last one asked for is next. */
+  openAhead(id: string, scope: string, fetch: () => Promise<QueryKey[]>): void {
+    const run = () => this.open(id, scope, fetch);
+    if (this.ahead) {
+      this.waiting = run;
+      return;
+    }
+    this.ahead = run().finally(() => this.nextAhead());
+  }
+
+  private nextAhead(): void {
+    this.ahead = null;
+    const next = this.waiting;
+    this.waiting = null;
+    if (next) this.ahead = next().finally(() => this.nextAhead());
+  }
+
+  /** The screen is on the page; the answer is called when it leaves. */
+  show(id: string, scope: string): () => void {
+    const opening = this.openings.get(id) ?? { scope, keys: new Set(), coming: null, shown: 0 };
+    this.openings.set(id, opening);
+    clearTimeout(opening.timer);
+    opening.shown += 1;
+    return () => {
+      opening.shown -= 1;
+      // After this turn: React may take it away and put it straight back.
+      if (!opening.shown) this.forgetLater(id, 0);
+    };
+  }
+
+  private forgetLater(id: string, ms: number): void {
+    const opening = this.openings.get(id);
+    if (!opening) return;
+    clearTimeout(opening.timer);
+    opening.timer = setTimeout(() => {
+      if (opening.shown || this.openings.get(id) !== opening) return;
+      this.openings.delete(id);
+      // The same screen on another record, open or about to, keeps what it read.
+      const others = [...this.openings.values()].filter((o) => o.scope === opening.scope);
+      forgetScreen(
+        this.client,
+        opening.scope,
+        others.length
+          ? (query) =>
+              query.getObserversCount() > 0 ||
+              query.state.fetchStatus === "fetching" ||
+              others.some((o) => o.keys.has(query.queryHash))
+          : undefined,
+      );
+    }, ms);
+  }
+}
+
+const byClient = new WeakMap<QueryClient, OpenScreens>();
+
+/** The page's open screens: one for its QueryClient. */
+export function openScreens(client: QueryClient): OpenScreens {
+  let screens = byClient.get(client);
+  if (!screens) {
+    screens = new OpenScreens(client);
+    byClient.set(client, screens);
+  }
+  return screens;
+}

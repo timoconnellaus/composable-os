@@ -16,7 +16,7 @@ import {
   isBuiltScreen,
   myScreensQuery,
   NotFoundPage,
-  preloadScreen,
+  prepareScreen,
   readMyScreens,
   ScreenView,
   screenWidth,
@@ -32,13 +32,20 @@ export const Route = createFileRoute("/_app/s/$pack/$screen")({
       ? { record: search.record }
       : {},
   head: () => ({ meta: [{ name: "robots", content: "noindex" }] }),
-  // The list of the person's screens (cached, ADR 1250) and the screen's code, both on hover: the
-  // screen opens drawn, its own data asked for as it mounts (a pack's block reads through its
-  // hooks, and what it read is forgotten when it closes, ADR 0660).
-  loader: async ({ context, params }) => {
+  loaderDeps: ({ search }) => ({ record: search.record }),
+  // The list of the person's screens (cached, ADR 1250), the screen's code and what it reads
+  // (ADR 2900), on hover and focus and as it opens: the screen opens finished, or as its skeleton
+  // while this waits. What it read is forgotten when it closes (ADR 0660).
+  loader: async ({ context, params, deps, cause }) => {
     const mine = await readMyScreens(context.queryClient, context.user.id);
-    if (!mine.screens.some((s) => s.pack === params.pack && s.key === params.screen)) return;
-    if (isBuiltScreen(params.pack, params.screen)) await preloadScreen(params.pack, params.screen);
+    const screen = mine.screens.find((s) => s.pack === params.pack && s.key === params.screen);
+    if (!screen || !isBuiltScreen(params.pack, params.screen)) return;
+    await prepareScreen(context.queryClient, screen, {
+      reader: context,
+      words: mine.words,
+      ...(deps.record ? { recordId: deps.record } : {}),
+      ahead: cause === "preload",
+    });
   },
   component: ScreenPage,
 });

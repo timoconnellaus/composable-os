@@ -1,0 +1,49 @@
+# ADR 2900: A page opens finished, or as a skeleton in its own shape
+
+Status: accepted, 2026-12-27.
+
+Amends [ADR 0660](0660-pack-screens-in-the-admin.md) (a pack's screens in the admin) and
+[ADR 1250](1250-staff-app-navigation-from-the-query-cache.md) (the staff app navigates from the query cache).
+
+## Context
+
+The owner opened Pipelines from the menu and saw the word "Loading…". Measured with every call to
+the host slowed by 1.5 s, the word showed for as long as the call took, whether or not the link was
+hovered first.
+
+A pack's screen is one route for every screen (`/s/<pack>/<screen>`). On hover, its loader fetched
+the list of screens and the screen's code, never its data: the block's own hooks asked for that once
+the block was on the page. The router's loading page did not show either, because its loader had
+already finished. So each block drew its own waiting state, and many wrote a line of text. Every
+pack's screen had the same fault.
+
+## Decision
+
+1. **A page opens finished, or as a skeleton in its own shape.** Never waiting words, an empty area,
+   or a body that moves when the data comes.
+2. **What a screen reads is found from the screen, not declared beside it.** The route's loader
+   draws the screen in memory (`renderToStaticMarkup`) over the page's own query cache, notes the
+   reads its hooks ask for, fetches them, and draws it again for the reads that need those answers,
+   up to four times (`apps/app/src/lib/screen-reads.ts`). A list in the manifest was the other
+   choice. It would name each read a second time, with its input, and fall out of step with the
+   block. No effect runs and nothing is written, so finding the reads changes nothing.
+3. **A screen's shape is declared.** `skeleton` in the pack's manifest (`ScreenSpec`), one of
+   `board`, `table`, `calendar`, `form`, `record`, `cards` and `list`, drawn by one shared part,
+   `PageSkeleton`. A screen without one fails the extension check and the app's build, as one
+   without a width does (ADR 1316).
+4. **Hovering fetches one screen's data at a time.** A link must be hovered or focused for 100 ms;
+   while one screen's reads are on their way only the last screen hovered waits its turn
+   (`apps/app/src/lib/open-screens.ts`). A click never waits for another screen's reads.
+5. **What a screen read is still forgotten when it closes** (ADR 0660). Data fetched for a screen
+   that is never opened is forgotten after 30 seconds.
+6. **A slow or failed read does not hold a page.** After eight seconds the screen is drawn with what
+   has come. A read that fails is left to the screen, which asks again and says what went wrong.
+
+## Consequences
+
+- A read a screen starts only from an effect is not found. The screen opens and draws its own
+  skeleton for it. The same is true of a read more than three answers deep.
+- A screen's render code runs before the screen is on the page, so it must do nothing but draw, as
+  React already asks.
+- React's server renderer is loaded in the browser, as its own chunk, the first time a pack's screen
+  is hovered or opened.

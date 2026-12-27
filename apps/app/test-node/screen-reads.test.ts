@@ -1,0 +1,207 @@
+// What a pack's screen reads is found by drawing it in memory (ADR 2900, src/lib/screen-reads.ts),
+// and is held and forgotten by src/lib/open-screens.ts.
+import { QueryClient, skipToken, useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { createElement, useEffect } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { OpenScreens } from "../src/lib/open-screens.ts";
+import { fetchReads, HOLD_MS } from "../src/lib/screen-reads.ts";
+
+const client = () =>
+  new QueryClient({ defaultOptions: { queries: { staleTime: 15_000, retry: 2, retryDelay: 1 } } });
+
+/** A read that notes when it is sent. */
+function reader(sent: string[]) {
+  return (name: string, answer: unknown = name) => ({
+    queryKey: ["screen", "gym/board", name],
+    queryFn: async () => {
+      sent.push(name);
+      return answer;
+    },
+    gcTime: 0,
+  });
+}
+
+describe("finding what a screen reads", () => {
+  it("fetches its reads, then the ones that need their answers", async () => {
+    const sent: string[] = [];
+    const read = reader(sent);
+    function Board() {
+      const board = useQuery(read("board", { owner: "ana" }));
+      const owner = (board.data as { owner: string } | undefined)?.owner;
+      useQuery({ ...read(`person ${owner}`), enabled: Boolean(owner) });
+      return null;
+    }
+    const queryClient = client();
+    const keys = await fetchReads(queryClient, createElement(Board));
+    expect(sent).toEqual(["board", "person ana"]);
+    expect(keys.map((key) => key[2])).toEqual(["board", "person ana"]);
+    expect(queryClient.getQueryData(["screen", "gym/board", "board"])).toEqual({ owner: "ana" });
+  });
+
+  it("sends no read that is off, and runs no effect", async () => {
+    const sent: string[] = [];
+    const read = reader(sent);
+    const ran = vi.fn();
+    function Board() {
+      useQuery({ ...read("off"), enabled: false });
+      useQuery({ ...read("none"), queryFn: skipToken });
+      useEffect(() => ran());
+      return null;
+    }
+    expect(await fetchReads(client(), createElement(Board))).toEqual([]);
+    expect(sent).toEqual([]);
+    expect(ran).not.toHaveBeenCalled();
+  });
+
+  it("fetches the first page of a list read page by page", async () => {
+    const queryClient = client();
+    function List() {
+      useInfiniteQuery({
+        queryKey: ["screen", "gym/list"],
+        queryFn: async ({ pageParam }) => `page ${pageParam}`,
+        initialPageParam: 1,
+        getNextPageParam: () => undefined,
+      });
+      return null;
+    }
+    await fetchReads(queryClient, createElement(List));
+    expect(queryClient.getQueryData(["screen", "gym/list"])).toEqual({
+      pages: ["page 1"],
+      pageParams: [1],
+    });
+  });
+
+  it("leaves a read that fails to the screen, and asks once", async () => {
+    let asked = 0;
+    function Board() {
+      useQuery({
+        queryKey: ["screen", "gym/board"],
+        queryFn: async () => {
+          asked += 1;
+          throw new Error("refused");
+        },
+      });
+      return null;
+    }
+    await fetchReads(client(), createElement(Board));
+    expect(asked).toBe(1);
+  });
+
+  it("still fetches what a screen asked for before it stopped", async () => {
+    const sent: string[] = [];
+    const read = reader(sent);
+    function Board(): never {
+      useQuery(read("board"));
+      throw new Error("needs the page");
+    }
+    await fetchReads(client(), createElement(Board));
+    expect(sent).toEqual(["board"]);
+  });
+});
+
+describe("holding what was read", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const SCOPE = "gym/board";
+  /** A screen's reads, answered when the test says. */
+  function slow(queryClient: QueryClient, name: string, sent: string[]) {
+    let answer = () => {};
+    const fetch = () => {
+      sent.push(name);
+      return new Promise<string[][]>((resolve) => {
+        answer = () => {
+          const key = ["screen", SCOPE, name];
+          queryClient.setQueryData(key, name);
+          resolve([key]);
+        };
+      });
+    };
+    return { fetch, answer: () => answer() };
+  }
+  const held = (queryClient: QueryClient, name: string) =>
+    queryClient.getQueryData(["screen", SCOPE, name]);
+
+  it("sends one screen's reads at a time along a menu, then only the last one's", async () => {
+    const queryClient = client();
+    const screens = new OpenScreens(queryClient);
+    const sent: string[] = [];
+    const reads = ["a", "b", "c", "d"].map((name) => slow(queryClient, name, sent));
+    reads.forEach((read, i) => {
+      screens.openAhead(String(i), SCOPE, read.fetch);
+    });
+    expect(sent).toEqual(["a"]);
+    reads[0]?.answer();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sent).toEqual(["a", "d"]);
+  });
+
+  it("opens a screen at once while another's reads are fetched ahead", () => {
+    const queryClient = client();
+    const screens = new OpenScreens(queryClient);
+    const sent: string[] = [];
+    screens.openAhead("a", SCOPE, slow(queryClient, "a", sent).fetch);
+    void screens.open("b", SCOPE, slow(queryClient, "b", sent).fetch);
+    expect(sent).toEqual(["a", "b"]);
+  });
+
+  it("forgets a screen's data when it closes, and one never opened after a while", async () => {
+    const queryClient = client();
+    const screens = new OpenScreens(queryClient);
+    const read = slow(queryClient, "a", []);
+    void screens.open("a", SCOPE, read.fetch);
+    read.answer();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(screens.ready("a")).toBe(true);
+    const leave = screens.show("a", SCOPE);
+    await vi.advanceTimersByTimeAsync(HOLD_MS * 2);
+    expect(held(queryClient, "a")).toBe("a");
+    leave();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(held(queryClient, "a")).toBeUndefined();
+    expect(screens.ready("a")).toBe(false);
+
+    const again = slow(queryClient, "a", []);
+    void screens.open("a", SCOPE, again.fetch);
+    again.answer();
+    await vi.advanceTimersByTimeAsync(HOLD_MS - 1);
+    expect(held(queryClient, "a")).toBe("a");
+    await vi.advanceTimersByTimeAsync(1);
+    expect(held(queryClient, "a")).toBeUndefined();
+  });
+
+  it("keeps the next record's data when the same screen's last record closes", async () => {
+    const queryClient = client();
+    const screens = new OpenScreens(queryClient);
+    const [one, two] = [slow(queryClient, "one", []), slow(queryClient, "two", [])];
+    void screens.open("one", SCOPE, one.fetch);
+    one.answer();
+    await vi.advanceTimersByTimeAsync(0);
+    const leave = screens.show("one", SCOPE);
+    void screens.open("two", SCOPE, two.fetch);
+    two.answer();
+    await vi.advanceTimersByTimeAsync(0);
+    leave();
+    screens.show("two", SCOPE);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(held(queryClient, "one")).toBeUndefined();
+    expect(held(queryClient, "two")).toBe("two");
+  });
+
+  it("opens a screen whose read never answers", async () => {
+    const queryClient = client();
+    const screens = new OpenScreens(queryClient);
+    let open = false;
+    void screens.open("a", SCOPE, slow(queryClient, "a", []).fetch).then(() => {
+      open = true;
+    });
+    await vi.advanceTimersByTimeAsync(7_999);
+    expect(open).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(open).toBe(true);
+  });
+});
