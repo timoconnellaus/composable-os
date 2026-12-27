@@ -159,7 +159,8 @@ The manifest was written on paper first. What it could not express is this list.
 - Video hosting. A demo video is a link, or a media item from stage 28.
 - Chat between coach and client.
 - Wearables, bar-speed devices and other automatic logging.
-- Nutrition, body measurements, assessments and testing protocols.
+- Nutrition, body measurements, assessments and testing protocols. (*2026-12-26:* tests and body
+  scans are stage [172](172-tests-scans-and-goals.md); scans are turned off to start.)
 - Selling a program by itself (stage 42 and `sellable`).
 
 ## Acceptance criteria

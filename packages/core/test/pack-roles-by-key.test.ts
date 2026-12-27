@@ -146,6 +146,8 @@ describe("one role per key", () => {
       // Phases and warm-ups, read whole by the class builder (stage 93 step 21, ADR 1300).
       "programs.phase",
       "programs.warmup",
+      "programs.test",
+      "programs.bodynumber",
     ]);
     expect(coach?.description).toMatch(/^Classes: .* Clients: .* Shifts: /);
     // Every label is listed once.

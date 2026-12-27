@@ -26,9 +26,9 @@ const INTER = [
 const interPath = (file: string) => `./node_modules/@expo-google-fonts/inter/${file}`;
 
 /**
- * What the phone says when it asks for its camera and photos, for a photo or a doctor's letter
- * (the native-photos block). Only an app that has Expo's modules for them asks: `cos add` brings
- * them with the block.
+ * What the phone says when it asks for its camera and photos, for a photo or a file such as a
+ * doctor's letter (the native-photos block). Only an app that has Expo's modules for them asks:
+ * `cos add` brings them with the block.
  */
 const PHOTOS: NonNullable<ExpoConfig["plugins"]> = [
   [

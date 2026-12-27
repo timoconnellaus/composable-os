@@ -15,9 +15,9 @@ Drawn with dummy data.
 | Skin | native |
 | Pack | the base layer |
 | Add it | `cos add native-photos` |
-| Files | `add-photo.tsx`, `device.ts`, `member-photo.tsx`, `photo-viewer.tsx`, `profile-photo.tsx`, `LICENSE` |
+| Files | `add-photo.tsx`, `device.ts`, `member-photo.tsx`, `open-file.ts`, `photo-viewer.tsx`, `profile-photo.tsx`, `LICENSE` |
 | Depends on | [native-base](/reference/blocks/native-base/) |
-| Packages | `@composable-os/client`, `expo-document-picker`, `expo-file-system`, `expo-image-picker`, `expo-media-library`, `lucide-react-native` |
+| Packages | `@composable-os/client`, `expo-document-picker`, `expo-file-system`, `expo-image-picker`, `expo-media-library`, `expo-sharing`, `lucide-react-native` |
 
 ## Operations it calls
 
