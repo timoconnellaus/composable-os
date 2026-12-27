@@ -13,10 +13,10 @@
 //                   month) always waits so, dearer or not, and starts its own schedule then.
 //   a move          the price agreed at joining to follow a short one (stage 151, ADR 2111): the
 //                   host asks for it by itself (moves.ts), followed here as a downgrade is.
-//   a pause         staff only, for a set time within the plan's bounds: the provider's own pause
+//   a pause         for a set time, by the rules of pausing.ts: the provider's own pause
 //                   (status `paused`: no invoices; the host gives and spends nothing), resumed by
 //                   the provider on its date with a new period, charged less the unused time of the
-//                   period it was paused in. Ended early, or withdrawn before it starts, by staff.
+//                   period it was paused in. Ended early or withdrawn before it starts, or its end moved.
 //
 // Each is a row of core_subscription_change, written in the operation's batch before the provider
 // is asked (the call is made after the commit, so two asked at once ask the provider once: the
@@ -48,10 +48,10 @@ import { callerOf } from "../records/transitions.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { enforceWhoPurchase, WHO_RULES } from "../who-can/enforce.ts";
 import { changedDeal, writeNextDeal } from "./deals.ts";
-import { refuseWithoutBoth } from "./erase.ts";
 import type { SubscriptionRow } from "./events.ts";
 import { expectedLeaving } from "./leaving-parts.ts";
 import { type LeaveTerms, storedLeaveTerms } from "./leaving-terms.ts";
+import { MAX_PAUSE_DAYS } from "./pause-terms.ts";
 import type { ExpectedPart } from "./periods.ts";
 import type { PriceInterval } from "./prices.ts";
 import { priceItem } from "./prices.ts";
@@ -73,9 +73,6 @@ const PRORATION_MATCH_MS = 2 * DAY;
  * that lapsed meanwhile is followed as that change, for this long after it lapsed (review of 32b).
  */
 export const LATE_READ_MS = 3 * DAY;
-/** The longest pause the host asks for (the gatekeeper's limit too). */
-export const MAX_PAUSE_DAYS = 366;
-
 /** What a price is to the provider: how much, and every how many of which interval. */
 export interface PriceTerms {
   amount: number;
@@ -482,6 +479,7 @@ export async function requestPlanChange(
       // A contract's last day never gets earlier by changing plan.
       to_committed_until: later(row.committed_until, committed),
       to_leave_terms: changedLeaveTerms(row, plan.leaveTerms ?? null, committed),
+      to_pause_terms: plan.pauseTerms ? JSON.stringify(plan.pauseTerms) : null,
       // One that stops with its contract stops when the later of the two contracts is over.
       to_stops_at: plan.price?.stops ? later(row.committed_until, committed) : null,
       pause_from: null,
@@ -643,7 +641,10 @@ export async function withdrawPlanChange(
  * Until when only the days before a shared payment day are paid (ADR 2112), or null: the
  * subscription's own schedule has not started yet.
  */
-async function heldUntil(ctx: HandlerContext, row: SubscriptionRow): Promise<string | null> {
+export async function heldUntil(
+  ctx: Pick<HandlerContext, "db" | "now">,
+  row: SubscriptionRow,
+): Promise<string | null> {
   const checkout = await ctx.db
     .selectFrom("core_subscription_checkout")
     .select("first_until")
@@ -653,8 +654,8 @@ async function heldUntil(ctx: HandlerContext, row: SubscriptionRow): Promise<str
   return until && Date.parse(until) > Date.parse(ctx.now) ? until : null;
 }
 
-/** The pause bounds the plan allows, in days (ADR 0531), or null when it is never paused. */
-async function pauseBounds(
+/** The pause bounds a plan with no other rules has, in days (ADR 0531); null: it is never paused. */
+export async function pauseBounds(
   ctx: HandlerContext,
   row: SubscriptionRow,
 ): Promise<{ min: number; max: number } | null> {
@@ -673,12 +674,6 @@ async function pauseBounds(
   };
 }
 
-function moment(value: string, field: string): string {
-  const at = Date.parse(value);
-  if (Number.isNaN(at)) throw new ValidationError(`${field} must be a moment`, { field });
-  return new Date(at).toISOString();
-}
-
 export interface RequestedPause {
   id: string;
   changeId: string;
@@ -688,24 +683,30 @@ export interface RequestedPause {
   requested: true;
 }
 
+/** What a pause is kept with, for its fee, the yearly limit and the contract (pausing.ts). */
+export type KeptPause = Partial<
+  Pick<
+    ChangeRow,
+    | "pause_fee"
+    | "pause_counts"
+    | "pause_special"
+    | "pause_no_end"
+    | "pause_let_past"
+    | "contract_to"
+  >
+>;
+
 /**
- * Asks the provider to pause `row` from now (or `from`) until `until` (decision 10: staff only,
- * for a set time within the plan's bounds). The host refuses what the provider would (on trial,
- * unpaid, paused, set to end, or held until a shared payment day, which the provider calls a
- * trial) before asking.
+ * Asks the provider to pause `row` from now (or `from`) until `until`. The business's own rules are
+ * judged before this (pausing.ts); here the host refuses what the provider would (on trial, unpaid,
+ * paused, set to end, or held until a shared payment day, which the provider calls a trial) before
+ * asking.
  */
 export async function requestPause(
   ctx: HandlerContext,
   row: SubscriptionRow,
-  input: { from?: string | undefined; until: string; reason: string },
+  input: { from: string | null; until: string; reason: string; kept?: KeptPause },
 ): Promise<AfterCommit<RequestedPause>> {
-  if (ctx.principal.kind !== "staff") {
-    throw new ValidationError("Only staff pause a subscription", { rule: "staff" });
-  }
-  const bounds = await pauseBounds(ctx, row);
-  if (!bounds) {
-    throw new ValidationError("Subscriptions to this plan are not paused", { rule: "no_pause" });
-  }
   row = await requireActive(ctx, row, "paused");
   const held = await heldUntil(ctx, row);
   if (held) {
@@ -715,16 +716,12 @@ export async function requestPause(
       { subscription: row.id, rule: "before_payment_day", until: held },
     );
   }
-  const from = input.from ? moment(input.from, "from") : null;
-  if (from !== null && from <= ctx.now) {
-    throw new ValidationError("A pause starts now or later", { field: "from", rule: "past" });
-  }
-  const until = moment(input.until, "until");
+  const { from, until } = input;
   const days = (Date.parse(until) - Date.parse(from ?? ctx.now)) / DAY;
-  if (days < bounds.min || days > bounds.max) {
+  if (!(days > 0 && days <= MAX_PAUSE_DAYS + 1 / 12)) {
     throw new ValidationError(
-      `A pause of this plan is from ${bounds.min} to ${bounds.max} days; this is ${Math.round(days * 10) / 10}`,
-      { field: "until", rule: "pause_length", min: bounds.min, max: bounds.max },
+      `A pause is at most ${MAX_PAUSE_DAYS} days at a time, and starts before it ends`,
+      { field: "until", rule: "pause_length", max: MAX_PAUSE_DAYS },
     );
   }
   await claimChangeSlot(ctx, row);
@@ -757,6 +754,7 @@ export async function requestPause(
       requested_at: ctx.now,
       applied_at: null,
       updated_at: ctx.now,
+      ...input.kept,
     }),
   );
   return afterCommit(async () => {
@@ -777,30 +775,6 @@ export async function requestPause(
       requested: true as const,
     };
   });
-}
-
-/**
- * Asks the provider to end `row`'s pause now (a new period charged from today), or to withdraw a
- * pause asked for that has not started. Staff only. What came of it is kept on the pause
- * (`end_outcome`): one refused or unknown shows on the subscription, and is asked again the same way.
- * A pause not yet started is withdrawn only once the gatekeeper says the call was sent; one running
- * ends when the provider's read says so.
- */
-export async function requestUnpause(
-  ctx: HandlerContext,
-  row: SubscriptionRow,
-  reason: string,
-): Promise<AfterCommit<{ id: string; asked: "sent" | "pending" | "unknown"; requested: true }>> {
-  if (ctx.principal.kind !== "staff") {
-    throw new ValidationError("Only staff end a pause", { rule: "staff" });
-  }
-  refuseWithoutBoth(row);
-  const ask = await pauseToEnd(ctx, row);
-  return afterCommit(async () => ({
-    id: row.id,
-    asked: await ask(reason),
-    requested: true as const,
-  }));
 }
 
 /**
@@ -853,6 +827,48 @@ export async function pauseToEnd(
   };
 }
 
+/**
+ * Moves the end of `row`'s running pause to `until`. Nothing is charged by it. `keep` is written with
+ * the new end, once the provider has it.
+ */
+export async function movePauseEnd(
+  ctx: HandlerContext,
+  row: SubscriptionRow,
+  change: ChangeRow,
+  until: string,
+  keep: Partial<ChangeRow> = {},
+): Promise<"sent" | "pending" | "unknown"> {
+  const asked = await askProvider(
+    ctx,
+    row,
+    change.id,
+    "move",
+    "unpauseSubscription",
+    {
+      subscriptionId: row.id,
+      subscriptionRef: row.provider_ref,
+      pauseId: change.id,
+      until,
+      reason: change.reason,
+    },
+    { end_moved_to: until },
+  );
+  if (asked === "sent") await writeMovedEnd(ctx, change.id, until, keep);
+  return asked;
+}
+
+/** The new end of a pause, once the provider has it: at once, or when its approval was given. */
+export const writeMovedEnd = (
+  ctx: HandlerContext,
+  changeId: string,
+  until: string,
+  keep: Partial<ChangeRow> = {},
+) =>
+  recordOutcome(ctx, changeId, "move", { pause_until: until, move_outcome: "sent", ...keep }, [
+    "requested",
+    "applied",
+  ]);
+
 /** Said when this host's own policy denied a call, so it was never sent. */
 export const POLICY_DENIED =
   "This was not sent to the payment provider: the approval policy blocks it, so nothing changed";
@@ -902,7 +918,7 @@ export type AskContext = Pick<HandlerContext, "db" | "integrations" | "operation
 async function recordOutcome(
   ctx: AskContext,
   changeId: string,
-  what: "call" | "end" | "withdraw",
+  what: "call" | "end" | "withdraw" | "move",
   values: Partial<ChangeRow>,
   fromStates: ChangeRow["state"][],
 ): Promise<boolean> {
@@ -949,31 +965,43 @@ export async function askProvider(
   ctx: AskContext,
   row: SubscriptionRow,
   changeId: string,
-  which: "call" | "end",
+  which: "call" | "end" | "move",
   method: "changeSubscription" | "pauseSubscription" | "unpauseSubscription" | "voidPendingUpdate",
   request: Record<string, unknown>,
+  /** Written on the change with what came of it. */
+  more: Partial<ChangeRow> = {},
 ): Promise<"sent" | "pending" | "unknown"> {
   const at = new Date().toISOString();
-  const record = (outcome: CallOutcome, error: string | null) =>
-    which === "call"
+  // The approval it waits for, so that it is never asked for twice (stage 180).
+  const record = (outcome: CallOutcome, error: string | null, approval: string | null = null) =>
+    which === "move"
       ? recordOutcome(
           ctx,
           changeId,
-          "call",
-          {
-            call_outcome: outcome,
-            call_error: error,
-            ...(outcome === "refused" ? { state: "lapsed" as const } : {}),
-          },
-          ["requested", "waiting"],
+          "move",
+          { ...more, move_outcome: outcome, approval_id: approval },
+          ["requested", "applied"],
         )
-      : recordOutcome(
-          ctx,
-          changeId,
-          "end",
-          { end_outcome: outcome, end_error: error, end_at: at },
-          ["requested", "waiting", "applied"],
-        );
+      : which === "call"
+        ? recordOutcome(
+            ctx,
+            changeId,
+            "call",
+            {
+              call_outcome: outcome,
+              call_error: error,
+              approval_id: approval,
+              ...(outcome === "refused" ? { state: "lapsed" as const } : {}),
+            },
+            ["requested", "waiting"],
+          )
+        : recordOutcome(
+            ctx,
+            changeId,
+            "end",
+            { end_outcome: outcome, end_error: error, end_at: at, approval_id: approval },
+            ["requested", "waiting", "applied"],
+          );
   const target = await paymentsTarget(ctx.db);
   if (target.provider !== row.provider) {
     const message = `This subscription is with ${row.provider}, and payments now use ${target.provider}`;
@@ -989,7 +1017,7 @@ export async function askProvider(
     return "unknown";
   }
   const { outcome, error, denied } = callOutcomeOf(result);
-  await record(outcome, error);
+  await record(outcome, error, result.pending[0]?.actionId ?? null);
   if (denied) {
     throw new ConflictError(POLICY_DENIED, {
       subscription: row.id,
@@ -1076,7 +1104,12 @@ export function followChange(
     // A move was agreed at joining, and what leaving takes with it: nothing of it changes.
     ...(change.kind === "move"
       ? {}
-      : { leave_terms: change.to_leave_terms ?? row.leave_terms, stops_at: change.to_stops_at }),
+      : {
+          leave_terms: change.to_leave_terms ?? row.leave_terms,
+          // The new plan's; none kept: the plan's as they are now (ADR 2220).
+          pause_terms: change.to_pause_terms,
+          stops_at: change.to_stops_at,
+        }),
     ...NO_MOVE,
   });
   if (change.kind === "move") {

@@ -50,6 +50,7 @@ import {
   storedLeaveTerms,
   totalOf,
 } from "./leaving-terms.ts";
+import { endPause, feeToday } from "./pausing.ts";
 import { askToEndOrKeep } from "./subscriptions.ts";
 import { addPeriods } from "./terms.ts";
 
@@ -101,7 +102,7 @@ export interface LeavingPicture {
 }
 
 /** Where a subscription stands for leaving: when its next payment is and what follows. */
-interface Standing {
+export interface Standing {
   schedule: Schedule;
   /** Taken at once: the period a paused one starts again with, less what was left of the last. */
   now: ComingPayment | null;
@@ -121,7 +122,7 @@ export async function openLeaving(db: Db, subscriptionId: string): Promise<Leavi
 }
 
 /** What was left of the period a pause began in, which the provider takes off the next payment. */
-async function pauseCredit(db: Db, row: SubscriptionRow): Promise<number> {
+export async function pauseCredit(db: Db, row: SubscriptionRow): Promise<number> {
   const pause = await db
     .selectFrom("core_subscription_change")
     .select("applied_at")
@@ -146,7 +147,7 @@ async function pauseCredit(db: Db, row: SubscriptionRow): Promise<number> {
   return Math.min(row.amount, Math.round((row.amount * left) / whole));
 }
 
-async function standingOf(db: Db, row: SubscriptionRow, now: string): Promise<Standing> {
+export async function standingOf(db: Db, row: SubscriptionRow, now: string): Promise<Standing> {
   const price = { amount: row.amount, interval: row.interval, count: row.interval_count };
   const { open } = await openChange(db, row.id, now);
   // A cheaper plan asked for starts at the next payment; the price agreed at joining on its day.
@@ -229,9 +230,9 @@ async function paymentsSince(
   return made.size;
 }
 
-const zoneOf = async (db: Db) => (await loadGeneralSettings(db)).timezone || "UTC";
+export const zoneOf = async (db: Db) => (await loadGeneralSettings(db)).timezone || "UTC";
 
-async function waitingCharges(db: Db, subscriptionId: string, leaveOut: string | null) {
+export async function waitingCharges(db: Db, subscriptionId: string, leaveOut: string | null) {
   const rows = await db
     .selectFrom("core_pending_charge")
     .select(["id", "title", "amount"])
@@ -258,6 +259,9 @@ async function pictureOf(
   const standing = await standingOf(db, row, now);
   const { schedule, before } = standing;
   const charges = await waitingCharges(db, row.id, null);
+  // Leaving ends the pause today, and what it cost by then goes with the first payment.
+  const pauseFee = row.state === "paused" ? await feeToday(db, row, now, zone) : 0;
+  if (pauseFee > 0) charges.push({ title: "Pause", amount: pauseFee });
   const contract =
     row.committed_until && at(row.committed_until) > at(now) ? row.committed_until : null;
   const option = (how: LeavingOption["how"], endsAt: string): LeavingOption => {
@@ -349,7 +353,7 @@ export function stayingCosts(row: SubscriptionRow): number {
   return at(whole) > at(end) + HOUR ? Math.max(0, row.amount - paid) : 0;
 }
 
-function askedBy(ctx: HandlerContext): string {
+export function askedBy(ctx: HandlerContext): string {
   const caller = ctx.principal;
   return caller.kind === "customer"
     ? `customer:${caller.customerId}`
@@ -457,7 +461,7 @@ const alreadyLeaving = (row: SubscriptionRow, open: LeavingRow) =>
     { subscription: row.id, leaving: open.id, rule: "already_leaving" },
   );
 
-async function tellAdmins(
+export async function tellManagers(
   ctx: HandlerContext,
   row: SubscriptionRow,
   key: string,
@@ -578,7 +582,7 @@ export async function leave(
     requested: true,
   };
   if (asks) {
-    await tellAdmins(
+    await tellManagers(
       ctx,
       row,
       `asked:${id}`,
@@ -724,7 +728,7 @@ async function prepareAsk(
   const atOnce = !paused || at(endsAt) <= at(ctx.now);
   // The pause ends first; the last day is asked for once it is running again (the sweep).
   if (paused && !atOnce) {
-    const resume = await pauseToEnd(ctx, row).catch(() => null);
+    const resume = await endPause(ctx, row).catch(() => null);
     if (resume) {
       return async () => {
         if (!(await stillLeaving(ctx, leaving))) return null;
@@ -956,7 +960,7 @@ export async function stay(
       .executeTakeFirst();
     // Taken with the last payment already: theirs to have back, which a person decides.
     if (charge?.state === "taken") {
-      await tellAdmins(
+      await tellManagers(
         ctx,
         row,
         `fee:${open.id}`,
@@ -1132,7 +1136,7 @@ export async function sweepLeaving(
     }
     if (!ask) continue;
     if (leaving.call_outcome === "refused") {
-      await tellAdmins(
+      await tellManagers(
         ctx,
         row,
         `refused:${leaving.id}`,

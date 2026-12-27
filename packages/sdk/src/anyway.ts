@@ -105,3 +105,35 @@ export async function throughAnyway<T>(
     }
   }
 }
+
+/**
+ * The rules about pausing (stage 162, ADR 2221) staff may go past, each by its refusal's code. Kept
+ * on the pause, not on a record, so they are no option of `anywayFields`.
+ */
+export const PAUSE_ANYWAY = [
+  "no_pause",
+  "pause_special",
+  "pause_owes",
+  "pause_first",
+  "pause_notice",
+  "pause_day",
+  "pause_length",
+  "pause_times",
+  "pause_limit",
+] as const;
+export const pauseAnywaySchema = z
+  .object({
+    rules: z
+      .array(z.enum(PAUSE_ANYWAY))
+      .min(1)
+      .max(PAUSE_ANYWAY.length)
+      .describe("The rules you were shown: each refusal's code. Any other rule still refuses"),
+    reason: z.string().trim().min(1).max(ANYWAY_REASON_MAX).describe("Why, in your words"),
+  })
+  .strict()
+  .describe(
+    "Pause although the plan's rules say no: too long, too often, too soon, without enough notice, " +
+      "or while money is owed. Only a person on the staff, after being shown the rule; kept with the " +
+      "reason.",
+  );
+export type PauseAnyway = z.infer<typeof pauseAnywaySchema>;

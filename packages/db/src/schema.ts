@@ -5264,7 +5264,13 @@ export interface CoreSubscriptionMailTable {
   id: string;
   subscription_id: string;
   person_id: Defaulted<string | null>;
-  what: "joined" | "contract_ends" | "leaving" | "declined";
+  what:
+    | "joined"
+    | "contract_ends"
+    | "leaving"
+    | "declined"
+    | "pause_agreed"
+    | "pause_declined";
   about: string;
   to_address: string;
   state: "queued" | "sending" | "sent" | "waiting" | "failed" | "cancelled";

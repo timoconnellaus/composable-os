@@ -37,6 +37,7 @@ import { viewColumnOf } from "../records/columns.ts";
 import { jsonList } from "../records/common.ts";
 import type { Mover, TransitionOutcome } from "../records/transitions.ts";
 import { loadGeneralSettings } from "../settings.ts";
+import { pausesPlanned } from "../subscriptions/pauses-planned.ts";
 import { localParts } from "../time/local.ts";
 import { buyableSource, orgReader, scopeOf, visibleSource } from "../visibility/index.ts";
 import {
@@ -476,6 +477,8 @@ export interface Candidate {
   id: string;
   values: Values;
   terms: StoredTerms;
+  /** A pause of the subscription behind it that has not started: it pays for nothing in it. */
+  away?: { from: string; until: string } | undefined;
 }
 
 /**
@@ -503,6 +506,7 @@ export async function holdersOf(
     .orderBy("record_id")
     .limit(200)
     .execute()) as TermsRow[];
+  const away = await pausesPlanned(ctx.db, rows);
   const out: Candidate[] = [];
   for (const row of rows) {
     const object = objects.find((o) => o.name === row.object_type) as ObjectDefinition;
@@ -516,6 +520,7 @@ export async function holdersOf(
       id: row.record_id,
       values: { ...values, ...(await relatedTerms(ctx, object, on, values)) },
       terms: fromTermsRow(row),
+      away: away.get(`${object.name}:${row.record_id}`),
     });
   }
   return out;
@@ -623,6 +628,10 @@ export function cannotPay(
     (terms.untilDate && atDate > terms.untilDate)
   ) {
     return "ended";
+  }
+  const { away } = candidate;
+  if (away && Date.parse(at) >= Date.parse(away.from) && Date.parse(at) < Date.parse(away.until)) {
+    return "paused";
   }
   if (coveringOf(candidate, spender, values, places)) return null;
   // Only where it is stands in the way: said as such, with what does work there.

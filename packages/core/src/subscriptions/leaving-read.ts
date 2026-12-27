@@ -37,7 +37,7 @@ export const termsTold = (terms: LeaveTerms | null) =>
  * injury, say), its proof and staff's answer. The person themselves, and staff who manage
  * subscriptions; any other staff read the days and the payments only.
  */
-function readsWords(ctx: HandlerContext): boolean {
+export function readsWords(ctx: HandlerContext): boolean {
   if (ctx.principal.kind === "customer") return true;
   return (
     ctx.principal.kind === "staff" &&

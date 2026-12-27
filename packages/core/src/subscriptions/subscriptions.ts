@@ -562,6 +562,7 @@ export async function startSubscription(
       first_until: waits ? null : (terms.first?.until ?? null),
       fees: fees.length ? JSON.stringify(fees) : null,
       leave_terms: leaveTerms ? JSON.stringify(leaveTerms) : null,
+      pause_terms: plan.pauseTerms ? JSON.stringify(plan.pauseTerms) : null,
       starts_at: terms.startsLater ? morningOf(terms.startsLater, timeZone) : null,
       stops_at: waits ? null : terms.stopsAt,
       trial_days: trialDays,

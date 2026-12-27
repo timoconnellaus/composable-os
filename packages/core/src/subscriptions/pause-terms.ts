@@ -11,6 +11,12 @@ import { addLocalDays, localParts, parseLocalDate, wallClockToIso } from "../tim
 import type { PriceInterval } from "./prices.ts";
 import { addPeriods } from "./terms.ts";
 
+export interface Paid {
+  amount: number;
+  interval: PriceInterval;
+  count: number;
+}
+
 const DAY = 86_400_000;
 /** The longest pause the host asks for (the gatekeeper's limit too). */
 export const MAX_PAUSE_DAYS = 366;
@@ -75,6 +81,7 @@ export function pauseTermsOf(
   if (who !== "members" && who !== "ask" && who !== "special") return null;
   const unit = readPlan(plan.unit) === "months" ? "months" : "weeks";
   const own = price?.rule === "own" ? price : null;
+  const amount = own?.amount ?? toMinorUnits(readPlan(plan.amount), currency);
   const longest = unit === "months" ? 12 : 52;
   const min = Math.min(longest, whole(readPlan(plan.min)) ?? 1);
   const max = Math.min(longest, own?.max ?? whole(readPlan(plan.max)) ?? longest);
@@ -95,12 +102,11 @@ export function pauseTermsOf(
         ? { in: readPlan(plan.mostIn) === "rolling" ? "rolling" : "year", length, times }
         : null,
     noticeDays: Math.min(MAX_PAUSE_DAYS, whole(readPlan(plan.notice)) ?? 0),
-    fee: feeOf(
-      readPlan(plan.fee),
-      own?.amount ?? toMinorUnits(readPlan(plan.amount), currency),
-      whole(readPlan(plan.share)),
-      unit,
-    ),
+    // A price that says 0 is free to pause, whatever way the plan charges.
+    fee:
+      own?.amount === 0
+        ? null
+        : feeOf(readPlan(plan.fee), amount, whole(readPlan(plan.share)), unit),
     starts: readPlan(plan.starts) === "payment" ? "payment" : "any",
     notFirst:
       firstUnit === "contract"
@@ -167,7 +173,6 @@ export const staffTerms = (min: number, max: number): PauseTerms => ({
 /** The rules for a special reason: outside every limit of the plan's, and free where it says so. */
 export const specialTerms = (terms: PauseTerms, reason: PauseReason): PauseTerms => ({
   ...terms,
-  who: "special",
   unit: reason.longest?.unit ?? "months",
   min: 0,
   max: reason.longest?.count ?? 12,
@@ -184,9 +189,18 @@ export function storedPauseTerms(stored: unknown): PauseTerms | null {
   const value = typeof stored === "string" ? (JSON.parse(stored) as unknown) : stored;
   return value && typeof value === "object" ? (value as PauseTerms) : null;
 }
-export function storedPauseFee(stored: unknown): PauseFee | null {
+/**
+ * What one pause costs, kept on it (`pause_fee`) with all that works it out: the price then, and when
+ * the next payment would have been. A paused subscription no longer says when that was.
+ */
+export interface KeptFee {
+  fee: PauseFee | null;
+  price: Paid;
+  paidUntil: string;
+}
+export function storedPauseFee(stored: unknown): KeptFee | null {
   const value = typeof stored === "string" ? (JSON.parse(stored) as unknown) : stored;
-  return value && typeof value === "object" ? (value as PauseFee) : null;
+  return value && typeof value === "object" ? (value as KeptFee) : null;
 }
 
 // --- Days -------------------------------------------------------------------------------------------
@@ -264,7 +278,7 @@ export interface PauseFacts {
   today: Day;
   /** The day the subscription started. */
   joined: Day;
-  /** The contract's last day, or null when it has none or it is over. */
+  /** The day the contract is over, or null when it has none or it is over already. */
   contract: Day | null;
   /** The other pauses counted, as they were really paused. */
   others: readonly PauseSpan[];
@@ -334,7 +348,7 @@ export function useOf(
 export function firstDay(terms: PauseTerms, facts: PauseFacts): Day | null {
   const { notFirst } = terms;
   if (!notFirst) return null;
-  if (notFirst.unit === "contract") return facts.contract === null ? null : facts.contract + 1;
+  if (notFirst.unit === "contract") return facts.contract;
   return plusUnits(facts.joined, notFirst.unit, notFirst.count);
 }
 
@@ -457,12 +471,6 @@ const LENGTH_RULES: ReadonlySet<PauseRule> = new Set([
 
 // --- What it costs ------------------------------------------------------------------------------------
 
-interface Paid {
-  amount: number;
-  interval: PriceInterval;
-  count: number;
-}
-
 /** How many whole units reach from one day to another: 10 days are 2 weeks. */
 export function wholeUnits(from: Day, back: Day, unit: "weeks" | "months"): number {
   return back <= from ? 0 : Math.ceil(lengthBetween(from, back, unit) - NEAR);
@@ -491,15 +499,15 @@ export function feeBy(fee: PauseFee | null, price: Paid, from: Day, day: Day): n
 }
 
 /**
- * The payment moments inside a pause that a fee is taken at: none for a pause no longer than one
- * payment covers. `paidUntil` is when the next payment would have been.
+ * The usual payment dates inside a pause that its fee is taken at: none for a pause no longer than one
+ * payment covers, whose fee goes on the payment that starts them again.
  */
-export function feeMoments(price: Paid, paidUntil: string, from: string, until: string): string[] {
+export function feeMoments({ price, paidUntil }: KeptFee, from: string, until: string): string[] {
   const at = (iso: string) => Date.parse(iso);
-  // An hour or so either way, when the clocks change.
+  // Half a day either way: a clock change is not another payment.
   if (at(until) <= at(addPeriods(from, price.interval, price.count)) + DAY / 2) return [];
   const out: string[] = [];
-  for (let n = 0; n < 60; n += 1) {
+  for (let n = 0; n < 1000; n += 1) {
     const moment = addPeriods(paidUntil, price.interval, price.count * n);
     // The last one is the payment that starts them again, or so near it that it is.
     if (at(moment) >= at(until) - DAY / 2) break;
@@ -508,16 +516,20 @@ export function feeMoments(price: Paid, paidUntil: string, from: string, until: 
   return out;
 }
 
-/** The moments payments are taken or would be, from `paidUntil` on, for a year and a half. */
-export function paymentMoments(price: Paid, paidUntil: string, now: string): string[] {
-  const out: string[] = [];
-  const last = Date.parse(now) + LOOK_AHEAD_DAYS * DAY;
-  for (let n = 0; n < 200; n += 1) {
-    const moment = addPeriods(paidUntil, price.interval, price.count * n);
-    if (Date.parse(moment) > last) break;
-    if (Date.parse(moment) > Date.parse(now)) out.push(moment);
+/** The unused part of the period `from` falls in, which the provider takes off the next payment. */
+export function unusedAt(
+  price: Paid,
+  period: { start: string; end: string },
+  from: string,
+): number {
+  let { start, end } = period;
+  for (let n = 1; Date.parse(end) < Date.parse(from) && n < 1000; n += 1) {
+    start = end;
+    end = addPeriods(period.end, price.interval, price.count * n);
   }
-  return out;
+  const left = Date.parse(end) - Date.parse(from);
+  const whole = Math.max(1, Date.parse(end) - Date.parse(start));
+  return Math.min(price.amount, Math.max(0, Math.round((price.amount * left) / whole)));
 }
 
 // --- The contract ---------------------------------------------------------------------------------------

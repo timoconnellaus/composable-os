@@ -1306,8 +1306,10 @@ export async function releaseBookingsAhead(
   row: SubscriptionRow,
   limit: number,
   from: string = ctx.now,
+  /** Before this moment only: a pause's end. Null: every one after `from`. */
+  until: string | null = null,
 ): Promise<{ released: number; left: boolean }> {
-  const { bookings, more } = await bookingsPaidBy(ctx, row, limit, from);
+  const { bookings, more } = await bookingsPaidBy(ctx, row, limit, from, until);
   let released = 0;
   for (const r of bookings.slice(0, limit)) {
     const object = getObject(r.type);
@@ -1328,12 +1330,13 @@ export interface PaidBooking {
   time: string;
 }
 
-/** What `releaseBookingsAhead` would release, soonest first: those after `from`. */
+/** What `releaseBookingsAhead` would release, soonest first: those after `from`, before `until`. */
 export async function bookingsPaidBy(
   ctx: HandlerContext,
   row: SubscriptionRow,
   limit: number,
   from: string = ctx.now,
+  until: string | null = null,
 ): Promise<{ bookings: PaidBooking[]; more: boolean }> {
   const grant = await ctx.db
     .selectFrom("core_subscription_grant")
@@ -1383,7 +1386,8 @@ export async function bookingsPaidBy(
       .where("object_type", "=", grant.object_type)
       .where("record_id", "=", grant.record_id)
       .where("returned_at", "is", null)
-      .where("at", ">", from);
+      .where("at", until ? ">=" : ">", from)
+      .$if(until !== null, (q) => q.where("at", "<", until as string));
     if (after) {
       query = query.where((eb) =>
         eb.or([
@@ -1455,7 +1459,8 @@ export async function bookingsPaidBy(
       const ahead: { type: string; id: string; time: string }[] = [];
       for (const w of payable) {
         const time = w.rel ? times.get(w.rel) : null;
-        if (time && at(time) > at(from)) ahead.push({ type: object.name, id: w.id, time });
+        if (time && at(time) > at(from) && (!until || at(time) < at(until)))
+          ahead.push({ type: object.name, id: w.id, time });
       }
       releasable.push(...(await releasableOf(ahead)));
     }

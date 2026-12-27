@@ -17,7 +17,8 @@ ALTER TABLE core_subscription
 
 ALTER TABLE core_subscription_change
   ADD COLUMN to_pause_terms jsonb,
-  -- The fee this pause was asked for with: {"how", "amount" | "percent", "unit"}. Null: free.
+  -- What it costs and all that works it out: {"fee", "price", "paidUntil"}, whose "fee" is null when
+  -- it is free.
   ADD COLUMN pause_fee jsonb,
   -- Whether it counts towards the most in a year. A special reason does not.
   ADD COLUMN pause_counts boolean NOT NULL DEFAULT true,
@@ -75,6 +76,11 @@ CREATE UNIQUE INDEX core_subscription_pause_ask_open
 CREATE INDEX core_subscription_pause_ask_subscription ON core_subscription_pause_ask (subscription_id, created_at);
 CREATE INDEX core_subscription_pause_ask_asked ON core_subscription_pause_ask (asked_at) WHERE state = 'asked';
 CREATE INDEX core_subscription_pause_ask_person ON core_subscription_pause_ask (person_id);
+
+-- Staff's answer is emailed, as their answer about leaving is.
+ALTER TABLE core_subscription_mail DROP CONSTRAINT core_subscription_mail_what_check;
+ALTER TABLE core_subscription_mail ADD CONSTRAINT core_subscription_mail_what_check
+  CHECK (what IN ('joined', 'contract_ends', 'leaving', 'declined', 'pause_agreed', 'pause_declined'));
 
 -- The sweep's read (subscriptions/pausing.ts): pauses that are running.
 CREATE INDEX core_subscription_change_paused
