@@ -283,6 +283,32 @@ describe("holding what was read", () => {
     expect(held(queryClient, "a")).toBeUndefined();
   });
 
+  it("sends nothing for a link hovered in passing once its screen has opened and closed", async () => {
+    const queryClient = client();
+    const screens = new OpenScreens(queryClient);
+    const sent: string[] = [];
+    const first = slow(queryClient, "a", sent);
+    screens.openAhead("a", SCOPE, first.fetch);
+    screens.openAhead("b", SCOPE, slow(queryClient, "b", sent).fetch);
+    screens.show("b", SCOPE)();
+    first.answer();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sent).toEqual(["a"]);
+  });
+
+  it("holds nothing for a screen whose reads came just as it closed", async () => {
+    const queryClient = client();
+    const screens = new OpenScreens(queryClient);
+    const read = slow(queryClient, "a", []);
+    const leave = screens.show("a", SCOPE);
+    const open = screens.open("a", SCOPE, read.fetch);
+    leave();
+    read.answer();
+    await open;
+    await vi.advanceTimersByTimeAsync(0);
+    expect(held(queryClient, "a")).toBeUndefined();
+  });
+
   it("opens a screen whose read never answers", async () => {
     const queryClient = client();
     const screens = new OpenScreens(queryClient);

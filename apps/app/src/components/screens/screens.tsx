@@ -558,6 +558,9 @@ function PackScreenView({
           () => live && setReady(true),
           () => live && setFailed(true),
         );
+    } else {
+      // It came between the first drawing and now (a click while the hover still fetched).
+      setReady(true);
     }
     const left = screens.show(id, scope);
     return () => {

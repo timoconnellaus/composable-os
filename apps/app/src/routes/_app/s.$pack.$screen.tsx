@@ -82,11 +82,11 @@ function ScreenPage() {
     const box = held.current;
     if (!box) return;
     const look = () => {
-      // Still its skeleton (no screen drawn yet): keep the guess. A screen that opens with nothing
-      // to show draws no header, so the page has its title.
+      // Still its skeleton: keep the guess. A screen that opens with nothing to show, or could not
+      // be loaded, draws no header, so the page has its title.
       const drawn = box.querySelector("[data-screen]");
-      if (!drawn) return;
-      setHeader(drawn.querySelector('[data-slot="page-header"]') ? "own" : "page");
+      if (!drawn && box.querySelector('[data-slot="page-skeleton"]')) return;
+      setHeader(drawn?.querySelector('[data-slot="page-header"]') ? "own" : "page");
     };
     look();
     // Before the browser paints: never two titles, nor none.

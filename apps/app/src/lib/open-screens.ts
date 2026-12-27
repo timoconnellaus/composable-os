@@ -24,13 +24,15 @@ interface Opening {
   fetched: boolean;
   /** How many times it is on the page now. */
   shown: number;
+  /** It was on the page and has left: nothing more is held for it. */
+  closed: boolean;
   timer?: ReturnType<typeof setTimeout>;
 }
 
 export class OpenScreens {
   private readonly openings = new Map<string, Opening>();
   private ahead: Promise<void> | null = null;
-  private waiting: (() => Promise<void>) | null = null;
+  private waiting: { id: string; run: () => Promise<void> } | null = null;
 
   constructor(private readonly client: QueryClient) {}
 
@@ -64,7 +66,8 @@ export class OpenScreens {
       clearTimeout(late);
       opening.coming = null;
       opening.fetched = true;
-      if (!opening.shown && this.openings.get(id) === opening) this.forgetLater(id, HOLD_MS);
+      if (!opening.shown && this.openings.get(id) === opening)
+        this.forgetLater(id, opening.closed ? 0 : HOLD_MS);
     });
     return opening.coming;
   }
@@ -74,7 +77,7 @@ export class OpenScreens {
     if (this.ready(id)) return;
     const run = () => this.open(id, scope, fetch);
     if (this.ahead) {
-      this.waiting = run;
+      this.waiting = { id, run };
       return;
     }
     this.ahead = run().finally(() => this.nextAhead());
@@ -84,7 +87,7 @@ export class OpenScreens {
     this.ahead = null;
     const next = this.waiting;
     this.waiting = null;
-    if (next) this.ahead = next().finally(() => this.nextAhead());
+    if (next) this.ahead = next.run().finally(() => this.nextAhead());
   }
 
   /** The screen is on the page; the answer is called when it leaves. */
@@ -92,17 +95,22 @@ export class OpenScreens {
     const opening = this.opening(id, scope);
     clearTimeout(opening.timer);
     opening.shown += 1;
+    opening.closed = false;
+    // It fetches for itself now.
+    if (this.waiting?.id === id) this.waiting = null;
     return () => {
       opening.shown -= 1;
       // After this turn: React may take it away and put it straight back.
-      if (!opening.shown) this.forgetLater(id, 0);
+      if (opening.shown) return;
+      opening.closed = true;
+      this.forgetLater(id, 0);
     };
   }
 
   private opening(id: string, scope: string): Opening {
     let opening = this.openings.get(id);
     if (!opening) {
-      opening = { scope, keys: new Set(), coming: null, fetched: false, shown: 0 };
+      opening = { scope, keys: new Set(), coming: null, fetched: false, shown: 0, closed: false };
       this.openings.set(id, opening);
     }
     return opening;
