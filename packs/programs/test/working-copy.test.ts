@@ -1366,6 +1366,63 @@ describe("a clash where it is not known whether an earlier save landed", () => {
   });
 });
 
+describe("a clash beside blocks added and taken away, after a save that broke", () => {
+  /** Blocks by their exercise's letter, each with its reps. */
+  const blocks = (...of: [string, number][]): Layout => {
+    const layout = program(...of.map(([, reps]) => reps)) as ReturnType<typeof JSON.parse>;
+    of.forEach(([letter], i) => {
+      layout.weeks[0].sessions[0].blocks[i].items[0].exercises[0].exercise = `exc_${letter}`;
+    });
+    return layout;
+  };
+  const lettersOf = (layout: unknown) =>
+    (layout as ReturnType<typeof JSON.parse>).weeks[0].sessions[0].blocks
+      .map((b: ReturnType<typeof JSON.parse>) => b.items[0].exercises[0].exercise.slice(4))
+      .join("");
+  type Block = [string, number];
+  const a: Block = ["a", 5];
+  const b: Block = ["b", 5];
+  const c: Block = ["c", 5];
+  const d: Block = ["d", 5];
+
+  const run = async (first: Layout, theirs: Layout, last: Layout, whose: "mine" | "theirs") => {
+    const h = host();
+    h.elsewhere({ layout: blocks(a, b, c, d) });
+    const { store } = tab(h).open();
+    const { send } = h;
+    h.send = async () => {
+      throw internal();
+    };
+    store.change({ layout: first });
+    await pause();
+    h.send = send;
+    h.elsewhere({ layout: theirs });
+    store.change({ layout: last });
+    await pause();
+    if (store.getState().clash) store.settle(whose);
+    await pause();
+    expect(store.getState()).toMatchObject({ state: "saved", clash: false });
+    return lettersOf(h.record().values.layout);
+  };
+
+  it.each([["at the top"], ["at the end"]])("keeps the block the other added %s", async (where) => {
+    const theirs: [string, number][] = [["a", 6], b, c, d];
+    const o: [string, number] = ["o", 5];
+    const out = await run(
+      blocks(b, c, d),
+      where === "at the top" ? blocks(o, ...theirs) : blocks(...theirs, o),
+      blocks(b, c),
+      "mine",
+    );
+    expect(out).toBe(where === "at the top" ? "obc" : "bco");
+  });
+
+  it.each([["mine"], ["theirs"]] as const)("does not double one put back: %s", async (whose) => {
+    const theirs = blocks(a, b, ["d", 6]);
+    expect(await run(blocks(b, c), theirs, blocks(b, c, d), whose)).toBe("bd");
+  });
+});
+
 describe("two saves that broke, the first of which lands late", () => {
   it("does not take back the second", async () => {
     const h = host();

@@ -21,7 +21,7 @@ import { defaultRandomKey, isRetryable } from "@composable-os/client";
 import type { Layout } from "../layout.ts";
 import { t } from "../messages/en.ts";
 import { faultsOf } from "./faults.ts";
-import { equal, mergePrograms } from "./merge.ts";
+import { equal, mergePrograms, sameShape } from "./merge.ts";
 
 /** How long the builder waits after the last edit before it saves the working copy. */
 export const SAVE_AFTER_MS = 800;
@@ -666,14 +666,20 @@ export function createWorkingCopy({ key, read, send, storage, page }: WorkingCop
         return null;
       }
       const now = theirs;
-      const coach = state.doc;
-      // What the coach changed from either copy they may have started from is theirs to keep.
-      const starts = doubted ? [base.doc, doubted.doc] : [base.doc];
-      const mine = starts.reduce((at, from) => mergePrograms(from, coach, at).value, now.doc);
-      const doc =
-        whose === "mine"
-          ? mine
-          : starts.reduce((at, from) => mergePrograms(from, at, coach).value, now.doc);
+      const [coach, start] = [state.doc, base.doc];
+      /** With the coach's kept over the other's, or the other way round. */
+      const both = (coachFirst: boolean) => {
+        const from = (then: WorkingDoc, at: WorkingDoc) =>
+          (coachFirst ? mergePrograms(then, coach, at) : mergePrograms(then, at, coach)).value;
+        const first = from(start, now.doc);
+        if (!doubted) return first;
+        // What the coach put back since a save that may have landed is theirs too: values only,
+        // as a block missing from one copy may as well be one the other person added.
+        const second = from(doubted.doc, first);
+        return sameShape(first.layout, second.layout) ? second : first;
+      };
+      const mine = both(true);
+      const doc = whose === "mine" ? mine : both(false);
       base = now;
       doubted = null;
       if (equal(doc, now.doc)) {
