@@ -8,6 +8,7 @@ import {
   type Page,
 } from "@playwright/test";
 import { byName } from "./names.ts";
+import { pageStartReport, watchPage } from "./page-start.ts";
 
 /**
  * Installs a shipped pack, as Settings does: when the pack adds its part to a role someone already
@@ -41,8 +42,13 @@ export function unique(prefix = ""): string {
 
 /** Opens a path and waits until React has hydrated (shortcuts and clicks work). */
 export async function open(page: Page, path: string): Promise<void> {
+  watchPage(page);
   await page.goto(path);
-  await expect(page.locator("html[data-hydrated]")).toBeAttached({ timeout: 30_000 });
+  try {
+    await expect(page.locator("html[data-hydrated]")).toBeAttached({ timeout: 30_000 });
+  } catch (error) {
+    throw new Error(`${path} did not start.\n${error}\n${await pageStartReport(page)}`);
+  }
 }
 
 /** Presses a shortcut until `target` shows (the first press can land before hydration ends). */

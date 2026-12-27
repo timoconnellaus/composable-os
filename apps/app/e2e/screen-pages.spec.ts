@@ -43,7 +43,11 @@ test("every pack screen's page has one title", { tag: "@phone" }, async ({ page 
   // A page load for each screen, so the time allowed grows with the screens the packs bring: about
   // two seconds each on CI's slower machines.
   test.setTimeout(60_000 + routes.length * 4_000);
-  for (const route of routes) {
+  for (const [i, route] of routes.entries()) {
+    // Chrome keeps the pages a tab has left in memory until it next collects garbage, and pages
+    // opened this fast can give it no pause to: at 1.6 to 2.1 GB it dropped the page it was loading
+    // (issue #1397). Every ten screens the test asks for the collection a person's pause allows.
+    if (i % 10 === 9) await page.requestGC();
     await open(page, route);
     await expect(page.locator("[data-screen]")).toBeAttached();
     await expect(page.locator("h1:visible"), route).toHaveCount(1);
