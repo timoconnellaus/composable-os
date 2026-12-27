@@ -52,8 +52,9 @@ export const Route = createFileRoute("/_app/setup")({
   loader: (page) =>
     opensWith(page, [
       async (client) => {
-        const { step } = await read("setup.status", {})(client);
-        // The step it opens on.
+        const { step, screen } = await read("setup.status", {})(client);
+        // The step it opens on, for an admin, where the product has no setup of its own.
+        if (!page.context.isAdmin || screen) return;
         if (step === "ai" && page.context.ai) await read("ai.settings", {})(client);
         else if (step === "ai" || step === "policy") await read("policy.get", {})(client);
       },

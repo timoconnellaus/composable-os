@@ -13,14 +13,15 @@
 // `pnpm lint` refuses a page that says neither this nor its skeleton (scripts/rules/pages.mjs), and
 // e2e/pages-open.spec.ts one that opens without something it should have named.
 import type { CoreInput, CoreOperationName, CoreOutput } from "@composable-os/core";
-import type {
-  EnsureQueryDataOptions,
-  FetchInfiniteQueryOptions,
-  QueryClient,
-  QueryKey,
+import {
+  type EnsureQueryDataOptions,
+  type FetchInfiniteQueryOptions,
+  notifyManager,
+  type QueryClient,
+  type QueryKey,
 } from "@tanstack/react-query";
 import { useMatch, useRouter } from "@tanstack/react-router";
-import { type ReactElement, useEffect, useSyncExternalStore } from "react";
+import { type ReactElement, useEffect, useRef, useSyncExternalStore } from "react";
 import { openScreens } from "./open-screens.ts";
 import {
   inBrowser,
@@ -91,8 +92,15 @@ export class PageReads {
     });
     this.coming = Promise.race([all, limit]).then(() => {
       clearTimeout(late);
-      this.done = true;
-      for (const tell of this.told) tell();
+      // Told in the queue that brings each part its answer, so after them: told at once, the page
+      // would draw a part that has not heard yet, still waiting, for a frame.
+      return new Promise((resolve) => {
+        notifyManager.schedule(() => {
+          this.done = true;
+          for (const tell of this.told) tell();
+          resolve();
+        });
+      });
     });
   }
 
@@ -174,15 +182,23 @@ export function usePageComing(): boolean {
   const router = useRouter();
   const id = useMatch({ strict: false, select: (match) => match.id });
   const reads: unknown = useMatch({ strict: false, select: (match) => match.loaderData });
+  const pathname = useMatch({ strict: false, select: (match) => match.pathname });
   const notOpened = reads === NOT_OPENED;
-  // Its loader runs again, here and now, and this time opens it.
-  useEffect(() => {
-    if (!notOpened) return;
-    // It runs as a page that stays, so the last page opened must not be taken for this one.
-    openPage.delete(router.options.context.queryClient);
-    void router.invalidate({ filter: (match) => match.id === id });
-  }, [notOpened, router, id]);
   const here = reads instanceof PageReads ? reads : null;
   const done = useSyncExternalStore(here?.subscribe ?? never, here?.isDone ?? yes, yes);
-  return notOpened || !done;
+  // The path of the page showing now; none while a skeleton is. A filter or view of that page,
+  // pressed while its hover still asked, leaves it on screen.
+  const last = useRef<string | null>(null);
+  const stays = notOpened && last.current === pathname;
+  // Its loader runs again, here and now, and this time opens it.
+  useEffect(() => {
+    if (!notOpened) {
+      last.current = done ? pathname : null;
+      return;
+    }
+    // It runs as a page that stays, so the last page opened must not be taken for a new one.
+    if (!stays) openPage.delete(router.options.context.queryClient);
+    void router.invalidate({ filter: (match) => match.id === id });
+  }, [notOpened, done, stays, pathname, router, id]);
+  return (notOpened && !stays) || !done;
 }

@@ -64,8 +64,11 @@ export const Route = createFileRoute("/_app/subscriptions/$id")({
   staticData: { pageWidth: "standard", skeleton: "record" },
   loader: (page) =>
     opensWith(page, [
-      read("subscription.get", { id: page.params.id }),
-      read("subscription.leaving", { ids: [page.params.id] }),
+      async (client) => {
+        const { state } = await read("subscription.get", { id: page.params.id })(client);
+        if (!FINAL.has(state))
+          await read("subscription.leaving", { ids: [page.params.id] })(client);
+      },
       read("subscription.coolingOff", { ids: [page.params.id] }),
       read("order.list", periodOrders(page.params.id)),
     ]),

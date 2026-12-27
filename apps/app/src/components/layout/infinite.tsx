@@ -54,7 +54,7 @@ export function LoadMoreSentinel({
 
   if (!hasNextPage) return null;
   return (
-    <div ref={ref} className="grid gap-2" data-testid="load-more">
+    <div ref={ref} className="grid gap-2" data-cos="part:list.more">
       {isFetchNextPageError ? (
         <div className="flex items-center gap-2 text-sm">
           <FieldError>
@@ -193,7 +193,7 @@ export function VirtualFeed<T>({
         })}
       </List>
       {hasNextPage && (
-        <div className="grid gap-2" data-testid="load-more">
+        <div className="grid gap-2" data-cos="part:list.more">
           {isFetchNextPageError ? (
             <div className="flex items-center gap-2 text-sm">
               <FieldError>Could not load more: {errorMessage(source.error)}</FieldError>

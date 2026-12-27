@@ -1,18 +1,17 @@
 // One of the app's own pages fetches what its route says it reads (ADR 2900,
 // src/lib/page-reads.ts): on a hover one page at a time, and opened, all of it together.
-import { QueryClient, useQuery } from "@tanstack/react-query";
+import {
+  defaultScheduler,
+  notifyManager,
+  QueryClient,
+  QueryObserver,
+  useQuery,
+} from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, Link } from "@tanstack/react-router";
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AHEAD_EVERY_MS } from "../src/lib/open-screens.ts";
-import {
-  opensWith,
-  type PageRead,
-  PageReads,
-  readDrawn,
-  readList,
-  usePageComing,
-} from "../src/lib/page-reads.ts";
+import { opensWith, type PageRead, PageReads, readDrawn, readList } from "../src/lib/page-reads.ts";
 import { drawWithRouter } from "../src/lib/screen-reads.ts";
 
 /** Reads that note when they are sent, and answer when told to. */
@@ -63,9 +62,12 @@ const settle = () => vi.advanceTimersByTimeAsync(0);
 
 beforeEach(() => {
   vi.useFakeTimers();
+  // React Query's queue is a timer of its own: here it runs at once.
+  notifyManager.setScheduler(queueMicrotask);
   vi.stubGlobal("window", {});
 });
 afterEach(() => {
+  notifyManager.setScheduler(defaultScheduler);
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -207,6 +209,27 @@ describe("a list a write has changed since", () => {
     expect(await readList(list)(client)).toMatchObject({ pages: [["old"]] });
     await client.invalidateQueries({ queryKey: ["things"] });
     expect(await readList(list)(client)).toMatchObject({ pages: [["new"]] });
+  });
+});
+
+describe("a page whose last read has come", () => {
+  it("is told after the parts already on it, so none is drawn still waiting", async () => {
+    vi.useRealTimers();
+    notifyManager.setScheduler(defaultScheduler);
+    const client = new QueryClient();
+    const rows = { queryKey: ["rows"], queryFn: async () => ["a row"] };
+    // The page's own useQuery, on it since its title was drawn: it hears as React's hook does.
+    const part = new QueryObserver(client, rows);
+    let drawn = part.getCurrentResult();
+    const leave = part.subscribe(
+      notifyManager.batchCalls((result) => {
+        drawn = result;
+      }),
+    );
+    const page = new PageReads(client, [(from) => from.fetchQuery(rows)]);
+    const whenTold = await new Promise((resolve) => page.subscribe(() => resolve(drawn.data)));
+    expect(whenTold).toEqual(["a row"]);
+    leave();
   });
 });
 
