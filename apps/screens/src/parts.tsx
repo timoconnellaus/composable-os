@@ -21,6 +21,7 @@ const modules: Record<string, Loader> = {
   ...import.meta.glob("../../../apps/app/src/components/today/*.tsx"),
   ...import.meta.glob("../../../apps/app/src/components/views/*.tsx"),
   ...import.meta.glob("../../../apps/app/src/components/places/*.tsx"),
+  ...import.meta.glob("../../../apps/app/src/components/app-sidebar.tsx"),
   ...import.meta.glob("../../../apps/app/src/components/empty-state.tsx"),
   ...import.meta.glob("../../../packs/*/blocks/**/*.tsx"),
 };

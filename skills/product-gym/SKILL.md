@@ -320,7 +320,7 @@ Account has "Keep my phone calendar up to date", the private link. In the demo, 
 `absorbs`: Bookings' suggested place is the Timetable.
 
 `without`: a gym has no Suggested contacts (the companies a business emails with, grouped by
-domain, read from a connected mailbox). It is in no place and the command palette does not offer
+domain, read from a connected mailbox). It is in no place and search does not offer
 it. The CRM stays: people, organisations (the shop's suppliers), the inbox, notes, tasks,
 duplicates and recent activity.
 

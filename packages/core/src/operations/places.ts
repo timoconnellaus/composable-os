@@ -1,5 +1,5 @@
 // `places.mine` (stage 79 step 5, ADR 1000): the caller's menu, decided by the host. The app's
-// sidebar, a place's tab strip, the command palette (step 7), Settings → Your business (step 11)
+// sidebar, a place's tab strip, search (step 7), Settings → Your business (step 11)
 // and the fixed-role shell (step 12) render this answer and nothing else.
 //
 // It reads the client's preset (`currentProduct`, code: no statement), the account's rights and
