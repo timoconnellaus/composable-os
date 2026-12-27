@@ -58,8 +58,10 @@ import {
   ITEM,
   installShop,
   type call as invokeCall,
+  KIT,
   LOG,
   ORDER,
+  OUTING,
   type Outcome,
   outside,
   POST,
@@ -71,6 +73,7 @@ import {
   snapshot,
   TICKET,
   TIER,
+  TRIP,
   VISIT,
   WORKOUT,
 } from "./customer-fixtures.ts";
@@ -205,6 +208,10 @@ export function isolationSuite(how: string, call: CallFn): void {
     GRADE,
     BADGE,
     BAND,
+    // What a booking needs, and what somebody said of it (ADR 2390).
+    OUTING,
+    TRIP,
+    KIT,
     "person",
     "organisation",
     "activity",
@@ -464,6 +471,8 @@ export function isolationSuite(how: string, call: CallFn): void {
           HOLDING,
           GRADE,
           BADGE,
+          OUTING,
+          TRIP,
           WORKOUT,
         ]) {
           const page = await call("fixture.myList", { object }, outside(customer.principal));

@@ -2,9 +2,9 @@
 // what is taken today, every payment after it, the contract's last day and the price it moves to.
 // Worked out by the same function `subscription.start` keeps its terms with (terms.ts), from the
 // same priced line, so what the page says and what is charged cannot differ. Reads only.
-
 import { wouldHold } from "../family/held-by.ts";
 import { getObject } from "../fields/index.ts";
+import { requireQuotable } from "../locations/home-move.ts";
 import type { HandlerContext } from "../operation.ts";
 import { priceLines } from "../orders/orders.ts";
 import { loadOrderCurrency, noOrderCurrency } from "../orders/settings.ts";
@@ -106,6 +106,8 @@ export async function quotePlan(
     plan: { object: string; id: string };
     priceId?: string | undefined;
     once?: boolean;
+    /** The home location to price it at (ADR 2283); left out, the caller's own. */
+    location?: string | undefined;
     code?: string | undefined;
     /** Who would hold it, for the offers, the trial and the fees: staff, anyone; a customer, their child. */
     personId?: string | undefined;
@@ -113,14 +115,22 @@ export async function quotePlan(
 ): Promise<PlanQuote> {
   const currency = await loadOrderCurrency(ctx.db);
   if (!currency) throw noOrderCurrency();
+  await requireQuotable(ctx, input.location);
   const caller = callerOf(ctx);
+  const personId = await wouldHold(
+    ctx,
+    caller.kind === "customer" ? caller.personId : null,
+    input.personId,
+    "personId",
+  );
+  const { location } = input;
   const [plan] = await priceLines(
     ctx.db,
     [{ object: input.plan.object, id: input.plan.id, quantity: 1, priceId: input.priceId }],
     currency,
     ctx.now,
     caller,
-    { plans: !input.once },
+    { plans: !input.once, location, holder: personId },
   );
   if (!plan) throw noOrderCurrency();
   const timeZone = (await loadGeneralSettings(ctx.db)).timezone || "UTC";
@@ -138,12 +148,6 @@ export async function quotePlan(
   // As `subscription.start` would answer this caller: a guest gets no trial, a customer one, once.
   let trialDays = plan.recurring?.trialDays ?? null;
   if (trialDays && caller.kind === "public") trialDays = null;
-  const personId = await wouldHold(
-    ctx,
-    caller.kind === "customer" ? caller.personId : null,
-    input.personId,
-    "personId",
-  );
   if (trialDays && personId) {
     if (
       (await trialUsed(ctx, personId, plan.object)) ||
@@ -165,6 +169,7 @@ export async function quotePlan(
         },
         code: input.code,
         currency,
+        location,
         guesses: ctx.guesses,
         // Their own unfinished page gives its offer back when they start again.
         ownSubscriptions: personId
@@ -178,7 +183,7 @@ export async function quotePlan(
         ctx.db,
         definition,
         { planId: plan.recordId, priceId: usual.id, currency, now: ctx.now },
-        { personId },
+        { personId, location },
       )
     : [];
   const terms = dealTerms(joined, {

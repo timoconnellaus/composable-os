@@ -28,6 +28,7 @@ import { FieldError } from "../ui-field/field.tsx";
 import { NeedsPick } from "../ui-needs-pick/needs-pick.tsx";
 import { SelectItem } from "../ui-select/select.tsx";
 import { SettingChoice, SettingLine } from "../ui-setting-sentence/setting-sentence.tsx";
+import { type AtLocations, type LocationHooks, RulesAt, useAtLocations } from "./at-locations.tsx";
 import {
   BeforePick,
   beforeWord,
@@ -43,54 +44,97 @@ import {
 type Hooks = Pick<
   BookingsHooks,
   "useClassType" | "useSaveRecord" | "useCurrency" | "useNeedsChoices"
->;
+> &
+  LocationHooks;
+
+const closesPick = (rule: NumberRule, label: string) => (
+  <>
+    <BeforePick
+      label={label}
+      title={t("gym.classSettings.closes.title")}
+      start={t("gym.classSettings.whenStarts")}
+      rule={rule}
+    />
+    {beforeWord(rule.value)}
+  </>
+);
 
 function Rule({
   name,
   rule,
+  at,
   currency,
 }: {
   name: ClassTypeRule;
   rule: NumberRule;
+  at: AtLocations;
   currency: string | null;
 }) {
   switch (name) {
     case "opensDays":
       return (
-        <SettingLine>
-          <span>{t("gym.classSettings.opens")}</span>
-          <OpensPick label={t("gym.classSettings.opens.label")} most={365} rule={rule} />
-          {beforeWord(rule.value)}
-        </SettingLine>
+        <>
+          <SettingLine>
+            <span>{t("gym.classSettings.opens")}</span>
+            <OpensPick label={t("gym.classSettings.opens.label")} most={365} rule={rule} />
+            {beforeWord(rule.value)}
+          </SettingLine>
+          <RulesAt
+            at={at}
+            label={t("gym.classSettings.opens.title")}
+            usual={{ opensDays: rule.value }}
+          >
+            {({ opensDays }, label) => (
+              <>
+                <OpensPick label={label} most={365} rule={opensDays} />
+                {beforeWord(opensDays.value)}
+              </>
+            )}
+          </RulesAt>
+        </>
       );
     case "opensMinute":
       return (
-        <SettingLine>
-          <span>{t("gym.classSettings.opens.at")}</span>
-          <OpensAtPick rule={rule} same={t("gym.classSettings.asUsual")} />
-        </SettingLine>
+        <>
+          <SettingLine>
+            <span>{t("gym.classSettings.opens.at")}</span>
+            <OpensAtPick rule={rule} same={t("gym.classSettings.asUsual")} />
+          </SettingLine>
+          <RulesAt
+            at={at}
+            label={t("gym.classSettings.opens.atLabel")}
+            usual={{ opensMinute: rule.value }}
+          >
+            {({ opensMinute }, label) => (
+              <OpensAtPick label={label} rule={opensMinute} same={t("gym.classSettings.asUsual")} />
+            )}
+          </RulesAt>
+        </>
       );
     case "closesMinutes":
       return (
-        <SettingLine>
-          <span>{t("gym.classSettings.closes.alone")}</span>
-          <BeforePick
+        <>
+          <SettingLine>
+            <span>{t("gym.classSettings.closes.alone")}</span>
+            {closesPick(rule, t("gym.classSettings.closes.label"))}
+          </SettingLine>
+          <RulesAt
+            at={at}
             label={t("gym.classSettings.closes.label")}
-            title={t("gym.classSettings.closes.title")}
-            start={t("gym.classSettings.whenStarts")}
-            rule={rule}
-          />
-          {beforeWord(rule.value)}
-        </SettingLine>
+            usual={{ closesMinutes: rule.value }}
+          >
+            {({ closesMinutes }, label) => closesPick(closesMinutes, label)}
+          </RulesAt>
+        </>
       );
     case "lateMinutes":
-      return <CancelLine rule={rule} />;
+      return <CancelLine rule={rule} at={at} />;
     case "promotionMinutes":
-      return <WaitlistLine rule={rule} />;
+      return <WaitlistLine rule={rule} at={at} />;
     case "reminderMinutes":
-      return <ReminderLine rule={rule} />;
+      return <ReminderLine rule={rule} at={at} />;
     default:
-      return <PriceLine rule={rule} currency={currency} />;
+      return <PriceLine rule={rule} at={at} currency={currency} />;
   }
 }
 
@@ -110,6 +154,7 @@ function Rules({ bookings, classTypeId }: { bookings: Hooks; classTypeId: string
   const type = bookings.useClassType(classTypeId);
   const save = bookings.useSaveRecord();
   const currency = bookings.useCurrency();
+  const at = useAtLocations(bookings, { object: "bookings.classtype", id: classTypeId });
   const [added, setAdded] = useState<readonly ClassTypeRule[]>([]);
   const [picked, setPicked] = useState<Record<string, unknown>>({});
   const id = useId();
@@ -117,7 +162,8 @@ function Rules({ bookings, classTypeId }: { bookings: Hooks; classTypeId: string
   if (!type.data) return <FieldError>{t("gym.classSettings.notRead")}</FieldError>;
   const values: Record<string, unknown> = { ...type.data.values, ...picked };
   const shown = CLASS_TYPE_RULES.filter(
-    (name) => numberOf(values[name]) !== null || added.includes(name),
+    (name) =>
+      numberOf(values[name]) !== null || added.includes(name) || Object.keys(at.own(name)).length,
   );
   const left = CLASS_TYPE_RULES.filter((name) => !shown.includes(name));
   const store = async (changes: Record<string, unknown>) => {
@@ -149,6 +195,7 @@ function Rules({ bookings, classTypeId }: { bookings: Hooks; classTypeId: string
           <Rule
             key={name}
             name={name}
+            at={at}
             currency={currency.data?.baseCurrency ?? null}
             rule={{
               value: numberOf(values[name]),
@@ -157,7 +204,7 @@ function Rules({ bookings, classTypeId }: { bookings: Hooks; classTypeId: string
             }}
           />
         ))}
-        {save.error ? <FieldError>{t("gym.classSettings.notSaved")}</FieldError> : null}
+        {save.error || at.error ? <FieldError>{t("gym.classSettings.notSaved")}</FieldError> : null}
         {left.length > 0 && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

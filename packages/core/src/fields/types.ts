@@ -7,11 +7,15 @@
 import type {
   AcknowledgeNotices,
   ArchetypeMark,
+  BringManifest,
+  BringOfManifest,
   CalendarWord,
   DocumentRuleSpec,
   FirstChoice,
+  GearManifest,
   GivesManifest,
   PersonRulesManifest,
+  WorksAtManifest,
 } from "@composable-os/sdk";
 
 export type FieldType =
@@ -96,6 +100,8 @@ export interface ExtensionFieldOptions {
   defaultSetting?: string;
   /** A person's to change: other actors' writes wait for a person (ADR 0507). */
   personApproves?: boolean;
+  /** A location may have its own value of it (ADR 2280). */
+  byLocation?: boolean;
   /** States in which it does not change but by its extension's own tools and the host (ADR 0865). */
   lockedIn?: readonly string[];
   to?: string;
@@ -271,6 +277,11 @@ export interface ObjectDefinition {
     enter: readonly string[];
     anyway?: string;
   };
+  /** Extension objects: a thing people need, and what a record asks for (stage 179, ADR 2390). */
+  gear?: GearManifest;
+  bring?: BringManifest;
+  /** Extension objects: a record that keeps what its person said about the gear, as declared. */
+  bringOf?: BringOfManifest;
   /** Extension objects: who can have it (stage 170, ADR 2300), local field names. */
   whoCan?: { who: string; away: string; postcodes: string; proofs: string; plans?: string };
   /** Extension objects: a record means its person has been here (ADR 2300), local field names. */
@@ -359,7 +370,12 @@ export interface ObjectDefinition {
    * Extension objects: which location each record is at (stage 64, ADR 0911): a relation field of
    * the record to one location, or (`via`) that field of the record a relation names.
    */
-  located?: LocationPath;
+  located?: LocationPath & { copied?: boolean };
+  /**
+   * Extension objects: where each record works (stage 168, ADR 2281), by its own select and
+   * relation fields, and the relation to the record it was made from.
+   */
+  worksAt?: WorksAtManifest;
   /** Extension objects: pairs of paths that must name the same location (ADR 0911). */
   agree?: readonly { a: LocationPath; b: LocationPath }[];
   /**
@@ -608,6 +624,11 @@ export interface AllowanceConditionDefinition {
   readonly below?: string | number | undefined;
   /** `"none"`: an empty holder field for `in` allows nothing (ADR 0764). */
   readonly empty?: "any" | "none" | undefined;
+  /**
+   * The spender's `field` is the location it is at, judged by the holder's own `worksAt`
+   * declaration (ADR 2281): any, the person's home location, or one of those chosen.
+   */
+  readonly worksAt?: true | undefined;
 }
 
 /**
@@ -809,6 +830,8 @@ export interface SellableDefinition {
   onePerPerson?: string | undefined;
   /** A paid line moves the record it was started for (ADR 0560): the SDK's MovesSpec. */
   moves?: MovesDefinition | undefined;
+  /** Used in person or online; left out of a manifest, online (stage 171, ADR 2310). */
+  usedIn: UsedInDefinition;
   /**
    * What kind of sale it is in the finance reports and when its money is earned (ADR 0792), with
    * the defaults filled (category `other`, `at_sale`). `at` is a path as declared.
@@ -881,7 +904,19 @@ export interface MovesDefinition {
   guest?: boolean | undefined;
   /** The extension's number setting: the percent of the claimed record's places guests may hold. */
   holdCap?: { setting: string } | undefined;
+  /** The extension's number setting: the minutes it is held while it is paid for (stage 171). */
+  hold?: { setting: string } | undefined;
+  /** A read-only datetime field: when it was paid. */
+  paidAt?: string | undefined;
+  /** What the extension's own tool may send besides what a customer writes (stage 171). */
+  tool?: { price: boolean; sets: readonly string[] } | undefined;
 }
+
+/** What is used in person, so paid for by card in the phone app (ADR 2310): the SDK's UsedInSpec. */
+export type UsedInDefinition =
+  | "in_person"
+  | "online"
+  | { online: readonly { first: readonly string[]; in: readonly (string | boolean)[] }[] };
 
 /** The SDK's RecurringGrantSpec with the granted object's registry name (ADR 0510). */
 export interface RecurringGrantDefinition {
@@ -1136,7 +1171,7 @@ export interface StaffedOpenDefinition {
   step?: { field: string } | undefined;
   rooms?: { field: string } | undefined;
   client?: string | undefined;
-  closedBy?: { object: string; from: string; until: string } | undefined;
+  closedBy?: { object: string; from: string; until: string; at?: string | undefined } | undefined;
   customer?: true | undefined;
 }
 
@@ -1303,6 +1338,7 @@ export interface RecurringDefinition {
         object: string;
         from: string;
         until: string;
+        at?: string | undefined;
         /** Fields of each record a closure cancels, by the closure's field each is filled from. */
         copy?: Readonly<Record<string, string>> | undefined;
       }

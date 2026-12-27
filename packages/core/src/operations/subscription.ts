@@ -36,6 +36,13 @@ import { SUBSCRIPTION_STATES } from "../fields/subscription.ts";
 import { filterSchema } from "../filter.ts";
 import { LIST_MAX_LIMIT, sortSchema } from "../list.ts";
 import { afterCommit, defineOperation, type HandlerContext } from "../operation.ts";
+import { RETURN_TO_APP } from "../orders/checkout.ts";
+import {
+  assertPaysInApp,
+  assertUsedInPerson,
+  IN_APP_STATES,
+  startedInApp,
+} from "../orders/in-app.ts";
 import { sweepProofs } from "../proof/store.ts";
 import {
   requestPause,
@@ -260,6 +267,16 @@ export const subscriptionStart = defineOperation({
       .max(64)
       .optional()
       .describe("The plan's price to join on; needed when the plan has several"),
+    location: z
+      .string()
+      .min(1)
+      .max(64)
+      .optional()
+      .describe(
+        "The home location of someone new here: whose price they pay. Kept as theirs. Refused " +
+          "(rule home_location) when it is not the home location they have, which is the main " +
+          "one for anybody who already holds something and never chose",
+      ),
     returnUrl: z.string().min(1).max(2000).describe("Where the payer comes back to"),
     email: z
       .string()
@@ -328,6 +345,12 @@ export const subscriptionStart = defineOperation({
           "continuation offer on this plan, or a subscription from one still running: no trial on " +
           "top of it). Null otherwise",
       ),
+    waits: z
+      .boolean()
+      .describe(
+        "Nothing is charged yet: their bookings are on hold, and the first payment starts once " +
+          "that is over",
+      ),
     expiresAt: z.string().nullable(),
   }),
   permission: "records:write",
@@ -356,6 +379,67 @@ export const subscriptionStart = defineOperation({
   },
 });
 
+export const subscriptionStartInApp = defineOperation({
+  name: "subscription.startInApp",
+  description:
+    "Start a plan from the phone app, as the signed-in customer: as subscription.start, whose terms " +
+    "and price it answers, with the payment provider's page opened in the app's browser sheet. " +
+    "Only a plan used in person; one used online is refused (rule online_only) and bought on the " +
+    "website, and every one is while the business has paying in the app turned off. Coming back to " +
+    "the app changes nothing: ask subscription.inAppState.",
+  input: subscriptionStart.input.omit({
+    returnUrl: true,
+    email: true,
+    agreements: true,
+    anyway: true,
+    leaveOutFees: true,
+  }),
+  output: subscriptionStart.output,
+  permission: "records:write",
+  risk: "write",
+  audiences: ["customer"],
+  actors: ["human"],
+  hostInternal: true,
+  mcp: { expose: false },
+  // Nor a code in the audit log (ADR 0699).
+  redact: ["code"],
+  auditSummary: (output, input) => ({
+    subscriptionId: output.subscriptionId,
+    plan: input.plan,
+    ...(input.priceId ? { priceId: input.priceId } : {}),
+    amount: output.amount,
+    ...(input.holderPersonId ? { holderPersonId: input.holderPersonId } : {}),
+  }),
+  async handler(input, ctx) {
+    await assertPaysInApp(ctx);
+    await assertUsedInPerson(ctx, [input.plan]);
+    return startSubscription(ctx, { ...input, returnUrl: RETURN_TO_APP, inApp: true });
+  },
+});
+
+export const subscriptionInAppState = defineOperation({
+  name: "subscription.inAppState",
+  description:
+    "How a plan the signed-in customer started in the phone app stands: `to_pay` (its page is still " +
+    "open), `paying` (the payment provider has it and the host is waiting to hear), `paid` (the " +
+    "plan is theirs) or `gone` (the page was closed for good). With `waits`, nothing is charged " +
+    "until its holder can train (a health answer). Read-only.",
+  input: z.object({ id: z.string().min(1).max(64).describe("subscriptionId, as the start gave") }),
+  output: z.object({
+    state: z.enum(IN_APP_STATES),
+    waits: z.boolean().describe("The first payment starts when its holder can train"),
+  }),
+  permission: "records:read",
+  risk: "read",
+  audiences: ["customer"],
+  actors: ["human"],
+  hostInternal: true,
+  mcp: { expose: false },
+  async handler(input, ctx) {
+    return startedInApp(ctx, input.id);
+  },
+});
+
 const everySchema = z.object({
   interval: z.enum(["week", "month", "year"]),
   count: z.number(),
@@ -380,6 +464,12 @@ export const subscriptionQuote = defineOperation({
       .max(64)
       .optional()
       .describe("Which of the plan's prices; needed when it has several"),
+    location: z
+      .string()
+      .min(1)
+      .max(64)
+      .optional()
+      .describe("The home location to price it at; left out, the caller's own, else the main one"),
     once: z.boolean().default(false).describe("The price is one paid once, upfront"),
     code: codeSchema.optional().describe("A promo code to try"),
     personId: z
@@ -550,6 +640,11 @@ export const subscriptionList = defineOperation({
 
 const changeOutput = z.object({
   id: z.string(),
+  asked: z
+    .enum(["sent", "pending", "unknown"])
+    .describe(
+      "Whether the payment provider was asked: sent, waiting for approval, or no clear answer (it may have been sent). A refusal is an error and changes nothing",
+    ),
   requested: z
     .literal(true)
     .describe("Asked of the provider; the subscription shows it once the provider confirms"),
@@ -585,9 +680,10 @@ export const subscriptionCancel = defineOperation({
   async handler(input, ctx) {
     const row = await subscriptionForChange(ctx, input.id);
     // A cooling off under way is refused by both (ADR 0647, subscriptions/subscriptions.ts).
-    if (input.now) await cancelNow(ctx, row, input.reason);
-    else await cancelAtPeriodEnd(ctx, row, input.reason);
-    return { id: row.id, requested: true as const };
+    const asked = input.now
+      ? await cancelNow(ctx, row, input.reason)
+      : await cancelAtPeriodEnd(ctx, row, input.reason);
+    return { id: row.id, asked, requested: true as const };
   },
 });
 
@@ -614,9 +710,9 @@ export const subscriptionResume = defineOperation({
     const row = await subscriptionForChange(ctx, input.id);
     // Set to end for a birthday too old for the plan (ADR 2233): staff keep it, others choose.
     const keep = await resumeTooOld(ctx, row);
-    const sent = await resumeSubscription(ctx, row);
-    await keep?.(sent);
-    return { id: row.id, requested: true as const };
+    const asked = await resumeSubscription(ctx, row);
+    await keep?.(asked === "sent");
+    return { id: row.id, asked, requested: true as const };
   },
 });
 
@@ -1089,6 +1185,8 @@ export const subscriptionCoolOffRelease = defineOperation({
 
 export const subscriptionOperations = [
   subscriptionStart,
+  subscriptionStartInApp,
+  subscriptionInAppState,
   subscriptionQuote,
   subscriptionMoveSweep,
   subscriptionDealSweep,

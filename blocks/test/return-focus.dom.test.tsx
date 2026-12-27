@@ -147,6 +147,41 @@ function Gone() {
   );
 }
 
+/** A phone's menu drawer whose Search closes it and opens search, as the app's does. */
+function DrawerToSearch({ onLeave }: { onLeave: () => void }) {
+  const [drawer, setDrawer] = useState(false);
+  const [search, setSearch] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setDrawer(true)}>
+        New
+      </button>
+      <Sheet open={drawer} onOpenChange={setDrawer}>
+        <SheetContent>
+          <SheetTitle>Menu</SheetTitle>
+          <SheetDescription>Places.</SheetDescription>
+          <button
+            type="button"
+            onClick={() => {
+              setDrawer(false);
+              setSearch(true);
+            }}
+          >
+            Search
+          </button>
+        </SheetContent>
+      </Sheet>
+      <Dialog open={search} onOpenChange={setSearch}>
+        <DialogContent>
+          <DialogTitle>Search</DialogTitle>
+          <DialogDescription>Search or jump to.</DialogDescription>
+          <input aria-label="Search for" onBlur={onLeave} />
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
 const button = (name: string) =>
   [...document.querySelectorAll("button")].find((b) => b.textContent === name) as HTMLElement;
 
@@ -206,6 +241,18 @@ describe("focus when a dialog closes", () => {
     await pressEscape();
     expect(dialogOpen()).toBe(false);
     expect(document.activeElement === document.body || document.activeElement === null).toBe(true);
+  });
+
+  it("stays in a dialog opened from one that is closing, without leaving it for a moment", async () => {
+    const left = vi.fn();
+    render(<DrawerToSearch onLeave={left} />);
+    await openFrom("New");
+    await act(async () => button("Search").click());
+    const box = document.querySelector('[aria-label="Search for"]') as HTMLElement;
+    box.focus();
+    await settle();
+    expect(document.activeElement).toBe(box);
+    expect(left).not.toHaveBeenCalled();
   });
 
   it("an opener that has left the page is not focused, and nothing throws", async () => {

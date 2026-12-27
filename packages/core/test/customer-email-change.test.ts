@@ -6,7 +6,7 @@
 // templates from its sign-in queue (the email gatekeeper's own rule, imported), and the host's
 // own provider calls.
 import { flag, jsonColumn } from "@composable-os/db";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { isSignInCodeMessage } from "../../gatekeeper-email-send/src/sign-in.ts";
 import {
   type ActingUser,
@@ -35,6 +35,8 @@ interface Mail {
 }
 const sent: Mail[] = [];
 const providerCalls: { customerRef: string; email: string; changeId: string }[] = [];
+/** Provider customers whose new address the gatekeeper refuses (in its answer, nothing thrown). */
+const refusedCustomers = new Set<string>();
 /** `review`: the gate would hold the host's sends for a person (they are not sent). */
 let mailMode: "apply" | "review" = "apply";
 
@@ -49,7 +51,12 @@ const runtime = {
       return { value: { status: "sent", id: 1 }, pending: [], applied: [{}] };
     }
     if (input.method === "updateCustomerEmail" && input.purpose === "orders") {
-      providerCalls.push(input.args[0] as (typeof providerCalls)[number]);
+      const call = input.args[0] as (typeof providerCalls)[number];
+      providerCalls.push(call);
+      if (refusedCustomers.has(call.customerRef)) {
+        const failed = [{ outcome: "refused", message: `No such customer: ${call.email}` }];
+        return { value: { status: "pending", id: 1 }, pending: [], applied: [], failed };
+      }
       return { value: { status: "sent", id: 1 }, pending: [], applied: [{}] };
     }
     throw new Error(`unexpected call ${input.method}`);
@@ -306,29 +313,35 @@ describe("a recent sign-in (criterion 8)", () => {
   });
 });
 
+/** A running subscription `personId` pays through a new provider customer; returns its ref. */
+async function paying(personId: string): Promise<string> {
+  const customerRef = `fcus_${unique("c")}`;
+  const now = iso();
+  await rawSql.run(
+    `INSERT INTO core_subscription (id, payer_person_id, holder_person_id, email, placed_as,
+       plan_object, plan_id, plan_title, amount, currency, interval, state, provider, provider_ref,
+       customer_ref, cancel_at_period_end, observed_at, created_at, updated_at, version)
+     VALUES (?, ?, ?, NULL, 'customer', 'plan', 'pln_1', 'Monthly', 4000, 'AUD', 'month',
+       'active', 'fake', ?, ?, false, ?, ?, ?, 0)`,
+    newId("subscription"),
+    personId,
+    personId,
+    unique("sub"),
+    customerRef,
+    now,
+    now,
+    now,
+  );
+  return customerRef;
+}
+
 // --- Criterion 6: changing the address --------------------------------------------------------------
 
 describe("changing the sign-in address (criterion 6)", () => {
   it("emails a code to the new address, and only the code changes the address", async () => {
     const m = await newMember();
     // They pay a subscription through a provider customer: it is given the new address.
-    const customerRef = `fcus_${unique("c")}`;
-    const now = iso();
-    await rawSql.run(
-      `INSERT INTO core_subscription (id, payer_person_id, holder_person_id, email, placed_as,
-         plan_object, plan_id, plan_title, amount, currency, interval, state, provider, provider_ref,
-         customer_ref, cancel_at_period_end, observed_at, created_at, updated_at, version)
-       VALUES (?, ?, ?, NULL, 'customer', 'plan', 'pln_1', 'Monthly', 4000, 'AUD', 'month',
-         'active', 'fake', ?, ?, false, ?, ?, ?, 0)`,
-      newId("subscription"),
-      m.principal.personId,
-      m.principal.personId,
-      unique("sub"),
-      customerRef,
-      now,
-      now,
-      now,
-    );
+    const customerRef = await paying(m.principal.personId);
 
     const next = address("next");
     const asked = await ask(m, next);
@@ -389,6 +402,29 @@ describe("changing the sign-in address (criterion 6)", () => {
     expect(audit?.input).not.toContain(code);
     // The code works once.
     expect(await refusal(confirm(m, code))).toMatchObject({ code: "invalid_input" });
+  });
+
+  it("logs a provider customer whose new address was refused, and still asks the others", async () => {
+    const m = await newMember();
+    const refs = [await paying(m.principal.personId), await paying(m.principal.personId)];
+    for (const ref of refs) refusedCustomers.add(ref);
+    const next = address("refused");
+    await ask(m, next);
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      expect(await confirm(m, codeIn(lastTo(next)))).toMatchObject({ signInEmail: next });
+      const lines = logged.mock.calls.map((call) => call.join(" "));
+      for (const ref of refs) {
+        expect(providerCalls.filter((c) => c.customerRef === ref)).toHaveLength(1);
+        expect(lines.filter((line) => line.includes(ref) && line.includes("refused"))).toHaveLength(
+          1,
+        );
+      }
+      // No line names the address.
+      expect(lines.join(" ")).not.toContain(next);
+    } finally {
+      logged.mockRestore();
+    }
   });
 
   it("a newer request replaces the open one", async () => {

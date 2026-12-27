@@ -534,10 +534,12 @@ test("a coach's day: their places, ticking today's names, booking someone in on 
   // With Bookings and Programs both installed (the global setup), an admin gives one Coach, not
   // one per pack (ADR 0990, UI rule U13), described by every pack's part.
   await open(page, "/settings/users");
-  await page.getByLabel("Fixed role", { exact: true }).click();
-  await expect(page.getByRole("option", { name: "Staff member", exact: true })).toHaveCount(1);
-  await page.getByRole("option", { name: "Staff member", exact: true }).click();
-  await expect(page.getByText(/^Classes: .* Clients: /)).toBeVisible();
+  const invite = page.getByRole("form", { name: "Invite someone" });
+  const staffMember = invite.getByRole("radio", { name: /^Staff member/ });
+  await expect(staffMember).toHaveCount(1);
+  await staffMember.click();
+  await expect(staffMember).toBeChecked();
+  await expect(invite.getByText(/^Classes: .* Clients: /)).toBeVisible();
   // Given Programs' spelling of it, the account holds the one coach role.
   const coach = await staffAccount(browser, page, baseURL ?? "", unique("Coach "), {
     packRole: "programs.staffmember",

@@ -3,7 +3,8 @@
 // the host's (room-objects.ts): what is free, how many fit, how far ahead and how often, the ages,
 // which plan includes it and until when it can be changed. What these add is the price: a length has
 // one for members and one for everyone else, more for each extra person, and others at chosen times.
-// They work it out, show it, and write it on the booking; no money moves here.
+// They work it out, show it, and write it on the booking. Paid for in the app (stage 171), the
+// host holds the room and starts the order at that price (pay-now.ts); no money moves here.
 import {
   AGE_RULES,
   agesRefusal,
@@ -14,6 +15,7 @@ import {
   OpsCallError,
   z,
 } from "@composable-os/sdk";
+import { gearIn, gearValues } from "./gear-said.ts";
 import { needsLine, needsLines } from "./needs.ts";
 import {
   allWith,
@@ -31,7 +33,19 @@ import {
   type RecordShape,
   ROOM,
 } from "./one-to-ones.ts";
-import { byIds, detailsOf, familyOf, flag, localOf, num, personRuleOf, text } from "./tools.ts";
+import { heldFields, holdToPay, payNowInput } from "./pay-now.ts";
+import {
+  byIds,
+  detailsOf,
+  familyOf,
+  flag,
+  localOf,
+  locationsOf,
+  num,
+  personRuleOf,
+  placeIn,
+  text,
+} from "./tools.ts";
 
 export const ROOM_BOOKING = "bookings.roombooking";
 export const ROOM_LENGTH = "bookings.roomlength";
@@ -206,10 +220,16 @@ const agesOut = z.object({
   in: z.enum(["years", "months"]),
 });
 
+export const somewhere = z
+  .object({ id: z.string(), name: z.string().nullable() })
+  .nullable()
+  .describe("Where it is; null while there is one location");
+
 const roomOut = z.object({
   id: z.string(),
   name: z.string(),
   about: z.string().nullable(),
+  location: somewhere,
   photo: picture,
   byPlace: z.boolean().describe("Shared with others, by the place; false: theirs alone"),
   most: z.number().nullable().describe("The most people: in it at once, or in one booking"),
@@ -277,6 +297,7 @@ export const rooms = defineTool({
       new Map(found.items.map((r) => [r.id, r.values])),
       async () => (signedIn(ctx) ? (input.personId ?? (await familyOf(ctx)).self.personId) : null),
     );
+    const locations = await locationsOf(ctx, "public.list", found.items);
     const now = Date.now();
     let timeZone: string | null = null;
     const out = await Promise.all(
@@ -301,6 +322,7 @@ export const rooms = defineTool({
           timeZone = free.zone;
           return {
             ...roomFacts(r),
+            location: placeIn(locations, r.values.location),
             needs: needs.get(r.id) ?? null,
             lengths: own.map((l) => ({ id: l.id, minutes: l.minutes })),
             included: held.includes.length > 0,
@@ -444,6 +466,7 @@ export const roomTimes = defineTool({
       currency: room.currency ?? null,
       room: {
         ...facts,
+        location: placeIn(await locationsOf(ctx, "public.list", [room]), room.values.location),
         included: held.includes.length > 0,
         lengths: lengths.map((l) => ({
           id: l.id,
@@ -475,8 +498,10 @@ export const roomRefused = z.object({
       "needs",
       "on_hold",
       "limited",
+      "gear",
       "nothing_pays",
       "price_changed",
+      "being_paid",
       "too_late",
       "not_booked",
       "same_time",
@@ -485,14 +510,16 @@ export const roomRefused = z.object({
       "other",
     ])
     .describe(
-      "taken: the room is not free then, `times` are what is left that day. overlap, in_row, " +
+      "gear: the room needs something they have not said how they have (see whatToBring): ask " +
+        "again with gear. taken: the room is not free then, `times` are what is left that day. overlap, in_row, " +
         "in_day, in_week: a limit of the room's on one person. ages: they are too young or too " +
         "old for it. birth_date_needed: it has ages and no date of birth is held; the customer " +
         "gives it once (see ages), then tries again. needs: they need a level or a skill first (see needs). " +
         "on_hold, limited: their bookings are on hold, or it is " +
         "outside what they can book, as `message` says; staff may let them past these, the " +
         "ages and what it needs by naming `code` in anyway.rules. nothing_pays: no plan of theirs includes it then and it " +
-        "cannot be paid for (detail says why). too_late: past when it can be cancelled or moved. " +
+        "cannot be paid for (detail says why). being_paid: a payment in the app is " +
+        "going through, for this one or another of theirs. too_late: past when it can be cancelled or moved. " +
         "other: another of the business's rules, in `code` and `message` as the host gave them.",
     ),
   message: z.string().describe("What to do next, in words the person can be shown"),
@@ -558,6 +585,7 @@ export function roomRefusalOf(
       ? noRoom("not_found", "You cannot book for that person.", { code })
       : noRoom("not_found", "That is not there any more. Go back and look again.", { code });
   }
+  if (code === "gear") return noRoom("gear", error.message, { code });
   if (code && TAKEN.has(code)) {
     return noRoom("taken", "That time has just been taken. Pick another.", { code });
   }
@@ -611,6 +639,12 @@ export function roomRefusalOf(
           : "Your plan does not include this room.",
       { code, detail },
     );
+  }
+  if (code === "being_paid") return noRoom("being_paid", error.message, { code });
+  if (details.reason === "payments_not_connected") {
+    return noRoom("nothing_pays", "Card payments are not set up here yet. Ask at the desk.", {
+      code: "payments_not_connected",
+    });
   }
   if (code === "state_final" || (!code && error.code === "conflict")) {
     return noRoom("changed", "It has changed since you opened it. Go back and look again.", {
@@ -834,6 +868,12 @@ export function bookedRoom(
   };
 }
 
+const roomHeld = z.object({
+  result: z.literal("pending"),
+  roomBookingId: z.string(),
+  ...heldFields,
+});
+
 const PRICE_CHANGED = "The price has changed. Check it and book again.";
 
 export const bookRoom = defineTool({
@@ -842,7 +882,8 @@ export const bookRoom = defineTool({
     "(personId): which, how long, when and for how many. A membership of theirs whose plan " +
     "includes it covers the first person (holderId, or the one the host picks), and any extra " +
     "people are paid for at the business; or, with payThere, all of it is, where the business " +
-    "allows that. The host refuses a time that is taken or outside the room's hours, more " +
+    "allows that. With payNow, in the phone app, what there is to pay is paid by card instead. " +
+    "The host refuses a time that is taken or outside the room's hours, more " +
     "people than fit, too far ahead, too many in a day or a week, and an age it is not for, and " +
     "says what is left that day. Of two people booking the last place at once one gets it. No " +
     "money moves here.",
@@ -854,13 +895,19 @@ export const bookRoom = defineTool({
     personId: personIn,
     holderId: id.optional().describe("A membership of theirs (roomCheck's holders)"),
     payThere: z.boolean().default(false).describe("Pay for all of it at the business"),
+    payNow: payNowInput.describe(
+      "Pay by card in the phone app: with holderId only what the extra people add, else all of " +
+        "it. The room is held for a few minutes and booked once the payment has gone through. " +
+        "Answers pending, with the order to pay",
+    ),
     amount: z
       .number()
       .min(0)
       .optional()
       .describe("What they were told there is to pay; refused when it has changed"),
+    gear: gearIn,
   }),
-  output: z.union([roomBooked, roomRefused]),
+  output: z.union([roomBooked, roomHeld, roomRefused]),
   risk: "write",
   audiences: ["customer"],
   customerFields: { [ROOM_BOOKING]: ["owes", "amount"] },
@@ -885,7 +932,8 @@ export const bookRoom = defineTool({
       ]);
       member = held.member;
       const at = { startsAt: starts, zone, people: input.people, shared, member };
-      const amount = input.payThere
+      const alone = input.payThere || (input.payNow && !input.holderId);
+      const amount = alone
         ? costOfRoom(length, at)
         : extrasFor(length, input.people, shared, priceAt(length, starts, zone, member));
       if (amount === null) {
@@ -894,19 +942,36 @@ export const bookRoom = defineTool({
       if (input.amount !== undefined && amount !== input.amount) {
         return noRoom("price_changed", PRICE_CHANGED);
       }
+      const what = {
+        room: input.roomId,
+        length: length.id,
+        startsAt: starts,
+        endsAt: new Date(Date.parse(starts) + length.minutes * MINUTE).toISOString(),
+        people: input.people,
+        ...(input.holderId && !alone ? { holder: input.holderId } : {}),
+        ...gearValues(input.gear),
+      };
+      // Nothing to pay by card is booked as it is: a free room, or a plan that includes it.
+      if (input.payNow && amount > 0) {
+        const whose = input.personId ?? (await familyOf(ctx)).self.personId;
+        const made = await holdToPay(ctx, {
+          object: ROOM_BOOKING,
+          values: what,
+          price: amount,
+          forPersonId: input.personId,
+          instead: [{ field: "person", op: "eq", value: whose }],
+        });
+        return { ...made.said, roomBookingId: made.recordId };
+      }
       if (amount > 0 && !flag(room.values.payThere)) {
         return noRoom("nothing_pays", "It cannot be paid for when you come. Ask at the desk.");
       }
       const made = await ctx.ops.call<RecordShape>("my.create", {
         object: ROOM_BOOKING,
         values: {
-          room: input.roomId,
-          length: length.id,
-          startsAt: starts,
-          endsAt: new Date(Date.parse(starts) + length.minutes * MINUTE).toISOString(),
-          people: input.people,
+          ...what,
           ...(amount > 0 ? { amount } : {}),
-          ...(input.payThere ? { owes: true } : input.holderId ? { holder: input.holderId } : {}),
+          ...(alone ? { owes: true } : {}),
         },
         ...(input.personId ? { forPersonId: input.personId } : {}),
       });
@@ -922,7 +987,15 @@ export const bookRoom = defineTool({
 
 // --- Their own -------------------------------------------------------------------------------------
 
-export const ROOM_STATES = ["booked", "attended", "cancelled", "cancelled_by_us", "moved"] as const;
+export const ROOM_STATES = [
+  "pending",
+  "booked",
+  "attended",
+  "cancelled",
+  "cancelled_by_us",
+  "moved",
+  "expired",
+] as const;
 
 const mineOut = z.object({
   id: z.string(),
@@ -930,6 +1003,7 @@ const mineOut = z.object({
   state: z.enum(ROOM_STATES).nullable(),
   roomId: z.string().nullable(),
   room: z.string().nullable(),
+  location: somewhere,
   about: z.string().nullable(),
   photo: picture,
   lengthId: z.string().nullable(),
@@ -941,6 +1015,11 @@ const mineOut = z.object({
   byPlace: z.boolean(),
   included: z.boolean().describe("A plan of theirs includes it"),
   owes: z.number().nullable().describe("Still to pay at the business; null for nothing"),
+  paid: money.describe("Paid by card in the app: goes back to the card when cancelled in time"),
+  orderId: z
+    .string()
+    .nullable()
+    .describe("While it is held to be paid for (pending): its order; null otherwise"),
   freeUntil: z
     .string()
     .nullable()
@@ -958,7 +1037,10 @@ export const myRooms = defineTool({
     personId: personIn,
     everyone: z.boolean().default(false).describe("Theirs and their children's, in one list"),
     roomBookingId: id.optional().describe("Only this one"),
-    upcoming: z.boolean().default(true).describe("Only those booked and not over yet"),
+    upcoming: z
+      .boolean()
+      .default(true)
+      .describe("Only those booked, or held while they are paid for, and not over yet"),
     limit: z.number().int().min(1).max(50).default(30),
   }),
   output: z.object({ currency, rooms: z.array(mineOut) }),
@@ -978,7 +1060,7 @@ export const myRooms = defineTool({
             ? [{ field: "id", op: "eq", value: input.roomBookingId }]
             : input.upcoming
               ? [
-                  { field: "state", op: "in", value: ["booked", "attended"] },
+                  { field: "state", op: "in", value: ["pending", "booked", "attended"] },
                   { field: "endsAt", op: "gte", value: new Date().toISOString() },
                 ]
               : []),
@@ -992,6 +1074,11 @@ export const myRooms = defineTool({
       "public.list",
       ROOM,
       page.items.map((b) => text(b.values.room)),
+    );
+    const locations = await locationsOf(
+      ctx,
+      "public.list",
+      [...found].map(([id, values]) => ({ id, values })),
     );
     return {
       currency: page.currency ?? null,
@@ -1007,6 +1094,7 @@ export const myRooms = defineTool({
           state: (text(v.state) as (typeof ROOM_STATES)[number] | null) ?? null,
           roomId,
           room: text(room.name),
+          location: placeIn(locations, room.location),
           about: facts.about,
           photo: facts.photo,
           lengthId: text(v.length),
@@ -1018,6 +1106,8 @@ export const myRooms = defineTool({
           byPlace: facts.byPlace,
           included: text(v.holder) !== null && !flag(v.owes),
           owes: toPay(v),
+          paid: text(v.paidOrder) && text(v.paidAt) ? num(v.amount) : null,
+          orderId: v.state === "pending" ? text(v.paidOrder) : null,
           freeUntil:
             v.state === "booked" ? freeUntilOf(startsAt, num(room.changeMinutes) ?? 0) : null,
           open: flag(room.bookable),
@@ -1031,7 +1121,8 @@ export const cancelRoom = defineTool({
   description:
     "Cancel one of the signed-in {term:customer}'s own room bookings, or a child's of theirs, " +
     "while it is free to (myRooms' freeUntil): the time is open again, a plan's booking goes " +
-    "back, and there is nothing to pay. After that it is refused, and they can still come.",
+    "back, and there is nothing to pay; what was paid by card goes back to it once a " +
+    "{term:staffmember} approves the refund. After that it is refused, and they can still come.",
   input: z.object({ roomBookingId: id }),
   output: z.union([
     z.object({ result: z.literal("cancelled"), roomBookingId: z.string(), message: z.string() }),
@@ -1055,7 +1146,14 @@ export const cancelRoom = defineTool({
         from: "booked",
         values: { state: "cancelled" },
       });
-      return { result: "cancelled" as const, roomBookingId: own.id, message: "Cancelled." };
+      return {
+        result: "cancelled" as const,
+        roomBookingId: own.id,
+        message:
+          text(own.values.paidOrder) && text(own.values.paidAt)
+            ? "Cancelled. Your payment goes back to your card once the {term:business} approves it."
+            : "Cancelled.",
+      };
     } catch (error) {
       return roomRefusalOf(error, "cancel", {
         startsAt: text(own?.values.startsAt),

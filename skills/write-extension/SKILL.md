@@ -382,7 +382,7 @@ extension declares it; it never implements it. Each behaviour the platform has i
   discount covers in `objects` (a multi-select of `<pack>.<object>` values), not with relations to
   packs you do not require. See `DiscountSpec` in `packages/sdk/src/discount.ts`, ADRs 0693 and
   0699, and Offers: `packs/offers/index.ts`.
-- **`unique`** on an object: `unique: [{ fields: [<up to 4 fields>], states?: [<states>] }]`, no
+- **`unique`** on an object: `unique: [{ fields: [<up to 5 fields>], states?: [<states>] }]`, no
   two live records in those states share the fields (one active booking per Person per class).
   The database refuses the second, however many write at once (`conflict`, `rule: "unique"`).
   Add `fold: true` for a code people type (a tag on a sticker): the rule's fields are then text
@@ -515,7 +515,20 @@ extension declares it; it never implements it. Each behaviour the platform has i
   (`location.relocate`). Declare `agree` on a series as well as on what it makes: a series that
   does not can be left naming a room elsewhere, and its generation then fails every hour. A
   `located.path`'s relation must be required. See
-  `LocatedSpec` and `AgreeSpec` in `packages/sdk/src/located.ts` and ADR 0911.
+  `LocatedSpec` and `AgreeSpec` in `packages/sdk/src/located.ts` and ADR 0911. Add
+  `copied: true` beside `field` on plain records that are part of how a location is set up (rooms):
+  a location made from another gets its own of each (ADR 2284).
+- **`byLocation: true`** on a number, currency, boolean, select or text setting or field that may be
+  different at one location (a cancel time, a price): people give a location its own value, and the
+  host reads it wherever a rule, a window or a price names the field. Never read
+  `core_location_value`, or keep a field for each location, in a tool: `location.values.at` gives
+  what some records have of their own. In a screen put `DifferentAt` under the setting. See
+  `packages/sdk/src/by-location.ts` and ADR 2280.
+- **`worksAt`** on an object that is sold or held and may work at some locations only (a plan, a
+  pass): spread `...worksAtFields()` into its `fields` and declare `worksAt: WORKS_AT_FIELDS`; on what
+  is made from it (a membership) use `worksAtFields({ readOnly: true })`, add `follows: "<relation to
+  the plan>"` and copy both fields when it is granted. Then the allowance's condition
+  `{ field: "<the spender's location>", worksAt: true }` refuses it elsewhere (ADR 2281).
 - **`calendarEntry`** (shipped packs only) on an object with a `customer` whose records are a
   customer's appointments (a booking, a ticket): `calendarEntry: { starts, ends: "<datetime
   paths>", title, place?, who?, zone?: "<text paths>", live: [<states in which it shows>], says?: {

@@ -73,6 +73,8 @@ describe("the minute cron and the kill switch", () => {
       routineMessages: null,
       familyMail: null,
       followUps: null,
+      healthForms: null,
+      healthMail: null,
       campaigns: null,
       accounting: null,
     });

@@ -29,6 +29,18 @@ const CLASS_SLOTS = {
   short: { field: "class.title", max: 40 },
 } satisfies Record<string, RoutineSlotSpec>;
 
+/**
+ * What to bring, in a reminder (stage 179, ADR 2391): what this person still needs, never what they
+ * said they have, and what is good to know. The host words both; nothing to say leaves its line out.
+ */
+const BRING_SLOTS = {
+  gear: { bring: "gear", setting: "remindWhatToBring" },
+  know: { bring: "know", setting: "remindWhatToBring" },
+} satisfies Record<string, RoutineSlotSpec>;
+
+const BRING_LINES = ["[You still need: {gear}.]", "[Good to know: {know}]"];
+const THEIR_BRING_LINES = ["[They still need: {gear}.]", "[Good to know: {know}]"];
+
 /** What every booking kind says of its text and push (ADR 0670). */
 const PHONE = {
   channels: ["email", "text", "push"],
@@ -246,8 +258,14 @@ const oneToOneMail = {
           returned: "You have not lost a session for it.",
           unpaid: "You have nothing to pay.",
           paid: "You have already paid for it. The {term:business} will be in touch about the money.",
+          refund:
+            "The money paid for it goes back to the card it was paid with, once the {term:business} approves the refund: you will get an email when it has been made.",
         },
-        guardian: { returned: "They have not lost a session for it." },
+        guardian: {
+          refund:
+            "The money paid for it goes back to the card it was paid with, once the {term:business} approves the refund.",
+          returned: "They have not lost a session for it.",
+        },
       },
     },
     messages: {
@@ -290,13 +308,14 @@ const oneToOneMail = {
     about: "appointment",
     essential: false,
     ...ONE_TO_ONE_PHONE,
-    slots: ONE_TO_ONE_SLOTS,
+    slots: { ...ONE_TO_ONE_SLOTS, ...BRING_SLOTS },
     messages: {
       reminder: {
         subject: "Reminder: {session}",
         text: [
           "You are booked for {session}[ with {coach}] on {when}[, in {room}].",
           BY_VIDEO,
+          ...BRING_LINES,
           "If you cannot come, move it or cancel it when you sign in.",
           "",
           SIGN_IN,
@@ -308,6 +327,7 @@ const oneToOneMail = {
           text: [
             "{member} is booked for {session}[ with {coach}] on {when}[, in {room}].",
             BY_VIDEO,
+            ...THEIR_BRING_LINES,
             "If they cannot come, move it or cancel it when you sign in.",
             "",
             SIGN_IN,
@@ -434,8 +454,14 @@ const roomMail = {
           returned: "It does not count towards what your plan includes.",
           unpaid: "You have nothing to pay.",
           paid: "You have already paid for it. The {term:business} will be in touch about the money.",
+          refund:
+            "The money paid for it goes back to the card it was paid with, once the {term:business} approves the refund: you will get an email when it has been made.",
         },
-        guardian: { returned: "It does not count towards what their plan includes." },
+        guardian: {
+          refund:
+            "The money paid for it goes back to the card it was paid with, once the {term:business} approves the refund.",
+          returned: "It does not count towards what their plan includes.",
+        },
       },
     },
     messages: {
@@ -1067,12 +1093,13 @@ export const bookingsRoutineMail = {
     about: "booking",
     essential: false,
     ...PHONE,
-    slots: CLASS_SLOTS,
+    slots: { ...CLASS_SLOTS, ...BRING_SLOTS },
     messages: {
       reminder: {
         subject: "Reminder: {class}",
         text: [
           "A reminder: you are booked into {class} on {when}[, in {room}].",
+          ...BRING_LINES,
           "If you cannot come, cancel when you sign in, so someone waiting can have the place.",
           "",
           SIGN_IN,
@@ -1084,6 +1111,7 @@ export const bookingsRoutineMail = {
           subject: "Reminder: {class} ({member})",
           text: [
             "A reminder: {member} is booked into {class} on {when}[, in {room}].",
+            ...THEIR_BRING_LINES,
             "If they cannot come, cancel when you sign in, so someone waiting can have the place.",
             "",
             SIGN_IN,

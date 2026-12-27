@@ -2,13 +2,34 @@
 // one organisation. A base record in core with its own location.* operations, because Bookings,
 // Rostering and Memberships relate to it whether or not the others are installed.
 //
-// The public reads a location's name, short name, address and zone, only while it is shown to the
+// The public reads a location's name, address, zone and what its page says, only while it is shown to the
 // public and open (ADR 0916): `listed`, the view's own column, is that condition, so the seam's one
 // `when` holds both. Its price, notes and state are staff only.
 import { defineObject } from "./types.ts";
 
 export const LOCATION_STATES = ["open", "closed"] as const;
 export type LocationState = (typeof LOCATION_STATES)[number];
+
+/** What a location can have, which a member reads on its page (stage 168, ADR 2286). */
+export const LOCATION_HAS = [
+  "step_free",
+  "lift",
+  "accessible_toilet",
+  "hearing_loop",
+  "showers",
+  "lockers",
+  "parking",
+] as const;
+export type LocationHas = (typeof LOCATION_HAS)[number];
+export const LOCATION_HAS_WORDS: Record<LocationHas, string> = {
+  step_free: "Step-free entrance",
+  lift: "Lift",
+  accessible_toilet: "Accessible toilet",
+  hearing_loop: "Hearing loop",
+  showers: "Showers",
+  lockers: "Lockers",
+  parking: "Parking",
+};
 
 /** The main location's name on a host whose organisation has no name yet (migration 1390). */
 export const MAIN_LOCATION_FALLBACK = "Main location";
@@ -24,7 +45,7 @@ export const locationObject = defineObject({
   titleField: "name",
   defaultSort: { field: "name", direction: "asc" },
   public: {
-    read: ["name", "shortName", "address", "timezone"],
+    read: ["name", "shortName", "address", "timezone", "phone", "mapUrl", "gettingThere", "has"],
     when: { field: "listed", in: ["yes"] },
   },
   fields: [
@@ -122,6 +143,41 @@ export const locationObject = defineObject({
       filterable: true,
       sortable: false,
       readOnly: true,
+    },
+    {
+      name: "phone",
+      label: "Phone",
+      type: "text",
+      column: "phone",
+      filterable: true,
+      sortable: false,
+    },
+    {
+      name: "mapUrl",
+      label: "Map link",
+      type: "text",
+      column: "map_url",
+      filterable: false,
+      sortable: false,
+    },
+    {
+      name: "gettingThere",
+      label: "Getting there",
+      type: "text",
+      column: "getting_there",
+      filterable: false,
+      sortable: false,
+    },
+    {
+      name: "has",
+      label: "What it has",
+      type: "enum",
+      enumValues: LOCATION_HAS,
+      fieldType: "multiSelect",
+      options: { choices: LOCATION_HAS.map((v) => ({ value: v, label: LOCATION_HAS_WORDS[v] })) },
+      column: "has",
+      filterable: true,
+      sortable: false,
     },
     {
       name: "createdAt",

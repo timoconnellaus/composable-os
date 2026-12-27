@@ -77,3 +77,8 @@ then adds the place and the time.
 
 Needs (a level, a skill) come after ages and before agreements in the order of refusals. `needs` is a rule
 staff may pass with "Book anyway", with or without a reason, as ages are.
+
+## Note, 2026-12-25: a health check is a reason (stage 177)
+
+[ADR 2371](2371-a-health-check-holds-and-only-the-person-hears-why.md) adds a reason whose words are
+only for the person and the health team, and one that holds some things and not the rest.

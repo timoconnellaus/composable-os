@@ -22,7 +22,7 @@ export function nextBooking(bookings: readonly MyBooking[]): MyBooking | undefin
 /** "Today 5:30 pm · Tess Walker". */
 export function nextLine(booking: MyBooking): string {
   const when = startsLabel(booking);
-  return [when.charAt(0).toUpperCase() + when.slice(1), booking.staffMember]
+  return [when.charAt(0).toUpperCase() + when.slice(1), booking.location?.name, booking.staffMember]
     .filter(Boolean)
     .join(" · ");
 }

@@ -16,7 +16,15 @@ export const forAnyone = {
 };
 const nobody = { whoCan: [], whoAway: null, whoPostcodes: null, whoProofs: [], whoPlans: [] };
 
-const anyDay = { classTypes: [], weekdays: [], fromMinute: null, untilMinute: null };
+const anyDay = {
+  classTypes: [],
+  weekdays: [],
+  fromMinute: null,
+  untilMinute: null,
+  worksAt: "every" as const,
+  locations: [],
+  locationNames: null,
+};
 
 export const plans: Out<"x.memberships.plans"> = {
   currency: "GBP",
@@ -29,6 +37,7 @@ export const plans: Out<"x.memberships.plans"> = {
       description: "For flexible days: any class that starts between ten and four on a weekday.",
       group: null,
       covers: ["classes"],
+      includesOnline: false,
       showAs: "weeks",
       prices: [
         {
@@ -53,6 +62,9 @@ export const plans: Out<"x.memberships.plans"> = {
       weekdays: ["1", "2", "3", "4", "5"],
       fromMinute: 600,
       untilMinute: 960,
+      worksAt: "every",
+      locations: [],
+      locationNames: null,
     },
     {
       id: "plan_three",
@@ -61,6 +73,7 @@ export const plans: Out<"x.memberships.plans"> = {
       description: "Three classes every week, any time, any class on the timetable.",
       group: null,
       covers: ["classes"],
+      includesOnline: false,
       showAs: "weeks",
       prices: [
         {
@@ -91,6 +104,7 @@ export const plans: Out<"x.memberships.plans"> = {
       description: "Book as many classes as you like, plus a free guest pass each month.",
       group: null,
       covers: ["classes"],
+      includesOnline: false,
       showAs: "weeks",
       prices: [
         {
@@ -220,6 +234,8 @@ const staffPlan = (
   agesFrom: null,
   agesTo: null,
   agesIn: "years",
+  worksAt: "every",
+  locations: [],
   ...nobody,
   tooOld: null,
   tooOldPlan: null,
@@ -243,6 +259,7 @@ const staffPrice = (
   shown: true,
   saleFrom: null,
   saleTo: null,
+  at: [],
   ...nobody,
   whoAfterId: null,
   ...more,
@@ -251,13 +268,14 @@ const staffPrice = (
 /** Every plan as staff see it: one with two prices, a short price that moves, a draft, a hidden one. */
 export const staffPlans: Out<"x.memberships.staffPlans"> = {
   currency: "AUD",
+  locations: [],
   plans: [
     staffPlan("plan_full", "Full Gym", {
       members: 184,
       summary: "Every class and open gym",
       fees: [
-        { id: "fee_join", name: "Joining fee", amount: 75, priceId: "pr_full" },
-        { id: "fee_key", name: "Key", amount: 20, priceId: null },
+        { id: "fee_join", name: "Joining fee", amount: 75, at: [], priceId: "pr_full" },
+        { id: "fee_key", name: "Key", amount: 20, at: [], priceId: null },
       ],
       prices: [
         staffPrice("pr_full", 64),

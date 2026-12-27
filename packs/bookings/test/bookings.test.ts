@@ -21,6 +21,7 @@ const CLASS = {
   startsAt: "2026-12-01T19:00:00.000Z",
   endsAt: "2026-12-01T20:00:00.000Z",
   timezone: "Australia/Sydney",
+  location: "loc_main",
   room: "room_1",
   staffMember: "coach_1",
   notes: "Bring a towel",
@@ -30,6 +31,11 @@ const CLASS = {
   held: 0,
   available: 9,
 };
+
+const LOCATIONS = [
+  { id: "loc_main", name: "Kestrel Lane" },
+  { id: "loc_road", name: "Harbour Road" },
+];
 
 /** What the host says of a class for whoever books: open, and past no limit. */
 const openEntry = (id: string, more: Record<string, unknown> = {}) => ({
@@ -59,11 +65,15 @@ function host(operations: Record<string, (input: Record<string, unknown>) => unk
     },
     operations: {
       "openingHours.day.get": () => ({ day: null }),
+      "location.list": () => ({
+        items: LOCATIONS.map((l) => ({ ...l, state: "open" })),
+      }),
       "public.list": (input) => {
         const rows: Record<string, Record<string, unknown>[]> = {
           "bookings.class": [CLASS],
           "bookings.staffmember": [{ id: "coach_1", name: "Robin", photo: null }],
           "bookings.room": [{ id: "room_1", name: "Main room" }],
+          location: LOCATIONS,
         };
         const items = (rows[String(input.object)] ?? []).map(({ id, ...values }) => ({
           id,
@@ -95,7 +105,9 @@ function host(operations: Record<string, (input: Record<string, unknown>) => unk
       // The host reads the class's bookings' People itself; the pack names only the list.
       "agreement.listHealthNotes": (input) => {
         expect(input).toEqual({ records: "bookings.booking", value: "cls_1" });
-        return { notes: [{ personId: "per_ann", healthNote: true }] };
+        return {
+          notes: [{ personId: "per_ann", healthNote: true, line: "No jumping until 1 May" }],
+        };
       },
       // Whether each may book, as the host says (stage 146); nobody is on hold.
       "person.may": (input) => ({
@@ -137,6 +149,9 @@ describe("bookings pack (test host)", () => {
       // Stage 154: the business's own words for a class.
       "label",
       "room",
+      // Stage 179: what people need for a class, and the house rules.
+      "gear",
+      "houserule",
       // Stage 158: a room's lengths, their other prices, who has it, and time kept for something else.
       "roomlength",
       "roomprice",
@@ -182,6 +197,9 @@ describe("bookings pack (test host)", () => {
       "agesFrom",
       "agesTo",
       "agesIn",
+      // What to bring (stage 179).
+      "gear",
+      "goodToKnow",
       // What somebody needs first (stage 157, ADR 2170).
       "needs",
       // Pay only (stage 45 step 6, ADR 0627): set-up and pack-down minutes for the coach.
@@ -303,7 +321,7 @@ describe("bookings pack (test host)", () => {
         spendIn: ["booked"],
         returnIn: ["cancelled", "excused", "cancelled_by_us", "moved"],
         at: "class.startsAt",
-        copy: { classType: "class.classType" },
+        copy: { classType: "class.classType", location: "class.location" },
         local: { weekday: "weekday", minute: "minute", zone: "class.timezone" },
         movedFrom: { field: "movedFrom", state: "moved" },
         paidBy: ["memberships.membership", "memberships.pass"],
@@ -314,7 +332,8 @@ describe("bookings pack (test host)", () => {
     });
     // A member writes the class, the state (a cancel) and the holder they choose; never what
     // pays for it or whether it spends.
-    expect(booking?.customer?.write).toEqual(["class", "state", "holder", "online"]);
+    // And what they say about the gear it needs (stage 179); the host prices it.
+    expect(booking?.customer?.write).toEqual(["class", "state", "holder", "online", "gear"]);
     // Which class and which holder are set when it is made, never after (ADR 0507).
     expect(booking?.customer?.createOnly).toEqual(["class", "holder", "online"]);
   });
@@ -323,6 +342,8 @@ describe("bookings pack (test host)", () => {
     const m = host().manifest;
     expect(m.permissions.operations).toEqual([
       "order.startHeld",
+      // A place held to be paid for in the app, given up (stage 171).
+      "order.letGo",
       "public.list",
       "public.get",
       "capacity.get",
@@ -355,6 +376,15 @@ describe("bookings pack (test host)", () => {
       "outside.classes",
       // A special day (stage 145).
       "openingHours.day.get",
+      // Which location a class is at, and what a one to one costs there (stage 168).
+      "location.list",
+      "location.values.at",
+      // A coach's page (stage 186): certificates by name, and whether there are pages at all.
+      "staffing.certificates.shown",
+      "extensionSettings.mine",
+      // What to bring, and the numbers the business's own words state (stage 179).
+      "bring.options",
+      "wording.numbers",
       // What a class type needs first (stage 157).
       "needs.choices",
       "needs.check",
@@ -423,6 +453,13 @@ describe("bookings pack (test host)", () => {
       ["myOneToOnes", ["customer"], "read"],
       ["cancelOneToOne", ["customer"], "write"],
       ["moveOneToOne", ["customer"], "write"],
+      // Coaches and a coach's page (stage 186).
+      ["coaches", ["customer", "public"], "read"],
+      ["coachPage", ["customer", "public"], "read"],
+      // What to bring (stage 179): read before booking, by staff at the desk too, and changed after.
+      ["whatToBring", ["staff", "customer", "public"], "read"],
+      ["houseRules", ["customer", "public"], "read"],
+      ["changeGear", ["staff", "customer"], "write"],
       // Asking for a place (stage 157).
       ["askPlace", ["customer"], "write"],
       ["takeBackAsk", ["customer"], "write"],
@@ -449,6 +486,24 @@ describe("bookings pack (test host)", () => {
     ]);
     // A parent or guardian staff linked reads and books for the child (ADR 0540).
     expect(m.objects.booking?.customer?.guardians).toEqual({ write: true, madeBy: "madeBy" });
+  });
+
+  it("dayLocations: the open locations, and none to pick between while one is open", async () => {
+    const answer = (states: string[]) =>
+      host({
+        "location.list": () => ({
+          items: LOCATIONS.map((l, i) => ({
+            ...l,
+            timezone: "Australia/Sydney",
+            phone: "02 5550 0100",
+            state: states[i],
+          })),
+        }),
+      }).runTool("dayLocations", {});
+    expect(await answer(["open", "open"])).toEqual({
+      items: LOCATIONS.map((l) => ({ ...l, timezone: "Australia/Sydney" })),
+    });
+    expect(await answer(["open", "closed"])).toEqual({ items: [] });
   });
 
   it("family: the member and the children staff linked to them, as the host says", async () => {
@@ -687,6 +742,7 @@ describe("bookings pack (test host)", () => {
         startsAt: CLASS.startsAt,
         endsAt: CLASS.endsAt,
         timeZone: "Australia/Sydney",
+        location: { id: "loc_main", name: "Kestrel Lane" },
         room: { id: "room_1", name: "Main room" },
         staffMember: { id: "coach_1", name: "Robin", photo: null },
         notes: "Bring a towel",
@@ -716,6 +772,30 @@ describe("bookings pack (test host)", () => {
       },
     });
     expect(h.calls.some((c) => c.operation.startsWith("record."))).toBe(false);
+  });
+
+  it("one location's timetable asks only for what is there", async () => {
+    const h = host();
+    await h.runTool(
+      "timetable",
+      { from: "2026-12-01T00:00:00.000Z", location: "loc_main" },
+      { caller: PUBLIC },
+    );
+    expect(h.calls.find((c) => c.operation === "public.list")?.input).toMatchObject({
+      filter: { and: expect.arrayContaining([{ field: "location", op: "eq", value: "loc_main" }]) },
+    });
+  });
+
+  it("a plan that does not work there is answered with the ones that do", async () => {
+    const plans = [{ object: "memberships.plan", id: "plan_all", title: "All locations" }];
+    const h = host({
+      "my.create": () => refusal("allowance", { reason: "not_at_location", plans }),
+    });
+    expect(await h.runTool("book", { classId: "cls_1" }, { caller: MEMBER })).toMatchObject({
+      result: "refused",
+      reason: "not_in_plan",
+      plans: [{ object: "memberships.plan", id: "plan_all", name: "All locations" }],
+    });
   });
 
   it("classGet reads one public class", async () => {
@@ -791,6 +871,14 @@ describe("bookings pack (test host)", () => {
         order: "dropInOrder",
         guest: true,
         holdCap: { setting: "dropInHoldPercent" },
+        hold: { setting: "payHoldMinutes" },
+      },
+      // Paid for in the app only when the person comes in (stage 171, ADR 2310).
+      usedIn: {
+        online: [
+          { first: ["online"], in: [true] },
+          { first: ["class.online", "class.classType.online"], in: ["only"] },
+        ],
       },
       // A drop-in in the finance reports (ADR 0792): earned when its class starts.
       finance: {
@@ -1208,9 +1296,13 @@ describe("bookings pack (test host)", () => {
         promotedAt: null,
         cancelBy: "2098-12-31T23:00:00.000Z",
         healthNote: true,
+        healthLine: "No jumping until 1 May",
         onHold: false,
         passedOver: null,
         online: false,
+        gear: [],
+        gearDue: 0,
+        gearPaid: null,
       },
     ]);
   });
@@ -1456,8 +1548,10 @@ describe("bookings pack (test host)", () => {
         markedBy: null,
         promotedAt: null,
         healthNote: true,
+        healthLine: "No jumping until 1 May",
         online: false,
         onHold: false,
+        gear: [],
         missing: false,
       },
     ]);
@@ -1471,7 +1565,7 @@ describe("bookings pack (test host)", () => {
       { classId: "cls_1" },
       { caller: STAFF },
     );
-    expect(unmarked.bookings[0]?.healthNote).toBeNull();
+    expect(unmarked.bookings[0]).toMatchObject({ healthNote: null, healthLine: null });
   });
 
   it("both lists say who is on hold and nothing of why, and make no mark for a caller not told", async () => {

@@ -4,6 +4,7 @@
 import { priceWords } from "@composable-os/client";
 import {
   afterChoices,
+  amountOf,
   EVERY_CHOICES,
   everyLabel,
   everyOf,
@@ -23,6 +24,7 @@ import { t } from "@composable-os/pack-memberships/messages";
 import { PlusIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { DifferentAt } from "../ui-different-at/different-at.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import {
@@ -52,6 +54,7 @@ export function PriceRow({
   price,
   at,
   currency,
+  locations,
   problem,
   who,
   onChange,
@@ -62,6 +65,8 @@ export function PriceRow({
   /** Its place in the plan, from 0. */
   at: number;
   currency: string | null;
+  /** Where it can be another amount; empty while there is one location. */
+  locations: { id: string; name: string }[];
   problem?: string | undefined;
   who: WhoChoices;
   onChange: (change: Partial<PriceForm>) => void;
@@ -186,6 +191,23 @@ export function PriceRow({
         // Its line is kept while the price is empty, so typing one does not move the form.
         <span className="min-h-4 text-xs text-muted-foreground">{shownAs}</span>
       )}
+      <DifferentAt
+        locations={locations}
+        label={t("gym.memberships.plans.amount", { n })}
+        value={price.at}
+        start={price.amount}
+        onChange={(at) => onChange({ at })}
+      >
+        {({ value, set, label }) => (
+          <AmountInput
+            currency={currency}
+            label={label}
+            errorId={problem && amountOf(value) === null ? errorId : undefined}
+            value={value}
+            onChange={set}
+          />
+        )}
+      </DifferentAt>
       {(moves.length > 0 || next) && price.length ? (
         <SettingSentence
           control="pick"

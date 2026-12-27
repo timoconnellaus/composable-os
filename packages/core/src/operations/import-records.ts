@@ -14,6 +14,7 @@ import { ValidationError } from "../errors.ts";
 import { FIELD_TYPE_REGISTRY } from "../fields/field-types.ts";
 import { getObject, isCoreObject } from "../fields/index.ts";
 import type { FieldDefinition, ObjectDefinition } from "../fields/types.ts";
+import { locationDefaults } from "../locations/index.ts";
 import { defineOperation } from "../operation.ts";
 import { jsonList } from "../records/common.ts";
 import type { StageCache } from "../records/stages.ts";
@@ -201,14 +202,32 @@ async function parseRows(
         row.errors.push(`${field.label}: ${error instanceof Error ? error.message : "invalid"}`);
       }
     });
-    for (const field of fields) {
+    return row;
+  });
+  const missing = (row: ParsedRow, required: typeof fields) => {
+    for (const field of required) {
       if (field.required && row.values[field.name] == null) {
         row.errors.push(`${field.label} is required`);
       }
     }
-    return row;
-  });
+  };
+  // A new record's empty location is filled by the host (ADR 0911), from what the row names.
+  const at = object.located?.via ? undefined : object.located?.field;
+  for (const row of rows) {
+    missing(
+      row,
+      fields.filter((f) => f.name !== at),
+    );
+  }
   await resolveReferences(ctx, fields, rows);
+  const atLocation = locationDefaults(ctx, object);
+  for (const row of rows) {
+    if (at && !row.errors.length) row.values = await atLocation(row.values);
+    missing(
+      row,
+      fields.filter((f) => f.name === at),
+    );
+  }
   return { headers, mapping, rows, total: data.length, fields };
 }
 

@@ -70,7 +70,8 @@ export interface TimetableViewClass {
   when: string;
   /** Over the facts: "Cancelled. Mia is away today." */
   notice?: string | null;
-  facts: ClassFact[];
+  /** `href`: the page of what the value names, the coach's own. */
+  facts: (ClassFact & { href?: string })[];
   /** With the actions: what it costs, or what a waitlist does. */
   line?: string | null;
   actions: TimetableViewAction[];
@@ -97,6 +98,8 @@ export interface TimetableViewProps {
   /** Under the classes: the rest of a long list. */
   more?: { label: string; onPress?: () => void } | null;
   opened?: TimetableViewClass | null;
+  /** Under the opened class's facts: what to bring to it. */
+  openedMore?: ReactNode;
   onClose?: () => void;
   sheet?: {
     open: boolean;
@@ -125,6 +128,7 @@ export function TimetableView({
   empty,
   more,
   opened,
+  openedMore,
   onClose,
   sheet,
 }: TimetableViewProps) {
@@ -207,7 +211,11 @@ export function TimetableView({
           {more.label}
         </Button>
       ) : null}
-      {opened ? <OpenedClass opened={opened} onClose={onClose} /> : null}
+      {opened ? (
+        <OpenedClass opened={opened} onClose={onClose}>
+          {openedMore}
+        </OpenedClass>
+      ) : null}
       {sheet ? <FilterSheet {...sheet} /> : null}
     </div>
   );
@@ -340,8 +348,10 @@ function Press({ action, className }: { action: TimetableViewAction; className?:
 function OpenedClass({
   opened,
   onClose,
+  children,
 }: {
   opened: TimetableViewClass;
+  children?: ReactNode;
   onClose?: (() => void) | undefined;
 }) {
   return (
@@ -374,10 +384,19 @@ function OpenedClass({
         {opened.facts.map((fact) => (
           <div key={fact.label} className="flex justify-between gap-4 px-4 py-3 text-sm">
             <dt className="text-muted-foreground">{fact.label}</dt>
-            <dd className="text-right font-medium">{fact.value}</dd>
+            <dd className="text-right font-medium">
+              {fact.href ? (
+                <a href={fact.href} className="underline underline-offset-4">
+                  {fact.value}
+                </a>
+              ) : (
+                fact.value
+              )}
+            </dd>
           </div>
         ))}
       </dl>
+      {children}
     </ItemSheet>
   );
 }

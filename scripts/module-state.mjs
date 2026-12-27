@@ -48,6 +48,10 @@ export const MODULE_STATE = {
   "apps/app/src/components/screens/screens.tsx#loadedScreens": ["call", BROWSER],
   "apps/app/src/components/screens/screens.tsx#loadingScreens": ["call", BROWSER],
   "apps/app/src/components/views/object-views.tsx#askedFor": ["call", BROWSER],
+  // The way back from a record and search's "Opened lately" (ADR 2700): never written to the browser.
+  "apps/app/src/lib/back-trail.ts#trails": ["call", BROWSER],
+  "apps/app/src/lib/back-trail.ts#opened": ["call", BROWSER],
+  "apps/app/src/lib/back-trail.ts#whose": ["call", BROWSER],
   // The tab's one live socket and the queries it watches (stage 74 step 3).
   "apps/app/src/lib/live.ts#hub": ["call", BROWSER],
   "apps/app/src/lib/live.ts#liveKeys": ["call", BROWSER],
@@ -424,6 +428,10 @@ export const MODULE_STATE = {
   "packages/core/src/product.ts#deployedProduct": [
     "independent",
     "the deployment's own product (its COS_PRODUCT var, or COS_PRESET), read only where no client scope is held: a single client; on a many-client host each client's comes from its scope",
+  ],
+  "packages/core/src/product.ts#deployedSideMenu": [
+    "independent",
+    "the deployment's own side menu switch (its COS_SIDE_MENU var, ADR 2700), read only where no client scope is held: a single client; on a many-client host each client's comes from its scope",
   ],
   "packages/core/src/product.ts#deployedDefinition": [
     "independent",

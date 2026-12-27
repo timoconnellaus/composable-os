@@ -7,6 +7,7 @@ import {
   roomBookedLine,
   roomFits,
   roomSpan,
+  whereLabel,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { ChevronRightIcon } from "lucide-react";
@@ -169,7 +170,10 @@ export function Rooms({ bookings, agreements, mediaUrl }: RoomsProps) {
                     <ItemContent>
                       <ItemTitle>{roomSpan(o, o.timeZone)}</ItemTitle>
                       <ItemDescription>
-                        {[o.room, forName ? t("gym.oneToOne.forName", { name: forName }) : ""]
+                        {[
+                          whereLabel(o),
+                          forName ? t("gym.oneToOne.forName", { name: forName }) : "",
+                        ]
                           .filter(Boolean)
                           .join(" · ")}
                       </ItemDescription>

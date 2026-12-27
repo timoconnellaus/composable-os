@@ -121,6 +121,7 @@ export * from "./automations/simulate.ts";
 export * from "./automations/sources.ts";
 export * from "./automations/summary.ts";
 export * from "./automations/types.ts";
+export * from "./bring/index.ts";
 export * from "./build/copy.ts";
 export * from "./build/draft.ts";
 export * from "./build/extension.ts";
@@ -215,6 +216,8 @@ export { PAYOUT_CALLS_PER_RUN } from "./finance/payout-sync.ts";
 export * from "./follow-ups/index.ts";
 export * from "./gate.ts";
 export * from "./guesses.ts";
+export { sendHealthMail } from "./health/mail.ts";
+export { runHealthRetention, runHealthSweep } from "./health/sweep.ts";
 export * from "./http/index.ts";
 export * from "./ids.ts";
 // The shared inbox's writers (stage 36, ADR 0740): the host's own code writes conversations and
@@ -447,7 +450,10 @@ export {
   productDefinitionOf,
   productHasBuild,
   productIdOf,
+  SIDE_MENU_VAR,
   setDeployedProduct,
+  sideMenuOn,
+  sideMenuSwitch,
 } from "./product.ts";
 export * from "./proof/index.ts";
 export * from "./public-limits.ts";

@@ -1,6 +1,6 @@
 ---
 name: product-gym
-description: What the Gym product is - who it is for, its 16 packs, the gym's words, the owner's slices and places and the coach's menu, the decisions behind them, the known gaps and where its files live. Read before any work that touches the Gym product (products/gym/, its packs, menu, words, setup, demo or scenarios), or a client that runs it.
+description: What the Gym product is - who it is for, its 16 packs, the gym's words, the side menu, the owner's slices and places and the coach's menu, the decisions behind them, the known gaps and where its files live. Read before any work that touches the Gym product (products/gym/, its packs, menu, words, setup, demo or scenarios), or a client that runs it.
 ---
 
 # The Gym product
@@ -79,7 +79,26 @@ a yes from somebody on file who did not sign in stays on the submission for staf
 
 ## Screens
 
-The staff app is in slices (stage 86, ADR 1080): links across the top, the open slice's places as
+A gym whose switch is on (`COS_SIDE_MENU`, off for everyone; ADR 2700) has the one side menu the
+owner agreed on 2026-12-26 instead of what follows: `products/gym/side-menu.ts` has its areas and
+pages for the owner, the front desk (the `member` role), a manager and a coach. It opens the same pages by the
+same addresses. A screen or list added to a place goes on a page there too; the product check says
+when it is missing. A coach's Clients is listed for when a coach may write a client; today it may
+not, so it is not shown.
+
+Its areas for the owner: Today, Inbox, Classes, Members, Programs, Shop, then Money, Team, Equipment,
+Marketing and Reports, with Settings at the foot. Events is a page of Classes and Courses a page of
+Programs. `add` in the same file is what each role's Add lists, `bar` the four or five along the
+foot of a phone, and `words` the old names a page is found by. A page's title is its name here, not
+its list's ("Suppliers" over the organisations), and its first tab is named for what it shows
+("Calendar" on Timetable, "All" on Everyone). The gym's rules for it are U25 and U29.
+Overdue, Inbox, Website, Everyone, Equipment, Exercises, Rooms and One to ones are pages with views
+(ADR 2700, point 14): one name, and a button for each view under it. Website opens on its posts,
+forms and help pages in one list. Inbox opens on messages, texts, form answers and reported posts
+together, and Overdue on everyone who owes, with bookings not paid for, oldest first. Overdue also
+holds the memberships to sort. A page's `holds` says what its views are.
+
+With the switch off, the staff app is in slices (stage 86, ADR 1080): links across the top, the open slice's places as
 the sidebar with its settings link, then the places across the business. The owner's menu (the
 `admin` menu; `member` and `viewer` see the same menu, cut down by what they may open):
 
@@ -158,7 +177,7 @@ the sidebar with its settings link, then the places across the business. The own
 - **Events**: events and their tickets; Event settings.
 - **Shop**: what to send, items, stock, suppliers.
 - **Online**: Courses (courses, bundles, students).
-- **Team**: Team home, roster, time off, pay, procedures, patterns, qualifications, checklists,
+- **Team**: Team home, roster, time off, pay, procedures, patterns, qualifications, certificates, checklists,
   read status, check history.
 - **Website**: Website (posts, help pages, forms and their answers) and Screens (the TVs on the
   wall).
@@ -171,9 +190,19 @@ dot. At laptop widths the links that do not fit go under "More"; on a phone they
 the bar that scrolls sideways. Why the slices are these, and what the design draws that is not
 built (a slice's Home, the Door), is in `docs/design/decisions.md` (2026-12-11).
 
-The coach's menu (`staffmember`): Today, then **Classes** (Timetable), **Programs**, **Members**
-and **Team** (**My shifts**: their shifts, shifts on offer, time off, calendar; **To read**:
+The coach's menu (`staffmember`): Today, then **Classes** (Timetable, My page), **Programs**, **Members**
+and **Team** (**My shifts**: their shifts, shifts on offer, time off, certificates, calendar; **To read**:
 procedures they must read). My shifts and To read are in no owner's menu.
+
+**Coaches, certificates and managers** (stage 186, ADRs 2460 to 2462). Each coach has a page members
+open from a class, a one to one or the list of coaches; the coach writes the words on **My page** (Classes)
+and they show straight away unless Class settings, Coach pages says they are checked first. **Team,
+Certificates** lists who is missing one, whose runs out soon and which classes need a stand-in; "What you
+ask for" holds the gym's list (it starts with First aid and CPR, needed by nobody), what a missing one does
+(warn to start, or can't) and the reminders (60 and 14 days). A coach adds their own on **My
+certificates** (Team), and it counts once somebody else has checked it. Members read a certificate's name and
+never its dates, number or file. Users and roles says Owner, Manager, Front desk and Coach, each with a
+line, and **Works at** once there are two locations: it limits what somebody changes, not what they see.
 
 **Ages** (stage 144): a class type, a service, a plan and a pass type can be for some ages, and
 Settings, People, **Ages and families** says how old someone must be to join and under what age a
@@ -216,6 +245,20 @@ later rule that stops a member (health, suspension, missed classes, the door) ad
 same answer, never its own refusal. Money owed stops bookings after the days set in Settings → Orders.
 Say "on hold", never blocked, stopped or suspended.
 
+**Health answers that hold** (stage 177, ADRs 2370 to 2374; off in every gym until a lawyer has looked,
+issue #1155): Settings → Health and waivers says what a yes on each health question does: tells the
+people who read answers (as before), holds until they have read it, holds until a doctor's letter, or
+holds for a number of days; and what it holds, everything or only some kinds of class, one to ones and
+rooms. The page opens with a warning to have a lawyer look, and stays that way. A member always
+finishes joining; their first payment waits for the day they can train. They send the letter from
+Account, Your health, in the phone app, and only they (or a child's parent) read why they can't book:
+everyone else hears "On hold". The people the gym names read answers and letters, and every opening is
+recorded. They press OK to train, OK with limits (a line coaches read under the name on a class list,
+beside **Health note**) or Ask for more. What waits is on Today under Health forms to read, oldest first, and one that waits
+more than a day goes to the owner. Staff start the same thing for somebody hurt at the gym from the
+person's page. Nobody books past a health hold. The demo gym has a health form to look at, not published,
+with holding off. Never put a health answer in a message, a report or an example.
+
 **Joining fees and late payments** (stage 160, ADRs 2200 to 2203): a plan has joining fees
 (`memberships.fee`, in the plan editor under Joining), taken with the first payment and never again on a
 move without a break. Staff add an amount to someone's next payment from their Payments tab; a pack's rule
@@ -237,7 +280,7 @@ Progress over it) and **Account** (the shared account, with **Check-in code**, i
 out). The tabs are the Bookings pack's `bookings-native-member-app`. Another pack adds a card or a
 screen to a tab by the slots `home`, `book`, `calendar`, `training` and `trainingParts`, which the
 app fills (stage 141 lists them); never edit the shell for one. `cos add bookings-native-member-app`
-writes the app's `src/tabs.tsx` when Programs, Content and Levels are in the product. 
+writes the app's `src/tabs.tsx` when Memberships, Programs, Content and Levels are in the product.
 A member can also record a workout of their own there, with no program and no coach (stage 143,
 ADR 2032): Start a workout, a day set for later, workouts kept to do again, exercises of their own and
 a weekly goal. Only they and the coach they are with now can read one; an admin cannot. The gym turns
@@ -254,6 +297,14 @@ again. With nobody linked it asks the gym to link one. The parent agrees in Acco
 words that name the child ("Does Mia have an injury that is still healing?"), which the gym writes
 beside each health question; only that parent and staff who read health forms see the answers (ADR
 1900).
+
+**Paying in the app** (stage 171, ADRs 2310 to 2312): a room, a one to one, a class, a pass and a plan are
+paid for by card on the gym's own payment page, opened over the app, or with one press on the card the
+member already has with the gym. The place is held for 10 minutes ("A place is kept for this long while
+someone pays in the app", Settings → Classes). Plans and passes is in Account. Settings → Orders has
+"People can pay in the app", on once card payments are connected. A gym may also let people pay for a room
+or a one to one at the gym, each set on its own; a class has no such choice. A course, and a plan with one
+in it, is bought on the website. Tried only with the pretend payment provider.
 
 The member's **Calendar** (stage 142, ADR 2020) is everything booked for them and their children: classes,
 one to ones, rooms and event tickets, in one month and one list, the children's dots and names in lavender. A row
@@ -283,6 +334,13 @@ timetable's closure, so each shows in the other. The member app's Account opens 
 (`memberTabs({ hours: createOpeningHoursHooks(react, api) })`), and a website reads
 `openingHours.now` without signing in. The demo gym is open 24 hours, staffed twice a weekday.
 
+**More than one location** (stage 168, ADRs 2280 to 2286) is Settings → Locations: "+ Location" copies
+another one's rooms, week and rules, then asks which plans work there. What differs is under each
+setting ("+ Different at a location"), never a second settings page. A plan or a pass says where it
+works: every location, the member's home one, or chosen ones; a price may differ by location. In the
+member app Book names the location and lets them pick another, each has a page, and Account has "Your
+location". A gym with one location sees none of it, and no new screen may show the word there: use
+`IfMoreThanOne` in the app and `LocationPick` or `DifferentAt` for staff.
 **Getting in** (stage 169, ADRs 2290 to 2293). Every tab of the members' app has **Get in** at the top
 once a gym has one door code or a check-in tablet. Pressed, it shows the door code with "Don't pass it
 on", or the member's own code for the tablet, or "The door won't open yet" with why and what to do.
@@ -351,6 +409,14 @@ The reasons are written elsewhere; read them, do not copy them here.
   for Mia"; a class can be joined online with a link only people booked are given, from 15 minutes
   before. The gym chooses how places left are shown, whether the timetable is for everyone or for
   members, and whether people booked are told of a change of coach. The demo gym has one of each.
+- [Stage 179](../../docs/stages/179-house-rules-gear-and-good-to-know.md) (ADRs 2390 to 2392): the gym
+  writes its house rules, its gear and what is good to know on one screen (House rules and gear, in
+  Class settings); a class page asks "Got grip socks?" with I have some, Borrow or Buy; a must-have
+  not said stops a member's booking and never staff's; what is owed is paid with a drop-in or at the
+  desk; the class list says "3 to borrow, 1 to buy"; the reminder says only what is still needed. A
+  number written `{free cancel time}` follows its setting, except in a signed paper, which staff are
+  told needs a new version. The demo gym asks for grip socks and offers a towel in Mobility. Not
+  built: counting what is borrowed, gear on event tickets, putting desk money for gear through the till.
 - [ADR 1350](../../docs/adr/1350-streams-group-classes.md): a stream groups classes ("Strength",
   "Mobility") and gives them a colour and icon; a class type is in one at most; members see the
   stream's name with a class; a class is added inside its stream, a weekly class for each time;
@@ -402,6 +468,9 @@ Barbell Basics, Junior Sparring is for Yellow belt to Green belt, and two member
 Masters Weightlifting.
 
 ## Known gaps
+
+My page and My certificates are on the web only: the staff app has neither. A coach's page
+doesn't say which locations they work at. Nothing checks a certificate's number with a register.
 
 A gym still shows some things made for a business that sells to companies, which ADR 1440 leaves
 to the owner: Settings → Assignment rules (its card speaks of leads and deals), a person's job

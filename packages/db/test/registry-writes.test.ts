@@ -86,7 +86,7 @@ describe("adding a client", () => {
     ).toEqual([
       'the id: "admin" is reserved',
       "Callback.Fleet.Example is not a canonical hostname",
-      "COS_ROOT_KEY is not a client setting (COS_ADDITIONS, API_ALLOWED_ORIGINS, NATIVE_REDIRECT_URIS, APPROVAL_EXPIRY_DAYS, COS_CLIENT_NAME, COS_BUILD_MONTHLY_USD, COS_AI, COS_PRODUCT)",
+      "COS_ROOT_KEY is not a client setting (COS_ADDITIONS, API_ALLOWED_ORIGINS, NATIVE_REDIRECT_URIS, APPROVAL_EXPIRY_DAYS, COS_CLIENT_NAME, COS_BUILD_MONTHLY_USD, COS_AI, COS_SIDE_MENU, COS_PRODUCT)",
     ]);
     expect(
       newClientProblems(
@@ -396,5 +396,29 @@ describe("the AI switch (ADR 1800)", () => {
     expect(aiOf({ COS_AI: "off" }, { COS_AI: "on" })).toBe("on");
     expect(aiOf({ COS_AI: "on" }, { COS_AI: "off" })).toBe("off");
     expect(aiOf({}, {})).toBeUndefined();
+  });
+});
+
+describe("the one side menu's switch (ADR 2700)", () => {
+  it("is the client's own COS_SIDE_MENU and never the deployment's: off for whoever has none", async () => {
+    await addClientRows(registry, gym("gym-one"));
+    const client = await readClient(registry, "gym-one" as ClientId);
+    if (!client) throw new Error("added");
+    const switchOf = (fleet: object, settings: Record<string, string>) =>
+      (
+        buildClientEnvironment(
+          {
+            ...fleetHost,
+            COS_PROPS_KEY: "registry-writes-test-props-key-0123456789",
+            COS_HOST_ENVIRONMENT: "live",
+            ...fleet,
+          } as never,
+          { client, settings, database: registryHandle, given: {} },
+        ) as { COS_SIDE_MENU?: string }
+      ).COS_SIDE_MENU;
+    expect(switchOf({}, {})).not.toBe("on");
+    expect(switchOf({ COS_SIDE_MENU: "on" }, {})).not.toBe("on");
+    expect(switchOf({}, { COS_SIDE_MENU: "on" })).toBe("on");
+    expect(switchOf({ COS_SIDE_MENU: "on" }, { COS_SIDE_MENU: "off" })).toBe("off");
   });
 });

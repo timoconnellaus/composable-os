@@ -19,6 +19,8 @@ import type { ExtensionManifest, ObjectManifest } from "./manifest.ts";
  * - `from`, `until`: date fields, the first and last local day (both may be empty).
  * - `skips`: a long text field, the local days to leave out, separated by spaces.
  * - `waits`: a boolean field: join the waitlist when it is full.
+ * - `gear`: a document field (`gearChoiceFields().gear`), how they have each thing it needs (ADR
+ *   2390): asked once, when it is set, and kept for each one made. Needs `bringOf` on `makes`.
  * - `setAt`: a datetime field, when it was set: the order the host books them in.
  * - `series`: a relation field, the series (weekly class) it was set on. When that series no longer
  *   has a class at this time the repeat enters `asks` and books nothing until someone answers;
@@ -31,6 +33,9 @@ import type { ExtensionManifest, ObjectManifest } from "./manifest.ts";
  * - `kept`: a number setting, the most places of one class repeats may take; empty is all of them.
  * - `allowed`: a select setting with the options `everyone`, `plans` and `nobody`, who may set one
  *   themselves; with `plans`, those whose plan gives the term `held` (`allowance.holds.windows`).
+ *
+ * An object also `located` by a field of its own is for the classes at that location only (ADR
+ * 2281): the host copies it from the class, and says in its suggestion where the class moved to.
  */
 export interface RepeatsSpec {
   makes: string;
@@ -45,6 +50,7 @@ export interface RepeatsSpec {
   until?: string;
   skips?: string;
   waits?: string;
+  gear?: string;
   setAt: string;
   series: string;
   suggests: { weekday: string; minute: string };
@@ -77,6 +83,7 @@ export const repeatsManifestSchema = z
     until: name.optional(),
     skips: name.optional(),
     waits: name.optional(),
+    gear: name.optional(),
     setAt: name,
     series: name,
     suggests: z.object({ weekday: name, minute: name }).strict(),
@@ -158,6 +165,10 @@ export function checkObjectRepeats(
   check(own, "until", r.until, "date");
   check(own, "skips", r.skips, "longText");
   check(own, "waits", r.waits, "boolean");
+  check(own, "gear", r.gear, "document");
+  if (r.gear !== undefined && !makes.bringOf) {
+    contract(`${rp}.gear`, `${r.makes} must say what it asks for (bringOf)`);
+  }
   check(own, "setAt", r.setAt, "datetime", kept);
   check(own, "series", r.series, "relation", kept);
   check(own, "suggests.weekday", r.suggests.weekday, "number", kept);

@@ -128,6 +128,7 @@ export const check = (
     endsAt: new Date(starts + minutes * 60_000).toISOString(),
     timeZone: TIME_ZONE,
     staffMember: who ?? null,
+    location: null,
     uses: long ? 2 : 1,
     // Ava holds nothing: only paying at the gym is left for her.
     holders:
@@ -136,6 +137,8 @@ export const check = (
         : [{ id: "pas_10", title: "10 pack", left: 6, after: long ? 4 : 5 }],
     cannot: [],
     there: { amount: (long ? 85 : minutes === 45 ? 70 : 50) + (who?.extra ?? 0) },
+    // By card in the app: the same price.
+    now: { amount: (long ? 85 : minutes === 45 ? 70 : 50) + (who?.extra ?? 0) },
     currency: "AUD",
     // Free until a day before; tomorrow's early ones are too close already.
     freeUntil:
@@ -170,11 +173,14 @@ const mine = (one: Partial<Mine> & Pick<Mine, "id" | "startsAt" | "endsAt">): Mi
   timeZone: TIME_ZONE,
   staffMember: { id: "stf_kai", name: "Kai Mercer", photo: null },
   room: "Gym floor",
+  location: null,
   uses: 1,
   owes: null,
   freeUntil: null,
   video: false,
   videoLink: null,
+  paid: null,
+  orderId: null,
   ...one,
 });
 
@@ -208,6 +214,7 @@ export const cancelling = (
     result: input.confirm ? "cancelled" : "preview",
     late,
     uses: 1,
+    paid: null,
     owes: null,
     freeUntil: late ? at("07:00") : at("16:00", dayAfter(4)),
     message: `${input.confirm ? "Cancelled. " : ""}${late ? "It uses the session." : "You get the session back."}`,
@@ -338,6 +345,14 @@ export const oneToOneAnswers: Answers<BookingsOperations> = {
   "x.bookings.oneToOnes": offered,
   "x.bookings.oneToOneTimes": freeTimes,
   "x.bookings.oneToOneCheck": check,
+  "x.bookings.whatToBring": {
+    gear: [],
+    know: ["Arrive 10 minutes early", "Bring water and a towel"],
+    rules: [],
+    currency: "AUD",
+    due: 0,
+    paid: null,
+  },
   "x.bookings.bookOneToOne": booking,
   "x.bookings.myOneToOnes": ({ appointmentId }) => ({
     ...comingUp,

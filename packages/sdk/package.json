@@ -7,6 +7,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./age-words": "./src/age-words.ts",
+    "./bring-words": "./src/bring-words.ts",
     "./display": "./src/display.ts",
     "./formula": "./src/formula/index.ts",
     "./messages": "./src/messages.ts",

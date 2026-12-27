@@ -9,6 +9,8 @@ import {
   type AgreementsManifest,
   type AllowanceManifest,
   type BillableManifest,
+  type BringManifest,
+  type BringOfManifest,
   type CalendarEntryManifest,
   type CapacityManifest,
   type ChecklistsManifest,
@@ -23,6 +25,7 @@ import {
   type FieldManifest,
   type FieldTypeName,
   formulaTypeOf,
+  type GearManifest,
   type GivesManifest,
   type IntakeManifest,
   isDocumentType,
@@ -52,6 +55,7 @@ import {
   type UniqueManifest,
   type WhoCanManifest,
   type WorkedOnManifest,
+  type WorksAtManifest,
 } from "@composable-os/sdk";
 import {
   compileFormula,
@@ -136,6 +140,10 @@ export interface ObjectDefinitionJson {
   /** Who it is for by age, and what a record is checked against (stage 144, ADR 2041). */
   ages?: AgesManifest;
   agesOf?: AgesOfManifest;
+  /** What people should bring (stage 179, ADR 2390), as declared. */
+  gear?: GearManifest;
+  bring?: BringManifest;
+  bringOf?: BringOfManifest;
   /** Who can have it, and records that mean someone has been here (stage 170, ADR 2300). */
   whoCan?: WhoCanManifest;
   joined?: JoinedManifest;
@@ -168,6 +176,7 @@ export interface ObjectDefinitionJson {
   keepsHours?: KeepsHoursManifest;
   /** Which location each record is at (stage 64, ADR 0911), as declared. */
   located?: LocatedManifest;
+  worksAt?: WorksAtManifest;
   /** Paths that must name the same location (ADR 0911), as declared. */
   agree?: AgreeManifest;
   /** Events in a customer's calendar feed (stage 62, ADR 0891), as declared. */
@@ -1342,7 +1351,7 @@ function locatedDefinition(
   };
   const at = located?.field ?? located?.path;
   return {
-    ...(at ? { located: path(at) } : {}),
+    ...(at ? { located: { ...path(at), ...(located?.copied ? { copied: true } : {}) } } : {}),
     ...(agree?.length ? { agree: agree.map((r) => ({ a: path(r.a), b: path(r.b) })) } : {}),
   };
 }
@@ -1511,6 +1520,8 @@ function sellableDefinition(object: ObjectState, own: FieldState[]): ObjectDefin
         }
       : {}),
     ...(declared.onePerPerson ? { onePerPerson: nameOf(declared.onePerPerson) } : {}),
+    // Its paths stay as declared, as moves' do.
+    usedIn: declared.usedIn ?? "online",
     // Paths (`event.startsAt`) stay as declared, as moves' do; a field of the object is named.
     finance: finance.at?.includes(".") === false ? { ...finance, at: nameOf(finance.at) } : finance,
     // Paths (`class.classType.dropInPrice`) stay as declared: the host's path reader names each
@@ -1527,6 +1538,16 @@ function sellableDefinition(object: ObjectState, own: FieldState[]): ObjectDefin
             ...(declared.moves.order ? { order: nameOf(declared.moves.order) } : {}),
             ...(declared.moves.guest ? { guest: true } : {}),
             ...(declared.moves.holdCap ? { holdCap: { ...declared.moves.holdCap } } : {}),
+            ...(declared.moves.hold ? { hold: { ...declared.moves.hold } } : {}),
+            ...(declared.moves.paidAt ? { paidAt: nameOf(declared.moves.paidAt) } : {}),
+            ...(declared.moves.tool
+              ? {
+                  tool: {
+                    price: declared.moves.tool.price === true,
+                    sets: (declared.moves.tool.sets ?? []).map(nameOf),
+                  },
+                }
+              : {}),
           },
         }
       : {}),
@@ -1651,6 +1672,7 @@ function registryField(field: FieldState, object: string): FieldDefinition {
     ...(def.default !== undefined ? { default: def.default } : {}),
     ...(def.defaultSetting ? { defaultSetting: def.defaultSetting } : {}),
     ...(def.personApproves ? { personApproves: true } : {}),
+    ...(def.byLocation ? { byLocation: true } : {}),
     ...(def.lockedIn?.length ? { lockedIn: [...def.lockedIn] } : {}),
     ...(def.board ? { board: true } : {}),
     ...(def.to ? { to: def.to } : {}),
@@ -1861,6 +1883,9 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
       ...(object.definition.agreements ? { agreements: object.definition.agreements } : {}),
       ...(object.definition.ages ? { ages: object.definition.ages } : {}),
       ...(object.definition.agesOf ? { agesOf: object.definition.agesOf } : {}),
+      ...(object.definition.gear ? { gear: object.definition.gear } : {}),
+      ...(object.definition.bring ? { bring: object.definition.bring } : {}),
+      ...(object.definition.bringOf ? { bringOf: object.definition.bringOf } : {}),
       ...(object.definition.whoCan ? { whoCan: object.definition.whoCan } : {}),
       ...(object.definition.joined ? { joined: object.definition.joined } : {}),
       ...(object.definition.needs ? { needs: object.definition.needs } : {}),
@@ -1882,6 +1907,7 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
       ...occupiesDefinition(object, own),
       ...(object.definition.keepsHours ? { keepsHours: object.definition.keepsHours } : {}),
       ...locatedDefinition(object, own),
+      ...(object.definition.worksAt ? { worksAt: object.definition.worksAt } : {}),
       ...(object.definition.calendarEntry
         ? {
             calendarEntry: {

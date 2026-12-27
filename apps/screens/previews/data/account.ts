@@ -642,6 +642,9 @@ export const memberships: {
         weekdays: [],
         fromMinute: null,
         untilMinute: null,
+        worksAt: "every",
+        locations: [],
+        locationNames: null,
       },
       {
         id: "pas_10",
@@ -664,6 +667,9 @@ export const memberships: {
         weekdays: [],
         fromMinute: null,
         untilMinute: null,
+        worksAt: "every",
+        locations: [],
+        locationNames: null,
       },
     ],
   },
@@ -678,6 +684,7 @@ export const memberships: {
         description: null,
         group: null,
         covers: ["classes"],
+        includesOnline: false,
         showAs: "weeks",
         prices: [
           {
@@ -702,6 +709,9 @@ export const memberships: {
         weekdays: ["1", "2", "3", "4", "5"],
         fromMinute: null,
         untilMinute: 960,
+        worksAt: "every",
+        locations: [],
+        locationNames: null,
       },
       {
         id: "pln_unlimited",
@@ -710,6 +720,7 @@ export const memberships: {
         description: null,
         group: null,
         covers: ["classes"],
+        includesOnline: false,
         showAs: "weeks",
         prices: [
           {
@@ -734,6 +745,9 @@ export const memberships: {
         weekdays: [],
         fromMinute: null,
         untilMinute: null,
+        worksAt: "every",
+        locations: [],
+        locationNames: null,
       },
     ],
   },

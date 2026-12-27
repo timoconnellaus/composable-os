@@ -401,12 +401,12 @@ export type AccountOperations = FamilyOperations & {
   "subscription.cancel": {
     kind: "mutation";
     input: { id: string; reason?: string };
-    output: { id: string; requested: true };
+    output: { id: string; asked: "sent" | "pending" | "unknown"; requested: true };
   };
   "subscription.resume": {
     kind: "mutation";
     input: { id: string };
-    output: { id: string; requested: true };
+    output: { id: string; asked: "sent" | "pending" | "unknown"; requested: true };
   };
   // Paying the customer's own order on the provider's page: the web's Orders only (ADR 0714).
   "order.checkout": {
@@ -796,6 +796,9 @@ const paidEvery = (sub: { interval: PaidEvery["interval"]; intervalCount: number
   count: sub.intervalCount,
 });
 
+/** A subscription whose first payment waits until its holder can train (ADR 2373). */
+export const NOT_STARTED_WORDS = "Not started yet: nothing is charged until training can start";
+
 /**
  * What a subscription's state means to its payer, in words, from what the host reports. Display
  * only: whether it gives access is the host's (the seam), never worked out from this.
@@ -805,6 +808,8 @@ export function subscriptionStatus(sub: AccountSubscription, locale?: string): s
   const ends = sub.cancelAtPeriodEnd ? sub.currentPeriodEnd : sub.cancelAt;
   switch (sub.state) {
     case "trialing":
+      // Waiting for staff to say they can train (stage 177): the host gives it no date yet.
+      if (!(ends ?? sub.trialEnd ?? sub.currentPeriodEnd)) return NOT_STARTED_WORDS;
       return ends
         ? `Free, ending on ${day(ends)}: nothing will be charged`
         : `Free until ${day(sub.trialEnd ?? sub.currentPeriodEnd)}, then charged ${eachWords(paidEvery(sub))}`;
@@ -848,6 +853,51 @@ export function accountErrorWords(error: unknown): string {
   if (e?.code === "invalid_input" && typeof e.message === "string") return e.message;
   if (e?.code === "not_found") return "That is no longer there. Refresh and try again.";
   return "That did not go through. Please try again.";
+}
+
+// --- Cancelling a subscription, or keeping it going ------------------------------------------------
+
+const ASKED_WORDS = {
+  cancel: {
+    sent: "Asked to cancel. It ends when the period does; it shows here once the payment provider confirms.",
+    pending:
+      "Your cancellation is waiting for the business to approve it. Until then it renews as usual.",
+    unknown:
+      "We asked the payment provider to cancel it and did not hear back. If it does not show as ending here soon, try again.",
+    refused:
+      "The payment provider refused to cancel it. If it still shows as renewing here, try again or contact the business.",
+    denied: "This can't be cancelled here, so it still renews. Contact the business to cancel it.",
+  },
+  resume: {
+    sent: "Asked to keep it going. It shows here once the payment provider confirms.",
+    pending:
+      "Your request to keep it going is waiting for the business to approve it. Until then it still ends when the period does.",
+    unknown:
+      "We asked the payment provider to keep it going and did not hear back. If it still shows as ending here, try again.",
+    refused:
+      "The payment provider refused to keep it going, so it still ends when the period does. Try again, or contact the business.",
+    denied:
+      "This can't be kept going from here, so it still ends when the period does. Contact the business.",
+  },
+} as const;
+
+/** What came of `subscription.cancel` or `subscription.resume`, in words. */
+export function askedWords(act: "cancel" | "resume", answer: unknown): string {
+  const asked = (answer as { asked?: unknown } | null | undefined)?.asked;
+  // A host from before `asked` says only that it was asked.
+  return ASKED_WORDS[act][asked === "pending" || asked === "unknown" ? asked : "sent"];
+}
+
+/** Why it failed, in words: a refusal by the provider, or by the host's policy, says what happens to it now. */
+export function askErrorWords(act: "cancel" | "resume", error: unknown): string {
+  switch (refusalRule(error)) {
+    case "provider_refused":
+      return ASKED_WORDS[act].refused;
+    case "policy_denied":
+      return ASKED_WORDS[act].denied;
+    default:
+      return accountErrorWords(error);
+  }
 }
 
 // --- Your details ------------------------------------------------------------------------------------
@@ -1224,6 +1274,25 @@ export function isPreviewChanged(error: unknown): boolean {
     (error as { code?: unknown } | null)?.code === "conflict" &&
     refusalRule(error) === "preview_changed"
   );
+}
+
+/** Subscriptions are ended one by one, so those before the one that failed may be set to end. */
+const OTHERS_MAY_END = "If you pay for any others, they may now be set to end.";
+
+/** Why deleting, or its preview, failed: said when a subscription was not confirmed as ending. */
+export function deleteErrorWords(error: unknown): string {
+  switch (refusalRule(error)) {
+    case "provider_refused":
+      return `Your account was not deleted. The payment provider refused to end a subscription you pay for. ${OTHERS_MAY_END} Try again, or contact the business.`;
+    case "subscription_end_unconfirmed":
+      return `Your account was not deleted. We could not confirm that a subscription you pay for will end. ${OTHERS_MAY_END} Try again later, or contact the business.`;
+    case "cooling_off_unconfirmed":
+      return "Your account can't be deleted yet. Cooling off on a subscription you pay for is not confirmed, so that subscription may still charge you. Try again later, or contact the business.";
+    case "policy_denied":
+      return `Your account was not deleted. A subscription you pay for can't be ended here. ${OTHERS_MAY_END} Contact the business.`;
+    default:
+      return accountErrorWords(error);
+  }
 }
 
 /** The preview in words, every part of it, as the host answered it. Display only. */

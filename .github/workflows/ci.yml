@@ -480,6 +480,10 @@ jobs:
       - run: node scripts/postgres.mjs --throwaway
       - run: node scripts/s3.mjs
       - run: pnpm --filter @composable-os/app test:e2e --shard=${{ matrix.shard }}/4
+      # The one side menu's own specs, on a host with it switched on (ADR 2700); the suite above
+      # runs with it off.
+      - if: matrix.shard == 2
+        run: pnpm --filter @composable-os/app test:e2e:side-menu
       # Every server function of a production build (`vite build`, run by the Node host's entry), called
       # with no session: `*.public.ts` answers 200, every other one 401. The suite above runs the
       # dev server, and the sign-in page renders its functions in-process (release beta.16). Then

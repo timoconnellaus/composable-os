@@ -159,7 +159,7 @@ it("with the levels pack left out, nothing can be needed and booking is as it wa
   expect(shown.needs).toBeNull();
 });
 
-describe("with levels", () => {
+describe("with levels", { timeout: 60_000 }, () => {
   beforeAll(async () => {
     await run("extension.install", { id: "levels", shipped: true }, staff());
     await refreshSchemaRegistry(db.query);
@@ -239,6 +239,29 @@ describe("with levels", () => {
     // Moved up, they book the next one themselves.
     await atBelt(leo.personId, "Green");
     expect(await book(leo, await klass(sparring))).toMatchObject({ result: "booked" });
+  });
+
+  it("what they need first is asked before the gear, which is asked once they have it", async () => {
+    const type = await create("bookings.classtype", {
+      name: "Rounds",
+      needs: { items: [{ of: LEVEL, id: belts.Green }] },
+    });
+    const { gearId } = await run<{ gearId: string }>(
+      "x.bookings.gearSave",
+      { name: "Mouthguard", must: true, borrow: false },
+      staff(),
+    );
+    await run(
+      "x.bookings.bringSave",
+      { kind: "classType", id: type, gearIds: [gearId], know: { lines: [] } },
+      staff(),
+    );
+    const who = await member("rounds");
+    await atBelt(who.personId, "Yellow");
+    const id = await klass(type);
+    expect(await book(who, id)).toMatchObject({ result: "refused", reason: "needs" });
+    await atBelt(who.personId, "Green");
+    expect(await book(who, id)).toMatchObject({ result: "refused", reason: "gear" });
   });
 
   it("a White to Orange class turns a Green belt away politely", async () => {

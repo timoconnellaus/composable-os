@@ -253,6 +253,9 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "assistant/producers.ts": [5, WHY.sql],
   "assistant/routine-backtest.ts": [1, WHY.sql],
   "assistant/routines.ts": [2, WHY.sql],
+  // More than one location (stage 168, ADR 2280): the location a record is at, through the record
+  // it is reached by, inside a time automation's own query of what is due.
+  "automations/moments.ts": [1, WHY.org],
   "automations/records.ts": [7, WHY.org],
   // The waitlist (ADR 0520): the host's own conditions, its reads of who waits on a class and
   // of an erased booking's class and state.
@@ -302,6 +305,12 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // Measures (stage 82 step 1, ADR 1020): a counted signal tallies on the day it is about, read
   // by id from the records the write itself names (a class's startsAt), in the write's own batch.
   "journeys/measures.ts": [1, WHY.write],
+  // More than one location (stage 168, ADRs 2282 to 2284): who a parent acts for and when a Person
+  // joined, read by the host for the one it was asked about; and opening a location, which counts
+  // who holds a plan and copies rooms, never a Person.
+  "locations/home-move.ts": [1, WHY.write],
+  "locations/home.ts": [1, WHY.write],
+  "locations/opening.ts": [3, WHY.write],
   "notifications/routes.ts": [2, WHY.org],
   // Recipient resolution reads the record's user field, and a deleted record's title from its
   // table so the note names it (COS-62).
@@ -321,6 +330,10 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "operations/invoice.ts": [2, WHY.invoices],
   "operations/erasure.ts": [2, WHY.write],
   "operations/import.ts": [8, WHY.write],
+  // Health answers that hold (stage 177, ADR 2371): the names of the People whose checks a reader of
+  // health answers was given, and the name on the form a person takes to their doctor.
+  "operations/health.ts": [1, WHY.agreements],
+  "operations/me-health.ts": [1, WHY.agreements],
   "operations/inbox.ts": [2, WHY.inbox],
   "operations/text.ts": [4, WHY.texts],
   "texts/history.ts": [3, WHY.texts],
@@ -386,6 +399,10 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "extensions/reconcile/data.ts": [1, WHY.write],
   // Stage 44 step 3 (ADR 0644): honouring a late payment reads the order's lines for their points.
   "orders/late.ts": [3, WHY.host],
+  // Paying in the app (stage 171, ADRs 2310 and 2312): the subscription the signed-in person pays
+  // for, whose card they may use, and how one they started in the app stands, once its checkout is
+  // known to be theirs.
+  "orders/in-app.ts": [2, WHY.host],
   // ADR 0560: a record an order moves, read as the host (its values, a twin of it for its Person, who a buyer may point at, members' unpaid holds, unsettled guest holds, a Person in the Trash; ADR 0694: whether a payment taken another way moves one).
   "orders/moves.ts": [10, WHY.host],
   // ADR 0560: an owed refund's order, read by the minute cron to settle the row.
@@ -447,6 +464,9 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "staffing/week.ts": [3, WHY.host],
   "operations/staffing.ts": [2, WHY.host],
   "operations/staffing-screens.ts": [2, WHY.host],
+  // A coach's shown certificates (stage 186, ADR 2460): from a profile's id to its account's, and
+  // the names of the certificates it chose to show. Nothing of the profile is answered.
+  "operations/staffing-certificates.ts": [1, WHY.host],
   // Open hours (stage 49 step 3, ADR 0762): that the kinds an entry is for exist, by id only.
   "operations/staffing-hours.ts": [1, WHY.host],
   // Free times (stage 49 step 4, ADR 0763): the qualified providers' profiles (id and account),

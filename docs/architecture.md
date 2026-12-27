@@ -712,7 +712,13 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   contacts), which the menu puts in no place and the command palette does not offer;
   `places.mine` returns their addresses in `leftOut`. A menu may group its places into slices (`slices`, `landing`, `across`; stage 86,
   ADR 1080), which `places.mine` gives each person and the staff app's frame shows as links across
-  the top (`apps/app/src/components/frame/slice-frame.tsx`). `gym` (an owner's 19 places in eight
+  the top (`apps/app/src/components/frame/slice-frame.tsx`). A menu may also have one side menu
+  (`sideMenu`: areas, each with pages; [ADR 2700](adr/2700-one-side-menu-behind-a-switch.md)), which
+  `places.mine` adds as `side` for a client whose `COS_SIDE_MENU` is on (`sideMenuOn`,
+  `packages/core/src/side-menu.ts`); it rearranges the places and opens nothing more, and the app draws
+  it in place of the slices (`apps/app/src/components/frame/side-frame.tsx`, chosen in `useSide`). A
+  page may join several lists in one, which the app reads and draws at `/page/<page>`
+  (`apps/app/src/components/places/mixed-list.tsx`). `gym` (an owner's 19 places in eight
   slices, a coach's 6) and `crm` (no slices) ship; [the products
   guide](guides/products.md) says how one is written and chosen. `checkProduct` holds a product to
   every pack the release carries: its menu names only packs it lists, every listed pack's
@@ -2321,6 +2327,18 @@ kept on the record. `person.hold.*` and `person.limit.*` need `people:hold` and 
 `person.may` answers other staff, packs and an AI without why; `me.may` answers a customer. The
 runner's minute step sends the emails of a hold, and nothing else waits for it.
 
+**Health answers that hold** ([ADRs 2370](adr/2370-a-yes-on-a-health-form-opens-a-check.md) to 2374,
+`packages/core/src/health/`; stage 177, migration 2570; off until a human admin turns it on). What a
+yes does sits beside the question (`core_health_question`). When a form with such a yes is accepted, the
+same batch opens a check (`core_health_check`) with the rule copied onto it. An open check is one more
+reason in `personMay`: the engine, the door, checkout and the waitlists ask nothing new. Only the
+person and a child's parent hear why; everyone else gets the words of any hold, and "Book anyway" does
+not pass it. A letter is a private member file whose readers are the holders of `agreements:health`,
+and every opening is audited. `health.decide` closes a check, and starts what waited: a subscription
+begun by a held person has a far trial end, which the decision brings to now, with a cron behind it
+(`subscriptions/health-wait.ts`). `person.erase` keeps only what a decision was read from, without the
+name, until its `keep_until` date.
+
 **Timed moves** ([ADR 0550](adr/0550-timed-moves-and-a-cancel-that-races-a-booking.md),
 `packages/core/src/operations/timed-moves.ts`). `states.after: [{ from, to, at, minutesAfter?,
 ifAnyIn? }]`: once `at` (a datetime of the record or one relation away) plus `minutesAfter` has
@@ -2439,7 +2457,14 @@ shifts that clash and have not ended is refused (`staffed_conflict`; past clashe
 made with (`unavailable`, `not_qualified`, `uncovered` within 14 days; `outside_hours` and
 `client_busy` for a shift booked at free times, below), which the audit row
 records; `staffing.check` (tool-only) is the same answer first. Qualifications and unavailability
-are core tables in no `rec_*` view (`core_staff_qualification`, `core_staff_away`). Bookings' class
+are core tables in no `rec_*` view (`core_staff_qualification`, `core_staff_away`). **Certificates**
+(stage 186, [ADR 2460](adr/2460-certificates-staff-hold-and-work-that-needs-them.md),
+`staffing/certificates.ts`; `core_certificate`, `core_certificate_need`, `core_staff_certificate`,
+migration 2660) are what the business asks for by kind of work or role and what each account holds. A
+shift whose person holds no checked one covering it answers a `certificate` warning, or is refused
+(`rule: "certificate"`) where the rostering pack's `staffing.settings.certificateRule` is `block`; a take
+needs them either way. The tool-only `staffing.certificates.*` hold every rule, `staffing.due` sends the
+reminders, and `file.serve` gives a certificate's file to its holder and rosterers only. Bookings' class
 declares it. **Claim margins** (stage 49 step 1, [ADR 0760](adr/0760-claim-margins-and-a-required-account-on-staffed.md)):
 `claimBefore` and `claimAfter` (`kind.field` minutes, a service's buffer) widen the claim and are
 kept on it (`margin_before`, `margin_after`, migration 1091); triggers on the kind's table follow a
@@ -2879,6 +2904,18 @@ order; entering a `refund` state with its order paid writes a refund owed
 (`core_sellable_refund_due`, migration 0690), which the minute cron asks the payments gatekeeper
 for, as `payments.refund`, approved only by a person with `orders:refund` (a rejected or expired
 approval is reported to staff, never dropped).
+
+Paying in the phone app (stage 171, ADRs [2310](adr/2310-the-app-sells-what-is-used-in-person.md) to
+[2312](adr/2312-a-card-somebody-already-has-with-the-business.md), `packages/core/src/orders/in-app.ts`):
+`sellable.usedIn` says what is used in person, and `order.startInApp`, `order.payInApp`,
+`order.chargeSavedCard` and `subscription.startInApp` refuse the rest, one that says nothing included. A
+room booking and a one to one are held by `order.startHeld` as a drop-in is, for the pack's own minutes
+(`moves.hold`). At most one payment is open for an order: opening another, giving the order up
+(`order.letGo`) and the minute's expiry each close what is open at the provider first, and one found paid
+is waited for, 30 minutes at most. The card behind a member's own subscription can be charged once, for
+the amount they were shown. The app's `native-pay` block and `createPayInAppHooks`
+(`packages/client/src/pay-in-app.ts`) open the provider's page in the phone's browser sheet, then ask
+`order.inAppState` how it went.
 
 `sellable` ([ADR 0435](adr/0435-sellable-what-may-be-bought-and-what-a-paid-line-grants.md),
 `packages/sdk/src/sellable.ts`, `packages/core/src/orders/sellable.ts` and `grants.ts`) is what
@@ -3430,7 +3467,36 @@ says how many records it filed under the main location (`fill_main_location`, a 
 approval and a notice to the admins), and `location.relocate` moves a room with every record that
 uses it in one batch, down the whole chain of records that agree with it (three levels, ten
 objects at most), with one history entry naming them and the target held open at commit.
-Coverage, the zone readers and staff limits are the stage's later steps.
+A limit on what staff see is the stage's later step.
+
+**More than one location** (stage 168; ADRs [2280](adr/2280-a-value-of-its-own-at-a-location.md) to
+[2286](adr/2286-a-locations-own-page.md), migration 2480, `packages/core/src/locations/`,
+`packages/sdk/src/by-location.ts`). Four things stand on the location record:
+
+- **A value of its own at a location.** A setting or field declared `byLocation` may have a row in
+  `core_location_value`; `pathReader` (`records/windows.ts`) reads it before the usual value, so
+  windows, ages, prices and reminders are the class's location's for every caller.
+  `location.values.set` writes one; `DifferentAt` (`packages/ui`) draws it.
+- **Where a plan works.** An object declares `worksAt` (every, home, chosen); the allowance's
+  condition `worksAt: true` judges the spender's location by it, and a refusal
+  (`not_at_location`) names the plans on sale that work there.
+- **A home location** (`core_person_location`, `rec_person_location`; no row is the main one). A
+  plan or pass is priced there (`orders/orders.ts`, `subscriptions/prices.ts`). Moving it
+  (`locations/home-move.ts`) moves the price through the subscription's planned move.
+- **Opening one** (`location.create`, `locations/opening.ts`): copies records declared
+  `located.copied`, the week's hours and what differs, and takes an answer for each plan that works
+  everywhere or at chosen locations.
+
+A closure names the locations it shuts (`closures.at`), a dashboard may have a `location` filter
+whose zone is then the day's, and an order keeps its location. `location.shown` and `location.page`
+are open to customers and the public. With one location every screen part draws nothing.
+
+**Managers and where people work** (stage 186, [ADR 2461](adr/2461-managers-and-where-people-work.md),
+`packages/core/src/user-locations.ts`, `operations/user-places.ts`). A manager is a member with
+`MANAGER_GRANTS` and a row in `core_staff_manager`; any other role takes both away. `core_user_location`
+holds the locations an account works at (none: everywhere). The pipeline checks every operation's
+reported changes to located records against it, before and after, for each human account but an admin,
+and undoes the call that fails. An invite carries both.
 
 **Video and files** (stage 42, [ADR 0475](adr/0475-video-and-file-media-in-stream.md),
 `packages/core/src/operations/media-video.ts`, `packages/core/src/records/stream.ts`). A media
@@ -3569,7 +3635,12 @@ waitlist; [ADRs 0504](adr/0504-the-bookings-pack.md) and [0520](adr/0520-a-waitl
 rooms, coaches, series (`recurring`, making classes in local time, the horizon at least the
 longest window a class type opens), classes (places shown as the business chose, public while
 scheduled or cancelled unless its class type is off the website or the timetable is for members, ADRs
-2140 and 2143), labels (the business's own words on a class type or a class, ADR 2145), closures, and
+2140 and 2143), labels (the business's own words on a class type or a class, ADR 2145), what to bring (`gear`,
+`bring` and `bringOf`: the host asks how somebody has each thing, prices it from the gear, the shop
+and their plan, and refuses a member's booking with a must-have unsaid, `packages/core/src/bring/`,
+[ADR 2390](adr/2390-a-business-says-what-to-bring-and-the-host-asks.md); the reminder says what is
+still needed, ADR 2391; a setting's number stated by name in the business's words, ADR 2392), house
+rules, closures, and
 bookings: a claimant on its class, one live per Person per class, windows on its
 create and its cancels worked out from the class type's own rule (its own `bookings.classtype`,
 Programs' until stage 78, ADR 0980) or the organisation's setting, a staff-only rule (the class type's, or a

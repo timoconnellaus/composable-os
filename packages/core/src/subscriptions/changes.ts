@@ -308,8 +308,8 @@ async function requireActive(
 }
 
 /** One read of the subscription at the provider, through the gatekeeper (an observation), or null. */
-async function readFromProvider(
-  ctx: HandlerContext,
+export async function readFromProvider(
+  ctx: Pick<HandlerContext, "db" | "integrations">,
   row: SubscriptionRow,
 ): Promise<ProviderSubscription | null> {
   try {
@@ -378,7 +378,7 @@ export async function requestPlanChange(
     row.currency,
     ctx.now,
     callerOf(ctx),
-    { plans: "change" },
+    { plans: "change", holder: row.holder_person_id },
   );
   if (!plan?.recurring) throw new ValidationError("This is not a plan", { rule: "not_for_sale" });
   if (plan.unitPrice <= 0 && !plan.price) {
@@ -815,17 +815,24 @@ export async function requestUnpause(
   });
 }
 
+/** Said when this host's own policy denied a call, so it was never sent. */
+export const POLICY_DENIED =
+  "This was not sent to the payment provider: the approval policy blocks it, so nothing changed";
+
 /**
  * What came of an at-once action, from the integration host's answer: applied (`sent`), waiting for
  * approval (`pending`), refused by the gatekeeper with nothing changed (`refused`), or anything else
- * (`unknown`: it may have reached the provider).
+ * (`unknown`: it may have reached the provider). `denied`: refused by this host's own policy, never
+ * sent, so the provider refused nothing.
  */
-function outcomeOf(result: {
+export function callOutcomeOf(result: {
   pending: unknown[];
   applied: unknown[];
   failed?: { outcome: "refused" | "unknown" | "retryable"; message: string }[];
-}): { outcome: CallOutcome; error: string | null } {
+  denied?: number[];
+}): { outcome: CallOutcome; error: string | null; denied?: true } {
   if (result.applied.length) return { outcome: "sent", error: null };
+  if (result.denied?.length) return { outcome: "refused", error: POLICY_DENIED, denied: true };
   if (result.pending.length) return { outcome: "pending", error: null };
   const failed = result.failed?.[0];
   // The gatekeeper's typed outcome (`integrations/outcome.ts`), never its wording. A retryable
@@ -841,8 +848,12 @@ function outcomeOf(result: {
   };
 }
 
-/** What asking the provider and keeping its answer need: a handler's context, or the cron's. */
-export type AskContext = Pick<HandlerContext, "db" | "integrations" | "operation">;
+/**
+ * What asking the provider and keeping its answer need. Without a principal the provider's own
+ * words are left out of a refusal.
+ */
+export type AskContext = Pick<HandlerContext, "db" | "integrations" | "operation"> &
+  Partial<Pick<HandlerContext, "principal">>;
 
 /**
  * Writes what came of a call on the change, with an audit row of the host's (review of 32b).
@@ -939,10 +950,19 @@ export async function askProvider(
     await record("unknown", error instanceof Error ? error.message.slice(0, 500) : String(error));
     return "unknown";
   }
-  const { outcome, error } = outcomeOf(result);
+  const { outcome, error, denied } = callOutcomeOf(result);
   await record(outcome, error);
+  if (denied) {
+    throw new ConflictError(POLICY_DENIED, {
+      subscription: row.id,
+      change: changeId,
+      rule: "policy_denied",
+    });
+  }
   if (outcome === "refused") {
-    throw new ConflictError(`The payment provider refused it, so nothing changed: ${error}`, {
+    const refused = "The payment provider refused it, so nothing changed";
+    // The provider's own words are for staff; the change keeps them (`call_error`, `end_error`).
+    throw new ConflictError(ctx.principal?.kind === "staff" ? `${refused}: ${error}` : refused, {
       subscription: row.id,
       change: changeId,
       rule: "provider_refused",

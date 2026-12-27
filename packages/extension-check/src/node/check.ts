@@ -143,7 +143,10 @@ async function installSibling(
   }
   await refreshSchemaRegistry(local.db);
   const { issues, plan } = await checkManifest(local.db, id, evaluated.manifest, now, {
-    installed: [...done],
+    // One still waiting its turn is not in place yet, so a part that needs it stays off here, as
+    // it would when this one is installed first (Bookings' part for Memberships, which requires
+    // Bookings).
+    installed: [...done].filter((other) => !pending.has(other)),
     features: "all",
     beside: beside(run),
   });

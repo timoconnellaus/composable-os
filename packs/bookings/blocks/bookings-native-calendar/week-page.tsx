@@ -12,6 +12,7 @@ import {
   type WeeklyBooking,
   type WeeklyWeek,
   weekdayName,
+  whereLabel,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { useEffect, useState } from "react";
@@ -54,7 +55,7 @@ export function weekEntries(
           startsAt: week.startsAt,
           endsAt: week.endsAt ?? week.startsAt,
           timeZone: repeat.timeZone ?? "UTC",
-          place: week.room,
+          place: whereLabel(week) || null,
           who: week.staffMember,
           person: { id: repeat.personId ?? "", self: !child, name: child?.name ?? null },
           state: "booked",
@@ -99,7 +100,7 @@ export function WeekPage({
   const { repeat, week } = found;
   const facts: EntryFact[] = [
     { label: t("gym.bookings.coach"), value: week.staffMember ?? "" },
-    { label: t("gym.bookings.where"), value: week.room ?? "" },
+    { label: t("gym.bookings.where"), value: whereLabel(week) },
     { label: t("gym.repeat.repeats"), value: everyDay(repeat) },
     { label: t("gym.repeat.booksWhen"), value: bookedOnLabel(week, repeat.timeZone) },
   ].filter((fact) => fact.value);

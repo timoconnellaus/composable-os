@@ -157,9 +157,19 @@ const TEAM_TOOLS = [
   "cancelLeave",
   "myLeave",
   "myBalances",
+  // What is asked of the team, and their own certificates (stage 186).
+  "certificatesAsked",
+  "certificatesPerson",
+  "certificateHold",
+  "certificateShow",
+  "certificateDrop",
 ].map((t) => `x.rostering.${t}`);
 /** The rosterers' tools: restricted. */
 const MANAGE_TOOLS = [
+  "certificateSave",
+  "certificateRemove",
+  "certificatesTeam",
+  "certificateCheck",
   "assign",
   "check",
   "qualify",
@@ -498,6 +508,11 @@ describe("the team role (criterion 7)", () => {
         "ack.confirm",
         "ack.mine",
         "content.search",
+        // A photo of their own certificate, and that file back: no other file is served
+        // (stage 186, `staff-certificates.test.ts` in core).
+        "file.checkUpload",
+        "file.upload",
+        "file.serve",
         "content.staffGet",
         "content.staffList",
         // Its own Today (stage 60, ADR 0874), each item gated by what the account could already
@@ -610,6 +625,15 @@ describe("restricted permissions (criterion 8, ADR 0625)", () => {
       },
       "x.rostering.checklistRuns": { from: localDate(0), to: localDate(0) },
       "x.rostering.checklistCorrect": { run: "ckr_missing", text: "x" },
+      "x.rostering.certificateSave": {
+        name: "First aid",
+        needed: false,
+        lastsMonths: null,
+        needs: [],
+      },
+      "x.rostering.certificateRemove": { id: "crt_missing" },
+      "x.rostering.certificatesTeam": {},
+      "x.rostering.certificateCheck": { id: "sct_missing", checked: true },
     };
     for (const name of MANAGE_TOOLS) {
       for (const who of [member, viewer]) {

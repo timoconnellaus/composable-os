@@ -255,6 +255,7 @@ Each spec still needs the owner's agreement before it is built.
 | 145 | Opening hours, staffed hours and special days | A business says when it is open, when someone is on and what is different on a public holiday; its rooms, app and website read the same hours, and a day closed on the timetable is a special day here ([spec](stages/145-opening-hours.md)) | agreed by the owner 2026-12-25; in progress |
 | 157 | Needs | A class type, a one to one, a plan, a pass or the door can need a level or a skill first. People without it are told what they need and how to get it; a class can also be asked for first ([spec](stages/157-needs.md)) | agreed by the owner 2026-12-25; built |
 | 169 | Getting in | A member presses Get in on their phone and sees the door code, or why the door won't open yet and what to do. A check-in tablet and the front desk ask the same question, and everyone who comes in leaves one visit ([spec](stages/169-getting-in.md)) | agreed by the owner 2026-12-25; built; doors that open themselves are later |
+| 177 | Health answers that hold | For each health question the gym chooses what a yes does: tells the people who read answers, holds bookings and the door until they have read it, or until a doctor's letter, which the member sends from the app; the first payment waits for the day they can train ([spec](stages/177-health-answers-that-hold.md)) | agreed by the owner 2026-12-25; built, switched off until a lawyer has looked (issue #1155) |
 
 ### Dependencies
 
@@ -407,3 +408,9 @@ the names of what it is about ([ADR 1331](adr/1331-every-element-names-what-it-s
 | # | Stage | Scope | Status |
 | --- | --- | --- | --- |
 | 105 | Review on the real screen | Every element named from metadata (`data-cos`: screen, form, field, action, row, block), replacing `data-testid`; a general Feedback pack (comments with their names, picture, width, theme, role, errors and address; open, seen, working on it, fixed, done; threads, a reply that asks waiting for the owner; wait over MCP); review mode in the web app on local development and staging; `cos review` with hooks as kim's; then the phone ([spec](stages/105-review-on-the-real-screen.md)) | spec agreed (owner, 2026-12-16) |
+
+## Stage 200: members use their own AI agent
+
+| # | Stage | Scope | Status |
+| --- | --- | --- | --- |
+| 200 | Members use their own AI agent | A member connects Claude or ChatGPT with their customer account, sees the timetable and their bookings, books and cancels; an MCP address for customers only, six tools, no money, no children, a cancel check, limits, connected apps with disconnect, a switch for the business ([spec](stages/200-members-ai-agents.md), [ADR 2800](adr/2800-a-member-connects-their-own-ai-agent.md)) | proposed, 2026-12-26 |

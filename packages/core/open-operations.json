@@ -58,6 +58,16 @@
       "toolOnly": true
     },
     {
+      "name": "bring.options",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "hostInternal": true,
+      "toolOnly": true,
+      "perAddress": {
+        "tier": "read"
+      }
+    },
+    {
       "name": "capacity.entry",
       "audiences": ["staff", "customer", "public"],
       "risk": "read",
@@ -237,10 +247,13 @@
     },
     {
       "name": "extensionSettings.mine",
-      "audiences": ["staff", "customer"],
+      "audiences": ["staff", "customer", "public"],
       "risk": "read",
       "hostInternal": true,
-      "toolOnly": true
+      "toolOnly": true,
+      "perAddress": {
+        "tier": "read"
+      }
     },
     {
       "name": "giftCard.add",
@@ -359,6 +372,33 @@
       "perAddress": {
         "tier": "read",
         "addressCounts": "invalid"
+      }
+    },
+    {
+      "name": "location.page",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "read"
+      }
+    },
+    {
+      "name": "location.shown",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "read"
+      }
+    },
+    {
+      "name": "location.values.at",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "read"
       }
     },
     {
@@ -594,6 +634,36 @@
       "hostInternal": true
     },
     {
+      "name": "me.health",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
+      "name": "me.health.letterForm",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
+      "name": "me.health.send",
+      "audiences": ["customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
+      "name": "me.location.get",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
+      "name": "me.location.set",
+      "audiences": ["customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
       "name": "me.may",
       "audiences": ["customer"],
       "risk": "read",
@@ -798,6 +868,12 @@
       "hostInternal": true
     },
     {
+      "name": "order.chargeSavedCard",
+      "audiences": ["customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
       "name": "order.checkout",
       "audiences": ["staff", "customer", "public"],
       "risk": "write",
@@ -823,6 +899,30 @@
       "name": "order.get",
       "audiences": ["staff", "customer"],
       "risk": "read"
+    },
+    {
+      "name": "order.inApp",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
+      "name": "order.inAppState",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
+      "name": "order.letGo",
+      "audiences": ["customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
+      "name": "order.payInApp",
+      "audiences": ["customer"],
+      "risk": "write",
+      "hostInternal": true
     },
     {
       "name": "order.quote",
@@ -876,6 +976,12 @@
         "group": "order.start",
         "guesses": "code"
       }
+    },
+    {
+      "name": "order.startInApp",
+      "audiences": ["customer"],
+      "risk": "write",
+      "hostInternal": true
     },
     {
       "name": "order.toPay",
@@ -1105,6 +1211,16 @@
       }
     },
     {
+      "name": "staffing.certificates.shown",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "hostInternal": true,
+      "toolOnly": true,
+      "perAddress": {
+        "tier": "read"
+      }
+    },
+    {
       "name": "staffing.free",
       "audiences": ["staff", "customer", "public"],
       "risk": "read",
@@ -1157,6 +1273,12 @@
       "name": "subscription.get",
       "audiences": ["staff", "customer"],
       "risk": "read"
+    },
+    {
+      "name": "subscription.inAppState",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true
     },
     {
       "name": "subscription.list",
@@ -1212,6 +1334,12 @@
       }
     },
     {
+      "name": "subscription.startInApp",
+      "audiences": ["customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
       "name": "visit.arrive",
       "audiences": ["device"],
       "risk": "write",
@@ -1222,6 +1350,15 @@
       "audiences": ["staff", "customer"],
       "risk": "read",
       "hostInternal": true
+    },
+    {
+      "name": "wording.numbers",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "read"
+      }
     },
     {
       "name": "x.bookings.askPlace",
@@ -1287,6 +1424,12 @@
       "pack": "bookings"
     },
     {
+      "name": "x.bookings.changeGear",
+      "audiences": ["staff", "customer"],
+      "risk": "write",
+      "pack": "bookings"
+    },
+    {
       "name": "x.bookings.changeOptions",
       "audiences": ["customer"],
       "risk": "read",
@@ -1302,9 +1445,36 @@
       "pack": "bookings"
     },
     {
+      "name": "x.bookings.coaches",
+      "audiences": ["customer", "public"],
+      "risk": "read",
+      "perAddress": {
+        "tier": "read"
+      },
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.coachPage",
+      "audiences": ["customer", "public"],
+      "risk": "read",
+      "perAddress": {
+        "tier": "read"
+      },
+      "pack": "bookings"
+    },
+    {
       "name": "x.bookings.family",
       "audiences": ["customer"],
       "risk": "read",
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.houseRules",
+      "audiences": ["customer", "public"],
+      "risk": "read",
+      "perAddress": {
+        "tier": "read"
+      },
       "pack": "bookings"
     },
     {
@@ -1448,6 +1618,15 @@
     {
       "name": "x.bookings.timetable",
       "audiences": ["customer", "public"],
+      "risk": "read",
+      "perAddress": {
+        "tier": "read"
+      },
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.whatToBring",
+      "audiences": ["staff", "customer", "public"],
       "risk": "read",
       "perAddress": {
         "tier": "read"

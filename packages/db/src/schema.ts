@@ -1247,6 +1247,10 @@ export interface CoreUserInviteTable {
   accepted_user_id: string | null;
   revoked_at: string | null;
   revoked_by: string | null;
+  /** Migration 2660 (ADR 2461): invited as a manager, and the locations they will work at. */
+  manager: Defaulted<boolean>;
+  /** JSON list of location ids, or null for everywhere. */
+  locations: Defaulted<string | null>;
 }
 
 /** A pending confirmation of a staff account's own address (migration 0492, ADR 0457). */
@@ -1600,6 +1604,95 @@ export interface CorePersonStopTable {
   ended_at: Defaulted<string | null>;
   ended_by: Defaulted<string | null>;
   rev: Defaulted<number>;
+}
+
+/** Migration 2570 (ADR 2370). What a yes does, question by question. */
+export interface CoreHealthQuestionTable {
+  document_id: string;
+  question_key: string;
+  does: "tell" | "read" | "letter" | "days";
+  days: Defaulted<number | null>;
+  only_records: Defaulted<string>;
+  updated_at: string;
+  updated_by: Defaulted<string | null>;
+}
+
+/** Migration 2570 (ADR 2370). One thing to look at about one Person, and what came of it. No answer is in it. */
+export interface CoreHealthCheckTable {
+  id: string;
+  person_id: Defaulted<string | null>;
+  source: "form" | "hurt";
+  document_id: Defaulted<string | null>;
+  acceptance_id: Defaulted<string | null>;
+  need: "read" | "letter" | "form" | "days";
+  only_records: Defaulted<string>;
+  state: "open" | "ok";
+  opened_at: string;
+  opened_by: Defaulted<string | null>;
+  note: Defaulted<string | null>;
+  waiting_since: Defaulted<string | null>;
+  ends_at: Defaulted<string | null>;
+  asked: Defaulted<string | null>;
+  coach_line: Defaulted<string | null>;
+  good_until: Defaulted<string | null>;
+  decided_by: Defaulted<string | null>;
+  decided_at: Defaulted<string | null>;
+  told_at: Defaulted<string | null>;
+  reminded_at: Defaulted<string | null>;
+  erased_at: Defaulted<string | null>;
+  keep_until: Defaulted<string | null>;
+  rev: Defaulted<number>;
+}
+
+/** Migration 2570 (ADR 2370). What the Person sent for it: a letter, or their own words. */
+export interface CoreHealthSentTable {
+  id: string;
+  check_id: string;
+  file_id: Defaulted<string | null>;
+  words: Defaulted<string | null>;
+  sent_at: string;
+  sent_by: Defaulted<string | null>;
+}
+
+/** Migration 2570 (ADR 2370). Each thing staff said about it, kept. */
+export interface CoreHealthDecisionTable {
+  id: string;
+  check_id: string;
+  what: "ok" | "limits" | "more";
+  good_until: Defaulted<string | null>;
+  coach_line: Defaulted<string | null>;
+  asked: Defaulted<string | null>;
+  by_user: string;
+  at: string;
+}
+
+/** Migration 2570 (ADR 2370). The host's own emails about it. */
+export interface CoreHealthMailTable {
+  id: string;
+  check_id: string;
+  person_id: string;
+  what: "read" | "again" | "started";
+  to_address: string;
+  state: "queued" | "sending" | "sent" | "waiting" | "failed" | "cancelled";
+  send_key: string;
+  attempts: Defaulted<number>;
+  next_at: Defaulted<string | null>;
+  claimed_at: Defaulted<string | null>;
+  sent_at: Defaulted<string | null>;
+  pending_action_id: Defaulted<string | null>;
+  error: Defaulted<string | null>;
+  created_at: string;
+}
+
+/** Migration 2570 (ADR 2370). A membership not charged until its holder can train. */
+export interface CoreHealthWaitTable {
+  subscription_id: string;
+  terms: string;
+  state: "waiting" | "started" | "over";
+  created_at: string;
+  asked_at: Defaulted<string | null>;
+  error: Defaulted<string | null>;
+  starts_at: Defaulted<string | null>;
 }
 
 /** Migration 2430 (ADR 2230): what a parent asked of their family that staff read or answer. */
@@ -2992,6 +3085,59 @@ export interface CoreStaffQualificationTable {
   set_at: string;
 }
 
+/** Migration 2660 (stage 186, ADR 2460): a certificate the business asks its staff for. */
+export interface CoreCertificateTable {
+  id: string;
+  name: string;
+  needed: Defaulted<boolean>;
+  lasts_months: Defaulted<number | null>;
+  created_at: string;
+  updated_at: string;
+  updated_by: Defaulted<string | null>;
+  removed_at: Defaulted<string | null>;
+}
+
+/** Migration 2660 (ADR 2460): who needs one: a kind of work with its record, or `role`. */
+export interface CoreCertificateNeedTable {
+  certificate_id: string;
+  object_type: string;
+  record_id: string;
+}
+
+/** Migration 2660 (ADR 2460): a certificate a member of the staff holds. In no `rec_*` view. */
+export interface CoreStaffCertificateTable {
+  id: string;
+  account_id: string;
+  certificate_id: string;
+  number: Defaulted<string | null>;
+  from_date: Defaulted<string | null>;
+  until_date: Defaulted<string | null>;
+  file_id: Defaulted<string | null>;
+  shown: Defaulted<boolean>;
+  added_by: string;
+  added_at: string;
+  checked_by: Defaulted<string | null>;
+  checked_at: Defaulted<string | null>;
+  /** JSON list of the days before its end a reminder went at. */
+  reminded: Defaulted<string>;
+  updated_at: string;
+}
+
+/** Migration 2660 (ADR 2461): the accounts called managers. */
+export interface CoreStaffManagerTable {
+  account_id: string;
+  set_by: string;
+  set_at: string;
+}
+
+/** Migration 2660 (ADR 2461): where an account works; none is everywhere. */
+export interface CoreUserLocationTable {
+  account_id: string;
+  location_id: string;
+  set_by: string;
+  set_at: string;
+}
+
 /** Migration 0811 (stage 45, ADR 0622): when someone said they cannot work. */
 export interface CoreStaffAwayTable {
   id: string;
@@ -3095,6 +3241,8 @@ export interface CoreStaffHoursTable {
   set_at: string;
   /** Migration 1961: the unpaid break inside the entry's hours, in minutes. */
   break_minutes: Generated<number>;
+  /** Migration 2480: where they can be booked then; null: anywhere. */
+  location: Defaulted<string | null>;
 }
 
 /**
@@ -4472,6 +4620,8 @@ export interface CoreOrderTable {
    * `total - paid - credited`; only an invoice's order has one, and it never goes down.
    */
   credited: Generated<number>;
+  /** Migration 2480: the location it belongs to; null: made before, the main one. */
+  location: Defaulted<string | null>;
   for_person_id: Defaulted<string | null>;
 }
 
@@ -5895,6 +6045,36 @@ export interface CoreLocationTable {
   created_by: string | null;
   updated_at: Timestamp;
   updated_by: string | null;
+  /** Migration 2480 (ADR 2286): the location's own page. */
+  phone: Defaulted<string | null>;
+  map_url: Defaulted<string | null>;
+  photo: Defaulted<string | null>;
+  getting_there: Defaulted<string | null>;
+  /** A JSON list of what it has: step_free, lift, showers… */
+  has: Generated<string>;
+}
+
+/**
+ * `core_location_value` (migration 2480, ADR 2280): a setting's or a record field's value at one
+ * location. `owner` is the extension's id for a setting (`record_id` empty), or the object.
+ */
+export interface CoreLocationValueTable {
+  location_id: string;
+  owner: string;
+  record_id: Generated<string>;
+  field: string;
+  value: string;
+  set_at: Timestamp;
+  set_by: string | null;
+}
+
+/** `core_person_location` (migration 2480, ADR 2282): the location a Person calls home. */
+export interface CorePersonLocationTable {
+  person_id: string;
+  location_id: string;
+  moved_at: Timestamp | null;
+  set_at: Timestamp;
+  set_by: string | null;
 }
 
 /** How a special day's hours stand (migration 2250, ADR 2050). */
@@ -5998,6 +6178,12 @@ export interface CoreDoorEventTable {
 
 /** `rec_location` (migration 1390): every location, with `listed` for the public (ADR 0916). */
 export type RecLocationView = CoreLocationTable & { listed: "yes" | "no" };
+
+/** `rec_person_location` (migration 2480): every Person's home location, for reports. */
+export interface RecPersonLocationView {
+  person_id: string;
+  location: string;
+}
 
 /** `core_import_key` (migration 0501): what an import made, and the values it last wrote. */
 export interface CoreImportKeyTable {
@@ -6442,6 +6628,12 @@ export interface CoreDatabase {
   core_person_stop: CorePersonStopTable;
   core_person_limit: CorePersonLimitTable;
   core_person_stop_mail: CorePersonStopMailTable;
+  core_health_question: CoreHealthQuestionTable;
+  core_health_check: CoreHealthCheckTable;
+  core_health_sent: CoreHealthSentTable;
+  core_health_decision: CoreHealthDecisionTable;
+  core_health_mail: CoreHealthMailTable;
+  core_health_wait: CoreHealthWaitTable;
   core_family_request: CoreFamilyRequestTable;
   core_guardian_signing: CoreGuardianSigningTable;
   core_age_step: CoreAgeStepTable;
@@ -6473,6 +6665,11 @@ export interface CoreDatabase {
   core_thing_share: CoreThingShareTable;
   core_thing_time: CoreThingTimeTable;
   core_staff_qualification: CoreStaffQualificationTable;
+  core_certificate: CoreCertificateTable;
+  core_certificate_need: CoreCertificateNeedTable;
+  core_staff_certificate: CoreStaffCertificateTable;
+  core_staff_manager: CoreStaffManagerTable;
+  core_user_location: CoreUserLocationTable;
   core_staff_away: CoreStaffAwayTable;
   core_leave_type: CoreLeaveTypeTable;
   core_leave_request: CoreLeaveRequestTable;
@@ -6536,6 +6733,8 @@ export interface CoreDatabase {
   core_content_generation: CoreContentGenerationTable;
   core_media: CoreMediaTable;
   core_location: CoreLocationTable;
+  core_location_value: CoreLocationValueTable;
+  core_person_location: CorePersonLocationTable;
   core_location_hours: CoreLocationHoursTable;
   core_own_hours: CoreOwnHoursTable;
   core_special_day: CoreSpecialDayTable;
@@ -6575,6 +6774,7 @@ export interface CoreDatabase {
   core_outside_unlinked: CoreOutsideUnlinkedTable;
   rec_media: RecMediaView;
   rec_location: RecLocationView;
+  rec_person_location: RecPersonLocationView;
   rec_proof_kind: RecProofKindView;
   rec_publish_version: RecPublishVersionView;
   rec_stage_history: CrmStageHistoryView;

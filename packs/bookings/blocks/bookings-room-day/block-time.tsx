@@ -184,7 +184,7 @@ export function BlockTime({
                     {[
                       b.name ?? t("gym.roomDay.busy"),
                       from.date === until.date ? formatClock(b.startsAt, zone) : roomSpan(b, zone),
-                      b.paid ? t("gym.oneToOne.paid") : "",
+                      b.paid ? t(b.byCard ? "gym.roomDay.byCard" : "gym.oneToOne.paid") : "",
                     ]
                       .filter(Boolean)
                       .join(" · ")}

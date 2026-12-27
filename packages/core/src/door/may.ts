@@ -17,7 +17,9 @@ import type { Kysely } from "kysely";
 import { savedName } from "../ages/enforce.ts";
 import { businessDayAt, personAgeOn } from "../ages/store.ts";
 import { agreementsDue } from "../agreements/due.ts";
+import { worksThere } from "../allowance/records.ts";
 import { NotFoundError } from "../errors.ts";
+import { homeOf, mainLocation } from "../locations/home.ts";
 import { refusalFor } from "../needs/enforce.ts";
 import { askedItems, needFacts } from "../needs/facts.ts";
 import { type HoursState, openOn, staffedOn, stateAt, type Weekly } from "../opening/hours.ts";
@@ -25,7 +27,7 @@ import { hoursOf, type Place } from "../opening/load.ts";
 import type { HandlerContext } from "../operation.ts";
 import { loadOwingHold } from "../owing/hold-settings.ts";
 import { overdueOf } from "../person-stops/computed.ts";
-import { heldWordsNow, personMay } from "../person-stops/may.ts";
+import { type Hears, heldWordsNow, personMay } from "../person-stops/may.ts";
 import { inProductWords } from "../product.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { jsonList } from "../records/common.ts";
@@ -65,7 +67,7 @@ export const DOOR_REASONS = [
 ] as const;
 export type DoorReasonCode = (typeof DOOR_REASONS)[number];
 
-/** What puts a reason right. `wait`: nothing but the time. */
+/** What puts a reason right. `wait`: nothing but the time. `health`: Your health, in the account. */
 export const DOOR_STEPS = [
   "message",
   "pay",
@@ -74,6 +76,7 @@ export const DOOR_STEPS = [
   "book",
   "plans",
   "wait",
+  "health",
 ] as const;
 export type DoorStep = (typeof DOOR_STEPS)[number];
 
@@ -84,6 +87,8 @@ export interface DoorReason {
   step: DoorStep;
   /** When it ends by itself, when that is known. */
   from: string | null;
+  /** Nobody can let them past it: a health check, which only a reader of answers clears. */
+  final?: true;
   /** For `sign`: what is due, by document. */
   documentIds?: string[];
 }
@@ -125,7 +130,8 @@ export const nobodyOn = (here: PlaceNow, asked: "code" | "desk") =>
 
 /**
  * What a person holds now that could open the door, and whether something of theirs is paused. A
- * pass with none left opens nothing by itself: its last class is a booking, which does.
+ * pass with none left opens nothing by itself: its last class is a booking, which does. One that
+ * does not work at this location (stage 168, ADR 2281) never opens it.
  */
 async function holdingsOf(
   ctx: HandlerContext,
@@ -170,21 +176,35 @@ async function holdingsOf(
       !(row.per === "total" && row.uses !== null && Number(row.used ?? 0) >= Number(row.uses))
     );
   });
+  const [home, main] = live.length
+    ? await Promise.all([homeOf(ctx.db, personId), mainLocation(ctx.db)])
+    : [null, null];
+  const places = { home, main };
   const holdings: DoorPlan[] = [];
   for (const source of sources) {
     const ids = live.filter((r) => r.object_type === source.held.name).map((r) => r.record_id);
     const field = source.held.fields.find((f) => f.name === source.field);
     const column = field ? viewColumnOf(field) : null;
     if (!ids.length || !column) continue;
+    const { worksAt } = source.held;
+    const works = source.held.fields.flatMap((f) => {
+      const at = f.name === worksAt?.field || f.name === worksAt?.locations;
+      const own = at ? viewColumnOf(f) : null;
+      return own ? [{ name: f.name, column: own }] : [];
+    });
     // biome-ignore lint/suspicious/noExplicitAny: extension views are not in the typed schema.
     const held = (await (ctx.db as Kysely<any>)
       .selectFrom(visibleSource(orgReader(ctx.db), source.held))
-      .select([`${column} as plan`])
+      .select([`${column} as plan`, ...works.map((f) => f.column)])
       .where("id", "in", jsonList(ids))
-      .execute()) as { plan: string | null }[];
+      .execute()) as ({ plan: string | null } & Record<string, unknown>)[];
     for (const row of held) {
       const set = row.plan ? here.plans.get(planKey(source.plan.name, row.plan)) : undefined;
-      holdings.push(set ?? usualPlan(source.recurring));
+      const plan = set ?? usualPlan(source.recurring);
+      const where = Object.fromEntries(works.map((f) => [f.name, row[f.column]]));
+      holdings.push(
+        worksThere(source.held, where, here.place.id, places) ? plan : { ...plan, getsIn: "never" },
+      );
     }
   }
   const paused = holdings.length
@@ -215,27 +235,33 @@ const says = (
   code: DoorReasonCode,
   step: DoorStep,
   words: string,
-  more: { from?: string | null; documentIds?: string[] } = {},
+  more: Partial<Pick<DoorReason, "from" | "documentIds" | "final">> = {},
 ): DoorReason => ({ code, step, words: inProductWords(words), from: null, ...more });
 
 /**
  * Whether `personId` may come in at `here` now. `asked: "code"` is the code on their own phone, for
- * a door nobody watches; `"desk"` the tablet or staff, where someone looks. `why`: whether the
- * reader may know why they are on hold. `past`: reasons staff were shown and let them past; any
+ * a door nobody watches; `"desk"` the tablet or staff, where someone looks. `why`: what the
+ * reader may be told of a hold. `past`: reasons staff were shown and let them past; any
  * other still stops them.
  */
 export async function mayComeIn(
   ctx: HandlerContext,
   personId: string,
   here: PlaceNow,
-  options: { asked: "code" | "desk"; why: boolean; past?: readonly DoorReasonCode[] },
+  options: { asked: "code" | "desk"; why: Hears; past?: readonly DoorReasonCode[] },
 ): Promise<MayComeIn> {
-  const upcoming = await bookedBetween(ctx, personId, ctx.now, later(ctx.now, NEXT_BOOKING_MS));
+  const upcoming = await bookedBetween(
+    ctx,
+    personId,
+    ctx.now,
+    later(ctx.now, NEXT_BOOKING_MS),
+    here.place.id,
+  );
   const opens = later(ctx.now, here.door.opensBefore * 60_000);
   const booked = upcoming.filter((b) => b.startsAt <= opens);
   const passed: DoorReasonCode[] = [];
   for await (const reason of reasonsFor(ctx, personId, here, options, upcoming, booked)) {
-    if (!options.past?.includes(reason.code)) return { reason, passed, booked };
+    if (reason.final || !options.past?.includes(reason.code)) return { reason, passed, booked };
     passed.push(reason.code);
   }
   return { reason: null, passed, booked };
@@ -248,7 +274,7 @@ async function* reasonsFor(
   ctx: HandlerContext,
   personId: string,
   here: PlaceNow,
-  options: { asked: "code" | "desk"; why: boolean },
+  options: { asked: "code" | "desk"; why: Hears },
   upcoming: readonly BookedNow[],
   booked: readonly BookedNow[],
 ): AsyncGenerator<DoorReason> {
@@ -257,11 +283,19 @@ async function* reasonsFor(
   const from = (at: string) => fromWords(at, now, zone);
   const may = await personMay(ctx.db, personId, now);
   if (!may.comeIn) {
+    const holds = may.reasons.filter((r) => r.covers !== "bookings");
+    const health = holds.some((r) => r.private);
     yield says(
       "on_hold",
-      may.reasons.some((r) => r.covers !== "bookings" && r.step === "message") ? "message" : "pay",
+      health
+        ? options.why.health
+          ? "health"
+          : "message"
+        : holds.some((r) => r.step === "message")
+          ? "message"
+          : "pay",
       await heldWordsNow(ctx.db, may, now, options.why, "door"),
-      { from: may.comeInFrom },
+      { from: may.comeInFrom, ...(health ? { final: true } : {}) },
     );
   }
 

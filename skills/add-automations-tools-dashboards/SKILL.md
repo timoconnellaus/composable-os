@@ -136,7 +136,8 @@ Each kind has its own file, wired into `defineExtension` (Deals: the last keys o
 8. **Add a dashboard** typed `DashboardDeclaration`: `title`, `description`, `filters`, `widgets`
    (`home: true` on at most one, to make it the default Home). A filter's `id` names its SQL
    parameters (a dateRange `date` binds `:date_from` and `:date_to`; a user filter `owner` binds
-   `:owner`); `:now`, `:today`, `:zone` and `:me` are always there. Each data widget is one read-only
+   `:owner`; a location filter `location` binds `:location`, null for every one, and is drawn only
+   with more than one location); `:now`, `:today`, `:zone` and `:me` are always there. Each data widget is one read-only
    `SELECT` over the `rec_*` views (`rec_x_<id>_<object>`, columns in snake_case: `closedAt` is
    `closed_at`), in Postgres's SQL: a parameter's date is `CAST(:today AS date)`, a month
    `date_trunc('month', …)` or `to_char(x, 'YYYY-MM')` (of a time, in the business's zone:

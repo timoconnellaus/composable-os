@@ -15,6 +15,7 @@ import {
   formatMinor,
   formatMinuteOfDay,
   formatMajor as formatPrice,
+  NOT_STARTED_WORDS,
   type OrderQuoteOperation,
   type PackClient,
   packHooks,
@@ -36,8 +37,9 @@ import type {
   roomPlansSave,
   voidPass,
 } from "../tools.ts";
+import { type PlanChoiceOf, planChoicesRequest } from "./plan-choices.ts";
 import { chargedWords, type SubscriptionEvery, type SubscriptionPrice } from "./plan-prices.ts";
-import { membershipsQueueFilter } from "./queue-filter.ts";
+import { membershipsQueueRequest } from "./queue-filter.ts";
 
 type Io<T extends { input: z.ZodType; output: z.ZodType }> = {
   input: z.input<T["input"]>;
@@ -45,6 +47,7 @@ type Io<T extends { input: z.ZodType; output: z.ZodType }> = {
 };
 
 export * from "./needs.ts";
+export * from "./plan-choices.ts";
 export * from "./plan-form.ts";
 export * from "./plan-prices.ts";
 
@@ -400,12 +403,12 @@ export type MembershipsOperations = SigningOperations & {
   "subscription.cancel": {
     kind: "mutation";
     input: { id: string; reason?: string };
-    output: { id: string; requested: true };
+    output: { id: string; asked: "sent" | "pending" | "unknown"; requested: true };
   };
   "subscription.resume": {
     kind: "mutation";
     input: { id: string };
-    output: { id: string; requested: true };
+    output: { id: string; asked: "sent" | "pending" | "unknown"; requested: true };
   };
   "subscription.portal": {
     kind: "mutation";
@@ -483,6 +486,21 @@ export { day, formatPrice };
 const clock = (minute: number) => (minute === 1440 ? "midnight" : formatMinuteOfDay(minute));
 const DAY_NAMES = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
+/**
+ * Where it works, for a business with more than one location: "All locations", "Your location" or
+ * their names. Null with one, when there is nothing to say (stage 168).
+ */
+export function worksWhere(
+  item: { worksAt: "every" | "home" | "chosen"; locationNames: readonly string[] | null },
+  /** Whose it is, as this reader says it: staff read "Home location". */
+  home = "Your location",
+): string | null {
+  if (!item.locationNames) return null;
+  if (item.worksAt === "every") return "All locations";
+  if (item.worksAt === "home") return home;
+  return new Intl.ListFormat("en-GB").format(item.locationNames) || null;
+}
+
 /** What a plan or pass allows, in words: `3 classes a week · Mon, Wed · from 9:00 am before 4:00 pm`. */
 export function allowsWords(item: {
   uses: number | null;
@@ -539,6 +557,7 @@ export function subscriptionStatus(sub: MembershipSubscription): string {
   const ends = sub.cancelAtPeriodEnd ? sub.currentPeriodEnd : sub.cancelAt;
   switch (sub.state) {
     case "trialing":
+      if (!(ends ?? sub.trialEnd ?? sub.currentPeriodEnd)) return NOT_STARTED_WORDS;
       return ends
         ? `Free, ending on ${day(ends)}: nothing will be charged`
         : `Free until ${day(sub.trialEnd ?? sub.currentPeriodEnd)}, then charged ${chargedWords(sub)}`;
@@ -907,14 +926,8 @@ function allMembershipsHooks(
       return useMutation(api.mutation("record.update"));
     },
     /** Staff: the class types or the one-to-one services a plan can be limited to, by name. */
-    usePlanChoices(of: "bookings.classtype" | "bookings.service") {
-      return useQuery(
-        api.query("record.list", {
-          object: of,
-          sort: { field: "name", direction: "asc" },
-          limit: 200,
-        }),
-      );
+    usePlanChoices(of: PlanChoiceOf) {
+      return useQuery(api.query("record.list", planChoicesRequest(of)));
     },
     /** Staff: someone's date of birth, added where they had none. */
     useAddBirthDate() {
@@ -1044,13 +1057,7 @@ function allMembershipsHooks(
      * groups them; which state a subscription is in is the provider's, mirrored by the host.
      */
     useMembershipsQueue() {
-      return useQuery(
-        api.query("subscription.list", {
-          filter: membershipsQueueFilter(PLAN),
-          sort: { field: "name", direction: "asc" },
-          limit: 100,
-        }),
-      );
+      return useQuery(api.query("subscription.list", membershipsQueueRequest(PLAN)));
     },
     /** Staff: the names of these people, for a list that holds their ids. */
     usePeopleNames(ids: readonly string[]) {

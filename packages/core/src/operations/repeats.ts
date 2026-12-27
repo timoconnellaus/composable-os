@@ -18,12 +18,14 @@ import { enforceEntry } from "../agreements/enforce.ts";
 import { heldTerms } from "../allowance/held.ts";
 import { openUse } from "../allowance/records.ts";
 import type { EventSink } from "../automations/types.ts";
+import { boughtOnce, gearForRepeat } from "../bring/enforce.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
 import { requireSigned } from "../family/signed.ts";
 import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import type { GateFloor } from "../gate.ts";
 import { invoke } from "../invoke.ts";
+import { locationOfRecord } from "../locations/index.ts";
 import { enforceNeedsEntry } from "../needs/enforce.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { bookedPerson } from "../person-stops/enforce.ts";
@@ -34,6 +36,7 @@ import {
   type Coming,
   comingOf,
   followsAsked,
+  hasMade,
   lookAgainStatement,
   madeOn,
   madeValues,
@@ -102,11 +105,18 @@ const outcome = (
   [t.def.last.at]: now,
 });
 
-async function startOf(ctx: HandlerContext, t: RepeatTarget, on: string): Promise<string> {
+/** Where a repeat is, as its own field keeps it; nothing for one that is at no location. */
+const whereOf = (t: RepeatTarget, at: string | null): Record<string, unknown> => {
+  const located = t.object.located;
+  return located && !located.via && at ? { [located.field]: at } : {};
+};
+
+/** A class, and when it starts. */
+async function classOf(ctx: HandlerContext, t: RepeatTarget, on: string) {
   const stored = await loadRecord(ctx, t.claimed, on);
   const at = Date.parse(String(stored?.values[t.def.on.starts] ?? ""));
-  if (Number.isNaN(at)) throw new NotFoundError(t.claimed.name, on);
-  return new Date(at).toISOString();
+  if (!stored || Number.isNaN(at)) throw new NotFoundError(t.claimed.name, on);
+  return { values: stored.values, startsAt: new Date(at).toISOString() };
 }
 
 export const repeatTake = defineOperation({
@@ -132,12 +142,17 @@ export const repeatTake = defineOperation({
     assertSystem(ctx, "repeat.take");
     const t = requireRepeats(input.object);
     const repeat = await liveRepeat(ctx, t, input.id);
-    const startsAt = await startOf(ctx, t, input.on);
+    const claimed = await classOf(ctx, t, input.on);
+    const { startsAt } = claimed;
     const state = input.wait
       ? t.makes.claims?.waitlist?.state
       : (t.makes.states?.initial as string | undefined);
     if (!state) throw new ValidationError(`${t.makes.label} has no waitlist`, { rule: "waitlist" });
     const values = madeValues(t, repeat, input.on, state);
+    const gear = t.makes.bringOf?.choices;
+    if (gear && values[gear] && (await hasMade(ctx.db, t, repeat.id))) {
+      values[gear] = boughtOnce(values[gear]);
+    }
     const { opens } = await bookingTimes(ctx.db, t, values, ctx.now, readCache());
     // Judged as at the moment booking opens: the host is a little ahead of it, so that nobody who
     // presses Book as it opens is before someone whose place is kept every week.
@@ -178,13 +193,17 @@ export const repeatTake = defineOperation({
       ctx,
       t.object,
       input.id,
-      outcome(
-        t,
-        repeat,
-        { id: input.on, through: startsAt },
-        input.wait ? "waiting" : null,
-        ctx.now,
-      ),
+      {
+        ...outcome(
+          t,
+          repeat,
+          { id: input.on, through: startsAt },
+          input.wait ? "waiting" : null,
+          ctx.now,
+        ),
+        // Its weekly class went to another location, and it with it.
+        ...whereOf(t, await locationOfRecord(ctx, t.claimed, claimed.values)),
+      },
       { by: "host", while: t.def.state },
     );
     return { id, state };
@@ -216,7 +235,7 @@ export const repeatSettle = defineOperation({
     assertSystem(ctx, "repeat.settle");
     const t = requireRepeats(input.object);
     const repeat = await liveRepeat(ctx, t, input.id);
-    const startsAt = await startOf(ctx, t, input.on);
+    const { startsAt } = await classOf(ctx, t, input.on);
     await updateRecord(
       ctx,
       t.object,
@@ -245,7 +264,13 @@ export const repeatAsk = defineOperation({
   input: z.object({
     object: objectName,
     id: recordId,
-    suggests: z.object({ weekday: z.number().int(), minute: z.number().int() }).nullable(),
+    suggests: z
+      .object({
+        weekday: z.number().int(),
+        minute: z.number().int(),
+        location: recordId.nullable().default(null).describe("Where the class is now"),
+      })
+      .nullable(),
   }),
   output: z.object({ id: z.string() }),
   permission: "records:write",
@@ -265,6 +290,7 @@ export const repeatAsk = defineOperation({
         [t.object.states?.field as string]: t.def.asks,
         [t.def.suggests.weekday]: input.suggests?.weekday ?? null,
         [t.def.suggests.minute]: input.suggests?.minute ?? null,
+        ...whereOf(t, input.suggests?.location ?? null),
       },
       { by: "host", from: t.def.state },
     );
@@ -394,11 +420,12 @@ onRepeatMade(async (ctx, object: ObjectDefinition, values, by) => {
       field: t.def.weekday,
     });
   }
-  if (by === "customer") {
+  // Following a class that moved is the weekly booking they had, which goes on whatever the setting
+  // says now, and whatever the class has come to ask for.
+  const follows = by === "customer" && (await followsAsked(ctx.db, t, repeat));
+  if (by === "customer" && !follows) {
     const why = await refusedTo(ctx, t, repeat.person, first.id);
-    // Following a class that moved is the weekly booking they had, which goes on whatever the
-    // setting says now.
-    if (why && !(await followsAsked(ctx.db, t, repeat))) {
+    if (why) {
       throw new ForbiddenError(
         why === "nobody"
           ? "Repeating a class is turned off here"
@@ -407,7 +434,19 @@ onRepeatMade(async (ctx, object: ObjectDefinition, values, by) => {
       );
     }
   }
+  // The gear is asked for once, here, and kept for each week (ADR 2390).
+  const gear = t.def.gear
+    ? {
+        [t.def.gear]: await gearForRepeat(
+          ctx,
+          t.makes,
+          madeValues(t, repeat, first.id),
+          by === "customer" && !follows,
+        ),
+      }
+    : {};
   return {
+    ...gear,
     [t.def.setAt]: textOf(values[t.def.setAt]) ?? ctx.now,
     [t.def.series]:
       repeat.series ?? named?.series ?? matches.find((c) => c.series !== null)?.series ?? null,

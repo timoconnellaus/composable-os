@@ -10,6 +10,7 @@ import {
   signingRefusal,
 } from "@composable-os/client";
 import { t } from "../messages/en.ts";
+import type { Bring } from "./bring.ts";
 import type { BookingsHooks, BookingsOperations } from "./index.ts";
 import { nearDay } from "./index.ts";
 import { dayAndTime, type UseState } from "./one-to-ones.ts";
@@ -94,6 +95,7 @@ export function notBookedWords(reason: string): string {
     no_uses_left: "gym.repeat.why.noUses",
     no_holder: "gym.repeat.why.notCovered",
     not_covered: "gym.repeat.why.notCovered",
+    not_at_location: "gym.repeat.why.notAtLocation",
     ended: "gym.repeat.why.notCovered",
     not_live: "gym.repeat.why.paused",
     person_on_hold: "gym.repeat.why.onHold",
@@ -206,12 +208,22 @@ export function useWeeklyBooking(
       setAsked(null);
       setProblem(null);
     },
-    /** Every week from this class on. `name` is the class's, for what is said. */
-    set: (classId: string, name: string, zone: string | null, forPersonId?: string) =>
+    /**
+     * Every week from this class on. `name` is the class's, for what is said. `gear`: what they
+     * picked on its page, kept for each week; one booked already keeps what was said on it.
+     */
+    set: (
+      classId: string,
+      name: string,
+      zone: string | null,
+      forPersonId?: string,
+      gear: Bring["gear"] = {},
+    ) =>
       step(async () => {
         const answer = await setting.mutateAsync({
           classId,
           ...(forPersonId ? { forPersonId } : {}),
+          ...gear,
         });
         if (answer.result === "refused") return answer.message;
         const missed = answer.dates.filter((d) => d.result === "refused");

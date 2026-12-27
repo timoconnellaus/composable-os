@@ -10,11 +10,13 @@ import {
   CopyIcon,
   DoorOpenIcon,
   HandCoinsIcon,
+  HeartPulseIcon,
   HomeIcon,
   IdCardIcon,
   InboxIcon,
   LayoutDashboardIcon,
   type LucideIcon,
+  MapPinIcon,
   MessagesSquareIcon,
   OctagonXIcon,
   PlugIcon,
@@ -66,8 +68,10 @@ export interface NavItem {
     | "/settings/integrations"
     | "/settings/ai"
     | "/settings/duplicates"
+    | "/settings/locations"
     | "/settings/opening-hours"
     | "/settings/getting-in"
+    | "/settings/health"
     | "/settings/orders"
     | "/settings/inbox"
     | "/status";
@@ -248,6 +252,12 @@ export const SETTINGS_NAV: NavItem[] = [
     adminOnly: true,
   },
   {
+    to: "/settings/locations",
+    label: "Locations",
+    icon: MapPinIcon,
+    keywords: ["branch", "studio", "address", "second location", "home location", "settings"],
+  },
+  {
     to: "/settings/opening-hours",
     label: "Opening hours",
     icon: ClockIcon,
@@ -258,6 +268,12 @@ export const SETTINGS_NAV: NavItem[] = [
     label: "Getting in",
     icon: DoorOpenIcon,
     keywords: ["door", "door code", "access", "after hours", "check in", "off-peak", "settings"],
+  },
+  {
+    to: "/settings/health",
+    label: "Health and waivers",
+    icon: HeartPulseIcon,
+    keywords: ["health questions", "doctor's letter", "medical", "injury", "pregnant", "settings"],
   },
   {
     to: "/settings/orders",

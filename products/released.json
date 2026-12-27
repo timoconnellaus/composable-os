@@ -128,7 +128,8 @@
       "pipelines:source:referral": {
         "kind": "record",
         "hash": "8vhyn0y1pzfbb8s1"
-      }
+      },
+      "rostering:certificates:start": { "kind": "call", "hash": "wq4whfe4y8vekcjy" }
     }
   },
   "fixture": {

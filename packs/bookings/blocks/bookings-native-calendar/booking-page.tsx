@@ -6,10 +6,17 @@
 // "rep-one"). Whether a cancel is in time, and whether a cancelled place can be had back, is the
 // host's answer. A class joined online has its link here once it is open, and one the business
 // cancelled what it wrote for its members (stage 154).
-import { CALENDAR_SAYS, type CalendarEntry, entryState, entryWhen } from "@composable-os/client";
+import {
+  CALENDAR_SAYS,
+  type CalendarEntry,
+  entryState,
+  entryWhen,
+  type PayInApp,
+} from "@composable-os/client";
 import {
   type BookingsHooks,
   cancelledWords,
+  classPaidWords,
   classTime,
   coachOf,
   everyDay,
@@ -19,20 +26,25 @@ import {
   type MyBooking,
   refusalMessage,
   startsLabel,
+  useBring,
   useWeeklyBooking,
   type WeeklyBooking,
   waitlistPlace,
   weekdayName,
   weekOf,
+  whereLabel,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { useEffect, useState } from "react";
+import { WhatToBring } from "../bookings-native-parts/what-to-bring.tsx";
+import { toPayFor } from "../bookings-native-timetable/bookings-screen.tsx";
 import { useBookingCancel } from "../bookings-native-timetable/cancel-booking.ts";
 import { useClassLink, useClock, withLink } from "../bookings-native-timetable/class-link.tsx";
 import type { ClassViewAction } from "../bookings-native-timetable/class-view.tsx";
 import { StopSheet } from "../bookings-native-timetable/repeat-parts.tsx";
 import { type OpenedEntry, useAddToPhone } from "../native-calendar/calendar-screen.tsx";
 import { type EntryFact, EntryPage } from "../native-calendar/entry-page.tsx";
+import { PayStep, usePayOffer } from "../native-pay/pay-step.tsx";
 import { ChangePage } from "./change-page.tsx";
 import type { RepeatHooks } from "./week-page.tsx";
 
@@ -45,6 +57,8 @@ export type BookingPageHooks = Pick<
   | "useJoinLink"
   | "useChangeOptions"
   | "useChange"
+  | "useWhatToBring"
+  | "useChangeGear"
 > &
   RepeatHooks;
 
@@ -62,7 +76,10 @@ function factsOf(
   const facts: { label: string; value: string | null | undefined }[] = [
     { label: CALENDAR_SAYS.whose, value: entry && (entry.person.name ?? CALENDAR_SAYS.you) },
     { label: t("gym.bookings.coach"), value: (booking && coachOf(booking, true)) || entry?.who },
-    { label: t("gym.bookings.where"), value: joining ? null : (booking?.room ?? entry?.place) },
+    {
+      label: t("gym.bookings.where"),
+      value: joining ? null : (booking && whereLabel(booking)) || entry?.place,
+    },
     {
       label: t("gym.bookings.yourPlace"),
       value: waiting
@@ -85,6 +102,7 @@ function factsOf(
 
 export function BookingPage({
   bookings,
+  pay,
   id,
   entry,
   back,
@@ -93,7 +111,7 @@ export function BookingPage({
   say,
   refresh,
   addToPhone,
-}: OpenedEntry & { bookings: BookingPageHooks }) {
+}: OpenedEntry & { bookings: BookingPageHooks; pay?: PayInApp | undefined }) {
   const child = entry && !entry.person.self ? entry.person.id : null;
   const mine = bookings.useMyBookings(child ? { personId: child } : {});
   const book = bookings.useBook();
@@ -101,7 +119,18 @@ export function BookingPage({
   const booking = mine.data?.bookings.find((b) => b.id === id);
   const now = useClock();
   const link = useClassLink(bookings, booking && hasPlace(booking) ? booking : null, now);
+  const unpaid = booking ? toPayFor(booking) : null;
+  const offer = usePayOffer(pay, unpaid ? undefined : null);
   const cancelledClass = booking?.classState === "cancelled";
+  const bring = useBring(
+    { useState },
+    bookings,
+    booking && !cancelledClass ? { bookingId: booking.id } : null,
+    {
+      locked: Date.parse(booking?.startsAt ?? "") <= now,
+      who: entry && !entry.person.self ? entry.person.name : null,
+    },
+  );
   const cancelling = useBookingCancel({
     bookings,
     onRefused: () => void mine.refetch?.(),
@@ -172,6 +201,8 @@ export function BookingPage({
         ...(child ? { forPersonId: child } : {}),
         ...(was.holderId ? { holderId: was.holderId } : {}),
         ...(was.online?.joining ? { online: true } : {}),
+        // How they had what it needs, as it stood.
+        ...bring.gear,
         waitlist: false,
       });
       say({
@@ -195,6 +226,26 @@ export function BookingPage({
     if (missing) onBack();
   }, [missing, onBack]);
   if (!entry && !booking) return null;
+  // Held while it is paid for (stage 171): the app may have been closed on the payment page.
+  if (booking && unpaid && pay && offer?.on) {
+    const name = child ? entry?.person.name : null;
+    return (
+      <PayStep
+        keep
+        pay={pay}
+        order={{ id: unpaid, minutes: null }}
+        what={[
+          { title: booking.title ?? "Class", detail: name ?? "" },
+          { title: classTime(booking) },
+        ]}
+        back={back}
+        onBack={onBack}
+        onPaid={() => done({ message: classPaidWords(booking, name) })}
+        onGone={(message) => done({ message })}
+        onPaying={(message) => done({ message })}
+      />
+    );
+  }
 
   if (changing && booking) {
     return (
@@ -232,7 +283,9 @@ export function BookingPage({
             : ((booking && cancelling.problemOf(booking)) ?? steps.problem)
         }
         {...(booking && !cancelledClass ? withLink(footOf(booking), link) : {})}
-      />
+      >
+        <WhatToBring bring={bring} />
+      </EntryPage>
       <StopSheet steps={steps} />
     </>
   );

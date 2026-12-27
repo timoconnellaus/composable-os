@@ -34,6 +34,7 @@ import {
   runChecklistDue,
   runDuplicateCron,
   runFollowUpsDue,
+  runHealthSweep,
   runOutsideListsDue,
   runOwingDue,
   runPayoutsDue,
@@ -53,6 +54,7 @@ import {
   sendAgreementAskMail,
   sendAgreementCopies,
   sendFamilyMail,
+  sendHealthMail,
   sendOfferMail,
   sendPersonStopMail,
   sendReadyPushes,
@@ -600,6 +602,8 @@ export async function minuteTick(env: Env, at: Date) {
       agreementCopies: null,
       agreementAsks: null,
       personStopMail: null,
+      healthMail: null,
+      healthForms: null,
       offerMail: null,
       familyMail: null,
       owing: null,
@@ -746,6 +750,21 @@ export async function minuteTick(env: Env, at: Date) {
       { waiting: hostMail?.holds },
     ),
   );
+  // Health forms (stage 177, ADR 2371): the emails that one was read or is due again, one that has
+  // waited more than a day, and reminders two weeks before what was read runs out.
+  const healthMail = await minuteStep("health emails", () =>
+    sendHealthMail(
+      { db: env.DB.query, integrations: integrationRuntime(env), clock: () => at },
+      { waiting: hostMail?.health },
+    ),
+  );
+  // Days and weeks are what the forms are counted in, so each quarter of an hour is often enough.
+  const healthForms =
+    at.getUTCMinutes() % 15 === 0
+      ? await minuteStep("health forms", () =>
+          runHealthSweep(env.DB, { clock: () => at, floor: parseFloor(env.APPROVAL_FLOOR) }),
+        )
+      : null;
   // The emails about proof and prices (stage 170, ADRs 2301 and 2302).
   const offerMail = await minuteStep("price emails", () =>
     sendOfferMail(
@@ -844,6 +863,8 @@ export async function minuteTick(env: Env, at: Date) {
     agreementCopies,
     agreementAsks,
     personStopMail,
+    healthMail,
+    healthForms,
     offerMail,
     familyMail,
     owing,

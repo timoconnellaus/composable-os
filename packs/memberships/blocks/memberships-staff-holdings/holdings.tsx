@@ -15,6 +15,7 @@ import {
   leftWords,
   needsRefusalWords,
   subscriptionStatus,
+  worksWhere,
 } from "@composable-os/pack-memberships/client";
 import { useRef, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
@@ -29,6 +30,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../ui-select/select.tsx";
+
+/** What came of asking the payment provider: `sent`, or that it waits or had no clear answer. */
+function askedWords(asked: "sent" | "pending" | "unknown", sent: string): string {
+  if (asked === "pending") return "It waits for approval. Nothing changes until it is approved.";
+  if (asked === "unknown")
+    return "The payment provider's answer was lost. Ask again if nothing changes here.";
+  return sent;
+}
 
 /**
  * The staff screen as the product's admin shows it on a Person (stage 47): `PersonHoldings` with
@@ -106,12 +115,12 @@ export function PersonHoldings({
   if (held.error || !held.data)
     return <FieldError>We could not load their memberships.</FieldError>;
 
-  async function act(run: () => Promise<unknown>, done: string) {
+  async function act<T>(run: () => Promise<T>, done: string | ((out: T) => string)) {
     setProblem(null);
     setSaid(null);
     try {
-      await run();
-      setSaid(done);
+      const out = await run();
+      setSaid(typeof done === "string" ? done : done(out));
     } catch (e) {
       setProblem(e instanceof Error ? e.message : "That did not work");
     }
@@ -155,7 +164,11 @@ export function PersonHoldings({
         <Card key={h.id} data-kind={h.kind}>
           <CardHeader>
             <CardTitle>{h.title}</CardTitle>
-            <CardDescription>{`${h.status} · ${allowsWords(h)}`}</CardDescription>
+            <CardDescription>
+              {[h.status, allowsWords(h), worksWhere(h, "Home location")]
+                .filter(Boolean)
+                .join(" · ")}
+            </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-2">
             <p>{leftWords(h)}</p>
@@ -199,7 +212,13 @@ export function PersonHoldings({
                       (why) =>
                         void act(
                           () => unpause.mutateAsync({ id: s.id, reason: why }),
-                          "Asked to end the pause. It shows here once the payment provider confirms.",
+                          (out) =>
+                            askedWords(
+                              out.asked,
+                              s.state === "paused"
+                                ? "Asked to end the pause. It shows here once the payment provider confirms."
+                                : "Asked to withdraw the pause. It shows here once the payment provider confirms.",
+                            ),
                         ),
                     )
                   }
@@ -220,7 +239,11 @@ export function PersonHoldings({
                               until: new Date(`${until}T00:00:00`).toISOString(),
                               reason: why,
                             }),
-                          "Asked to pause it. It shows paused once the payment provider confirms.",
+                          (out) =>
+                            askedWords(
+                              out.asked,
+                              "Asked to pause it. It shows paused once the payment provider confirms.",
+                            ),
                         ),
                     );
                   }}

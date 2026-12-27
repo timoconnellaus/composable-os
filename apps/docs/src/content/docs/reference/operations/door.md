@@ -103,20 +103,25 @@ Whether a person may come in at a location right now, and the first thing that s
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `personId` | string | yes | min length 1, max length 64 | The person (per_…) |
-| `location` | string |   | min length 1, max length 64 | The location (loc_…); left out, the main one |
+| `location` | string |   | min length 1, max length 64 | The location (loc_…); left out, the person's home one |
 | `asked` | `"code"`, `"desk"` |   | default `"desk"` |   |
 
 ### Output
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
+| `location` | object | yes |   |   |
+| `location.id` | string | yes |   |   |
+| `location.name` | string | yes |   |   |
+| `location.timezone` | string | yes |   |   |
 | `comeIn` | boolean | yes |   |   |
 | `reason` | object or null | yes |   |   |
 | `reason.code` | `"on_hold"`, `"paused"`, `"no_plan"`, `"not_here"`, `"closed"`, `"plan_hours"`, `"bookings_only"`, `"staffed_only"`, `"needs"`, `"birth_date_needed"`, `"too_young"`, `"sign_alone"`, `"sign"`, `"owing"` | yes |   |   |
 | `reason.label` | string | yes |   | What stops them, in a few words, for staff |
 | `reason.words` | string or null | yes |   | The sentence the person reads; null for an AI |
-| `reason.step` | `"message"`, `"pay"`, `"sign"`, `"birth_date"`, `"book"`, `"plans"`, `"wait"` | yes |   | What puts it right |
+| `reason.step` | `"message"`, `"pay"`, `"sign"`, `"birth_date"`, `"book"`, `"plans"`, `"wait"`, `"health"` | yes |   | What puts it right |
 | `reason.from` | string or null | yes |   | When it ends by itself, if that is known |
+| `reason.final` | boolean | yes |   | Nobody can let them past it; always false for an AI |
 | `nobodyOn` | boolean | yes |   | Nobody is on now |
 | `booked` | array of object | yes |   |   |
 | `booked[].object` | string | yes |   |   |

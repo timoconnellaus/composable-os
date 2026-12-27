@@ -19,10 +19,15 @@ import type { ExtensionManifest, FieldManifest, ObjectManifest } from "./manifes
  * A located record's empty `timezone` field takes its location's zone, not the organisation's.
  * A new record (or one moved) at a closed location is refused (`location_closed`). Packs never
  * filter by location in their own code: this declaration is what the host reads.
+ *
+ * - `copied: true` (stage 168, ADR 2284): the records are part of how a location is set up (its
+ *   rooms), so a location made from another gets its own of each. Only with `field`, and only on
+ *   an object that holds nothing of its own to count or pay (no states, places, uses or price).
  */
 export interface LocatedSpec {
   field?: string;
   path?: string;
+  copied?: boolean;
 }
 
 /**
@@ -41,7 +46,11 @@ export interface AgreeSpec {
 const side = z.string().min(1).max(81);
 
 export const locatedManifestSchema = z
-  .object({ field: z.string().max(40).optional(), path: side.optional() })
+  .object({
+    field: z.string().max(40).optional(),
+    path: side.optional(),
+    copied: z.literal(true).optional(),
+  })
   .strict();
 export type LocatedManifest = z.infer<typeof locatedManifestSchema>;
 
@@ -94,6 +103,22 @@ export function checkObjectLocated(
   const located = object.located;
   if (located) {
     const at = `objects.${name}.located`;
+    if (
+      located.copied &&
+      (located.field === undefined ||
+        object.states ||
+        object.capacity ||
+        object.allowance ||
+        object.sellable ||
+        object.stock ||
+        object.unique ||
+        object.customer)
+    ) {
+      contract(
+        `${at}.copied`,
+        `Only plain records located by a field of their own are copied to a new location: ${name} has states, places, uses, a price, stock, unique fields or a customer`,
+      );
+    }
     if (located.field !== undefined && located.path !== undefined) {
       contract(at, `${name} is located once: declare \`field\` or \`path\`, not both`);
     } else if (located.field === undefined && located.path === undefined) {

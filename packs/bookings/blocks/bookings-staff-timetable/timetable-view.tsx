@@ -1,7 +1,7 @@
 import { formatClock, formatDay, formatDayTime } from "@composable-os/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { PlusIcon } from "lucide-react";
-import { type ComponentProps, Fragment } from "react";
+import { type ComponentProps, Fragment, type ReactNode } from "react";
 import {
   AlertDialog,
   AlertDialogContent,
@@ -177,6 +177,8 @@ export interface StaffTimetableViewProps {
   workRows: StaffTimetableViewWorkRow[];
   count7: number;
   count8: number;
+  /** Under the lists in the class's sheet: who needs what. */
+  sheetMore?: ReactNode;
   queueGroups: StaffTimetableViewQueueGroup[];
   workRows3: StaffTimetableViewWorkRow2[];
   name3: string;
@@ -255,6 +257,7 @@ export function StaffTimetableView({
   workRows,
   count7,
   count8,
+  sheetMore,
   queueGroups,
   workRows3,
   name3,
@@ -287,6 +290,7 @@ export function StaffTimetableView({
         {!empty && (
           <PageHeader
             className="self-stretch max-md:hidden"
+            dated
             title={t("gym.timetable.week.title", {
               weekStart: formatDay(weekStart, { year: false }),
             })}
@@ -315,6 +319,7 @@ export function StaffTimetableView({
         {!empty && (
           <PageHeader
             className="self-stretch md:hidden"
+            dated
             title={formatDay(day2, { weekday: "short", year: false })}
             count={false}
             actions={
@@ -332,6 +337,7 @@ export function StaffTimetableView({
         {empty && (
           <PageHeader
             className="self-stretch max-md:hidden"
+            dated
             title={t("gym.timetable.week.title", {
               weekStart: formatDay(weekStart, { year: false }),
             })}
@@ -351,6 +357,7 @@ export function StaffTimetableView({
         {empty && (
           <PageHeader
             className="self-stretch md:hidden"
+            dated
             title={t("gym.timetable.week.title", {
               weekStart: formatDay(weekStart, { year: false }),
             })}
@@ -631,6 +638,7 @@ export function StaffTimetableView({
                   ))}
                   count={count8}
                 />
+                {sheetMore}
               </div>
             }
           </ItemSheet>
