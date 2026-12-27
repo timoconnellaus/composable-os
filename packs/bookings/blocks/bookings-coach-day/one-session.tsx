@@ -2,7 +2,12 @@
 // it is done the same client's next (.kim/mockups/gym/coaching/, "a-coachs-day"): the same time next week,
 // that time every week (stage 174), or another.
 import { formatClock, formatClockRange, formatDay } from "@composable-os/client";
-import { coachPaidLine, dayAndTime, dayHeading } from "@composable-os/pack-bookings/client";
+import {
+  coachPaidLine,
+  dayAndTime,
+  dayHeading,
+  weekdayOn,
+} from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { useState } from "react";
 import {
@@ -112,11 +117,7 @@ export function OneSession({
     }
   }
 
-  const weekday = new Intl.DateTimeFormat(undefined, {
-    weekday: "long",
-    ...(zone ? { timeZone: zone } : {}),
-  }).format(new Date(nextWeek));
-  const every = { day: weekday, time: formatClock(nextWeek, zone) };
+  const every = { day: weekdayOn(nextWeek, zone), time: formatClock(nextWeek, zone) };
 
   async function keepEvery() {
     setProblem(null);
@@ -289,7 +290,7 @@ export function OneSession({
               />
             </div>
           ) : null}
-          {found.pays.left !== null ? (
+          {typeof found.pays.left === "number" ? (
             <p className="text-muted-foreground text-sm">{coachPaidLine(found)}</p>
           ) : null}
           {problem ? <FieldError>{problem}</FieldError> : null}

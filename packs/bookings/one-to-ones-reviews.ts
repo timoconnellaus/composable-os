@@ -359,7 +359,14 @@ export const coachReviews = defineTool({
   async handler(_input, ctx) {
     const me = await ownProfile(ctx);
     if (!me) return { reviews: [] };
-    const today = new Date().toISOString().slice(0, 10);
+    // The business's own day, as the coach's list of the day reads it (coachOneToOnes).
+    // utc-day: only asks for a week near now, which answers with the business's zone.
+    const around = new Date().toISOString().slice(0, 10);
+    const { zone } = await ctx.ops.call<{ zone: string }>("staffing.week", {
+      from: around,
+      to: around,
+    });
+    const today = dateIn(new Date(), zone);
     const found = await ctx.ops.call<ListShape>("record.list", {
       object: REVIEW,
       filter: {

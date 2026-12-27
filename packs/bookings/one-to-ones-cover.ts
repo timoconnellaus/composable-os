@@ -101,9 +101,11 @@ export const coverNeeded = defineTool({
   permission: "bookings:appointments",
   async handler(_input, ctx) {
     const now = Date.now();
+    // utc-day: a day more at each end, so it is every zone's; the exact times are compared below.
+    const day = (at: number) => new Date(at).toISOString().slice(0, 10);
     const off = await ctx.ops.call<AwayShape>("staffing.awayList", {
-      from: new Date(now).toISOString().slice(0, 10),
-      to: new Date(now + AHEAD_DAYS * DAY).toISOString().slice(0, 10),
+      from: day(now - DAY),
+      to: day(now + (AHEAD_DAYS + 1) * DAY),
     });
     if (!off.everyone) return { timeOff: false, staffMembers: [] };
     if (!off.items.length) return { timeOff: true, staffMembers: [] };
