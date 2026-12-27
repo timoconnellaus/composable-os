@@ -1,0 +1,33 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Look 2</title><style>/*BASE*/
+:root{--page:#fff}@media (prefers-color-scheme:dark){:root{--page:#070b1f}}
+body{display:grid;grid-template-columns:430px 1fr;min-height:100vh}
+aside{position:sticky;top:0;height:100vh;background:#0b1437;color:#fff;padding:44px 52px;display:flex;flex-direction:column}
+@media (prefers-color-scheme:dark){aside{background:#0f1533}}
+aside .p{font-size:16px;color:#a3aac6}
+aside h1{font-size:74px;line-height:1;font-weight:640;letter-spacing:-.038em;margin-top:88px}
+aside .ph{display:flex;align-items:center;gap:14px;color:#a3aac6;font-size:18px;margin-top:14px}
+aside .ph nav{display:flex;gap:14px;margin-left:auto}
+aside ul{margin-top:72px}
+aside li{font-size:27px;letter-spacing:-.03em;font-weight:560;padding:11px 0;color:#8b93b3;position:relative}
+aside li.on{color:#fff}
+aside li.on:before{content:"";position:absolute;left:-52px;top:18px;width:6px;height:26px;border-radius:0 4px 4px 0;background:var(--accent)}
+aside .u{margin-top:auto;color:#a3aac6;font-size:16px;display:flex;justify-content:space-between}
+main{padding:82px 88px 60px;max-width:900px}
+.r{display:grid;grid-template-columns:1fr 140px 140px;align-items:baseline;width:100%;padding:19px 0;font-size:25px;letter-spacing:-.028em}
+.r .n{font-weight:580}
+.r .v{text-align:right;color:var(--ink2)}
+.warm{font-size:18px;color:var(--ink2);display:flex;gap:14px;padding:0 0 26px;letter-spacing:-.012em}
+.tog{position:relative}.tog:before{content:"";position:absolute;left:-26px;top:30px;bottom:30px;width:3px;border-radius:3px;background:color-mix(in srgb,var(--ink) 15%,transparent)}
+.add{color:var(--ink3);padding:22px 0;font-size:18px}
+.open{background:#f5f6fa;border-radius:24px;margin:0 -36px 18px;padding:12px 36px 26px}
+@media (prefers-color-scheme:dark){.open{background:#141b3d}}
+.open .r{padding-bottom:12px}.open .m{justify-self:end;grid-column:3;color:var(--ink2)}
+.s{display:grid;grid-template-columns:1fr 140px 140px;font-size:21px;padding:9px 0;letter-spacing:-.02em}
+.s span{text-align:right}.s span:first-child{text-align:left;color:var(--ink3)}
+.s .on{box-shadow:inset 0 -4px var(--accent);justify-self:end}
+.s.more{color:var(--ink2);font-size:18px}
+@media(max-width:700px){body{display:block}aside{position:relative;height:auto;padding:24px 24px 18px;display:block}aside h1{margin-top:22px;font-size:46px}aside .ph{margin-top:6px}aside ul{display:flex;gap:22px;margin-top:22px}aside li{font-size:18px;padding:4px 0 10px;letter-spacing:-.02em;white-space:nowrap}aside li.on:before{left:0;top:auto;bottom:0;width:100%;height:4px;border-radius:4px}aside .u{position:absolute;top:24px;right:24px}aside .u span+span{display:none}main{padding:26px 24px}.warm{padding-bottom:12px;font-size:16px}.r,.s{grid-template-columns:1fr 82px 88px;font-size:17px;letter-spacing:-.015em;padding:15px 0}.tog:before{left:-12px;top:22px;bottom:22px}.open{margin:0 -14px 10px;padding:4px 14px 14px;border-radius:18px}.s{padding:8px 0}}
+</style><aside><p class="p">Winter strength</p><h1>Week 6</h1><div class="ph">Build<nav>%l%%r%</nav></div><ul><li class="on">Squat day</li><li>Bench day</li><li>Deadlift day</li></ul><div class="u"><span>Undo</span><span>%m%</span></div></aside><main id="d"></main>
+<script>/*DATA*/
+const D=DAYS[0],one=(x,i)=>OPEN&&i===0?`<div class="open"><div class="r"><span class="n">${x[0]}</span><span class="m">${I.m}</span></div>${[1,2,3,4,5].map(n=>`<div class="s"><span>${n}</span><span>5 reps</span><span class="${n===1?'on':''}">112.5 kg</span></div>`).join('')}<div class="s more"><span>Add set</span></div></div>`:`<button class="r"><span class="n">${x[0]}</span><span class="v">${x[1]}</span><span class="v">${x[2]}</span></button>`;
+d.innerHTML=`<button class="warm"><span>Warm-up</span><span>${D.w}</span></button>`+groups(D).map(g=>`<div class="${g.t?'tog':''}">${g.x.map(([x,i])=>one(x,i)).join('')}</div>`).join('')+'<button class="add">Add exercise</button>'</script></html>

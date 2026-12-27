@@ -1,0 +1,10 @@
+@font-face{font-family:Inter;src:url(data:font/woff2;base64,__FONT__) format("woff2");font-weight:100 900;font-display:block}
+:root{color-scheme:light;--page:#f5f6fa;--lift:#fff;--soft:#eceef5;--ink:#0b1437;--ink2:#5b6280;--ink3:#6a7190;--accent:#c4f23a;--on:#0b1437;--shadow:0 1px 1px rgb(11 20 55/.03),0 8px 20px -6px rgb(11 20 55/.08),0 28px 60px -20px rgb(11 20 55/.18)}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--page:#070b1f;--lift:#141b3d;--soft:#0f1533;--ink:#eef0f8;--ink2:#a3aac6;--ink3:#7b83a3;--shadow:0 30px 70px -20px rgb(0 0 0/.6)}}
+*{box-sizing:border-box;margin:0;padding:0}
+button{font:inherit;color:inherit;background:none;border:0;text-align:left;cursor:pointer}
+body{font:400 17px/1.4 Inter,system-ui,sans-serif;font-optical-sizing:auto;color:var(--ink);background:var(--page);-webkit-font-smoothing:antialiased;letter-spacing:-.011em}
+ul{list-style:none}h1,h2,h3{font-weight:inherit;font-size:inherit}
+svg{display:block;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.v,.k,.f b,.g b,.s span{font-variant-numeric:tabular-nums}
+h1{word-spacing:.07em}
