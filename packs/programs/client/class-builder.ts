@@ -28,6 +28,7 @@ import {
 import { t } from "../messages/en.ts";
 import { WEEKDAYS } from "../timetable.ts";
 import { dayName, restText } from "./builder.ts";
+import { equal, mergePrograms } from "./merge.ts";
 
 /** The most weeks a program holds (the schema's), for a screen that adds them. */
 export { MAX_WEEKS } from "../layout.ts";
@@ -921,6 +922,46 @@ export function redo<T>(stack: UndoStack<T>): UndoStack<T> {
   const next = stack.future[0];
   if (!next) return stack;
   return { present: next.after, past: [...stack.past, next], future: stack.future.slice(1) };
+}
+
+/**
+ * The stack when the working copy became `doc` by no edit of the coach's: what was saved somewhere
+ * else came in. Each step is put on top of that, so undo takes back the coach's own change and not
+ * the other's; one the other's change is in the way of is dropped, with the steps beyond it.
+ */
+export function rebaseUndo<T extends { layout: Layout }>(
+  stack: UndoStack<T>,
+  doc: T,
+): UndoStack<T> {
+  if (equal(stack.present, doc)) return stack;
+  const over = (
+    steps: Done<T>[],
+    beyond: (step: Done<T>) => T,
+    made: (from: T, to: T) => object,
+  ) => {
+    const out: Done<T>[] = [];
+    let from = doc;
+    for (const step of steps) {
+      const { value, clash } = mergePrograms(stack.present, beyond(step), doc);
+      if (clash) break;
+      if (!equal(value, from)) out.push({ ...step, ...made(from, value) });
+      from = value;
+    }
+    return out;
+  };
+  return {
+    present: doc,
+    past: over(
+      [...stack.past].reverse(),
+      (step) => step.before,
+      (after, before) => ({ before, after }),
+    ).reverse(),
+    future: over(
+      stack.future,
+      (step) => step.after,
+      (before, after) => ({ before, after }),
+    ),
+  };
 }
 
 /** The undo button's tooltip: `Undo Compression lift 8 → 10`; null with nothing to undo. */

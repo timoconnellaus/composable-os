@@ -10,7 +10,13 @@
 // A write carries an idempotency key, the same one across TanStack Query's retries of one call.
 // Query and mutation keys start `["screen", scope]`, so the admin forgets a screen's data when it
 // closes (`forgetScreen`). A live read's ticket goes to the tab's live hub (lib/live.ts, stage 74).
-import { type HookCalls, hooksOperations, type LiveAnswer } from "@composable-os/client";
+import {
+  type HookCalls,
+  hooksOperations,
+  type LiveAnswer,
+  type OperationTypes,
+  type PackClient,
+} from "@composable-os/client";
 import type { Query, QueryClient } from "@tanstack/react-query";
 import { liveTicket } from "./live.ts";
 
@@ -137,7 +143,13 @@ export function staffClient<C>(
         });
       },
     }),
-  } as C;
+    call: async (name: string, input: unknown, options?: { idempotencyKey?: string }) => {
+      const answer = await send(name, input, options?.idempotencyKey ?? crypto.randomUUID());
+      onWritten?.();
+      return answer.data;
+    },
+    // Everything a pack's hooks may use of a client is here: the cast to `C` would not say.
+  } satisfies Record<keyof PackClient<OperationTypes>, unknown> & { operations: object } as C;
 }
 
 /**
