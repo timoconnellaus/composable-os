@@ -1,7 +1,7 @@
 // The fixture's demo (dataset `fixture`, stage 92 Part D): a few people, a job on the product's own
 // pipeline (`$setup`, stage 91 Part G), a membership plan, two memberships paid through the
 // pretend payment provider and one whose next charge then fails. Small on purpose: the product test
-// loads it in workerd on every run, and each mechanism a product's demo uses is here once.
+// loads it on every run, and each mechanism a product's demo uses is here once.
 import {
   addDays,
   type DemoDataset,

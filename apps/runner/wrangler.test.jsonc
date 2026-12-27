@@ -1,6 +1,6 @@
 // cos-runner's Workers test config (stage 68 step 11, ADR 1310): the runner runs in the Node host's
 // process (apps/app/src/node/host.ts) and is never deployed as a Worker. What is left here is what
-// the products and two-client suites, still on the Workers pool, need: Worker Loader, and the vars
+// the two-client suite, still on the Workers pool, needs: Worker Loader, and the vars
 // `wrangler types` reads into `Env` (worker-configuration.d.ts) until stage 97 step 4 writes `Env`
 // by hand. The bucket is S3 and the rate limits are counted in the process (stage 68 step 9):
 // host-env.d.ts types them, and the suites' setup files bind them.
@@ -18,8 +18,8 @@
   "compatibility_date": "2026-10-01",
   "compatibility_flags": ["nodejs_compat"],
   // Worker Loader as the Sandbox port (SANDBOX), for the Workers test pool only: the runner's
-  // products and two-client suites still run packs in workerd, where the sandbox function's local
-  // child processes cannot run, until stage 97 step 4 moves them to Node. Stage 69 step 6 deleted it
+  // two-client suite still runs packs in workerd, where the sandbox function's local
+  // child processes cannot run, until stage 97 step 4 moves it to Node. Stage 69 step 6 deleted it
   // everywhere else; the host's sandbox is @composable-os/sandbox.
   "worker_loaders": [{ "binding": "SANDBOX" }],
   // No Durable Objects and no gatekeeper bindings: the integration host and the fake gatekeeper

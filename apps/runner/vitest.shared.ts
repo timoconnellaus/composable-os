@@ -1,40 +1,70 @@
-import { defineWorkersTestConfig } from "@composable-os/config/vitest";
-import { postgresSetupFiles, withPostgres } from "@composable-os/db/testing/vitest";
+// cos-runner's suites in Node (stage 68 step 11, ADR 1310 decision 25): the preset its own files
+// (vitest.node.config.ts) and the products' scenarios and product tests (vitest.products.config.ts)
+// share, so both run on one test host: the local Postgres and S3, with the bindings the Node host
+// gives the runner (test/node/setup.ts).
+import { fileURLToPath } from "node:url";
+import { textModules } from "@composable-os/config/text-modules";
+import { defineNodeTestConfig, type NodeTestConfig } from "@composable-os/config/vitest";
+
+const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
 /**
- * cos-runner's suite: `include` its test files, with `setupFiles` after the one giving each test
- * file its own schema on Postgres. Its own
- * files (vitest.config.ts) and the products' scenarios and product tests (vitest.products.config.ts)
- * run on the same host, in separate runs.
+ * `include` its test files, with `setupFiles` after the ones that start the runner and `bindings`
+ * over the ones below.
  */
-export const runnerTestConfig = (
-  include: string[],
-  setupFiles: string[] = [],
-  catalogue?: string,
-) =>
-  defineWorkersTestConfig({
-    include,
+export const runnerTestConfig = ({
+  include,
+  setupFiles = [],
+  catalogue,
+  bindings = {},
+  test = {},
+}: Pick<NodeTestConfig, "include" | "setupFiles" | "catalogue" | "bindings" | "test">) =>
+  defineNodeTestConfig({
     catalogue,
-    workers: async () => ({
-      wrangler: { configPath: "./wrangler.test.jsonc" },
-      // env.DB is the test file's own schema on Postgres (stage 67).
-      miniflare: withPostgres({
-        // BLOBS in workerd: Miniflare's R2, a Bucket as the Node host's S3 is (packages/db bucket.ts).
-        // The S3 client does not run in workerd (it needs DOMParser); the Node suites use the local S3.
-        r2Buckets: ["BLOBS"],
-        bindings: {
-          // The fake OAuth provider, a module of the connections process (stage 73); this pool has
-          // no connections process, so nothing is offered here.
-          INTEGRATIONS_FAKE_PROVIDER: "true",
-          APP_ORIGIN: "http://crm.test",
-          // No Turnstile secret, whatever .dev.vars says (local dev sets Cloudflare's test key,
-          // scripts/dev-setup.mjs): the forms tests answer as a runner with none.
-          TURNSTILE_SECRET_KEY: "",
-          // No local checks server, whatever .dev.vars says: a test that wants one binds its own.
-          COS_CHECKS_URL: "",
-        },
-      }),
-    }),
-    // The bucket and the rate limits the Node host binds (test/workers-env.ts, stage 68 step 11).
-    setupFiles: postgresSetupFiles(["./test/workers-env.ts", ...setupFiles]),
+    plugins: [textModules()],
+    include,
+    globalSetup: [
+      here("../../packages/db/testing/postgres-global-setup.ts"),
+      here("../../packages/db/testing/postgres-template-setup.ts"),
+    ],
+    setupFiles: [
+      here("../../packages/db/testing/postgres-env-db.ts"),
+      here("./test/node/setup.ts"),
+      ...setupFiles,
+    ],
+    bindings: {
+      // What wrangler.jsonc's vars and the Workers suite's bindings gave the runner.
+      COS_PACKS: "*",
+      COS_ORG_EXTENSIONS: "",
+      // The packs whose suites run a second time in the host process (ADR 2600, scripts/test.mjs).
+      COS_IN_HOST_PACKS: process.env.COS_TEST_IN_HOST_PACKS ?? "",
+      COS_TEST_ENVIRONMENT: "",
+      APPROVAL_FLOOR: "",
+      COS_CHECKS_URL: "",
+      APP_ORIGIN: "http://crm.test",
+      INTEGRATIONS_FAKE_PROVIDER: "true",
+      TURNSTILE_SECRET_KEY: "",
+      // The payments module's fake provider (stage 73 step 4), off localhost with its own secret.
+      PAYMENTS_FAKE_PROVIDER: "true",
+      PAYMENTS_FAKE_WEBHOOK_SECRET: "fake-payments-test-secret",
+      // The text module's fake provider and the business's sender number (stage 73 step 5).
+      TEXT_PROVIDER: "fake",
+      TEXT_SENDER_NUMBER: "+61400000999",
+      TEXT_FAKE_WEBHOOK_SECRET: "fake-text-test-secret",
+      // The push module's fake provider (stage 148).
+      PUSH_PROVIDER: "fake",
+      PUSH_FAKE_SECRET: "fake-push-test-secret",
+      // The email-send module (stage 73 step 6): the domains a sender may use and the colleagues'.
+      // No AWS keys: SES is signed with the box's role, which the fake SES answers for
+      // (test/fake-ses.ts), so nothing else in the suite reaches AWS.
+      ALLOWED_SENDER_DOMAINS: "example.com",
+      INTERNAL_DOMAINS: "example.com",
+      ...bindings,
+    },
+    test: {
+      alias: { "cloudflare:workers": here("./test/node/workers-shim.ts") },
+      maxWorkers: Number(process.env.COS_POSTGRES_WORKERS) || 4,
+      hookTimeout: 120_000,
+      ...test,
+    },
   });

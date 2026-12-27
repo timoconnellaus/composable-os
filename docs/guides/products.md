@@ -261,7 +261,7 @@ of the business through operations across its packs, as the people who do it, an
 each would see (a record's state, a list, something to read). The gym's walks a class from the
 timetable to the coach's ticks, with a pass sold at the desk and a procedure filed under a
 section its setup made; the CRM's walks an enquiry from a lead to a won deal. A scenario names
-operations, never tables, and runs in workerd in seconds; the Playwright suite tests screens.
+operations, never tables, and runs in seconds; the Playwright suite tests screens.
 
 A scenario starts from the harness, `@composable-os/products/testing`:
 
@@ -290,7 +290,7 @@ with a customer account). Each calls operations with `call(op, input, { at })` a
 `refused(op, input)`; `setupId(key)` is the record a setup entry made. One product host per file.
 
 Scenarios and each product's **product test** (`products/test/workerd/<id>.test.ts`, one line:
-`productTest("<id>")`) run in workerd on cos-runner's test host, which the harness is built on, as a run of their own
+`productTest("<id>")`) run in Node on cos-runner's test host (the local Postgres and S3: `node scripts/postgres.mjs`, `node scripts/s3.mjs`), which the harness is built on, as a run of their own
 (`pnpm --filter @composable-os/runner test:products`; part of the runner's `test`). The product test sets up a new business, edits every
 set-up record, loads the demo on top, and then gives that running business the setup's `upgrade`
 entries: each must apply (or find the business's own and skip) and nothing else may change. A

@@ -1,7 +1,7 @@
 import { configDefaults, defineConfig } from "vitest/config";
 import { productsAlias } from "../packages/product/src/node.ts";
 
-// The product test and the scenarios run in workerd, in cos-runner's suite (stage 91 Part H).
+// The product test and the scenarios run in cos-runner's products suite (stage 91 Part H).
 // COS_PRODUCTS (stage 92 Part A) names the catalogue the checks read, as it does for a build.
 export default defineConfig({
   resolve: { alias: productsAlias() },

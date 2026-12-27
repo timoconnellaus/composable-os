@@ -113,6 +113,16 @@ type-checking 22 dependencies, then its three suites one after another).
   typecheck, core 2/3, three runner shards), one over its eight, so one waits a few minutes at
   night; a pull request's quick check asks for at most five.
 
+### Note (2026-12-27): the products suite has a runner shard to itself
+The products suite had grown to most of its shard (the gym's demo alone took 26 to 30 minutes on
+GitHub's runners), and every pull request waited for it. Two things made it slow: each unit of
+work in a test opened its own Postgres connection, and the suite still ran in workerd, where a
+connection cannot be kept for the next one. It now runs in Node, as the host does (ADR 1310
+decision 25), and the test database keeps a pool, as the host does.
+- The products suite is the last shard's only work. The main suite is split by file over the
+  others, and the two-client suite follows the main suite in the last of those.
+- No test left the check. A new demo step or product test needs no change to the shards.
+
 ### Note (2026-12-24): the drawn screens on a pull request
 The quick check has one more job, Screens: every designed screen and shared part drawn in Chromium
 and read for contrast, small targets on a phone and cut-off text ([ADR 1830](1830-figcraft-is-retired-and-every-view-is-hand-owned.md), note of the

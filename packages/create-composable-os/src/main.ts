@@ -220,7 +220,8 @@ A product repository (stage 92; a group of products deployed together, built lik
                                          the platform's source at the commit that version's
                                          manifest names (checked against SHA256SUMS and its
                                          attestation, cached by commit), and every product's
-                                         product test and scenarios run on its runner, in workerd
+                                         product test and scenarios run on its runner, with
+                                         Postgres and S3 (scripts/postgres.mjs, scripts/s3.mjs)
   cos release build --version <x.y.z> [--out release-out] [--platform-source <dir>]
                     [--repository <owner/repo>] [--commit <sha>]
                     [--image ghcr.io/<owner>/<name> [--push-image]]

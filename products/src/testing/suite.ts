@@ -1,4 +1,4 @@
-// The product test (stage 91 Part H and J), run in workerd for every product by its file in
+// The product test (stage 91 Part H and J), run for every product by its file in
 // `products/test/workerd/<id>.test.ts` (one file each: each file has its own database):
 //   - its setup on an empty host: every entry by simulation first, then for real, all applied;
 //     then again, nothing changed (`productHost` throws with the entry's key otherwise);

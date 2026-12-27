@@ -2,10 +2,9 @@
 // on, from this suite's own host (helpers.ts): the real extension host shipping the product's
 // packs as a release does (`shippedExtensions`, COS_PACKS), the real install, the real setup
 // runner and its ledger, and operation calls through the pipeline as a staff account or a
-// customer. Loaded by the products harness (harness.ts registers it), and by a Node test file that
-// registers it itself: there the suite's setup has started the runner already, and `env` is the
-// file's own (`@composable-os/db/testing/env`, the pool's `env` in workerd).
-import { exports as workerExports } from "cloudflare:workers";
+// customer. Loaded by the products harness (harness.ts registers it), and by a test file that
+// registers it itself. The suite's setup has started the runner already (test/node/setup.ts), and
+// `env` is the file's own (`@composable-os/db/testing/env`).
 import { createHash } from "node:crypto";
 import {
   type ActingUser,
@@ -103,11 +102,6 @@ export function harnessRuntime(): HarnessRuntime {
   }
   return {
     async deploy(product) {
-      // The runner's main module starts the deployment (startRunner) when first loaded, setting
-      // the product and the test environment from the suite's own: loaded before they are set here.
-      // In Node the suite's setup started it, and there is no main module to ping.
-      const main = (workerExports as { default?: { ping(): Promise<unknown> } }).default;
-      if (main) await main.ping();
       extensionHost = deployment(product.packs);
       await setDeployedProduct(await deployedAs(product));
       setDeployedTestEnvironment({ COS_TEST_ENVIRONMENT: "true" });

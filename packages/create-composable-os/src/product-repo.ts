@@ -7,7 +7,7 @@
 //                         scenarios: the platform's npm packages and its release only
 //   cos product test      the platform's source at the commit the pinned release names, checked
 //                         and cached by commit; the runner's products suite run there on this
-//                         repository's products (their product tests and scenarios, in workerd)
+//                         repository's products (their product tests and scenarios)
 //   cos release build     the same source; build-release.ts for this repository's one host, with
 //                         its catalogue, twice, hashes compared; the manifest names the platform.
 //                         With --image ghcr.io/<owner>/<name>, the host image first (build-image.ts,
@@ -343,7 +343,7 @@ function repositoryEnv(root: string, host: string | null): Record<string, string
   };
 }
 
-/** `cos product test`: every product's product test and scenarios, in workerd. */
+/** `cos product test`: every product's product test and scenarios, in Node on the local Postgres and S3. */
 export async function productTest(
   flags: Flags,
   deps: Deps,
