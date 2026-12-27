@@ -1032,6 +1032,8 @@ export interface StatesDefinition {
         closed?: string | readonly string[] | undefined;
         /** Fields every create gives a value, emptied later only by erase (ADR 0764). */
         requires?: readonly string[] | undefined;
+        /** At least one of these is given while a flag of what it is for is true (ADR 2342). */
+        requiresOne?: { when: string; fields: readonly string[] } | undefined;
       }
     | undefined;
   /** Moves asked for by name, resolved by the host (ADR 0503). */

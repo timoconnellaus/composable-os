@@ -198,6 +198,12 @@ export interface StatesSpec {
      * later (erasing the Person keeps the record for the business's books, ADR 0320).
      */
     requires?: readonly string[];
+    /**
+     * At least one of `fields` is given by every create while `when` is true (ADR 2342): a session
+     * for two only names who comes with them. A boolean named as `staffOnly` is; everyone's, the
+     * host included. A record that replaces another (a move) carries its own.
+     */
+    requiresOne?: { when: string; fields: readonly string[] };
   };
   /**
    * Moves a caller asks for by name, resolved by the host (ADR 0503): writing the name (`cancel`)
@@ -307,6 +313,10 @@ export const statesManifestSchema = z.object({
       staffOnly: staffOnlyPaths.optional(),
       closed: staffOnlyPaths.optional(),
       requires: z.array(fieldName).min(1).max(20).optional(),
+      requiresOne: z
+        .object({ when: fieldPath, fields: z.array(fieldName).min(1).max(5) })
+        .strict()
+        .optional(),
     })
     .strict()
     .optional(),
@@ -567,6 +577,15 @@ export function checkObjectStates(
         contract(`${sp}.create.requires`, `"${required}" is not a field of ${name}`);
       }
     }
+    const one = states.create.requiresOne;
+    if (one) {
+      checkPath(one.when, `${sp}.create.requiresOne.when`, "boolean");
+      for (const local of one.fields) {
+        if (!fieldOf(local)) {
+          contract(`${sp}.create.requiresOne`, `"${local}" is not a field of ${name}`);
+        }
+      }
+    }
   }
   if (states.holds !== undefined) {
     const held = fieldOf(states.holds);
@@ -718,8 +737,8 @@ export function windowChecks(
 ) {
   const checkPath = (at: string, path: string, type: string) => {
     const field = resolveFieldPath(m, object, at);
-    // A staff-only rule may read a formula: the host computes it in the view (a boolean one).
-    const formulaOk = type === "boolean" && field?.type === "formula";
+    // A staff-only rule, or a window's number, may read a formula: the host computes it in the view.
+    const formulaOk = (type === "boolean" || type === "number") && field?.type === "formula";
     if ((field?.type !== type && !formulaOk) || field?.many) {
       contract(
         path,

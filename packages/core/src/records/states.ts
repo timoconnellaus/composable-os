@@ -59,6 +59,7 @@ export interface StateRuleDetails extends TransitionRuleBase {
     | "state_staff_only"
     | "state_request_refused"
     | "state_closed"
+    | "state_requires_one"
     | "no_state";
   /** A window's refusals: when it opens and closes (ISO instants), where they apply. */
   opensAt?: string;
@@ -183,6 +184,26 @@ export function statesLifecycle(object: ObjectDefinition, states: StatesDefiniti
           );
         }
         unmoved.queue();
+      }
+      // One of a few fields, while what it is for says so (ADR 2342): a session for two only names
+      // who comes with them. Everyone's, the host included, when it is made and when they change.
+      const one = states.create?.requiresOne;
+      if (
+        one &&
+        (before === null || one.fields.some((f) => write.changed(f))) &&
+        one.fields.every((f) => after[f] === null || after[f] === undefined || after[f] === "") &&
+        (await staffOnlySet(reader, one.when))
+      ) {
+        throw refuse(
+          write,
+          "state_requires_one",
+          `${o.label} needs one of: ${one.fields
+            .map((name) => o.fields.find((f) => f.name === name)?.label ?? name)
+            .join(", ")}`,
+          [...one.fields],
+          to,
+          from,
+        );
       }
       // Nor does a record take a place on what is closed (ADR 0553): a move from a state that
       // holds no place into one that does is refused while the same flags are set, for everyone,

@@ -56,6 +56,7 @@ const CLEAR: Values = {
   missOutcome: null,
   missFee: null,
   missCredit: null,
+  missBack: null,
   missFree: null,
   missWhy: null,
 };
@@ -151,7 +152,7 @@ export async function enforceCancelRule(
         });
       }
     }
-    const { fee, credit } = costOf(booked, kind, ctx.now);
+    const { fee, credit, charge, back, returns } = costOf(booked, kind, ctx.now);
     const { currency } = booked;
     const price =
       credit && currency && object.sellable
@@ -164,7 +165,16 @@ export async function enforceCancelRule(
       missedAt: ctx.now,
       missFee: fee && currency ? major(fee, currency) : null,
       missCredit:
-        price && credit && currency ? major(Math.round((price * credit) / 100), currency) : null,
+        back && currency
+          ? major(back, currency)
+          : price && credit && currency
+            ? major(Math.round((price * credit) / 100), currency)
+            : null,
+      missBack: returns ? true : null,
+      // Not paid for yet: what they owe there is what the cancel costs.
+      ...(booked.owing && charge && currency && object.sellable
+        ? { [object.sellable.price]: major(charge, currency) }
+        : {}),
       missFree: kind === "late" && !why && (await isFreeOne(ctx, object, id, booked)) ? true : null,
       missWhy: why,
     };
