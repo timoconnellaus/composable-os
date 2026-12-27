@@ -83,8 +83,7 @@ export function LevelsPeople({ levels, recordId }: { levels: Hooks; recordId?: s
   const every = sets.data?.sets ?? [];
   const set = every.find((s) => s.id === picked) ?? every[0];
   const asked = levels.usePeople(set?.id ?? null);
-  if (sets.isPending)
-    return <PageSkeleton shape="list" label={t("levels.levels")} className="p-4 sm:p-6" />;
+  if (sets.isPending) return <PageSkeleton shape="list" label={t("levels.levels")} />;
   if (sets.error || !sets.data) return <FieldError>{t("levels.notLoaded")}</FieldError>;
   const { groups = [], skill = [] } = asked.data ?? {};
   const none = asked.data && !groups.length && !skill.length;

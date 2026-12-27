@@ -894,7 +894,7 @@ export function StaffTimetable({
     );
   }
   if (reads.some((r) => r.isPending))
-    return <PageSkeleton shape="calendar" label="the timetable" className="p-4 sm:p-6" />;
+    return <PageSkeleton shape="calendar" label="the timetable" />;
   if (reads.some((r) => r.error)) return <FieldError>We could not load the timetable.</FieldError>;
   const move = (days: number) => {
     const next = addDays(monday, days);

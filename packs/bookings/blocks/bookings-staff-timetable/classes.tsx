@@ -1075,8 +1075,7 @@ export function ClassesSetup({
     const over = setTimeout(() => setUndo(null), 8000);
     return () => clearTimeout(over);
   }, [undo]);
-  if (read.isPending)
-    return <PageSkeleton shape="list" label="the classes" className="p-4 sm:p-6" />;
+  if (read.isPending) return <PageSkeleton shape="list" label="the classes" />;
   if (read.error || !read.data) return <FieldError>We could not load the classes.</FieldError>;
   const { streams, unstreamed, rooms, labels } = read.data;
   const classes = [...streams.flatMap((s) => s.classes), ...unstreamed];

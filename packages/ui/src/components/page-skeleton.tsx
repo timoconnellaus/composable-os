@@ -4,6 +4,8 @@
 //
 //   if (board.isPending) return <PageSkeleton shape="board" />;
 //
+// The page it stands in gives it its padding, so it brings none.
+//
 // It is a status for a screen reader ("Loading Enquiries"), its blocks are hidden from one, and
 // they hold still for a person who asks for less motion.
 import { Skeleton } from "@composable-os/ui/components/skeleton";
@@ -196,6 +198,7 @@ export function PageSkeleton({
       aria-label={label ? `Loading ${label}` : "Loading"}
       data-slot="page-skeleton"
       data-shape={shape}
+      data-in-page={inPage || undefined}
       className={cn("w-full min-w-0", className)}
       {...props}
     >

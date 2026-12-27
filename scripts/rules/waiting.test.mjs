@@ -15,6 +15,9 @@ test("refuses waiting words wherever a person reads them", () => {
     "Please wait while we get your classes.",
     "One moment…",
     "Fetching members…",
+    "Searching…",
+    "Getting ready…",
+    "Still loading…",
   ]) {
     assert.equal(count(`const a = <p>${text}</p>;`), 1, text);
     assert.equal(count(`const a = { waiting: ${JSON.stringify(text)} };`), 1, text);
@@ -58,12 +61,15 @@ test("refuses words in an element marked busy, whatever they say", () => {
     'const a = <p aria-busy="true">Searching…</p>;',
     'const a = <p aria-busy="true">{t("gym.bring.reading")}</p>;',
     "const a = <p aria-busy>{SAYS.reading}</p>;",
+    'const a = <div aria-busy="true"><p>{t("gym.bring.reading")}</p></div>;',
+    'const a = <p className={busy ? "sr-only" : ""}>Loading…</p>;',
     'const a = (\n  <p aria-busy="true">\n    {t("gym.bring.reading")}\n  </p>\n);',
   ])
     assert.equal(count(source), 1, source);
   for (const source of [
     'const a = <div aria-busy="true"><Skeleton /></div>;',
     "const a = <Button aria-busy={busy}>Save</Button>;",
+    'const a = <div aria-busy="true"><span className="sr-only">Searching…</span></div>;',
     'const a = <ul aria-busy="true">{rows.map(row)}</ul>;',
     'const a = <span aria-busy="true" className="sr-only">Searching…</span>;',
   ])

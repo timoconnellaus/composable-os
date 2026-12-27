@@ -13,10 +13,7 @@ export function MyCertificates({
   rostering: PersonHooks & Pick<RosteringHooks, "useMe">;
 }) {
   const me = rostering.useMe();
-  if (me.isPending)
-    return (
-      <PageSkeleton shape="list" label={t("rostering.certificates.mine")} className="p-4 sm:p-6" />
-    );
+  if (me.isPending) return <PageSkeleton shape="list" label={t("rostering.certificates.mine")} />;
   if (me.error || !me.data) return <FieldError>{rosterRefusal(me.error).message}</FieldError>;
   return (
     <PersonCertificatesPage

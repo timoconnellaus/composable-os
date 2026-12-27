@@ -53,7 +53,7 @@ export function OneToOneSetup({ bookings, links }: { bookings: Hooks; links?: Sc
     );
   }
   if (!setup.data) {
-    return <PageSkeleton shape="table" label={t("gym.oneToOne.title")} className="p-4 sm:p-6" />;
+    return <PageSkeleton shape="table" label={t("gym.oneToOne.title")} />;
   }
   if (draft) {
     return (

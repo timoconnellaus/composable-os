@@ -56,7 +56,7 @@ export function SalesEditor({
     void page.refetch().finally(() => setFresh(true));
   }, []);
   if (!page.data || !fresh) {
-    return <PageSkeleton shape="form" label={t("gym.programs.sales.title")} className="p-6" />;
+    return <PageSkeleton shape="form" label={t("gym.programs.sales.title")} />;
   }
   return <Editor key={programId} programs={programs} page={page.data} onDone={onDone} />;
 }

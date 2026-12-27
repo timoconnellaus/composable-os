@@ -23,8 +23,7 @@ export function ClassLevels({
 }) {
   const asked = levels.useClassLevels(classId);
   const [open, setOpen] = useState<{ personId: string; setId: string } | null>(null);
-  if (asked.isPending)
-    return <PageSkeleton shape="list" label={t("levels.levels")} className="p-4 sm:p-6" />;
+  if (asked.isPending) return <PageSkeleton shape="list" label={t("levels.levels")} />;
   if (asked.error || !asked.data) return <FieldError>{t("levels.notLoaded")}</FieldError>;
   const { class: klass, sets } = asked.data;
   const chosen = sets

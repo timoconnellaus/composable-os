@@ -11,8 +11,10 @@ const READ =
 const NOT_READ = /(?:^|\/)(?:test|tests|testing|demo|generated)\/|\.(?:test|spec|fixture|d)\.tsx?$/;
 
 /** At the start of a text: "loading" inside a sentence is a dock, or what could not be done. */
-const WAITS = /^\s*(?:loading|fetching|please wait|one moment|just a moment|hang on)(?![\w-])/i;
-const NEAR = /\b(?:loading|fetching|please wait|one moment|just a moment|hang on)\b/i;
+const WAITS =
+  /^\s*(?:still loading|loading|fetching|searching|getting ready|please wait|one moment|just a moment|hang on)(?![\w-])/i;
+const NEAR =
+  /\b(?:loading|fetching|searching|getting ready|please wait|one moment|just a moment|hang on)\b/i;
 
 /** Attributes a screen reader says and nobody sees. */
 const HEARD = /^(?:aria-label|accessibilityLabel|accessibilityHint)$/;
@@ -43,7 +45,12 @@ function hiddenFromSight(element) {
   const shown = element.openingElement.attributes.properties.find(
     (p) => ts.isJsxAttribute(p) && p.name.getText() === "className",
   );
-  return Boolean(shown && /\bsr-only\b/.test(shown.getText()));
+  // Always hidden: a class put on only sometimes hides nothing the rest of the time.
+  return Boolean(
+    shown?.initializer &&
+      ts.isStringLiteral(shown.initializer) &&
+      /(?:^|\s)sr-only(?:\s|$)/.test(shown.initializer.text),
+  );
 }
 
 /** Whether an element says it is busy now: `aria-busy` or `aria-busy="true"`, not worked out. */
@@ -57,10 +64,12 @@ function isBusy(element) {
   });
 }
 
-/** Whether an element has words of its own, written there or asked for (`t("…")`). */
+/** Whether a person reads words in an element, written there or asked for (`t("…")`). */
 function hasWords(element) {
   return element.children.some(
     (child) =>
+      (ts.isJsxElement(child) && !hiddenFromSight(child) && hasWords(child)) ||
+      (ts.isJsxFragment(child) && hasWords(child)) ||
       (ts.isJsxText(child) && child.text.trim() !== "") ||
       (ts.isJsxExpression(child) &&
         child.expression !== undefined &&

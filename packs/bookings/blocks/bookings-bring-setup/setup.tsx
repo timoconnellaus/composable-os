@@ -115,7 +115,7 @@ export function BringSetup({ bookings }: { bookings: Hooks }) {
         </Button>
       </div>
     ) : (
-      <PageSkeleton shape="table" className="p-4 sm:p-6" />
+      <PageSkeleton shape="table" />
     );
   }
 

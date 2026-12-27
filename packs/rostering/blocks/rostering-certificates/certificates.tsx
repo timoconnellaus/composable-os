@@ -82,13 +82,7 @@ export function Certificates({ rostering, links }: { rostering: Hooks; links?: S
   const [open, setOpen] = useState<string | null>(null);
   const [finding, setFinding] = useState<StandIn | null>(null);
   if (me.isPending || (rosters && (team.isPending || asked.isPending))) {
-    return (
-      <PageSkeleton
-        shape="table"
-        label={t("rostering.certificates.title")}
-        className="p-4 sm:p-6"
-      />
-    );
+    return <PageSkeleton shape="table" label={t("rostering.certificates.title")} />;
   }
   if (me.error || !me.data) return <FieldError>{rosterRefusal(me.error).message}</FieldError>;
   if (!rosters) return <p role="status">{t("rostering.certificates.rostersOnly")}</p>;

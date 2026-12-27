@@ -141,9 +141,7 @@ export function CertificateSetup({ rostering, links }: { rostering: Hooks; links
   const [said, setSaid] = useState<string | null>(null);
   const [refused, setRefused] = useState<string | null>(null);
   if (asked.isPending)
-    return (
-      <PageSkeleton shape="form" label={t("rostering.certificates.setup")} className="p-4 sm:p-6" />
-    );
+    return <PageSkeleton shape="form" label={t("rostering.certificates.setup")} />;
   if (asked.error || !asked.data) {
     return <FieldError>{rosterRefusal(asked.error).message}</FieldError>;
   }

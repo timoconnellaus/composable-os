@@ -228,8 +228,7 @@ export function ProgramEditor({
   const remove = programs.useRemoveProgram();
   const access = programs.useProgramAccess([programId]);
   const [problem, setProblem] = useState<string | null>(null);
-  if (copy.isPending || bankPage.isPending)
-    return <PageSkeleton shape="calendar" className="p-4 sm:p-6" />;
+  if (copy.isPending || bankPage.isPending) return <PageSkeleton shape="calendar" />;
   if (copy.error || !copy.layout)
     return (
       <Alert variant="destructive">
@@ -380,8 +379,7 @@ export function SheetEditor({
     was.current = state;
   }, [state]);
 
-  if (copy.isPending || bankPage.isPending)
-    return <PageSkeleton shape="calendar" className="p-4 sm:p-6" />;
+  if (copy.isPending || bankPage.isPending) return <PageSkeleton shape="calendar" />;
   if (copy.error || !copy.layout)
     return (
       <Alert variant="destructive">

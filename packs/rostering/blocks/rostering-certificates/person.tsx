@@ -164,9 +164,7 @@ export function PersonCertificatesPage({
   const [refused, setRefused] = useState<string | null>(null);
   const heading = <PageHeader title={title ?? asked.data?.name ?? ""} back={back} />;
   if (asked.isPending) {
-    return (
-      <PageSkeleton shape="list" label={t("rostering.certificates.title")} className="p-4 sm:p-6" />
-    );
+    return <PageSkeleton shape="list" label={t("rostering.certificates.title")} />;
   }
   if (asked.error || !asked.data) {
     return (
