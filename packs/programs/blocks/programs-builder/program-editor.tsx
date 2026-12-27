@@ -494,7 +494,7 @@ export function SheetEditor({
       return;
     }
     try {
-      await copy.saveNow();
+      if (!(await copy.saveNow())) return;
       const out = await publish.mutateAsync({
         object: "programs.program",
         id: programId,
@@ -531,7 +531,11 @@ export function SheetEditor({
   };
   const doRestore = async (version: number) => {
     const out = await restore.mutateAsync({ object: "programs.program", id: programId, version });
-    copy.reset(out.record.values.layout as Layout, String(out.record.values.title ?? ""));
+    copy.reset(
+      out.record.values.layout as Layout,
+      String(out.record.values.title ?? ""),
+      out.record.updatedAt,
+    );
     setSaid(t("gym.programs.versionRestored", { version }));
   };
 

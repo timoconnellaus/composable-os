@@ -111,7 +111,6 @@ import {
   type SessionLog,
   unsaved,
 } from "./logging.ts";
-
 import {
   createOwnStore,
   type OwnKept,
@@ -120,6 +119,13 @@ import {
   outOfReach,
   ownView,
 } from "./own.ts";
+import {
+  createWorkingCopy,
+  type WorkingCopyOptions,
+  type WorkingCopyStore,
+  type WorkingPage,
+  workingDoc,
+} from "./working-copy.ts";
 
 /** A date as every screen words it: `3 Dec 2026` (issue #577). */
 export { formatDay } from "@composable-os/client";
@@ -144,11 +150,14 @@ export {
 export * from "../training.ts";
 export * from "./builder.ts";
 export * from "./class-builder.ts";
+export * from "./faults.ts";
 export * from "./library.ts";
 export * from "./logging.ts";
+export * from "./merge.ts";
 export * from "./online.ts";
 export * from "./own.ts";
 export * from "./sheet.ts";
+export * from "./working-copy.ts";
 export type {
   Block,
   Item,
@@ -173,6 +182,8 @@ export interface RecordOut {
   id: string;
   title?: string | null;
   values: Record<string, unknown>;
+  /** When it last changed, as the host writes it: what a save says it was made from. */
+  updatedAt?: string;
 }
 interface Page {
   items: RecordOut[];
@@ -262,7 +273,12 @@ export type ProgramsOperations = OwnOperations & {
   };
   "record.update": {
     kind: "mutation";
-    input: { object: string; id: string; values: Record<string, unknown> };
+    input: {
+      object: string;
+      id: string;
+      values: Record<string, unknown>;
+      unchangedSince?: string;
+    };
     output: RecordOut;
   };
   /** Moves a record to Trash, where it can be restored from for 30 days. */
@@ -898,39 +914,6 @@ export function pastSessionsHook(
   return hook;
 }
 
-// --- Faults from the host, where they are ---------------------------------------------------------
-
-/**
- * The faults the host reported for a layout, by path: `weeks.0.sessions.1.day` → "At most 7". The
- * builder shows each beside the part it names, and a part's own faults and those inside it
- * (`faultsUnder`). The host's document check reports every fault with its path (ADR 0445); a ref
- * to a missing exercise reports its path in `details.path`.
- */
-export function faultsOf(error: unknown, field = "layout"): Map<string, string> {
-  const out = new Map<string, string>();
-  const details = (error as { details?: unknown } | null)?.details as
-    | {
-        field?: string;
-        issues?: { path?: (string | number)[]; message?: string }[];
-        path?: (string | number)[];
-      }
-    | undefined;
-  if (!details || (details.field && details.field !== field)) return out;
-  for (const issue of details.issues ?? []) {
-    out.set((issue.path ?? []).join("."), issue.message ?? "Not allowed here");
-  }
-  if (details.path) {
-    const message = (error as { message?: string }).message ?? "Not found";
-    out.set(details.path.join("."), message.replace(/^[^:]*:\s*/, ""));
-  }
-  return out;
-}
-
-/** The faults at `path` and inside it. */
-export function faultsUnder(faults: ReadonlyMap<string, string>, path: string): string[] {
-  return [...faults].filter(([p]) => p === path || p.startsWith(`${path}.`)).map(([, m]) => m);
-}
-
 // --- Editing a layout ------------------------------------------------------------------------------
 //
 // Each returns a new layout and leaves the one given unchanged. None checks what the host checks:
@@ -958,10 +941,6 @@ export function pathOf(at: At): string {
   if (at.block !== undefined) parts.push(`blocks.${at.block}`);
   if (at.item !== undefined) parts.push(`items.${at.item}`);
   return parts.join(".");
-}
-
-export function emptyLayout(): Layout {
-  return { weeks: [{ sessions: [] }] };
 }
 
 /**
@@ -1696,11 +1675,6 @@ export type UseState = <T>(initial: T) => [T, (next: T | ((previous: T) => T)) =
 /** The app's `useEffect`. */
 export type UseEffect = (effect: () => undefined | (() => void), deps: readonly unknown[]) => void;
 
-/** How long the builder waits after the last edit before it saves the working copy. */
-export const SAVE_AFTER_MS = 800;
-
-export type SaveState = "saved" | "saving" | "unsaved" | "refused";
-
 /**
  * The operations each hook calls (ADR 0453). A member's customer client gets the training hooks
  * (today, a session, logging, history, progress, the class view), the staff client all of them.
@@ -1839,6 +1813,7 @@ function allProgramsHooks(
   const useEffect: UseEffect = react.useEffect ?? (() => undefined);
   const logs = sessionLogs(api);
   const owns = ownStores(api);
+  const copies = workingCopies(api);
   const needsEffect = () => {
     if (!react.useEffect) {
       throw new Error("Logging sets needs the app's useEffect: pass it to createProgramsHooks");
@@ -2984,52 +2959,25 @@ function allProgramsHooks(
     },
 
     /**
-     * The builder's working copy of one program: the layout as the coach edits it, saved to the
-     * host `SAVE_AFTER_MS` after the last edit (and on `saveNow`). Faults the host reports come
-     * back by path (`faults`); the edit stays on screen so the coach fixes it where it is.
+     * The builder's working copy of one program (`./working-copy.ts`): the layout as the coach
+     * edits it, saved to the host shortly after the last edit, at once when the screen is left,
+     * and again when it did not get there. Faults the host reports come back by path (`faults`);
+     * the edit stays on screen so the coach fixes it where it is.
      */
     useWorkingCopy(programId: string) {
+      const store = copies.of(programId);
       const program = useQuery(api.query("record.get", { object: PROGRAM, id: programId }));
       const save = useMutation(api.mutation("record.update"));
-      const [draft, setDraft] = useState<{
-        layout: Layout;
-        title: string;
-        guidance: string;
-      } | null>(null);
-      const [state, setState] = useState<SaveState>("saved");
-      const [faults, setFaults] = useState<Map<string, string>>(new Map());
-      const [message, setMessage] = useState<string | null>(null);
-      const [pending, setPending] = useState(0);
-      const loaded = program.data
-        ? {
-            layout: (program.data.values.layout as Layout | null) ?? emptyLayout(),
-            title: String(program.data.values.title ?? ""),
-            guidance: String(program.data.values.guidance ?? ""),
-          }
-        : null;
-      const current = draft ?? loaded;
-      const store = async (value: { layout: Layout; title: string; guidance: string }) => {
-        setState("saving");
-        try {
-          await save.mutateAsync({
-            object: PROGRAM,
-            id: programId,
-            values: { layout: value.layout, title: value.title, guidance: value.guidance || null },
-          });
-          setFaults(new Map());
-          setMessage(null);
-          setState("saved");
-        } catch (error) {
-          setFaults(faultsOf(error));
-          setMessage((error as { message?: string }).message ?? "The host refused this change");
-          setState("refused");
-        }
-      };
+      const [, setSeen] = useState(0);
+      useEffect(() => store.subscribe(() => setSeen((n) => n + 1)), [store]);
+      const read = program.data;
       useEffect(() => {
-        if (!draft || pending === 0) return undefined;
-        const timer = setTimeout(() => void store(draft), SAVE_AFTER_MS);
-        return () => clearTimeout(timer);
-      }, [pending]);
+        if (read) store.offer(read);
+        return undefined;
+      }, [read, store]);
+      const { state, faults, message, clash, doc } = store.getState();
+      // Until the program is read again, what this app already holds of it is not shown.
+      const current = read ? (doc ?? workingDoc(read)) : null;
       return {
         program: program.data,
         isPending: program.isPending,
@@ -3039,50 +2987,81 @@ function allProgramsHooks(
         guidance: current?.guidance ?? "",
         state,
         faults,
+        /** Why the last save was not made, in words for the coach. */
         message,
+        /** Someone saved a different change to the same thing: nothing is saved until `settle`. */
+        clash,
+        /** Whose change to keep where both changed the same thing; the program as it then is. */
+        settle: store.settle,
         /** Applies an edit (one of `layoutEdits`) and saves it shortly after. */
-        change(next: Layout) {
-          if (!current) return;
-          setDraft({ ...current, layout: next });
-          setState("unsaved");
-          setPending((n) => n + 1);
+        change(layout: Layout) {
+          store.change({ layout });
         },
         rename(title: string, guidance?: string) {
-          if (!current) return;
-          setDraft({ ...current, title, guidance: guidance ?? current.guidance });
-          setState("unsaved");
-          setPending((n) => n + 1);
+          store.change({ title, ...(guidance === undefined ? {} : { guidance }) });
         },
-        async saveNow() {
-          if (current) await store(current);
-        },
+        /** Saves what waits, now; whether the host then has everything. */
+        saveNow: store.saveNow,
         /**
          * An online program's set-up and whether the program is in the library (stage 93 step
          * 19), as the host has them. Each change is saved at once.
          */
         setup: programSetupOf(program.data?.values ?? {}),
         async setSetup(values: Partial<ProgramSetup>) {
-          setState("saving");
-          try {
-            await save.mutateAsync({ object: PROGRAM, id: programId, values });
+          await store.beside(async () => {
+            const out = await save.mutateAsync({ object: PROGRAM, id: programId, values });
             await program.refetch?.();
-            setState("saved");
-          } catch (error) {
-            setMessage((error as { message?: string }).message ?? "The host refused this change");
-            setState("refused");
-          }
-        },
-        /** The working copy as a version had it (after restoring one). */
-        reset(layout: Layout, title?: string) {
-          setDraft({
-            layout,
-            title: title ?? current?.title ?? "",
-            guidance: current?.guidance ?? "",
+            return out;
           });
-          setState("saved");
-          setFaults(new Map());
+        },
+        /** The working copy as a version had it (after restoring one), and when the host put it back. */
+        reset(layout: Layout, title?: string, stamp?: string) {
+          store.reset({ layout, ...(title === undefined ? {} : { title }) }, stamp);
         },
       };
+    },
+  };
+}
+
+/** The browser tab's storage and events. A phone app has neither; a browser may refuse the storage. */
+function tabOf(): Pick<WorkingCopyOptions, "storage" | "page"> {
+  const tab = globalThis as unknown as Partial<WorkingPage> & {
+    sessionStorage?: WorkingCopyOptions["storage"];
+  };
+  const page = tab.addEventListener && tab.removeEventListener ? (tab as WorkingPage) : undefined;
+  try {
+    return { storage: tab.sessionStorage, page };
+  } catch {
+    return { page };
+  }
+}
+
+/**
+ * The working copies of one hooks object, by program: they live as long as the app, not the
+ * screen, so a save still out when the screen is left lands.
+ */
+function workingCopies(api: ProgramsClient) {
+  const stores = new Map<string, WorkingCopyStore>();
+  const { storage, page } = tabOf();
+  return {
+    of(id: string): WorkingCopyStore {
+      const found = stores.get(id);
+      if (found) return found;
+      const store = createWorkingCopy({
+        key: id,
+        read: () => api.query("record.get", { object: PROGRAM, id }).queryFn(),
+        send: (values, unchangedSince) =>
+          api.mutation("record.update").mutationFn({
+            object: PROGRAM,
+            id,
+            values,
+            ...(unchangedSince ? { unchangedSince } : {}),
+          }),
+        storage,
+        page,
+      });
+      stores.set(id, store);
+      return store;
     },
   };
 }

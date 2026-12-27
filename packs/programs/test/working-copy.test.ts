@@ -1,0 +1,374 @@
+// The builder's working copy (client/working-copy.ts): what a coach writes reaches the host or
+// stays with them. Leaving at once, no signal, a refresh and the same program open twice each lost
+// work before (docs/research/program-builder-usability.md, findings 6 to 8).
+import { ApiError, NetworkError } from "@composable-os/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  createWorkingCopy,
+  type Layout,
+  pushEdit,
+  rebaseUndo,
+  SAVE_AFTER_MS,
+  undo,
+  undoStack,
+  type WorkingRecord,
+} from "../client/index.ts";
+
+const program = (...reps: number[]): Layout =>
+  ({
+    weeks: [
+      {
+        sessions: [
+          {
+            blocks: reps.map((r, i) => ({
+              kind: "strength",
+              items: [
+                {
+                  kind: "all",
+                  exercises: [{ exercise: `exc_${i}`, sets: [{ kind: "reps", reps: r }] }],
+                },
+              ],
+            })),
+          },
+        ],
+      },
+    ],
+  }) as unknown as Layout;
+const repsOf = (layout: unknown) =>
+  (layout as ReturnType<typeof JSON.parse>).weeks[0].sessions[0].blocks.map(
+    (b: ReturnType<typeof JSON.parse>) => b.items[0].exercises[0].sets[0].reps,
+  );
+
+/** A host with one program, which refuses a save made from an old copy as the real one does. */
+function host() {
+  let tick = 1;
+  const stamp = () => `2026-01-01T00:00:00.${String(tick++).padStart(3, "0")}Z`;
+  let record: WorkingRecord = {
+    values: { layout: program(5, 5), title: "Strength", guidance: null },
+    updatedAt: stamp(),
+  };
+  const it = {
+    reachable: true,
+    refusal: null as Error | null,
+    saves: 0,
+    /** Called while a save is on its way. */
+    during: null as (() => void) | null,
+    get reps() {
+      return repsOf(record.values.layout);
+    },
+    get title() {
+      return record.values.title;
+    },
+    record: () => record,
+    /** A save by someone else. */
+    elsewhere(values: Record<string, unknown>) {
+      record = { values: { ...record.values, ...values }, updatedAt: stamp() };
+    },
+    async read() {
+      if (!it.reachable) throw new NetworkError("Could not reach the host");
+      return structuredClone(record);
+    },
+    async send(values: Record<string, unknown>, unchangedSince: string | undefined) {
+      it.during?.();
+      it.during = null;
+      if (!it.reachable) throw new NetworkError("Could not reach the host");
+      if (it.refusal) throw it.refusal;
+      if (unchangedSince && unchangedSince !== record.updatedAt)
+        throw new ApiError("conflict", "Changed somewhere else", 409, {
+          reason: "changed_meanwhile",
+        });
+      it.saves++;
+      record = {
+        values: structuredClone({ ...record.values, ...values }),
+        updatedAt: stamp(),
+      };
+      return structuredClone(record);
+    },
+  };
+  return it;
+}
+
+/** One browser tab: its own storage, which a refresh keeps, and what the page tells it. */
+function tab(on: ReturnType<typeof host>) {
+  const kept = new Map<string, string>();
+  let listeners = new Map<string, Set<(event: unknown) => void>>();
+  const open = () => {
+    const mine = new Map<string, Set<(event: unknown) => void>>();
+    listeners = mine;
+    const store = createWorkingCopy({
+      key: "pgm_1",
+      read: on.read,
+      send: on.send,
+      storage: {
+        getItem: (k) => kept.get(k) ?? null,
+        setItem: (k, v) => void kept.set(k, v),
+        removeItem: (k) => void kept.delete(k),
+      },
+      page: {
+        addEventListener: (name, fn) => void mine.set(name, (mine.get(name) ?? new Set()).add(fn)),
+        removeEventListener: (name, fn) => void mine.get(name)?.delete(fn),
+      },
+    });
+    const close = store.subscribe(() => undefined);
+    store.offer(structuredClone(on.record()));
+    return { store, close };
+  };
+  return {
+    open,
+    kept,
+    tell(name: string) {
+      const event = {
+        asked: false,
+        preventDefault() {
+          event.asked = true;
+        },
+      };
+      for (const fn of [...(listeners.get(name) ?? [])]) fn(event);
+      return event.asked;
+    },
+  };
+}
+
+const settle = () => vi.advanceTimersByTimeAsync(0);
+const pause = () => vi.advanceTimersByTimeAsync(SAVE_AFTER_MS);
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => void vi.useRealTimers());
+
+describe("leaving soon after a change (finding 6)", () => {
+  it("saves at once when the screen is left", async () => {
+    const h = host();
+    const { store, close } = tab(h).open();
+    store.change({ layout: program(6, 5) });
+    close();
+    await settle();
+    expect(h.reps).toEqual([6, 5]);
+  });
+
+  it("asks before the page goes, and has the change after a refresh that beat the save", async () => {
+    const h = host();
+    const t = tab(h);
+    t.open().store.change({ layout: program(6, 5) });
+    h.reachable = false; // The page is gone before the save lands.
+    expect(t.tell("beforeunload")).toBe(true);
+    await settle();
+    h.reachable = true;
+    const { store } = t.open();
+    expect(repsOf(store.getState().doc?.layout)).toEqual([6, 5]);
+    await pause();
+    expect(h.reps).toEqual([6, 5]);
+    expect(store.getState().state).toBe("saved");
+    expect(t.kept.size).toBe(0);
+    expect(t.tell("beforeunload")).toBe(false);
+  });
+
+  it("does not put back a change that was saved, over newer work", async () => {
+    const h = host();
+    const t = tab(h);
+    t.open().store.change({ layout: program(6, 5) });
+    await pause();
+    h.elsewhere({ layout: program(6, 9) });
+    expect(repsOf(t.open().store.getState().doc?.layout)).toEqual([6, 9]);
+  });
+});
+
+describe("the same program open twice (finding 7)", () => {
+  it("keeps both changes when they are of different things", async () => {
+    const h = host();
+    const [one, two] = [tab(h).open().store, tab(h).open().store];
+    one.change({ layout: program(6, 5) });
+    await pause();
+    two.change({ layout: program(5, 8) });
+    await pause();
+    expect(h.reps).toEqual([6, 8]);
+    expect(repsOf(two.getState().doc?.layout)).toEqual([6, 8]);
+    expect(two.getState().state).toBe("saved");
+  });
+
+  it("saves over nothing when both changed the same number, and asks", async () => {
+    const h = host();
+    const { store } = tab(h).open();
+    h.elsewhere({ layout: program(3, 9) });
+    store.change({ layout: program(6, 5) });
+    await pause();
+    expect(h.reps).toEqual([3, 9]);
+    expect(store.getState()).toMatchObject({ state: "refused", clash: true });
+    // Another change is kept, and nothing is sent until the coach has chosen.
+    store.change({ title: "Power" });
+    await pause();
+    expect(h.title).toBe("Strength");
+    expect(await store.saveNow()).toBe(false);
+    store.settle("mine");
+    await settle();
+    expect(h.reps).toEqual([6, 9]);
+    expect(h.title).toBe("Power");
+    expect(store.getState()).toMatchObject({ state: "saved", clash: false });
+  });
+
+  it("takes the other's when the coach says so", async () => {
+    const h = host();
+    const { store } = tab(h).open();
+    h.elsewhere({ layout: program(3, 9) });
+    store.change({ layout: program(6, 5) });
+    await pause();
+    store.settle("theirs");
+    await pause();
+    expect(repsOf(store.getState().doc?.layout)).toEqual([3, 9]);
+    expect(h.reps).toEqual([3, 9]);
+    expect(store.getState().state).toBe("saved");
+  });
+
+  it("asks again after a refresh", async () => {
+    const h = host();
+    const t = tab(h);
+    const { store } = t.open();
+    h.elsewhere({ layout: program(3, 5) });
+    store.change({ layout: program(6, 5) });
+    await pause();
+    const again = t.open().store;
+    await pause();
+    expect(again.getState()).toMatchObject({ clash: true, state: "refused" });
+    expect(h.reps).toEqual([3, 5]);
+  });
+
+  it("asks where one added a week and the other moved the phases, which count weeks", async () => {
+    const h = host();
+    const { store } = tab(h).open();
+    const base = program(5, 5);
+    h.elsewhere({ layout: { ...base, phases: [{ phase: "p", from: 1, to: 1 }] } });
+    store.change({ layout: { weeks: [...base.weeks, ...base.weeks] } as Layout });
+    await pause();
+    expect(store.getState().clash).toBe(true);
+  });
+
+  it("shows what was saved elsewhere when nothing here waits", () => {
+    const h = host();
+    const { store } = tab(h).open();
+    h.elsewhere({ layout: program(3, 5) });
+    store.offer(h.record());
+    expect(repsOf(store.getState().doc?.layout)).toEqual([3, 5]);
+  });
+
+  it("saves again when only the record moved, not the program", async () => {
+    const h = host();
+    const { store } = tab(h).open();
+    h.elsewhere({ kind: "class" });
+    store.change({ layout: program(6, 5) });
+    await pause();
+    expect(h.reps).toEqual([6, 5]);
+  });
+});
+
+describe("no signal (finding 8)", () => {
+  it("says why, tries again by itself and sends once the connection is back", async () => {
+    const h = host();
+    const t = tab(h);
+    const { store } = t.open();
+    h.reachable = false;
+    store.change({ layout: program(6, 5) });
+    await pause();
+    expect(store.getState().state).toBe("refused");
+    expect(store.getState().message).toMatch(/connection/);
+    h.reachable = true;
+    t.tell("online");
+    await settle();
+    expect(h.reps).toEqual([6, 5]);
+    expect(store.getState()).toMatchObject({ state: "saved", message: null });
+  });
+
+  it("tries again with no word from the page, and holds an unsaved change over a refresh", async () => {
+    const h = host();
+    const t = tab(h);
+    h.reachable = false;
+    t.open().store.change({ layout: program(6, 5) });
+    await pause();
+    const { store } = t.open();
+    await pause();
+    h.reachable = true;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(h.reps).toEqual([6, 5]);
+    expect(store.getState().state).toBe("saved");
+  });
+
+  it("is saved, not a clash, when the save landed and only its answer was lost", async () => {
+    const h = host();
+    const { store } = tab(h).open();
+    store.change({ layout: program(6, 5) });
+    h.during = () => h.elsewhere({ layout: program(6, 5) });
+    h.reachable = false;
+    await pause();
+    h.reachable = true;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(store.getState()).toMatchObject({ state: "saved", clash: false });
+  });
+});
+
+describe("saving", () => {
+  it("is not said to be saved while a newer change waits", async () => {
+    const h = host();
+    const { store } = tab(h).open();
+    const said: string[] = [];
+    store.subscribe(() => said.push(store.getState().state));
+    store.change({ layout: program(6, 5) });
+    h.during = () => store.change({ layout: program(7, 5) });
+    await pause();
+    expect(h.reps).toEqual([7, 5]);
+    expect(h.saves).toBe(2);
+    expect(said.filter((s) => s === "saved")).toHaveLength(1);
+    expect(said.at(-1)).toBe("saved");
+  });
+
+  it("answers whether it saved, and keeps the host's words for a refusal", async () => {
+    const h = host();
+    const { store } = tab(h).open();
+    expect(await store.saveNow()).toBe(true);
+    expect(h.saves).toBe(0);
+    h.refusal = new ApiError("invalid_input", "Reps: at most 999", 400, {
+      field: "layout",
+      issues: [{ path: ["weeks", 0], message: "at most 999" }],
+    });
+    store.change({ layout: program(5000, 5) });
+    expect(await store.saveNow()).toBe(false);
+    expect(store.getState()).toMatchObject({ state: "refused", message: "Reps: at most 999" });
+    expect([...store.getState().faults]).toEqual([["weeks.0", "at most 999"]]);
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(store.getState().state).toBe("refused");
+    h.refusal = null;
+    store.change({ layout: program(50, 5) });
+    await pause();
+    expect(store.getState()).toMatchObject({ state: "saved", message: null });
+    expect(store.getState().faults.size).toBe(0);
+  });
+
+  it("goes on from a version put back, whatever was on its way", async () => {
+    const h = host();
+    const { store } = tab(h).open();
+    store.change({ layout: program(6, 5) });
+    h.elsewhere({ layout: program(1, 1) });
+    store.reset({ layout: program(1, 1) }, h.record().updatedAt);
+    await pause();
+    expect(h.reps).toEqual([1, 1]);
+    store.change({ layout: program(1, 2) });
+    await pause();
+    expect(h.reps).toEqual([1, 2]);
+  });
+});
+
+describe("undo after the program came in changed (finding 7)", () => {
+  const doc = (...reps: number[]) => ({ layout: program(...reps), title: "Strength" });
+  it("takes back the coach's own change and leaves the other's", () => {
+    const stack = pushEdit(undoStack(doc(5, 5)), doc(6, 5), "6 reps");
+    const moved = rebaseUndo(stack, doc(6, 9));
+    expect(repsOf(undo(moved).present.layout)).toEqual([5, 9]);
+  });
+
+  it("drops a step the other's change is in the way of", () => {
+    const stack = pushEdit(undoStack(doc(5, 5)), doc(6, 5), "6 reps");
+    expect(rebaseUndo(stack, doc(3, 5)).past).toEqual([]);
+  });
+
+  it("is the same stack when nothing came in", () => {
+    const stack = pushEdit(undoStack(doc(5, 5)), doc(6, 5), "6 reps");
+    expect(rebaseUndo(stack, doc(6, 5))).toBe(stack);
+  });
+});

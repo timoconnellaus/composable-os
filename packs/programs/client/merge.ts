@@ -1,0 +1,146 @@
+// Two copies of one document changed apart, put together: what each changed from the copy both
+// started with (`base`). Used when a program was saved somewhere else while it was open here
+// (working-copy.ts), and to carry the undo steps over what came from there. Pure: no React.
+//
+// It never guesses. Where both changed the same thing, or it cannot tell which item of a list a
+// change belongs to, that part is a clash: `mine` is kept in the result and `clash` is true, for the
+// caller to ask about.
+
+import type { Layout } from "../layout.ts";
+
+export interface Merged<T> {
+  value: T;
+  /** Both changed the same part, so `value` holds mine there and theirs is not in it. */
+  clash: boolean;
+}
+
+type Obj = Record<string, unknown>;
+const isObject = (v: unknown): v is Obj => v !== null && typeof v === "object" && !Array.isArray(v);
+
+/** The same document: the order of an object's keys, and a key left undefined, do not count. */
+export function equal(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (Array.isArray(a) && Array.isArray(b))
+    return a.length === b.length && a.every((v, i) => equal(v, b[i]));
+  if (isObject(a) && isObject(b))
+    return [...new Set([...Object.keys(a), ...Object.keys(b)])].every((k) => equal(a[k], b[k]));
+  return false;
+}
+
+/** What an object is, more than what it holds: changed, its other values mean something else. */
+const IDENTITY = ["kind", "exercise", "exercises", "progression"] as const;
+
+export function merge<T>(base: T, mine: T, theirs: T): Merged<T> {
+  if (equal(mine, theirs) || equal(base, theirs)) return { value: mine, clash: false };
+  if (equal(base, mine)) return { value: theirs, clash: false };
+  if (Array.isArray(base) && Array.isArray(mine) && Array.isArray(theirs)) {
+    const list = mergeLists(base, mine, theirs);
+    return { value: list.value as T, clash: list.clash };
+  }
+  if (isObject(base) && isObject(mine) && isObject(theirs)) {
+    const other = (k: string) =>
+      typeof base[k] === "string" && !(equal(base[k], mine[k]) && equal(base[k], theirs[k]));
+    if (IDENTITY.some(other)) return { value: mine, clash: true };
+    const value: Obj = {};
+    let clash = false;
+    for (const key of new Set([...Object.keys(mine), ...Object.keys(theirs)])) {
+      const part = merge(base[key], mine[key], theirs[key]);
+      if (part.value !== undefined) value[key] = part.value;
+      clash ||= part.clash;
+    }
+    return { value: value as T, clash };
+  }
+  return { value: mine, clash: true };
+}
+
+/** A run of `base` (`from` up to `to`) that one side put `items` in place of. */
+interface Hunk {
+  from: number;
+  to: number;
+  items: unknown[];
+}
+
+function hunksOf(base: unknown[], side: unknown[]): Hunk[] {
+  if (base.length === side.length)
+    return side.flatMap((v, i) => (equal(v, base[i]) ? [] : [{ from: i, to: i + 1, items: [v] }]));
+  // Items added or taken out: everything between what is the same at each end.
+  let from = 0;
+  while (from < base.length && from < side.length && equal(base[from], side[from])) from++;
+  let end = 0;
+  while (
+    end < base.length - from &&
+    end < side.length - from &&
+    equal(base[base.length - 1 - end], side[side.length - 1 - end])
+  )
+    end++;
+  return [{ from, to: base.length - end, items: side.slice(from, side.length - end) }];
+}
+
+/** One item moved here from elsewhere in the list: not a change of the item that was here. */
+const moved = (base: unknown[], at: number, now: unknown) =>
+  base.some((v, i) => i !== at && equal(v, now));
+
+function mergeLists(base: unknown[], mine: unknown[], theirs: unknown[]): Merged<unknown[]> {
+  const all = [
+    ...hunksOf(base, mine).map((h) => ({ ...h, side: 0 })),
+    ...hunksOf(base, theirs).map((h) => ({ ...h, side: 1 })),
+  ].sort((a, b) => a.from - b.from || a.to - b.to);
+  const value: unknown[] = [];
+  let clash = false;
+  let at = 0;
+  for (let i = 0; i < all.length; i++) {
+    const hunk = all[i] as (typeof all)[number];
+    const next = all[i + 1];
+    value.push(...base.slice(at, hunk.from));
+    at = hunk.to;
+    const meets =
+      next &&
+      next.side !== hunk.side &&
+      (next.from < hunk.to || (next.from === hunk.from && next.to === hunk.to));
+    if (!meets) {
+      value.push(...hunk.items);
+      continue;
+    }
+    // Both changed one item in place: what each changed inside it. Anything else (one took out or
+    // added items where the other wrote) cannot be told apart.
+    const single = (h: Hunk) => h.to - h.from === 1 && h.items.length === 1;
+    const [a, b] = hunk.side === 0 ? [hunk, next] : [next, hunk];
+    const kept = single(a) && single(b) && base.length === mine.length;
+    if (
+      !kept ||
+      base.length !== theirs.length ||
+      moved(base, hunk.from, a.items[0]) ||
+      moved(base, hunk.from, b.items[0])
+    )
+      return { value: mine, clash: true };
+    const part = merge(base[hunk.from], a.items[0], b.items[0]);
+    value.push(part.value);
+    clash ||= part.clash;
+    i++;
+  }
+  value.push(...base.slice(at));
+  return { value, clash };
+}
+
+/**
+ * Two copies of a program put together. A phase holds its weeks by number, and a week that repeats
+ * runs its phase's first, so where one side added, took out or moved weeks and the other changed
+ * the weeks' number or the phases too, neither can be read against the other: a clash.
+ */
+export function mergePrograms<T extends { layout: Layout }>(
+  base: T,
+  mine: T,
+  theirs: T,
+): Merged<T> {
+  const counts = (doc: T) => doc.layout.weeks.length !== base.layout.weeks.length;
+  const phases = (doc: T) =>
+    !equal(doc.layout.phases ?? [], base.layout.phases ?? []) ||
+    !equal(
+      doc.layout.weeks.map((w) => Boolean(w.repeat)),
+      base.layout.weeks.map((w) => Boolean(w.repeat)),
+    );
+  const apart =
+    (counts(mine) && (counts(theirs) || phases(theirs))) || (counts(theirs) && phases(mine));
+  if (apart && !equal(mine, theirs)) return { value: mine, clash: true };
+  return merge(base, mine, theirs);
+}
