@@ -26,6 +26,7 @@ import {
   missSettings,
   neverCounts,
   readBooked,
+  refundsTo,
 } from "../misses/rule.ts";
 import { letOffMiss, NO_SHOW_SETTLES_MS, settleMiss } from "../misses/settle.ts";
 import "../misses/undo.ts";
@@ -175,9 +176,10 @@ export const missesPreview = defineOperation({
       .nullable()
       .describe(
         "With part: on their next payment, kept of what they paid (the rest, `back`, comes back " +
-          "as credit), or still to pay at the business",
+          "to them), or still to pay at the business",
       ),
-    back: z.number().nullable().describe("With part: what comes back as credit"),
+    back: z.number().nullable().describe("With part: what comes back, of what they paid"),
+    backTo: z.enum(["card", "credit"]).nullable().describe("With `back`: where it goes"),
     steps: stepsOut,
     freeUntil: z.string().nullable().describe("When a free cancel ends, or ended (ISO 8601)"),
     fee: z.number().nullable().describe("In minor units of `currency`, tax included"),
@@ -245,6 +247,7 @@ export const missesPreview = defineOperation({
               ? ("there" as const)
               : ("next_payment" as const),
       back: cost === "part" ? back : null,
+      backTo: cost !== "part" || !back ? null : refundsTo(object, booked) ? "card" : "credit",
       steps: stepsOf(booked),
       freeUntil: until,
       fee: cost === "fee" ? fee : null,

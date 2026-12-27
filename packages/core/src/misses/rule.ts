@@ -238,6 +238,12 @@ export function neverCounts(object: ObjectDefinition, booked: Booked): MissReaso
   return null;
 }
 
+/** The order whose card the rest of a price goes back to, or null when it comes back as credit. */
+export function refundsTo(object: ObjectDefinition, booked: Booked): string | null {
+  const order = object.sellable?.moves?.order;
+  return booked.rule.returnsTo === "payment" && order ? textOf(booked.values[order]) : null;
+}
+
 /** Whether a fee applies to this booking at all: what an empty count of free ones means. */
 export const anyFee = (booked: Booked): boolean =>
   Boolean(booked.missedFee || booked.steps.some((s) => s.fee));
@@ -249,7 +255,7 @@ export interface CostNow {
   credit: number | null;
   /** What it costs in place of the visit (ADR 2340), however it is paid. */
   charge: number | null;
-  /** The amount that comes back as credit, of one already paid for. */
+  /** The amount that comes back, of one already paid for: as credit, or to the card that paid. */
   back: number | null;
   /** The visit goes back on the pass or plan that paid. */
   returns: boolean;

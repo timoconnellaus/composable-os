@@ -19,6 +19,7 @@ import type { ObjectDefinition } from "../fields/types.ts";
 import { newId } from "../ids.ts";
 import type { HandlerContext } from "../operation.ts";
 import { loadRecord, updateRecord } from "../operations/record.ts";
+import { oweRefund } from "../orders/moves.ts";
 import { toMinorUnits } from "../orders/settings.ts";
 import { addPendingCharge } from "../owing/charges.ts";
 import { queueStopMail, startMessage, stopRecipients } from "../person-stops/mail.ts";
@@ -47,6 +48,7 @@ import {
   major,
   numberOf,
   readBooked,
+  refundsTo,
   textOf,
 } from "./rule.ts";
 import { liftStop, liveStop, occasionOf, undoFee } from "./undo.ts";
@@ -194,7 +196,13 @@ export async function settleMiss(
     await save({ missOutcome: outcome, missCredit: null }, values.missBack === true);
   } else {
     const credit = currency ? toMinorUnits(numberOf(values.missCredit), currency) : null;
-    if (credit && currency && personId) {
+    const order = refundsTo(object, booked);
+    if (credit && order) {
+      oweRefund(ctx, order, object, id, state as string, `Part of ${booked.title}, cancelled late`, {
+        paymentRef: null,
+        amount: credit,
+      });
+    } else if (credit && currency && personId) {
       issue(ctx, {
         storedValueId: await ensureCredit(ctx, personId, currency),
         amount: credit,

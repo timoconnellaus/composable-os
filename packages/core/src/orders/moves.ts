@@ -584,7 +584,7 @@ async function storedValues(
  * Writes, in this batch, the refund the host owes on `orderId`: of the whole order (one per
  * order), or of one payment alone (`payment`: one per payment, ADR 0560).
  */
-function oweRefund(
+export function oweRefund(
   ctx: HandlerContext,
   orderId: string,
   object: { name: string },
@@ -1123,7 +1123,7 @@ const recordMoves: MoveHook = async (ctx, move) => {
   if (!credit) return oweRefund(ctx, order.id, move.object, move.id, to, reason);
   const amount = order.total - credit;
   if (amount <= 0) return;
-  oweRefund(ctx, order.id, move.object, move.id, to, `${reason} (part came back as credit)`, {
+  oweRefund(ctx, order.id, move.object, move.id, to, `${reason} (part came back already)`, {
     paymentRef: null,
     amount,
   });

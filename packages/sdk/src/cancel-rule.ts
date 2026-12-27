@@ -81,6 +81,9 @@ export interface CancelStep {
  * - `steps`: one to four, earliest first. One whose time has no value does not apply.
  * - `price`: where the whole price is, the first of these that has a value: a number on the record,
  *   or of what it names. A step that costs a `share` needs it.
+ * - `returnsTo`: where the rest of a price already paid goes when a step costs part of it: `credit`
+ *   (the default), or `payment`, back to the card that paid, as any refund: once a person approves
+ *   it. One paid for at the business comes back as credit either way.
  * - `missedFee`: a no-show's amount.
  * - `feeFor`: a setting whose value `memberships` keeps fees to bookings paid from one of `holders`.
  * - `free`: how many a year cost nothing (`count`; empty is one once a fee applies), whether late
@@ -103,6 +106,7 @@ export interface CancelRuleSpec {
   title: string;
   steps: readonly CancelStep[];
   price?: readonly string[];
+  returnsTo?: "credit" | "payment";
   missedFee?: CancelValue;
   feeFor?: { setting: string; holders: readonly string[] };
   free?: { count: string; each?: string; year: string };
@@ -147,6 +151,7 @@ export const cancelRuleManifestSchema = z
       .min(1)
       .max(4),
     price: z.array(path).min(1).max(4).optional(),
+    returnsTo: z.enum(["credit", "payment"]).optional(),
     missedFee: value.optional(),
     feeFor: z
       .object({ setting: local, holders: z.array(path).min(1).max(8) })
@@ -194,8 +199,8 @@ export function cancelRuleFields() {
     },
     missCredit: {
       type: "number",
-      label: "Came back as credit",
-      description: "The part of its price that came back as credit, in the business's currency.",
+      label: "Came back",
+      description: "The part of its price that came back, in the business's currency.",
       readOnly: true,
     },
     missBack: {
