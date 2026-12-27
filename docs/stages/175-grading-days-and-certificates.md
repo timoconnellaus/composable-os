@@ -73,13 +73,13 @@ Judges and scores, and results over a season.
 
 ## Status
 
-- **Step 1** — built — PR #9999 — The host's part: `needs.via`, `needed.called` and `certificate`, the PDF
+- **Step 1** — built — PR #1432 — The host's part: `needs.via`, `needed.called` and `certificate`, the PDF
   and its route. ADRs 2350 and 2351. No migration.
 
-- **Step 2** — built — PR #9999 — Gradings in the Levels pack: "Grading for", invitations, Pass, Not yet,
+- **Step 2** — built — PR #1432 — Gradings in the Levels pack: "Grading for", invitations, Pass, Not yet,
   undo, and the messages. ADR 2352. No migration.
 
-- **Step 3** — built — PR #9999 — The screens: the event's Grading tab (`levels-grading`), a person's
+- **Step 3** — built — PR #1432 — The screens: the event's Grading tab (`levels-grading`), a person's
   history, Training in the app and on the website, and the certificate. Left: Save on the app's certificate
   is wired once `openFile` is here from main; a real phone. The screens no drawing shows are listed in the
   pull request for the owner.
