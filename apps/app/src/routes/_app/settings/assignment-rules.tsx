@@ -31,12 +31,14 @@ import {
   editorField,
   RuleDialog,
 } from "#/components/settings/assignment-rule-dialog";
+import { opensWith, read, readQuery } from "#/lib/page-reads";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
-import { type ObjectInfo, useSchemaObjects } from "#/lib/schema";
+import { type ObjectInfo, schemaObjectsQuery, useSchemaObjects } from "#/lib/schema";
 import { useUsers } from "#/lib/users-adapter";
 
 export const Route = createFileRoute("/_app/settings/assignment-rules")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "list" },
+  loader: (page) => opensWith(page, [read("assignment.list", {}), readQuery(schemaObjectsQuery())]),
   component: AssignmentRulesPage,
 });
 

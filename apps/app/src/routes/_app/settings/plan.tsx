@@ -16,10 +16,12 @@ import { ExternalLinkIcon, LockIcon } from "lucide-react";
 import { ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { formatDateTime } from "#/lib/format";
+import { opensWith, read } from "#/lib/page-reads";
 import { useOp } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/plan")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "form" },
+  loader: (page) => opensWith(page, [page.context.isAdmin && read("plan.get", {})]),
   component: PlanPage,
 });
 

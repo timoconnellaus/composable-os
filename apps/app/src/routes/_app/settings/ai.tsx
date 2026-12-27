@@ -63,11 +63,19 @@ import { PageLayout } from "#/components/layout/page-layout";
 import { CacheSection } from "#/components/settings/cache-section";
 import { JudgeSection } from "#/components/settings/judge-section";
 import { onlyWithAi } from "#/lib/ai";
+import { opensWith, read } from "#/lib/page-reads";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/ai")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "form" },
   beforeLoad: onlyWithAi,
+  loader: (page) =>
+    opensWith(page, [
+      page.context.isAdmin && read("ai.settings", {}),
+      page.context.isAdmin && read("judge.get", {}),
+      page.context.isAdmin && read("ai.cacheSettings", {}),
+      page.context.isAdmin && read("ai.usage", { days: 7 }, { staleTime: 5 * 60_000 }),
+    ]),
   component: AiSettingsPage,
 });
 

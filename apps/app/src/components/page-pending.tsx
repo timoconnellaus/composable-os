@@ -7,7 +7,7 @@
 import { PageSkeleton } from "@composable-os/ui/components/page-skeleton";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
-import { useMatch, useMatches } from "@tanstack/react-router";
+import { useHydrated, useMatch, useMatches } from "@tanstack/react-router";
 import { myScreensQuery } from "#/lib/my-screens";
 import { PageLayout, useRoutePageWidth } from "./layout/page-layout.tsx";
 import { drawsOwnHeader, screenSkeleton, screenWidth } from "./screens/screens.tsx";
@@ -32,7 +32,11 @@ function ShellPending() {
   const user = useMatch({ from: "/_app", select: (match) => match.context.user?.id });
   const mine = useQuery({ ...myScreensQuery(user ?? ""), enabled: Boolean(user) });
   const [pack, key] = screen?.split("/") ?? [];
-  const label = mine.data?.screens.find((s) => s.pack === pack && s.key === key)?.label;
+  // The server draws no name (it reads no data), and React needs the browser's first draw the same.
+  const hydrated = useHydrated();
+  const label = hydrated
+    ? mine.data?.screens.find((s) => s.pack === pack && s.key === key)?.label
+    : undefined;
   return (
     <PageLayout
       width={routeWidth ?? (pack && key ? screenWidth(pack, key) : "standard")}

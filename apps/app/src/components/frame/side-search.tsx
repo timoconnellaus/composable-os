@@ -37,6 +37,7 @@ import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { moveState, openedLately } from "#/lib/back-trail";
 import { olderNames } from "#/lib/nav-unplaced";
 import { placeIcon } from "#/lib/places";
+import { usePreloadLit } from "#/lib/preload-href";
 import type { SearchAdapter, SearchHit } from "#/lib/search-adapter";
 import {
   areaAt,
@@ -154,6 +155,19 @@ export function SideSearch({
   const waiting = records !== null && typed !== "" && (hits.isFetching || debounced !== typed);
   const count = shownRecords.length + shownPages.length;
 
+  const lit = usePreloadLit((value) => {
+    if (!open) return undefined;
+    const hit = shownRecords.find((h) => `${h.object}:${h.id}` === value);
+    if (hit) return hit.href;
+    const page = shownPages.find((p) => p.id === value);
+    // What Add makes in a dialog opens no page.
+    if (page)
+      return page.add?.create && onCreate
+        ? undefined
+        : (page.add?.route ?? page.route ?? undefined);
+    return lately.find((step) => `lately:${step.href}` === value)?.href;
+  });
+
   const go = (href: string) => {
     onOpenChange(false);
     void navigate({ href, state: moveState({ fresh: true }) });
@@ -216,6 +230,7 @@ export function SideSearch({
           <DialogDescription>{placeholder}</DialogDescription>
         </DialogHeader>
         <Command
+          {...lit}
           shouldFilter={false}
           className="[&_[data-slot=command-input-wrapper]]:h-13 [&_[data-slot=command-input-wrapper]]:px-4 [&_[data-slot=command-input]]:h-13 [&_[data-slot=command-input]]:text-base"
         >

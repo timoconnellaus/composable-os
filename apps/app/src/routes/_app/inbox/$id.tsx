@@ -54,12 +54,20 @@ import { PageLayout } from "#/components/layout/page-layout";
 import { RecordPicker } from "#/components/record-picker";
 import { formatDateTime, formatRelative } from "#/lib/format";
 import { callOp, OperationCallError } from "#/lib/operations";
+import { opensWith, read } from "#/lib/page-reads";
 import { errorMessage, invalidateOps, useOp, useOpMutation } from "#/lib/query";
 import { recordHref } from "#/lib/schema";
 import { ALL_USERS_INPUT } from "#/lib/users-adapter";
 
 export const Route = createFileRoute("/_app/inbox/$id")({
-  staticData: { pageWidth: "standard" },
+  staticData: { pageWidth: "standard", skeleton: "record" },
+  loader: (page) =>
+    opensWith(page, [
+      page.context.navPermissions.includes("inbox:read") &&
+        read("conversation.get", { id: page.params.id }),
+      page.context.navPermissions.includes("inbox:read") && read("user.list", ALL_USERS_INPUT),
+      page.context.navPermissions.includes("inbox:read") && read("inbox.categories", {}),
+    ]),
   component: ConversationPage,
 });
 

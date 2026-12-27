@@ -45,6 +45,7 @@ import {
   useState,
 } from "react";
 import { EmptyState } from "#/components/empty-state";
+import { InAppLinks } from "#/components/in-app-links";
 
 export { NotFoundPage } from "#/components/not-found";
 
@@ -58,6 +59,7 @@ import {
   useMyScreens,
 } from "#/lib/my-screens";
 import { openScreens } from "#/lib/open-screens";
+import { PageReads, readDrawn } from "#/lib/page-reads";
 import { pointAt } from "#/lib/point";
 import { recordHref } from "#/lib/schema";
 import { fetchReads } from "#/lib/screen-reads";
@@ -477,7 +479,15 @@ export async function prepareScreen(
   }: { reader: Reader; words: Drawing["words"]; recordId?: string; ahead: boolean },
 ): Promise<void> {
   await preloadScreen(screen.pack, screen.key);
-  if (screen.pack === "core") return;
+  if (screen.pack === "core") {
+    const Core = loadedScreens.get(`core/${screen.key}`) as ComponentType | undefined;
+    if (!Core) return;
+    // The app's own reads: kept as the app's are, not forgotten as the screen closes.
+    const fetch = () => new PageReads(queryClient, [readDrawn(() => createElement(Core))]).coming;
+    if (ahead) openScreens(queryClient).fetchAhead(`core/${screen.key}`, fetch);
+    else await fetch();
+    return;
+  }
   const scope = `${screen.pack}/${screen.key}`;
   const fetch = (found: (key: QueryKey) => void) =>
     fetchScreen(
@@ -608,13 +618,13 @@ function PackScreenView({
   const Screen = loaded.Component;
   return (
     <ScreenBoundary label={screen.label} inHeader={inHeader}>
-      <div
+      <InAppLinks
         data-screen={scope}
         {...named("block", SCREEN_BLOCKS[scope] ?? scope)}
         {...pointAt({ kind: "block", block: scope, label: screen.label })}
       >
         <Screen {...props} />
-      </div>
+      </InAppLinks>
     </ScreenBoundary>
   );
 }

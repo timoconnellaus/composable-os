@@ -2,14 +2,19 @@
 // when it is about to open (hover, focus) or as it opens, held while it is open, and forgotten
 // when it closes, or after HOLD_MS when it was never opened.
 //
-// Hovering along the menu must not send every screen's reads: one screen's are fetched ahead at a
-// time, and of those waiting only the last one hovered is kept.
+// Hovering along the menu must not send every page's reads: one page's are fetched ahead at a time,
+// a pack's screen or the app's own, no sooner than AHEAD_EVERY_MS after the one before, and of
+// those waiting only the last one hovered is kept. A person's page is some twenty reads: going down
+// a list of people on a quick host would otherwise send them for every row.
 import { hashKey, type QueryClient, type QueryKey } from "@tanstack/react-query";
 import { HOLD_MS } from "./screen-reads.ts";
 import { forgetScreen } from "./staff-client.ts";
 
 /** A slow read never keeps a screen from being shown: it opens after this with what has come. */
 const OPEN_AFTER_MS = 8_000;
+
+/** The least time from one page being fetched ahead to the next. */
+export const AHEAD_EVERY_MS = 300;
 
 /** Fetches a screen's reads, naming each before it is sent. */
 type Fetch = (found: (key: QueryKey) => void) => Promise<void>;
@@ -31,8 +36,11 @@ interface Opening {
 
 export class OpenScreens {
   private readonly openings = new Map<string, Opening>();
-  private ahead: Promise<void> | null = null;
+  /** The page being fetched ahead, or null. */
+  private ahead: string | null = null;
   private waiting: { id: string; run: () => Promise<void> } | null = null;
+  /** The last one began too short a time ago for another. */
+  private resting = false;
 
   constructor(private readonly client: QueryClient) {}
 
@@ -72,22 +80,44 @@ export class OpenScreens {
     return opening.coming;
   }
 
-  /** The same for a link hovered or focused: one at a time, and the last one asked for is next. */
+  /** The same for a link hovered or focused. */
   openAhead(id: string, scope: string, fetch: Fetch): void {
     if (this.ready(id)) return;
-    const run = () => this.open(id, scope, fetch);
-    if (this.ahead) {
+    this.fetchAhead(id, () => this.open(id, scope, fetch));
+  }
+
+  /**
+   * Fetches a hovered page ahead, any page of the app (lib/page-reads.ts): one at a time, and the
+   * last one asked for is next.
+   */
+  fetchAhead(id: string, run: () => Promise<void>): void {
+    if (this.ahead === id) return;
+    if (this.ahead !== null || this.resting) {
       this.waiting = { id, run };
       return;
     }
-    this.ahead = run().finally(() => this.nextAhead());
+    this.ahead = id;
+    this.resting = true;
+    setTimeout(() => {
+      this.resting = false;
+      this.nextAhead();
+    }, AHEAD_EVERY_MS);
+    void run().finally(() => {
+      this.ahead = null;
+      this.nextAhead();
+    });
   }
 
   private nextAhead(): void {
-    this.ahead = null;
     const next = this.waiting;
+    if (!next || this.ahead !== null || this.resting) return;
     this.waiting = null;
-    if (next) this.ahead = next.run().finally(() => this.nextAhead());
+    this.fetchAhead(next.id, next.run);
+  }
+
+  /** A page is opening: the link hovered on the way to it is not where the person went. */
+  dropAhead(): void {
+    this.waiting = null;
   }
 
   /** The screen is on the page; the answer is called when it leaves. */
@@ -96,8 +126,7 @@ export class OpenScreens {
     clearTimeout(opening.timer);
     opening.shown += 1;
     opening.closed = false;
-    // It fetches for itself now.
-    if (this.waiting?.id === id) this.waiting = null;
+    this.dropAhead();
     return () => {
       opening.shown -= 1;
       // After this turn: React may take it away and put it straight back.

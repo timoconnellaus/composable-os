@@ -34,11 +34,17 @@ import { toast } from "sonner";
 import { ErrorState } from "#/components/empty-state";
 import { PageLayout, SaveBar } from "#/components/layout/page-layout";
 import { drafted } from "#/lib/draft";
+import { opensWith, read } from "#/lib/page-reads";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 import { useProductName } from "../../../components/product-name.ts";
 
 export const Route = createFileRoute("/_app/settings/notification-delivery")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "form" },
+  loader: (page) =>
+    opensWith(page, [
+      page.context.isAdmin && read("notification.deliverySettings", {}),
+      page.context.isAdmin && read("connection.list", { scope: "org", includeDisconnected: false }),
+    ]),
   component: NotificationDeliveryPage,
 });
 

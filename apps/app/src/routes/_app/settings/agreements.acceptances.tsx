@@ -20,10 +20,17 @@ import { useState } from "react";
 import { MARK_WORDS } from "#/components/agreements/person-agreements";
 import { PageLayout } from "#/components/layout/page-layout";
 import { formatDateTime } from "#/lib/format";
+import { opensWith, read } from "#/lib/page-reads";
 import { useOp } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/agreements/acceptances")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "list" },
+  loader: (page) =>
+    opensWith(page, [
+      read("agreement.list", { retired: true }),
+      read("agreement.due.list", {}),
+      read("agreement.acceptances", {}),
+    ]),
   component: AcceptancesPage,
 });
 

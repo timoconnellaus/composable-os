@@ -20,11 +20,18 @@ import { toast } from "sonner";
 import { ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { onlyWithAi } from "#/lib/ai";
+import { opensWith, read } from "#/lib/page-reads";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/agents")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "form" },
   beforeLoad: onlyWithAi,
+  loader: (page) =>
+    opensWith(page, [
+      read("agent.settings", {}),
+      read("agentProfile.list", {}),
+      page.context.isAdmin && read("approval.settings", {}),
+    ]),
   component: AgentsPage,
 });
 
