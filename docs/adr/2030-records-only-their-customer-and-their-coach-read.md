@@ -63,3 +63,10 @@ records, and the next one written would forget.
 - A read of such an object by staff joins two views. By anyone who looks after nobody the second
   finds nothing.
 - Automations cannot start on a private record. A later stage that needs one asks for it by name.
+
+## Amended 2026-12-26 (stage 172, [ADR 2320](2320-a-private-record-their-coach-may-write.md))
+
+- **Decision 4.** An object may let the staff who look after the customer now write its private records
+  too (`teamWrites`), and may refuse any for a child (`adults`). Without them, only the customer
+  writes one, as here.
+- **Decision 5.** A file on a private record is deleted with the record, not a day later.

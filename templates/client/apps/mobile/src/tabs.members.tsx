@@ -41,6 +41,7 @@ import { PlansScreen } from "./blocks/memberships-native-plans/plans-screen.tsx"
 import type { AppTab } from "./blocks/native-app/app-shell.tsx";
 import { letterFormOpener } from "./blocks/native-health/letter-form.ts";
 import { photoDevice, savePhoto } from "./blocks/native-photos/device.ts";
+import { openFile } from "./blocks/native-photos/open-file.ts";
 import { TrainingTab } from "./blocks/programs-native-training/training-tab.tsx";
 import { addToPhone } from "./calendar.ts";
 import { keptAs } from "./kept.ts";
@@ -109,6 +110,8 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
     mediaUrl,
     pay: hooks.pay,
   });
+  // The picture or PDF kept with a body scan: private, a PDF opened with the phone's share sheet.
+  const files = useMemo(() => ({ ...hooks.photos, onOpenFile: openFile }), [hooks]);
   // A doctor's letter, sent from the phone's camera or files to the staff who may read it.
   const health = useMemo(
     () => ({
@@ -151,7 +154,7 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
           pay: hooks.pay,
           photos: hooks.photos.hooks,
         }),
-        training: <TrainingTab programs={hooks.programs} />,
+        training: <TrainingTab programs={hooks.programs} files={files} />,
         // Their level and what is left for the next, and a parent's children's.
         trainingParts: [levelsPart(hooks.levels)],
         bookings: hooks.bookings,
@@ -186,6 +189,6 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
         // The shell signs this phone out once the account is deleted.
         onDeleted: () => {},
       }),
-    [account, health, hooks, mediaUrl, app.websiteUrl, coaches, oneToOnes, rooms, seen],
+    [account, files, health, hooks, mediaUrl, app.websiteUrl, coaches, oneToOnes, rooms, seen],
   );
 }

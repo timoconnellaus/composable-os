@@ -184,3 +184,9 @@ and not on Bookings' tools, which carry Bookings' part's limit to today. See
 Where this ADR says D1, read the client's Postgres schema, which the host reaches through
 Hyperdrive; the decision stands. D1's own limits no longer bind; the bounds set from them stay in
 the code as they are.
+
+## Amended 2026-12-26 (stage 172, [ADR 2320](2320-a-private-record-their-coach-may-write.md))
+
+The role reaches four photo operations (`photo.checkUpload`, `photo.upload`, `photo.open`,
+`photo.serve`) when its limit names an object whose every record is private and that has a private file
+field. An upload must be for somebody the holder looks after, and each file opened must be theirs.
