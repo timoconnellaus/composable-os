@@ -1,21 +1,36 @@
 // The member's bookings on the gym's site (stage 96 step 8): what they have booked or wait for, from
 // x.bookings.mine, drawn by MyBookingsView. Today's under "Today", the rest under "Coming up", each
 // with the stream its class is in (stage 102).
+// Under them, what they have every week, and "Change booking" on a booked one: every week from here
+// on, or another time (stage 166, weekly.tsx).
 // Each row's action asks its question in the view's dialog: Cancel booking, in time or late as the
 // host answers it first (27290 late, 27610 in time), and Leave the waitlist. Not designed yet (stage 96 step 8's Status): the
 // screen with nothing booked, the host's answer after a press, and
-// loading. A class the gym cancelled stays with the words it wrote for its members (stage 154).
-import { dateIn, formatClock, formatDay, todayIn } from "@composable-os/client";
+// loading. A place that came free is asked about first, in the same dialog (stage 165). A class the gym cancelled stays with the words it wrote for its members (stage 154).
+import {
+  dateIn,
+  formatClock,
+  formatDay,
+  purchaseErrorWords,
+  signingRefusal,
+  todayIn,
+  withAgreements,
+} from "@composable-os/client";
 import type { BookingsHooks, MyBooking } from "@composable-os/pack-bookings/client";
 import {
+  answered,
+  askFacts,
   cancelledWords,
   coachOf,
   hasPlace,
   isShownBooking,
   lengthAndCoach,
   linkOpen,
+  myMissLines,
+  placeAsk,
   refusalMessage,
-  waitlistPlace,
+  waitingStatus,
+  youAreInLine,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { useState } from "react";
@@ -28,28 +43,47 @@ import {
   type MyBookingsViewQuestion,
   type MyBookingsViewRow,
 } from "./my-bookings-view.tsx";
+import { ChangeDialog, WeeklyBookings, type WeeklyHooks } from "./weekly.tsx";
 
 type Hooks = Pick<
   BookingsHooks,
-  "useMyBookings" | "useFamily" | "useCancel" | "useLeaveWaitlist" | "useJoinLink"
->;
+  | "useMyBookings"
+  | "useMyMisses"
+  | "useFamily"
+  | "useCancel"
+  | "useLeaveWaitlist"
+  | "useAnswerFreePlace"
+  | "useJoinLink"
+> &
+  WeeklyHooks;
 
 /** The question a row's action opened: a cancel the host answered (in time or late), or a leave. */
 export type Asked =
-  | { kind: "cancel"; booking: MyBooking; state: "cancelled" | "late_cancelled"; message: string }
-  | { kind: "leave"; booking: MyBooking };
+  | {
+      kind: "cancel";
+      booking: MyBooking;
+      state: "cancelled" | "late_cancelled";
+      message: string;
+      /** The fee it said, which the host holds the yes to. */
+      fee: number | null;
+    }
+  | { kind: "leave"; booking: MyBooking }
+  | { kind: "place"; booking: MyBooking };
 
 /** What a row's action and the dialog's buttons do. */
 export interface MyBookingsActions {
   ask(booking: MyBooking): void;
+  change(booking: MyBooking): void;
   confirm(asked: Asked): void;
+  /** No to a place that came free. */
+  decline(booking: MyBooking): void;
   close(): void;
 }
 
 /** A booking's status: booked, its waitlist place, a drop-in not yet paid, or cancelled. */
 function statusOf(booking: MyBooking): string {
   if (booking.classState === "cancelled") return t("gym.classes.cancelled");
-  if (booking.state === "waiting") return waitlistPlace(booking.position);
+  if (booking.state === "waiting") return waitingStatus(booking);
   if (booking.state === "pending") return "Not paid yet";
   return booking.online?.joining ? t("gym.classes.joiningOnline") : t("gym.bookings.booked");
 }
@@ -73,18 +107,34 @@ export function myBookingsProps(
   const row = (b: MyBooking, withDay: boolean): MyBookingsViewRow => {
     const cancelled = b.classState === "cancelled";
     const name = b.title ?? "Class";
-    const label = b.state === "waiting" ? "Leave the waitlist" : "Cancel booking";
+    const ask = cancelled ? null : placeAsk(b);
+    const label = ask
+      ? t("gym.waitlist.answer")
+      : b.state === "waiting"
+        ? "Leave the waitlist"
+        : "Cancel booking";
     return {
       id: b.id,
       title: [withDay ? whenOf(b) : formatClock(b.startsAt, b.timeZone), name].join(" · "),
-      lengthAndCoach: lengthAndCoach(b, coachOf(b), b.stream?.name),
+      lengthAndCoach: lengthAndCoach(b, coachOf(b), b.stream?.name, b.location?.name),
       status: statusOf(b),
       strong: !cancelled,
-      attention: cancelled ? cancelledWords(b) : undefined,
+      attention: cancelled ? cancelledWords(b) : ask?.line,
       link: link?.bookingId === b.id ? link.href : undefined,
-      // Once marked as come there is nothing to cancel.
+      more:
+        cancelled || b.state !== "booked"
+          ? undefined
+          : {
+              label: t("gym.repeat.changeBooking"),
+              press: {
+                onClick: on ? () => on.change(b) : undefined,
+                disabled: !on,
+                "aria-label": `${t("gym.repeat.changeBooking")} for ${name}`,
+              },
+            },
+      // Once marked as come, or too late for this business, there is nothing to cancel.
       action:
-        cancelled || b.state === "attended"
+        cancelled || b.state === "attended" || b.cannotCancel
           ? undefined
           : {
               label,
@@ -119,15 +169,37 @@ function questionOf(
   const { booking } = asked;
   const className = booking.title ?? "Class";
   const presses = { busy, onKeep: () => on?.close(), onYes: () => on?.confirm(asked) };
+  if (asked.kind === "place") {
+    const ask = placeAsk(booking);
+    const free = askFacts(booking).at(-1);
+    return {
+      busy,
+      title: ask?.title ?? className,
+      line: [
+        `${whenOf(booking)}.`,
+        ask?.line,
+        free && `${free.label}: ${free.value.replace(/^[A-Z]/, (c) => c.toLowerCase())}.`,
+      ]
+        .filter(Boolean)
+        .join(" "),
+      keep: t("gym.waitlist.no"),
+      yes: t("gym.waitlist.yes"),
+      gives: true,
+      onKeep: () => on?.decline(booking),
+      onYes: () => on?.confirm(asked),
+      onClose: () => on?.close(),
+    };
+  }
   if (asked.kind === "leave") {
     return {
       ...presses,
       title: t("gym.bookings.leaveWaitlist", { className }),
-      line: `${whenOf(booking)}. You are ${waitlistPlace(booking.position).replace(/^On/, "on")}. Leaving gives up that place.`,
+      line: `${whenOf(booking)}. ${youAreInLine(booking.position)}. Leaving gives up that place.`,
       keep: t("gym.bookings.stayOnWaitlist"),
       yes: t("gym.app.class.leaveWaitlist"),
     };
   }
+  const late = asked.state === "late_cancelled";
   return {
     ...presses,
     title: t("gym.bookings.cancelNamed", {
@@ -135,31 +207,88 @@ function questionOf(
       when: isToday ? `today ${formatClock(booking.startsAt, booking.timeZone)}` : whenOf(booking),
     }),
     line: asked.message,
-    keep: t("gym.bookings.keepBooking"),
-    yes: t(
-      asked.state === "late_cancelled" ? "gym.app.booking.cancelLate" : "gym.app.booking.cancel",
-    ),
+    keep: t(late ? "gym.app.booking.keepIt" : "gym.bookings.keepBooking"),
+    yes: t(late ? "gym.app.booking.cancelAnyway" : "gym.app.booking.cancel"),
   };
 }
 
 export function MyBookings({ bookings }: { bookings: Hooks }) {
-  const mine = bookings.useMyBookings({});
-  const family = bookings.useFamily();
+  const people = bookings.useFamily().data?.people ?? [];
+  const self = people.find((p) => p.self);
+  const count = bookings.useMyMisses({});
+  return (
+    <>
+      <Bookings
+        bookings={bookings}
+        name={self?.name ?? ""}
+        own={{ personId: self?.personId, lines: myMissLines(count.data) }}
+      />
+      {/* A child's place is answered here too: the email about it comes to their parent. */}
+      {people
+        .filter((p) => !p.self)
+        .map((p) => (
+          <Bookings key={p.personId} bookings={bookings} name={p.name} childId={p.personId} />
+        ))}
+    </>
+  );
+}
+
+/** One person's bookings; of a child's, only those with a place to answer about. */
+function Bookings({
+  bookings,
+  name: who,
+  childId,
+  own,
+}: {
+  bookings: Hooks;
+  name: string;
+  childId?: string;
+  /** The member's own: their weekly bookings, and the free ones they have left. */
+  own?: { personId: string | undefined; lines: ReturnType<typeof myMissLines> };
+}) {
+  const mine = bookings.useMyBookings(childId ? { personId: childId } : {});
+  const place = bookings.useAnswerFreePlace();
   const cancel = bookings.useCancel();
   const leave = bookings.useLeaveWaitlist();
   const [asked, setAsked] = useState<Asked | null>(null);
+  const [changing, setChanging] = useState<MyBooking | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const now = useClock();
   // One class at a time has its link open: the one on now or about to start.
   const joining = mine.data?.bookings.find((b) => hasPlace(b) && linkOpen(b.online, now)) ?? null;
   const link = useClassLink(bookings, joining, now);
-  const self = family.data?.people.find((p) => p.self);
   const FAILED = "We could not do that just now. Check the connection and try again.";
+  const answer = (booking: MyBooking, yes: boolean) => {
+    withAgreements(() => place.mutateAsync({ bookingId: booking.id, yes }))
+      .then((outcome) =>
+        outcome.kind === "done"
+          ? answered(outcome.value, booking)
+          : outcome.kind === "due"
+            ? t("gym.waitlist.agreeFirst", {
+                names: outcome.documents.map((d) => d.title).join(", "),
+              })
+            : outcome.message,
+      )
+      .then(setMessage, (error) =>
+        setMessage(
+          signingRefusal(error)?.message || (purchaseErrorWords(error) ?? t("gym.waitlist.failed")),
+        ),
+      )
+      .finally(() => {
+        setAsked(null);
+        mine.refetch?.();
+      });
+  };
+  const stale = () => void mine.refetch?.();
   const on: MyBookingsActions = {
+    change(booking) {
+      setMessage(null);
+      setChanging(booking);
+    },
     ask(booking) {
       setMessage(null);
       if (booking.state === "waiting") {
-        setAsked({ kind: "leave", booking });
+        setAsked({ kind: placeAsk(booking) ? "place" : "leave", booking });
         return;
       }
       // In time or late is the host's answer, asked before the member confirms.
@@ -167,13 +296,26 @@ export function MyBookings({ bookings }: { bookings: Hooks }) {
         (answer) => {
           if (answer.result === "refused") setMessage(refusalMessage(answer));
           else if (answer.result === "preview") {
-            setAsked({ kind: "cancel", booking, state: answer.state, message: answer.message });
+            setAsked({
+              kind: "cancel",
+              booking,
+              state: answer.state,
+              message: answer.message,
+              fee: answer.fee ?? null,
+            });
           }
         },
         () => setMessage(FAILED),
       );
     },
+    decline(booking) {
+      answer(booking, false);
+    },
     confirm(question) {
+      if (question.kind === "place") {
+        answer(question.booking, true);
+        return;
+      }
       const name = question.booking.title ?? "Class";
       const done =
         question.kind === "leave"
@@ -185,6 +327,7 @@ export function MyBookings({ bookings }: { bookings: Hooks }) {
                 bookingId: question.booking.id,
                 confirm: true,
                 expect: question.state,
+                expectFee: question.fee ?? 0,
               })
               .then((r) => (r.result === "refused" ? refusalMessage(r) : `${name}: ${r.message}`));
       done.then(setMessage, () => setMessage(FAILED)).finally(() => setAsked(null));
@@ -193,21 +336,41 @@ export function MyBookings({ bookings }: { bookings: Hooks }) {
       setAsked(null);
     },
   };
+  // What was answered stays to be read once the question is gone.
+  const shown = (mine.data?.bookings ?? []).filter((b) => !childId || placeAsk(b));
+  if (childId && !shown.length) return message ? <p role="status">{message}</p> : null;
   if (mine.isPending) return <p aria-busy="true">Loading your bookings…</p>;
   if (mine.error || !mine.data) {
     return <FieldError>We could not load your bookings. Try again soon.</FieldError>;
   }
   const props = myBookingsProps(
-    mine.data.bookings,
-    self?.name ?? "",
+    shown,
+    who,
     asked,
     on,
     joining && { bookingId: joining.id, href: link.action?.href },
-    cancel.isPending || leave.isPending,
+    cancel.isPending || leave.isPending || place.isPending,
   );
   return (
     <section className="grid gap-4" aria-label="My bookings">
-      <MyBookingsView {...props} />
+      <MyBookingsView {...props} lines={own?.lines ?? []} />
+      {own ? (
+        <WeeklyBookings
+          bookings={bookings}
+          personId={own.personId}
+          say={setMessage}
+          stale={stale}
+        />
+      ) : null}
+      {changing ? (
+        <ChangeDialog
+          bookings={bookings}
+          booking={changing}
+          say={setMessage}
+          stale={stale}
+          onClose={() => setChanging(null)}
+        />
+      ) : null}
       {/* Not designed yet: the host's answer after a press. */}
       {message ? <p role="status">{message}</p> : null}
       {link.line ? <p>{link.line}</p> : null}

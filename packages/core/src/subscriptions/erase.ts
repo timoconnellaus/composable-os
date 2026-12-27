@@ -23,6 +23,7 @@ import { notifyStatements } from "../notifications/send.ts";
 import type { HandlerContext } from "../operation.ts";
 import { callSubscriptionGatekeeper, paymentsTarget } from "../orders/gateway.ts";
 import { jsonList } from "../records/common.ts";
+import { waitingAmong } from "./health-wait.ts";
 
 /** Its current period paid: ended when that period ends. */
 const AT_PERIOD_END: ReadonlySet<SubscriptionState> = new Set(["trialing", "active"]);
@@ -51,7 +52,11 @@ export function eraseEndFor(sub: {
   cancelAtPeriodEnd: boolean;
   cancelAt: string | null;
   currentPeriodEnd: string | null;
+  /** Waiting until its holder can train (health-wait.ts): nothing of it was ever paid. */
+  waits?: boolean | undefined;
 }): EraseEnd | null {
+  // Its period's end is a date the provider was given to hold the payment, up to two years off.
+  if (sub.waits && sub.state === "trialing") return "now";
   if (AT_ONCE.has(sub.state)) return "now";
   if (!AT_PERIOD_END.has(sub.state) || sub.cancelAtPeriodEnd) return null;
   // A date set at the provider (its dashboard) on or before the period's end already stops it in
@@ -138,8 +143,13 @@ async function askEach(
   simulate: boolean,
 ): Promise<Asked> {
   const asked: Asked = { out: { atPeriodEnd: 0, now: 0, leftForStaff: 0 }, left: [], shared: [] };
+  const waiting = await waitingAmong(
+    ctx.db,
+    rows.map((row) => row.id),
+  );
   for (const row of rows) {
     const when = eraseEndFor({
+      waits: waiting.has(row.id),
       state: row.state,
       cancelAtPeriodEnd: flag(row.cancel_at_period_end),
       cancelAt: row.cancel_at,

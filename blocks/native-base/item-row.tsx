@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react-native";
+import { ChevronRight, Repeat } from "lucide-react-native";
 import { Pressable, type PressableProps, StyleSheet, Text, View } from "react-native";
 import { Icon } from "./icon.tsx";
 import { theme } from "./theme.ts";
@@ -18,6 +18,8 @@ interface ItemRowLookProps {
   whose?: string;
   /** What it comes to, large at the end of the row: a test's result ("8:21"). */
   value?: string | null;
+  /** It comes round again: a mark beside the chevron, saying how often ("Every Tuesday"). */
+  repeats?: string;
 }
 
 function ItemRowLook({
@@ -33,6 +35,7 @@ function ItemRowLook({
   strongStatus = false,
   whose,
   value,
+  repeats,
 }: ItemRowLookProps) {
   return (
     <Pressable style={styles.root} {...rootPress}>
@@ -47,6 +50,7 @@ function ItemRowLook({
           {strongStatus && <Text style={styles.statusStrong}>{status}</Text>}
         </View>
         {value ? <Text style={styles.value}>{value}</Text> : null}
+        {repeats ? <Icon icon={Repeat} size={18} tone="muted" label={repeats} /> : null}
         <Icon icon={ChevronRight} tone="muted" />
       </View>
     </Pressable>
@@ -129,8 +133,9 @@ const styles = StyleSheet.create({
 /**
  * A row that opens something: its title, up to three lines under it (what needs attention, a
  * detail, where it is up to) and a chevron. `strongStatus` draws the status in the brand's
- * colour, for the one that is under way. `whose` names a child it is for, and `value`
- * is a number it comes to, large at the end. A line that opens nothing is a Row; a label and its
+ * colour, for the one that is under way. `whose` names a child it is for, `value` is a number it
+ * comes to, large at the end, and `repeats` marks one that comes round again. A line that opens
+ * nothing is a Row; a label and its
  * value is a Fact.
  */
 export function ItemRow({

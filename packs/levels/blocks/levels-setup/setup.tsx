@@ -7,6 +7,7 @@ import {
   formFrom,
   formOf,
   type LevelsHooks,
+  neededWords,
   type OneSet,
   TEMPLATES,
   type Template,
@@ -20,6 +21,7 @@ import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { ItemButton, ItemContent, ItemDescription, ItemTitle } from "../ui-item/item.tsx";
 import { PageBack, PageBackMark, PageHeader } from "../ui-page-layout/page-layout.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { LevelsEditor } from "./editor.tsx";
 
 type Hooks = Pick<LevelsHooks, "useSets" | "useSave" | "useRemove" | "usePutBack">;
@@ -80,9 +82,10 @@ export function LevelsSetup({
   const [starting, setStarting] = useState<Template | "choose" | null>(null);
   const [said, setSaid] = useState<Said | null>(null);
   const [failed, setFailed] = useState(false);
-  if (asked.isPending) return <p aria-busy="true">{t("levels.loading")}</p>;
+  const [refused, setRefused] = useState<string | null>(null);
+  if (asked.isPending) return <PageSkeleton shape="list" label={t("levels.levels")} />;
   if (asked.error || !asked.data) return <FieldError>{t("levels.notLoaded")}</FieldError>;
-  const { sets, classTypes } = asked.data;
+  const { sets, classTypes, oneToOnes } = asked.data;
 
   const toList = () => {
     setOpen(null);
@@ -104,6 +107,7 @@ export function LevelsSetup({
   const editing = {
     levels,
     classTypes,
+    oneToOnes,
     back,
     onSaved: () => void asked.refetch?.(),
     onOpenList: links ? (id: string) => links.go(links.screen("people", id)) : undefined,
@@ -118,8 +122,14 @@ export function LevelsSetup({
 
   const onRemove = async (set: OneSet) => {
     setFailed(false);
+    setRefused(null);
     try {
-      await takeOut.mutateAsync({ id: set.id });
+      const answer = await takeOut.mutateAsync({ id: set.id });
+      if (answer.result === "needed") {
+        setSaid(null);
+        setRefused(neededWords(answer));
+        return;
+      }
       setSaid({
         words: t("levels.removed", { name: set.name }),
         undo: async () => {
@@ -157,6 +167,7 @@ export function LevelsSetup({
       <div className="grid gap-4 p-4 sm:p-6">
         <SaidNote said={said} busy={putBack.isPending} />
         {failed ? <FieldError>{t("levels.failed")}</FieldError> : null}
+        {refused ? <FieldError>{refused}</FieldError> : null}
         {open && !choosing ? <EmptyState title={t("levels.gone")} /> : null}
         {choosing ? <StartFrom onPick={setStarting} /> : null}
         {choosing ? null : (

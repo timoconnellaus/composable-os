@@ -5,6 +5,7 @@ import { t } from "@composable-os/pack-programs/messages";
 import type { ReactNode } from "react";
 import { BackHeader } from "../native-base/back-header.tsx";
 import { Screen } from "../native-base/screen.tsx";
+import { Skeleton } from "../native-base/skeleton.tsx";
 import { Text } from "../native-base/text.tsx";
 
 export interface ProgressFrameProps {
@@ -30,15 +31,13 @@ export function ProgressFrame({
   );
 }
 
-/** Still being read, or it could not be. */
-export function NotYet({ error }: { error: unknown }) {
+/** Still being read (`label` says what, for a screen reader), or it could not be. */
+export function NotYet({ error, label }: { error: unknown; label: string }) {
   return error ? (
     <Text tone="danger" accessibilityRole="alert">
       {t("gym.results.notLoaded")}
     </Text>
   ) : (
-    <Text tone="muted" accessibilityRole="progressbar">
-      {t("gym.results.loading")}
-    </Text>
+    <Skeleton label={label} />
   );
 }

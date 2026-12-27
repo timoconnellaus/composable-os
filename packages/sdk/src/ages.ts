@@ -86,6 +86,8 @@ export function ageFields() {
       max: AGE_MAX_YEARS,
       step: 1,
       personApproves: true,
+      // One location's ages may differ (stage 168, ADR 2280).
+      byLocation: true,
     }) as const;
   return {
     agesFrom: age("Ages from", "The youngest it is for. Empty: no youngest."),
@@ -99,6 +101,7 @@ export function ageFields() {
         { value: "months", label: "Months" },
       ] as { value: string; label: string }[],
       personApproves: true,
+      byLocation: true,
     },
   } as const satisfies Record<string, FieldSpec>;
 }
@@ -163,10 +166,10 @@ export function checkObjectAges(
     of?.field.type === "relation" && !of.field.many && of.field.to?.startsWith(`${m.id}.`)
       ? m.objects[of.field.to.slice(m.id.length + 1)]
       : undefined;
-  if (!target?.ages) {
+  if (!target?.ages && !target?.needs) {
     contract(
       `${at}.of`,
-      `"${declared.of}" must reach one of this extension's objects that declares ages, at most two relations away`,
+      `"${declared.of}" must reach one of this extension's objects that declares ages or needs, at most two relations away`,
     );
   }
   if (declared.on !== undefined) {

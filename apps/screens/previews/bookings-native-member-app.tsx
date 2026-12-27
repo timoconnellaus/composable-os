@@ -9,6 +9,11 @@ import {
   createBookingsHooks,
 } from "@composable-os/pack-bookings/client";
 import {
+  COMMUNITY_HOOKS_CALL,
+  type CommunityOperations,
+  createCommunityHooks,
+} from "@composable-os/pack-community/client";
+import {
   CONTENT_HOOKS_CALL,
   type ContentOperations,
   createContentHooks,
@@ -20,19 +25,23 @@ import {
 } from "@composable-os/pack-programs/client";
 import { AppShell } from "../../../blocks/native-app/app-shell.tsx";
 import { memberTabs } from "../../../packs/bookings/blocks/bookings-native-member-app/member-app.tsx";
-import { newsPart } from "../../../packs/content/blocks/content-native-news/news-part.tsx";
+import { communityPart } from "../../../packs/community/blocks/community-native-feed/feed-screen.tsx";
+import { newsOpener } from "../../../packs/content/blocks/content-native-news/news-part.tsx";
 import { TrainingTab } from "../../../packs/programs/blocks/programs-native-training/training-tab.tsx";
 import { fakeClient, react, TIME_ZONE } from "../src/fake.ts";
 import { accountHooks, agreementsHooks, signIn } from "./data/account.ts";
 import { justMe, myWeek, week } from "./data/bookings.ts";
+import { houseRules, reformerNeeds } from "./data/bring.ts";
+import { blocked, feed, groups } from "./data/community.ts";
 import { pictureUrl } from "./data/content.ts";
 import { newsAnswers } from "./data/news.ts";
 import { hoursNow } from "./data/opening-hours.ts";
 import { ownBank, ownTraining } from "./data/own-workouts.ts";
+import { photos } from "./data/photos.ts";
 import { listRead, progress, today } from "./data/programs.ts";
 import { resultsAnswers } from "./data/results.ts";
 
-// The gym's app as it opens for a member signed in: Home, with their next class and the gym's news.
+// The gym's app as it opens for a member signed in: Home, with their next class and the feed.
 const programs = createProgramsHooks(
   react,
   fakeClient<ProgramsOperations>(PROGRAMS_HOOKS_CALL, {
@@ -49,6 +58,8 @@ const programs = createProgramsHooks(
 const bookings = createBookingsHooks(
   react,
   fakeClient<BookingsOperations>(BOOKINGS_HOOKS_CALL, {
+    "x.bookings.whatToBring": reformerNeeds,
+    "x.bookings.houseRules": houseRules,
     "x.bookings.timetable": week,
     "me.family": justMe,
     "x.bookings.mine": myWeek,
@@ -65,6 +76,15 @@ const content = createContentHooks(
   fakeClient<ContentOperations>(CONTENT_HOOKS_CALL, newsAnswers),
 );
 
+const community = createCommunityHooks(
+  react,
+  fakeClient<CommunityOperations>(COMMUNITY_HOOKS_CALL, {
+    "x.community.feed": feed,
+    "x.community.groups": groups,
+    "x.community.blocked": blocked,
+  }),
+);
+
 const session = {
   signedIn: async () => true,
   requestCode: async () => true,
@@ -73,7 +93,21 @@ const session = {
 };
 
 const tabs = memberTabs({
-  home: [newsPart({ content, openUrl: () => undefined, mediaUrl: pictureUrl, zone: TIME_ZONE })],
+  home: [
+    communityPart({
+      community,
+      photos,
+      mediaUrl: pictureUrl,
+      openNews: newsOpener({
+        content,
+        openUrl: () => undefined,
+        mediaUrl: pictureUrl,
+        zone: TIME_ZONE,
+      }),
+      zone: TIME_ZONE,
+    }),
+  ],
+  photos: photos.hooks,
   training: <TrainingTab programs={programs} />,
   bookings,
   hours,

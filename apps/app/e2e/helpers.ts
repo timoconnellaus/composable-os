@@ -7,6 +7,8 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test";
+import { byName } from "./names.ts";
+import { pageStartReport, watchPage } from "./page-start.ts";
 
 /**
  * Installs a shipped pack, as Settings does: when the pack adds its part to a role someone already
@@ -40,8 +42,13 @@ export function unique(prefix = ""): string {
 
 /** Opens a path and waits until React has hydrated (shortcuts and clicks work). */
 export async function open(page: Page, path: string): Promise<void> {
+  watchPage(page);
   await page.goto(path);
-  await expect(page.locator("html[data-hydrated]")).toBeAttached({ timeout: 30_000 });
+  try {
+    await expect(page.locator("html[data-hydrated]")).toBeAttached({ timeout: 30_000 });
+  } catch (error) {
+    throw new Error(`${path} did not start.\n${error}\n${await pageStartReport(page)}`);
+  }
 }
 
 /** Presses a shortcut until `target` shows (the first press can land before hydration ends). */
@@ -90,119 +97,92 @@ export function isPhone(page: Page): boolean {
   return (page.viewportSize()?.width ?? 1280) < 768;
 }
 
+interface MenuTab {
+  label: string;
+  parts: { route: string }[];
+}
+interface MenuPage {
+  key: string;
+  tabs: MenuTab[];
+  views?: boolean;
+}
+
+const holding = (tabs: MenuTab[], route: string) =>
+  tabs.find((t) => t.parts.some((part) => part.route === route));
+
 /**
- * Opens a place from the admin's menu (stage 79 step 6, ADR 1000), as a person does: its slice's
- * link across the top when the place is in a slice that is not open (stage 86, ADR 1080), then its
- * entry in the sidebar (the drawer on a phone), then, when `tab` is given and the place has more
- * than one tab, that tab of its strip. The menu is `places.mine`'s: with no preset or a place the
- * preset does not hold, a pack's place is keyed by the place its screens and lists suggest
- * (`team`).
+ * Opens a place's tab (its first with no `tab`) from the side menu (ADR 2700), as a person does:
+ * the area whose page holds it, that page (under the area, on a phone in Menu), then the page's
+ * own tab or view. A place is `places.mine`'s: with no preset, or one the preset does not hold, a
+ * pack's place is keyed by the place its screens and lists suggest (`team`).
  */
 export async function openPlace(page: Page, place: string, tab?: string): Promise<void> {
-  const where = await sliceOf(page, place);
-  if (where) {
-    // Today, or the slice's link: it opens the slice's first place, and the place's own entry is
-    // then in the sidebar.
-    const key = where === "landing" ? place : where;
-    await expect(sliceLink(page, "today")).toBeVisible({ timeout: 30_000 });
-    await openSlice(page, key);
+  const { places, side } = await surface<{
+    places: { key: string; tabs: MenuTab[] }[];
+    side: { areas: { key: string; pages: MenuPage[] }[]; more: boolean };
+  }>(page.request, "places.mine", {});
+  const tabs = places.find((p) => p.key === place)?.tabs ?? [];
+  const route = (tab ? tabs.find((t) => t.label === tab) : tabs[0])?.parts[0]?.route;
+  if (!route) throw new Error(`no tab ${tab ?? ""} in the place ${place}`);
+  const area = side.areas.find((a) => a.pages.some((p) => holding(p.tabs, route)));
+  const to = area?.pages.find((p) => holding(p.tabs, route));
+  if (!area || !to) throw new Error(`the side menu has no page for ${route}`);
+
+  if (isPhone(page) && side.more) {
+    await byName(page, "part:foot-menu").click();
+    const menu = byName(page, "part:phone-menu");
+    const many = area.pages.length > 1;
+    await byName(menu, many ? `part:menu-page-${to.key}` : `part:menu-area-${area.key}`).click();
+    await expect(menu).toHaveCount(0);
+  } else if (isPhone(page)) {
+    // Everything they have is along the foot, which then has no Menu.
+    await byName(page, `part:foot-${area.key}`).click();
+    if (area.pages.length > 1) await byName(page, `part:row-page-${to.key}`).click();
+  } else {
+    const line = byName(page, `part:side-area-${area.key}`);
+    await expect(line).toBeVisible({ timeout: 30_000 });
+    await line.click();
+    if (area.pages.length > 1) await byName(page, `part:side-page-${to.key}`).click();
   }
-  if (where !== "landing") {
-    if (isPhone(page)) await page.getByRole("button", { name: "Toggle navigation" }).click();
-    // Both shells draw the places (a fixed-role account's too, stage 79 step 12).
-    const entry = page
-      .getByLabel("Main navigation")
-      .getByTestId(`place-nav-${place}`)
-      .getByRole("link");
-    await expect(entry).toBeVisible({ timeout: 30_000 });
-    await entry.click();
-    if (isPhone(page)) {
-      // The drawer closes as the entry is clicked, and its page may open only after the drawer
-      // has gone (GitHub's slower runners, 2026-12-22): wait for it to go, then read the entry
-      // in the drawer opened again, and close it.
-      await expect(entry).toBeHidden();
-      await page.getByRole("button", { name: "Toggle navigation" }).click();
-    }
-    // The entry is current once its place's page is open; its strip draws with it.
-    await expect(entry).toHaveAttribute("aria-current", "page", { timeout: 30_000 });
-    if (isPhone(page)) {
-      await page.keyboard.press("Escape");
-      await expect(entry).toBeHidden();
-    }
+  // The page's own tab or view, when it is not the one its line opened.
+  const own = holding(to.tabs, route);
+  if (to.tabs.length < 2 || !own) return;
+  if (to.views) {
+    const view = byName(page, "part:page-views").getByRole("link", { name: own.label });
+    await view.click();
+    await expect(view).toHaveAttribute("aria-current", "page", { timeout: 30_000 });
+    return;
   }
-  if (!tab) return;
-  const strip = page.getByTestId("place-tabs");
-  // A place of one tab has no strip: its entry opened that tab.
-  if ((await strip.count()) === 0) return;
-  const link = strip.getByRole("tab", { name: tab, exact: true });
+  // Two packs' lists may share a name on one page ("Procedures"), so the one with this route.
+  const named = to.tabs.filter((t) => t.label === own.label);
+  const link = page
+    .getByTestId("place-tabs")
+    .getByRole("tab", { name: own.label, exact: true })
+    .nth(named.indexOf(own));
+  await expect(link).toBeVisible({ timeout: 30_000 });
   if ((await link.getAttribute("aria-selected")) !== "true") await link.click();
   await expect(link).toHaveAttribute("aria-selected", "true");
 }
 
 /**
- * A link across the top (stage 86): Today's (`today`) or a slice's, by its key. The bar's links and
- * the phone's row are both in the page, one hidden at each width: this is the one shown.
+ * How many wait for the person on Today, as its line in the menu says it (on a phone, along the
+ * foot): 0 when it says none, which it also does while the count is loading.
  */
-export function sliceLink(page: Page, key: string) {
-  return page.getByTestId(`slice-link-${key}`).filter({ visible: true });
+export async function waitingOnToday(page: Page): Promise<number> {
+  const today = byName(page, isPhone(page) ? "part:foot-today" : "part:side-area-today");
+  await expect(today).toBeVisible();
+  return Number(/(\d+) waiting/.exec((await today.getAttribute("aria-label")) ?? "")?.[1] ?? 0);
 }
 
-/**
- * Opens a slice (or Today) by its link across the top, and checks the link is then the current
- * one. At a laptop's width the links that do not fit are under More, whose menu closes as a link in
- * it is clicked and takes the link with it: More is opened again to read it.
- */
-export async function openSlice(page: Page, key: string): Promise<void> {
-  const link = sliceLink(page, key);
-  const more = page.getByTestId("slice-links-more");
-  const menu = page.getByRole("menu").filter({ has: page.getByTestId(`slice-link-${key}`) });
-  const reveal = async () => {
-    if ((await link.count()) === 0) await more.click();
-  };
-  await reveal();
-  if ((await link.getAttribute("aria-current")) !== "page") {
-    const underMore = (await menu.count()) > 0;
-    await link.click();
-    if (underMore) {
-      await expect(menu).toHaveCount(0);
-      await reveal();
-    }
-    await expect(link).toHaveAttribute("aria-current", "page", { timeout: 30_000 });
-  }
-  if ((await menu.count()) > 0) {
-    await page.keyboard.press("Escape");
-    await expect(menu).toHaveCount(0);
-  }
+/** Opens search from the bar: its box, a magnifier on a phone. */
+export async function openSearch(page: Page): Promise<void> {
+  await byName(page, isPhone(page) ? "part:open-search" : "part:open-palette").click();
 }
 
-/**
- * Where a place is reached across the top: its slice's key, `landing` for Today, or null when the
- * person sees no links (one slice, U29, or a menu without slices) or the place is across the
- * business (the sidebar always lists those).
- */
-async function sliceOf(page: Page, place: string): Promise<string | null> {
-  const response = await page.request.post("/api/v1/op/places.mine", {
-    data: {},
-    headers: { "idempotency-key": crypto.randomUUID() },
-  });
-  if (!response.ok()) return null;
-  const { data } = (await response.json()) as {
-    data: { landing?: string | null; slices?: { key: string; places: string[] }[] };
-  };
-  const slices = data.slices ?? [];
-  if (slices.length < 2) return null;
-  if (data.landing === place) return "landing";
-  return slices.find((s) => s.places.includes(place))?.key ?? null;
-}
-
-/**
- * Clicks a control of the top bar's end: search, Build, Ask AI or the account menu. On a phone the
- * bar holds only notices, so they are in the drawer, under the menu (docs/design/decisions.md,
- * 2026-12-11).
- */
-export async function openFromBar(page: Page, testId: string): Promise<void> {
-  if (isPhone(page)) await page.getByRole("button", { name: "Toggle navigation" }).click();
-  await page.getByTestId(testId).click();
+/** Opens Ask AI from the bar; on a phone it is in Menu. */
+export async function openAssistant(page: Page): Promise<void> {
+  if (isPhone(page)) await byName(page, "part:foot-menu").click();
+  await page.getByTestId("open-assistant").filter({ visible: true }).click();
 }
 
 /** The tabs of the place open now (none for a place of one tab). */
@@ -259,7 +239,7 @@ export async function staffAccount(
   admin: Page,
   baseURL: string,
   name: string,
-  options: { packRole?: string; grants?: string[]; timezoneId?: string } = {},
+  options: { packRole?: string; grants?: string[]; timezoneId?: string; phone?: boolean } = {},
 ): Promise<StaffAccount> {
   const origin = new URL(baseURL).origin;
   const email = `${unique("staff")}@example.com`;
@@ -268,6 +248,9 @@ export async function staffAccount(
     baseURL,
     storageState: { cookies: [], origins: [] },
     ...(options.timezoneId ? { timezoneId: options.timezoneId } : {}),
+    ...(options.phone
+      ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }
+      : {}),
   });
   const signUp = await context.request.post("/api/auth/sign-up/email", {
     data: { name, email, password },

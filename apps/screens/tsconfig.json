@@ -19,6 +19,7 @@
       "../../packs/knowledge/blocks",
       "../../packs/levels/blocks",
       "../../packs/memberships/blocks",
+      "../../packs/offers/blocks",
       "../../packs/pipelines/blocks",
       "../../packs/programs/blocks",
       "../../packs/rostering/blocks",

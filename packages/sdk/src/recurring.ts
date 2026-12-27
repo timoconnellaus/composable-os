@@ -3,6 +3,7 @@
 // and the host makes the dated records it generates (its classes) ahead of time. Its declaration, its manifest schema and its contract
 // checks live here; the host's side is packages/core/src/recurring/.
 import { z } from "zod";
+import { namesLocations } from "./by-location.ts";
 import type { ExtensionManifest, FieldManifest, ObjectManifest } from "./manifest.ts";
 
 /** The weekday values a rule's `weekdays` field must use (ISO order, Monday first). */
@@ -91,6 +92,7 @@ export interface RecurringScheduleSpec {
     object: string;
     from: string;
     until: string;
+    at?: string;
     copy?: Readonly<Record<string, string>>;
   };
   horizonDays?: number;
@@ -141,6 +143,7 @@ export const recurringManifestSchema = z
         object: fieldName,
         from: fieldName,
         until: fieldName,
+        at: fieldName.optional(),
         copy: z
           .record(fieldName, fieldName)
           .refine((copy) => Object.keys(copy).length <= 5, "At most 5 copied fields")
@@ -411,6 +414,12 @@ export function checkObjectRecurring(
     } else {
       expect(closure, c.object, `${path}.closures.from`, c.from, ["date"], "a date field");
       expect(closure, c.object, `${path}.closures.until`, c.until, ["date"], "a date field");
+      if (c.at !== undefined && !namesLocations(closure, c.at)) {
+        contract(
+          `${path}.closures.at`,
+          `"${c.at}" must be a relation of ${c.object} to many locations`,
+        );
+      }
       for (const [target, source] of Object.entries(c.copy ?? {})) {
         const to = own(generated, target);
         const from = own(closure, source);

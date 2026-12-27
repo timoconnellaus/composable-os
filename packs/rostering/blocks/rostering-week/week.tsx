@@ -31,6 +31,7 @@ import { Badge } from "../ui-badge/badge.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { ItemButton } from "../ui-item/item.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { Assign, type AssignHooks } from "./assign.tsx";
 
 type Hooks = Pick<RosteringHooks, "useMe" | "useWeek"> & Partial<AssignHooks>;
@@ -83,7 +84,7 @@ export function RosterWeek({
   );
   const [open, setOpen] = useState<RosterShift | null>(null);
   const headingId = useId();
-  if (me.isPending) return <p aria-busy="true">Loading the roster…</p>;
+  if (me.isPending) return <PageSkeleton shape="calendar" label="the roster" />;
   if (me.error || !me.data) {
     return <FieldError>{rosterRefusal(me.error).message}</FieldError>;
   }
@@ -128,7 +129,7 @@ export function RosterWeek({
       <p className="text-sm text-muted-foreground">
         Times are in {zone}.{rosters ? " Choose a shift to put someone on it." : ""}
       </p>
-      {week.isPending ? <p aria-busy="true">Loading the week…</p> : null}
+      {week.isPending ? <PageSkeleton inPage shape="calendar" label="the week" /> : null}
       {week.error ? <FieldError>{rosterRefusal(week.error).message}</FieldError> : null}
       {week.data?.truncated ? (
         <p role="status" className="rounded-md border p-2 text-sm">

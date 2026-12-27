@@ -1,9 +1,15 @@
+import { useBring } from "@composable-os/pack-bookings/client";
+import { useState } from "react";
 import { View } from "react-native";
 import { Hero } from "../../../blocks/native-base/hero.tsx";
 import { PinDots } from "../../../blocks/native-base/pin-dots.tsx";
 import { Text } from "../../../blocks/native-base/text.tsx";
 import picture from "../../../packs/bookings/blocks/bookings-native-parts/assets/bee9d0edb11b05b0.png";
 import { CheckInCode } from "../../../packs/bookings/blocks/bookings-native-parts/check-in-code.tsx";
+import { WhatToBring } from "../../../packs/bookings/blocks/bookings-native-parts/what-to-bring.tsx";
+import { bringHooks } from "./data/bring.ts";
+
+const bookings = bringHooks();
 
 /** A stand-in for the app's QR drawing: a fixed pattern, so the picture is the same every time. */
 function SampleCode({ size }: { value: string; size: number }) {
@@ -27,6 +33,7 @@ function SampleCode({ size }: { value: string; size: number }) {
 }
 
 export default function Preview() {
+  const bring = useBring({ useState }, bookings, { classId: "cls_reformer" });
   return (
     <View style={{ gap: 16, padding: 16, alignItems: "center" }}>
       <View style={{ alignSelf: "stretch", gap: 16 }}>
@@ -44,6 +51,9 @@ export default function Preview() {
         Enter your PIN
       </Text>
       <PinDots entered="2" />
+      <View style={{ alignSelf: "stretch", gap: 16 }}>
+        <WhatToBring bring={bring} />
+      </View>
     </View>
   );
 }

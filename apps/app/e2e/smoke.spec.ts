@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { byName } from "./names.ts";
 import { TEST_USER } from "./test-user.ts";
 
 test("health is green", async ({ request }) => {
@@ -20,20 +21,16 @@ test("sign in, see the shell, health is green, run the hello Workflow", async ({
   await page.getByLabel("Password").fill(TEST_USER.password);
   await page.getByRole("button", { name: "Sign in" }).click();
 
-  // The shell: the top bar with Today and the product's slices (stage 86), the sidebar, the
-  // signed-in user menu and the first screen, Today (stage 79 step 8).
+  // The shell: the side menu (ADR 2700), the signed-in user menu and the first screen, Today (stage 79 step 8).
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
-  const bar = page.getByTestId("app-header");
-  await expect(bar.getByTestId("slice-link-today")).toHaveAttribute("aria-current", "page");
-  await expect(bar.getByTestId("slice-link-bookings")).toBeVisible();
-  await expect(page.getByTestId("places-nav-across").getByTestId("place-nav-people")).toBeVisible();
+  const menu = byName(page, "part:side-menu");
+  await expect(byName(menu, "part:side-area-today")).toHaveAttribute("aria-current", "page");
+  await expect(byName(menu, "part:side-area-bookings")).toBeVisible();
   await expect(page.getByTestId("user-menu")).toContainText(TEST_USER.name);
   // The machinery is in no menu (U14, stage 79 step 6): System status is reached by its address
   // and by search.
-  await expect(
-    page.getByLabel("Main navigation").getByRole("link", { name: "System status" }),
-  ).toHaveCount(0);
+  await expect(menu.getByRole("link", { name: "System status" })).toHaveCount(0);
 
   // Theme toggle from the user menu. Retry the first click: in dev the page can still be
   // hydrating when the shell becomes visible.

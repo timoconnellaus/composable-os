@@ -58,6 +58,7 @@ export function CoachDay({ bookings, recordId }: { bookings: CoachDayHooks; reco
     <div>
       <PageHeader
         title={t("gym.coachDay.title")}
+        dated
         description={
           day.data
             ? [

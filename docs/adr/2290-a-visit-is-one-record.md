@@ -37,3 +37,8 @@ three times.
 - A phone that shows the code to someone who then stays home is a visit that did not happen. A linked
   door (piece 50 of the gym app plan) writes a visit when it opens instead.
 - Migration 2490 only adds tables.
+
+## Note (2026-12-25): with more than one location (stage 168)
+
+A visit from a ticked class is at the class's location. Three hours are one visit at each location:
+someone who comes to a second one in that time has come to both.

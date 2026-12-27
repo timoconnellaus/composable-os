@@ -3,11 +3,13 @@
 // Logging for a client is the host's; the row records the coach. Above them, the client's progress
 // (stage 172): their lifts, tests, body scans and goals (`onProgress`, to the progress screen with
 // `personId`).
+
 import { formatDay, type ProgramsHooks } from "@composable-os/pack-programs/client";
 import { t } from "@composable-os/pack-programs/messages";
 import { List } from "../native-base/list.tsx";
 import { Row } from "../native-base/row.tsx";
 import { Screen } from "../native-base/screen.tsx";
+import { Skeleton } from "../native-base/skeleton.tsx";
 import { Text } from "../native-base/text.tsx";
 
 export function CoachClientScreen({
@@ -33,11 +35,7 @@ export function CoachClientScreen({
           <Row title={t("gym.training.progress")} onPress={onProgress} />
         </List>
       ) : null}
-      {sessions.isPending ? (
-        <Text tone="muted" accessibilityRole="progressbar">
-          Loading…
-        </Text>
-      ) : null}
+      {sessions.isPending ? <Skeleton label="sessions" /> : null}
       {sessions.error ? (
         <Text tone="danger" accessibilityRole="alert">
           We could not load their sessions. Check the connection and try again.

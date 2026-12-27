@@ -67,6 +67,9 @@ describe("the names of the host's environment", () => {
       // process, and its key (the connections process's alone).
       "CONNECTIONS",
       "CONNECTIONS_KEY",
+      // Nothing reads it since the side menu is always on (ADR 2700): a client that has it stored
+      // still upgrades, until the setting itself is deleted.
+      "COS_SIDE_MENU",
       // Set by the Cloudflare deploy engine (packages/release) until stage 97 retires it; no host
       // code reads them since stage 71, and no Worker config declares them since stage 68.
       "AI_GATEWAY_ID",

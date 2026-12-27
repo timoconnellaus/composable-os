@@ -73,7 +73,7 @@ export function TestsTab({
   if (!read.data) {
     return (
       <ProgressFrame {...frame}>
-        <NotYet error={read.error} />
+        <NotYet error={read.error} label="tests" />
       </ProgressFrame>
     );
   }

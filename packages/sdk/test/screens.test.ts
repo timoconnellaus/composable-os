@@ -55,6 +55,7 @@ const ok = {
   block: "desk-front",
   export: "FrontDesk",
   width: "narrow",
+  skeleton: "list",
   place: { key: "frontDesk", order: 10 },
   opens: ["day", "book"],
 };
@@ -363,6 +364,22 @@ describe("a pack's screens (ADR 0660)", () => {
     // A width from before the three, or any other word, is refused by the schema.
     expect(issues({ front: { ...ok, width: "fluid" } }).join("\n")).toMatch(
       /^screens\.front\.width: /,
+    );
+  });
+
+  it("names the shape it loads in, one of the shared skeletons (ADR 2900)", () => {
+    for (const skeleton of ["board", "table", "calendar", "form", "record", "cards", "list"]) {
+      expect(issues({ front: { ...ok, skeleton } })).toEqual([]);
+      expect(toManifest(pack({ front: { ...ok, skeleton } })).screens?.front?.skeleton).toBe(
+        skeleton,
+      );
+    }
+    const { skeleton: _none, ...before } = ok;
+    const [missing, ...rest] = issues({ front: before });
+    expect(missing).toMatch(/^screens\.front\.skeleton: /);
+    expect(rest).toEqual([]);
+    expect(issues({ front: { ...ok, skeleton: "spinner" } }).join("\n")).toMatch(
+      /^screens\.front\.skeleton: /,
     );
   });
 

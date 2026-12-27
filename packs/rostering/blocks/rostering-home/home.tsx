@@ -17,6 +17,7 @@ import {
   weekOf,
 } from "@composable-os/pack-rostering/client";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { TeamHomeView, type TeamHomeViewProps } from "./home-view.tsx";
 
 type Hooks = Pick<
@@ -142,7 +143,7 @@ export function TeamHome({ rostering, locale = "en-AU" }: { rostering: Hooks; lo
     { from: monday || undefined, to: monday ? addDays(monday, 6) : undefined },
     ready,
   );
-  if (me.isPending) return <p aria-busy="true">Loading…</p>;
+  if (me.isPending) return <PageSkeleton shape="cards" label="the team" />;
   if (me.error || !me.data) return <FieldError>{rosterRefusal(me.error).message}</FieldError>;
   const error = week.error ?? waiting.error ?? pending.error ?? away.error;
   if (error) return <FieldError>{rosterRefusal(error).message}</FieldError>;

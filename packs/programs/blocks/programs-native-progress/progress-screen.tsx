@@ -198,7 +198,7 @@ export function ProgressScreen({
         onBack={props.onBack}
         tabs={null}
       >
-        <NotYet error={null} />
+        <NotYet error={null} label="progress" />
       </ProgressFrame>
     );
   // An app's hooks are fixed for its life, so which of the two is drawn never changes.
@@ -229,7 +229,7 @@ function WithResults({
   if (!read(progress) || !read(tests) || !read(scans))
     return (
       <ProgressFrame back={back} onBack={onBack} tabs={null}>
-        <NotYet error={null} />
+        <NotYet error={null} label="progress" />
       </ProgressFrame>
     );
   const hasTests = !tests.data || tests.data.tests.length + tests.data.workouts.length > 0;
@@ -293,13 +293,13 @@ function Lifts({
           onBack={() => setExercise(null)}
           title={progress.data?.exercises.find((e) => e.id === exercise)?.name ?? "Exercise"}
         />
-        <NotYet error={history.error} />
+        <NotYet error={history.error} label="this exercise" />
       </Screen>
     );
   if (!progress.data)
     return (
       <ProgressFrame back={back} onBack={onBack} tabs={tabs}>
-        <NotYet error={progress.error} />
+        <NotYet error={progress.error} label="lifts" />
       </ProgressFrame>
     );
   return (

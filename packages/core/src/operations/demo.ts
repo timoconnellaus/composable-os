@@ -773,6 +773,11 @@ async function removeOne(
     }
     return;
   }
+  if (object === "proofKind") {
+    // A kind of proof is stopped, not deleted: what people were given under it is history.
+    await ctx.pipeline.invoke("proof.kind.setOpen", { id, open: false }, nested);
+    return;
+  }
   if (object === "person") await ctx.pipeline.invoke("person.erase", { id }, nested);
   else if (object === "organisation")
     await ctx.pipeline.invoke("organisation.erase", { id }, nested);
@@ -800,6 +805,9 @@ async function removeOne(
       { id, name: list.name, steps: list.steps, active: false, schedule: null },
       nested,
     );
+  } else if (object === "agreementDocument") {
+    // Retired, not deleted, as staff retire one.
+    await ctx.pipeline.invoke("agreement.retire", { documentId: id }, nested);
   } else if (object.includes("."))
     await ctx.pipeline.invoke("record.delete", { object, id }, nested);
   else throw new ValidationError(`No way to remove a demo's ${object}`);
@@ -960,7 +968,8 @@ const HELD_BY_ORDERS =
 /** Whether a record is still there to remove (a person erased with another, a deleted record). */
 async function stillThere(ctx: HandlerContext, object: string, id: string): Promise<boolean> {
   // A waiting change and a checklist: their removal says itself whether there was anything.
-  if (["approval", "checklist", "connection", "orderSetting"].includes(object)) return true;
+  if (["approval", "checklist", "connection", "orderSetting", "proofKind"].includes(object))
+    return true;
   if (object === "subscription") {
     // Gone with its payer's erasure, ended, or set to end with its period: nothing to end.
     const row = await ctx.db
@@ -969,6 +978,14 @@ async function stillThere(ctx: HandlerContext, object: string, id: string): Prom
       .where("id", "=", id)
       .executeTakeFirst();
     return Boolean(row) && row?.state !== "ended" && !row?.cancel_at_period_end;
+  }
+  if (object === "agreementDocument") {
+    const row = await ctx.db
+      .selectFrom("core_agreement_document")
+      .select("state")
+      .where("id", "=", id)
+      .executeTakeFirst();
+    return Boolean(row) && row?.state !== "retired";
   }
   const table =
     object === "person"

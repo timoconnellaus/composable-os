@@ -7,6 +7,7 @@
 
 import { Alert, AlertDescription } from "@composable-os/ui/components/alert";
 import { Button } from "@composable-os/ui/components/button";
+import { PageSkeleton } from "@composable-os/ui/components/page-skeleton";
 import {
   CommentGroups,
   type CommentRow,
@@ -608,7 +609,7 @@ function OpenComment({ id }: { id: string }) {
         <AlertDescription>{problemOf(comment.error)}</AlertDescription>
       </Alert>
     ) : (
-      <p className="text-sm text-muted-foreground">Loading…</p>
+      <PageSkeleton inPage shape="list" label="the comment" />
     );
   }
   const busy = send.isPending || move.isPending || done.isPending;

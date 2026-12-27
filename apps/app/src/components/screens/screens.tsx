@@ -8,24 +8,40 @@
 // HTTP surface on this origin, with the staff session; a live read's screen is read again when what
 // it read changes, stage 74) and nothing from the shell but its record's
 // id and its links (where its pack's screens and a record's page are, stage 96 step 7). Each screen is wrapped in an error boundary, so one that throws leaves the shell standing.
-// When a screen closes, everything its client read or sent is forgotten (`forgetScreen`).
+// What a screen reads is fetched before it is drawn, on hover and as it opens (lib/screen-reads.ts),
+// and when it closes everything its client read or sent is forgotten (lib/open-screens.ts).
 
-import { OWN_HEADER, SCREEN_BLOCKS, SCREEN_WIDTHS, SCREENS } from "virtual:cos-screens";
+import {
+  OWN_HEADER,
+  SCREEN_BLOCKS,
+  SCREEN_SKELETONS,
+  SCREEN_WIDTHS,
+  SCREENS,
+} from "virtual:cos-screens";
 import type { HookCalls, ScreenLinks } from "@composable-os/client";
 import { FieldError } from "@composable-os/ui/components/field";
 import type { PageWidth } from "@composable-os/ui/components/page-layout";
+import { PageSkeleton, type SkeletonShape } from "@composable-os/ui/components/page-skeleton";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { named } from "@composable-os/ui/lib/cos-name";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  type QueryClient,
+  type QueryKey,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useNavigate, useRouteContext } from "@tanstack/react-router";
 import { TriangleAlertIcon } from "lucide-react";
 import {
   Component,
   type ComponentType,
+  createElement,
   type ErrorInfo,
   type ReactNode,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { EmptyState } from "#/components/empty-state";
@@ -41,9 +57,11 @@ import {
   readMyScreens,
   useMyScreens,
 } from "#/lib/my-screens";
+import { openScreens } from "#/lib/open-screens";
 import { pointAt } from "#/lib/point";
 import { recordHref } from "#/lib/schema";
-import { forgetScreen, refreshOtherScreens, staffClient } from "#/lib/staff-client";
+import { fetchReads } from "#/lib/screen-reads";
+import { refreshOtherScreens, staffClient } from "#/lib/staff-client";
 import { textsHooks } from "#/lib/texts";
 
 export { type MyScreen, myScreensQuery, readMyScreens, useMyScreens };
@@ -205,6 +223,25 @@ export function screenWidth(pack: string, key: string): PageWidth {
   return width ?? "standard";
 }
 
+/** The shape of core's own screens while they load, as a pack's manifest gives its screens'. */
+const CORE_SCREEN_SKELETONS: Readonly<Record<string, SkeletonShape>> = {
+  desk: "form",
+  door: "list",
+};
+
+/** A screen's shape while it loads (ADR 2900): its manifest's `skeleton`, which the build requires. */
+export function screenSkeleton(pack: string, key: string): SkeletonShape {
+  const shape =
+    pack === "core"
+      ? Object.hasOwn(CORE_SCREEN_SKELETONS, key)
+        ? CORE_SCREEN_SKELETONS[key]
+        : undefined
+      : Object.hasOwn(SCREEN_SKELETONS, `${pack}/${key}`)
+        ? SCREEN_SKELETONS[`${pack}/${key}`]
+        : undefined;
+  return shape ?? "cards";
+}
+
 /** One of core's screens, loaded when shown, in the same boundary as a pack's. */
 function CoreScreenView({ screen }: { screen: MyScreen }) {
   const [View, setView] = useState<ComponentType | null>(
@@ -240,7 +277,9 @@ function CoreScreenView({ screen }: { screen: MyScreen }) {
       />
     );
   }
-  if (!View) return <Skeleton className="h-48" aria-busy="true" />;
+  if (!View) {
+    return <PageSkeleton shape={screenSkeleton("core", screen.key)} label={screen.label} />;
+  }
   return (
     <ScreenBoundary label={screen.label}>
       <div data-screen={`core/${screen.key}`}>
@@ -258,8 +297,11 @@ export function ScreenView({
   screen,
   recordId,
   viewer,
+  page,
 }: {
   screen: MyScreen;
+  /** It is the whole page, not a part of another: its skeleton is as long as a page. */
+  page?: boolean;
   /**
    * The record a record screen is shown on, or the one of its own records another screen has open
    * (`?record=`); absent when opened from the navigation.
@@ -274,6 +316,7 @@ export function ScreenView({
       screen={screen}
       {...(recordId ? { recordId } : {})}
       {...(viewer ? { viewer } : {})}
+      {...(page ? { page } : {})}
     />
   );
 }
@@ -291,109 +334,248 @@ export function viewerOf(packRole: string | null, isAdmin: boolean): ScreenViewe
   return isAdmin ? "owner" : "staff";
 }
 
+/** What a pack's screen is drawn from: the same for the page and for finding what it reads. */
+interface Drawing {
+  screen: MyScreen;
+  recordId?: string | undefined;
+  viewer: ScreenViewer;
+  /** A fixed-role account reads a person's basics only (stage 79 step 12). */
+  basicsOnly: boolean;
+  /** The product's own words, for every pack (`screens.mine`). */
+  words: Readonly<Record<string, string>> | undefined;
+  go: (href: string) => void;
+}
+
+/** Whether a screen opens finished: its code and what it reads are here. */
+export const screenReady = (queryClient: QueryClient, screen: MyScreen, recordId?: string) => {
+  const scope = `${screen.pack}/${screen.key}`;
+  return loadedScreens.has(scope) && openScreens(queryClient).ready(openingId(scope, recordId));
+};
+
+/** The name a screen's data is held under: the screen, on its record. */
+const openingId = (scope: string, recordId?: string) => `${scope}/${recordId ?? ""}`;
+
+/** A pack's hooks for one of its screens, over the staff client. */
+function screenHooks(loaded: Loaded, scope: string, queryClient: QueryClient) {
+  const react = { useQuery: useScreenQuery, useMutation, useState, useEffect };
+  const refused = () => {
+    // A refusal can mean a right was taken away: ask the host again at once, so a
+    // screen that is no longer theirs goes now, not when the cached list goes stale.
+    // Refusals that keep coming (retries, polling) ask at most once in a while.
+    const now = Date.now();
+    if (now - lastRefusalAsk < REFUSAL_ASK_MS) return;
+    lastRefusalAsk = now;
+    void queryClient.invalidateQueries({ queryKey: MY_SCREENS_KEY });
+  };
+  const make = (of: Pick<Loaded, "createHooks" | "calls">) =>
+    of.createHooks(
+      react,
+      staffClient(
+        of.calls as Record<string, HookCalls>,
+        scope,
+        refused,
+        () => void refreshOtherScreens(queryClient, scope),
+      ),
+    );
+  return {
+    own: make(loaded),
+    // The other packs the screen reads (`uses`, ADR 1385), over the same client and scope.
+    used: Object.fromEntries(
+      Object.entries(loaded.uses ?? {}).map(([pack, theirs]) => [pack, make(theirs)]),
+    ),
+  };
+}
+
+/** Everything a pack's screen is given. */
+function screenProps(
+  loaded: Loaded,
+  hooks: ReturnType<typeof screenHooks>,
+  { screen, recordId, viewer, basicsOnly, words, go }: Drawing,
+  queryClient: QueryClient,
+): Record<string, unknown> {
+  const scope = `${screen.pack}/${screen.key}`;
+  // The product's own words for this pack's screens (`<pack>.<key>`) and for the packs it reads
+  // (`uses`), which the pack's screen lays over its own (ADR 0980 decision 5).
+  const packs = new Set([screen.pack, ...Object.keys(loaded.uses ?? {})]);
+  const links: ScreenLinks = {
+    screen: (key, record) =>
+      `/s/${screen.pack}/${key}${record ? `?record=${encodeURIComponent(record)}` : ""}`,
+    record: recordHref,
+    list: (object) =>
+      object === "person"
+        ? "/people"
+        : object === "organisation"
+          ? "/organisations"
+          : `/x/${object}`,
+    go,
+    refresh: () => refreshOtherScreens(queryClient, scope),
+  };
+  return {
+    // One it names in `usesIfInstalled` is given only where the host says it is installed.
+    ...Object.fromEntries(
+      Object.entries(hooks.used).filter(
+        ([pack]) => !loaded.uses?.[pack]?.ifInstalled || screen.with?.includes(pack),
+      ),
+    ),
+    [screen.pack]: hooks.own,
+    // A record screen takes its record as the prop it declares; another screen, the one of its own
+    // records it has open (`?record=`, the builder's program), as `recordId`.
+    ...(recordId ? { [screen.record?.as ?? "recordId"]: recordId } : {}),
+    viewer,
+    // A screen does not ask for more about people than their basics, such as their ages, which
+    // the host would refuse.
+    basicsOnly,
+    // Where a picture of the library is read from here, as an app's own blocks are told.
+    mediaUrl,
+    links,
+    // Every screen is given the texts hooks (stage 98, ADR 1320), for the conversation block a
+    // pack places: the host decides each call, whatever the screen.
+    texts: textsHooks,
+    words: Object.fromEntries(
+      Object.entries(words ?? {}).filter(([key]) => packs.has(key.slice(0, key.indexOf(".")))),
+    ),
+    // The host's rules and lookup for an address (ADR 1690), for a screen that asks for one.
+    addresses: ADDRESSES,
+  };
+}
+
+/** Loads the screen's code, then what it reads, found by drawing it in memory (ADR 2900). */
+async function fetchScreen(
+  drawing: Drawing,
+  queryClient: QueryClient,
+  found: (key: QueryKey) => void,
+): Promise<void> {
+  const { pack, key } = drawing.screen;
+  const loaded = (await loadScreenCode(pack, key)) as Loaded | null;
+  if (!loaded) return;
+  const hooks = screenHooks(loaded, `${pack}/${key}`, queryClient);
+  await fetchReads(
+    queryClient,
+    createElement(loaded.Component, screenProps(loaded, hooks, drawing, queryClient)),
+    found,
+  );
+}
+
+/** Who the signed-in account is, as a screen is told (the `_app` route's context). */
+interface Reader {
+  packRole: { name: string } | null;
+  isAdmin: boolean;
+}
+
+/**
+ * Gets a screen ready to open: its code and what it reads. `ahead` is for a link hovered or
+ * focused, which waits for the code only and never sends more than one screen's reads at a time.
+ */
+export async function prepareScreen(
+  queryClient: QueryClient,
+  screen: MyScreen,
+  {
+    reader,
+    words,
+    recordId,
+    ahead,
+  }: { reader: Reader; words: Drawing["words"]; recordId?: string; ahead: boolean },
+): Promise<void> {
+  await preloadScreen(screen.pack, screen.key);
+  if (screen.pack === "core") return;
+  const scope = `${screen.pack}/${screen.key}`;
+  const fetch = (found: (key: QueryKey) => void) =>
+    fetchScreen(
+      {
+        screen,
+        recordId,
+        viewer: viewerOf(reader.packRole?.name ?? null, reader.isAdmin),
+        basicsOnly: Boolean(reader.packRole),
+        words,
+        go: () => undefined,
+      },
+      queryClient,
+      found,
+    );
+  const id = openingId(scope, recordId);
+  if (ahead) openScreens(queryClient).openAhead(id, scope, fetch);
+  else await openScreens(queryClient).open(id, scope, fetch);
+}
+
 function PackScreenView({
   screen,
   recordId,
   viewer,
+  page,
 }: {
   screen: MyScreen;
+  /** It is the whole page, not a part of another: its skeleton is as long as a page. */
+  page?: boolean;
   recordId?: string;
   viewer?: ScreenViewer;
 }) {
   const scope = `${screen.pack}/${screen.key}`;
+  const id = openingId(scope, recordId);
   // Wherever it is shown (its own page, a place's part), a screen drawn for its reader is told who.
   const context = useRouteContext({ from: "/_app" });
   const reader = viewer ?? viewerOf(context.packRole?.name ?? null, context.isAdmin);
-  const [loaded, setLoaded] = useState<Loaded | null>(
-    () => (loadedScreens.get(scope) as Loaded | undefined) ?? null,
-  );
-  const [failed, setFailed] = useState(false);
+  const basicsOnly = Boolean(context.packRole);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  // The product's own words for this pack's screens (`<pack>.<key>`) and for the packs it reads
-  // (`uses`), which the pack's screen lays over its own (ADR 0980 decision 5).
-  const mine = useMyScreens();
-  const words = useMemo(() => {
-    const packs = new Set([screen.pack, ...Object.keys(loaded?.uses ?? {})]);
-    return Object.fromEntries(
-      Object.entries(mine.data?.words ?? {}).filter(([key]) =>
-        packs.has(key.slice(0, key.indexOf("."))),
-      ),
-    );
-  }, [mine.data?.words, screen.pack, loaded]);
-  const links = useMemo<ScreenLinks>(
+  const words = useMyScreens().data?.words;
+  const [failed, setFailed] = useState(false);
+  // Opened through its route, its code and data are here already; shown as part of another page,
+  // they are fetched now. Either way it is drawn once, finished, after its skeleton.
+  const [ready, setReady] = useState(() => screenReady(queryClient, screen, recordId));
+  const drawing = useMemo<Drawing>(
     () => ({
-      screen: (key, record) =>
-        `/s/${screen.pack}/${key}${record ? `?record=${encodeURIComponent(record)}` : ""}`,
-      record: recordHref,
-      list: (object) =>
-        object === "person"
-          ? "/people"
-          : object === "organisation"
-            ? "/organisations"
-            : `/x/${object}`,
-      go: (href) => void navigate({ to: href }),
-      refresh: () => refreshOtherScreens(queryClient, scope),
+      screen,
+      recordId,
+      viewer: reader,
+      basicsOnly,
+      words,
+      go: (href) => void navigate({ href }),
     }),
-    [screen.pack, navigate, queryClient, scope],
+    [screen, recordId, reader, basicsOnly, words, navigate],
   );
+  // What it is fetched for as it opens; a change after that is the open screen's own to read.
+  const latest = useRef(drawing);
+  latest.current = drawing;
+  // What the screen read and sent is held no longer than it is open.
   useEffect(() => {
     let live = true;
-    if (!SCREENS[scope]) {
-      setFailed(true);
-      return;
+    const screens = openScreens(queryClient);
+    if (!screens.ready(id) || !loadedScreens.has(scope)) {
+      if (!SCREENS[scope]) {
+        setFailed(true);
+        return;
+      }
+      loadScreenCode(latest.current.screen.pack, latest.current.screen.key)
+        .then((loaded) => {
+          if (!loaded) throw new Error("not in this build");
+          // Closed while its code came: nothing is read for it.
+          if (!live) return;
+          return screens.open(id, scope, (found) =>
+            fetchScreen(latest.current, queryClient, found),
+          );
+        })
+        .then(
+          () => live && setReady(true),
+          () => live && setFailed(true),
+        );
+    } else {
+      // It came between the first drawing and now (a click while the hover still fetched).
+      setReady(true);
     }
-    loadScreenCode(screen.pack, screen.key)
-      .then((module) => {
-        if (!live) return;
-        if (!module) {
-          setFailed(true);
-          return;
-        }
-        setLoaded(module as Loaded);
-      })
-      .catch(() => {
-        if (live) setFailed(true);
-      });
+    const left = screens.show(id, scope);
     return () => {
       live = false;
+      left();
     };
-  }, [scope, screen.pack, screen.key]);
-  // What the screen read and sent is held no longer than it is open.
-  useEffect(() => () => forgetScreen(queryClient, scope), [queryClient, scope]);
-  const hooks = useMemo(() => {
-    if (!loaded) return null;
-    const react = { useQuery: useScreenQuery, useMutation, useState, useEffect };
-    const refused = () => {
-      // A refusal can mean a right was taken away: ask the host again at once, so a
-      // screen that is no longer theirs goes now, not when the cached list goes stale.
-      // Refusals that keep coming (retries, polling) ask at most once in a while.
-      const now = Date.now();
-      if (now - lastRefusalAsk < REFUSAL_ASK_MS) return;
-      lastRefusalAsk = now;
-      void queryClient.invalidateQueries({ queryKey: MY_SCREENS_KEY });
-    };
-    const make = (of: Pick<Loaded, "createHooks" | "calls">) =>
-      of.createHooks(
-        react,
-        staffClient(
-          of.calls as Record<string, HookCalls>,
-          scope,
-          refused,
-          () => void refreshOtherScreens(queryClient, scope),
-        ),
-      );
-    return {
-      own: make(loaded),
-      // The other packs the screen reads (`uses`, ADR 1385), over the same client and scope.
-      used: Object.fromEntries(
-        Object.entries(loaded.uses ?? {}).map(([pack, theirs]) => [pack, make(theirs)]),
-      ),
-    };
-  }, [loaded, scope, queryClient]);
-  // One it names in `usesIfInstalled` is given only where the host says it is installed.
-  const given = Object.entries(hooks?.used ?? {}).filter(
-    ([pack]) => !loaded?.uses?.[pack]?.ifInstalled || screen.with?.includes(pack),
+  }, [id, scope, queryClient]);
+  const loaded = ready ? (loadedScreens.get(scope) as Loaded | undefined) : undefined;
+  const hooks = useMemo(
+    () => (loaded ? screenHooks(loaded, scope, queryClient) : null),
+    [loaded, scope, queryClient],
+  );
+  const props = useMemo(
+    () => (loaded && hooks ? screenProps(loaded, hooks, drawing, queryClient) : null),
+    [loaded, hooks, drawing, queryClient],
   );
   // In a page's header there is room for a few words, not for a panel.
   const inHeader = screen.record?.at === "header";
@@ -412,30 +594,18 @@ function PackScreenView({
       />
     );
   }
-  if (!loaded || !hooks) {
-    return <Skeleton className={inHeader ? "h-9 w-28" : "h-48"} aria-busy="true" />;
+  if (!loaded || !props) {
+    return inHeader ? (
+      <Skeleton className="h-9 w-28" aria-busy="true" />
+    ) : (
+      <PageSkeleton
+        shape={screenSkeleton(screen.pack, screen.key)}
+        label={screen.label}
+        inPage={!page}
+      />
+    );
   }
   const Screen = loaded.Component;
-  const props: Record<string, unknown> = {
-    ...Object.fromEntries(given),
-    [screen.pack]: hooks.own,
-  };
-  // A record screen takes its record as the prop it declares; another screen, the one of its own
-  // records it has open (`?record=`, the builder's program), as `recordId`.
-  if (recordId) props[screen.record?.as ?? "recordId"] = recordId;
-  props.viewer = reader;
-  // A fixed-role account reads a person's basics only (stage 79 step 12): a screen does not ask
-  // for more about them, such as their ages, which the host would refuse.
-  props.basicsOnly = Boolean(context.packRole);
-  // Where a picture of the library is read from here, as an app's own blocks are told.
-  props.mediaUrl = mediaUrl;
-  props.links = links;
-  // Every screen is given the texts hooks (stage 98, ADR 1320), for the conversation block a
-  // pack places: the host decides each call, whatever the screen.
-  props.texts = textsHooks;
-  props.words = words;
-  // The host's rules and lookup for an address (ADR 1690), for a screen that asks for one.
-  props.addresses = ADDRESSES;
   return (
     <ScreenBoundary label={screen.label} inHeader={inHeader}>
       <div

@@ -14,6 +14,7 @@
   "dependsOn": [
     "programs-progress",
     "ui-button",
+    "ui-page-skeleton",
     "ui-card",
     "ui-input",
     "ui-item",

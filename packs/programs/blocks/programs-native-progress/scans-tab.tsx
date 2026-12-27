@@ -77,7 +77,7 @@ export function ScansTab({
   if (!read.data) {
     return (
       <ProgressFrame {...frame}>
-        <NotYet error={read.error} />
+        <NotYet error={read.error} label="body scans" />
       </ProgressFrame>
     );
   }

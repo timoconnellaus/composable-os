@@ -9,28 +9,37 @@ import { theme } from "./theme.ts";
  * takes one tap. At the top of a tab the title has what the app shell puts around it (TabHead).
  */
 export function Screen({ title, children }: { title?: string; children: ReactNode }) {
-  const head = useContext(TabHead);
   return (
     <SafeAreaView style={styles.safe}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        {title ? (
-          head.right ? (
-            <View style={styles.top}>
-              <Text style={[styles.title, styles.beside]} accessibilityRole="header">
-                {title}
-              </Text>
-              {head.right}
-            </View>
-          ) : (
-            <Text style={styles.title} accessibilityRole="header">
-              {title}
-            </Text>
-          )
-        ) : null}
-        {title && head.under ? <View style={styles.under}>{head.under}</View> : null}
-        <View style={styles.body}>{children}</View>
+        <ScreenTop {...(title ? { title } : {})}>{children}</ScreenTop>
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+/** What a screen starts with, for one that scrolls itself (`ScreenList`): its title and content. */
+export function ScreenTop({ title, children }: { title?: string; children: ReactNode }) {
+  const head = useContext(TabHead);
+  return (
+    <>
+      {title ? (
+        head.right ? (
+          <View style={styles.top}>
+            <Text style={[styles.title, styles.beside]} accessibilityRole="header">
+              {title}
+            </Text>
+            {head.right}
+          </View>
+        ) : (
+          <Text style={styles.title} accessibilityRole="header">
+            {title}
+          </Text>
+        )
+      ) : null}
+      {title && head.under ? <View style={styles.under}>{head.under}</View> : null}
+      <View style={styles.body}>{children}</View>
+    </>
   );
 }
 

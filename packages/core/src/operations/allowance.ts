@@ -63,14 +63,18 @@ export async function readAllowance(
   objectName: string,
   id: string,
   at: string,
+  /** The host's own read: whoever asks is told less than this, by the operation that reads it. */
+  { asHost = false }: { asHost?: boolean } = {},
 ): Promise<AllowanceView> {
   const object = getObject(objectName);
   const def = object ? holderOf(object) : undefined;
   if (!object || !def) throw new NotFoundError(objectName, id);
   // The seam decides whether the caller may see it: a customer's own only.
-  await ctx.records.get(object.name, id).catch(() => {
-    throw new NotFoundError(objectName, id);
-  });
+  if (!asHost) {
+    await ctx.records.get(object.name, id).catch(() => {
+      throw new NotFoundError(objectName, id);
+    });
+  }
   const terms = await storedTerms(ctx, { object: object.name, id });
   if (!terms) throw new NotFoundError(objectName, id);
   const keying = keyingAt(terms, at);
@@ -114,7 +118,7 @@ export async function readAllowance(
     payable,
     period: numbers,
   };
-  if (ctx.principal.kind === "staff") return full;
+  if (asHost || ctx.principal.kind === "staff") return full;
   // A customer: only the terms whose fields they may read of their own record.
   const read = new Set(object.customer?.read ?? []);
   const may = (field: string | undefined) => field !== undefined && read.has(field);

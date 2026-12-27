@@ -1,6 +1,7 @@
 // Goals on the web (stage 172): what a person is going for, in words or as a number in a lift or a
 // test, with how far along they are, and the ones they reached. Set by them or their coach, seen
 // by the two of them.
+
 import {
   aimsOf,
   dayWords,
@@ -29,6 +30,7 @@ import {
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import {
   Select,
   SelectContent,
@@ -90,6 +92,7 @@ export function GoalsCard({
       </CardHeader>
       <CardContent className="grid gap-4">
         {read.error ? <FieldError>{t("gym.results.notLoaded")}</FieldError> : null}
+        {!read.data && !read.error ? <PageSkeleton inPage shape="list" label="goals" /> : null}
         {read.data && !goals.length ? (
           <EmptyState
             title={t("gym.results.noGoals")}

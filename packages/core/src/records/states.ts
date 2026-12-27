@@ -15,6 +15,7 @@
 import { moveOrigins } from "@composable-os/sdk";
 import { assertChecklistDoneFor } from "../checklists/index.ts";
 import type { ObjectDefinition, StatesDefinition, WindowDefinition } from "../fields/types.ts";
+import { cancelRefusal } from "../misses/enforce.ts";
 import { type HandlerContext, personsTool } from "../operation.ts";
 import { guardStatement } from "../recurring/bookkeeping.ts";
 import { assertOnFreeTime } from "../staffing/free.ts";
@@ -402,6 +403,8 @@ export async function unmovedGuards(
 interface RuleSet {
   window?: WindowDefinition | undefined;
   staffOnly?: string | readonly string[] | undefined;
+  /** A boolean setting: off, only staff and the host. */
+  setting?: string | undefined;
 }
 
 /** The record's own fields a rule set reads: each path's first part (a relation, or the field). */
@@ -420,13 +423,21 @@ function ruleSources(rules: RuleSet): string[] {
       if (typeof part === "string") paths.push(part);
       else if (typeof part === "object" && part.field) paths.push(part.field);
     }
+    const night = bound.nightBefore;
+    for (const part of [night?.startsBefore.field, night?.at.field, night?.unless]) {
+      if (part) paths.push(part);
+    }
   }
   return [...new Set(paths.map((p) => p.split(".")[0] as string))];
 }
 
 /** A move's rules as they bind a customer: their own window in place of the shared one (ADR 2121). */
 export function asCustomer(move: StatesDefinition["moves"][number]) {
-  return { window: move.customerWindow ?? move.window, staffOnly: move.staffOnly };
+  return {
+    window: move.customerWindow ?? move.window,
+    staffOnly: move.staffOnly,
+    setting: move.customerIf,
+  };
 }
 
 /** Why a customer may not make this write now, or null when they may. */
@@ -440,8 +451,9 @@ async function customerRefusal(
   message: string;
   times: Pick<StateRuleDetails, "opensAt" | "closesAt">;
 } | null> {
-  if (!rules.window && !rules.staffOnly) return null;
-  if (await staffOnlySet(reader, rules.staffOnly)) {
+  if (!rules.window && !rules.staffOnly && !rules.setting) return null;
+  const off = rules.setting !== undefined && (await reader.setting(rules.setting)) !== true;
+  if (off || (await staffOnlySet(reader, rules.staffOnly))) {
     return { rule: "state_staff_only", message: staffOnlyMessage(what), times: {} };
   }
   const refusal = await windowRefusal(ctx, reader, rules.window, what);
@@ -511,6 +523,14 @@ export async function resolveStateRequest(
       );
       if (refusal) {
         refused ??= refusal;
+        continue;
+      }
+    }
+    // A cancel its rule no longer allows (ADR 2240): the same answer as the write's.
+    if (by === "customer" && object.cancelRule?.late === to) {
+      const closed = await cancelRefusal(ctx, object, after);
+      if (closed) {
+        refused = { rule: "state_window_closed", ...closed };
         continue;
       }
     }

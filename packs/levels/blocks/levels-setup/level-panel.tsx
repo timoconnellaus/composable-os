@@ -33,6 +33,7 @@ export function LevelPanel({
   count,
   look,
   classTypes,
+  oneToOnes,
   problem,
   onChange,
   onRemoveSkill,
@@ -45,6 +46,7 @@ export function LevelPanel({
   count: number;
   look: "belt" | "mark";
   classTypes: readonly ClassType[] | null;
+  oneToOnes: readonly ClassType[];
   problem: Problem | null;
   onChange: (change: Partial<LevelForm>) => void;
   onRemoveSkill: (skill: SkillForm) => void;
@@ -152,6 +154,7 @@ export function LevelPanel({
                 key={skill.key}
                 skill={skill}
                 classTypes={classTypes}
+                oneToOnes={oneToOnes}
                 problem={problem}
                 onChange={(change) => setSkill(skill.key, change)}
                 onRemove={() => onRemoveSkill(skill)}

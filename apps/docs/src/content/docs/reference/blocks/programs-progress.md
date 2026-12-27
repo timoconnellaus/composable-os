@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [programs](/packs/programs/screens/) |
 | Add it | `cos add programs-progress` |
 | Files | `progress.tsx`, `results.tsx`, `goals-card.tsx`, `scans-card.tsx`, `result-dialog.tsx`, `LICENSE` |
-| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-card](/reference/blocks/ui-card/), [ui-table](/reference/blocks/ui-table/), [ui-field](/reference/blocks/ui-field/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-alert-dialog](/reference/blocks/ui-alert-dialog/), [ui-dialog](/reference/blocks/ui-dialog/), [ui-input](/reference/blocks/ui-input/), [ui-line-chart](/reference/blocks/ui-line-chart/), [ui-select](/reference/blocks/ui-select/), [ui-textarea](/reference/blocks/ui-textarea/), [ui-toggle-group](/reference/blocks/ui-toggle-group/) |
+| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-page-skeleton](/reference/blocks/ui-page-skeleton/), [ui-card](/reference/blocks/ui-card/), [ui-table](/reference/blocks/ui-table/), [ui-field](/reference/blocks/ui-field/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-alert-dialog](/reference/blocks/ui-alert-dialog/), [ui-dialog](/reference/blocks/ui-dialog/), [ui-input](/reference/blocks/ui-input/), [ui-line-chart](/reference/blocks/ui-line-chart/), [ui-select](/reference/blocks/ui-select/), [ui-textarea](/reference/blocks/ui-textarea/), [ui-toggle-group](/reference/blocks/ui-toggle-group/) |
 | Packages | `@composable-os/pack-programs` |
 
 ## Operations it calls

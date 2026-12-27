@@ -57,7 +57,7 @@ export function GoalsTab({
   if (!read.data) {
     return (
       <ProgressFrame {...frame}>
-        <NotYet error={read.error} />
+        <NotYet error={read.error} label="goals" />
       </ProgressFrame>
     );
   }

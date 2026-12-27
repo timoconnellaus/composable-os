@@ -69,6 +69,7 @@ export function ScansCard({
   const [deleting, setDeleting] = useState<ScanShown | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   if (read.error) return <FieldError>{t("gym.results.notLoaded")}</FieldError>;
+  // The last card, and most gyms have scans off: nothing is drawn until it is known they are on.
   if (!read.data) return null;
   const { state, mayAdd, numbers, scans } = read.data;
   // Off, or someone else's to read: nothing is said of scans, unless there are some of their own.

@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [programs](/packs/programs/screens/) |
 | Add it | `cos add programs-session` |
 | Files | `session-view.tsx`, `LICENSE` |
-| Depends on | [programs-progress](/reference/blocks/programs-progress/), [ui-button](/reference/blocks/ui-button/), [ui-card](/reference/blocks/ui-card/), [ui-input](/reference/blocks/ui-input/), [ui-item](/reference/blocks/ui-item/), [ui-toggle](/reference/blocks/ui-toggle/), [ui-field](/reference/blocks/ui-field/), [ui-toggle-group](/reference/blocks/ui-toggle-group/), [ui-alert](/reference/blocks/ui-alert/) |
+| Depends on | [programs-progress](/reference/blocks/programs-progress/), [ui-button](/reference/blocks/ui-button/), [ui-page-skeleton](/reference/blocks/ui-page-skeleton/), [ui-card](/reference/blocks/ui-card/), [ui-input](/reference/blocks/ui-input/), [ui-item](/reference/blocks/ui-item/), [ui-toggle](/reference/blocks/ui-toggle/), [ui-field](/reference/blocks/ui-field/), [ui-toggle-group](/reference/blocks/ui-toggle-group/), [ui-alert](/reference/blocks/ui-alert/) |
 | Packages | `@composable-os/pack-programs` |
 
 ## Operations it calls

@@ -2,6 +2,7 @@
 // the coach they are with (`personId`). The best, what is due, how far along a goal is, whether
 // scans are on and who may read or add one are the host's answers; this lays them out. Nothing
 // here says a body number is good or bad.
+
 import {
   dayWords,
   formatDay,
@@ -21,6 +22,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "../ui-card/card.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { LineChart } from "../ui-line-chart/line-chart.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import {
   Table,
   TableBody,
@@ -69,7 +71,7 @@ export function Results({
   const today = programs.useGymToday();
   const tests = programs.useTests(personId);
   const goals = programs.useGoals(personId);
-  if (!today) return null;
+  if (!today) return <PageSkeleton inPage shape="list" label="goals and tests" />;
   // A result moves the goal it counts to.
   const reread = async () => {
     await Promise.all([tests.refetch?.(), goals.refetch?.()]);
@@ -88,7 +90,9 @@ export function Results({
         <FieldError>{t("gym.results.notLoaded")}</FieldError>
       ) : tests.data ? (
         <TestsCard {...shared} read={tests.data} reread={reread} />
-      ) : null}
+      ) : (
+        <PageSkeleton inPage shape="list" label="tests" />
+      )}
       <ScansCard {...shared} />
     </>
   );

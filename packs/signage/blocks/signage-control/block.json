@@ -11,6 +11,7 @@
     "ui-empty-state",
     "ui-field",
     "ui-input",
+    "ui-page-skeleton",
     "ui-select",
     "ui-toggle-group"
   ],

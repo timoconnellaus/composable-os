@@ -259,6 +259,9 @@ Attach a published agreement document to agreement points (agreement.points list
 | `points` | array of string | yes |   | The agreement points it is attached to |
 | `draftUpdatedAt` | string | yes |   |   |
 | `retiredAt` | string or null | yes |   |   |
+| `numbersChanged` | array of object | yes |   | The business's numbers it states ({free cancel time}) that its newest version says as they were before: it needs a new version. Empty when it is up to date |
+| `numbersChanged[].name` | string | yes |   |   |
+| `numbersChanged[].words` | string | yes |   |   |
 
 ## agreement.copy.preview
 
@@ -586,6 +589,9 @@ Detach an agreement document from agreement points: it is no longer needed there
 | `points` | array of string | yes |   | The agreement points it is attached to |
 | `draftUpdatedAt` | string | yes |   |   |
 | `retiredAt` | string or null | yes |   |   |
+| `numbersChanged` | array of object | yes |   | The business's numbers it states ({free cancel time}) that its newest version says as they were before: it needs a new version. Empty when it is up to date |
+| `numbersChanged[].name` | string | yes |   |   |
+| `numbersChanged[].words` | string | yes |   |   |
 
 ## agreement.draft.save
 
@@ -639,7 +645,7 @@ Write an agreement document's working copy: any of its title, body (rich text), 
 | `updatedBy` | string | yes |   |   |
 | `updatedVia` | string | yes |   | The actor of the last save: human, assistant, mcp, … |
 | `updatedByName` | string or null | yes |   | The name of the staff account it was saved for |
-| `hash` | string | yes |   | Hash of everything a version made from it would hold |
+| `hash` | string | yes |   | Hash of everything a version made from it now would hold, its numbers put in |
 
 ## agreement.due.list
 
@@ -697,6 +703,10 @@ What erasing a Person would do to their agreements, for the screen that confirms
 | `kept` | number | yes |   |   |
 | `until` | string or null | yes |   | When the purge deletes them; null: nothing is purged |
 | `healthAnswers` | number | yes |   | Health forms whose answers are deleted at once |
+| `healthKept` | object or null | yes |   | Kept because staff decided by them whether this person could train: evidence for the business, deleted on that day. Null: nothing is |
+| `healthKept.answers` | number | yes |   | Health forms whose answers are kept, without their name |
+| `healthKept.letters` | number | yes |   | Doctors' letters kept |
+| `healthKept.until` | string | yes |   |   |
 | `buyerDeleted` | number | yes |   | A buyer's acceptances on an unpaid order or unconfirmed checkout: deleted |
 
 ## agreement.get
@@ -735,6 +745,9 @@ One agreement document: its summary, the working copy (the draft the editor chan
 | `points` | array of string | yes |   | The agreement points it is attached to |
 | `draftUpdatedAt` | string | yes |   |   |
 | `retiredAt` | string or null | yes |   |   |
+| `numbersChanged` | array of object | yes |   | The business's numbers it states ({free cancel time}) that its newest version says as they were before: it needs a new version. Empty when it is up to date |
+| `numbersChanged[].name` | string | yes |   |   |
+| `numbersChanged[].words` | string | yes |   |   |
 | `draft` | object | yes |   |   |
 | `draft.title` | string | yes |   |   |
 | `draft.body` | any or null | yes |   |   |
@@ -754,7 +767,7 @@ One agreement document: its summary, the working copy (the draft the editor chan
 | `draft.updatedBy` | string | yes |   |   |
 | `draft.updatedVia` | string | yes |   | The actor of the last save: human, assistant, mcp, … |
 | `draft.updatedByName` | string or null | yes |   | The name of the staff account it was saved for |
-| `draft.hash` | string | yes |   | Hash of everything a version made from it would hold |
+| `draft.hash` | string | yes |   | Hash of everything a version made from it now would hold, its numbers put in |
 | `versions` | array of object | yes |   |   |
 | `versions[].id` | string | yes |   |   |
 | `versions[].documentId` | string | yes |   |   |
@@ -967,10 +980,13 @@ List the business's agreement documents (terms, waivers, health forms, a parent'
 | `items[].points` | array of string | yes |   | The agreement points it is attached to |
 | `items[].draftUpdatedAt` | string | yes |   |   |
 | `items[].retiredAt` | string or null | yes |   |   |
+| `items[].numbersChanged` | array of object | yes |   | The business's numbers it states ({free cancel time}) that its newest version says as they were before: it needs a new version. Empty when it is up to date |
+| `items[].numbersChanged[].name` | string | yes |   |   |
+| `items[].numbersChanged[].words` | string | yes |   |   |
 
 ## agreement.listHealthNotes
 
-For a list a pack declares (healthNotes on its object: a class's bookings): the host reads the People on the records of that list's own record (value, the class) and says which answered yes on their current health form (a mark only). Pack code inside a tool a person called themselves only; every call is audited. Read-only.
+For a list a pack declares (healthNotes on its object: a class's bookings): the host reads the People on the records of that list's own record (value, the class) and says which answered yes on their current health form (a mark only), with the line staff who read health answers wrote for the rest when there is one, never an answer. Pack code inside a tool a person called themselves only; every call is audited. Read-only.
 
 |  |  |
 | --- | --- |
@@ -994,6 +1010,7 @@ For a list a pack declares (healthNotes on its object: a class's bookings): the 
 | `notes` | array of object | yes |   |   |
 | `notes[].personId` | string | yes |   |   |
 | `notes[].healthNote` | boolean | yes |   |   |
+| `notes[].line` | string or null | yes |   | What other staff are told, such as "No jumping until 1 May"; null: nothing |
 
 ## agreement.mergePlan
 
@@ -1168,6 +1185,9 @@ Publish an agreement document's working copy as its next version, which nobody c
 | `document.points` | array of string | yes |   | The agreement points it is attached to |
 | `document.draftUpdatedAt` | string | yes |   |   |
 | `document.retiredAt` | string or null | yes |   |   |
+| `document.numbersChanged` | array of object | yes |   | The business's numbers it states ({free cancel time}) that its newest version says as they were before: it needs a new version. Empty when it is up to date |
+| `document.numbersChanged[].name` | string | yes |   |   |
+| `document.numbersChanged[].words` | string | yes |   |   |
 | `version` | object | yes |   |   |
 | `version.id` | string | yes |   |   |
 | `version.documentId` | string | yes |   |   |
@@ -1191,6 +1211,7 @@ Publish an agreement document's working copy as its next version, which nobody c
 | `version.publishedBy` | string | yes |   |   |
 | `version.hash` | string | yes |   |   |
 | `version.intact` | boolean | yes |   | The hash recomputed from the stored content matches: false means tampering |
+| `draftRev` | number | yes |   | The working copy's rev afterwards |
 
 ## agreement.publishPreview
 
@@ -1234,7 +1255,7 @@ What publishing an agreement document's working copy would make: the exact snaps
 | `snapshot.updatedBy` | string | yes |   |   |
 | `snapshot.updatedVia` | string | yes |   | The actor of the last save: human, assistant, mcp, … |
 | `snapshot.updatedByName` | string or null | yes |   | The name of the staff account it was saved for |
-| `snapshot.hash` | string | yes |   | Hash of everything a version made from it would hold |
+| `snapshot.hash` | string | yes |   | Hash of everything a version made from it now would hold, its numbers put in |
 | `snapshot.kind` | `"terms"`, `"waiver"`, `"health"`, `"guardian"`, `"other"` | yes |   |   |
 | `draftHash` | string | yes |   |   |
 | `draftRev` | number | yes |   |   |
@@ -1520,6 +1541,9 @@ Retire an agreement document: it is detached everywhere and needed nowhere, its 
 | `points` | array of string | yes |   | The agreement points it is attached to |
 | `draftUpdatedAt` | string | yes |   |   |
 | `retiredAt` | string or null | yes |   |   |
+| `numbersChanged` | array of object | yes |   | The business's numbers it states ({free cancel time}) that its newest version says as they were before: it needs a new version. Empty when it is up to date |
+| `numbersChanged[].name` | string | yes |   |   |
+| `numbersChanged[].words` | string | yes |   |   |
 
 ## agreement.setMinor
 

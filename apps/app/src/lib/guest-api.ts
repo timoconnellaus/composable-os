@@ -153,3 +153,32 @@ export async function guestPayInvoice({
   });
   return result.ok ? { ok: true, data: { url: result.data.url } } : result;
 }
+
+// --- Signing for a child, by the link in the email (stage 163, ADR 2232) --------------------------
+
+export type GuestSigning = CoreOutput<"signing.view">;
+
+/** What the link asks a parent or guardian to sign (signing.view). */
+export function guestSigning({ data }: { data: { id: string; token: string } }) {
+  return op<GuestSigning>("signing.view", data);
+}
+
+/** Signs for the child, with what was agreed to of each document shown (signing.sign). */
+export function guestSign({
+  data,
+}: {
+  data: {
+    id: string;
+    token: string;
+    typedName: string;
+    relationship: string;
+    agreements: {
+      versionId: string;
+      typedName?: string;
+      signature?: unknown;
+      answers?: unknown;
+    }[];
+  };
+}) {
+  return op<CoreOutput<"signing.sign">>("signing.sign", data);
+}

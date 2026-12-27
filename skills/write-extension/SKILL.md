@@ -33,9 +33,9 @@ Read these before writing. They are the source of truth; this skill only gives t
 - `packs/deals/index.ts`: the worked example. `packs/lifecycle/index.ts` is the smallest
   one (fields on person, a view). `packs/leads/index.ts` builds on another extension.
 
-1. **Look at what exists.** Read the other extensions' `index.ts` and README. If one already
-   models the request (Deals seeds a Renewals pipeline), extend it with fields or say why it does
-   not fit, before adding a new object.
+1. **Look at what exists.** Read the other extensions' `index.ts`, and `docs/overview.md` where
+   there is one. If one already models the request (Deals seeds a Renewals pipeline), extend it
+   with fields or say why it does not fit, before adding a new object.
 2. **Choose the id.** 2 to 30 lowercase letters or digits, starting with a letter; usually the
    plural of the main record (`deals`, `leads`, `renewals`). The directory is `packs/<id>/`
    and its name must equal the id. An object may not take a core name (`person`, `task`, ...).
@@ -54,8 +54,7 @@ Read these before writing. They are the source of truth; this skill only gives t
    so say that when you report the work.
    **Declare its tier** in `defineExtension`: `tier: "general"` when a business of a different
    kind would install it unchanged (words do not decide it, its objects and rules do), else
-   `tier: "domain"` (Programs, a gym's training, is the one today; ADR 0980). Every pack in
-   `packs/` declares one: `pnpm lint` refuses a pack without (`scripts/check-pack-tiers.mjs`). A
+   `tier: "domain"` (Programs, a gym's training, is the one today; ADR 0980). A
    general pack never requires a domain pack, nor names a domain pack's object outside a part that
    needs it: `cos ext check` and the install refuse both, naming the two packs.
    **A word that depends on the kind of business is a term** (ADR 1400): in a general pack's
@@ -249,7 +248,7 @@ Read these before writing. They are the source of truth; this skill only gives t
    move through (a status, a stage; never a category), an `image` field for a gallery. A state or
    stage already makes a board.
 9. **Add behaviours** the request needs (below).
-10. **Write a README and a first test**: `test/<id>.test.ts` with `createTestHost(extension)` and
+10. **Write a first test**: `test/<id>.test.ts` with `createTestHost(extension)` and
    `expect(host.issues).toEqual([])` (Deals: `test/deals.test.ts`, first test).
 11. **Check, fix, repeat** (last section), then run `pnpm lint`, `pnpm typecheck` and `pnpm test`
     at the repository root: a shipped extension is part of the runner's bundle and its tests.
@@ -321,6 +320,12 @@ extension declares it; it never implements it. Each behaviour the platform has i
   `anyway: "anywayRules"`, and take `anyway: anywaySchema` in your staff tool
   (it names the rules staff were shown; any other rule still refuses). See
   `packages/sdk/src/ages.ts` and `packages/sdk/src/anyway.ts`.
+- **`needs`** on what somebody must have a level or a skill for first (ADR 2170): spread `needsField()`
+  into its `fields`, declare `needs: NEEDS`, and put `needs.check` and `needs.choices` in `operations` when
+  a tool or screen reads them. Where a record declares `agesOf`, the host asks it at the same moments, so
+  declare `agesOf` on the booking and nothing more. In a tool, turn the refusal into an answer with
+  `needsRefusalOf(error)`. Never check a level in a tool. **`needed`** on your own object makes its records
+  something other packs can need. See `packages/sdk/src/needs.ts`.
 - **`stock`** on a sellable object: its records are things counted on a shelf (a variant of an
   item), and the host keeps how many there are from a ledger nobody edits. Declare
   `stock: { reorderAt?: "<number field>", reorderQty?: "<number field>", show?, lowAt? }`; not
@@ -377,7 +382,7 @@ extension declares it; it never implements it. Each behaviour the platform has i
   discount covers in `objects` (a multi-select of `<pack>.<object>` values), not with relations to
   packs you do not require. See `DiscountSpec` in `packages/sdk/src/discount.ts`, ADRs 0693 and
   0699, and Offers: `packs/offers/index.ts`.
-- **`unique`** on an object: `unique: [{ fields: [<up to 4 fields>], states?: [<states>] }]`, no
+- **`unique`** on an object: `unique: [{ fields: [<up to 5 fields>], states?: [<states>] }]`, no
   two live records in those states share the fields (one active booking per Person per class).
   The database refuses the second, however many write at once (`conflict`, `rule: "unique"`).
   Add `fold: true` for a code people type (a tag on a sticker): the rule's fields are then text
@@ -510,7 +515,20 @@ extension declares it; it never implements it. Each behaviour the platform has i
   (`location.relocate`). Declare `agree` on a series as well as on what it makes: a series that
   does not can be left naming a room elsewhere, and its generation then fails every hour. A
   `located.path`'s relation must be required. See
-  `LocatedSpec` and `AgreeSpec` in `packages/sdk/src/located.ts` and ADR 0911.
+  `LocatedSpec` and `AgreeSpec` in `packages/sdk/src/located.ts` and ADR 0911. Add
+  `copied: true` beside `field` on plain records that are part of how a location is set up (rooms):
+  a location made from another gets its own of each (ADR 2284).
+- **`byLocation: true`** on a number, currency, boolean, select or text setting or field that may be
+  different at one location (a cancel time, a price): people give a location its own value, and the
+  host reads it wherever a rule, a window or a price names the field. Never read
+  `core_location_value`, or keep a field for each location, in a tool: `location.values.at` gives
+  what some records have of their own. In a screen put `DifferentAt` under the setting. See
+  `packages/sdk/src/by-location.ts` and ADR 2280.
+- **`worksAt`** on an object that is sold or held and may work at some locations only (a plan, a
+  pass): spread `...worksAtFields()` into its `fields` and declare `worksAt: WORKS_AT_FIELDS`; on what
+  is made from it (a membership) use `worksAtFields({ readOnly: true })`, add `follows: "<relation to
+  the plan>"` and copy both fields when it is granted. Then the allowance's condition
+  `{ field: "<the spender's location>", worksAt: true }` refuses it elsewhere (ADR 2281).
 - **`calendarEntry`** (shipped packs only) on an object with a `customer` whose records are a
   customer's appointments (a booking, a ticket): `calendarEntry: { starts, ends: "<datetime
   paths>", title, place?, who?, zone?: "<text paths>", live: [<states in which it shows>], says?: {
@@ -588,6 +606,16 @@ extension declares it; it never implements it. Each behaviour the platform has i
   Customers are bound, in the database, however many write at once; staff read `capacity.entry` and
   go on. Word a refusal (`limit_at_once` and so on) in your tool. See `LimitsSpec` in
   `packages/sdk/src/limits.ts` and ADR 2131.
+- **`repeats`** on an object: someone's place at one weekday and local time every week, which the host
+  books as booking opens for them (a class every Tuesday). The records it makes are another object of
+  the extension with `claims` and a customer's create window; name the fields for the person, what is
+  repeated, the weekday and minute, and those the host fills (`setAt`, `series`, `through`, `nextAt`,
+  `last`, each `readOnly`). `kept` and `allowed` name settings: the places repeats may take, and who may
+  set one. Watch `last.at` in an automation to tell people of a week not booked. The host books by the
+  person's own rules, so never book from an automation of your own. See `RepeatsSpec` in
+  `packages/sdk/src/repeats.ts`, `packs/bookings/repeats.ts` and ADR 2260.
+- **`customerIf`** on a `states` move by `customer`: a boolean setting of the extension. Off, only staff
+  and the host make the move (ADR 2262).
 - **`allowance`** on an object: its records hold uses that something else spends (a pass, a
   membership), or spend them (a booking, a visit). A holder declares `allowance: { holds: { person,
   uses, per, spendsOn, from?, until?, live?, zone? } }`: a relation to person, a number field
@@ -880,11 +908,18 @@ permissions are `records:publish` (a coach who is a member publishing programs) 
 A **shipped pack** (in `packs/<id>/`, never one written in the app) may show its staff web blocks
 in the product's admin by declaring **screens** (`screens`, `ScreenSpec` in `contract.ts`, ADR
 0660): `screens: { desk: { label: "Front desk", block: "<id>-desk", export: "FrontDesk", width:
-"narrow", place: { key: "bookings", order: 10 }, opens: ["findPeople", "bookFor"] } }`. `width` is
+"narrow", skeleton: "list", place: { key: "bookings", order: 10 }, opens: ["findPeople", "bookFor"] } }`. `width` is
 the page's width by the screen's kind (ADR 1316; `docs/screen-standards.md`, Page widths): `wide`
 for a table, a list, a board, a timetable, a roster or a builder, `standard` for a record's or a
 detail page and a dashboard, `narrow` for settings, a form or a feed. Every screen names one, the
-check refuses a screen without it, and a block never centres a column at a width of its own. `place` suggests where the
+check refuses a screen without it, and a block never centres a column at a width of its own. `skeleton` is the shape the page shows while
+its data comes (ADR 2900; U54): `board` for columns of cards, `table` for rows under a head,
+`calendar` for a timetable or a roster, `form` for fields or settings, `record` for one record's
+summary and sections, `cards` for a dashboard, `list` for lines or a feed. The check refuses a screen
+without it. The app finds what the screen reads by drawing it in memory, and fetches it on hover, so
+read through the hooks as you draw, never from an effect, and never print waiting words: for a read
+that comes later draw the shared `PageSkeleton` or `Skeleton` (`pnpm lint` refuses the words), and for a button that
+fetches more, `LoadMore`. `place` suggests where the
 screen goes, as an object's does (step 8): a neutral key, never a heading of the pack's own. A screen about the day
 (today's classes, today's checklists) says `onToday: { lead, order }` to be a part of Today's page
 (ADR 1410): `lead` puts it above the day's numbers, else it follows what waits for the person; it

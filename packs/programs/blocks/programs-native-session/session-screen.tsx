@@ -18,6 +18,7 @@
 // A session whose last part is done for time, or for as many rounds as possible, has one result
 // for the whole workout (stage 172): a row at the foot and on the session done, with theirs last
 // time, and its form. An app built before it goes on without.
+
 import { plural } from "@composable-os/client";
 import {
   type DemoVideoProps,
@@ -60,6 +61,7 @@ import { AppState, Linking } from "react-native";
 import { BackHeader } from "../native-base/back-header.tsx";
 import { restShare } from "../native-base/rest-bar.tsx";
 import { Screen } from "../native-base/screen.tsx";
+import { Skeleton } from "../native-base/skeleton.tsx";
 import { Stepper } from "../native-base/stepper.tsx";
 import { Text } from "../native-base/text.tsx";
 import { VideoStrip } from "../native-base/video-strip.tsx";
@@ -438,9 +440,7 @@ function SessionDo({
           <BackHeader back={t("gym.training.training")} onBack={onBack} title="Session" />
         ) : null}
         {detail.isPending ? (
-          <Text tone="muted" accessibilityRole="progressbar">
-            Loading…
-          </Text>
+          <Skeleton label="the session" count={5} />
         ) : (
           <Text tone="danger" accessibilityRole="alert">
             We could not load this session. Check the connection and try again.

@@ -8,13 +8,15 @@
 import { z } from "zod";
 import type { ExtensionManifest, FieldManifest, ObjectManifest } from "./manifest.ts";
 import { moveOrigins } from "./states.ts";
+import { fieldInPart } from "./who-can.ts";
 
 /**
  * What a discount takes off: `percent` of each line it applies to (rounded down per line);
  * `amount`, money off the order, spread over the lines it applies to in proportion; `price`, a set
- * price for one of each line it applies to (a member's $15 drop-in), never above the line's own.
+ * price for one of each line it applies to (a member's $15 drop-in), never above the line's own;
+ * `free`: nothing off the money, and something given with it (`gift`, `giftRecord`).
  */
-export const DISCOUNT_KINDS = ["percent", "amount", "price"] as const;
+export const DISCOUNT_KINDS = ["percent", "amount", "price", "free"] as const;
 export type DiscountKind = (typeof DISCOUNT_KINDS)[number];
 
 /**
@@ -167,6 +169,17 @@ export interface DiscountCodesSpec {
  *   the lines it applies to must cost. A use is held from the order's start, used when it is paid,
  *   given back when it expires or is cancelled unpaid; a refund keeps it used.
  *
+ * - On a plan (stage 170, ADR 2302), only one that `objects` or `records` names: `payments`, a number
+ *   field of the first payments it is off (1 to 12; empty: every payment, or the first one with a
+ *   code); `steps`, number fields of the percentage for a family's second, third and later child,
+ *   worked out again as children join and leave. A percentage of each payment, or money off each.
+ * - `gift`, a text field naming what is given at the desk, and `giftRecord`, a relation (one record)
+ *   to something the host grants when it is paid for (a pass type): for the kind `free`.
+ * - `records`, `plans` and `giftRecord` may be fields a part of the pack adds (ADR 1130): while the part
+ *   is off they are empty.
+ * - Who can have it: declare `whoCan` (ADR 2300) and `ages` (ADR 2041) on the object. They hold
+ *   beside `who`, for the person who will hold what is bought.
+ *
  * Not on an object that is sellable, has stock or a capacity: a discount is not bought.
  */
 export interface DiscountSpec {
@@ -188,7 +201,14 @@ export interface DiscountSpec {
   totalUses?: string;
   perPerson?: string;
   minSpend?: string;
+  payments?: string;
+  steps?: { second: string; third: string; later: string };
+  gift?: string;
+  giftRecord?: string;
 }
+
+/** The most first payments an offer takes money off (stage 170). */
+export const DISCOUNT_PAYMENTS_MAX = 12;
 
 const fieldName = z.string().max(40);
 
@@ -222,6 +242,10 @@ export const discountManifestSchema = z
     totalUses: fieldName.optional(),
     perPerson: fieldName.optional(),
     minSpend: fieldName.optional(),
+    payments: fieldName.optional(),
+    steps: z.object({ second: fieldName, third: fieldName, later: fieldName }).strict().optional(),
+    gift: fieldName.optional(),
+    giftRecord: fieldName.optional(),
   })
   .strict();
 export type DiscountManifest = z.infer<typeof discountManifestSchema>;
@@ -284,6 +308,14 @@ export function checkObjectDiscount(
     if ((kinds.includes("amount") || kinds.includes("price")) && discount.amount === undefined) {
       contract(`${path}.amount`, "An amount or a set price needs amount: the field of the money");
     }
+  }
+  if (kinds?.includes("free") && discount.gift === undefined && discount.giftRecord === undefined) {
+    contract(`${path}.gift`, "Something free needs gift or giftRecord: the field saying what");
+  }
+  need("gift", discount.gift, ["text"], "a text");
+  need("payments", discount.payments, ["number"], "a number");
+  if (discount.steps) {
+    for (const local of Object.values(discount.steps)) need("steps", local, NUMBER, "a number");
   }
   need("percent", discount.percent, NUMBER, "a number or percent");
   need("amount", discount.amount, MONEY, "a currency or number");
@@ -355,8 +387,9 @@ export function checkObjectDiscount(
       }
     }
   }
+  // A relation to what another pack sells may be one a part adds while that pack is there.
   const relation = (local: string | undefined) =>
-    local === undefined ? undefined : fieldOf(object, local);
+    local === undefined ? undefined : (fieldOf(object, local) ?? fieldInPart(m, name, local));
   if (discount.plans !== undefined) {
     const field = relation(discount.plans);
     if (field?.type !== "relation") {
@@ -373,6 +406,12 @@ export function checkObjectDiscount(
     }
   }
   need("tag", discount.tag, ["text"], "a text");
+  if (discount.giftRecord !== undefined) {
+    const field = relation(discount.giftRecord);
+    if (field?.type !== "relation" || field.many) {
+      contract(`${path}.giftRecord`, `"${discount.giftRecord}" must be a relation to one record`);
+    }
+  }
 
   // On what.
   if (discount.objects !== undefined && !optionsOf(discount.objects, true)) {

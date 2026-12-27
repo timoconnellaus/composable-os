@@ -16,6 +16,7 @@
 //
 // A session whose last part is done for time, or for as many rounds as possible, has one result for
 // the whole workout, with theirs last time beside it (stage 172).
+
 import {
   describeSet,
   describeSets,
@@ -54,6 +55,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui
 import { FieldError } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { ItemButton } from "../ui-item/item.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { Toggle } from "../ui-toggle/toggle.tsx";
 import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
 
@@ -128,7 +130,7 @@ export function SessionView({
     }
   }, [now, restUntil, onRestDone]);
 
-  if (detail.isPending) return <p aria-busy="true">Loading the session…</p>;
+  if (detail.isPending) return <PageSkeleton inPage shape="list" label="the session" />;
   if (detail.error || !detail.data) return <FieldError>We could not load this session.</FieldError>;
   const { session, exercises } = detail.data;
   const plan = session.plan as unknown as Session | null;

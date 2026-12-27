@@ -21,6 +21,7 @@
 // Sources of another kind are the host's: `registerAccessSource` adds one (stage 32's
 // subscriptions), and `holdsAccess` answers from every kind the same way, so the seam's question,
 // the `holders` flag and `media.play` do not change when a kind is added.
+import type { CoreDatabase } from "@composable-os/db";
 import type { DocumentSchema } from "@composable-os/sdk";
 import { documentRefs } from "@composable-os/sdk";
 import { type Kysely, type RawBuilder, sql } from "kysely";
@@ -42,6 +43,8 @@ export type {
 
 import { viewColumnOf } from "../records/columns.ts";
 import { jsonList } from "../records/common.ts";
+import { loadGeneralSettings } from "../settings.ts";
+import { localDay } from "../time/local.ts";
 import type { Reader } from "./index.ts";
 
 /** What a source of one kind is asked. */
@@ -234,10 +237,18 @@ function resolveRecordSource(
   return { view: via.source, owner, pointer, state, until, through };
 }
 
+/** The day it is where the business is (ADR 1745). */
+async function businessDay(query: AccessQuery): Promise<string> {
+  const { timezone } = await loadGeneralSettings(query.db as unknown as Kysely<CoreDatabase>);
+  return localDay(query.now, timezone).date;
+}
+
 /** The caller's own live records of `via` that give access now: their pointers. */
 function pointersSql(
   resolved: ResolvedRecordSource,
   query: AccessQuery,
+  /** What `until` is compared with: the business's day for a date, now for a datetime. */
+  bound: string,
 ): RawBuilder<{ id: string }> {
   const conditions = [
     sql`${sql.ref(resolved.owner)} = ${query.personId}`,
@@ -248,7 +259,6 @@ function pointersSql(
   }
   if (resolved.until) {
     // A date's last day still gives access; a datetime until its moment.
-    const bound = resolved.until.date ? query.now.slice(0, 10) : query.now;
     const op = resolved.until.date ? sql`>=` : sql`>`;
     conditions.push(
       sql`(${sql.ref(resolved.until.column)} IS NULL OR CAST(${sql.ref(resolved.until.column)} AS text) = '' OR ${sql.ref(resolved.until.column)} ${op} ${bound})`,
@@ -269,7 +279,8 @@ const RECORD_KIND: AccessSourceKind = {
     if (source.via === undefined) return new Set();
     const resolved = resolveRecordSource(query.object, source);
     if (typeof resolved === "string") return new Set();
-    const pointers = pointersSql(resolved, query);
+    const bound = resolved.until?.date ? await businessDay(query) : query.now;
+    const pointers = pointersSql(resolved, query, bound);
     if (!resolved.through) {
       const rows = await sql<{ id: string }>`SELECT id FROM (${pointers}) WHERE id IN ${jsonList(
         query.ids,

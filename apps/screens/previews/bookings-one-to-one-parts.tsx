@@ -1,12 +1,21 @@
+import { useBring } from "@composable-os/pack-bookings/client";
+import { useState } from "react";
+import { ClassGear } from "../../../packs/bookings/blocks/bookings-one-to-one-parts/class-gear.tsx";
 import {
   Facts,
   Rows,
   Tiles,
 } from "../../../packs/bookings/blocks/bookings-one-to-one-parts/parts.tsx";
+import { WhatToBring } from "../../../packs/bookings/blocks/bookings-one-to-one-parts/what-to-bring.tsx";
+import { hiitRoster } from "./data/bookings.ts";
+import { bringHooks } from "./data/bring.ts";
 
 export const width = 480;
 
+const bookings = bringHooks();
+
 export default function Preview() {
+  const bring = useBring({ useState }, bookings, { classId: "cls_reformer" });
   return (
     <div className="grid gap-5">
       <Tiles
@@ -33,6 +42,8 @@ export default function Preview() {
           { label: "Coach", value: "Rosa Delgado" },
         ]}
       />
+      <WhatToBring bring={bring} />
+      <ClassGear list={hiitRoster} />
     </div>
   );
 }

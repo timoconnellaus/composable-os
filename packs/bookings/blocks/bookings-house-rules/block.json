@@ -1,0 +1,11 @@
+{
+  "name": "bookings-house-rules",
+  "pack": "bookings",
+  "skin": "web",
+  "operations": ["x.bookings.houseRules"],
+  "files": ["house-rules.tsx", "LICENSE"],
+  "dependsOn": ["bookings-one-to-one-parts", "ui-field"],
+  "packages": {
+    "@composable-os/pack-bookings": "*"
+  }
+}

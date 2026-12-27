@@ -28,6 +28,7 @@
   ],
   "dependsOn": [
     "ui-button",
+    "ui-page-skeleton",
     "ui-card",
     "ui-table",
     "ui-field",
