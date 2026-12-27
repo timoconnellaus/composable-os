@@ -3850,9 +3850,9 @@ their membership) and a native block that only reads.
 `core_subscription_change`, migration 0630). `subscription.change` (staff; a customer, their own)
 moves a subscription to another plan of the same object: dearer is an upgrade, asked of the
 provider now (a pending update, prorated, applied only once paid), the same or cheaper a downgrade
-from the next period (`proration_behavior=none`). `subscription.pause` and `.unpause` (staff only)
+from the next period (`proration_behavior=none`). `subscription.pause` and `.unpause`
 use the provider's pause through a pause schedule, within the plan's
-`sellable.recurring.pause` bounds. The row is written in the operation's batch and the gatekeeper
+`sellable.recurring.pause` bounds; members use them too since stage 162 (below). The row is written in the operation's batch and the gatekeeper
 is called after the commit (`afterCommit`), so a refused batch or a dry run asks nothing; the
 gatekeeper's actions `payments.subscription.change`, `.pause` and `.unpause` are never
 auto-approvable. The host moves nothing until a verified read shows the change: then the
@@ -4153,6 +4153,21 @@ screen (`subscription.leaving`) and the cancel use it. `subscription.cancel` wri
 provider has not shown, puts the leaving fee on the last payment, ends plans that stop and tells people
 their contract is about to end. Its emails are `core_subscription_mail`. `start-later.ts` is the day
 somebody chose to start.
+
+**Members pause themselves** (stage 162, ADRs
+[2220](adr/2220-what-pausing-takes-is-kept-on-the-subscription.md) to
+[2224](adr/2224-special-reasons-to-pause.md), `packages/core/src/subscriptions/paus*.ts`, migration
+2420). A plan object names where it says who may pause, how long, how often and what it costs
+(`sellable.recurring.pausing`), and `pause_terms` keeps it on each subscription when it starts.
+`pause-terms.ts` is pure: the lengths allowed, the yearly count, the fee by a day and the day a rule
+stops applying. `rulesBroken` in `pause-standing.ts` judges a pause for a member, staff and a tool alike,
+and `subscription.pausing` shows what the pause would come to, which `subscription.pause`, `.pauseUntil`
+and `.unpause` check again before anything happens. The pause is a `core_subscription_change` of kind
+`pause`, and `changes.ts` is still the only thing that asks the provider for it. `sweepPauses`, in the same
+five minute run as leaving, takes the fee of a long pause at each usual payment date, puts a short one's on
+the payment that starts it again and moves a pause with no set end on. `pause-release.ts` cancels the
+bookings inside a pause once the provider has it, each minute and after each payment event. A special reason is asked for
+(`core_subscription_pause_ask`) and staff answer.
 
 **Subscriptions** (stage 32a, ADRs [0485](adr/0485-recurring-billing-the-provider-runs-the-schedule.md)
 to [0487](adr/0487-the-payer-and-the-holder.md), `packages/core/src/subscriptions/`). The provider

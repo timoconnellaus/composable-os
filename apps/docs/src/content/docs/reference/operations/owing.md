@@ -47,7 +47,7 @@ What someone owes now, and their next payments with every amount that waits for 
 | `next[].currency` | string | yes |   |   |
 | `next[].plan` | number | yes |   | The plan's price, in minor units; 0 when it ends then |
 | `next[].charges` | array of object | yes |   |   |
-| `next[].charges[].id` | string | yes |   |   |
+| `next[].charges[].id` | string or null | yes |   | Null: a pause's fee, worked out on the day they are back (subscription.pausing) |
 | `next[].charges[].title` | string | yes |   |   |
 | `next[].charges[].amount` | number | yes |   | In minor units |
 | `next[].total` | number | yes |   |   |

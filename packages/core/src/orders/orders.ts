@@ -54,6 +54,7 @@ import { extensionSettingValues } from "../records/windows.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { FEE_LINE, feesFor, type Joiner } from "../subscriptions/fees.ts";
 import { type LeaveTerms, leaveTermsOf } from "../subscriptions/leaving-terms.ts";
+import { type PauseTerms, pauseTermsOf } from "../subscriptions/pause-terms.ts";
 import {
   choosePrice,
   type PlanPrice,
@@ -196,6 +197,8 @@ export interface PricedLine {
   payDay?: PayDay | null;
   /** What leaving takes for whoever joins now (ADR 2210), and how many days ahead one may start. */
   leaveTerms?: LeaveTerms | null;
+  /** What pausing takes, for whoever joins now; null: the plan's rules as they are (stage 162). */
+  pauseTerms?: PauseTerms | null;
   startWithin?: number;
   /** A plan paid once, upfront (ADR 2113): how long the line gives it for. */
   upfront?: { priceId: string; lasts: PriceLength };
@@ -510,6 +513,12 @@ export async function priceLines(
               { leaveAmount: price?.leaveAmount ?? null },
               currency,
               null,
+            ),
+            pauseTerms: pauseTermsOf(
+              sellable.recurring.pausing,
+              read,
+              price?.pause ?? null,
+              currency,
             ),
             startWithin: Number.isInteger(startWithin) ? Math.max(0, startWithin) : 0,
           }

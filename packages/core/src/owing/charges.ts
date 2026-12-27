@@ -20,7 +20,11 @@ import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
 import { newId } from "../ids.ts";
 import type { IntegrationRuntime } from "../integrations/runtime.ts";
 import type { HandlerContext } from "../operation.ts";
-import { callSubscriptionGatekeeper, paymentsTarget } from "../orders/gateway.ts";
+import {
+  callSubscriptionGatekeeper,
+  type PaymentsTarget,
+  paymentsTarget,
+} from "../orders/gateway.ts";
 import { createOrder, feeLine } from "../orders/orders.ts";
 import { loadOrderCurrency, noOrderCurrency } from "../orders/settings.ts";
 
@@ -53,6 +57,10 @@ export interface NewCharge {
   subscriptionId?: string | undefined;
   /** An amount somebody agreed to when they joined may be more than a slip of the finger. */
   agreed?: true | undefined;
+  /** A pause's fee: the payment that starts a paused subscription again takes it (ADR 2222). */
+  whilePaused?: true | undefined;
+  /** Owed now, whatever payment is coming. */
+  itsOwnOrder?: true | undefined;
 }
 
 /** The subscription whose next payment `personId` makes soonest, in the currency sold in. */
@@ -62,6 +70,7 @@ async function comingPayment(
   currency: string,
   leaveOut: string | null = null,
   only: string | null = null,
+  whilePaused = false,
 ) {
   return (
     db
@@ -69,7 +78,7 @@ async function comingPayment(
       .select(["id", "tax_code", "customer_ref"])
       .where("payer_person_id", "=", personId)
       .where("currency", "=", currency)
-      .where("state", "in", [...COMING])
+      .where("state", "in", whilePaused ? [...COMING, "paused" as const] : [...COMING])
       .where("customer_ref", "is not", null)
       // One that waits until its holder can train (ADR 2373) has no payment coming yet.
       .where(({ not, exists, selectFrom }) =>
@@ -132,13 +141,16 @@ export async function addPendingCharge(
   }
   const currency = await loadOrderCurrency(db);
   if (!currency) throw noOrderCurrency();
-  const next = await comingPayment(
-    db,
-    input.personId,
-    currency,
-    null,
-    input.subscriptionId ?? null,
-  );
+  const next = input.itsOwnOrder
+    ? undefined
+    : await comingPayment(
+        db,
+        input.personId,
+        currency,
+        null,
+        input.subscriptionId ?? null,
+        input.whilePaused,
+      );
   const row: PendingCharge = {
     id: newId("pendingCharge"),
     person_id: input.personId,
@@ -248,14 +260,11 @@ export interface ChargeDeps {
   clock?: () => Date;
 }
 
-/** Gives the provider what waits for a next payment: the minute cron's step. */
-export async function giveCharges(deps: ChargeDeps): Promise<{ given: number; stuck: number }> {
-  const db = deps.crm.query as Db;
-  const now = deps.clock?.() ?? new Date();
-  const at = now.toISOString();
-  const out = { given: 0, stuck: 0 };
-  const stale = new Date(now.getTime() - CLAIM_MS).toISOString();
-  const due = await db
+type Asks = { db: Db; integrations?: IntegrationRuntime | undefined; now: Date };
+
+/** What the provider has not been given yet, and may be: a payment takes it when one is coming. */
+const toGive = (db: Db, stale: string) =>
+  db
     .selectFrom("core_pending_charge as c")
     .innerJoin("core_subscription as s", "s.id", "c.subscription_id")
     .select(["c.id", "c.amount", "c.currency", "c.title", "c.tax_code", "c.created_at"])
@@ -263,52 +272,92 @@ export async function giveCharges(deps: ChargeDeps): Promise<{ given: number; st
     .where("c.state", "=", "waiting")
     .where("c.provider_ref", "is", null)
     .where((eb) => eb.or([eb("c.claimed_at", "is", null), eb("c.claimed_at", "<", stale)]))
-    .where("s.state", "in", [...COMING])
-    .orderBy("c.created_at")
-    .limit(BATCH)
+    // A pause's fee waits for the payment that starts it again; anything else until it runs.
+    .where((eb) =>
+      eb.or([
+        eb("s.state", "in", [...COMING]),
+        eb.and([eb("s.state", "=", "paused"), eb("c.rule", "=", "pause")]),
+      ]),
+    )
+    .orderBy("c.created_at");
+type ToGive = Awaited<ReturnType<ReturnType<typeof toGive>["execute"]>>[number];
+
+/** Gives one, claimed first: whether the provider has it now, or null when another call has it. */
+async function giveOne(
+  { db, integrations, now }: Asks,
+  row: ToGive,
+  target: PaymentsTarget | null,
+  stale: string,
+): Promise<boolean | null> {
+  if (!target || target.provider !== row.provider || !integrations) return false;
+  const claimed = await db
+    .updateTable("core_pending_charge")
+    .set({ claimed_at: now.toISOString() })
+    .where("id", "=", row.id)
+    .where("state", "=", "waiting")
+    .where("provider_ref", "is", null)
+    .where((eb) => eb.or([eb("claimed_at", "is", null), eb("claimed_at", "<", stale)]))
+    .returning("id")
+    .executeTakeFirst();
+  if (!claimed) return null;
+  // A refusal or a lost answer: tried again once the claim is stale, by the same id.
+  const ref = await callSubscriptionGatekeeper(integrations, target, "addCharge", {
+    chargeId: row.id,
+    subscriptionRef: row.provider_ref,
+    customerRef: row.customer_ref,
+    amount: row.amount,
+    currency: row.currency,
+    description: row.title,
+    ...(row.tax_code ? { tax: { behavior: "inclusive", taxCode: row.tax_code } } : {}),
+  }).then(
+    ({ value }) => (value as { ref?: unknown } | null)?.ref,
+    () => undefined,
+  );
+  if (typeof ref !== "string") return false;
+  await db
+    .updateTable("core_pending_charge")
+    .set({ provider_ref: ref })
+    .where("id", "=", row.id)
     .execute();
+  return true;
+}
+
+const staleBefore = (now: Date) => new Date(now.getTime() - CLAIM_MS).toISOString();
+
+/**
+ * Gives one charge now, outside any batch: a pause that ends early is asked to end right after, and
+ * its fee is on the payment that makes (ADR 2222). False: it waits for the cron.
+ */
+export async function giveCharge(
+  ctx: Pick<HandlerContext, "db" | "integrations" | "now">,
+  id: string,
+): Promise<boolean> {
+  const db = ctx.db as Db;
+  const now = new Date(ctx.now);
+  const stale = staleBefore(now);
+  const row = await toGive(db, stale).where("c.id", "=", id).executeTakeFirst();
+  if (!row) return false;
+  const target = await paymentsTarget(db);
+  return (await giveOne({ db, integrations: ctx.integrations, now }, row, target, stale)) === true;
+}
+
+/** Gives the provider what waits for a next payment: the minute cron's step. */
+export async function giveCharges(deps: ChargeDeps): Promise<{ given: number; stuck: number }> {
+  const db = deps.crm.query as Db;
+  const now = deps.clock?.() ?? new Date();
+  const out = { given: 0, stuck: 0 };
+  const stale = staleBefore(now);
+  const due = await toGive(db, stale).limit(BATCH).execute();
   if (!due.length) return out;
   const target = await paymentsTarget(db).catch(() => null);
   for (const row of due) {
     const old = Date.parse(row.created_at) < now.getTime() - STUCK_MS;
-    let given = false;
-    if (target && target.provider === row.provider && deps.integrations) {
-      const claimed = await db
-        .updateTable("core_pending_charge")
-        .set({ claimed_at: at })
-        .where("id", "=", row.id)
-        .where("state", "=", "waiting")
-        .where("provider_ref", "is", null)
-        .where((eb) => eb.or([eb("claimed_at", "is", null), eb("claimed_at", "<", stale)]))
-        .returning("id")
-        .executeTakeFirst();
-      if (!claimed) continue;
-      // A refusal or a lost answer: tried again once the claim is stale, by the same id.
-      const ref = await callSubscriptionGatekeeper(deps.integrations, target, "addCharge", {
-        chargeId: row.id,
-        subscriptionRef: row.provider_ref,
-        customerRef: row.customer_ref,
-        amount: row.amount,
-        currency: row.currency,
-        description: row.title,
-        ...(row.tax_code ? { tax: { behavior: "inclusive", taxCode: row.tax_code } } : {}),
-      }).then(
-        ({ value }) => (value as { ref?: unknown } | null)?.ref,
-        () => undefined,
-      );
-      if (typeof ref === "string") {
-        await db
-          .updateTable("core_pending_charge")
-          .set({ provider_ref: ref })
-          .where("id", "=", row.id)
-          .execute();
-        given = true;
-      }
-    }
+    const given = await giveOne({ db, integrations: deps.integrations, now }, row, target, stale);
+    if (given === null) continue;
     if (given) out.given += 1;
     else if (old) {
       out.stuck += 1;
-      await adminNotice(db, at, {
+      await adminNotice(db, now.toISOString(), {
         title: "An amount could not be added to a next payment",
         body:
           `"${row.title}" has waited more than a day for the payment provider to take it. It is ` +

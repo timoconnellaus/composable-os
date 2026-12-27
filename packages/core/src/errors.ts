@@ -1492,6 +1492,16 @@ const REFUSALS: Refusal[] = [
     unique: ["core_person_link"],
     refuse: () => new ConflictError("These two are already linked.", { rule: "person_link" }),
   },
+  // Two calls charging one occasion at once (ADR 2222): a pause ended on the phone and the website
+  // together. The other one charged it, so read again, there is nothing left to.
+  {
+    unique: ["core_pending_charge(occasion)"],
+    refuse: () =>
+      new ConflictError("This was being done already. Look at it again.", {
+        rule: "charged_meanwhile",
+        reason: "charged_meanwhile",
+      }),
+  },
   // Two series runs making one date at once (migration 0560, ADR 0500): the other one made it.
   {
     unique: ["core_recurrence_occurrence"],

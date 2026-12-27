@@ -6,7 +6,7 @@ import type { Kysely } from "kysely";
 import { z } from "zod";
 import { loadSetting } from "../orders/settings.ts";
 import { MAX_CHARGE } from "../owing/charges.ts";
-import { MAX_PAUSE_DAYS } from "../subscriptions/changes.ts";
+import { MAX_PAUSE_DAYS } from "../subscriptions/pause-terms.ts";
 
 /** What becomes of the bookings somebody has in a suspension. */
 export const BOOKINGS_CHOICES = ["give_back", "lose", "keep"] as const;

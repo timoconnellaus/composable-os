@@ -36,7 +36,7 @@ const files: Record<string, Record<string, string>> = {
 };
 const OURS = new Set(Object.keys(files));
 
-const shippedHost: ExtensionHost = {
+let shippedHost: ExtensionHost = {
   ...host,
   shipped: async () => [
     ...(await host.shipped()).filter((s) => !OURS.has(s.id)),
@@ -124,11 +124,22 @@ export const orders = (id: string) =>
   );
 
 /** A member who joined `plan` at `price` and paid on the provider's page. */
-export async function join(label: string, plan: string, priceId: string) {
-  const member = (await newCustomer(staff(), label)).principal;
+/** `family`: somebody already on file, who joins their child. */
+export async function join(
+  label: string,
+  plan: string,
+  priceId: string,
+  family?: { member: CustomerPrincipal; holderPersonId: string },
+) {
+  const member = family?.member ?? (await newCustomer(staff(), label)).principal;
   const started = await run<{ subscriptionId: string; url: string }>(
     "subscription.start",
-    { plan: { object: PLAN, id: plan }, priceId, returnUrl: RETURN },
+    {
+      plan: { object: PLAN, id: plan },
+      priceId,
+      returnUrl: RETURN,
+      ...(family ? { holderPersonId: family.holderPersonId } : {}),
+    },
     outside(member),
   );
   await pay(started.url);
@@ -167,12 +178,19 @@ export const holdings = async (member: CustomerPrincipal) =>
     )
   ).holdings;
 
-/** The business: the packs, the money and the pretend payment provider. Once, before the tests. */
-export async function openBusiness() {
+/**
+ * The business: the packs, the money and the pretend payment provider. Once, before the tests. With
+ * `extensionHost`, the packs it ships (Bookings as a gym runs it) in place of the ones above.
+ */
+export async function openBusiness(
+  packs = ["bookings", "memberships", "offers"],
+  extensionHost = shippedHost,
+) {
+  shippedHost = extensionHost;
   admin = await createAdmin();
   await setPreset("balanced");
   await refreshSchemaRegistry(db.query);
-  for (const id of ["bookings", "memberships", "offers"]) {
+  for (const id of packs) {
     await run("extension.install", { id, shipped: true }, staff());
   }
   await refreshSchemaRegistry(db.query);
@@ -195,7 +213,7 @@ export async function openBusiness() {
 }
 
 /** One step of the pretend provider's schedule: false when there is nothing left to step. */
-export async function step(id: string, what: "renew" | "fail" | "recover") {
+export async function step(id: string, what: "renew" | "fail" | "recover" | "pause_ends") {
   return stepPretendSubscription(
     integrations,
     await paymentsTarget(db.query),

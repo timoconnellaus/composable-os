@@ -70,11 +70,7 @@ export async function upcomingBookings(
       .limit(1000)
       .execute()) as Record<string, unknown>[];
     for (const row of rows) {
-      const values: Record<string, unknown> = {};
-      for (const field of object.fields) {
-        const from = viewColumnOf(field);
-        if (from && Object.hasOwn(row, from)) values[field.name] = row[from];
-      }
+      const values = valuesOf(object, row);
       const booked = await bookedThing(ctx, object, values);
       if (!booked.at || booked.at <= ctx.now || booked.at < from) continue;
       if (until && booked.at >= until) continue;
@@ -95,6 +91,36 @@ export async function upcomingBookings(
   return out
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt) || a.id.localeCompare(b.id))
     .slice(0, UPCOMING_MAX);
+}
+
+function valuesOf(object: ObjectDefinition, row: Record<string, unknown>) {
+  const values: Record<string, unknown> = {};
+  for (const field of object.fields) {
+    const from = viewColumnOf(field);
+    if (from && Object.hasOwn(row, from)) values[field.name] = row[from];
+  }
+  return values;
+}
+
+/**
+ * What a booking is of, by name ("Yoga"), for whoever holds it: a booking's own title is staff's, and
+ * may be the person's name. Its object's label when nothing says.
+ */
+export async function bookedTitle(
+  ctx: HandlerContext,
+  booking: { type: string; id: string },
+): Promise<string> {
+  const object = getObject(booking.type);
+  if (!object) return "";
+  const org = orgReader(ctx.db);
+  // biome-ignore lint/suspicious/noExplicitAny: extension views are not in the typed schema.
+  const row = (await (ctx.db as Kysely<any>)
+    .selectFrom(visibleSource(org, object))
+    .selectAll()
+    .where("id", "=", booking.id)
+    .executeTakeFirst()) as Record<string, unknown> | undefined;
+  const kind = row && (await bookedThing(ctx, object, valuesOf(object, row))).what[0];
+  return (kind ? await titleOf(org, kind.object, kind.id) : null) ?? object.label;
 }
 
 /**

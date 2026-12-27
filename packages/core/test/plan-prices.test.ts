@@ -461,6 +461,7 @@ describe("a plan paid once, upfront (criterion 4)", () => {
       asked: 0,
       ended: 0,
       leaving: 0,
+      pauses: 0,
       repriced: 0,
       started: 0,
     });
@@ -469,6 +470,7 @@ describe("a plan paid once, upfront (criterion 4)", () => {
       asked: 0,
       ended: 1,
       leaving: 0,
+      pauses: 0,
       repriced: 0,
       started: 0,
     });
@@ -491,6 +493,7 @@ describe("a plan paid once, upfront (criterion 4)", () => {
       asked: 0,
       ended: 1,
       leaving: 0,
+      pauses: 0,
       repriced: 0,
       started: 0,
     });
@@ -651,9 +654,8 @@ describe("one payment day for everybody (criterion 5)", () => {
     const asked = gw.changes.length;
     for (const from of [undefined, plusDays(now, 7)]) {
       expect(await refusal(pause(from))).toMatchObject({
-        message:
-          "This can't be paused yet: its regular payments start on 4 Feb 2027. Pause it after that day's payment",
-        details: { rule: "before_payment_day" },
+        message: "They can pause from Thu 4 Feb, once their first regular payment is taken.",
+        details: { rule: "pause_not_started", liftsOn: "2027-02-04" },
       });
     }
     expect(gw.changes.length).toBe(asked);

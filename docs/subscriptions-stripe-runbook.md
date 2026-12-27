@@ -342,6 +342,30 @@ been run.** Use a test clock for each customer, with dates close to today.
     cool off. **Check 73:** the refund waiting in Approvals is $134, and Stripe refunds that amount with its
     tax.
 
+## 12. Pausing with rules and fees (stage 162, ADRs 2220 to 2224)
+**No business charges for a pause until this part has been run.** Use a test clock for each customer. The
+plan is $64 every 2 weeks, with pauses of 1 to 8 weeks at $5 a week and a 12 month contract.
+
+1. **A short pause.** Pause for 2 weeks from today, 4 days after a payment. **Check 74:** Stripe's
+   subscription is `paused` with no invoice in between. Two days before the end, "Pause" for $10 waits on the
+   customer. On the day, one invoice has $64, the credit for the unused days and the $10, and its total is the
+   next payment the member was shown.
+2. **Back early.** Pause for 3 weeks and come back after 10 days. **Check 75:** one invoice that day, with a
+   $10 fee, for the amount the screen showed. There is no second one on the old date.
+3. **A long pause.** Pause for 8 weeks. **Check 76:** at each usual payment date an order for $10 is charged to
+   the card on the subscription, once, with nobody there. Together with the last one on the day they are back
+   they come to $40.
+4. **A card that wants its bank.** The same with a card that asks for confirmation. **Check 77:** the charge is
+   refused, the order stays owed and is not tried again, and the member can pay it from their account.
+5. **Longer, then longer again.** Move a running pause's end twice. **Check 78:** the subscription stays
+   paused past the first two dates and starts once, on the last.
+6. **Starting on a payment day.** Plan a pause from the next payment day. **Check 79:** the payment of that day
+   is not taken. If Stripe makes the invoice first, record it: the host must then start the pause earlier.
+7. **No set end.** Pause for a special reason with no end and advance 11 months. **Check 80:** the host has
+   moved the end on and the subscription is still paused.
+8. **The contract.** After check 74, **check 81:** the host's contract end is 14 days later, and a price that
+   was going to move does so 14 days later too.
+
 ## Afterwards
 Cancel the test subscriptions, delete the test clock if you made one, set customer sign-up back to
 what it was, and record the date, who ran it and every check's result in this file's status line.

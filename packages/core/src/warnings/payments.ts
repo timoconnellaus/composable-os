@@ -22,7 +22,8 @@ import {
   askPauseAgain,
   type ChangeRow,
   isOpen,
-  MAX_PAUSE_DAYS,
+  keptWithMove,
+  movedBySuspension,
   movePauseEnd,
   requestPause,
   requestUnpause,
@@ -33,6 +34,7 @@ import { endedAtProvider } from "../subscriptions/cooling-off.ts";
 import type { SubscriptionRow } from "../subscriptions/events.ts";
 import { isWaiting } from "../subscriptions/health-wait.ts";
 import { openLeaving } from "../subscriptions/leaving.ts";
+import { MAX_PAUSE_DAYS } from "../subscriptions/pause-terms.ts";
 import { type Asked, cancelNow } from "../subscriptions/subscriptions.ts";
 import { approvalState, TURNED_DOWN, WAITS, withdrawApproval } from "./approvals.ts";
 import { type Stopped, standing } from "./standing.ts";
@@ -141,7 +143,10 @@ async function moveAsked(
   }
   const approval = await approvalState(db, change.approval_id, now);
   if (approval === "waiting") return { kind: "stuck", why: WAITS };
-  if (approval === "given") return { kind: "moved", change };
+  if (approval === "given") {
+    // One of their own is written with what it brings (subscriptions/pausing.ts), within the minute.
+    return movedBySuspension(keptWithMove(change)) ? { kind: "moved", change } : { kind: "kept" };
+  }
   return approval === "turned_down" && at(change.updated_at) >= at(since)
     ? { kind: "stuck", why: TURNED_DOWN }
     : null;

@@ -1,5 +1,5 @@
 // Stage 161 (ADRs 2210 to 2215): notice, contracts and leaving, in the host, against a small
-// provider that keeps a subscription's schedule (`Schedule`) and does what it was asked. The same
+// provider that keeps a subscription's schedule (schedule-double.ts) and does what it was asked. The same
 // rules over the real gatekeeper and its test provider are in apps/runner/test/leaving.test.ts.
 //
 // What is checked, by the write-up's "done when":
@@ -14,12 +14,8 @@ import { validateManifest } from "@composable-os/sdk";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type ActingUser,
-  addPeriods,
   memoryEventSink,
   newId,
-  type PaymentsEvent,
-  type ProviderInvoice,
-  type ProviderSubscription,
   runOwingDue,
   runPlanPriceSweep,
   sendSubscriptionMail,
@@ -39,6 +35,7 @@ import {
 } from "./order-fixtures.ts";
 import { paymentsDouble } from "./payments-double.ts";
 import { planPricesFixture } from "./plan-prices-fixture.ts";
+import { partOf, scheduleDouble } from "./schedule-double.ts";
 
 const GYM = extId("leaving");
 const POINT = `lv${Date.now().toString(36)}`;
@@ -113,146 +110,14 @@ const TWO_AND_200 = {
   leaveReasons: "Medical, Moving away",
 };
 
-type Trigger = Extract<PaymentsEvent, { kind: "subscription" }>["trigger"];
-const partOf = (amount: number, from: string, until: string, to: string) =>
-  Math.round(
-    (amount * (Date.parse(until) - Date.parse(from))) / (Date.parse(to) - Date.parse(from)),
-  );
-
-/** The provider's subscription: it ends when it was asked to, its last payment by the time used. */
-class Schedule {
-  sub: ProviderSubscription;
-  private seen = 0;
-  private asked = 0;
-  taken: number[] = [];
-  constructor(readonly id: string) {
-    const page = this.page();
-    const free = page.trialEnd ?? null;
-    this.sub = {
-      provider: "fake",
-      ref: `fsub_${id}`,
-      customerRef: `fcus_${id}`,
-      subscriptionId: id,
-      status: free ? "trialing" : "active",
-      amount: page.amount,
-      currency: CURRENCY,
-      interval: page.interval,
-      intervalCount: page.intervalCount,
-      cancelAtPeriodEnd: false,
-      cancelAt: null,
-      trialEnd: free,
-      currentPeriodStart: now,
-      currentPeriodEnd: free ?? addPeriods(now, page.interval, page.intervalCount),
-      canceledAt: null,
-      endedAt: null,
-      endReason: null,
-      observedAt: now,
-    };
-  }
-  page() {
-    return gw.subscriptions.find((s) => s.subscriptionId === this.id) as unknown as {
-      amount: number;
-      interval: "week" | "month";
-      intervalCount: number;
-      trialEnd?: string;
-      fees?: { amount: number }[];
-    };
-  }
-  deliver(trigger: Trigger, invoice?: ProviderInvoice) {
-    this.seen += 1;
-    this.sub = { ...this.sub, observedAt: new Date(Date.parse(now) + this.seen).toISOString() };
-    return payments.deliver(
-      {
-        kind: "subscription",
-        provider: "fake",
-        eventId: `fevt_${unique("s")}`,
-        trigger,
-        subscription: this.sub,
-        ...(invoice ? { invoice } : {}),
-        occurredAt: now,
-      },
-      clock,
-    );
-  }
-  invoice(amount: number, billingReason: string, more: Partial<ProviderInvoice> = {}) {
-    this.taken.push(amount);
-    return {
-      ref: `fin_${unique("i")}`,
-      status: "paid",
-      amountPaid: amount,
-      amountDue: amount,
-      currency: CURRENCY,
-      paymentRef: amount ? `fpi_${unique("p")}` : null,
-      periodStart: this.sub.currentPeriodStart ?? now,
-      periodEnd: this.sub.currentPeriodEnd ?? now,
-      billingReason,
-      attemptCount: 1,
-      nextAttemptAt: null,
-      hostedUrl: null,
-      ...more,
-    } as ProviderInvoice;
-  }
-  async paid() {
-    await this.deliver("checkout_completed");
-    const { fees = [], amount, trialEnd } = this.page();
-    const total = (trialEnd ? 0 : amount) + fees.reduce((sum, f) => sum + f.amount, 0);
-    if (total) await this.deliver("invoice_paid", this.invoice(total, "subscription_create"));
-    return this;
-  }
-  /** Every ask of the host's since the last look, done and told back. */
-  async hear() {
-    const asks = gw.changes.filter((c) => c.request.subscriptionId === this.id).slice(this.asked);
-    this.asked += asks.length;
-    for (const { method, request } of asks) {
-      if (method === "cancelSubscription") {
-        this.sub =
-          request.when === "period_end"
-            ? { ...this.sub, cancelAtPeriodEnd: true }
-            : request.when === "at"
-              ? { ...this.sub, cancelAt: String(request.at) }
-              : { ...this.sub, status: "canceled", endedAt: now, endReason: "requested" };
-        await this.deliver(request.when === "now" ? "deleted" : "updated");
-      }
-      if (method === "resumeSubscription") {
-        this.sub = { ...this.sub, cancelAtPeriodEnd: false, cancelAt: null };
-        await this.deliver("updated");
-      }
-    }
-    return asks.map((a) => a.request);
-  }
-  /** On to the next payment, or the end. False when it ended. */
-  async renew(): Promise<boolean> {
-    await this.hear();
-    now = this.sub.currentPeriodEnd as string;
-    const { cancelAt } = this.sub;
-    if (this.sub.cancelAtPeriodEnd || (cancelAt && cancelAt <= now)) {
-      this.sub = { ...this.sub, status: "canceled", endedAt: now, endReason: "requested" };
-      await this.deliver("deleted");
-      return false;
-    }
-    const whole = addPeriods(now, this.sub.interval as "month", this.sub.intervalCount);
-    const end = cancelAt && cancelAt < whole ? cancelAt : whole;
-    this.sub = {
-      ...this.sub,
-      status: "active",
-      currentPeriodStart: now,
-      currentPeriodEnd: end,
-    };
-    const charges = [...gw.charges].filter(
-      ([ref, c]) => c.subscriptionRef === this.sub.ref && !gw.charged.has(ref),
-    );
-    for (const [ref] of charges) gw.charged.add(ref);
-    const total =
-      partOf(this.sub.amount, now, end, whole) + charges.reduce((sum, [, c]) => sum + c.amount, 0);
-    await this.deliver(
-      "invoice_paid",
-      this.invoice(total, "subscription_cycle", {
-        charges: charges.map(([ref, c]) => ({ chargeId: c.chargeId, ref, amount: c.amount })),
-      }),
-    );
-    return true;
-  }
-}
+const Schedule = scheduleDouble(payments, {
+  get now() {
+    return now;
+  },
+  set now(moment) {
+    now = moment;
+  },
+});
 
 async function join(buyer: Buyer, bought: Bought, more = {}) {
   const started = await run<{ subscriptionId: string; startsOn: string | null; today: number }>(

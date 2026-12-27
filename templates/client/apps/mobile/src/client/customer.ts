@@ -946,7 +946,7 @@ export type Operations = {
   "owing.get": {
     kind: "query";
     input: { personId?: string };
-    output: { owed: ({ kind: ("payment") | ("order") | ("subscription"); id: string; title: string; amount: number; currency: string; since: string; attempts: (number) | (null); nextAttemptAt: (string) | (null); payUrl: (string) | (null) })[]; total: { currency: string; amount: number }[]; next: { subscriptionId: string; title: string; at: string; currency: string; plan: number; charges: { id: string; title: string; amount: number }[]; total: number }[] };
+    output: { owed: ({ kind: ("payment") | ("order") | ("subscription"); id: string; title: string; amount: number; currency: string; since: string; attempts: (number) | (null); nextAttemptAt: (string) | (null); payUrl: (string) | (null) })[]; total: { currency: string; amount: number }[]; next: ({ subscriptionId: string; title: string; at: string; currency: string; plan: number; charges: ({ id: (string) | (null); title: string; amount: number })[]; total: number })[] };
   };
   /**
    * Which of some records with ages (plans, passes, class types) fit a person today. fits is true, false, or null when it has ages and the person has no date of birth. words says the ages in force, null when anyone may. Staff ask about anyone they see; a customer about themselves or someone they act for. Read-only.
@@ -1181,6 +1181,38 @@ export type Operations = {
     output: { offers: { id: string; planObject: string; planId: string; freeUntil: string; chargedNow: boolean; askUs: boolean }[] };
   };
   /**
+   * Pause a subscription for a set time (a membership, for travel or an injury), by its rules (subscription.pausing says them, and what it comes to): from `startsOn` (today when left out) until `backOn`. While it is paused the payment provider charges nothing of the price, and what the subscription gives stops (no classes, no access); on the day they are back the provider charges a new period, less the unused time of the one it was paused in. A fee, when the rules have one, goes on that payment, or at each usual payment date in a longer pause. Bookings inside it are cancelled. A signed-in customer pauses their own, where its rules let them; staff any, with subscriptions:manage, and may give a special reason, no set end for one that allows it, no fee, an exact moment, or go past a rule (`anyway`). Asked of the payment provider: the subscription shows it paused once the provider confirms. A person decides, not an AI assistant.
+   */
+  "subscription.pause": {
+    kind: "mutation";
+    input: { id: string; startsOn?: string; backOn?: string; seen?: { backOn?: string; fee: number; nextPayment: number }; from?: string; until?: string; reason?: string; special?: string; noEnd?: boolean; free?: boolean; anyway?: { rules: (("no_pause") | ("pause_special") | ("pause_owes") | ("pause_first") | ("pause_notice") | ("pause_day") | ("pause_length") | ("pause_times") | ("pause_limit"))[]; reason: string } };
+    output: { id: string; changeId: string; from: (string) | (null); until: string; asked: ("sent") | ("pending") | ("unknown"); requested: true };
+  };
+  /**
+   * Ask staff to pause your own subscription: for one of the business's special reasons (subscription.pausing lists them; some need a photo of the proof), or on a plan where staff agree to every pause. It carries on until they answer. `takeBack` withdraws what you asked.
+   */
+  "subscription.pauseAsk": {
+    kind: "mutation";
+    input: { id: string; special?: string; why?: string; proof?: string; startsOn?: string; backOn?: string; takeBack?: boolean };
+    output: { id: string; askId: string; state: ("asked") | ("withdrawn") };
+  };
+  /**
+   * Give the pause a subscription is in another end: longer, or shorter and still ahead (to end it today, subscription.unpause). It is judged by the same rules as one pause of its whole length, and nothing is charged for it now. Bookings inside the longer pause are cancelled. A signed-in customer changes their own, but for a pause staff gave for a special reason; staff any, with subscriptions:manage, past a rule with `anyway`. A person decides, not an AI assistant.
+   */
+  "subscription.pauseUntil": {
+    kind: "mutation";
+    input: { id: string; backOn?: string; seen?: { backOn?: string; fee: number; nextPayment: number }; until?: string; noEnd?: boolean; anyway?: { rules: (("no_pause") | ("pause_special") | ("pause_owes") | ("pause_first") | ("pause_notice") | ("pause_day") | ("pause_length") | ("pause_times") | ("pause_limit"))[]; reason: string } };
+    output: { id: string; changeId: string; backOn: string; asked: ("sent") | ("pending") | ("unknown"); requested: true };
+  };
+  /**
+   * What pausing a subscription takes, before anybody asks: whether it can be paused, the rule that stops it and the day that lifts, every length allowed from a day with its fee, the day they are back, the next payment, what is left of the yearly limit, the contract's new end and the bookings that would be cancelled; and for one that is paused, what coming back now or later comes to. A signed-in customer reads their own. The special reason, why and the proof are for the person and staff with subscriptions:manage. Read-only.
+   */
+  "subscription.pausing": {
+    kind: "query";
+    input: { ids: string[]; startsOn?: string; backOn?: string; special?: string; free?: boolean };
+    output: { items: ({ id: string; terms: ({ who: ("members") | ("ask") | ("special") | ("staff"); allowed: boolean; unit: ("weeks") | ("months") | ("days"); min: number; max: number; step: (number) | (null); most: ({ in: ("year") | ("rolling"); length: (number) | (null); times: (number) | (null) }) | (null); noticeDays: number; fee: ({ how: ("free") | ("once") | ("week") | ("month") | ("share"); amount?: number; percent?: number; unit?: ("weeks") | ("months") }) | (null); starts: ("any") | ("payment"); notFirst: ({ unit: ("weeks") | ("months") | ("contract"); count?: number }) | (null); adds: boolean }) | (null); can: boolean; refusal: ({ rule: ("no_pause") | ("pause_special") | ("pause_owes") | ("pause_first") | ("pause_notice") | ("pause_day") | ("pause_length") | ("pause_times") | ("pause_limit") | ("pause_staff") | ("pause_not_started") | ("ending") | ("change_open") | ("paused_already") | ("suspended") | ("over"); message: string; liftsOn: (string) | (null); owed: ({ amount: number; currency: string }) | (null) }) | (null); reasons: ({ id: string; name: string; longest: ({ unit: ("weeks") | ("months"); count: number }) | (null); free: boolean; proof: boolean })[]; canAsk: boolean; soonest: string; soonestWhy: (string) | (null); latest: string; paymentDays: string[]; startsOn: string; lengths: ({ backOn: string; until: string; length: number; fee: number; feeAt: { at: string; amount: number }[]; nextPayment: { at: string; amount: number; fee: number }; contractEndsOn: (string) | (null); left: ({ length: (number) | (null); times: (number) | (null) }) | (null); count: (number) | (null) })[]; chosen: ({ backOn: string; until: string; length: number; fee: number; feeAt: { at: string; amount: number }[]; nextPayment: { at: string; amount: number; fee: number }; contractEndsOn: (string) | (null); left: ({ length: (number) | (null); times: (number) | (null) }) | (null); refusals: ({ rule: ("no_pause") | ("pause_special") | ("pause_owes") | ("pause_first") | ("pause_notice") | ("pause_day") | ("pause_length") | ("pause_times") | ("pause_limit") | ("pause_staff") | ("pause_not_started") | ("ending") | ("change_open") | ("paused_already") | ("suspended") | ("over"); message: string; liftsOn: (string) | (null); owed: ({ amount: number; currency: string }) | (null) })[] }) | (null); left: ({ length: (number) | (null); times: (number) | (null) }) | (null); bookings: { title: string; startsAt: string }[]; pause: ({ changeId: string; state: ("planned") | ("paused"); startsOn: string; suspended: boolean; backOn: (string) | (null); special: (string) | (null); pastRules: ({ rules: string[]; reason: string }) | (null); asked: (("sent") | ("pending") | ("unknown") | ("refused")) | (null); atEnd: ({ backOn: string; until: string; length: number; fee: number; feeAt: { at: string; amount: number }[]; nextPayment: { at: string; amount: number; fee: number }; contractEndsOn: (string) | (null); left: ({ length: (number) | (null); times: (number) | (null) }) | (null) }) | (null); endNow: ({ backOn: string; until: string; length: number; fee: number; feeAt: { at: string; amount: number }[]; nextPayment: { at: string; amount: number; fee: number }; contractEndsOn: (string) | (null); left: ({ length: (number) | (null); times: (number) | (null) }) | (null) }) | (null); canEnd: boolean; longer: ({ backOn: string; until: string; length: number; fee: number; feeAt: { at: string; amount: number }[]; nextPayment: { at: string; amount: number; fee: number }; contractEndsOn: (string) | (null); left: ({ length: (number) | (null); times: (number) | (null) }) | (null); count: (number) | (null) })[] }) | (null); ask: ({ id: string; askedAt: string; special: (string) | (null); why: (string) | (null); proof: (string) | (null); startsOn: (string) | (null); backOn: (string) | (null) }) | (null); answered: ({ at: string; answer: (string) | (null) }) | (null) })[] };
+  };
+  /**
    * One subscription's payments, newest first: each paid period with when the host recorded it paid, what was paid and what of it was refunded since, in minor units. While a payment is failing (past due), `failing` says since when, the period's price that is owed and when what the subscription gives stops if it stays unpaid; null otherwise. The provider retries on its own schedule: its next try and the card are not the host's. A signed-in customer asks about a subscription they pay for only; another's is not found. Read-only.
    */
   "subscription.payments": {
@@ -1227,6 +1259,14 @@ export type Operations = {
     kind: "mutation";
     input: { plan: { object: string; id: string }; priceId?: string; location?: string; offerId?: string; holderPersonId?: string; code?: string; startsOn?: string };
     output: { subscriptionId: string; url: string; amount: number; currency: string; interval: ("week") | ("month") | ("year"); intervalCount: number; today: number; fees: { id: string; name: string; amount: number }[]; committedUntil: (string) | (null); trialDays: (number) | (null); freeUntil: (string) | (null); startsOn: (string) | (null); noTrial: (("sign_in") | ("used") | ("permission") | ("held") | ("unconfirmed") | ("continuation")) | (null); waits: boolean; expiresAt: (string) | (null) };
+  };
+  /**
+   * End a subscription's pause now, before its date: the payment provider resumes it and charges a new period from today, less what was paid for and not used, with the fee for the days it was paused; what it gives starts again once the provider confirms. Or withdraw a pause that has not started. Refused while a suspension stops their payments. A signed-in customer ends their own; staff any, with subscriptions:manage. A person decides, not an AI assistant.
+   */
+  "subscription.unpause": {
+    kind: "mutation";
+    input: { id: string; seen?: { backOn?: string; fee: number; nextPayment: number }; reason?: string };
+    output: { id: string; asked: ("sent") | ("pending") | ("unknown"); requested: true };
   };
   /**
    * Answer an ask about a place that came free: yes moves the waiting record into the place kept for it and spends what that spends; no passes the place to the next, and the record stays on the waitlist. A customer answers for their own record or a linked child's; staff for anyone. Refused when the time to say yes has passed or it was answered already (rule waitlist, reason gone), when it is not waiting (not_waiting) or was never asked (not_asked). A yes that cannot be booked is refused with the reason (all that booking it themselves would ask of them: on hold, their age, what it needs first, a parent's signature, agreements, gear), and the ask stays open until its time.
@@ -1394,21 +1434,26 @@ export const operations = {
   "signing.sign": { kind: "mutation", invalidates: ["signing.view"] },
   "signing.view": { kind: "query", invalidates: [] },
   "stock.get": { kind: "query", invalidates: [] },
-  "subscription.cancel": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.inAppState","subscription.leaving","subscription.list","subscription.offer.mine","subscription.payments","subscription.portal","subscription.quote"] },
-  "subscription.change": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.inAppState","subscription.leaving","subscription.list","subscription.offer.mine","subscription.payments","subscription.portal","subscription.quote"] },
-  "subscription.coolOff": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.inAppState","subscription.leaving","subscription.list","subscription.offer.mine","subscription.payments","subscription.portal","subscription.quote"] },
+  "subscription.cancel": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.inAppState","subscription.leaving","subscription.list","subscription.offer.mine","subscription.pausing","subscription.payments","subscription.portal","subscription.quote"] },
+  "subscription.change": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.inAppState","subscription.leaving","subscription.list","subscription.offer.mine","subscription.pausing","subscription.payments","subscription.portal","subscription.quote"] },
+  "subscription.coolOff": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.inAppState","subscription.leaving","subscription.list","subscription.offer.mine","subscription.pausing","subscription.payments","subscription.portal","subscription.quote"] },
   "subscription.coolingOff": { kind: "query", invalidates: [] },
   "subscription.get": { kind: "query", invalidates: [] },
   "subscription.inAppState": { kind: "query", invalidates: [] },
   "subscription.leaving": { kind: "query", invalidates: [] },
   "subscription.list": { kind: "query", invalidates: [] },
   "subscription.offer.mine": { kind: "query", invalidates: [] },
+  "subscription.pause": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.inAppState","subscription.leaving","subscription.list","subscription.offer.mine","subscription.pausing","subscription.payments","subscription.portal","subscription.quote"] },
+  "subscription.pauseAsk": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.inAppState","subscription.leaving","subscription.list","subscription.offer.mine","subscription.pausing","subscription.payments","subscription.portal","subscription.quote"] },
+  "subscription.pauseUntil": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.inAppState","subscription.leaving","subscription.list","subscription.offer.mine","subscription.pausing","subscription.payments","subscription.portal","subscription.quote"] },
+  "subscription.pausing": { kind: "query", invalidates: [] },
   "subscription.payments": { kind: "query", invalidates: [] },
   "subscription.portal": { kind: "query", invalidates: [] },
   "subscription.quote": { kind: "query", invalidates: [] },
-  "subscription.resume": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.inAppState","subscription.leaving","subscription.list","subscription.offer.mine","subscription.payments","subscription.portal","subscription.quote"] },
-  "subscription.start": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.inAppState","subscription.leaving","subscription.list","subscription.offer.mine","subscription.payments","subscription.portal","subscription.quote"] },
-  "subscription.startInApp": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.inAppState","subscription.leaving","subscription.list","subscription.offer.mine","subscription.payments","subscription.portal","subscription.quote"] },
+  "subscription.resume": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.inAppState","subscription.leaving","subscription.list","subscription.offer.mine","subscription.pausing","subscription.payments","subscription.portal","subscription.quote"] },
+  "subscription.start": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.inAppState","subscription.leaving","subscription.list","subscription.offer.mine","subscription.pausing","subscription.payments","subscription.portal","subscription.quote"] },
+  "subscription.startInApp": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.inAppState","subscription.leaving","subscription.list","subscription.offer.mine","subscription.pausing","subscription.payments","subscription.portal","subscription.quote"] },
+  "subscription.unpause": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.inAppState","subscription.leaving","subscription.list","subscription.offer.mine","subscription.pausing","subscription.payments","subscription.portal","subscription.quote"] },
   "waitlist.answer": { kind: "mutation", invalidates: ["waitlist.position"] },
   "waitlist.position": { kind: "query", invalidates: [] },
   "wording.numbers": { kind: "query", invalidates: [] },

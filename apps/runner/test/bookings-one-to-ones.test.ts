@@ -510,6 +510,7 @@ describe("what pays, moving and cancelling (criteria 3, 8)", () => {
 });
 
 describe("whose it is (criterion 4)", () => {
+  // Many steps, each its own call: 9 s here, 12 to 20 s on the slower CI machines.
   it("books a linked child with the child's pack, and nobody else's child, pass or booking", async () => {
     const coach = await newCoach();
     const { serviceId } = await newOneToOne([coach]);
@@ -579,7 +580,7 @@ describe("whose it is (criterion 4)", () => {
     expect(asked.result).toBe("refused");
     expect(await left(pass)).toBe(9);
     expect((await get(APPT, booked.appointmentId as string)).state).toBe("booked");
-  });
+  }, 60_000);
 });
 
 describe("someone who may not book just now (stages 144 and 146)", () => {
