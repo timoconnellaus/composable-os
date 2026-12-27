@@ -14,5 +14,11 @@
     "types": [],
     "rootDirs": [".", "../../../blocks"]
   },
-  "include": ["community-check/*.tsx", "community-posts/*.tsx", "community-settings/*.tsx"]
+  "include": [
+    "community-chats/*.tsx",
+    "community-check/*.tsx",
+    "community-people/*.tsx",
+    "community-posts/*.tsx",
+    "community-settings/*.tsx"
+  ]
 }

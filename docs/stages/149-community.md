@@ -56,7 +56,7 @@ switch.
 
 ## Not here
 
-Photos (pieces 10 and 16), group chats (19), shout-outs (49), one member messaging another (left
+Photos (pieces 10 and 16), group chats (piece 19: stage [159](159-group-chats.md)), shout-outs (49), one member messaging another (left
 out on purpose), and the Home feed that puts posts beside what's on (16).
 
 ## Acceptance criteria

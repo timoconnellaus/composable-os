@@ -7,6 +7,7 @@ export * from "./ages.ts";
 export * from "./agreements.ts";
 export * from "./binding.ts";
 export * from "./calendar.ts";
+export * from "./chats.ts";
 export * from "./client.ts";
 export * from "./credit.ts";
 export * from "./display.ts";
