@@ -31,6 +31,8 @@ import { FieldError } from "../ui-field/field.tsx";
 export interface SubscriptionsPartWords {
   cancel?: string;
   resume?: string;
+  /** Said once they have kept it going. */
+  resumed?: string;
   /** Asked before cancelling. */
   confirmCancel?: string;
   /** Under the title, in place of the price per period. */
@@ -43,6 +45,8 @@ export function MySubscriptions<S extends AccountSubscription>({
   about,
   change,
   cancellable,
+  resumable,
+  onCancel,
   status = subscriptionStatus,
   words = {},
   empty = "You have no subscription.",
@@ -57,6 +61,13 @@ export function MySubscriptions<S extends AccountSubscription>({
   change?: (sub: S) => ReactNode;
   /** Whether Cancel shows, beyond the host's answer that it does not already end. */
   cancellable?: (sub: S) => boolean;
+  /** Whether the section keeps one going, where the host's own mark does not say it is ending. */
+  resumable?: (sub: S) => boolean;
+  /**
+   * Opens the pack's own cancel screen, which says the last day and what is still to pay first
+   * (stage 161). Left out, it asks here and ends with the period.
+   */
+  onCancel?: (sub: S) => void;
   /** A subscription's state in words (a pack's own, which knows its pauses). */
   status?: (sub: S) => string;
   words?: SubscriptionsPartWords;
@@ -78,11 +89,15 @@ export function MySubscriptions<S extends AccountSubscription>({
     return empty === null ? null : <p className="text-muted-foreground text-sm">{empty}</p>;
   }
 
-  async function act(what: "cancel" | "resume", run: () => Promise<unknown>) {
+  async function act(what: "cancel" | "resume", run: () => Promise<unknown>, done?: string) {
     setProblem(null);
     setSaid(null);
     try {
-      setSaid(askedWords(what, await run()));
+      const answer = await run();
+      // A pack's own words are for one that went through; the others say what happens now.
+      const { asked } = (answer ?? {}) as { asked?: unknown };
+      const through = !asked || asked === "sent";
+      setSaid(through && done ? done : askedWords(what, answer));
       subscriptions.refetch?.();
     } catch (e) {
       setProblem(askErrorWords(what, e));
@@ -109,10 +124,12 @@ export function MySubscriptions<S extends AccountSubscription>({
                   Confirm your payment
                 </Button>
               ) : null}
-              {canResume(sub) ? (
+              {canResume(sub) || resumable?.(sub) ? (
                 <Button
                   disabled={busy}
-                  onClick={() => void act("resume", () => resume.mutateAsync({ id: sub.id }))}
+                  onClick={() =>
+                    void act("resume", () => resume.mutateAsync({ id: sub.id }), words.resumed)
+                  }
                 >
                   {words.resume ?? "Keep it going"}
                 </Button>
@@ -122,6 +139,10 @@ export function MySubscriptions<S extends AccountSubscription>({
                   variant="outline"
                   disabled={busy}
                   onClick={() => {
+                    if (onCancel) {
+                      onCancel(sub);
+                      return;
+                    }
                     if (
                       !window.confirm(
                         words.confirmCancel ?? "Cancel? It stays yours until the period ends.",

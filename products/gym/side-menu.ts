@@ -297,7 +297,14 @@ export const sideMenu: SideMenu = {
               },
             },
           ],
-          words: ["owes money", "to sort", "failed payments", "debts", "memberships"],
+          words: [
+            "owes money",
+            "to sort",
+            "failed payments",
+            "debts",
+            "memberships",
+            "asked to cancel",
+          ],
         },
         { key: "payments", label: "Payments", holds: [{ core: "orders" }], words: ["orders"] },
         {

@@ -24,15 +24,18 @@ import type { MembershipsHooks, PassType, Plan } from "@composable-os/pack-membe
 import {
   afterWords,
   allowsWords,
+  cancelWords,
   everyOf,
   feeRows,
   formatPrice,
+  joinRows,
   leadPrice,
   leadPriceWords,
   lengthWords,
   needOf,
   needsLineOf,
   offered,
+  openPrice,
   paymentRows,
   planOffer,
   plansShown,
@@ -508,8 +511,14 @@ function PlanPage({
   const quote = memberships.useQuote(
     plan.id,
     price && !need ? { id: price.id, once: price.unit === "once" } : null,
-    child?.personId,
+    { forPersonId: child?.personId },
   );
+  // The notice is the plan's: the price with no length says it, whichever price is chosen.
+  const open = memberships.useQuote(
+    plan.id,
+    openPrice(plan.prices.filter((p) => !needOf(plan, p))),
+  );
+  const cancel = open.data ? cancelWords(open.data.leaving) : "";
   const comes = quote.data && quote.data.priceId === price?.id ? quote.data : null;
   const rows = comes ? paymentRows(comes) : [];
   const then = comes ? thenWords(comes) : null;
@@ -537,7 +546,9 @@ function PlanPage({
                   selected={p.id === price.id}
                   title={`${lengthWords(p)}, ${shown.amount} ${shown.per}`}
                   detail={[
-                    [forWords(p.who), afterWords(p, p.next, currency)].filter(Boolean).join(" · "),
+                    [forWords(p.who), afterWords(p, p.next, currency, cancel)]
+                      .filter(Boolean)
+                      .join(" · "),
                     offer?.cheaper ? `${offer.title}: ${offer.now}` : null,
                     offer?.gift ? `Free with it: ${offer.gift}` : null,
                     openWords(p.who.needs),
@@ -590,14 +601,9 @@ function PlanPage({
                   value={formatDay(comes.freeUntil)}
                 />
               ) : null}
-              {comes.committedUntil ? (
-                <Fact
-                  label={t("gym.memberships.plans.contract")}
-                  value={t("gym.memberships.plans.contractToDay", {
-                    day: formatDay(comes.committedUntil),
-                  })}
-                />
-              ) : null}
+              {joinRows(comes).map((row) => (
+                <Fact key={row.label} label={row.label} value={row.value} />
+              ))}
               {comes.endsAt ? (
                 <Fact label={t("gym.memberships.plans.endsOn")} value={formatDay(comes.endsAt)} />
               ) : null}

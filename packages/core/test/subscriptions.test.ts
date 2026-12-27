@@ -910,7 +910,7 @@ describe("the payer's own cancel, resume and portal", () => {
       expect(theirs).toMatchObject({ code: "conflict", details: { rule: "provider_refused" } });
       expect(theirs.message).toMatch(/by the provider|at the gatekeeper/);
       expect((await subscriptionRow(id))?.cancel_at_period_end).toBe(false);
-      expect(await run("subscription.cancel", { id }, as(buyer))).toEqual({
+      expect(await run("subscription.cancel", { id }, as(buyer))).toMatchObject({
         id,
         asked: "sent",
         requested: true,

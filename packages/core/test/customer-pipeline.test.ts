@@ -282,6 +282,7 @@ describe("default closed (criterion 1)", () => {
       "subscription.coolingOff",
       "subscription.get",
       "subscription.inAppState",
+      "subscription.leaving",
       "subscription.list",
       // Stage 32a step 4 (ADR 0491): a customer's own continuation offers.
       "subscription.offer.mine",
@@ -881,6 +882,8 @@ describe("the closed handler context (ADR 0413)", () => {
       "subscription.coolingOff",
       "subscription.coolOff",
       "subscription.inAppState",
+      // Stage 161 (ADR 2212): a payer reads their last day and what is still to pay, first.
+      "subscription.leaving",
       "subscription.offer.mine",
       // ADR 1750: a payer reads their own paid periods and a failing payment.
       "subscription.payments",

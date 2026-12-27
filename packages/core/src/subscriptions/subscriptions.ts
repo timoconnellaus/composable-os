@@ -42,6 +42,7 @@ import { holdsPermission, placedAs } from "../principals.ts";
 import { letPast } from "../records/anyway.ts";
 import { callerOf } from "../records/transitions.ts";
 import { loadGeneralSettings } from "../settings.ts";
+import { localParts } from "../time/local.ts";
 import { enforceWhoPurchase, WHO_RULES } from "../who-can/enforce.ts";
 import { callOutcomeOf, POLICY_DENIED } from "./changes.ts";
 import { coolingOffDaysNow, coolOffOpen, endedAtProvider } from "./cooling-off.ts";
@@ -60,8 +61,11 @@ import { refuseWithoutBoth } from "./erase.ts";
 import { loadSubscriptionRow, type SubscriptionRow } from "./events.ts";
 import { feesFor, feesTotal, type JoiningFee } from "./fees.ts";
 import { isWaiting, keepWait, waitAtMost } from "./health-wait.ts";
+import { forgoLeavingFee, stay } from "./leaving.ts";
+import { contractPayments } from "./leaving-terms.ts";
 import { holdOfferStatements, prepareOfferTake } from "./offers.ts";
 import { type PlanPrice, priceItem } from "./prices.ts";
+import { morningOf, startChoice, startOn } from "./start-later.ts";
 import {
   decideTrial,
   holdTrialStatement,
@@ -98,6 +102,8 @@ export interface StartedSubscription {
   trialDays: number | null;
   /** Free until this moment (a continuation offer taken), then charged; null otherwise. */
   freeUntil: string | null;
+  /** The day it starts, when one was chosen: the first payment is then. */
+  startsOn: string | null;
   /** Why the plan's trial was not given: a guest (`sign_in`), or the holder had one (`used`). */
   noTrial: NoTrial | null;
   /** Nothing is charged until a hold on the holder is over (stage 177): then it starts. */
@@ -133,6 +139,8 @@ export async function startSubscription(
     location?: string | undefined;
     /** Joining fees staff leave out for this person (ADR 2200), by id. */
     leaveOutFees?: readonly string[] | undefined;
+    /** The day it starts, YYYY-MM-DD, within the days the business allows (ADR 2213). */
+    startsOn?: string | undefined;
   },
 ): Promise<StartedSubscription> {
   // The same setup "a plan is on sale" reads (ADR 0459), so the two cannot drift.
@@ -342,6 +350,7 @@ export async function startSubscription(
       committedUntil: offer.open.committedUntil,
       trialDays: null,
       freeUntil: offer.open.freeUntil,
+      startsOn: null,
       noTrial: null,
       waits: await isWaiting(ctx.db, offer.open.checkoutId),
       expiresAt: offer.open.expiresAt,
@@ -406,6 +415,7 @@ export async function startSubscription(
       committedUntil: decision.open.committedUntil,
       trialDays: decision.open.trialDays,
       freeUntil: null,
+      startsOn: null,
       noTrial: null,
       waits: openWaits,
       expiresAt: decision.open.expiresAt,
@@ -422,6 +432,16 @@ export async function startSubscription(
   // setting shortened later never shortens this member's window. Null: the plan has none.
   const coolingOffDays = await coolingOffDaysNow(ctx, plan.object);
   const offered = offer && "offerId" in offer ? offer.trialEnd : null;
+  const timeZone = (await loadGeneralSettings(ctx.db)).timezone || "UTC";
+  if (input.startsOn && input.offerId) {
+    throw new ValidationError("A continuation offer starts on its own day", {
+      field: "startsOn",
+      rule: "start_day",
+    });
+  }
+  const startsAt = input.startsOn
+    ? startOn(input.startsOn, startChoice(ctx.now, plan.startWithin ?? 0, timeZone), timeZone)
+    : null;
   // Everything agreed now, worked out once and kept with the checkout (ADRs 2111 and 2112).
   const agreedOn = {
     ...agreedPrice(joined),
@@ -431,13 +451,22 @@ export async function startSubscription(
   };
   const terms = dealTerms(agreedOn, {
     ...agreedOn,
+    startsAt,
     now: ctx.now,
-    timeZone: (await loadGeneralSettings(ctx.db)).timezone || "UTC",
+    timeZone,
     fees: feesTotal(fees),
   });
   const waitsUntil = waits ? waitAtMost(ctx.now) : null;
   // A trial that runs on to the shared payment day is given its date; any other, its days.
-  const trialEnd = plan.payDay || freeByOffer(joined) ? terms.freeUntil : offered;
+  const later = terms.startsLater ? (terms.freeUntil ?? terms.startsLater) : null;
+  const trialEnd = later ?? (plan.payDay || freeByOffer(joined) ? terms.freeUntil : offered);
+  const leaveTerms = plan.leaveTerms
+    ? {
+        ...plan.leaveTerms,
+        // One that waits pays no part of a period before its first payment.
+        payments: contractPayments(charged, waits ? { ...terms, first: null } : terms),
+      }
+    : null;
   const { next, length } = charged;
   const request: SubscriptionCheckoutRequest = {
     subscriptionId: id,
@@ -532,6 +561,9 @@ export async function startSubscription(
       first_amount: waits ? null : (terms.first?.amount ?? null),
       first_until: waits ? null : (terms.first?.until ?? null),
       fees: fees.length ? JSON.stringify(fees) : null,
+      leave_terms: leaveTerms ? JSON.stringify(leaveTerms) : null,
+      starts_at: terms.startsLater ? morningOf(terms.startsLater, timeZone) : null,
+      stops_at: waits ? null : terms.stopsAt,
       trial_days: trialDays,
       trial_end: trialEnd,
       tax_code: taxCode,
@@ -542,7 +574,7 @@ export async function startSubscription(
     // After the row: a guest's acceptance names a checkout that must exist (migration 0851).
     ...guestRows,
   );
-  if (waits) keepWait(ctx, id, { ...agreedOn, fees });
+  if (waits) keepWait(ctx, id, { ...agreedOn, startsAt, fees });
   // Read defensively: a moment that is not one is reported as none, never thrown on after the
   // page was opened (the gatekeeper validates it too).
   const expiresAt = readableInstant(opened.expiresAt);
@@ -598,7 +630,8 @@ export async function startSubscription(
     fees: waits ? [] : fees,
     committedUntil: waits ? null : terms.committedUntil,
     trialDays,
-    freeUntil: waits ? null : trialEnd,
+    freeUntil: waits ? null : later ? terms.freeUntil : trialEnd,
+    startsOn: terms.startsLater ? localParts(terms.startsLater, timeZone).date : null,
     noTrial: decision.give ? null : decision.reason,
     waits,
     expiresAt,
@@ -607,7 +640,9 @@ export async function startSubscription(
 
 /**
  * The subscription `id`, for a change its caller asks: a customer's own (as payer) only, through
- * the seam, so another's is not found; staff any.
+ * the seam, so another's is not found; staff any. It checks no permission of staff's: the caller
+ * does, by its operation's (`subscriptions:manage`), and `subscription.leaving`, which any staff
+ * read, leaves out what only that permission may see (leaving-read.ts).
  */
 export async function subscriptionForChange(
   ctx: HandlerContext,
@@ -642,7 +677,7 @@ export type Asked = "sent" | "pending" | "unknown";
  * never takes a refused cancel for one that was asked. A cancel refused because the subscription
  * has already ended there (its event late or lost) is one that was done, so the provider is read.
  */
-async function askToEndOrKeep(
+export async function askToEndOrKeep(
   ctx: HandlerContext,
   row: SubscriptionRow,
   method: "cancelSubscription" | "resumeSubscription",
@@ -730,11 +765,16 @@ export async function cancelNow(
       state: row.state,
     });
   }
-  return askToEndOrKeep(ctx, row, "cancelSubscription", { when: "now", reason });
+  const asked = await askToEndOrKeep(ctx, row, "cancelSubscription", { when: "now", reason });
+  // Somebody already leaving: ended now, nothing more is charged, their leaving fee either.
+  await forgoLeavingFee(ctx, row.id);
+  return asked;
 }
 
 /**
- * Asks the provider to keep `row` going: undoes its end at the period's end, before it comes.
+ * Keeps `row` going: a request to leave is taken back, or an end that has not come is undone at the
+ * provider, whether it was set by the host for a day (ADR 2210) or for the period's end. Null when
+ * there was nothing to ask the provider (a request staff had not answered).
  * `mayBeEnding`: the host asked for that end and the provider's event may still be on its way, so
  * one that doesn't read as ending yet is asked for too (asking for one that isn't changes nothing).
  */
@@ -742,31 +782,42 @@ export async function resumeSubscription(
   ctx: HandlerContext,
   row: SubscriptionRow,
   options: { mayBeEnding?: boolean } = {},
-): Promise<Asked> {
+): Promise<Asked | null> {
   refuseWithoutBoth(row);
-  // An end date set at the provider another way (its dashboard) is not undone by setting
-  // cancel_at_period_end back, which is all resume asks (Stripe's documented way to stop a
-  // pending cancellation); taking a date away changes the period and prorates, which is staff's
-  // to decide at the provider. Said to the caller, never reported as asked.
-  if (RUNNING.has(row.state) && !flag(row.cancel_at_period_end) && row.cancel_at !== null) {
+  const staying = await stay(ctx, row);
+  if (staying.found && !staying.ask) return null;
+  const ending = flag(row.cancel_at_period_end);
+  // An end date set at the provider another way (its dashboard) is not the host's to undo: taking a
+  // date away changes the period and prorates, which is staff's to decide there. Said to the
+  // caller, never reported as asked.
+  if (!staying.found && RUNNING.has(row.state) && !ending && row.cancel_at !== null) {
     throw new ConflictError(
       `This subscription was set at the payment provider to end on ${row.cancel_at.slice(0, 10)}, ` +
         "which cannot be undone here: staff change it in the provider's dashboard",
       { subscription: row.id, cancelAt: row.cancel_at, rule: "provider_end_date" },
     );
   }
-  if (!RUNNING.has(row.state) || !(flag(row.cancel_at_period_end) || options.mayBeEnding)) {
+  // Leaving, and the provider has not shown it: undone all the same, in case it was asked.
+  if (!staying.found && (!RUNNING.has(row.state) || !(ending || options.mayBeEnding))) {
     throw new ConflictError("This subscription is not set to end", {
       subscription: row.id,
       state: row.state,
     });
   }
-  if (row.current_period_end && row.current_period_end <= ctx.now) {
+  if (ending && row.current_period_end && row.current_period_end <= ctx.now) {
     throw new ConflictError("This subscription's period has ended: start a new one", {
       subscription: row.id,
     });
   }
-  return askToEndOrKeep(ctx, row, "resumeSubscription", {});
+  if (!RUNNING.has(row.state)) return null;
+  // Asked for a day past the paid period, shown or not yet: the date is what is taken away.
+  const dated =
+    !ending &&
+    staying.found &&
+    (row.cancel_at !== null ||
+      Date.parse(staying.endsAt ?? ctx.now) >
+        Date.parse(row.current_period_end ?? ctx.now) + 3_600_000);
+  return askToEndOrKeep(ctx, row, "resumeSubscription", dated ? { dated: true } : {});
 }
 
 /**

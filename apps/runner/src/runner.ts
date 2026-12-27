@@ -60,6 +60,7 @@ import {
   sendReadyPushes,
   sendReadyTexts,
   sendScheduledTexts,
+  sendSubscriptionMail,
   setDeployedProduct,
   setDeployedTestEnvironment,
   type WorkingCopy,
@@ -607,6 +608,7 @@ export async function minuteTick(env: Env, at: Date) {
       offerMail: null,
       familyMail: null,
       owing: null,
+      subscriptionMail: null,
       quotes: null,
       customerSignup: null,
       deferredRuns: null,
@@ -787,6 +789,13 @@ export async function minuteTick(env: Env, at: Date) {
       { waiting: hostMail?.owing },
     ),
   );
+  // What somebody joined on, a contract about to end, and leaving (stage 161, ADR 2215).
+  const subscriptionMail = await minuteStep("membership emails", () =>
+    sendSubscriptionMail(
+      { db: env.DB.query, integrations: integrationRuntime(env), clock: () => at },
+      { waiting: hostMail?.subscriptions },
+    ),
+  );
   // Quotes (stage 35 step 6, ADR 0736): sent quotes past their valid-until expire. A quiet minute
   // is one indexed read.
   const quotes = await minuteStep("quotes", () =>
@@ -868,6 +877,7 @@ export async function minuteTick(env: Env, at: Date) {
     offerMail,
     familyMail,
     owing,
+    subscriptionMail,
     quotes,
     customerSignup,
 

@@ -9,7 +9,8 @@
 //             field still holds it and nobody in it has asked for it to be taken down
 //   private   the person it belongs to or their live guardian, while the record is live; and staff
 //             who may read the record and hold the permission the field names. A picture of a card
-//             sent as proof (ADR 2301) is one: its staff are those with proof:check
+//             sent as proof (ADR 2301) is one: its staff are those with proof:check. So is a proof
+//             for leaving (ADR 2212): staff who hold `subscriptions:manage`
 //   a letter  a private file sent for a health check (stage 177): who sent it, and the staff who
 //             read health answers
 //   profile   the person, their live guardian, and staff who may read the person. Nobody else, until
@@ -118,6 +119,7 @@ export async function mayOpen(
     if (caller.kind === "customer") return actsFor(ctx, row.person_id);
     return (await loadRecord(ctx, person, row.person_id)) !== null;
   }
+  if (row.use === "private" && row.object_type === LEAVING_PROOF) return mayOpenProof(ctx, row);
   if (row.object_type === HEALTH_LETTER) return mayOpenLetter(ctx, row);
   if (row.object_type === PROOF_CARD.object) {
     const person = getObject("person");
@@ -149,6 +151,66 @@ export async function mayOpen(
     (ctx.user.role === "admin" || (ctx.permissionGrants ?? []).includes(readers));
   if (!named) return false;
   return holds(await loadRecord(ctx, at.object, row.record_id));
+}
+
+/** Where a private file that proves why somebody leaves is kept (ADR 2212): a core row, no pack's. */
+export const LEAVING_PROOF = "subscription_leaving";
+
+/** The rule for a proof: the person it belongs to, and staff who look after subscriptions. */
+async function mayOpenProof(ctx: HandlerContext, row: MemberFileRow): Promise<boolean> {
+  const held = await ctx.db
+    .selectFrom("core_subscription_leaving")
+    .select("id")
+    .where("id", "=", row.record_id ?? "")
+    .where("proof_file", "=", row.id)
+    .executeTakeFirst();
+  if (!held) return false;
+  if (ctx.principal.kind === "customer") {
+    return row.person_id !== null && (await actsFor(ctx, row.person_id));
+  }
+  return holdsPermission(ctx.user, ctx.permissionGrants, "subscriptions:manage");
+}
+
+/** Puts a private file the caller sent on the leaving it proves, in the calling batch. */
+export async function attachProof(
+  ctx: HandlerContext,
+  leavingId: string,
+  file: string,
+): Promise<void> {
+  const caller = ctx.principal;
+  const mine =
+    caller.kind === "customer"
+      ? sql`customer_id = ${caller.customerId}`
+      : sql`user_id = ${ctx.user.id}`;
+  const waiting = sql<boolean>`id = ${file} AND use = 'private' AND attached_at IS NULL AND ${mine} AND created_at >= ${waitingSince(ctx.now)}`;
+  const found = await ctx.db
+    .selectFrom("core_member_file")
+    .select("id")
+    .where(waiting)
+    .executeTakeFirst();
+  if (!found) {
+    throw new ValidationError("That photo is no longer waiting to be added. Send it again", {
+      field: "proof",
+      rule: "file_not_found",
+    });
+  }
+  ctx.write(
+    memberFileGuard(
+      ctx.db,
+      "attach",
+      sql`(SELECT count(*) = 1 FROM core_member_file WHERE ${waiting})`,
+    ),
+    ctx.db
+      .updateTable("core_member_file")
+      .set({
+        object_type: LEAVING_PROOF,
+        record_id: leavingId,
+        field: "proof_file",
+        attached_at: ctx.now,
+      })
+      .where(waiting)
+      .compile(),
+  );
 }
 
 /**

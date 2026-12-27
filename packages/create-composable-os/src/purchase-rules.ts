@@ -1,5 +1,7 @@
-// What nothing in the app may do: buy as the website does, or change a subscription's billing (ADRs
-// 0478, 0490; stage 63, ADR 0905). Paying by card for what is used in person is apart (ADR 2310). One set of rules for two checks: the block lint over the platform's blocks
+// What nothing in the app may do: buy as the website does, or change what a subscription charges (ADRs
+// 0478, 0490; stage 63, ADR 0905). Paying by card for what is used in person is apart (ADR 2310).
+// Leaving one, and staying after all, is neither: a person cancels in the app as they do on the
+// website (stage 161, ADR 2212). One set of rules for two checks: the block lint over the platform's blocks
 // (scripts/check-blocks.mjs, which imports this file) and `cos app check` over a client's own app
 // code. A product rule, not a security boundary: the host still decides every call.
 
@@ -45,22 +47,20 @@ export function codeOnly(source: string): string {
 
 /** An operation that buys, or changes what a subscription charges. */
 export const PURCHASE_OPERATION =
-  /^(?:order\.(?:start|checkout|cancel)|subscription\.(?:start|cancel|resume|portal|change|pause|coolOff)|x\.[a-z0-9]+\.(?:buy|orderStart|checkout|subscribe))$/;
+  /^(?:order\.(?:start|checkout|cancel)|subscription\.(?:start|portal|change|pause|coolOff)|x\.[a-z0-9]+\.(?:buy|orderStart|checkout|subscribe))$/;
 
 /** A subscription's billing operations: never in a native block (stage 32a, ADR 0490). */
-export const BILLING_OPERATION =
-  /^subscription\.(?:start|cancel|resume|portal|change|pause|coolOff)$/;
+export const BILLING_OPERATION = /^subscription\.(?:start|portal|change|pause|coolOff)$/;
 
 /**
  * The hooks that change a subscription's billing (the client's and the packs'), and paying an
  * order from My account (`useCheckoutOrder`: the web's Orders only, ADR 0714).
  */
-export const BILLING_HOOK =
-  /\b(?:useSubscribe|useCancelSubscription|useResumeSubscription|useBillingPortal|useCoolOff|useCheckoutOrder)\b/;
+export const BILLING_HOOK = /\b(?:useSubscribe|useBillingPortal|useCoolOff|useCheckoutOrder)\b/;
 
 /** The hooks that buy or change billing, as code (not in a comment or a string). */
 const BUY_HOOK =
-  /\b(?:useBuy\w*|useCheckout\w*|useOrderStart|useSubscribe|useCancelSubscription|useResumeSubscription|useBillingPortal|useCoolOff)\b/;
+  /\b(?:useBuy\w*|useCheckout\w*|useOrderStart|useSubscribe|useBillingPortal|useCoolOff)\b/;
 
 /**
  * Paying by card in the app (stage 171, ADR 2310): for what is used in person only, and the host

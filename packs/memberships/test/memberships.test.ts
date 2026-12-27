@@ -269,6 +269,7 @@ describe("the manifest", () => {
     expect(permissions.operations).toEqual([
       "public.list",
       "order.settings.get",
+      "extensionSettings.list",
       "allowance.list",
       "person.agesFit",
       "location.values.at",
@@ -312,6 +313,8 @@ describe("the tools", () => {
             lengthUnit: "none",
             length: null,
             next: null,
+            contract: false,
+            stops: false,
             who: { words: null, fits: true, needs: null, proofs: [] },
             offer: null,
           },
@@ -637,6 +640,7 @@ describe("plan changes, pauses and the dashboard (stage 32b, ADRs 0530 to 0532)"
       until: "2026-10-12",
       endsAt: "2026-10-12T13:00:00.000Z",
       refund: 4450,
+      kept: 0,
       currency: "AUD",
       coolOff: null,
     };

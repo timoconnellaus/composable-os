@@ -34,7 +34,13 @@ it("offers one-to-one sessions, each by its title", async () => {
   root = createRoot(container);
   await act(async () =>
     root?.render(
-      <PlanEditor memberships={memberships} currency="AUD" onBack={() => {}} onSaved={() => {}} />,
+      <PlanEditor
+        memberships={memberships}
+        leaving={{ on: false, coolingOffDays: 0 }}
+        currency="AUD"
+        onBack={() => {}}
+        onSaved={() => {}}
+      />,
     ),
   );
   const button = (words: string) =>

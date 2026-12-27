@@ -51,6 +51,8 @@ const ASKS_A_TICK = 50;
 export interface WaitTerms extends AgreedPrice {
   trialDays: number | null;
   freeUntil: string | null;
+  /** The day they chose to start, when it was not the day they joined (ADR 2213). */
+  startsAt?: string | null;
   payDay: PayDay | null;
   /** What is paid once on joining (ADR 2200): with the first payment, on the day they can train. */
   fees?: JoiningFee[];
@@ -140,6 +142,8 @@ interface Waiting {
   terms: WaitTerms;
   askedAt: string | null;
   createdAt: string;
+  /** They are leaving it, and it is being ended (ADR 2212): never started meanwhile. */
+  leaving: boolean;
 }
 
 /**
@@ -152,17 +156,22 @@ async function waitingRows(db: Db, holder?: string): Promise<Waiting[]> {
     .innerJoin("core_subscription as s", "s.id", "w.subscription_id")
     .selectAll("s")
     .select(["w.terms as w_terms", "w.asked_at as w_asked", "w.created_at as w_created"])
+    .select(
+      sql<boolean>`EXISTS (SELECT 1 FROM core_subscription_leaving l
+        WHERE l.subscription_id = s.id AND l.state = 'leaving')`.as("w_leaving"),
+    )
     .where("w.state", "=", "waiting")
     .$if(holder !== undefined, (q) => q.where("s.holder_person_id", "=", holder ?? ""))
     // Those never asked first, then the longest ago: one the provider refuses holds up nobody.
     .orderBy(sql`w.asked_at NULLS FIRST`)
     .orderBy("w.created_at")
     .execute();
-  return rows.map(({ w_terms, w_asked, w_created, ...sub }) => ({
+  return rows.map(({ w_terms, w_asked, w_created, w_leaving, ...sub }) => ({
     sub: sub as SubscriptionRow,
     terms: jsonColumn<WaitTerms>(w_terms),
     askedAt: w_asked,
     createdAt: w_created,
+    leaving: w_leaving,
   }));
 }
 
@@ -226,7 +235,7 @@ const startable = (sub: SubscriptionRow) =>
  */
 async function startOne(ctx: Asking, row: Waiting, now: string): Promise<boolean> {
   const { sub, terms } = row;
-  if (!startable(sub)) return false;
+  if (row.leaving || !startable(sub)) return false;
   if (askedLately(row, now)) return false;
   const claimed = await ctx.db
     .updateTable("core_health_wait")
@@ -265,6 +274,7 @@ async function startOne(ctx: Asking, row: Waiting, now: string): Promise<boolean
       trialDays: terms.trialDays,
       payDay: terms.payDay,
       freeUntil: terms.freeUntil && terms.freeUntil > soon ? terms.freeUntil : null,
+      startsAt: terms.startsAt && terms.startsAt > soon ? terms.startsAt : null,
       now: soon,
       timeZone: (await loadGeneralSettings(ctx.db)).timezone || "UTC",
       fees: 0,
@@ -288,6 +298,7 @@ async function startOne(ctx: Asking, row: Waiting, now: string): Promise<boolean
             )
           : {}),
         committed_until: joined.committedUntil,
+        stops_at: joined.stopsAt,
         updated_at: now,
         version: sql<number>`version + 1`,
       })
@@ -367,7 +378,7 @@ export async function sweepHealthWaits(
     if (withoutBoth(sub) || plus(row.createdAt, GIVE_UP_MS) <= ctx.now) {
       // Also one whose erase could not reach the provider.
       over.push(row);
-    } else if (startable(sub) && !held.has(sub.holder_person_id as string)) {
+    } else if (!row.leaving && startable(sub) && !held.has(sub.holder_person_id as string)) {
       if (row.askedAt) await tellNotStarted(ctx, sub);
       start.push(row);
     }

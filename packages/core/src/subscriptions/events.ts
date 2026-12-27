@@ -48,6 +48,9 @@ import { askEraseEnd, eraseEndFor } from "./erase.ts";
 import { agreedFees } from "./fees.ts";
 import { followSubscriptionGrant } from "./grants.ts";
 import { asWaiting, moveFrom, waited } from "./health-wait.ts";
+import { followLeaving } from "./leaving.ts";
+import { queueSubscriptionMail } from "./leaving-mail.ts";
+import { storedLeaveTerms } from "./leaving-terms.ts";
 import { type PeriodTerms, planPart, recordPaidPeriod } from "./periods.ts";
 import { useTrial } from "./trial.ts";
 
@@ -539,6 +542,8 @@ export async function applySubscriptionEvent(
       `subscription.ended_failed:${event.provider}:${row.id}`,
     );
   }
+  // Whoever was leaving has left (ADR 2212), once the provider shows it over.
+  await followLeaving(ctx, row);
   // A cooling off asked for (stage 44 step 7, ADR 0647): once the provider shows it ended, every
   // paid order of it is owed back in this batch, a period paid on it later too.
   await followCoolOff(ctx, row);
@@ -637,6 +642,10 @@ async function createFromCheckout(
     ...(read.waits ? NO_MOVE : moveFrom(checkout, read, ctx.now)),
     then_plan_id: null,
     then_plan_title: null,
+    leave_terms: checkout.leave_terms,
+    starts_at: checkout.starts_at,
+    stops_at: checkout.stops_at,
+    contract_told: null,
     tax_code: checkout.tax_code,
     state: "incomplete",
     provider: event.provider,
@@ -706,8 +715,18 @@ async function createFromCheckout(
   await followSubscriptionGrant(ctx, row);
   await followDealStart(ctx, row);
   await trialConfirmed(ctx, read.waits ? { ...row, trial_end: ctx.now } : row);
+  // Joined on terms of their own: a copy of them (ADR 2215).
+  if (row.leave_terms && row.state !== "incomplete" && copyOfTerms(row)) {
+    await queueSubscriptionMail(ctx, row, "joined", row.id);
+  }
   if (checkout.offer_id) await offerConfirmed(ctx, checkout.offer_id, checkout.trial_end, row);
   return { row };
+}
+
+/** Whether there is anything to send a copy of: a contract, notice or a later start. */
+function copyOfTerms(row: SubscriptionRow): boolean {
+  const terms = storedLeaveTerms(row.leave_terms);
+  return Boolean(row.committed_until || row.starts_at || terms?.notice);
 }
 
 /**

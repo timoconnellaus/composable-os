@@ -68,6 +68,12 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
 | `tooOldPlan` | `relation` | The plan they move to |   | to `memberships.plan` |   |
 | `tooOldPrice` | `relation` | At this price |   | to `memberships.price` |   |
 | `showAs` | `select` | Show its prices as |   | one of `weeks`, `always`, `never` |   |
+| `noticeCount` | `number` | Notice |   | min 0; max 366; a person's to change | How much notice customers give before they leave. Empty or 0: none. |
+| `noticeUnit` | `select` | Notice is counted in |   | one of `days`, `weeks`, `months`, `payments`; a person's to change |   |
+| `leaveEarly` | `select` | Leaving during a contract |   | one of `staff`, `amount`, `share`, `free`; a person's to change | Never more than what is left to pay. Empty: nothing is asked. |
+| `leaveAmount` | `currency` | Leaving fee |   | min 0; a person's to change | With a set amount. A price can have its own. |
+| `leaveShare` | `number` | Share of what is left (%) |   | min 1; max 100; a person's to change |   |
+| `leaveReasons` | `text` | Free with proof for |   | a person's to change | Reasons that make leaving free, with commas between. Staff say yes or no. |
 | `status` | `select` | Status |   | one of `draft`, `on_sale`, `retired`; default `"draft"` |   |
 
 ### Relations
@@ -183,6 +189,24 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
         "saleWindow": {
           "from": "saleFrom",
           "until": "saleTo"
+        },
+        "contract": "contract",
+        "stops": "stops",
+        "leaveAmount": "leaveAmount"
+      },
+      "leaving": {
+        "settings": {
+          "on": "leavingOn",
+          "tellDays": "contractTellDays",
+          "startWithin": "startWithin"
+        },
+        "plan": {
+          "noticeCount": "noticeCount",
+          "noticeUnit": "noticeUnit",
+          "early": "leaveEarly",
+          "amount": "leaveAmount",
+          "share": "leaveShare",
+          "reasons": "leaveReasons"
         }
       },
       "payDay": {
@@ -210,7 +234,8 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
         "price": "price",
         "name": "name",
         "amount": "amount",
-        "order": "position"
+        "order": "position",
+        "kept": "kept"
       },
       "trialDays": "trialDays",
       "pause": {
@@ -292,6 +317,9 @@ One price of a membership plan: how much, how often it is paid, how long it last
 | `lengthUnit` | `select` | Lasts for a number of |   | one of `none`, `weeks`, `months`, `payments`; default `"none"` |   |
 | `length` | `number` | How many |   | min 1; max 520 |   |
 | `next` | `relation` | Then moves to |   | to `memberships.price` | The price it moves to by itself when its length is over. Empty: it keeps going at the same price. |
+| `contract` | `boolean` | They agree to stay that long |   | a person's to change | For a price that moves to another: on, its length is a contract; off, a short price to begin with. |
+| `stops` | `boolean` | Stops when its length is over |   | a person's to change | Off: it keeps going at the same price, or moves to another. |
+| `leaveAmount` | `currency` | Its own leaving fee |   | min 0; a person's to change | Empty: the plan's. |
 | `position` | `number` | Order |   | min 0; max 1000 |   |
 | `shown` | `select` | Shown on the list of plans |   | one of `shown`, `hidden`; default `"shown"` |   |
 | `whoCan` | `multiSelect` | Who can have it |   | one of `new`, `returning`, `locals`, `proof`, `families`, `members`; a person's to change | Empty: anyone. The host asks when someone buys, wherever they buy. |
@@ -335,6 +363,8 @@ One price of a membership plan: how much, how often it is paid, how long it last
       "lengthUnit",
       "length",
       "next",
+      "contract",
+      "stops",
       "position",
       "saleFrom",
       "saleTo"
@@ -375,6 +405,7 @@ A fee taken once, with the first payment on a membership plan. A customer who mo
 | `plan` | `relation` | Plan | yes | to `memberships.plan` |   |
 | `price` | `relation` | Only with this price |   | to `memberships.price` | Empty: with every price of the plan. |
 | `amount` | `currency` | Amount | yes | min 0 |   |
+| `kept` | `boolean` | Kept when they leave in the cooling-off days |   | a person's to change |   |
 | `position` | `number` | Order |   | min 0; max 1000 |   |
 
 ### Relations
