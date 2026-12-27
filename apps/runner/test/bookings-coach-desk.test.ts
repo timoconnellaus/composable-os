@@ -413,6 +413,8 @@ describe("who reads a class type (stage 102, the owner 2026-12-22)", () => {
         "online",
         "order",
         "stream",
+        // Whether nobody books it: they just turn up (stage 173).
+        "turnUp",
       ]);
       // Booked by staff only: not found by its id, in a list or by its name.
       expect(await refusal(read(closed, ctx))).toMatchObject({ code: "not_found" });

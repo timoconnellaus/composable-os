@@ -7,6 +7,7 @@
 // held before the operation runs:
 //   - record.list: a predicate in the list's own query (before its limit, count and cursor);
 //   - record.get, record.update: the stored record is checked, else it is not found;
+//   - capacity.kept, state.ahead: each record they name is checked the same way;
 //   - any other operation naming a limited object (count, create, batch, …): refused.
 // With `only: "changes"` (stage 79) the limit holds record.update alone: reads and new records
 // are open, and any other operation naming the object is still refused. Bookings' coach reads
@@ -52,6 +53,9 @@ const OPEN_READS = [
 /** How far around now the candidates are read (local today in any zone, and running classes). */
 const BEFORE_MS = 3 * 86_400_000;
 const AFTER_MS = 2 * 86_400_000;
+
+/** What a class takes now and whether it is about to be called off (stage 173), read by id. */
+const READS_BY_IDS = new Set(["capacity.kept", "state.ahead"]);
 
 /** The reads that name a list by its own record. */
 const LISTS = new Set(["agreement.listHealthNotes", "person.listMarks"]);
@@ -260,6 +264,12 @@ export async function holdRoleToday(
   if (operation === "record.get" || operation === "record.update") {
     const id = String(record.id ?? "");
     if (!(await reachable(db, object, plan, id, now))) throw new NotFoundError(object, id);
+    return input;
+  }
+  if (READS_BY_IDS.has(operation) && Array.isArray(record.ids)) {
+    for (const id of record.ids.map(String)) {
+      if (!(await reachable(db, object, plan, id, now))) throw new NotFoundError(object, id);
+    }
     return input;
   }
   throw refuse();

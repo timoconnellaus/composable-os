@@ -474,6 +474,8 @@ describe("the coach role (ADR 0889)", () => {
       // The day's locations, to choose one (stage 168).
       "x.bookings.dayLocations",
       "x.bookings.findPeople",
+      // Someone whose place was given away, let back in (stage 173).
+      "x.bookings.letBackIn",
       "x.bookings.markAll",
       "x.bookings.markAttended",
       "x.bookings.markNoShow",
@@ -481,6 +483,8 @@ describe("the coach role (ADR 0889)", () => {
       "x.bookings.myCoachPage",
       "x.bookings.myCoachPageSave",
       "x.bookings.roster",
+      // The groups of a class, for that day (stage 173).
+      "x.bookings.setGroup",
       "x.bookings.undoAttended",
       "x.bookings.whatToBring",
     ]);
