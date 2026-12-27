@@ -125,6 +125,7 @@ import { useClassLink, useClock, withLink } from "./class-link.tsx";
 import { ClassView, type ClassViewAction, type ClassViewProps } from "./class-view.tsx";
 import { FilterSheet } from "./filter-sheet.tsx";
 import { type LateCancel, LateCancelSheet } from "./late-cancel-sheet.tsx";
+import { usePayWithRow } from "./pay-with.tsx";
 import { DatesPage, StopSheet } from "./repeat-parts.tsx";
 import {
   TimetableView,
@@ -158,7 +159,8 @@ type Hooks = Pick<
   | "useWhatToBring"
   | "useChangeGear"
 > &
-  Partial<SigningHooks>;
+  Partial<SigningHooks> &
+  Partial<Pick<BookingsHooks, "usePayWith">>;
 
 /** The agreements hooks the inline step uses; with the ask ones, a child can ask a parent. */
 export type TimetableAgreements = Pick<AgreementsHooks, "useDue" | "useAccept"> & Partial<AskHooks>;
@@ -314,6 +316,8 @@ type Asked = { classId: string; bookingId: string } & (
       /** The children there with them are cancelled too (stage 167). */
       withChildren: boolean;
       fee: number | null;
+      /** They were told they get a make-up class: said again if they no longer do. */
+      makeUp: boolean;
     }
   | { kind: "leave" }
 );
@@ -561,6 +565,7 @@ export function TimetableScreen({
       setDue(null);
     };
     setProblem(null);
+    const holderId = paysWith.holderFor(klass.id, who?.id);
     // Pressed on the class's own page: what they picked there.
     const gear = shown.current.openId === klass.id ? bring.gear : {};
     let outcome: AgreementsOutcome<BookResult>;
@@ -570,6 +575,8 @@ export function TimetableScreen({
           classId: klass.id,
           ...(who ? { forPersonId: who.id } : {}),
           ...(press === "online" ? { online: true } : {}),
+          // The one they picked on its page to pay with, in place of the host's own.
+          ...(holderId ? { holderId } : {}),
           ...(press === "pay" ? { payNow: true } : {}),
           ...(agreed && press === "book" ? { waitlist: false } : {}),
           ...answers.of(klass.id, who?.id),
@@ -716,6 +723,7 @@ export function TimetableScreen({
           message: answer.message,
           withChildren,
           fee: answer.fee ?? null,
+          makeUp: Boolean(answer.makeUp),
         });
       }
     } catch {
@@ -744,6 +752,7 @@ export function TimetableScreen({
           expect: sure.state,
           ...(sure.withChildren ? { withChildren: true } : {}),
           expectFee: sure.fee ?? 0,
+          ...(sure.makeUp ? { expectMakeUp: true } : {}),
         });
         if (result.result === "refused") {
           setAsked(null);
@@ -948,6 +957,7 @@ export function TimetableScreen({
           message: answer.message,
           withChildren: false,
           fee: answer.fee ?? null,
+          makeUp: Boolean(answer.makeUp),
         });
         return;
       }
@@ -980,6 +990,13 @@ export function TimetableScreen({
   const answering = cancel.isPending || leave.isPending;
   const openedBooking = opened && bookingFor(opened.id, mine.data?.bookings);
   const link = useClassLink(bookings, openedBooking ?? null, now);
+  // What pays for the opened class, while it is still to book.
+  const paysWith = usePayWithRow(
+    bookings,
+    opened && mine.data && !openedBooking && !isPast(opened) && !opensLabel(opened)
+      ? { classId: opened.id, forPersonId: chosen?.personId, zone: opened.timeZone }
+      : null,
+  );
   const openedWaiting = opened && waitingFor(opened.id, mine.data?.bookings);
   const place = openedBooking ?? openedWaiting;
   // What it needs, for whoever it is booked for: before it is booked, and on the booking.
@@ -1294,12 +1311,13 @@ export function TimetableScreen({
       };
     }
     return {
-      // What would pay for the class is not given by the host before booking: the words name
-      // what a member holds.
+      // What the host says would pay for it; until it has, the words name what a member holds.
       line:
         bring.missing ??
         [
-          t("gym.bookings.bookedWith", { membershipName: "your membership or pass" }),
+          t("gym.bookings.bookedWith", {
+            membershipName: paysWith.title ?? "your membership or pass",
+          }),
           repeating ? (bring.eachTime ?? bring.line) : bring.line,
         ]
           .filter(Boolean)
@@ -1515,7 +1533,7 @@ export function TimetableScreen({
             weekly.problem
           }
           repeat={repeatOf(opened)}
-          rows={datesOf(opened)}
+          rows={[...paysWith.rows, ...datesOf(opened)]}
           {...footOf(opened)}
         >
           <WhatToBring bring={bring} />
@@ -1576,6 +1594,7 @@ export function TimetableScreen({
         }}
       />
       <StopSheet steps={weekly} />
+      {paysWith.sheet}
     </View>
   );
 }

@@ -6,6 +6,7 @@
 import { moveOrigins } from "@composable-os/sdk";
 import { z } from "zod";
 import { adultGoesToo } from "../ages/adults.ts";
+import { makeUpAnswer } from "../allowance/make-ups.ts";
 import { NotFoundError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
@@ -42,7 +43,15 @@ export const stateResolve = defineOperation({
           "cancel in time is cancelled until the late-cancel time). Null when its window has no end.",
       ),
     adultToo: z
-      .object({ name: z.string(), self: z.boolean().describe("The one asking") })
+      .object({
+        name: z.string(),
+        self: z.boolean().describe("The one asking"),
+        makeUp: z
+          .boolean()
+          .describe(
+            "They get a make-up for it (`allowance.makeUp`): said to them and to staff only",
+          ),
+      })
       .nullable()
       .describe("The adult whose own place, made for this child, is given back with it"),
   }),
@@ -126,7 +135,12 @@ async function adultToo(
 ) {
   if (object.agesOf?.adult?.states.includes(to)) return null;
   const adult = await adultGoesToo(ctx, object, id, values);
-  return adult && { name: adult.name, self: adult.personId === me };
+  if (!adult) return null;
+  const self = adult.personId === me;
+  // What somebody else gets on their own pass is theirs to read, and the staff's.
+  const makeUp =
+    (self || me === null) && (await makeUpAnswer(ctx, object, adult.id, to))?.gives === true;
+  return { name: adult.name, self, makeUp };
 }
 
 /**

@@ -64,3 +64,4 @@ From a tool: which state a requested move (such as `cancel`) would move a record
 | `adultToo` | object or null | yes |   | The adult whose own place, made for this child, is given back with it |
 | `adultToo.name` | string | yes |   |   |
 | `adultToo.self` | boolean | yes |   | The one asking |
+| `adultToo.makeUp` | boolean | yes |   | They get a make-up for it (`allowance.makeUp`): said to them and to staff only |

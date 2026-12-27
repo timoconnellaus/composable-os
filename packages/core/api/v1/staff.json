@@ -45432,6 +45432,11 @@
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 64
+                },
+                "firstDay": {
+                  "description": "The first day of a pass whose buyer picks it (YYYY-MM-DD): from today, up to as many days ahead as the pass allows. Left out: today",
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
                 }
               },
               "required": [
@@ -84655,6 +84660,11 @@
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 64
+                },
+                "firstDay": {
+                  "description": "The first day of a pass whose buyer picks it (YYYY-MM-DD): from today, up to as many days ahead as the pass allows. Left out: today",
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
                 }
               },
               "required": [
@@ -88126,6 +88136,11 @@
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 64
+                },
+                "firstDay": {
+                  "description": "The first day of a pass whose buyer picks it (YYYY-MM-DD): from today, up to as many days ahead as the pass allows. Left out: today",
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
                 }
               },
               "required": [
@@ -148664,6 +148679,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -149091,6 +149107,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -149888,6 +149905,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -149951,6 +149969,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -150082,6 +150101,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -150657,6 +150677,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -150728,6 +150749,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -150810,6 +150832,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -150879,12 +150902,43 @@
               "late": {
                 "type": "boolean",
                 "description": "A late cancel keeps the use the booking spent"
+              },
+              "makeUp": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "until": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "until"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The make-up class it gives in place of the class (its id once it is given, and the end of its last day; null until: no last day). Null: none."
               }
             },
             "required": [
               "result",
               "bookingId",
-              "late"
+              "late",
+              "makeUp"
             ],
             "additionalProperties": false
           },
@@ -151327,6 +151381,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -151486,6 +151541,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -151678,6 +151734,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -152321,6 +152378,10 @@
                     "null"
                   ]
                 },
+                "makeUpIfCancelled": {
+                  "type": "boolean",
+                  "description": "Cancelled now they get a make-up class, in place of the class back"
+                },
                 "gear": {
                   "type": "array",
                   "items": {
@@ -152406,6 +152467,7 @@
                 "withChild",
                 "miss",
                 "lateSays",
+                "makeUpIfCancelled",
                 "gear",
                 "gearDue",
                 "gearPaid"
@@ -152679,6 +152741,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -152815,6 +152878,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -153145,6 +153209,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -153328,6 +153393,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -153675,6 +153741,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -153961,6 +154028,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -154973,6 +155041,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -155718,6 +155787,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -155911,6 +155981,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -156029,6 +156100,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -156150,6 +156222,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -156260,6 +156333,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -156274,6 +156348,332 @@
         "x.bookings.whatToBring",
         "x.bookings.withAdult"
       ],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.makeUpGive",
+      "description": "Give a person a make-up class by hand, with the reason: one class of the class types named, until the end of `lastDay`. Not counted against the most one person gets by themselves. A person on the staff only, with the bookings:desk permission. Returns the make-up. (Extension tool from Bookings 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "classTypeIds": {
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "lastDay": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "YYYY-MM-DD, that day included; null: no last day"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "personId",
+          "classTypeIds",
+          "lastDay",
+          "reason"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "makeUpId": {
+            "type": "string"
+          },
+          "until": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "makeUpId",
+          "until"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.bookings.bringSetup",
+        "x.bookings.classList",
+        "x.bookings.coachOneToOne",
+        "x.bookings.coachOneToOnes",
+        "x.bookings.coachTimes",
+        "x.bookings.coachWords",
+        "x.bookings.day",
+        "x.bookings.dayLocations",
+        "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
+        "x.bookings.missed",
+        "x.bookings.myCoachPage",
+        "x.bookings.oneToOneSetup",
+        "x.bookings.placeAsks",
+        "x.bookings.repeatsFor",
+        "x.bookings.roomDay",
+        "x.bookings.roomSetup",
+        "x.bookings.roomSlots",
+        "x.bookings.roster",
+        "x.bookings.staffMemberDay",
+        "x.bookings.streams",
+        "x.bookings.whatToBring",
+        "x.bookings.withAdult"
+      ],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.makeUpTakeOff",
+      "description": "Take a make-up class off a person, with the reason: it pays for nothing more. A class already booked with it stays booked. A person on the staff only, with the bookings:desk permission. (Extension tool from Bookings 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "makeUpId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "makeUpId",
+          "reason"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "makeUpId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "makeUpId"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.bookings.bringSetup",
+        "x.bookings.classList",
+        "x.bookings.coachOneToOne",
+        "x.bookings.coachOneToOnes",
+        "x.bookings.coachTimes",
+        "x.bookings.coachWords",
+        "x.bookings.day",
+        "x.bookings.dayLocations",
+        "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
+        "x.bookings.missed",
+        "x.bookings.myCoachPage",
+        "x.bookings.oneToOneSetup",
+        "x.bookings.placeAsks",
+        "x.bookings.repeatsFor",
+        "x.bookings.roomDay",
+        "x.bookings.roomSetup",
+        "x.bookings.roomSlots",
+        "x.bookings.roster",
+        "x.bookings.staffMemberDay",
+        "x.bookings.streams",
+        "x.bookings.whatToBring",
+        "x.bookings.withAdult"
+      ],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.makeUpsFor",
+      "description": "For staff: one person's make-up classes still to use, each with its last day, what it can be used in, the class it was for missing, and why staff added it. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "personId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "makeUps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "until": {
+                  "description": "The end of its last day; null: no last day",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "lastDay": {
+                  "description": "Its last day, YYYY-MM-DD where the business is",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "withinHours": {
+                  "description": "A class can be booked with it only this many hours before; null: at any time",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "classTypes": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "missed": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "startsAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "startsAt"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The class it is for missing; null when staff added it"
+                },
+                "reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "until",
+                "lastDay",
+                "withinHours",
+                "classTypes",
+                "missed",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "on": {
+            "type": "boolean",
+            "description": "Whether the business gives make-ups by itself"
+          },
+          "classTypes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "has": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "has"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Every class type; `has`: its missed classes can be made up"
+          }
+        },
+        "required": [
+          "makeUps",
+          "on",
+          "classTypes"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
       "pack": "bookings"
     },
     {
@@ -156387,6 +156787,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -156665,6 +157066,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -156829,6 +157231,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -156993,6 +157396,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -158183,6 +158587,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -158578,6 +158983,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -159075,6 +159481,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -159229,6 +159636,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -159730,6 +160138,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -160016,6 +160425,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -160353,6 +160763,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -160735,6 +161146,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -161188,6 +161600,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -161763,6 +162176,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -162273,6 +162687,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -162956,6 +163371,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -163477,6 +163893,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -163902,6 +164319,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -164852,6 +165270,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -165392,6 +165811,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -165814,6 +166234,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -166355,6 +166776,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -167102,6 +167524,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -168358,6 +168781,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -169183,6 +169607,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -188726,7 +189151,7 @@
     },
     {
       "name": "x.memberships.givePass",
-      "description": "Give a person a pass by hand, free, with the reason: a pass type's classes, or fewer if given (never more), valid from now for the type's days, as the host works them out for a pass bought. An intro offer given this way is the person's one: refused if they have had it. Recorded as given by staff, with who gave it and why. A person on the staff only (never the assistant or an automation), with the memberships:passes permission. Refused for someone outside the pass type's ages or without what it needs first, unless `anyway` lets them past. Returns the pass. (Extension tool from Memberships 0.1.0.)",
+      "description": "Give a person a pass by hand, free, with the reason: a pass type's classes, or fewer if given (never more), valid from now for the type's days, as the host works them out for a pass bought. An intro offer given this way is the person's one: refused if they have had it. Recorded as given by staff, with who gave it and why. A person on the staff only (never the assistant or an automation), with the memberships:passes permission. Refused for someone outside the pass type's ages or without what it needs first, unless `anyway` lets them past. With `after`, a pass of theirs, its days start the day after that one's last. Returns the pass. (Extension tool from Memberships 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -188755,6 +189180,12 @@
             "minimum": 1,
             "maximum": 1000,
             "description": "Fewer classes than the pass type gives; default: the type's"
+          },
+          "after": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A pass of theirs it starts straight after"
           },
           "anyway": {
             "type": "object",
@@ -188963,7 +189394,51 @@
                   ]
                 },
                 "until": {
-                  "description": "When it stops or expires",
+                  "description": "When it stops or expires; null until its days start",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "covers": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "classes, sessions, rooms; empty: classes"
+                },
+                "sessionUses": {
+                  "description": "How many of its classes a one to one takes",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "days": {
+                  "description": "A pass: how many days in a row it lasts, when it has any",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "waits": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "booking",
+                        "visit",
+                        "staff"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Its days have not started: what starts them; null once they have"
+                },
+                "startBy": {
+                  "description": "The last day they can start, while they wait",
                   "type": [
                     "string",
                     "null"
@@ -189030,6 +189505,11 @@
                 "per",
                 "from",
                 "until",
+                "covers",
+                "sessionUses",
+                "days",
+                "waits",
+                "startBy",
                 "live",
                 "period"
               ],
@@ -189043,6 +189523,77 @@
         "additionalProperties": false
       },
       "invalidates": [],
+      "pack": "memberships"
+    },
+    {
+      "name": "x.memberships.movePass",
+      "description": "Start a person's pass, or move its days, with the reason (they were sick, they were signed off). With `firstDay`, its days start then: a pass that has a number of days lasts them from that day, unless `lastDay` says another end. With `lastDay` alone, it ends at the end of that day; for one whose days have not started, that is the last day they can. Classes already booked with it stay booked. A person on the staff only, with the memberships:passes permission. Returns its days. (Extension tool from Memberships 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "passId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "firstDay": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "YYYY-MM-DD"
+          },
+          "lastDay": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "YYYY-MM-DD, that day included"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "passId",
+          "reason"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "passId": {
+            "type": "string"
+          },
+          "from": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "until": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "passId",
+          "from",
+          "until"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.memberships.holdings",
+        "x.memberships.roomPlans",
+        "x.memberships.staffPlans"
+      ],
       "pack": "memberships"
     },
     {
@@ -189224,6 +189775,496 @@
       "pack": "memberships"
     },
     {
+      "name": "x.memberships.savePassType",
+      "description": "For staff: save a pass type, a new one or one there is. Give the whole of it: a field left out is emptied, but `needs` and where it works, which stay. A pass has a number of classes (`uses`), days it lasts (`validDays`), or both: with days alone it is a day pass, as many as they like for so many days in a row. `startsOn` says what starts its days: bought (or, with `firstDayAhead`, the day the buyer picks), the first booking, the first visit, or the day staff start it, by `startWithinMonths` from buying it. Changing one changes nothing for passes already held but the rooms it pays for and whether their classes can be made up. `status` on_sale sells it, draft keeps it to staff, retired stops selling it. For a person with the memberships:plans permission; anyone else's waits for a person to approve. Returns the pass type's id. (Extension tool from Memberships 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "passTypeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The pass type to change; left out, a new one"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "summary": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 5000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "price": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000,
+            "description": "In the major unit; 0 is a price"
+          },
+          "uses": {
+            "default": null,
+            "description": "Classes in all; null: as many as they like, for its days",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "validDays": {
+            "default": null,
+            "description": "Days it lasts; null: until it is used",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 3650
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "startsOn": {
+            "default": "bought",
+            "description": "Null, for one from before: from the minute it is bought to that time of day",
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "bought",
+                  "booking",
+                  "visit",
+                  "staff"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "startWithinMonths": {
+            "default": null,
+            "description": "With another start than bought; null: no limit",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 60
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "firstDayAhead": {
+            "default": null,
+            "description": "With bought: the buyer picks the first day, up to so many days ahead",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 365
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "covers": {
+            "default": [],
+            "description": "What it pays for; empty: classes",
+            "maxItems": 3,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "classes",
+                "sessions",
+                "rooms"
+              ]
+            }
+          },
+          "classTypes": {
+            "default": [],
+            "description": "Class type ids; empty: every class type",
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "services": {
+            "default": [],
+            "description": "One-to-one services; empty: every one",
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "rooms": {
+            "default": [],
+            "description": "Room ids, when it pays for rooms; empty: every room",
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "sessionUses": {
+            "default": null,
+            "description": "How many of its classes one one-to-one session takes",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "weekdays": {
+            "default": [],
+            "description": "1 Monday to 7 Sunday; empty: every day",
+            "maxItems": 7,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6",
+                "7"
+              ]
+            }
+          },
+          "fromMinute": {
+            "default": null,
+            "description": "For what starts at or after, minutes after midnight",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1440
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "untilMinute": {
+            "default": null,
+            "description": "For what starts before, minutes after midnight",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1440
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "makeUps": {
+            "default": true,
+            "description": "Its missed classes can be made up",
+            "type": "boolean"
+          },
+          "onePerPerson": {
+            "default": false,
+            "description": "An intro offer: one per person",
+            "type": "boolean"
+          },
+          "suggestPlan": {
+            "default": null,
+            "description": "The plan to suggest before it ends",
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "agesFrom": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 120
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "agesTo": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 120
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "agesIn": {
+            "default": "years",
+            "type": "string",
+            "enum": [
+              "years",
+              "months"
+            ]
+          },
+          "worksAt": {
+            "type": "string",
+            "enum": [
+              "every",
+              "home",
+              "chosen"
+            ],
+            "description": "Where it works; left out, as it is (a new one: every location)"
+          },
+          "locations": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "description": "With `chosen`: the locations it works at"
+          },
+          "needs": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "match": {
+                    "default": "all",
+                    "description": "All of the items, or any one",
+                    "type": "string",
+                    "enum": [
+                      "all",
+                      "any"
+                    ]
+                  },
+                  "under": {
+                    "default": null,
+                    "description": "Only people under this age need it; null: everyone",
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 100
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "items": {
+                    "minItems": 1,
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "of": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 81,
+                          "description": "The object: levels.level, levels.skill"
+                        },
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        },
+                        "upTo": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64,
+                          "description": "For a level: no higher than this one"
+                        }
+                      },
+                      "required": [
+                        "of",
+                        "id"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "items"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A level or a skill somebody has first; null: nothing. Left out, it stays"
+          },
+          "whoCan": {
+            "default": [],
+            "description": "Who can have it, more than one: new (never a plan, a pass or a class), returning (away whoAway months), locals (whoPostcodes), proof (whoProofs), families, members (whoPlans). Empty: anyone",
+            "maxItems": 6,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "new",
+                "returning",
+                "locals",
+                "proof",
+                "families",
+                "members"
+              ]
+            }
+          },
+          "whoAway": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 120
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "whoPostcodes": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "whoProofs": {
+            "default": [],
+            "description": "The kinds of proof taken; empty: any",
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "whoPlans": {
+            "default": [],
+            "description": "On these plans; empty: any",
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "status": {
+            "default": "draft",
+            "type": "string",
+            "enum": [
+              "draft",
+              "on_sale",
+              "retired"
+            ]
+          }
+        },
+        "required": [
+          "title",
+          "price"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "passTypeId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "on_sale",
+              "retired"
+            ]
+          }
+        },
+        "required": [
+          "passTypeId",
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.memberships.holdings",
+        "x.memberships.roomPlans",
+        "x.memberships.staffPlans"
+      ],
+      "pack": "memberships"
+    },
+    {
       "name": "x.memberships.savePlan",
       "description": "For staff: save a membership plan with all of its prices and joining fees, a new one or one there is. Give the whole plan: a field left out is emptied, and a price or a fee left out is removed. A joining fee is taken once, with the first payment, and never from someone moving between plans; one with `price` goes with that price only. Changing or removing a price changes nothing for people who joined at it: they keep what they agreed to. Each price says how much, how often (every 2 weeks: week and 2; once: paid upfront for its length), its contract (12 months; none), and, by its place in the list, the price it moves to by itself after. `status` on_sale puts the plan on sale, last, once every price is saved; draft keeps it to staff; retired stops selling it. A price that is not shown is sold by staff only, and a plan showing none says to contact the business. Notice and what leaving during a contract costs are asked only of people who join while the business has them switched on; then a plan with a contract needs `leaveEarly` to go on sale. For a person with the memberships:plans permission; anyone else's waits for a person to approve. Returns the plan's id. (Extension tool from Memberships 0.1.0.)",
       "risk": "write",
@@ -189339,6 +190380,25 @@
               "minLength": 1,
               "maxLength": 64
             }
+          },
+          "sessionUses": {
+            "default": null,
+            "description": "How many of its classes one one-to-one session takes; null: as the service says",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "makeUps": {
+            "default": true,
+            "description": "Its missed classes can be made up, where given",
+            "type": "boolean"
           },
           "includesOnline": {
             "default": false,
@@ -190188,6 +191248,15 @@
                     "type": "string"
                   }
                 },
+                "sessionUses": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "makeUps": {
+                  "type": "boolean"
+                },
                 "includesOnline": {
                   "type": "boolean"
                 },
@@ -190708,6 +191777,8 @@
                 "per",
                 "classTypes",
                 "services",
+                "sessionUses",
+                "makeUps",
                 "includesOnline",
                 "trialDays",
                 "payDay",

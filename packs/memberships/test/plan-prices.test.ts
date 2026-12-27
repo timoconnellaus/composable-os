@@ -781,6 +781,8 @@ describe("what the editor holds", () => {
       per: "month",
       classTypes: ["ct"],
       services: ["sv"],
+      sessionUses: 2,
+      makeUps: false,
       includesOnline: true,
       trialDays: 7,
       payDay: "shared",

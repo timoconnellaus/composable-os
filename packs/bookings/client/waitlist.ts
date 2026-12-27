@@ -127,6 +127,7 @@ const PASSED_OVER: Readonly<Record<string, Parameters<typeof t>[0]>> = {
   no_holder: "gym.waitlist.over.noHolder",
   no_uses_left: "gym.waitlist.over.noUses",
   ended: "gym.waitlist.over.noHolder",
+  too_early: "gym.waitlist.over.noHolder",
   not_live: "gym.waitlist.over.noHolder",
   not_covered: "gym.waitlist.over.notCovered",
   on_hold: "gym.waitlist.over.onHold",

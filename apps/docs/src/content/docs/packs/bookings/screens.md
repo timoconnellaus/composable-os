@@ -29,6 +29,7 @@ Screens a shipped pack declares are built into the admin and shown to whoever co
 | `settings` | Class settings | [bookings-settings](/reference/blocks/bookings-settings/) (`ClassSettings`) |   |  writes `bookings.classtype` |   |
 | `classTypeRules` | Its own rules | [bookings-settings](/reference/blocks/bookings-settings/) (`ClassTypeRules`) |   |  writes `bookings.classtype` | `bookings.classtype`, tab `overview` |
 | `roomDay` | Rooms | [bookings-room-day](/reference/blocks/bookings-room-day/) (`RoomDay`) | `bookings`, 15 | [roomDay](/packs/bookings/tools/#roomday), [roomFor](/packs/bookings/tools/#roomfor) |   |
+| `personMakeUps` | Make-up classes | [bookings-make-ups](/reference/blocks/bookings-make-ups/) (`PersonMakeUps`) |   | [makeUpsFor](/packs/bookings/tools/#makeupsfor), [makeUpGive](/packs/bookings/tools/#makeupgive) | `person`, tab `bookings` |
 | `roomSetup` | Room settings | [bookings-room-setup](/reference/blocks/bookings-room-setup/) (`RoomSetup`) | `bookings`, 65 | [roomSetup](/packs/bookings/tools/#roomsetup), [roomSave](/packs/bookings/tools/#roomsave) |   |
 
 ## Blocks
@@ -89,6 +90,12 @@ Web. The house rules on a gym's own site, for anyone to read (stage 179): the on
 
 <img class="cos-screen" src="/screens/bookings-house-rules.png" alt="bookings-house-rules, drawn with dummy data" width="640" height="330" loading="lazy" decoding="async" />
 
+### bookings-make-ups
+
+Web. A person's make-up classes, for the desk (stage 182), on their page beside what they have every week: each with its last day, what it can be used for and what it is in place of; add one, or take one off, with a reason. [The block](/reference/blocks/bookings-make-ups/).
+
+<img class="cos-screen" src="/screens/bookings-make-ups.png" alt="bookings-make-ups, drawn with dummy data" width="720" height="316" loading="lazy" decoding="async" />
+
 ### bookings-misses
 
 Web. Bookings to sort (stage 164; the mock-up .kim/mockups/gym/classes, `sort` and `sort-off`): the late cancels and no-shows of the last days with what each cost, and "Let off". [The block](/reference/blocks/bookings-misses/).
@@ -118,6 +125,12 @@ Native. The coach's class list in the gym's app (stage 31a step 9, decision 10):
 Native. The coaches of a gym on its phone app: a row on Home that opens the list of them, and each one's page, which a class and a one to one open too. [The block](/reference/blocks/bookings-native-coaches/).
 
 <img class="cos-screen cos-screen-native" src="/screens/bookings-native-coaches.png" alt="bookings-native-coaches, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
+
+### bookings-native-make-ups
+
+Native. "You have 2 make-ups. [The block](/reference/blocks/bookings-native-make-ups/).
+
+<img class="cos-screen cos-screen-native" src="/screens/bookings-native-make-ups.png" alt="bookings-native-make-ups, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 
 ### bookings-native-member-app
 
@@ -201,7 +214,7 @@ Web. Today's classes on a wall screen (stage 83 step 5; decision 17): from the b
 
 Web. What cancelling late and not turning up cost, as sentences (stage 164, ADRs 2240 to 2242; the mock-up .kim/mockups/gym/classes, `set`, `set-fee` and `set-stop`). [The block](/reference/blocks/bookings-settings/).
 
-<img class="cos-screen" src="/screens/bookings-settings.png" alt="bookings-settings, drawn with dummy data" width="1100" height="2671" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/bookings-settings.png" alt="bookings-settings, drawn with dummy data" width="1100" height="3143" loading="lazy" decoding="async" />
 
 ### bookings-staff-timetable
 

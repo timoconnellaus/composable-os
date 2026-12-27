@@ -404,7 +404,7 @@ export function sheetProps(
       dialog === "cancelPlace"
         ? late
           ? `${name} starts ${when}, so this is a late cancel. ${sheet.booking.lateSays ?? `It still counts against ${firstName(who)}'s week.`}${gives(firstName(who))}`
-          : `${firstName(who)} gets the class back.${gives(firstName(who))}`
+          : `${firstName(who)} gets ${sheet.booking.makeUpIfCancelled ? "a make-up class" : "the class back"}.${gives(firstName(who))}`
         : dialog === "move"
           ? `From ${name}, ${when}.${next ? ` ${next} is next in line for the place.` : ""}`
           : dialog === "book"

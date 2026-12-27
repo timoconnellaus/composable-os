@@ -1,0 +1,12 @@
+{
+  "name": "bookings-native-make-ups",
+  "pack": "bookings",
+  "skin": "native",
+  "operations": ["x.bookings.makeUps", "x.bookings.makeUpClasses", "x.bookings.book"],
+  "files": ["make-ups-part.tsx", "make-ups-screen.tsx", "LICENSE"],
+  "dependsOn": ["bookings-native-timetable", "native-base"],
+  "packages": {
+    "@composable-os/pack-bookings": "*"
+  },
+  "noPurchase": true
+}

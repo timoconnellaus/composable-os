@@ -12,6 +12,9 @@ export type AllowanceRefusalReason =
   | "ended"
   | "no_holder"
   | "not_covered"
+  | "not_started"
+  | "past_days"
+  | "too_early"
   | "not_at_location";
 
 export const ALLOWANCE_REASON_WORDS: Record<AllowanceRefusalReason, string> = {
@@ -23,6 +26,9 @@ export const ALLOWANCE_REASON_WORDS: Record<AllowanceRefusalReason, string> = {
   ended: "That pass or membership has ended by this time",
   no_holder: "Nothing this person holds can pay for this",
   not_covered: "That pass or membership does not cover this",
+  not_started: "That pass's days have not started yet",
+  past_days: "This is after the last day of that pass, counted from its first day",
+  too_early: "That make-up can only be used closer to the time",
   not_at_location: "Not in your plan",
 };
 

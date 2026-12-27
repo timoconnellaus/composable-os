@@ -21,6 +21,7 @@ import { loadAgeSettings } from "../ages/settings.ts";
 import { businessDayAt, personAgeOn } from "../ages/store.ts";
 import { agreementsDue } from "../agreements/due.ts";
 import { worksThere } from "../allowance/records.ts";
+import { waitsForStaff } from "../allowance/visits.ts";
 import { NotFoundError } from "../errors.ts";
 import { homeOf, mainLocation } from "../locations/home.ts";
 import { refusalFor } from "../needs/enforce.ts";
@@ -142,9 +143,9 @@ async function holdingsOf(
   ctx: HandlerContext,
   personId: string,
   here: PlaceNow,
-): Promise<{ holdings: DoorPlan[]; paused: boolean }> {
+): Promise<{ holdings: DoorPlan[]; paused: boolean; notStarted: boolean }> {
   const sources = planSources();
-  if (!sources.length) return { holdings: [], paused: false };
+  if (!sources.length) return { holdings: [], paused: false, notStarted: false };
   const rows = await ctx.db
     .selectFrom("core_allowance as a")
     .leftJoin("core_allowance_period as p", (join) =>
@@ -220,7 +221,8 @@ async function holdingsOf(
         .where("holder_person_id", "=", personId)
         .where("state", "=", "paused")
         .executeTakeFirst();
-  return { holdings, paused: Boolean(paused) };
+  const notStarted = holdings.length === 0 && (await waitsForStaff(ctx, personId));
+  return { holdings, paused: Boolean(paused), notStarted };
 }
 
 export interface MayComeIn {
@@ -400,12 +402,14 @@ async function* reasonsFor(
 
   /** What their plans and passes, and the hours it is open, say. */
   async function* planReasons(): AsyncGenerator<DoorReason> {
-    const { holdings, paused } = await holdingsOf(ctx, personId, here);
+    const { holdings, paused, notStarted } = await holdingsOf(ctx, personId, here);
     const usable = holdings.filter((plan) => plan.getsIn !== "never");
     if (!holdings.length) {
       yield paused
         ? says("paused", "message", "Your plan is paused. Message the {term:business}.")
-        : says("no_plan", "plans", "You need a plan or a pass to get in.");
+        : notStarted
+          ? says("no_plan", "message", "Your pass hasn't started yet. Message the {term:business}.")
+          : says("no_plan", "plans", "You need a plan or a pass to get in.");
     } else if (!usable.length) {
       yield says("not_here", "message", `Your plan does not open ${here.place.name}.`);
     }

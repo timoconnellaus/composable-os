@@ -12,6 +12,8 @@ import {
   choicesOf,
   DROP_FREE_MINUTES,
   freeOnesOf,
+  type MakeUpClassType,
+  makeUpClassTypes,
   minutesWords,
   minuteWords,
   numberOf,
@@ -50,6 +52,7 @@ import {
   PerClassLine,
   TooManyLines,
 } from "./cancel-rules.tsx";
+import { MakeUpRules, type MakeUpRulesProps } from "./make-up-rules.tsx";
 import { RulePick, WordPick } from "./rule-choice.tsx";
 import {
   AnswerLine,
@@ -75,6 +78,8 @@ type Hooks = Pick<
   | "useFirstClassType"
   | "useSaveRecord"
   | "useCurrency"
+  | "useClassTypes"
+  | "useTerms"
 > &
   LocationHooks;
 
@@ -88,6 +93,8 @@ export interface SectionProps {
     values: Partial<Pick<PlanWindow, "opensDays" | "closesMinutes" | "repeatsClasses">>,
   ) => void;
   currency: string | null;
+  /** What Make-up classes needs besides (stage 182). */
+  makeUps: Omit<MakeUpRulesProps, "values" | "save">;
   /** What differs at a location (ADR 2280). */
   at: AtLocations;
 }
@@ -589,6 +596,14 @@ function Cancelling({ values, save, at, currency }: SectionProps) {
   );
 }
 
+function MakeUps({ values, save, makeUps }: SectionProps) {
+  return (
+    <Section label={t("gym.classSettings.section.makeUps")}>
+      <MakeUpRules values={values} save={save} {...makeUps} />
+    </Section>
+  );
+}
+
 /** The waitlist's rules that few businesses use, each with what it starts at when it is added. */
 const WAITLIST_EXTRAS = [
   { name: "waitlistMost", label: "gym.classSettings.waitlist.mostLabel", start: 10 },
@@ -1060,6 +1075,7 @@ function Emails({ values, save }: SectionProps) {
 export const SECTIONS: readonly { key: string; Section: ComponentType<SectionProps> }[] = [
   { key: "booking", Section: Booking },
   { key: "cancelling", Section: Cancelling },
+  { key: "makeUps", Section: MakeUps },
   { key: "waitlist", Section: Waitlist },
   { key: "onTheDay", Section: OnTheDay },
   { key: "timetable", Section: TimetableShows },
@@ -1104,6 +1120,7 @@ function Preview({
   const seen = previewOf(values, todayIn(viewerTimeZone()));
   const atOnce = numberOf(values.mostAtOnce);
   const inDay = numberOf(values.mostInDay);
+  const makeUps = values.makeUps === "all" || values.makeUps === "chosen";
   const late = lateSays(values, currency);
   return (
     <aside
@@ -1122,6 +1139,14 @@ function Preview({
           value={seen.closes ?? t("gym.classSettings.preview.whenStarts")}
         />
         <PreviewLine label={t("gym.classSettings.preview.cancel")} value={seen.cancel} />
+        {makeUps && (
+          <PreviewLine
+            label={t("gym.classSettings.preview.makeUp")}
+            value={t("gym.classSettings.preview.makeUpBefore", {
+              time: minutesWords(numberOf(values.makeUpMinutes) ?? 0),
+            })}
+          />
+        )}
         <PreviewLine
           label={t("gym.classSettings.preview.full")}
           value={t(`gym.classSettings.preview.full.${wayOf(values.waitlistWay) ?? "next"}`)}
@@ -1141,7 +1166,7 @@ function Preview({
 /** Whose values differ: the pack's own settings. */
 const OWNER = { extension: "bookings" };
 
-export function ClassSettings({ bookings }: { bookings: Hooks; links?: ScreenLinks }) {
+export function ClassSettings({ bookings, links }: { bookings: Hooks; links?: ScreenLinks }) {
   const settings = bookings.useSettings();
   const save = bookings.useSaveSettings();
   // Without Memberships there are no plans to differ: the reads are refused, and none are offered.
@@ -1150,6 +1175,8 @@ export function ClassSettings({ bookings }: { bookings: Hooks; links?: ScreenLin
   const savePlan = bookings.useSaveRecord();
   const type = bookings.useFirstClassType();
   const currency = bookings.useCurrency();
+  const classTypes = bookings.useClassTypes();
+  const terms = bookings.useTerms(todayIn(viewerTimeZone()));
   const at = useAtLocations(bookings, OWNER);
   // What was picked here and not read again yet: the page never shows the old number after a pick.
   const [picked, setPicked] = useState<Record<string, Record<string, unknown>>>({});
@@ -1160,6 +1187,17 @@ export function ClassSettings({ bookings }: { bookings: Hooks; links?: ScreenLin
     ...planWindows("memberships.plan", plans.data?.items ?? []),
     ...planWindows("memberships.passtype", passes.data?.items ?? []),
   ].map((plan): PlanWindow => ({ ...plan, ...picked[plan.id] }));
+  const types = makeUpClassTypes(classTypes.data?.items ?? []).map(
+    (one): MakeUpClassType => ({ ...one, ...picked[one.id] }),
+  );
+  const change = async (object: string, id: string, values: Record<string, unknown>) => {
+    try {
+      await savePlan.mutateAsync({ object, id, values });
+      setPicked((all) => ({ ...all, [id]: { ...all[id], ...values } }));
+    } catch {
+      // Said above the rules (`savePlan.error`); the sentence keeps what is saved.
+    }
+  };
   const failed = save.error ?? savePlan.error ?? at.error;
   return (
     <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
@@ -1171,15 +1209,14 @@ export function ClassSettings({ bookings }: { bookings: Hooks; links?: ScreenLin
             values={current.values}
             save={(values) => save.mutate({ extension: "bookings", values })}
             plans={windows}
-            savePlan={async (plan, values) => {
-              try {
-                await savePlan.mutateAsync({ object: plan.object, id: plan.id, values });
-                setPicked((all) => ({ ...all, [plan.id]: { ...all[plan.id], ...values } }));
-              } catch {
-                // Said above the rules (`savePlan.error`); the sentence keeps what is saved.
-              }
-            }}
+            savePlan={(plan, values) => void change(plan.object, plan.id, values)}
             currency={currency.data?.baseCurrency ?? null}
+            makeUps={{
+              classTypes: types,
+              saveClassType: (one, values) => void change("bookings.classtype", one.id, values),
+              terms: (terms.data?.items ?? []).map((term) => textOf(term.values.name)),
+              ...(links ? { links } : {}),
+            }}
             at={at}
           />
         ))}

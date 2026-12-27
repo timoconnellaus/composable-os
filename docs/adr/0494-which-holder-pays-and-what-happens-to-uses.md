@@ -109,3 +109,9 @@ What pays stays the booking's Person's own holder, whoever booked.
 
 The order in which holders are tried can be read before the spender is made (`allowance.options`),
 and a customer may name another of their own holders. The rules of which may pay are unchanged.
+
+## Amended 2026-12-26 (stage 182)
+A holder whose days have started is tried before one still waiting to start
+([ADR 2420](2420-when-a-pass-starts.md)). An in-time cancel may keep its use and give a make-up in its place
+([ADR 2422](2422-a-make-up-stands-in-place-of-the-class.md)). How many uses one thing takes may be the
+holder's own number ([ADR 2421](2421-how-many-uses-one-thing-takes.md)).
