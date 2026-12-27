@@ -1555,7 +1555,10 @@ function ProgressionItemRow({
     ? (where?.people.find((p) => p.personId === person.id) ?? where?.people[0])
     : undefined;
   const columns = setColumns(
-    item.levels.flatMap((entry) => entry.sets),
+    item.levels.flatMap((entry) => [
+      ...entry.sets,
+      ...(entry.exercises ?? []).flatMap((p) => p.sets),
+    ]),
     [],
     true,
   );
@@ -1690,6 +1693,11 @@ function ProgressionItemRow({
                   index === undefined
                     ? ([...item.levels].filter((x) => x.level < level).at(-1) ?? item.levels[0])
                     : item.levels[index];
+                // The row is the level's first exercise: its own sets, when the level gives it any.
+                const firstOwn = (entry?.exercises ?? []).findIndex(
+                  (p) => p.exercise === exerciseAt(level),
+                );
+                const given = entry?.exercises?.[firstOwn] ?? entry;
                 const people = where?.counts.find((c) => c.level === level)?.people ?? 0;
                 const isHere = Boolean(here && here.level === level);
                 // Of a level's exercises, the first they have a standing at.
@@ -1758,8 +1766,12 @@ function ProgressionItemRow({
                             ) : null}
                             <SetRows
                               layout={base}
-                              at={{ ...at, level: place }}
-                              p={{ exercise: exerciseAt(level), sets: entry?.sets ?? [] }}
+                              at={{
+                                ...at,
+                                level: place,
+                                ...(firstOwn < 0 ? {} : { exercise: firstOwn }),
+                              }}
+                              p={{ exercise: exerciseAt(level), sets: given?.sets ?? [] }}
                               measure={names?.get(exerciseAt(level))?.measure}
                               change={change}
                               rounds={rounds}

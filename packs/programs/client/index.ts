@@ -1034,8 +1034,11 @@ export function prescriptionAt(layout: Layout, at: At): Prescription {
   if (item.kind === "progression") {
     // A progression's level holds sets and words, not an exercise (each person's is their own
     // level's): the set edits change its sets in place. Its `exercise` is empty (stage 93 step 2).
+    // `at.exercise` is one of its exercises with sets of their own.
     const level = item.levels[at.level ?? 0];
     if (!level) throw new Error("No level there");
+    const own = at.exercise === undefined ? undefined : level.exercises?.[at.exercise];
+    if (own) return own;
     return level as unknown as Prescription;
   }
   if (item.kind === "all" || at.everyone) {
@@ -1303,13 +1306,16 @@ export const layoutEdits = {
       item.from = Math.min(from, to);
       item.to = Math.max(from, to);
     }),
-  /** A level of a progression item with sets of its own (a copy of the nearest below's). */
+  /**
+   * A level of a progression item with sets of its own: the nearest below's, with its sides, notes
+   * and exercises' own sets. Its written target stays behind: it would hide the sets typed next.
+   */
   addProgressionLevel: (layout: Layout, at: At, level: number) =>
     edit(layout, (l) => {
       const item = itemAt(l, at);
       if (item.kind !== "progression" || item.levels.some((x) => x.level === level)) return;
-      const below = progressionEntry(item, level);
-      item.levels.push({ level, sets: below.sets.map((x) => ({ ...x })) });
+      const { rx: _rx, ...below } = clone(progressionEntry(item, level));
+      item.levels.push({ ...below, level });
       item.levels.sort((a, b) => a.level - b.level);
     }),
   /** A level's own sets taken out (`at.level` its index): it does the nearest below's. */
@@ -1483,7 +1489,10 @@ export const layoutEdits = {
       const item = itemAt(l, at);
       if (item.kind !== "levels") return;
       const used = new Set(item.levels.map((x) => x.level));
-      const number = level ?? [1, 2, 3, 4, 5].find((n) => !used.has(n)) ?? 5;
+      const number =
+        level ??
+        Array.from({ length: MAX_PROGRESSION_LEVELS }, (_, i) => i + 1).find((n) => !used.has(n));
+      if (number === undefined) return;
       item.levels.push({
         mode: "one",
         level: number,

@@ -31,6 +31,7 @@ import {
   type ProgressionLevel,
   phaseRunOf,
   prescribedAt,
+  progressionEntry,
   type Session,
   type SetTarget,
   sourceWeek,
@@ -482,9 +483,15 @@ export function replacement(old: Item, next: Item): Item {
     return { ...to, ...rest, ...(rx !== undefined && same(kept, sets) ? { rx } : {}), sets: kept };
   };
   if (next.kind === "progression") {
-    // A level has no place for the coach's own note, so it goes on the card.
-    const { sets, rx, note, coachNote } = first as Prescription;
-    const plain = { sets, ...(rx === undefined ? {} : { rx }), ...(note ? { note } : {}) };
+    // The coach's own note is said once, on the card, not at every level.
+    const { sets, rx, note, coachNote, eachSide, byRound } = first as Prescription;
+    const plain = {
+      sets,
+      ...(rx === undefined ? {} : { rx }),
+      ...(note ? { note } : {}),
+      ...(eachSide ? { eachSide } : {}),
+      ...(byRound ? { byRound } : {}),
+    };
     const own = coachNote ? [...(notes.notes ?? []), { ...coachNote }].slice(0, 10) : undefined;
     const levels = next.levels.map((l) => ({ ...l, ...clone(plain) }));
     return { ...next, ...notes, ...(own ? { notes: own } : {}), levels };
@@ -1552,9 +1559,33 @@ function lastIn(layout: Layout, exercise: string): SetTarget[] | null {
 
 // --- A progression's levels (decision 51) -------------------------------------------------------------
 
-/** The sets a level of a progression card asks for: the library's own, or the level's first exercise's. */
-export function levelSets(item: Item, level: number): SetTarget[] {
-  if (item.kind === "progression") return item.levels.find((l) => l.level === level)?.sets ?? [];
+/** What a level's first exercise (`first`) is given: its own sets when it has them, or the level's. */
+function firstOf(level: ProgressionLevel, first: string | undefined) {
+  return level.exercises?.find((p) => p.exercise === first) ?? level;
+}
+
+/** A progression level with what its first exercise is given changed, wherever that is kept. */
+function firstWith(
+  level: ProgressionLevel,
+  first: string | undefined,
+  change: <T extends Pick<Prescription, "sets" | "rx">>(x: T) => T,
+): ProgressionLevel {
+  if (!level.exercises?.some((p) => p.exercise === first)) return change(level);
+  return {
+    ...level,
+    exercises: level.exercises.map((p) => (p.exercise === first ? change(p) : p)),
+  };
+}
+
+/**
+ * The sets a level of a progression card asks of its first exercise. For a library progression
+ * `first` names that exercise, as the card holds only the sets.
+ */
+export function levelSets(item: Item, level: number, first?: string): SetTarget[] {
+  if (item.kind === "progression") {
+    const found = item.levels.find((l) => l.level === level);
+    return found ? firstOf(found, first).sets : [];
+  }
   if (item.kind === "levels") {
     const found = item.levels.find((l) => l.level === level);
     return found ? (levelExercises(found)[0]?.sets ?? []) : [];
@@ -1563,11 +1594,13 @@ export function levelSets(item: Item, level: number): SetTarget[] {
 }
 
 /** A progression card with one level's sets changed (the program sets each level's sets). */
-export function withLevelSets(item: Item, level: number, sets: SetTarget[]): Item {
+export function withLevelSets(item: Item, level: number, sets: SetTarget[], first?: string): Item {
   if (item.kind === "progression")
     return {
       ...item,
-      levels: item.levels.map((l) => (l.level === level ? { ...l, sets: clone(sets) } : l)),
+      levels: item.levels.map((l) =>
+        l.level === level ? firstWith(l, first, (x) => ({ ...x, sets: clone(sets) })) : l,
+      ),
     };
   if (item.kind === "levels")
     return {
@@ -1578,8 +1611,11 @@ export function withLevelSets(item: Item, level: number, sets: SetTarget[]): Ite
 }
 
 /** A level's target as the coach wrote it: its first exercise's, or a progression level's own. */
-export function levelRx(item: Item, level: number): string {
-  if (item.kind === "progression") return item.levels.find((l) => l.level === level)?.rx ?? "";
+export function levelRx(item: Item, level: number, first?: string): string {
+  if (item.kind === "progression") {
+    const found = item.levels.find((l) => l.level === level);
+    return (found && firstOf(found, first).rx) ?? "";
+  }
   if (item.kind !== "levels") return "";
   const found = item.levels.find((l) => l.level === level);
   return (found ? levelExercises(found)[0]?.rx : undefined) ?? "";
@@ -1597,14 +1633,17 @@ export function rxAfter(was: string | undefined, text: string): string | undefin
 }
 
 /** A level with its target as written set; with no words it follows `rxAfter`. */
-export function withLevelRx(item: Item, level: number, text: string): Item {
+export function withLevelRx(item: Item, level: number, text: string, first?: string): Item {
   const set = <T extends { rx?: string }>(x: T): T => {
     const { rx: was, ...rest } = x;
     const next = rxAfter(was, text);
     return (next === undefined ? rest : { ...rest, rx: next }) as T;
   };
   if (item.kind === "progression")
-    return { ...item, levels: item.levels.map((l) => (l.level === level ? set(l) : l)) };
+    return {
+      ...item,
+      levels: item.levels.map((l) => (l.level === level ? firstWith(l, first, set) : l)),
+    };
   if (item.kind !== "levels") return item;
   return {
     ...item,
@@ -1635,22 +1674,25 @@ function levelWith(level: Level, change: Partial<Pick<Prescription, "exercise" |
 
 /**
  * "Make a copy for this program" (decision 51): a library progression's card as the program's own
- * progression, each level its library exercises (`ladder`, level 1 first) with the sets the program
- * gave them. Changing it changes only this program.
+ * progression, each level it covers with its library exercises (`ladder`, level 1 first) and the
+ * sets the program gives them (a level with none of its own has the level below's, as members do).
+ * Changing it changes only this program.
  */
 export function copyOfProgression(item: ProgressionItem, ladder: readonly LadderLevel[]): Item {
   return {
     kind: "levels",
     label: item.label,
     ...(item.name ? { name: item.name } : {}),
-    levels: item.levels.map((l): Level => {
-      const at = ladder[l.level - 1] ?? { exercise: "" };
+    levels: Array.from({ length: item.to - item.from + 1 }, (_, i): Level => {
+      const level = item.from + i;
+      const l = progressionEntry(item, level);
+      const at = ladder[level - 1] ?? { exercise: "" };
       const mode = ladderMode(at);
       const exercises = ladderExercises(at).map((id) => clone(prescribedAt(l, id)));
       const notes = l.notes?.length ? { notes: clone(l.notes) } : {};
       return mode === "one"
-        ? { mode, level: l.level, exercise: exercises[0] as Prescription, ...notes }
-        : { mode, level: l.level, exercises, ...notes };
+        ? { mode, level, exercise: exercises[0] as Prescription, ...notes }
+        : { mode, level, exercises, ...notes };
     }),
     ...(item.notes ? { notes: clone(item.notes) } : {}),
   };

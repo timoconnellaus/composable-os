@@ -1,19 +1,23 @@
 // A library progression's level with more than one exercise, together or as alternatives (issue
 // #1434): what the schema takes, what one person and a class are given, what a card keeps when it
 // is saved to the library or copied from it, and what counts as done.
-import { validateDocument } from "@composable-os/sdk";
+import { redactDocument, validateDocument } from "@composable-os/sdk";
 import { describe, expect, it } from "vitest";
 import {
   copyOfProgression,
   ladderOf,
   ladderWith,
   levelNames,
+  levelRx,
+  levelSets,
   replacement,
   savedToLibrary,
   tooMany,
   withItemRest,
+  withLevelRx,
+  withLevelSets,
 } from "../client/class-builder.ts";
-import { sessionSets } from "../client/index.ts";
+import { layoutEdits, sessionSets } from "../client/index.ts";
 import {
   emptyLog,
   exercisesInPlay,
@@ -31,6 +35,8 @@ import {
   PROGRESSION_LEVELS_SCHEMA,
   type Prescription,
   type ProgressionItem,
+  prescribedAt,
+  progressionEntry,
   resolveProgressions,
   type Session,
   type SetTarget,
@@ -273,4 +279,99 @@ describe("a library progression in a program", () => {
     expect(back.problems).toEqual([]);
     expect(back.layout).toEqual(was);
   });
+});
+
+describe("a level changed in a builder", () => {
+  const place = { week: 0, session: 0, block: 0, item: 0 };
+
+  it("typed levels are numbered up to twelve, and no further", () => {
+    let l = layout({
+      kind: "levels",
+      label: "A1",
+      levels: [{ mode: "one", level: 1, exercise: { exercise: "ex_band", sets: reps(8) } }],
+    });
+    for (let i = 0; i < 12; i += 1) l = layoutEdits.addLevel(l, place, "ex_band");
+    const made = l.weeks[0]?.sessions?.[0]?.blocks[0]?.items[0];
+    expect(made?.kind === "levels" && made.levels.map((x) => x.level)).toEqual(
+      Array.from({ length: 12 }, (_, i) => i + 1),
+    );
+    expect(validateDocument(LAYOUT_SCHEMA, l).ok).toBe(true);
+  });
+
+  it("shows and changes the first exercise's own sets and target, and leaves the others", () => {
+    const own: ProgressionItem = {
+      ...item,
+      levels: [{ level: 2, sets: reps(8), exercises: [{ exercise: "ex_band", sets: reps(3) }] }],
+    };
+    expect(levelSets(own, 2, "ex_band")).toEqual(reps(3));
+    const next = withLevelRx(withLevelSets(own, 2, reps(12), "ex_band"), 2, "12 slow", "ex_band");
+    expect(levelRx(next, 2, "ex_band")).toBe("12 slow");
+    const entry = progressionEntry(next as ProgressionItem, 2);
+    expect(prescribedAt(entry, "ex_band")).toEqual({
+      exercise: "ex_band",
+      sets: reps(12),
+      rx: "12 slow",
+    });
+    expect(prescribedAt(entry, "ex_negative")).toEqual({
+      exercise: "ex_negative",
+      sets: reps(8),
+    });
+    const typedOver = layoutEdits.setSets(
+      layout(own),
+      { ...place, level: 0, exercise: 0 },
+      reps(6),
+    );
+    const after = typedOver.weeks[0]?.sessions?.[0]?.blocks[0]?.items[0] as ProgressionItem;
+    expect(prescribedAt(progressionEntry(after, 2), "ex_band").sets).toEqual(reps(6));
+    expect(after.levels[0]?.sets).toEqual(reps(8));
+  });
+
+  it("a copy has every level the card covers, those with no sets of their own too", () => {
+    const some: ProgressionItem = { ...item, levels: item.levels.filter((l) => l.level !== 2) };
+    const copy = copyOfProgression({ ...some, to: 2 }, ladder);
+    expect(copy.kind === "levels" && copy.levels.map((l) => l.level)).toEqual([1, 2]);
+  });
+
+  it("given sets of its own, a level keeps the sides and notes it had from the one below", () => {
+    const below: ProgressionItem = {
+      ...item,
+      levels: [
+        {
+          level: 1,
+          sets: reps(10),
+          rx: "10 easy",
+          eachSide: true,
+          notes: [{ text: "Use the box", members: true }],
+        },
+      ],
+    };
+    const l = layoutEdits.addProgressionLevel(layout(below), place, 2);
+    const made = l.weeks[0]?.sessions?.[0]?.blocks[0]?.items[0] as ProgressionItem;
+    expect(made.levels[1]).toEqual({
+      level: 2,
+      sets: reps(10),
+      eachSide: true,
+      notes: [{ text: "Use the box", members: true }],
+    });
+  });
+});
+
+it("a member is never given what a coach wrote for coaches on a level", () => {
+  const secret = { text: "Coaches only", members: false };
+  const plan = layout({
+    ...item,
+    levels: [
+      {
+        level: 2,
+        sets: reps(8),
+        coachNote: { text: secret.text },
+        notes: [secret, { text: "Use the box", members: true }],
+        exercises: [{ exercise: "ex_negative", sets: reps(3), coachNote: { text: secret.text } }],
+      },
+    ],
+  });
+  expect(validateDocument(LAYOUT_SCHEMA, plan).ok).toBe(true);
+  const seen = JSON.stringify(redactDocument(LAYOUT_SCHEMA, plan));
+  expect(seen).toContain("Use the box");
+  expect(seen).not.toContain("Coaches only");
 });

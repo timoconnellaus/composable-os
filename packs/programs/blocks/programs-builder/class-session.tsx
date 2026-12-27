@@ -1338,10 +1338,15 @@ function RestClock({
 }
 
 /** The rest a card's clock shows: its first set's, or its first level's. */
-function restOfItem(item: Item): number | undefined {
+function restOfItem(item: Item, lookup: Lookup): number | undefined {
   if (item.kind === "all") return item.exercises[0]?.sets[0]?.rest;
   const first = item.levels[0];
-  return first ? levelSets(item, first.level)[0]?.rest : undefined;
+  if (!first) return undefined;
+  const rung =
+    item.kind === "progression"
+      ? lookup.progression(item.progression)?.levels[first.level - 1]
+      : undefined;
+  return levelSets(item, first.level, rung && ladderExercises(rung)[0])[0]?.rest;
 }
 
 function CardView({
@@ -1388,7 +1393,7 @@ function CardView({
   const own = item.kind === "levels";
   const p = prescriptionOf(item);
   const summary = p ? cardSummary(p, rounds !== null) : null;
-  const rest = restOfItem(item);
+  const rest = restOfItem(item, lookup);
   const beside = p && did ? did(p.exercise, p) : null;
   if (replacing) return <>{replacing}</>;
   return (
@@ -1648,8 +1653,8 @@ function LevelTable({
         (ids ?? []).map((id) => lookup.exercise(id)?.name ?? ""),
         mode,
       ),
-      sets: levelSets(item, l.level),
-      rx: levelRx(item, l.level),
+      sets: levelSets(item, l.level, ids?.[0]),
+      rx: levelRx(item, l.level, ids?.[0]),
     };
   });
   const pick = (level: number, exercise: ExerciseInfo) => {
@@ -1782,7 +1787,7 @@ function LevelTable({
                     maxLength={160}
                     onCommit={(text) =>
                       onChange(
-                        withLevelRx(item, r.level, text),
+                        withLevelRx(item, r.level, text, r.exercise),
                         t("gym.programs.builder.levelRxChanged", { name, n: r.level }),
                       )
                     }
@@ -1792,7 +1797,7 @@ function LevelTable({
                     byRound={false}
                     onSets={(next) =>
                       onChange(
-                        withLevelSets(item, r.level, next),
+                        withLevelSets(item, r.level, next, r.exercise),
                         t("gym.programs.builder.levelSetsChanged", { name, n: r.level }),
                       )
                     }
