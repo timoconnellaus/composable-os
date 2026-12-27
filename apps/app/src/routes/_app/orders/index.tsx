@@ -3,6 +3,7 @@
 // order closed (order.paidLate), each to honour or refund. The view lives in `?view=`, so the
 // notifications' links land on it.
 import { Button } from "@composable-os/ui/components/button";
+import { LoadMore } from "@composable-os/ui/components/load-more";
 import {
   Select,
   SelectContent,
@@ -239,14 +240,10 @@ function AllOrders({
       </div>
       {orders.hasNextPage && (
         <div>
-          <Button
-            variant="outline"
-            size="sm"
+          <LoadMore
+            fetching={orders.isFetchingNextPage}
             onClick={() => void orders.fetchNextPage()}
-            disabled={orders.isFetchingNextPage}
-          >
-            {orders.isFetchingNextPage ? "Loading…" : "Load more"}
-          </Button>
+          />
         </div>
       )}
     </div>

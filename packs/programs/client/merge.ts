@@ -30,6 +30,18 @@ export function equal(a: unknown, b: unknown): boolean {
 /** What an object is, more than what it holds: changed, its other values mean something else. */
 const IDENTITY = ["kind", "exercise", "exercises", "progression"] as const;
 
+/** The same things in the same places, whatever their values: nothing added, taken away or moved. */
+export function sameShape(a: unknown, b: unknown): boolean {
+  if (Array.isArray(a) && Array.isArray(b))
+    return a.length === b.length && a.every((v, i) => sameShape(v, b[i]));
+  if (isObject(a) && isObject(b))
+    return (
+      IDENTITY.every((k) => typeof a[k] !== "string" || a[k] === b[k]) &&
+      Object.keys({ ...a, ...b }).every((k) => sameShape(a[k], b[k]))
+    );
+  return Array.isArray(a) === Array.isArray(b);
+}
+
 export function merge<T>(base: T, mine: T, theirs: T): Merged<T> {
   if (equal(mine, theirs) || equal(base, theirs)) return { value: mine, clash: false };
   if (equal(base, mine)) return { value: theirs, clash: false };

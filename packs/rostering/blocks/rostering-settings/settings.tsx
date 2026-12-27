@@ -20,6 +20,7 @@ import {
 import { t } from "@composable-os/pack-rostering/messages";
 import type { ComponentProps } from "react";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { SelectItem } from "../ui-select/select.tsx";
 import type { SettingSentence } from "../ui-setting-sentence/setting-sentence.tsx";
 import { TeamSettingsView, type TeamSettingsViewProps } from "./settings-view.tsx";
@@ -415,7 +416,7 @@ export function TeamSettings({
   const series = rostering.useDutySeries();
   const checklists = rostering.useChecklists();
   if (me.isPending || settings.isPending || duties.isPending) {
-    return <p aria-busy="true">Loading…</p>;
+    return <PageSkeleton shape="form" label="the settings" />;
   }
   const error = me.error ?? settings.error ?? duties.error ?? series.error ?? checklists.error;
   if (error) return <FieldError>{rosterRefusal(error).message}</FieldError>;

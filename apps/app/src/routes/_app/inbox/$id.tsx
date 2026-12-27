@@ -21,6 +21,7 @@ import {
 } from "@composable-os/ui/components/dialog";
 import { FieldLabel, Field as FieldPart, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
+import { LoadMore } from "@composable-os/ui/components/load-more";
 import {
   Select,
   SelectContent,
@@ -217,15 +218,9 @@ function Thread({
   return (
     <section aria-label="Messages" className="grid gap-3">
       {cursor && (
-        <Button
-          variant="outline"
-          size="sm"
-          className="w-fit"
-          onClick={() => void showEarlier()}
-          disabled={loading}
-        >
-          {loading ? "Loading…" : "Show earlier messages"}
-        </Button>
+        <LoadMore fetching={loading} onClick={() => void showEarlier()}>
+          Show earlier messages
+        </LoadMore>
       )}
       {all.length === 0 && <p className="text-sm text-muted-foreground">No messages yet.</p>}
       <ol className="grid gap-3">
@@ -313,16 +308,16 @@ function MessageBody({ message }: { message: Message }) {
         </p>
       )}
       {message.hasFullBody && (
-        <Button
+        <LoadMore
           variant="link"
           size="xs"
-          className="h-auto w-fit px-0"
+          className="h-auto px-0"
           aria-expanded={open}
-          disabled={loading}
+          fetching={loading}
           onClick={() => void toggle()}
         >
-          {loading ? "Loading…" : open ? "Show less" : "Show full email"}
-        </Button>
+          {open ? "Show less" : "Show full email"}
+        </LoadMore>
       )}
     </>
   );

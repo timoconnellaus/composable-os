@@ -14,6 +14,7 @@ import {
 import { useId, useState } from "react";
 import { Checkbox } from "../ui-checkbox/checkbox.tsx";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import {
   Table,
   TableBody,
@@ -37,7 +38,7 @@ export function Qualifications({ rostering }: { rostering: Hooks }) {
   const [refusal, setRefusal] = useState<RosterRefusal | null>(null);
   const [pending, setPending] = useState<string | null>(null);
   const headingId = useId();
-  if (me.isPending) return <p aria-busy="true">Loading…</p>;
+  if (me.isPending) return <PageSkeleton shape="table" label="qualifications" />;
   if (me.error || !me.data) return <FieldError>{rosterRefusal(me.error).message}</FieldError>;
   if (!rosters) {
     return (
@@ -73,7 +74,9 @@ export function Qualifications({ rostering }: { rostering: Hooks }) {
         A ticked person can take an offered shift of that kind without anyone approving it.
       </p>
       {refusal ? <FieldError data-refusal={refusal.kind}>{refusal.message}</FieldError> : null}
-      {people.isPending || ticks.isPending ? <p aria-busy="true">Loading…</p> : null}
+      {people.isPending || ticks.isPending ? (
+        <PageSkeleton inPage shape="table" label="qualifications" />
+      ) : null}
       {people.error ? <FieldError>{rosterRefusal(people.error).message}</FieldError> : null}
       {people.data && !kinds.length ? (
         <p>There are no class types or duties yet. Add them first.</p>

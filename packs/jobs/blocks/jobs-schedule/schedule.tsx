@@ -16,6 +16,7 @@ import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldDescription, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { ItemSheet } from "../ui-item-sheet/item-sheet.tsx";
 import { OptionCard } from "../ui-option-card/option-card.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { RadioGroup } from "../ui-radio-group/radio-group.tsx";
 import {
   Select,
@@ -276,7 +277,7 @@ export function Schedule({
         {waiting.error ? (
           <FieldError>{refusalOf(waiting.error)}</FieldError>
         ) : waiting.isPending ? (
-          <p aria-busy="true">Loading the jobs…</p>
+          <PageSkeleton inPage shape="list" label="the jobs" />
         ) : list.length === 0 ? (
           <EmptyState title="No jobs are waiting for a visit." />
         ) : (

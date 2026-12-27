@@ -672,7 +672,6 @@ export const WORDS: Record<string, string> = {
   "gym.programs.loadIsANumberOfKilos": "Load is a number of kilos: 20 or 22.5",
   "gym.programs.loadKg": "{load} kg",
   "gym.programs.loadPercentOf1rm": "Load, % of 1RM",
-  "gym.programs.loadingTheProgram": "Loading the program…",
   "gym.programs.makeTheNoteForCoachesOnly": "Make the note for coaches only",
   "gym.programs.members": "Members",
   "gym.programs.monday": "Monday",

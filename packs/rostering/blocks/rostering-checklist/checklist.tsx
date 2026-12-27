@@ -30,6 +30,7 @@ import { Button } from "../ui-button/button.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 
 export type ChecklistHooks = Pick<RosteringHooks, "useChecklist" | "useTick" | "useChecklistDone">;
 
@@ -171,7 +172,9 @@ export function ShiftChecklist({
       </div>
       {open ? (
         <div id={`${id}-body`} className="grid gap-2">
-          {answer.isPending || hidden ? <p aria-busy="true">Loading the checklist…</p> : null}
+          {answer.isPending || hidden ? (
+            <PageSkeleton inPage shape="list" label="the checklist" />
+          ) : null}
           {answer.error ? (
             <FieldError data-refusal={rosterRefusal(answer.error).kind}>
               {rosterRefusal(answer.error).message}

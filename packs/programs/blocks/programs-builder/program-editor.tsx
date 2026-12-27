@@ -64,6 +64,7 @@ import {
 import { Field, FieldLabel, Form } from "../ui-field/field.tsx";
 import { useIsMobile } from "../ui-hooks/use-mobile.ts";
 import { Input } from "../ui-input/input.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import {
   PlanCell,
   PlanColumn,
@@ -227,8 +228,7 @@ export function ProgramEditor({
   const remove = programs.useRemoveProgram();
   const access = programs.useProgramAccess([programId]);
   const [problem, setProblem] = useState<string | null>(null);
-  if (copy.isPending || bankPage.isPending)
-    return <p aria-busy="true">{t("gym.programs.loadingTheProgram")}</p>;
+  if (copy.isPending || bankPage.isPending) return <PageSkeleton shape="calendar" />;
   if (copy.error || !copy.layout)
     return (
       <Alert variant="destructive">
@@ -379,8 +379,7 @@ export function SheetEditor({
     was.current = state;
   }, [state]);
 
-  if (copy.isPending || bankPage.isPending)
-    return <p aria-busy="true">{t("gym.programs.loadingTheProgram")}</p>;
+  if (copy.isPending || bankPage.isPending) return <PageSkeleton shape="calendar" />;
   if (copy.error || !copy.layout)
     return (
       <Alert variant="destructive">

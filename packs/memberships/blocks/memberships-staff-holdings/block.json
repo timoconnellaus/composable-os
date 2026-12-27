@@ -13,7 +13,15 @@
     "person.birthDate.set"
   ],
   "files": ["holdings.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "ui-card", "ui-input", "ui-select", "ui-field", "ui-let-past"],
+  "dependsOn": [
+    "ui-button",
+    "ui-card",
+    "ui-field",
+    "ui-input",
+    "ui-let-past",
+    "ui-page-skeleton",
+    "ui-select"
+  ],
   "packages": {
     "@composable-os/client": "*",
     "@composable-os/pack-memberships": "*"

@@ -28,6 +28,7 @@ import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { PageHeader } from "../ui-page-layout/page-layout.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { Switch } from "../ui-switch/switch.tsx";
 import { HoldForm, type HoldHooks } from "./hold-form.tsx";
 import { Rows, Said, StandIns, StandingBadge } from "./parts.tsx";
@@ -163,7 +164,7 @@ export function PersonCertificatesPage({
   const [refused, setRefused] = useState<string | null>(null);
   const heading = <PageHeader title={title ?? asked.data?.name ?? ""} back={back} />;
   if (asked.isPending) {
-    return <p aria-busy="true">{t("rostering.certificates.loading")}</p>;
+    return <PageSkeleton shape="list" label={t("rostering.certificates.title")} />;
   }
   if (asked.error || !asked.data) {
     return (

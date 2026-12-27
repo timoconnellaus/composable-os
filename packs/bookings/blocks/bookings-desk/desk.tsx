@@ -31,6 +31,7 @@ import {
   LetPast,
   passAlso,
 } from "../ui-let-past/let-past.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { RadioGroup, RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
 import {
   Select,
@@ -131,7 +132,7 @@ export function Desk({
         null,
     },
   );
-  if (day.isPending) return <p aria-busy="true">Loading the day…</p>;
+  if (day.isPending) return <PageSkeleton shape="list" label="the front desk" />;
   if (day.error || !day.data) return <FieldError>We could not load the day.</FieldError>;
   // Only a scheduled class can be booked; the host refuses the others anyway.
   const open = day.data.classes.filter((klass) => klass.state === "scheduled");

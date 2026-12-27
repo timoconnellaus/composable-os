@@ -15,6 +15,7 @@ import { SessionView } from "../programs-session/session-view.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 
 export function CoachClient({
   programs,
@@ -31,7 +32,7 @@ export function CoachClient({
   return (
     <div className="grid gap-4" data-testid="coach-client">
       <section aria-label="Sessions" className="grid gap-2">
-        {sessions.isPending ? <p aria-busy="true">Loading sessions…</p> : null}
+        {sessions.isPending ? <PageSkeleton inPage shape="list" label="sessions" /> : null}
         {(sessions.data?.items ?? []).map((s) => {
           const own = s.values.source === "own";
           const called = String(s.values.name ?? "");
@@ -77,7 +78,7 @@ function OwnWorkout({
   personId: string;
 }) {
   const { detail } = programs.useSessionLog({ sessionId, personId });
-  if (detail.isPending) return <p aria-busy="true">Loading the workout…</p>;
+  if (detail.isPending) return <PageSkeleton inPage shape="list" label="the workout" />;
   if (!detail.data) return <FieldError>{t("gym.own.notLoaded")}</FieldError>;
   const { exercises, logged } = detail.data;
   return (
