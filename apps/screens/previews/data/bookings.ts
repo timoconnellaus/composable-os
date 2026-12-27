@@ -579,6 +579,8 @@ function myBooking(id: string, klass: MemberClass): MyBooking {
     cancelBy: klass.startsAt
       ? new Date(Date.parse(klass.startsAt) - 3_600_000).toISOString()
       : null,
+    freeEnded: null,
+    cannotCancel: false,
     changeBy: klass.startsAt
       ? new Date(Date.parse(klass.startsAt) - 3_600_000).toISOString()
       : null,

@@ -235,6 +235,7 @@ export function planFromState(
       ...(object.claims ? { claims: object.claims } : {}),
       ...(object.unique?.length ? { unique: object.unique } : {}),
       ...(object.limits ? { limits: object.limits } : {}),
+      ...(object.cancelRule ? { cancelRule: object.cancelRule } : {}),
       ...(object.repeats ? { repeats: object.repeats } : {}),
       ...(object.recurring ? { recurring: object.recurring } : {}),
       ...(object.staffed ? { staffed: object.staffed } : {}),

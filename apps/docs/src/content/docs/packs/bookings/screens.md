@@ -15,6 +15,8 @@ Screens a shipped pack declares are built into the admin and shown to whoever co
 | `timetable` | Timetable | [bookings-staff-timetable](/reference/blocks/bookings-staff-timetable/) (`StaffTimetable`) | `bookings`, 5 | [day](/packs/bookings/tools/#day) |   |
 | `desk` | Front desk | [bookings-desk](/reference/blocks/bookings-desk/) (`FrontDesk`) | `bookings`, 10 | [findPeople](/packs/bookings/tools/#findpeople), [bookFor](/packs/bookings/tools/#bookfor) |   |
 | `classList` | Class list | [bookings-class-list](/reference/blocks/bookings-class-list/) (`TodayClassList`) | `bookings`, 20 | [roster](/packs/bookings/tools/#roster), [markAttended](/packs/bookings/tools/#markattended) | `bookings.class`, tab `bookings` |
+| `toSort` | Bookings to sort | [bookings-misses](/reference/blocks/bookings-misses/) (`BookingsToSort`) | `bookings`, 22 | [missed](/packs/bookings/tools/#missed), [letOff](/packs/bookings/tools/#letoff) |   |
+| `personMisses` | Missed and late | [bookings-misses](/reference/blocks/bookings-misses/) (`PersonMisses`) |   | [missed](/packs/bookings/tools/#missed), [letOff](/packs/bookings/tools/#letoff) | `person`, tab `bookings` |
 | `classWeekly` | Every week | [bookings-weekly](/reference/blocks/bookings-weekly/) (`ClassWeekly`) |   | [repeatsFor](/packs/bookings/tools/#repeatsfor), [repeatSetFor](/packs/bookings/tools/#repeatsetfor), [repeatStopFor](/packs/bookings/tools/#repeatstopfor) | `bookings.class`, tab `bookings` |
 | `personWeekly` | Every week | [bookings-weekly](/reference/blocks/bookings-weekly/) (`PersonWeekly`) |   | [repeatsFor](/packs/bookings/tools/#repeatsfor), [repeatStopFor](/packs/bookings/tools/#repeatstopfor) | `person`, tab `bookings` |
 | `today` | Today's classes | [bookings-today](/reference/blocks/bookings-today/) (`TodayClasses`) |   | [day](/packs/bookings/tools/#day) |   |
@@ -86,6 +88,12 @@ Web. Paying for one class on a gym's site (stage 31a step 8, a drop-in): the wee
 Web. The house rules on a gym's own site, for anyone to read (stage 179): the ones for everywhere, then each room's and each class's under its name. [The block](/reference/blocks/bookings-house-rules/).
 
 <img class="cos-screen" src="/screens/bookings-house-rules.png" alt="bookings-house-rules, drawn with dummy data" width="640" height="330" loading="lazy" decoding="async" />
+
+### bookings-misses
+
+Web. Bookings to sort (stage 164; the mock-up .kim/mockups/gym/classes, `sort` and `sort-off`): the late cancels and no-shows of the last days with what each cost, and "Let off". [The block](/reference/blocks/bookings-misses/).
+
+<img class="cos-screen" src="/screens/bookings-misses.png" alt="bookings-misses, drawn with dummy data" width="1100" height="487" loading="lazy" decoding="async" />
 
 ### bookings-native-calendar
 
@@ -191,9 +199,9 @@ Web. Today's classes on a wall screen (stage 83 step 5; decision 17): from the b
 
 ### bookings-settings
 
-Web. "Different at a location" under a rule's sentence (stage 168, ADR 2280): the same choices, for one location. [The block](/reference/blocks/bookings-settings/).
+Web. What cancelling late and not turning up cost, as sentences (stage 164, ADRs 2240 to 2242; the mock-up .kim/mockups/gym/classes, `set`, `set-fee` and `set-stop`). [The block](/reference/blocks/bookings-settings/).
 
-<img class="cos-screen" src="/screens/bookings-settings.png" alt="bookings-settings, drawn with dummy data" width="1100" height="2231" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/bookings-settings.png" alt="bookings-settings, drawn with dummy data" width="1100" height="2631" loading="lazy" decoding="async" />
 
 ### bookings-staff-timetable
 

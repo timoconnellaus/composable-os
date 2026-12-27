@@ -169,6 +169,9 @@ the host's operations and add no rules of their own.
   front desk, a move and the waitlist show staff the same sentence in orange, and "Book anyway" books
   them with a reason kept on the booking. Class lists say "On hold" beside a name, never why. A
   waiter on hold when a place comes free is passed over and stays on the list.
+- A booking declares [`cancelRule`](/reference/behaviours/#cancelrule): until when a cancel is free, and
+  what a late cancel and a no-show cost. The host works out the cost, shows it before the person confirms,
+  and settles it once. See [Late cancels and no-shows](/capabilities/late-cancels/).
 - A class declares [`staffed`](/reference/behaviours/#staffed) (its coach's shift, shared with
   [Rostering](/packs/rostering/)) and [`occupies`](/reference/behaviours/#occupies) (a room that
   takes one class at a time is never double booked).
@@ -252,7 +255,9 @@ are booked, from the day view. It is placed in no menu: the screen says it leads
    place is given back before the cut-off, the host moves the first waiter in and spends their use,
    or passes them over when nothing they hold can pay.
 5. **Cancel.** A member's cancel (`cancel`) is resolved by the host's clock to cancelled (use given
-   back) or cancelled late (use kept); the preview shows which before it is confirmed.
+   back) or cancelled late; asked without `confirm`, it says first what a late one costs: the class, a fee
+   on the next payment, or one of the year's free ones. Where the business lets nobody cancel after that,
+   it is refused. The email with what it came to follows the class.
 6. **Book it every week.** On a booked class a member turns on every week (`repeatSet`), or books the
    next dates at once (`bookDates`, up to ten). They read theirs (`repeats`), skip a week or put it back
    (`repeatSkip`), and stop it, keeping or cancelling what is booked (`repeatStop`). When the class
@@ -268,7 +273,8 @@ are booked, from the day view. It is placed in no menu: the screen says it leads
    person approves.
 10. **Take attendance.** From an hour before the class, a coach ticks who came (`day`, `roster`,
    `markAttended`, `markAll`). After the class, the host makes the bookings still booked no-shows,
-   only when someone was ticked.
+   only when someone was ticked. Late cancels and no-shows are listed (`missed`) for the desk, which can
+   let someone off with a reason (`letOff`): the fee, the class and the count go back.
 11. **Move or cancel.** Staff move a booking to another class (`move`) in one batch, or cancel a
    class (`cancelClass`, a person's act or a person's approval of an assistant's request), which
    cancels its bookings and gives their uses back. They write what members read about it apart from
@@ -386,6 +392,9 @@ Stage 31a's steps 3 to 9, as the code has them:
 - a timetable members can read (stage 154): days to pick from, the filter, labels, online classes,
   cancelled classes kept with a reason, stand-ins, notes, one-off classes, and settings for places
   left, who the timetable is for, when the link opens and telling people about a change of coach;
+- late cancels and no-shows (stage 164): free until so long before or a time the night before, fees, free
+  ones a year, a stop on booking ahead after too many, and letting someone off, on the phone, the website,
+  a class's list, a person's page and Bookings to sort (`bookings-misses`). Fees and stops start off;
 - house rules, gear and good to know (stage 179): the question on a class's and a one to one's page
   in the app and on the website, on a booking, at the desk and on the class list; House rules in the
   app's Account and as a website block (`bookings-house-rules`); the set-up screen

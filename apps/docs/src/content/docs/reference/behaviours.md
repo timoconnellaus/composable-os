@@ -144,6 +144,12 @@ Limits on how many of these one Person holds at once, in a day, at the same time
 
 Declared as `limits: LimitsSpec` on an object. Declared by: [`bookings.booking`](/packs/bookings/data-model/).
 
+## cancelRule
+
+What a late cancel and a no-show cost (see CancelRuleSpec, ADR 2240): from which moment, a fee, free ones a year and too many. The host works it out, settles it once and undoes it when staff let someone off. Shipped extensions only.
+
+Declared as `cancelRule: CancelRuleSpec` on an object. Declared by: [`bookings.booking`](/packs/bookings/data-model/).
+
 ## repeats
 
 Repeats of a capacity claimant (see RepeatsSpec, ADR 2260): each record of this object is one Person's place at one weekday and time every week, which the host books as booking opens.

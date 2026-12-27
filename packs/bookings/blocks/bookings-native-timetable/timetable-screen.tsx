@@ -105,6 +105,7 @@ import { PayStep, usePayOffer } from "../native-pay/pay-step.tsx";
 import { useClassLink, useClock, withLink } from "./class-link.tsx";
 import { ClassView, type ClassViewAction, type ClassViewProps } from "./class-view.tsx";
 import { FilterSheet } from "./filter-sheet.tsx";
+import { type LateCancel, LateCancelSheet } from "./late-cancel-sheet.tsx";
 import { DatesPage, StopSheet } from "./repeat-parts.tsx";
 import {
   TimetableView,
@@ -284,7 +285,12 @@ export function classRow(
  * or late, and what it costs), or leaving its waitlist.
  */
 type Asked = { classId: string; bookingId: string } & (
-  | { kind: "cancel"; state: "cancelled" | "late_cancelled"; message: string }
+  | {
+      kind: "cancel";
+      state: "cancelled" | "late_cancelled";
+      message: string;
+      fee: number | null;
+    }
   | { kind: "leave" }
 );
 
@@ -640,6 +646,7 @@ export function TimetableScreen({
           bookingId,
           state: answer.state,
           message: answer.message,
+          fee: answer.fee ?? null,
         });
       }
     } catch {
@@ -666,6 +673,7 @@ export function TimetableScreen({
           bookingId: sure.bookingId,
           confirm: true,
           expect: sure.state,
+          expectFee: sure.fee ?? 0,
         });
         if (result.result === "refused") {
           setAsked(null);
@@ -833,6 +841,7 @@ export function TimetableScreen({
           bookingId,
           state: answer.state,
           message: answer.message,
+          fee: answer.fee ?? null,
         });
         return;
       }
@@ -885,6 +894,18 @@ export function TimetableScreen({
     busy: cancel.isPending,
     onPress: () => void askCancel(klass, bookingId),
   });
+
+  /** A late cancel waiting for the member's yes. */
+  function lateOf(klass: TimetableClass): LateCancel | null {
+    if (asked?.kind !== "cancel" || asked.state !== "late_cancelled") return null;
+    if (asked.classId !== klass.id) return null;
+    return {
+      message: asked.message,
+      busy: answering,
+      onYes: () => void confirm(klass, asked),
+      onKeep: () => setAsked(null),
+    };
+  }
 
   /** "Every Tuesday" on a class's page; nothing where it cannot repeat, or while a cancel is asked. */
   function repeatOf(klass: TimetableClass): ClassViewProps["repeat"] {
@@ -957,7 +978,8 @@ export function TimetableScreen({
   function classFoot(klass: TimetableClass): { line?: string; actions: ClassViewAction[] } {
     const booking = bookingFor(klass.id, mine.data?.bookings);
     const waiting = waitingFor(klass.id, mine.data?.bookings);
-    if (asked && asked.classId === klass.id) {
+    // A late one is asked in its sheet, over the page.
+    if (asked && asked.classId === klass.id && !lateOf(klass)) {
       const leaving = asked.kind === "leave";
       return {
         line: leaving
@@ -965,11 +987,7 @@ export function TimetableScreen({
           : asked.message,
         actions: [
           {
-            label: leaving
-              ? t("gym.app.class.leaveWaitlist")
-              : asked.state === "late_cancelled"
-                ? t("gym.app.booking.cancelLate")
-                : t("gym.app.booking.cancel"),
+            label: leaving ? t("gym.app.class.leaveWaitlist") : t("gym.app.booking.cancel"),
             destructive: true,
             busy: answering,
             onPress: () => void confirm(klass, asked),
@@ -1002,6 +1020,9 @@ export function TimetableScreen({
       };
     }
     if (booking) {
+      if (booking.cannotCancel && !klass.running) {
+        return withLink({ line: t("gym.app.booking.tooLate"), actions: [] }, link);
+      }
       // Once it has begun there is nothing left to cancel.
       return withLink(
         {
@@ -1319,7 +1340,9 @@ export function TimetableScreen({
         >
           <WhatToBring bring={bring} />
         </ClassView>
-      ) : (
+      ) : null}
+      <LateCancelSheet late={opened ? lateOf(opened) : null} />
+      {opened ? null : (
         <TimetableView
           title={title}
           above={chooser}

@@ -11,6 +11,7 @@ import type { BillableSpec } from "./billable.ts";
 import type { BringOfSpec, BringSpec, GearSpec } from "./bring.ts";
 import type { WorksAtSpec } from "./by-location.ts";
 import type { CalendarEntrySpec } from "./calendar-entry.ts";
+import type { CancelRuleSpec } from "./cancel-rule.ts";
 import type { CapacitySpec, ClaimsSpec } from "./capacity.ts";
 import type { ChecklistsSpec } from "./checklists.ts";
 import type { CircleSpec } from "./circle.ts";
@@ -519,6 +520,12 @@ export interface ObjectSpec {
    * (see LimitsSpec, ADR 2131). Bind customers, in the database; staff and the host are not bound.
    */
   limits?: LimitsSpec;
+  /**
+   * What a late cancel and a no-show cost (see CancelRuleSpec, ADR 2240): from which moment, a fee,
+   * free ones a year and too many. The host works it out, settles it once and undoes it when staff
+   * let someone off. Shipped extensions only.
+   */
+  cancelRule?: CancelRuleSpec;
   /**
    * Repeats of a capacity claimant (see RepeatsSpec, ADR 2260): each record of this object is one
    * Person's place at one weekday and time every week, which the host books as booking opens.

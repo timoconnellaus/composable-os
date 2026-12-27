@@ -26,6 +26,7 @@ const STATE_LABEL: Record<string, string> = {
   booked: "Booked",
   attended: "Came",
   no_show: "Did not come",
+  no_show_excused: "Did not come",
   waiting: "Waiting",
 };
 

@@ -2,7 +2,7 @@
   "name": "bookings-native-member-app",
   "pack": "bookings",
   "skin": "native",
-  "operations": ["x.bookings.houseRules"],
+  "operations": ["x.bookings.houseRules", "x.bookings.myMisses"],
   "files": [
     "member-app.tsx",
     "home-screen.tsx",

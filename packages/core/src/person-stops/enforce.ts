@@ -141,6 +141,31 @@ function rulesPast(
 }
 
 /**
+ * Whether someone stopped only from booking ahead (too many missed, stage 164) takes a place on the
+ * day itself, where the business lets them: a place, never the waitlist.
+ */
+async function freeOnTheDay(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  after: Record<string, unknown>,
+  may: PersonMay,
+): Promise<boolean> {
+  const setting = object.cancelRule?.tooMany?.sameDay;
+  const stopped = may.reasons.filter((r) => r.covers !== "door");
+  if (!setting || stopped.some((r) => r.kind !== "missed")) return false;
+  if (after[object.states?.field ?? ""] === object.claims?.waitlist?.state) return false;
+  const reader = pathReader(orgReader(ctx.db), object, after);
+  if ((await reader.setting(setting)) !== true) return false;
+  const { at, zone } = await bookedThing(ctx, object, after, reader);
+  if (!at) return false;
+  const day = (instant: string) => {
+    const p = localParts(instant, zone);
+    return `${p.year}-${p.month}-${p.day}`;
+  };
+  return day(at) === day(ctx.now);
+}
+
+/**
  * Refuses a write that books someone on hold. Returns what `enforceLimit` goes on with, or null
  * when the write books nobody.
  */
@@ -158,7 +183,11 @@ export async function enforceHold(
   if (!personId) return null;
   const may = await personMay(ctx.db, personId, ctx.now);
   const health = may.reasons.some((r) => r.private && r.covers !== "door");
-  if (!may.book && (health || !past.has(HELD_RULE))) {
+  if (
+    !may.book &&
+    (health || !past.has(HELD_RULE)) &&
+    !(await freeOnTheDay(ctx, object, after, may))
+  ) {
     const hears = await hearsOf(ctx, personId);
     throw refusal(
       may.reasons.filter((r) => r.covers !== "door"),

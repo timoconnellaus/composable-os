@@ -19,6 +19,7 @@ import {
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { useState } from "react";
+import { ClassMisses, type ClassMissHooks } from "../bookings-misses/class-misses.tsx";
 import { ClassGear } from "../bookings-one-to-one-parts/class-gear.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
@@ -26,7 +27,8 @@ import { FieldError } from "../ui-field/field.tsx";
 import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { ClassListView, type ClassListViewProps } from "./class-list-view.tsx";
 
-type Hooks = Pick<BookingsHooks, "useRoster" | "useMarkAttended" | "useUndoAttended">;
+type Hooks = Pick<BookingsHooks, "useRoster" | "useMarkAttended" | "useUndoAttended"> &
+  ClassMissHooks;
 type Roster = NonNullable<ReturnType<BookingsHooks["useRoster"]>["data"]>;
 
 /**
@@ -98,12 +100,12 @@ function TodayClasses({
 }
 
 /** The states of a booking on the list a coach ticks; cancelled and moved ones are not on it. */
-const ON_LIST = new Set(["booked", "attended", "no_show"]);
+const ON_LIST = new Set(["booked", "attended", "no_show", "no_show_excused"]);
 
 /** What a row says of a booking beside the name: came, did not come; nothing while booked. */
 function stateWords({ state, online }: { state: string | null; online: boolean }): string {
   if (state === "attended") return "Came";
-  if (state === "no_show") return "Did not come";
+  if (state === "no_show" || state === "no_show_excused") return "Did not come";
   // They are not in the room: nobody waits for them there (stage 154).
   return online ? t("gym.classes.joiningOnline") : "";
 }
@@ -234,6 +236,9 @@ export function ClassList({
         </Button>
       ) : null}
       <ClassListView {...props} />
+      <div className="px-4 pb-4 empty:hidden">
+        <ClassMisses bookings={bookings} classId={classId} />
+      </div>
       <div className="px-4 pb-4 empty:hidden">
         <ClassGear list={list.data} />
       </div>

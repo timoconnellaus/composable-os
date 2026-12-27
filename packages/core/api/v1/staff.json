@@ -75150,6 +75150,51 @@
       "invalidates": []
     },
     {
+      "name": "misses.settle",
+      "description": "Platform use only (the minute cron, as the host): settle one late cancel or no-show that is due: a free one, a fee on the next payment, the visit used, or nothing; and stop booking ahead when it is one too many. Each is settled once.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 81
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "object",
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "outcome"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "needs.check",
       "description": "What some class types, one to ones, plans or passes need first, in words (null: nothing), and for each person asked about whether they have it today: met is false with why and where they get it, or null when it depends on an age and they have no date of birth. A customer asks about themselves or someone they act for; a visitor names nobody. Read-only.",
       "risk": "read",
@@ -146779,6 +146824,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.placeAsks",
@@ -147200,6 +147246,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.placeAsks",
@@ -147816,6 +147863,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.placeAsks",
@@ -147877,6 +147925,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.placeAsks",
@@ -148006,6 +148055,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.placeAsks",
@@ -148579,6 +148629,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.placeAsks",
@@ -148648,6 +148699,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.placeAsks",
@@ -148728,6 +148780,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.placeAsks",
@@ -149123,6 +149176,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.placeAsks",
@@ -149280,6 +149334,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.placeAsks",
@@ -149470,6 +149525,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.placeAsks",
@@ -149926,6 +149982,96 @@
                   "type": "boolean",
                   "description": "They join online, and take no place in the room"
                 },
+                "miss": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "late",
+                            "no_show"
+                          ]
+                        },
+                        "at": {
+                          "type": "string",
+                          "description": "When it was cancelled late, or marked as a no-show"
+                        },
+                        "outcome": {
+                          "type": "string",
+                          "enum": [
+                            "due",
+                            "used",
+                            "fee",
+                            "free",
+                            "none",
+                            "let_off"
+                          ],
+                          "description": "due: settled when the class starts (a no-show, half an hour after it ends). used: the class is used. fee: `fee` was charged too. free: one of the year's free ones. none: it doesn't count (`why`). let_off: staff let them off"
+                        },
+                        "fee": {
+                          "description": "In the business's currency: charged, or, while due, what it is to cost",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "credit": {
+                          "description": "Came back as credit, of one paid for on its own",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "why": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "waitlist",
+                                "taken",
+                                "changed",
+                                "rebooked"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "reason": {
+                          "description": "Why staff let them off",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "at",
+                        "outcome",
+                        "fee",
+                        "credit",
+                        "why",
+                        "reason"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Only of a late cancel or a no-show"
+                },
+                "lateSays": {
+                  "description": "While booked and a cancel would be late: what it costs them, in words",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "gear": {
                   "type": "array",
                   "items": {
@@ -150006,6 +150152,8 @@
                 "onHold",
                 "passedOver",
                 "online",
+                "miss",
+                "lateSays",
                 "gear",
                 "gearDue",
                 "gearPaid"
@@ -150279,6 +150427,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.placeAsks",
@@ -150413,6 +150562,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.placeAsks",
@@ -150741,6 +150891,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.placeAsks",
@@ -150922,6 +151073,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.placeAsks",
@@ -151267,6 +151419,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.placeAsks",
@@ -151551,6 +151704,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.placeAsks",
@@ -152561,6 +152715,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.placeAsks",
@@ -153304,6 +153459,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.placeAsks",
@@ -153495,6 +153651,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.placeAsks",
@@ -153611,6 +153768,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.placeAsks",
@@ -153730,6 +153888,116 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.missed",
+        "x.bookings.myCoachPage",
+        "x.bookings.oneToOneSetup",
+        "x.bookings.placeAsks",
+        "x.bookings.repeatsFor",
+        "x.bookings.roomDay",
+        "x.bookings.roomSetup",
+        "x.bookings.roomSlots",
+        "x.bookings.roster",
+        "x.bookings.staffMemberDay",
+        "x.bookings.streams",
+        "x.bookings.whatToBring"
+      ],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.letOff",
+      "description": "A person on the staff lets someone off a late cancel or a no-show, with a reason. The fee comes off their next payment, or comes back as credit when it was already paid; the class goes back on their membership or pass; it stops counting; and a stop on booking ahead it led to ends. A person's own act: the assistant, MCP clients, automations and other code cannot call it. It can't be undone. (Extension tool from Bookings 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "bookingId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "bookingId",
+          "reason"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "let_off"
+              },
+              "bookingId": {
+                "type": "string"
+              },
+              "fee": {
+                "description": "The fee taken back, in the business's currency",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "classBack": {
+                "type": "boolean",
+                "description": "The class went back on their membership or pass"
+              },
+              "canBook": {
+                "type": "boolean",
+                "description": "They were stopped booking ahead, and can again"
+              }
+            },
+            "required": [
+              "result",
+              "bookingId",
+              "fee",
+              "classBack",
+              "canBook"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "refused"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "result",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "invalidates": [
+        "x.bookings.bringSetup",
+        "x.bookings.classList",
+        "x.bookings.coachOneToOne",
+        "x.bookings.coachOneToOnes",
+        "x.bookings.coachTimes",
+        "x.bookings.coachWords",
+        "x.bookings.day",
+        "x.bookings.dayLocations",
+        "x.bookings.findPeople",
+        "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.placeAsks",
@@ -153855,6 +154123,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.placeAsks",
@@ -154131,6 +154400,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.placeAsks",
@@ -154293,6 +154563,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.placeAsks",
@@ -154455,6 +154726,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.placeAsks",
@@ -154467,6 +154739,201 @@
         "x.bookings.streams",
         "x.bookings.whatToBring"
       ],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.missed",
+      "description": "The late cancels and no-shows of the last days, the newest first: who, which class, and what it came to (charged, a free one, the class used, or nothing and why). With personId, one person's; with classId, one class's, however long ago. Staff let someone off with letOff. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "classId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "days": {
+            "default": 7,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "bookingId": {
+                  "type": "string"
+                },
+                "personId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "classId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "classTitle": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "startsAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "timeZone": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "miss": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "late",
+                            "no_show"
+                          ]
+                        },
+                        "at": {
+                          "type": "string",
+                          "description": "When it was cancelled late, or marked as a no-show"
+                        },
+                        "outcome": {
+                          "type": "string",
+                          "enum": [
+                            "due",
+                            "used",
+                            "fee",
+                            "free",
+                            "none",
+                            "let_off"
+                          ],
+                          "description": "due: settled when the class starts (a no-show, half an hour after it ends). used: the class is used. fee: `fee` was charged too. free: one of the year's free ones. none: it doesn't count (`why`). let_off: staff let them off"
+                        },
+                        "fee": {
+                          "description": "In the business's currency: charged, or, while due, what it is to cost",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "credit": {
+                          "description": "Came back as credit, of one paid for on its own",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "why": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "waitlist",
+                                "taken",
+                                "changed",
+                                "rebooked"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "reason": {
+                          "description": "Why staff let them off",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "at",
+                        "outcome",
+                        "fee",
+                        "credit",
+                        "why",
+                        "reason"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Only of a late cancel or a no-show"
+                }
+              },
+              "required": [
+                "bookingId",
+                "personId",
+                "name",
+                "classId",
+                "classTitle",
+                "startsAt",
+                "timeZone",
+                "miss"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "more": {
+            "type": "boolean",
+            "description": "There are more than the newest shown here"
+          }
+        },
+        "required": [
+          "currency",
+          "items",
+          "more"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
       "pack": "bookings"
     },
     {
@@ -155224,6 +155691,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.placeAsks",
@@ -155613,6 +156081,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.placeAsks",
@@ -155765,6 +156234,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.placeAsks",
@@ -156049,6 +156519,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.placeAsks",
@@ -156384,6 +156855,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.placeAsks",
@@ -156764,6 +157236,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.placeAsks",
@@ -157215,6 +157688,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.placeAsks",
@@ -157620,6 +158094,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.placeAsks",
@@ -158013,6 +158488,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.placeAsks",
@@ -158579,6 +159055,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.placeAsks",
@@ -158987,6 +159464,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.placeAsks",
@@ -159299,6 +159777,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.placeAsks",
@@ -160079,6 +160558,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.placeAsks",
@@ -160502,6 +160982,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.placeAsks",
@@ -160811,6 +161292,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.placeAsks",
@@ -161295,6 +161777,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.placeAsks",
@@ -161981,6 +162464,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.placeAsks",
@@ -163294,6 +163778,7 @@
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
+        "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
         "x.bookings.placeAsks",

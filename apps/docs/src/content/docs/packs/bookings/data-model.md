@@ -38,6 +38,11 @@ A kind of class (Strength, Yoga, Kids): what a series and its classes are of, wi
 | `opensMinute` | `number` | Booking opens at |   | min 0; max 1439; a person's to change | The time of day booking opens, in minutes after local midnight (480 is 8:00 am). Empty: the organisation's setting; empty there too, the time the class starts. |
 | `closesMinutes` | `number` | Booking closes (minutes before) |   | min 0; max 10080; a person's to change | Customers may book until this many minutes before a class starts (0: until it starts). Empty: the organisation's setting. |
 | `lateMinutes` | `number` | Late cancel from (minutes before) |   | min 0; max 10080; a person's to change | A cancel this close to the start or closer is late and keeps the class it used. Empty: the organisation's setting. |
+| `nightBeforeMinute` | `number` | Night before: classes starting before |   | min 0; max 1439; a person's to change | Its classes starting before this time are free to cancel until a time the night before. In minutes after midnight (600 is 10:00 am). Empty: the organisation's setting. |
+| `nightCutoffMinute` | `number` | Night before: free until |   | min 0; max 1439; a person's to change | The time the night before, in minutes after midnight (1,260 is 9:00 pm). Empty: the organisation's setting. |
+| `afterFree` | `select` | Cancelling after that |   | one of `uses`, `no`; a person's to change | Whether customers may still cancel its classes late. Staff always can. Empty: the organisation's setting. |
+| `lateFee` | `number` | Late cancel fee |   | min 0; max 1000; a person's to change | What a late cancel costs on top of the class, on the next payment. Empty: the organisation's setting; 0: nothing. |
+| `noShowFee` | `number` | No-show fee |   | min 0; max 1000; a person's to change | What not turning up costs on top of the class, on the next payment. Empty: the organisation's setting; 0: nothing. |
 | `promotionMinutes` | `number` | Waitlist stops (minutes before) |   | min 0; max 10080; a person's to change | Nobody is moved in from the waitlist after this: a place freed later goes to whoever books first. Empty: the organisation's setting. |
 | `reminderMinutes` | `number` | Reminder (minutes before) |   | min 0; max 2880; a person's to change | When customers booked into a class are emailed a reminder, at most two days before. Empty: the organisation's setting. |
 | `dropInPrice` | `number` | Drop-in price |   | min 0; max 100000; a person's to change | What one class costs someone paying for it on the website, in the organisation's currency. Empty: the organisation's setting; empty there too, no drop-ins. |
@@ -1519,7 +1524,7 @@ One person's place in one class.
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `bookings`, position 32 |
-| Behaviours | [`located`](/reference/behaviours/#located), [`states`](/reference/behaviours/#states), [`healthNotes`](/reference/behaviours/#healthnotes), [`joined`](/reference/behaviours/#joined), [`agesOf`](/reference/behaviours/#agesof), [`agreements`](/reference/behaviours/#agreements), [`personRules`](/reference/behaviours/#personrules), [`claims`](/reference/behaviours/#claims), [`unique`](/reference/behaviours/#unique), [`gives`](/reference/behaviours/#gives), [`limits`](/reference/behaviours/#limits), [`sellable`](/reference/behaviours/#sellable), [`allowance`](/reference/behaviours/#allowance), [`customer`](/reference/behaviours/#customer), [`calendarEntry`](/reference/behaviours/#calendarentry), [`bringOf`](/reference/behaviours/#bringof) |
+| Behaviours | [`located`](/reference/behaviours/#located), [`states`](/reference/behaviours/#states), [`healthNotes`](/reference/behaviours/#healthnotes), [`joined`](/reference/behaviours/#joined), [`agesOf`](/reference/behaviours/#agesof), [`agreements`](/reference/behaviours/#agreements), [`personRules`](/reference/behaviours/#personrules), [`claims`](/reference/behaviours/#claims), [`unique`](/reference/behaviours/#unique), [`gives`](/reference/behaviours/#gives), [`limits`](/reference/behaviours/#limits), [`sellable`](/reference/behaviours/#sellable), [`allowance`](/reference/behaviours/#allowance), [`customer`](/reference/behaviours/#customer), [`calendarEntry`](/reference/behaviours/#calendarentry), [`cancelRule`](/reference/behaviours/#cancelrule), [`bringOf`](/reference/behaviours/#bringof) |
 | Indexes | `class, state`; `person, state`; `state` |
 
 ### Fields
@@ -1529,7 +1534,7 @@ One person's place in one class.
 | `title` | `text` | Title |   |   |   |
 | `class` | `relation` | Class | yes | to `bookings.class` |   |
 | `person` | `relation` | Person |   | to `person` |   |
-| `state` | `select` | State |   | one of `booked`, `pending`, `waiting`, `left`, `cancelled`, `late_cancelled`, `excused`, `attended`, `no_show`, `cancelled_by_us`, `moved`, `expired` |   |
+| `state` | `select` | State |   | one of `booked`, `pending`, `waiting`, `left`, `cancelled`, `late_cancelled`, `excused`, `attended`, `no_show`, `no_show_excused`, `cancelled_by_us`, `moved`, `expired` |   |
 | `gear` | `document` | Gear |   |   | What they said about each thing they need: their own, borrow or buy. The host writes the names and prices. |
 | `gearDue` | `number` | Gear to pay |   | read-only | What the gear they borrow or buy comes to, worked out by the host. |
 | `gearPaid` | `select` | Gear paid |   | one of `with_booking`, `at_desk`; read-only | Paid with the booking, or at the desk. Empty: nothing paid yet. |
@@ -1555,6 +1560,16 @@ One person's place in one class.
 | `promotedAt` | `datetime` | Moved in from the waitlist |   | read-only | When the host moved them in from the waitlist. |
 | `passedOverAt` | `datetime` | Passed over |   | read-only | When a place was free but nothing they hold could pay for it: they stay waiting. |
 | `passedOverReason` | `text` | Why passed over |   | read-only | The host's reason (no_uses_left, ended, not_live, not_covered, on_hold…), shown in words. |
+| `missedAt` | `datetime` | Missed at |   | read-only | When it was cancelled late, or became a no-show. Set by the host. |
+| `missOutcome` | `select` | What it cost |   | one of `used`, `fee`, `free`, `none`, `let_off`; read-only | Set by the host once what was booked has started, or is over. |
+| `missFee` | `number` | Fee |   | read-only | What was charged for it, in the business's currency. |
+| `missCredit` | `number` | Came back as credit |   | read-only | The part of its price that came back as credit, in the business's currency. |
+| `missFree` | `boolean` | Told it was a free one |   | read-only | Whoever cancelled it late read that it was one of the year's free ones. |
+| `missWhy` | `select` | Why nothing was counted |   | one of `waitlist`, `taken`, `changed`, `rebooked`; read-only |   |
+| `letOffReason` | `text` | Why they were let off |   | read-only |   |
+| `letOffAt` | `datetime` | Let off at |   | read-only |   |
+| `letOffBy` | `user` | Let off by |   | read-only |   |
+| `bookedStart` | `datetime` | Start when booked |   | read-only | When what they booked started then: a time changed since costs nothing. |
 
 ### Relations
 
@@ -1720,7 +1735,19 @@ One person's place in one class.
             "minutesBefore": {
               "field": "class.classType.lateMinutes",
               "setting": "lateMinutes"
-            }
+            },
+            "nightBefore": {
+              "startsBefore": {
+                "field": "class.classType.nightBeforeMinute",
+                "setting": "nightBeforeMinute"
+              },
+              "at": {
+                "field": "class.classType.nightCutoffMinute",
+                "setting": "nightCutoffMinute"
+              },
+              "unless": "class.classType.lateMinutes"
+            },
+            "zone": "class.timezone"
           }
         },
         "bindsStaff": true
@@ -1738,7 +1765,19 @@ One person's place in one class.
             "minutesBefore": {
               "field": "class.classType.lateMinutes",
               "setting": "lateMinutes"
-            }
+            },
+            "nightBefore": {
+              "startsBefore": {
+                "field": "class.classType.nightBeforeMinute",
+                "setting": "nightBeforeMinute"
+              },
+              "at": {
+                "field": "class.classType.nightCutoffMinute",
+                "setting": "nightCutoffMinute"
+              },
+              "unless": "class.classType.lateMinutes"
+            },
+            "zone": "class.timezone"
           },
           "until": "class.startsAt"
         }
@@ -1796,6 +1835,22 @@ One person's place in one class.
         ]
       },
       {
+        "from": "late_cancelled",
+        "to": "excused",
+        "by": [
+          "host"
+        ],
+        "final": true
+      },
+      {
+        "from": "no_show",
+        "to": "no_show_excused",
+        "by": [
+          "host"
+        ],
+        "final": true
+      },
+      {
         "from": [
           "booked",
           "waiting",
@@ -1828,7 +1883,19 @@ One person's place in one class.
             "minutesBefore": {
               "field": "class.classType.lateMinutes",
               "setting": "lateMinutes"
-            }
+            },
+            "nightBefore": {
+              "startsBefore": {
+                "field": "class.classType.nightBeforeMinute",
+                "setting": "nightBeforeMinute"
+              },
+              "at": {
+                "field": "class.classType.nightCutoffMinute",
+                "setting": "nightCutoffMinute"
+              },
+              "unless": "class.classType.lateMinutes"
+            },
+            "zone": "class.timezone"
           }
         },
         "customerIf": "changeAllowed"
@@ -1911,7 +1978,8 @@ One person's place in one class.
     "confirmed": [
       "booked",
       "attended",
-      "no_show"
+      "no_show",
+      "no_show_excused"
     ],
     "unless": {
       "field": "online",
@@ -2034,6 +2102,7 @@ One person's place in one class.
       "refund": [
         "cancelled",
         "excused",
+        "no_show_excused",
         "cancelled_by_us"
       ],
       "price": {
@@ -2069,6 +2138,7 @@ One person's place in one class.
       "returnIn": [
         "cancelled",
         "excused",
+        "no_show_excused",
         "cancelled_by_us",
         "moved"
       ],
@@ -2110,6 +2180,10 @@ One person's place in one class.
       "dropInOrder",
       "repeat",
       "online",
+      "missOutcome",
+      "missFee",
+      "missCredit",
+      "missWhy",
       "gear",
       "gearDue",
       "gearPaid"
@@ -2147,11 +2221,85 @@ One person's place in one class.
       "pending": "to_pay",
       "attended": "came",
       "no_show": "missed",
+      "no_show_excused": "missed",
       "cancelled": "cancelled",
       "late_cancelled": "cancelled",
       "excused": "cancelled",
       "cancelled_by_us": "called_off"
     }
+  },
+  "cancelRule": {
+    "cancelled": "cancelled",
+    "late": "late_cancelled",
+    "missed": "no_show",
+    "back": {
+      "late": "excused",
+      "missed": "no_show_excused"
+    },
+    "starts": "class.startsAt",
+    "ends": "class.endsAt",
+    "zone": "class.timezone",
+    "title": "class.title",
+    "steps": [
+      {
+        "from": {
+          "at": "class.startsAt",
+          "minutesBefore": {
+            "field": "class.classType.lateMinutes",
+            "setting": "lateMinutes"
+          },
+          "nightBefore": {
+            "startsBefore": {
+              "field": "class.classType.nightBeforeMinute",
+              "setting": "nightBeforeMinute"
+            },
+            "at": {
+              "field": "class.classType.nightCutoffMinute",
+              "setting": "nightCutoffMinute"
+            },
+            "unless": "class.classType.lateMinutes"
+          },
+          "zone": "class.timezone"
+        },
+        "costs": {
+          "field": "class.classType.afterFree",
+          "setting": "afterFree"
+        },
+        "paidCosts": {
+          "setting": "payPerClassAfterFree"
+        },
+        "fee": {
+          "field": "class.classType.lateFee",
+          "setting": "lateFee"
+        },
+        "credit": {
+          "setting": "payPerClassCredit"
+        }
+      }
+    ],
+    "missedFee": {
+      "field": "class.classType.noShowFee",
+      "setting": "noShowFee"
+    },
+    "feeFor": {
+      "setting": "feesFor",
+      "holders": [
+        "memberships.membership"
+      ]
+    },
+    "free": {
+      "count": "freeMisses",
+      "each": "freeMissesEach",
+      "year": "freeYearStarts"
+    },
+    "tooMany": {
+      "most": "missedMost",
+      "days": "missedDays",
+      "stopDays": "missedHoldDays",
+      "cancels": "missedCancels",
+      "sameDay": "missedSameDay"
+    },
+    "givesBack": "exemptGivesBack"
   },
   "bringOf": {
     "person": "person",

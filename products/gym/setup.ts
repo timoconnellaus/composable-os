@@ -78,6 +78,12 @@ export const setup = [
     key: "bookings:settings:overlap",
     settings: { pack: "bookings", values: { overlapAllowed: false } },
   },
+  // Free to cancel until 4 hours before (stage 164, ADR 2240). New gyms only: a running one keeps
+  // the hour it had. Fees and stops stay off until the gym turns them on.
+  {
+    key: "bookings:settings:cancelling",
+    settings: { pack: "bookings", values: { lateMinutes: 240 } },
+  },
   // Rostering: the certificates every gym asks its coaches for (stage 186, ADR 2460). New gyms only,
   // and nobody has to hold one until the gym says who needs it.
   {

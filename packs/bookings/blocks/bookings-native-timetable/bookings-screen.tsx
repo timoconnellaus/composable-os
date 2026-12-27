@@ -37,6 +37,7 @@ import { useBookingCancel } from "./cancel-booking.ts";
 import { useClassLink, useClock, withLink } from "./class-link.tsx";
 import { ClassView, type ClassViewFact } from "./class-view.tsx";
 import { ClassesView, type ClassesViewDay, type ClassesViewRow } from "./classes-view.tsx";
+import { LateCancelSheet } from "./late-cancel-sheet.tsx";
 import { type FaceHooks, WhosGoing } from "./whos-going.tsx";
 
 type Hooks = Pick<
@@ -239,7 +240,9 @@ export function BookingsScreen({
         >
           <WhatToBring bring={bring} />
         </ClassView>
-      ) : (
+      ) : null}
+      <LateCancelSheet late={opened ? cancelling.lateOf(opened) : null} />
+      {opened ? null : (
         <ClassesView
           title={title}
           days={bookingDays(mine.data.bookings, (b) => {
