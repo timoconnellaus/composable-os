@@ -298,7 +298,7 @@ export interface ObjectDefinition {
    * registry renames; `person` and `enter` are local names, read only from step 3 on).
    */
   /** Extension objects: a health-note list (stage 44, ADR 0643), local field names. */
-  healthNotes?: { list: string; person: string };
+  healthNotes?: { list: string; person: string; states?: string[] | undefined };
   /** Extension objects of a shipped pack: records that book a Person (stage 146, ADR 2060). */
   personRules?: PersonRulesManifest;
   /**
@@ -1139,6 +1139,10 @@ export type WindowNumberDefinition =
       held?: string | undefined;
       /** The setting for someone holding nothing that covers it. */
       unheld?: string | undefined;
+      /** Never more than this other number, less so many (the SDK's WindowNumberFrom). */
+      within?:
+        | { field?: string | undefined; setting?: string | undefined; less: number }
+        | undefined;
     };
 
 /** One end of a window (the SDK's WindowBound): field paths, numbers in days and minutes. */

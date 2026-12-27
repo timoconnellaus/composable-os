@@ -21,6 +21,8 @@ export const GIVEN_AWAY_STATES = [
   { value: NO_SHOW_GIVEN, label: "No-show, place given away" },
 ];
 
+export const GONE_STATES = [GIVEN_AWAY, NO_SHOW_GIVEN];
+
 /** What happens to a class with too few people, in the words a sentence about it uses. */
 export const SMALL_CLASS_OPTIONS = [
   { value: "ask", label: "ask staff" },
@@ -44,13 +46,15 @@ const words = {
     "desk. Staff can always tick somebody.",
   giveAway:
     "The place of somebody who has not checked in by this long before the start goes to the " +
-    "waitlist by its own rule, and to anyone at the desk. The reminder says so.",
+    "waitlist by its own rule, and to anyone at the desk. The reminder says so. Never before " +
+    "check-in has been open for 5 minutes.",
   fewer: "A class with fewer people booked than this is called off, or staff are asked.",
   fewerWhen: "How long before the start that is looked at. People are told then, never later.",
   fewerThen: "Whether the host cancels it by itself, or asks staff on Today.",
   coach:
     "The most people for each {term:staffmember} on a class. Another {term:staffmember} on it adds " +
-    "as many. A class takes no more than its own places.",
+    "as many. A class takes no more than its own places, and nobody books one that no " +
+    "{term:staffmember} gives yet.",
   staff: "Places only staff can book, until they are let go.",
   staffWhen: "How long before the start places kept for staff are open to everyone.",
 };
@@ -232,6 +236,14 @@ const from = (name: keyof typeof classTypeDayFields & keyof typeof daySettings, 
   setting: name,
 });
 
+/** How long check-in is always open before a place is given away: nobody could have come sooner. */
+const OPEN_FIRST = 5;
+/** When a place is given away: the business's time, once people have been able to check in. */
+const goesAt = {
+  ...from("giveAwayMinutes", "class."),
+  within: { ...from("checkInOpensMinutes", "class."), less: OPEN_FIRST },
+};
+
 /** When a class's list opens, for whoever checks themselves in and whoever ticks them. */
 export const listOpens: WindowBound = {
   at: "class.startsAt",
@@ -244,7 +256,7 @@ export const checkInCloses: readonly CheckInCloses[] = [
     until: { at: "class.startsAt", minutesAfter: from("checkInClosesMinutes", "class.") },
   },
   {
-    until: { at: "class.startsAt", minutesBefore: from("giveAwayMinutes", "class.") },
+    until: { at: "class.startsAt", minutesBefore: goesAt },
     madeBefore: true,
   },
 ];
@@ -254,7 +266,7 @@ const giveAway = (to: string, counts: boolean): TimedMove => ({
   from: "booked",
   to,
   at: "class.startsAt",
-  minutesBefore: from("giveAwayMinutes", "class."),
+  minutesBefore: goesAt,
   lateBy: LATE_BY,
   sinceBefore: true,
   when: [{ setting: "giveAwayCounts", in: [counts] }],

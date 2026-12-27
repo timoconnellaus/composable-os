@@ -152,7 +152,7 @@ export interface ObjectDefinitionJson {
   needs?: NeedsManifest;
   needed?: NeededManifest;
   /** A health-note list (stage 44, ADR 0643), as declared. */
-  healthNotes?: { list: string; person: string };
+  healthNotes?: { list: string; person: string; states?: string[] | undefined };
   /** Records that book a Person (stage 146, ADR 2060), as declared. */
   personRules?: PersonRulesManifest;
   states?: StatesManifest;

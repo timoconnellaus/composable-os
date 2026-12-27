@@ -19,7 +19,8 @@ export interface KeptMark {
   was?: string;
 }
 
-const KEPT_KEY = "bookings.roll";
+/** Each account's own: another one signing in on this device never sends them as theirs. */
+const keptKey = (account: string) => `bookings.roll:${account}`;
 /** The host takes no tick older than this as it was, so it is not kept longer. */
 const KEPT_MS = 86_400_000;
 const RETRY_MS = 15_000;
@@ -97,16 +98,23 @@ export function useRoll(
   const [message, setMessage] = useState<string | null>(null);
   // Read and written between two draws: what is on its way is never sent twice.
   const now = useRef<KeptMark[]>([]);
+  // Whose ticks they are: the host says, with the list they are made on.
+  const account = list.data?.reader ?? null;
+  const whose = useRef(account);
+  whose.current = account;
   const sending = useRef(false);
   const flying = useRef(new Set<string>());
   const put = (next: KeptMark[]) => {
+    // Somebody else is signed in since: what was kept for the first stays as it was.
+    if (whose.current !== account) return;
     now.current = next;
     setKept(next);
+    if (!account) return;
     void Promise.resolve()
       .then(() =>
         next.length
-          ? device.storage?.setItem(KEPT_KEY, JSON.stringify(next))
-          : device.storage?.removeItem(KEPT_KEY),
+          ? device.storage?.setItem(keptKey(account), JSON.stringify(next))
+          : device.storage?.removeItem(keptKey(account)),
       )
       .catch(() => undefined);
   };
@@ -125,6 +133,7 @@ export function useRoll(
     try {
       for (const mark of [...now.current]) {
         // Taken back while the ones before it were on their way: nothing to send.
+        if (whose.current !== account) return;
         if (!now.current.includes(mark) || flying.current.has(mark.bookingId)) continue;
         try {
           const answer = await tell(mark, true);
@@ -154,10 +163,10 @@ export function useRoll(
   latest.current = send;
   const { storage, onBack } = device;
   useEffect(() => {
-    if (!storage) return undefined;
+    if (!storage || !account) return undefined;
     let here = true;
     void Promise.resolve()
-      .then(() => storage.getItem(KEPT_KEY))
+      .then(() => storage.getItem(keptKey(account)))
       .then((raw) => {
         const read = readKept(raw);
         if (!here || !read.length) return;
@@ -173,8 +182,11 @@ export function useRoll(
       .catch(() => undefined);
     return () => {
       here = false;
+      // Somebody else's list now, or none: what this one kept stays under their own name.
+      now.current = [];
+      setKept([]);
     };
-  }, [storage]);
+  }, [storage, account]);
   const waiting = kept.length > 0;
   useEffect(() => {
     if (!waiting) return undefined;

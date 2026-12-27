@@ -11,9 +11,10 @@ series, and knew nothing of the records that point at one.
 
 1. **`recurring.also` names an object whose records go with a made one.** A record marked `every` is
    given to each class the host makes after it.
-2. **What to copy is read from the nearest class before it that has any**, not from the series. A
-   person taken off every week is not put back, and one taken off this week only is there again next
-   week.
+2. **Each person is judged by the last class they were on or were taken off**, not by the class
+   before. Somebody busy one week is there again the next, whoever else gave that class or stood in
+   for them. One taken off this week only is there again next week, and one taken off every week is
+   not put back.
 3. **They are put on after the class is stored** (`recurring.join`, the host's own step), because
    they are on shifts at its times. A class is never held up by who else gives it.
 4. **Somebody busy at that time, or who has left, is left off** and the rosterers are told, as they

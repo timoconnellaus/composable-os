@@ -263,6 +263,33 @@ async function laterOf(ctx: ExtensionContext, klass: RecordShape): Promise<strin
   return later.map((c) => c.id);
 }
 
+/**
+ * Says of a staff member's places on some classes, whether still on them or not, that they are on
+ * the class every week or not: what the host reads when it makes the next one.
+ */
+async function sayEveryWeek(
+  ctx: ExtensionContext,
+  classIds: readonly string[],
+  staffMember: string,
+  everyWeek: boolean,
+) {
+  for (let i = 0; i < classIds.length; i += 200) {
+    const said = await everyPage(ctx, "record.list", {
+      object: CLASS_COACH,
+      filter: {
+        and: [
+          { field: "class", op: "in", value: classIds.slice(i, i + 200) },
+          { field: "staffMember", op: "eq", value: staffMember },
+          { field: "everyWeek", op: "eq", value: !everyWeek },
+        ],
+      },
+    });
+    for (const { id } of said) {
+      await ctx.ops.call("record.update", { object: CLASS_COACH, id, values: { everyWeek } });
+    }
+  }
+}
+
 /** On this one class so far, and now on every week. */
 async function everyWeekOn(ctx: ExtensionContext, classId: string, staffMember: string) {
   const { items } = await ctx.ops.call<ListShape>("record.list", {
@@ -352,8 +379,11 @@ export const classCoachAdd = defineTool({
     if (first === "on_it" && !everyWeek) return no("on_it", "They are on this class already.");
     if (first === "busy") return no("busy", "They are on something else at that time.");
     let [classes, skipped] = [first === "added" ? 1 : 0, 0];
-    for (const later of everyWeek ? await laterOf(ctx, klass) : []) {
-      const out = await putOn(ctx, later, input.staffMemberId, true);
+    const later = everyWeek ? await laterOf(ctx, klass) : [];
+    // Taken off every week before now, and back: also where they are busy this once.
+    if (everyWeek) await sayEveryWeek(ctx, [klass.id, ...later], input.staffMemberId, true);
+    for (const one of later) {
+      const out = await putOn(ctx, one, input.staffMemberId, true);
       if (out === "added") classes += 1;
       if (out === "busy") skipped += 1;
     }
@@ -380,12 +410,13 @@ export const classCoachRemove = defineTool({
       id: input.id,
     });
     const off = [row];
+    let later: string[] = [];
     if (input.everyWeek) {
       const klass = await ctx.ops.call<RecordShape>("record.get", {
         object: CLASS,
         id: text(row.values.class) ?? "",
       });
-      const later = await laterOf(ctx, klass);
+      later = await laterOf(ctx, klass);
       for (let i = 0; i < later.length; i += 200) {
         off.push(
           ...(await everyPage(ctx, "record.list", {
@@ -413,6 +444,11 @@ export const classCoachRemove = defineTool({
       });
       classes += 1;
     }
+    // Those they were taken off once before say it too, or the next one made would have them again.
+    const [klass, coach] = [text(row.values.class), text(row.values.staffMember)];
+    if (input.everyWeek && klass && coach) {
+      await sayEveryWeek(ctx, [klass, ...later], coach, false);
+    }
     return { result: classes ? ("removed" as const) : ("already" as const), classes };
   },
 });
@@ -423,13 +459,14 @@ export const letBackIn = defineTool({
   description:
     "Let in somebody whose place was given away because they had not come by the business's time: " +
     "they get a place again if there is one, spending the class as any booking does, and are " +
-    "ticked. Refused when the class is full now.",
+    "ticked. Refused when the class is full now, or when what they paid for it is already being " +
+    "refunded: add them as a walk-in and take the payment again.",
   input: z.object({ bookingId: id }),
   output: z.union([
     z.object({ result: z.literal("in"), bookingId: z.string(), message: z.string() }),
     z.object({
       result: z.literal("refused"),
-      reason: z.enum(["not_found", "changed", "full", "no_use", "closed", "not_today"]),
+      reason: z.enum(["not_found", "changed", "full", "no_use", "refunded", "closed", "not_today"]),
       message: z.string(),
     }),
   ]),
@@ -472,6 +509,12 @@ export const letBackIn = defineTool({
       if (rule === "capacity") return no("full", "The class is full now.");
       if (rule === "allowance") {
         return no("no_use", "Nothing they hold pays for it. Add them as a walk-in instead.");
+      }
+      if (rule === "refunded") {
+        return no(
+          "refunded",
+          "Their payment is being refunded. Add them as a walk-in and take the payment again.",
+        );
       }
       if (rule === "role_today") {
         return no("not_today", "A {term:staffmember} lets people in to today's classes only.");

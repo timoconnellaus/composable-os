@@ -16,6 +16,10 @@ and must not hear it from a tablet with others behind them.
    Staff are never bound: a coach ticks somebody at any time.
 2. **Two moments for a class**: so long after the start, and the time places are given away. The
    second is only for somebody who had their place by then. Somebody booked later keeps theirs.
+   **Nobody loses a place before they could check in**: a time that falls before check-in opens
+   becomes 5 minutes after it opens, and with less than that before the start, or check-in opening at
+   the start, no place is given away. The host works this out (`within`, on a window's number), so
+   the settings, a class type and a location can't be set against each other.
 3. **The tablet says "Please see the desk" and nothing more.** The person's own phone says
    "Check-in closed at 5:45 pm", and the door's log gives staff the reason `checkin_closed`. If a
    plan lets them into the building anyway, the phone still opens the door.
@@ -27,6 +31,9 @@ and must not hear it from a tablet with others behind them.
    it comes minutes before the start.
 6. **They are told.** The reminder gives the time to check in by, and a message goes the moment the
    place does. Staff can let the person back in while there is room.
+   A paid place given away is owed its money back. Letting the person in withdraws a refund nobody
+   has been asked for yet. Once it has been asked for or paid, staff are told to add them as a
+   walk-in and take the payment again.
 7. **An adult's place goes with the child's.** A place the host made for an adult with a child
    ([ADR 2271](2271-the-adults-place-is-made-with-the-childs.md)) is not given away by its own clock,
    or a parent already in the room could lose it because only the child was ticked. When the last

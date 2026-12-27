@@ -27,7 +27,8 @@ can still help. All of these are facts about a person that a coach's account doe
 7. **A coach is shown the faces on today's classes, and nobody else's.** `photo.profile.get` and
    `photo.serve` are open to a pack role that reads people's basics and is held to today on a list
    of people (a class's bookings). `mayOpen` answers only for somebody on a class that starts today
-   or is running now, and asks again each time the picture is sent. A child's photo is held the
+   or is running now, in a state the list shows (`healthNotes.states`: booked, ticked, missed or given
+   away, and not cancelled or only waiting), and asks again each time the picture is sent. A child's photo is held the
    same way. On another day's list the coach sees initials. A coach still can't open a private file
    this way or take a picture down.
 

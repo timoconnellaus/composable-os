@@ -118,6 +118,11 @@ export function ClassCard({
                 {t("gym.staffClass.overLine", { count: klass.day.over, limit: klass.day.limit })}
               </span>
             ) : null}
+            {klass.day.unstaffed && klass.state === "scheduled" ? (
+              <span className="text-sm font-medium text-attention">
+                {t("gym.staffClass.nobodyYet")}
+              </span>
+            ) : null}
             {klass.standsInFor || klass.online.mode !== "in_person" ? (
               <span className="text-sm text-muted-foreground">
                 {[

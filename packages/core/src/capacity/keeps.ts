@@ -452,6 +452,9 @@ export async function settleOnClaim(
   const on = claims ? values[claims.on] : null;
   const t = claims ? keepsOf(getObject(claims.object)) : null;
   if (!claims || !t || typeof on !== "string" || !on) return;
+  // Before the places: one taken between the two reads is then in the places and not in the number,
+  // so the guard below fails, and this is tried again with everybody's age counted.
+  const read = entering ? await readCounter(ctx.db, t.object.name, on) : null;
   const kept = await keptOn(ctx.db, t, on, ctx.now, {
     change: { claimant: { id, values, in: entering } },
   });
@@ -481,7 +484,6 @@ export async function settleOnClaim(
   }
   if (entering && kept.young) {
     // Whose ages they are was read before the lock: as many must still have a place as were read.
-    const counter = await readCounter(ctx.db, t.object.name, on);
     ctx.write(
       CompiledQuery.raw(
         "UPDATE core_capacity SET updated_at = ? WHERE object_type = ? AND record_id = ?",
@@ -489,7 +491,7 @@ export async function settleOnClaim(
       ),
       CompiledQuery.raw(
         "INSERT INTO core_write_guard (kind, object_type, record_id, expected) VALUES ('claimed', ?, ?, ?)",
-        [t.object.name, on, counter ? counter.held + counter.taken : 0],
+        [t.object.name, on, read ? read.held + read.taken : 0],
       ),
     );
   }

@@ -245,6 +245,19 @@ export async function windowNumber(
   if (value === undefined) return 0;
   if (typeof value === "number") return value;
   if (typeof value === "string") return asNumber(await reader.read(value));
+  const number = await numberFrom(reader, value, longest);
+  if (number === null || !value.within) return number;
+  // Never past another number, less so many (ADR 2331): 0 when there is no room for it.
+  const { less, ...other } = value.within;
+  const most = await numberFrom(reader, other, longest);
+  return most === null ? number : Math.min(number, Math.max(0, most - less));
+}
+
+async function numberFrom(
+  reader: PathReader,
+  value: Exclude<WindowNumberDefinition, number | string>,
+  longest: (a: number, b: number) => number,
+): Promise<number | null> {
   // A field's value, else the extension's setting (ADR 0505).
   const raw = value.field === undefined ? null : await reader.read(value.field);
   if (raw === UNREADABLE) return null;

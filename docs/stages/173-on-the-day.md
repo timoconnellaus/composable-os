@@ -100,6 +100,12 @@ Late arrivals to a one to one, picking a spot in the room, booking more people t
 - **"Let in" has no Undo.** The drawing had one; the row can be unticked instead.
 - **The list works with no signal once it has been opened with signal.** The phone keeps booking
   numbers and ticks for a day, and no names.
+- **No place is given away in the first 5 minutes after check-in opens**, whatever the settings say.
+- **Somebody whose refund has been asked for is not let back in for free**: staff add them as a
+  walk-in and take the payment again.
+- **A class is called off by itself only if it had too few at its time and still does.**
+- **With places for each coach, a class with no coach yet takes nobody.** The setting and the class's
+  card say so.
 - **A class people just turn up to still has its places.** Once they are full, staff cannot add more.
 
 ## Status

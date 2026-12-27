@@ -153,6 +153,12 @@ export interface WindowNumberFrom {
   held?: string;
   /** With `held`: the setting for someone holding nothing that covers it; empty, `setting`'s. */
   unheld?: string;
+  /**
+   * Never more than this other number, less `less` (stage 173, ADR 2331): a place is not given away
+   * until check-in has been open five minutes, whatever either number is set to. With no room for
+   * it the number is 0. An empty other number is no limit.
+   */
+  within?: { field?: string; setting?: string; less: number };
 }
 
 /**
@@ -281,6 +287,14 @@ export interface StatesSpec {
 const fieldName = z.string().max(40);
 const stateValue = z.string().min(1).max(100);
 const fieldPath = z.string().min(1).max(122);
+const withinNumber = z
+  .object({
+    field: fieldPath.optional(),
+    setting: z.string().min(1).max(40).optional(),
+    less: z.number().int().min(0).max(10_080),
+  })
+  .strict()
+  .refine((n) => n.field !== undefined || n.setting !== undefined, "Name a field or a setting");
 export const windowNumber = (number: z.ZodNumber) =>
   z.union([
     number,
@@ -291,13 +305,18 @@ export const windowNumber = (number: z.ZodNumber) =>
         setting: z.string().min(1).max(40).optional(),
         held: z.string().min(1).max(40).optional(),
         unheld: z.string().min(1).max(40).optional(),
+        within: withinNumber.optional(),
       })
       .strict()
       .refine((n) => n.field !== undefined || n.setting !== undefined, "Name a field or a setting"),
   ]);
 /** A window's number that is read, never written in the declaration. */
 export const windowNumberFrom = z
-  .object({ field: fieldPath.optional(), setting: z.string().min(1).max(40).optional() })
+  .object({
+    field: fieldPath.optional(),
+    setting: z.string().min(1).max(40).optional(),
+    within: withinNumber.optional(),
+  })
   .strict()
   .refine((n) => n.field !== undefined || n.setting !== undefined, "Name a field or a setting");
 const nightNumber = z
@@ -898,6 +917,10 @@ export function windowChecks(
         if (setting?.type !== "number") {
           contract(`${path}.${key}`, `"${named}" must be a number setting of ${m.id}`);
         }
+      }
+      if (value.within) {
+        const { less: _less, ...other } = value.within;
+        checkNumber(other, `${path}.within`);
       }
       if (value.held !== undefined && !(object.allowance && "spends" in object.allowance)) {
         contract(`${path}.held`, `${name} spends nothing (allowance.spends): nothing held pays`);

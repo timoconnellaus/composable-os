@@ -23,6 +23,7 @@ import {
   refreshSchemaRegistry,
   runMissesDue,
   runRefundsDue,
+  runTimedMovesDue,
   runUnsettledGuests,
   runWaitlistDue,
 } from "@composable-os/core";
@@ -813,6 +814,44 @@ describe("refunds through approval (decision 15, criterion 6's drop-in part)", (
     await waitDelivered(async () => expect((await order(bought.orderId))?.state).toBe("refunded"), {
       timeout: 15_000,
     });
+  });
+
+  it("given away and let in after all: nothing is owed; once the refund is asked for, they pay again", async () => {
+    const type = await create("bookings.classtype", {
+      name: unique("Early "),
+      dropInPrice: 25,
+      giveAwayMinutes: 5,
+    });
+    const paidFor = async (label: string, id: string) => {
+      const who = await member(label);
+      const bought = await buy(id, as(who));
+      await pay(bought, as(who));
+      await waitForBooked(bought.bookingId);
+      return bought;
+    };
+    const id = await klass(type, HOUR / 2);
+    const [quick, slow] = [await paidFor("quick", id), await paidFor("slow", id)];
+    const start = Date.parse(String((await get(CLASS, id)).startsAt));
+    const giveAway = () =>
+      runTimedMovesDue(db, { clock: () => new Date(start - 5 * 60_000), integrations } as never);
+    const letIn = (bookingId: string) =>
+      run<{ result: string; reason?: string }>("x.bookings.letBackIn", { bookingId }, staff());
+    await giveAway();
+    for (const one of [quick, slow]) {
+      expect((await get(BOOKING, one.bookingId)).state).toBe("given_away");
+      expect(await owed(one.orderId)).toEqual({ state: "due", entered: "given_away" });
+    }
+    // Let in before anybody was asked for the refund: it is not owed any more.
+    expect(await letIn(quick.bookingId)).toMatchObject({ result: "in" });
+    expect(await owed(quick.orderId)).toBeNull();
+    await sweep();
+    expect(
+      await rawSql.first("SELECT id FROM core_order_refund WHERE order_id = ?", quick.orderId),
+    ).toBeNull();
+    // A refund waits for the other: they are not let in on the money that is going back.
+    expect((await owed(slow.orderId))?.state).toBe("asked");
+    expect(await letIn(slow.bookingId)).toMatchObject({ result: "refused", reason: "refunded" });
+    expect((await get(BOOKING, slow.bookingId)).state).toBe("given_away");
   });
 
   it("cancelled late: the money is kept, nothing is owed", async () => {

@@ -659,6 +659,8 @@ extension declares it; it never implements it. Each behaviour the platform has i
   own object (the class), `person` a relation to `person`. A tool a person calls asks
   `agreement.listHealthNotes { records, value }` (add it to `permissions.operations`) with the
   list's record id; the host reads the People itself and answers a yes or no each, never the form.
+  `states` names the states that are on the list, so somebody who cancelled is not (and a role held
+  to today sees no photo of them, ADR 2334).
   Only a shipped or repository extension may declare the operation. See Bookings:
   `objects.booking.healthNotes`.
 

@@ -153185,6 +153185,10 @@
                     "type": "number",
                     "description": "How many more have a place than it takes now. Nobody loses theirs"
                   },
+                  "unstaffed": {
+                    "type": "boolean",
+                    "description": "Places are counted for each staff member and nobody gives it yet: it takes nobody"
+                  },
                   "forStaff": {
                     "type": "number",
                     "description": "Places only staff can give out now"
@@ -153263,6 +153267,7 @@
                   "turnUp",
                   "limit",
                   "over",
+                  "unstaffed",
                   "forStaff",
                   "also",
                   "short"
@@ -156660,6 +156665,10 @@
                       "type": "number",
                       "description": "How many more have a place than it takes now. Nobody loses theirs"
                     },
+                    "unstaffed": {
+                      "type": "boolean",
+                      "description": "Places are counted for each staff member and nobody gives it yet: it takes nobody"
+                    },
                     "forStaff": {
                       "type": "number",
                       "description": "Places only staff can give out now"
@@ -156738,6 +156747,7 @@
                     "turnUp",
                     "limit",
                     "over",
+                    "unstaffed",
                     "forStaff",
                     "also",
                     "short"
@@ -157695,7 +157705,7 @@
     },
     {
       "name": "x.bookings.letBackIn",
-      "description": "Let in somebody whose place was given away because they had not come by the business's time: they get a place again if there is one, spending the class as any booking does, and are ticked. Refused when the class is full now. (Extension tool from Bookings 0.1.0.)",
+      "description": "Let in somebody whose place was given away because they had not come by the business's time: they get a place again if there is one, spending the class as any booking does, and are ticked. Refused when the class is full now, or when what they paid for it is already being refunded: add them as a walk-in and take the payment again. (Extension tool from Bookings 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -157752,6 +157762,7 @@
                   "changed",
                   "full",
                   "no_use",
+                  "refunded",
                   "closed",
                   "not_today"
                 ]
@@ -169480,6 +169491,10 @@
                     "type": "number",
                     "description": "How many more have a place than it takes now. Nobody loses theirs"
                   },
+                  "unstaffed": {
+                    "type": "boolean",
+                    "description": "Places are counted for each staff member and nobody gives it yet: it takes nobody"
+                  },
                   "forStaff": {
                     "type": "number",
                     "description": "Places only staff can give out now"
@@ -169558,6 +169573,7 @@
                   "turnUp",
                   "limit",
                   "over",
+                  "unstaffed",
                   "forStaff",
                   "also",
                   "short"
@@ -169910,6 +169926,13 @@
               "null"
             ]
           },
+          "reader": {
+            "description": "The account reading it: ticks a device keeps until there is a signal are theirs",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "walkIns": {
             "type": "boolean",
             "description": "Whether somebody not booked may be added as they walk in"
@@ -169920,6 +169943,7 @@
           "needs",
           "bookings",
           "gearLine",
+          "reader",
           "walkIns"
         ],
         "additionalProperties": false

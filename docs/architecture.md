@@ -2389,7 +2389,8 @@ new record's create ([ADR 0551](adr/0551-staff-bound-windows-and-a-move-only-by-
 A tool may declare `personApproves`: anyone but a person is queued for one, whatever the preset, and
 such a tool may be named in a move's `tools` ([ADR 0552](adr/0552-a-tool-a-person-approves.md)). A move may
 be due `minutesBefore` its moment instead, never more than `lateBy` minutes late, with conditions
-(`when`, `unless`, `ifFewer`, `sinceBefore`); `state.ahead` says what will be moved and when
+(`when`, `unless`, `ifFewer`, `sinceBefore`), and `within` keeps the moment inside another time, such as
+check-in's opening; `state.ahead` says what will be moved and when
 ([ADR 2330](adr/2330-a-move-made-before-a-moment.md)).
 
 **Declared uniqueness** ([ADR 0502](adr/0502-declared-uniqueness.md),

@@ -202,7 +202,7 @@ export function limitedLists(limits: TodayLimits | null | undefined) {
 /**
  * Which of these People are on a list the role ticks today (stage 173, ADR 2334): someone booked
  * on a class that starts today in its own zone or is running now, whatever else the limit leaves
- * open. Whose picture a role is shown: the faces it has to know on the day, and nobody else's.
+ * open, and never someone who cancelled (the list's own `states`). Whose picture a role is shown: the faces it has to know on the day, and nobody else's.
  */
 export async function onTodaysLists(
   db: Kysely<CoreDatabase>,
@@ -217,10 +217,13 @@ export async function onTodaysLists(
     if (plan?.relationColumn !== list.listColumn) continue;
     const lists = await reachableIds(db, plan, now);
     if (!lists.length) continue;
+    const still = list.on?.column
+      ? sql`AND ${sql.ref(list.on.column)} IN ${jsonList([...list.on.in])}`
+      : sql``;
     const { rows } = await sql<{ p: string }>`
       SELECT DISTINCT ${sql.ref(list.personColumn)} AS p FROM ${sql.table(list.object.source)}
       WHERE ${sql.ref(list.personColumn)} IN ${jsonList([...people])}
-        AND ${sql.ref(list.listColumn)} IN ${jsonList(lists)}`.execute(db);
+        AND ${sql.ref(list.listColumn)} IN ${jsonList(lists)} ${still}`.execute(db);
     for (const row of rows) found.add(row.p);
   }
   return found;

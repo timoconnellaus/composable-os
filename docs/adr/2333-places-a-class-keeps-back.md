@@ -14,12 +14,15 @@ looks after four children under three for each adult, and ten who are older.
    holds a place being paid for. Every count of what is left, on every screen and in every rule,
    already leaves held places out, so nothing else learns a new number.
 2. **Places for each coach** (`each`) are the number times the people giving the class: its own
-   coach and each other one on it. Never more than the class's own places.
+   coach and each other one on it. Never more than the class's own places. A class with no coach yet
+   takes nobody: right for a crèche, and a surprise to a gym that names coaches late, so the setting
+   and the class's card both say it.
 3. **Nobody loses a place.** When a coach goes off sick, the class shows "2 over", nobody is removed,
    and nobody new gets in until there is room.
 4. **Younger children have a number of their own** (`young`). Each child uses a part of one adult, a
    quarter or a tenth, and the parts may not come to more than the adults there are. Age is on the
    day of the class. A child whose age is not known counts as young.
+   The counter is read before the ages are, so a child booked at the same moment is never missed.
 5. **Places for staff** (`staff`) are let go at a set time. A place staff gave somebody is one of
    them. Until then a member reads the class as full and can join its waitlist. The desk still has
    places to give.

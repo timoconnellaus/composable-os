@@ -1027,6 +1027,7 @@ Staff's day view: every class on one local date (scheduled, cancelled or done), 
 | `classes[].day.turnUp` | boolean | yes |   | Nobody books it: people just turn up, and staff tick them in |
 | `classes[].day.limit` | number or null | yes |   | The most it takes now: fewer than its places while its staff members take fewer |
 | `classes[].day.over` | number | yes |   | How many more have a place than it takes now. Nobody loses theirs |
+| `classes[].day.unstaffed` | boolean | yes |   | Places are counted for each staff member and nobody gives it yet: it takes nobody |
 | `classes[].day.forStaff` | number | yes |   | Places only staff can give out now |
 | `classes[].day.also` | array of object | yes |   | Who else gives it, beside its staff member |
 | `classes[].day.also[].id` | string | yes |   | The record that puts them on this class |
@@ -1134,6 +1135,7 @@ A class's list for staff: the class (as on the day view) and every booking of it
 | `class.day.turnUp` | boolean | yes |   | Nobody books it: people just turn up, and staff tick them in |
 | `class.day.limit` | number or null | yes |   | The most it takes now: fewer than its places while its staff members take fewer |
 | `class.day.over` | number | yes |   | How many more have a place than it takes now. Nobody loses theirs |
+| `class.day.unstaffed` | boolean | yes |   | Places are counted for each staff member and nobody gives it yet: it takes nobody |
 | `class.day.forStaff` | number | yes |   | Places only staff can give out now |
 | `class.day.also` | array of object | yes |   | Who else gives it, beside its staff member |
 | `class.day.also[].id` | string | yes |   | The record that puts them on this class |
@@ -1261,6 +1263,7 @@ A class's list for its staff member: the class (as on the day view) and every bo
 | `class.day.turnUp` | boolean | yes |   | Nobody books it: people just turn up, and staff tick them in |
 | `class.day.limit` | number or null | yes |   | The most it takes now: fewer than its places while its staff members take fewer |
 | `class.day.over` | number | yes |   | How many more have a place than it takes now. Nobody loses theirs |
+| `class.day.unstaffed` | boolean | yes |   | Places are counted for each staff member and nobody gives it yet: it takes nobody |
 | `class.day.forStaff` | number | yes |   | Places only staff can give out now |
 | `class.day.also` | array of object | yes |   | Who else gives it, beside its staff member |
 | `class.day.also[].id` | string | yes |   | The record that puts them on this class |
@@ -1309,6 +1312,7 @@ A class's list for its staff member: the class (as on the day view) and every bo
 | `bookings[].group` | string or null | yes |   | The group or lane staff put them in, for this class only |
 | `bookings[].goneAt` | string or null | yes |   | Of one whose place was given away because they had not come: when it went |
 | `gearLine` | string or null | yes |   | What the class needs handed over: 3 to borrow, 1 to buy. Null: nothing |
+| `reader` | string or null | yes |   | The account reading it: ticks a device keeps until there is a signal are theirs |
 | `walkIns` | boolean | yes |   | Whether somebody not booked may be added as they walk in |
 
 ### offerPlace
@@ -1534,7 +1538,7 @@ Take a staff member off a class they give beside the one who takes it (also's id
 
 ### letBackIn
 
-Let in somebody whose place was given away because they had not come by the business's time: they get a place again if there is one, spending the class as any booking does, and are ticked. Refused when the class is full now.
+Let in somebody whose place was given away because they had not come by the business's time: they get a place again if there is one, spending the class as any booking does, and are ticked. Refused when the class is full now, or when what they paid for it is already being refunded: add them as a walk-in and take the payment again.
 
 |  |  |
 | --- | --- |

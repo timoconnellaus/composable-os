@@ -109,6 +109,7 @@ import {
   daySettings,
   GIVEN_AWAY,
   GIVEN_AWAY_STATES,
+  GONE_STATES,
   giveAwayMoves,
   listOpens,
   NO_SHOW_GIVEN,
@@ -1732,7 +1733,12 @@ export default defineExtension({
       },
       // A class's bookings are the list its coach reads (stage 44, ADR 0643): the host may mark a
       // health note beside each Person on it, asked for by the class's id only.
-      healthNotes: { list: "class", person: "person" },
+      healthNotes: {
+        list: "class",
+        person: "person",
+        // Whoever its list shows with a face: never somebody who cancelled or moved off it.
+        states: ["booked", "attended", "no_show", "no_show_excused", ...GONE_STATES],
+      },
       // Someone who came to a class has been here (stage 170, ADR 2300).
       joined: { person: "person", states: ["attended"] },
       // The class type's ages (stage 144, ADR 2041): how old they are on the day of the class.

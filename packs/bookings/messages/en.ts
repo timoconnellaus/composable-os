@@ -696,6 +696,7 @@ export const WORDS: Record<string, string> = {
   "gym.staffClass.alsoTakeOffOne": "This one only",
   "gym.staffClass.alsoThis": "This one",
   "gym.staffClass.here": "{count} here",
+  "gym.staffClass.nobodyYet": "No {term:staffmember} yet, so nobody can book.",
   "gym.staffClass.over": "{taken} · {count} over",
   "gym.staffClass.overLine":
     "{count} over the {limit} it takes now. Everyone booked keeps their place.",
@@ -1165,14 +1166,14 @@ export const WORDS: Record<string, string> = {
   "gym.classSettings.day.closesLabel": "{label}: closes",
   "gym.classSettings.day.coach": "Places for each {term:staffmember}",
   "gym.classSettings.day.coachSays":
-    "Put a second {term:staffmember} on a class and it takes as many again, up to its own places.",
+    "Put a second {term:staffmember} on a class and it takes as many again, up to its own places. Nobody can book a class until it has a {term:staffmember}.",
   "gym.classSettings.day.countsLabel": "When a place is given away",
   "gym.classSettings.day.eachHas": "For each {term:staffmember},",
   "gym.classSettings.day.fewerThan": "fewer than {count}",
   "gym.classSettings.day.forStaff": "for staff until",
   "gym.classSettings.day.giveAway": "Give away the place of someone who isn't here",
   "gym.classSettings.day.giveAwaySays":
-    "The reminder says so. Too late for the waitlist by then, everyone waiting is told and the first to say yes gets it.",
+    "The reminder says so. Too late for the waitlist by then, everyone waiting is told and the first to say yes gets it. Check-in is always open for 5 minutes first.",
   "gym.classSettings.day.goesBack": "goes back on their plan",
   "gym.classSettings.day.goesOn": "their place goes to someone else {time} before",
   "gym.classSettings.day.keep": "Keep",

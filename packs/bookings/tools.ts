@@ -4815,6 +4815,10 @@ export const roster = defineTool({
       }),
     ),
     gearLine: gearLine,
+    reader: z
+      .string()
+      .nullable()
+      .describe("The account reading it: ticks a device keeps until there is a signal are theirs"),
     walkIns: z.boolean().describe("Whether somebody not booked may be added as they walk in"),
   }),
   risk: "read",
@@ -4861,6 +4865,7 @@ export const roster = defineTool({
         };
       }),
       gearLine: gearLineOf(bookings),
+      reader: marker(ctx).markedBy,
       walkIns,
     };
   },

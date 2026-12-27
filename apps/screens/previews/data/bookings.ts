@@ -41,7 +41,15 @@ function staffClass(c: Partial<StaffClass> & Pick<StaffClass, "id" | "title">): 
     wetPlace: null,
     labels: [],
     online: { own: null, mode: "in_person", link: null },
-    day: { turnUp: false, limit: null, over: 0, forStaff: 0, also: [], short: null },
+    day: {
+      turnUp: false,
+      limit: null,
+      over: 0,
+      unstaffed: false,
+      forStaff: 0,
+      also: [],
+      short: null,
+    },
     ...c,
   };
 }
@@ -322,6 +330,7 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
     },
   ],
   gearLine: "1 to borrow, 1 to buy",
+  reader: "usr_amy",
   walkIns: true,
 };
 

@@ -428,6 +428,93 @@ describe("who else gives a class", () => {
   });
 });
 
+describe("two coaches every week, and one busy for a week", () => {
+  it("has both again the week after, with somebody else put on for that one week", async () => {
+    const [ana, ben, kit] = [
+      await create(COACH, { name: unique("Ana "), user: (await createMember()).id }),
+      await create(COACH, { name: unique("Ben "), user: (await createMember()).id }),
+      await create(COACH, { name: unique("Kit "), user: (await createMember()).id }),
+    ] as const;
+    const type = await classType();
+    const day = new Date(Date.now() + 2 * 24 * HOUR).toISOString().slice(0, 10);
+    const series = await create("bookings.series", {
+      title: unique("Creche "),
+      classType: type,
+      weekdays: [
+        ["sun", "mon", "tue", "wed", "thu", "fri", "sat"][new Date(`${day}T00:00Z`).getUTCDay()],
+      ],
+      time: "11:30",
+      length: 60,
+      places: 20,
+      firstDate: day,
+      timezone: ZONE,
+    });
+    const tick = (days: number) =>
+      runRecurringDue(db, {
+        clock: () => new Date(Date.now() + days * 24 * HOUR),
+        maxSeries: 100,
+        maxRecords: 500,
+      });
+    const classes = async () =>
+      (
+        await run<{ items: { id: string; values: Record<string, unknown> }[] }>(
+          "record.list",
+          {
+            object: CLASS,
+            filter: { field: "series", op: "eq", value: series },
+            sort: { field: "startsAt", direction: "asc" },
+            limit: 200,
+          },
+          staff(),
+        )
+      ).items;
+    const on = async (classId: string | undefined) =>
+      (
+        await tool<{ class: { day: { also: { staffMemberId: string }[] } } }>("roster", { classId })
+      ).class.day.also.map((a) => a.staffMemberId);
+    /** Makes the next week's class and answers it. */
+    const next = async (days: number) => {
+      const before = new Set((await classes()).map((c) => c.id));
+      await tick(days);
+      const made = (await classes()).filter((c) => !before.has(c.id));
+      expect(made).toHaveLength(1);
+      return made[0]?.id;
+    };
+    /** Something else at the time of the class that is made next. */
+    const busy = async (who: string) => {
+      const last = Date.parse(String((await classes()).at(-1)?.values.startsAt));
+      const starts = new Date(last + 7 * 24 * HOUR - 90 * MINUTE).toISOString();
+      await klass(type, starts, {
+        endsAt: new Date(Date.parse(starts) + 4 * HOUR).toISOString(),
+        staffMember: who,
+      });
+    };
+    await tick(0);
+    const made = await classes();
+    for (const staffMemberId of [ana, ben]) {
+      await tool("classCoachAdd", { classId: made.at(-2)?.id, staffMemberId, everyWeek: true });
+    }
+    await busy(ana);
+    const short = await next(7);
+    expect(await on(short)).toEqual([ben]);
+    // Ben is off this one, and Kit on it: for this week only.
+    const row = (
+      await tool<{ class: { day: { also: { id: string }[] } } }>("roster", { classId: short })
+    ).class.day.also[0]?.id;
+    await tool("classCoachRemove", { id: row });
+    await tool("classCoachAdd", { classId: short, staffMemberId: kit });
+    expect((await on(await next(14))).sort()).toEqual([ana, ben].sort());
+    // Taken off every week, Ben stays off, also where he was off that one week before.
+    const bens = (
+      await tool<{ class: { day: { also: { id: string; staffMemberId: string }[] } } }>("roster", {
+        classId: made.at(-1)?.id,
+      })
+    ).class.day.also.find((a) => a.staffMemberId === ben)?.id;
+    await tool("classCoachRemove", { id: bens, everyWeek: true });
+    expect(await on(await next(21))).toEqual([ana]);
+  }, 60_000);
+});
+
 describe("the faces on a coach's list", () => {
   const links = photoLinks({ secret: "a-test-secret-that-is-long-enough", client: "" });
   /** A file of theirs as it is kept, its bytes aside. */
@@ -485,6 +572,17 @@ describe("the faces on a coach's list", () => {
 
     const shown = await facesFor(coach, asked);
     expect(shown.items.map((i) => i.person)).toEqual([here.personId]);
+    // Somebody who cancelled is not on it any more.
+    const [gone] = (await people(1)) as [CustomerPrincipal];
+    const left = await bookFor(gone, now, { paidAtDesk: true });
+    expect(left).toMatchObject({ result: "booked" });
+    await file(gone.personId, "profile");
+    expect((await facesFor(coach, [gone.personId])).items).toHaveLength(1);
+    await rawSql.run(
+      "UPDATE x_bookings_booking SET state = 'cancelled' WHERE id = ?",
+      left.bookingId,
+    );
+    expect((await facesFor(coach, [gone.personId])).items).toEqual([]);
     const url = String(shown.items[0]?.url);
     expect((await serve(coach, url)).key).toBe(`photos/${ids[0]}.jpg`);
 

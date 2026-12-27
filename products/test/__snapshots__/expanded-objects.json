@@ -270,7 +270,7 @@
       },
       "giveAwayMinutes": {
         "byLocation": true,
-        "description": "The place of somebody who has not checked in by this long before the start goes to the waitlist by its own rule, and to anyone at the desk. The reminder says so. Empty: the organisation's setting. 0: never.",
+        "description": "The place of somebody who has not checked in by this long before the start goes to the waitlist by its own rule, and to anyone at the desk. The reminder says so. Never before check-in has been open for 5 minutes. Empty: the organisation's setting. 0: never.",
         "label": "Give the place away (minutes before)",
         "max": 120,
         "min": 0,
@@ -316,7 +316,7 @@
       },
       "coachPlaces": {
         "byLocation": true,
-        "description": "The most people for each {term:staffmember} on a class. Another {term:staffmember} on it adds as many. A class takes no more than its own places. Empty: the organisation's setting. 0: only the class's own places count.",
+        "description": "The most people for each {term:staffmember} on a class. Another {term:staffmember} on it adds as many. A class takes no more than its own places, and nobody books one that no {term:staffmember} gives yet. Empty: the organisation's setting. 0: only the class's own places count.",
         "label": "Places for each {term:staffmember}",
         "max": 500,
         "min": 0,
@@ -4513,7 +4513,15 @@
     },
     "healthNotes": {
       "list": "class",
-      "person": "person"
+      "person": "person",
+      "states": [
+        "booked",
+        "attended",
+        "no_show",
+        "no_show_excused",
+        "given_away",
+        "no_show_given"
+      ]
     },
     "icon": "calendar-check",
     "indexes": [
@@ -4580,7 +4588,12 @@
               "at": "class.startsAt",
               "minutesBefore": {
                 "field": "class.classType.giveAwayMinutes",
-                "setting": "giveAwayMinutes"
+                "setting": "giveAwayMinutes",
+                "within": {
+                  "field": "class.classType.checkInOpensMinutes",
+                  "less": 5,
+                  "setting": "checkInOpensMinutes"
+                }
               }
             }
           }
@@ -4683,7 +4696,12 @@
           "lateBy": 15,
           "minutesBefore": {
             "field": "class.classType.giveAwayMinutes",
-            "setting": "giveAwayMinutes"
+            "setting": "giveAwayMinutes",
+            "within": {
+              "field": "class.classType.checkInOpensMinutes",
+              "less": 5,
+              "setting": "checkInOpensMinutes"
+            }
           },
           "sinceBefore": true,
           "to": "given_away",
@@ -4705,7 +4723,12 @@
           "lateBy": 15,
           "minutesBefore": {
             "field": "class.classType.giveAwayMinutes",
-            "setting": "giveAwayMinutes"
+            "setting": "giveAwayMinutes",
+            "within": {
+              "field": "class.classType.checkInOpensMinutes",
+              "less": 5,
+              "setting": "checkInOpensMinutes"
+            }
           },
           "sinceBefore": true,
           "to": "no_show_given",

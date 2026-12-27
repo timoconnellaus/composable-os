@@ -622,9 +622,10 @@ export async function generateSeries(
 
 /**
  * Gives a record a series made whoever else goes with it every time (stage 173, ADR 2334), after it
- * is stored: they are on shifts at its times. Who that is comes from the nearest record before it
- * that has any. Somebody who is on something else then, or has left, is left off and the rosterers
- * are told.
+ * is stored: they are on shifts at its times. Each person is judged alone, by the last record before
+ * it that says whether they go every time: one they were left off (busy that day) says nothing, nor
+ * does somebody else put on one record only. Somebody who is on something else then, or has left, is
+ * left off and the rosterers are told.
  */
 export async function joinMade(
   ctx: HandlerContext,
@@ -645,17 +646,19 @@ export async function joinMade(
   const record = await records().load(ctx, made, id);
   if (!on || !every || !whoColumn || !link || !starts || !record) return 0;
   const { rows } = await sql<{ who: string | null; every: unknown; on_id: string }>`
-    WITH before AS (
-      SELECT r.id FROM ${sql.table(made.source)} r
+    SELECT * FROM (
+      SELECT DISTINCT ON (g.${sql.ref(whoColumn)}) g.${sql.ref(whoColumn)} AS who,
+        g.${sql.ref(every)} AS every, g.${sql.ref(on)} AS on_id
+      FROM ${sql.table(goes.source)} g JOIN ${sql.table(made.source)} r ON r.id = g.${sql.ref(on)}
       WHERE r.${sql.ref(link)} = ${row.series_id}
         AND r.${sql.ref(starts)} < ${record[def.into.starts]}
-        AND EXISTS (SELECT 1 FROM ${sql.table(goes.source)} g WHERE g.${sql.ref(on)} = r.id)
-      ORDER BY r.${sql.ref(starts)} DESC LIMIT 1
-    )
-    SELECT DISTINCT g.${sql.ref(whoColumn)} AS who, g.${sql.ref(every)} AS every,
-      g.${sql.ref(on)} AS on_id
-    FROM ${sql.table(goes.source)} g WHERE g.${sql.ref(on)} IN (SELECT id FROM before)
-      OR g.${sql.ref(on)} = ${id}`.execute(ctx.db);
+        AND g.${sql.ref(every)} IS NOT NULL
+      ORDER BY g.${sql.ref(whoColumn)}, r.${sql.ref(starts)} DESC, g.${sql.ref(every)} DESC
+    ) before
+    UNION ALL
+    SELECT g.${sql.ref(whoColumn)}, g.${sql.ref(every)}, g.${sql.ref(on)}
+    FROM ${sql.table(goes.source)} g
+    WHERE g.${sql.ref(on)} = ${id}`.execute(ctx.db);
   const here = new Set(rows.filter((r) => r.on_id === id).map((r) => r.who));
   const always = new Set(
     rows.filter((r) => r.on_id !== id && r.every && Number(r.every) === 1).map((r) => r.who),
@@ -669,7 +672,9 @@ export async function joinMade(
         .map((name) => [name, record[name] ?? null]),
     );
     const values = { [def.also.on]: id, [who]: person, [def.also.every]: true };
-    const planned = { ...values, ...times };
+    // In the state it is made in: a shift only counts while it is live.
+    const state = goes.states ? { [goes.states.field]: goes.states.initial } : {};
+    const planned = { ...state, ...values, ...times };
     const clash = await generationClash(ctx, goes, planned);
     if (
       clash ||

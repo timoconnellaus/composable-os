@@ -64,6 +64,7 @@ import {
   type OrderRow,
   type PricedLine,
 } from "./orders.ts";
+import { withdrawRefund } from "./refund-withdrawn.ts";
 import { viewRow } from "./sellable.ts";
 import { currencyDecimals, loadOrderCurrency, noOrderCurrency, toMinorUnits } from "./settings.ts";
 
@@ -1146,9 +1147,12 @@ const recordMoves: MoveHook = async (ctx, move) => {
   const to = move.to.id;
   const leavesHeld = from === moves.held && to !== moves.paid;
   const refunds = from !== moves.held && moves.refund.includes(to);
-  if (!leavesHeld && !refunds) return;
+  // Has its place again, after leaving it in a way that owed the money back.
+  const returns = to === moves.paid && moves.refund.includes(from);
+  if (!leavesHeld && !refunds && !returns) return;
   const order = await orderOfRecord(ctx, move.object, move.id);
   if (!order) return;
+  if (returns) return withdrawRefund(ctx, order);
   const label =
     move.object.fields
       .find((f) => f.name === move.object.states?.field)

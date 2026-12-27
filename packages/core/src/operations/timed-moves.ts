@@ -214,6 +214,36 @@ async function countedOn(
   return new Map(rows.map((row) => [row.on_id, Number(row.n)]));
 }
 
+/**
+ * How many pointed at one record at `moment`, from the history the host keeps: somebody who leaves
+ * in the minutes the host may still take does not make a class too small after the time people were
+ * told (ADR 2332).
+ */
+async function countedAt(
+  db: Db,
+  fewer: NonNullable<TimedRule["ifFewer"]>,
+  id: string,
+  moment: number,
+): Promise<number> {
+  const object = getObject(fewer.object);
+  const on = object?.fields.find((f) => f.name === fewer.on)?.column;
+  if (!object || !on) throw new Error(`${fewer.object} cannot be counted`);
+  const then = new Date(moment).toISOString();
+  // biome-ignore lint/suspicious/noExplicitAny: extension views are not in the typed schema.
+  const row = (await (db as Kysely<any>)
+    .selectFrom(visibleSource(orgReader(db), object))
+    .innerJoin("core_transition_history as h", (join) =>
+      join.onRef("h.record_id", "=", `${object.source}.id`).on("h.object_type", "=", object.name),
+    )
+    .select((eb) => eb.fn.countAll<number>().as("n"))
+    .where(on, "=", id)
+    .where("h.position_id", "in", [...fewer.states])
+    .where("h.entered_at", "<=", then)
+    .where((eb) => eb.or([eb("h.left_at", "is", null), eb("h.left_at", ">", then)]))
+    .executeTakeFirst()) as { n: number | string } | undefined;
+  return Number(row?.n ?? 0);
+}
+
 /** When each record came into the state it is in. */
 async function enteredAt(
   db: Db,
@@ -297,7 +327,9 @@ async function aheadDue(
     const few: typeof left = [];
     for (const d of left) {
       const than = await windowNumber(d.reader, rule.ifFewer.than, Math.max);
-      if (than !== null && (counted.get(d.id) ?? 0) < than) few.push(d);
+      if (than === null || (counted.get(d.id) ?? 0) >= than) continue;
+      // Enough at the time, and somebody has left since: it stays on.
+      if ((await countedAt(db, rule.ifFewer, d.id, d.moment)) < than) few.push(d);
     }
     left = few;
   }

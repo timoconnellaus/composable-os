@@ -17,6 +17,7 @@ import {
 } from "@composable-os/core";
 import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
+import { racingDatabase } from "../../../packages/core/test/racing-database.ts";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
@@ -202,6 +203,32 @@ describe("a place given away", () => {
   });
 });
 
+describe("a place given away before anybody could check in", () => {
+  it("waits until check-in has been open five minutes, and never is where it opens later than that", async () => {
+    const start = inMinutes(150);
+    const [a, b] = (await people(2)) as [CustomerPrincipal, CustomerPrincipal];
+    const early = await classType({ checkInOpensMinutes: 60, giveAwayMinutes: 90 });
+    const { bookingId } = await book(a, await klass(early, start));
+    const shut = await classType({ checkInOpensMinutes: 5, giveAwayMinutes: 10 });
+    const kept = await book(b, await klass(shut, start));
+    const sweep = (before: number) =>
+      runTimedMovesDue(db, { clock: () => new Date(Date.parse(start) - before * MINUTE) });
+    for (const before of [90, 80, 60, 56]) await sweep(before);
+    expect((await get(BOOKING, bookingId)).state).toBe("booked");
+    // What people are told is when it happens.
+    const { items } = await run<{ items: { at: string }[] }>(
+      "state.ahead",
+      { object: BOOKING, ids: [bookingId, kept.bookingId] },
+      staff(),
+    );
+    expect(items.map((i) => Date.parse(i.at))).toEqual([Date.parse(start) - 55 * MINUTE]);
+    await sweep(55);
+    expect((await get(BOOKING, bookingId)).state).toBe("given_away");
+    for (const before of [10, 5, 1]) await sweep(before);
+    expect((await get(BOOKING, kept.bookingId)).state).toBe("booked");
+  });
+});
+
 describe("a class with too few people", () => {
   const few = { smallClassFewer: 2, smallClassMinutes: 120, smallClassThen: "cancel" };
 
@@ -230,6 +257,33 @@ describe("a class with too few people", () => {
     expect((await get(BOOKING, bookingId)).state).toBe("cancelled_by_us");
     expect(await left(pass)).toBe(5);
     expect((await runTimedMovesDue(db, { clock: at(2 * HOUR - MINUTE) })).moved).toBe(0);
+  });
+
+  it("counts as it stood at the time: somebody cancelling minutes later calls nothing off", async () => {
+    const type = await classType(few);
+    // Looked at five minutes ago.
+    const start = inMinutes(115);
+    const [stays, small] = [await klass(type, start), await klass(type, start)];
+    const [one, two, three] = (await people(3)) as [
+      CustomerPrincipal,
+      CustomerPrincipal,
+      CustomerPrincipal,
+    ];
+    const both = [await bookFor(one, stays), await bookFor(two, stays)];
+    const alone = await bookFor(three, small);
+    for (const { bookingId } of [...both, alone]) {
+      await rawSql.run(
+        "UPDATE core_transition_history SET entered_at = ? WHERE object_type = ? AND record_id = ?",
+        inMinutes(-60),
+        BOOKING,
+        bookingId,
+      );
+    }
+    await run("x.bookings.cancelFor", { bookingId: both[1]?.bookingId, reason: "Unwell" }, staff());
+    expect(await counter(stays)).toMatchObject({ taken: 1 });
+    await runTimedMovesDue(db);
+    expect((await get(CLASS, stays)).state).toBe("scheduled");
+    expect((await get(CLASS, small)).state).toBe("cancelled");
   });
 
   it("goes on when staff say so, when staff are asked, and when people just turn up", async () => {
@@ -304,6 +358,33 @@ describe("places for each coach", () => {
     expect((await book(await child(5), k)).result).toBe("booked");
     expect((await book(await child(5), k)).result).not.toBe("booked");
   }, 60_000);
+});
+
+describe("two young children at once for the last place of their age", () => {
+  it("counts the one that landed while the other was being worked out", async () => {
+    const type = await classType({ coachPlaces: 10, youngUnder: 3, youngCoachPlaces: 2 });
+    const who = await create(COACH, { name: unique("Coach ") });
+    const k = await klass(type, inMinutes(3 * 24 * 60), { staffMember: who, places: 30 });
+    const [first, second, third] = [await child(2), await child(2), await child(2)];
+    expect((await bookFor(first, k)).result).toBe("booked");
+    // The other lands just after this one has read whose places are taken.
+    const race = racingDatabase(db, {
+      afterRead: {
+        matches: (sql, parameters) =>
+          parameters.includes(JSON.stringify([k])) && /^select .*"booked_by"/i.test(sql),
+        run: async () => expect((await bookFor(second, k)).result).toBe("booked"),
+      },
+    });
+    // As a tool makes it: a tool's own calls read through its host's handle, not this one.
+    const made = run(
+      "record.create",
+      { object: BOOKING, values: { class: k, person: third.personId, state: "booked" } },
+      staff({ db: race.db }),
+    );
+    await expect(made).rejects.toMatchObject({ code: expect.any(String) });
+    expect(race.fired).toBe(true);
+    expect(await counter(k)).toMatchObject({ taken: 2 });
+  });
 });
 
 describe("places kept for staff", () => {

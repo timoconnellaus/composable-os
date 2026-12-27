@@ -20,7 +20,8 @@ called off at the door. Gyms differ on who decides.
    person who answers it. The question goes away when enough people book or the class starts.
 4. **"Keep it" is kept on the class** (`keepOn`), so it is asked once and the host leaves it alone.
 5. **Never later than was said.** Past its time by more than 15 minutes a class is not called off by
-   itself.
+   itself. Within those minutes it goes only if there were too few at its time as well as now, so a
+   cancel at five past never calls off a class that had enough when everyone was told.
 
 ## Considered
 

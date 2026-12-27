@@ -162,12 +162,24 @@ describe("with no signal", () => {
   it("sends what an earlier visit to the page left", async () => {
     const at = gym();
     at.kept.set(
-      "bookings.roll",
+      "bookings.roll:usr_amy",
       JSON.stringify([{ bookingId: "bk_4", came: true, at: "2026-03-02T09:10:00.000Z" }]),
     );
     await at.open();
     expect(at.ticks).toEqual([{ bookingId: "bk_4", at: "2026-03-02T09:10:00.000Z" }]);
     expect(at.kept.size).toBe(0);
+  });
+
+  it("never sends what another account kept on this device", async () => {
+    const at = gym();
+    const theirs = JSON.stringify([
+      { bookingId: "bk_4", came: true, at: "2026-03-02T09:10:00.000Z" },
+    ]);
+    at.kept.set("bookings.roll:usr_ben", theirs);
+    await at.open();
+    expect(at.ticks).toEqual([]);
+    saysNo("is kept here");
+    expect(at.kept.get("bookings.roll:usr_ben")).toBe(theirs);
   });
 
   it("has nothing to send of a tick taken back before it went", () => {

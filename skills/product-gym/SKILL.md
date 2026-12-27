@@ -321,8 +321,9 @@ and "let off", never strike, penalty or policy.
 
 **On the day** (stage 173, ADRs 2330 to 2336): Settings → Classes, On the day. When check-in opens (1 hour
 before) and closes (a new gym: 15 minutes after the start); giving away the place of somebody not checked
-in by a set time (off), and whether that is a no-show; a class with too few people, cancelled by itself or
-asked about on Today (off); so many places for each coach, with a number of their own for younger children;
+in by a set time (off; never in the first 5 minutes after check-in opens), and whether that is a no-show; a class with too few people, cancelled by itself or
+asked about on Today (off); so many places for each coach (a class with no coach yet takes nobody), with a number of their own for
+younger children;
 places kept for staff (none); walk-ins (on); and who has stopped coming (a new gym: 10 days, on Today).
 "Just turn up" is under "Who can book" on a class type. A coach's list shows first time, birthday (never a
 child's), owes money and the health note, and works with no signal once opened. A second coach goes on from

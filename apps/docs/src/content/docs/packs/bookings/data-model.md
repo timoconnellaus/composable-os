@@ -49,11 +49,11 @@ A kind of class (Strength, Yoga, Kids): what a series and its classes are of, wi
 | `waitlistMost` | `number` | Most on the waitlist |   | min 1; max 200; a person's to change | Once this many are waiting for a class, customers cannot join its waitlist. Staff still can add someone. Empty: the organisation's setting. |
 | `checkInOpensMinutes` | `number` | Check-in opens (minutes before) |   | min 0; max 1440; a person's to change | How long before the start people can check in, and a list can be ticked. Empty: the organisation's setting. |
 | `checkInClosesMinutes` | `number` | Check-in closes (minutes after the start) |   | min 0; max 1440; a person's to change | How long after the start people can still check themselves in. After it they are sent to the desk. Staff can always tick somebody. Empty: the organisation's setting. |
-| `giveAwayMinutes` | `number` | Give the place away (minutes before) |   | min 0; max 120; a person's to change | The place of somebody who has not checked in by this long before the start goes to the waitlist by its own rule, and to anyone at the desk. The reminder says so. Empty: the organisation's setting. 0: never. |
+| `giveAwayMinutes` | `number` | Give the place away (minutes before) |   | min 0; max 120; a person's to change | The place of somebody who has not checked in by this long before the start goes to the waitlist by its own rule, and to anyone at the desk. The reminder says so. Never before check-in has been open for 5 minutes. Empty: the organisation's setting. 0: never. |
 | `smallClassFewer` | `number` | Too few people: fewer than |   | min 0; max 100; a person's to change | A class with fewer people booked than this is called off, or staff are asked. Empty: the organisation's setting. 0: never. |
 | `smallClassMinutes` | `number` | Too few people: looked at (minutes before) |   | min 0; max 10080; a person's to change | How long before the start that is looked at. People are told then, never later. Empty: the organisation's setting. |
 | `smallClassThen` | `select` | Too few people: then |   | one of `ask`, `cancel`; a person's to change | Whether the host cancels it by itself, or asks staff on Today. Empty: the organisation's setting. |
-| `coachPlaces` | `number` | Places for each staff member |   | min 0; max 500; a person's to change | The most people for each staff member on a class. Another staff member on it adds as many. A class takes no more than its own places. Empty: the organisation's setting. 0: only the class's own places count. |
+| `coachPlaces` | `number` | Places for each staff member |   | min 0; max 500; a person's to change | The most people for each staff member on a class. Another staff member on it adds as many. A class takes no more than its own places, and nobody books one that no staff member gives yet. Empty: the organisation's setting. 0: only the class's own places count. |
 | `youngUnder` | `number` | Younger children: under (years) |   | min 0; max 17; a person's to change | Children under this age have a number of their own for each staff member. Empty: everyone counts the same. |
 | `youngCoachPlaces` | `number` | Younger children for each staff member |   | min 1; max 100; a person's to change | How many children under that age one staff member can look after. A child whose age is not known counts as one of them. |
 | `staffPlaces` | `number` | Places kept for staff |   | min 0; max 500; a person's to change | Places only staff can book, until they are let go. Empty: the organisation's setting. 0: none. |
@@ -2293,7 +2293,12 @@ One person's place in one class.
         "at": "class.startsAt",
         "minutesBefore": {
           "field": "class.classType.giveAwayMinutes",
-          "setting": "giveAwayMinutes"
+          "setting": "giveAwayMinutes",
+          "within": {
+            "field": "class.classType.checkInOpensMinutes",
+            "setting": "checkInOpensMinutes",
+            "less": 5
+          }
         },
         "lateBy": 15,
         "sinceBefore": true,
@@ -2315,7 +2320,12 @@ One person's place in one class.
         "at": "class.startsAt",
         "minutesBefore": {
           "field": "class.classType.giveAwayMinutes",
-          "setting": "giveAwayMinutes"
+          "setting": "giveAwayMinutes",
+          "within": {
+            "field": "class.classType.checkInOpensMinutes",
+            "setting": "checkInOpensMinutes",
+            "less": 5
+          }
         },
         "lateBy": 15,
         "sinceBefore": true,
@@ -2335,7 +2345,15 @@ One person's place in one class.
   },
   "healthNotes": {
     "list": "class",
-    "person": "person"
+    "person": "person",
+    "states": [
+      "booked",
+      "attended",
+      "no_show",
+      "no_show_excused",
+      "given_away",
+      "no_show_given"
+    ]
   },
   "joined": {
     "person": "person",
@@ -2426,7 +2444,12 @@ One person's place in one class.
             "at": "class.startsAt",
             "minutesBefore": {
               "field": "class.classType.giveAwayMinutes",
-              "setting": "giveAwayMinutes"
+              "setting": "giveAwayMinutes",
+              "within": {
+                "field": "class.classType.checkInOpensMinutes",
+                "setting": "checkInOpensMinutes",
+                "less": 5
+              }
             }
           },
           "madeBefore": true
