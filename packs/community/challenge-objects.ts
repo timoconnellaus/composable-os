@@ -81,7 +81,11 @@ export const CHALLENGE_OBJECTS = {
         label: "What counts",
         default: "classes",
         readOnly: true,
-        options: COUNTS.map((one) => ({ ...one })),
+        // Every business reads the record's own labels, one without Programs too, so this one says
+        // no gym's word. The form does ("Their own workouts"), where Programs offers it.
+        options: COUNTS.map((one) =>
+          one.value === "workouts" ? { ...one, label: "Their own sessions" } : { ...one },
+        ),
       },
       unit: {
         type: "select",
