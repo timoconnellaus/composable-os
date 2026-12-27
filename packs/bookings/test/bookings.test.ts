@@ -1413,6 +1413,7 @@ describe("bookings pack (test host)", () => {
         passedOver: null,
         waitlist: null,
         lateSays: null,
+        makeUpIfCancelled: false,
         miss: null,
         online: false,
         adult: null,

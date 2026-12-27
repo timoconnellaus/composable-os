@@ -111,9 +111,9 @@ describe("the screens registry (ADR 0660)", () => {
       // A coach's own one to ones, and what there is to book (stage 152).
       "bookings/oneToOnes",
       "bookings/oneToOneSetup",
+      "bookings/personMakeUps",
       // What someone was charged for or let off, and what is left to sort (stage 164).
       "bookings/personMisses",
-      "bookings/personMakeUps",
       "bookings/personWeekly",
       // Rooms members book: the desk's day and their set-up (stage 158).
       "bookings/roomDay",
