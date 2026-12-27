@@ -25,6 +25,7 @@ import {
 import { communitySteps } from "./community.ts";
 import { doorSteps } from "./door.ts";
 import { familySteps } from "./family.ts";
+import { firstWeeksSteps } from "./first-weeks.ts";
 import { healthSteps } from "./health.ts";
 import { levelSteps } from "./levels.ts";
 import { holdSteps, memberSteps, members } from "./members.ts";
@@ -75,6 +76,7 @@ function steps(o: DemoOptions): DemoStep[] {
     ...paymentSteps(random(o.seed + 1), people),
     ...offerSteps(o),
     ...passSteps(o),
+    ...firstWeeksSteps(o),
   ];
 }
 

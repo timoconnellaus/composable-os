@@ -1067,6 +1067,23 @@
         }
       }
     },
+    "forms": {
+      "hooks": "createFormsHooks",
+      "sections": {
+        "feedback": {
+          "label": "Feedback",
+          "order": 50,
+          "web": {
+            "block": "forms-form",
+            "export": "FormsInAccount"
+          },
+          "native": {
+            "block": "forms-native-form",
+            "export": "FormsInAccountScreen"
+          }
+        }
+      }
+    },
     "levels": {
       "hooks": "createLevelsHooks",
       "sections": {

@@ -46130,6 +46130,11 @@
                       }
                     ]
                   },
+                  "since": {
+                    "description": "Only people who had not been here before this day need it; left out: everyone",
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
                   "items": {
                     "minItems": 1,
                     "maxItems": 10,
@@ -46477,6 +46482,11 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "since": {
+                    "description": "Only people who had not been here before this day need it; left out: everyone",
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
                   },
                   "items": {
                     "minItems": 1,
@@ -54082,7 +54092,7 @@
                   "type": "integer",
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991,
-                  "description": "Minutes after the card arrives: 0, 60, 120, 1440, 2880, 4320, 7200 or 10080"
+                  "description": "Minutes after the card arrives, one of: 0, 60, 120, 1440, 2880, 4320, 7200, 10080, 20160, 30240, 43200, 64800, 86400, 129600"
                 },
                 "kind": {
                   "type": "string",
@@ -54176,7 +54186,7 @@
                   "type": "integer",
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991,
-                  "description": "Minutes after the card arrives: 0, 60, 120, 1440, 2880, 4320, 7200 or 10080"
+                  "description": "Minutes after the card arrives, one of: 0, 60, 120, 1440, 2880, 4320, 7200, 10080, 20160, 30240, 43200, 64800, 86400, 129600"
                 },
                 "kind": {
                   "type": "string",
@@ -54247,7 +54257,7 @@
                   "type": "integer",
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991,
-                  "description": "Minutes after the card arrives: 0, 60, 120, 1440, 2880, 4320, 7200 or 10080"
+                  "description": "Minutes after the card arrives, one of: 0, 60, 120, 1440, 2880, 4320, 7200, 10080, 20160, 30240, 43200, 64800, 86400, 129600"
                 },
                 "kind": {
                   "type": "string",
@@ -160669,6 +160679,11 @@
                       }
                     ]
                   },
+                  "since": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                    "description": "Only people who had not been here before this day need it; left out: everyone"
+                  },
                   "items": {
                     "minItems": 1,
                     "maxItems": 10,
@@ -166509,6 +166524,11 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "since": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                    "description": "Only people who had not been here before this day need it; left out: everyone"
                   },
                   "items": {
                     "minItems": 1,
@@ -187828,6 +187848,10 @@
                           }
                         ],
                         "description": "The class type or one to one people get it in. Null: they ask. Needs Bookings"
+                      },
+                      "afterOneToOne": {
+                        "type": "boolean",
+                        "description": "With a one to one in `from`: ticked by itself once they came to it"
                       }
                     },
                     "required": [
@@ -187947,6 +187971,10 @@
                       }
                     ],
                     "description": "The class type or one to one people get it in. Null: they ask. Needs Bookings"
+                  },
+                  "afterOneToOne": {
+                    "type": "boolean",
+                    "description": "With a one to one in `from`: ticked by itself once they came to it"
                   }
                 },
                 "required": [
@@ -188229,6 +188257,10 @@
                                   }
                                 ],
                                 "description": "The class type or one to one people get it in. Null: they ask. Needs Bookings"
+                              },
+                              "afterOneToOne": {
+                                "type": "boolean",
+                                "description": "With a one to one in `from`: ticked by itself once they came to it"
                               }
                             },
                             "required": [
@@ -188237,7 +188269,8 @@
                               "video",
                               "runsOutAfter",
                               "auto",
-                              "from"
+                              "from",
+                              "afterOneToOne"
                             ],
                             "additionalProperties": false
                           }
@@ -188360,6 +188393,10 @@
                               }
                             ],
                             "description": "The class type or one to one people get it in. Null: they ask. Needs Bookings"
+                          },
+                          "afterOneToOne": {
+                            "type": "boolean",
+                            "description": "With a one to one in `from`: ticked by itself once they came to it"
                           }
                         },
                         "required": [
@@ -188368,7 +188405,8 @@
                           "video",
                           "runsOutAfter",
                           "auto",
-                          "from"
+                          "from",
+                          "afterOneToOne"
                         ],
                         "additionalProperties": false
                       },
@@ -188743,6 +188781,10 @@
                                 }
                               ],
                               "description": "The class type or one to one people get it in. Null: they ask. Needs Bookings"
+                            },
+                            "afterOneToOne": {
+                              "type": "boolean",
+                              "description": "With a one to one in `from`: ticked by itself once they came to it"
                             }
                           },
                           "required": [
@@ -188751,7 +188793,8 @@
                             "video",
                             "runsOutAfter",
                             "auto",
-                            "from"
+                            "from",
+                            "afterOneToOne"
                           ],
                           "additionalProperties": false
                         }
@@ -188874,6 +188917,10 @@
                             }
                           ],
                           "description": "The class type or one to one people get it in. Null: they ask. Needs Bookings"
+                        },
+                        "afterOneToOne": {
+                          "type": "boolean",
+                          "description": "With a one to one in `from`: ticked by itself once they came to it"
                         }
                       },
                       "required": [
@@ -188882,7 +188929,8 @@
                         "video",
                         "runsOutAfter",
                         "auto",
-                        "from"
+                        "from",
+                        "afterOneToOne"
                       ],
                       "additionalProperties": false
                     },
@@ -190017,6 +190065,20 @@
             "description": "An intro offer: one per person",
             "type": "boolean"
           },
+          "onceEveryMonths": {
+            "default": null,
+            "description": "With onePerPerson: they may have another so many months after the last; null: once, for good",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 120
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "suggestPlan": {
             "default": null,
             "description": "The plan to suggest before it ends",
@@ -190111,6 +190173,11 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "since": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                    "description": "Only people who had not been here before this day need it; left out: everyone"
                   },
                   "items": {
                     "minItems": 1,
@@ -190404,6 +190471,30 @@
             "default": false,
             "description": "Gives every online course too",
             "type": "boolean"
+          },
+          "comesWith": {
+            "default": [],
+            "description": "Pass type ids given free to a new member as they join, each once for a person",
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "comesWithThing": {
+            "default": null,
+            "description": "Something handed to a new member (a T-shirt): staff get a task to do it",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "trialDays": {
             "default": null,
@@ -190776,6 +190867,11 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "since": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                    "description": "Only people who had not been here before this day need it; left out: everyone"
                   },
                   "items": {
                     "minItems": 1,
@@ -191259,6 +191355,20 @@
                 },
                 "includesOnline": {
                   "type": "boolean"
+                },
+                "comesWith": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Pass type ids given free to a new member"
+                },
+                "comesWithThing": {
+                  "description": "Something staff hand to a new member",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "trialDays": {
                   "type": [
@@ -191780,6 +191890,8 @@
                 "sessionUses",
                 "makeUps",
                 "includesOnline",
+                "comesWith",
+                "comesWithThing",
                 "trialDays",
                 "payDay",
                 "payWeekday",

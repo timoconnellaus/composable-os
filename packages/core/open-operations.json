@@ -395,6 +395,35 @@
       }
     },
     {
+      "name": "intake.account",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true,
+      "toolOnly": true
+    },
+    {
+      "name": "intake.firstBook",
+      "audiences": ["customer", "public"],
+      "risk": "write",
+      "hostInternal": true,
+      "toolOnly": true,
+      "perAddress": {
+        "tier": "write",
+        "perCaller": {},
+        "group": "intake.firstBook"
+      }
+    },
+    {
+      "name": "intake.firstOpen",
+      "audiences": ["customer", "public"],
+      "risk": "read",
+      "hostInternal": true,
+      "toolOnly": true,
+      "perAddress": {
+        "tier": "read"
+      }
+    },
+    {
       "name": "intake.open",
       "audiences": ["staff", "customer", "public"],
       "risk": "read",
@@ -1065,6 +1094,13 @@
       "hostInternal": true
     },
     {
+      "name": "order.takeFree",
+      "audiences": ["customer"],
+      "risk": "write",
+      "hostInternal": true,
+      "toolOnly": true
+    },
+    {
       "name": "order.toPay",
       "audiences": ["staff", "customer", "public"],
       "risk": "read",
@@ -1491,6 +1527,15 @@
       "pack": "bookings"
     },
     {
+      "name": "x.bookings.bookFree",
+      "audiences": ["customer", "public"],
+      "risk": "write",
+      "perAddress": {
+        "tier": "write"
+      },
+      "pack": "bookings"
+    },
+    {
       "name": "x.bookings.bookOneToOne",
       "audiences": ["customer"],
       "risk": "write",
@@ -1578,6 +1623,15 @@
       "name": "x.bookings.family",
       "audiences": ["customer"],
       "risk": "read",
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.freeClasses",
+      "audiences": ["customer", "public"],
+      "risk": "read",
+      "perAddress": {
+        "tier": "read"
+      },
       "pack": "bookings"
     },
     {
@@ -2025,6 +2079,12 @@
       "pack": "equipment"
     },
     {
+      "name": "x.forms.accountForms",
+      "audiences": ["customer"],
+      "risk": "read",
+      "pack": "forms"
+    },
+    {
       "name": "x.forms.form",
       "audiences": ["customer", "public"],
       "risk": "read",
@@ -2109,6 +2169,12 @@
       "perAddress": {
         "tier": "read"
       },
+      "pack": "memberships"
+    },
+    {
+      "name": "x.memberships.takePass",
+      "audiences": ["customer"],
+      "risk": "write",
       "pack": "memberships"
     },
     {
