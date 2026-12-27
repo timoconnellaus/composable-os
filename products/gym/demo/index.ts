@@ -59,7 +59,7 @@ function steps(o: DemoOptions): DemoStep[] {
     ...teamSteps(o, r),
     ...equipmentSteps(o),
     ...websiteSteps(o),
-    ...communitySteps(o),
+    ...communitySteps(o, people),
     ...formAnswerSteps(o, r, people),
     ...todaySteps(o, r, people),
     ...appointmentSteps(o, r, people),
@@ -85,7 +85,7 @@ export const gym: DemoDataset = {
     "working through their belts, a class that needs Barbell Basics first and one that is asked " +
     "for, programs and test results, courses, an event, a shop, " +
     "the team's roster, equipment, procedures, a form and tasks, and offers with a price for " +
-    "students; and memberships, orders and " +
+    "students, a challenge half way through; and memberships, orders and " +
     "tickets paid through a pretend payment provider when no real one is connected.",
   gaps: [
     "The Inbox is empty: it fills from email the business receives.",

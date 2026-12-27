@@ -3161,6 +3161,19 @@
         }
       }
     },
+    "counted": {
+      "as": "class",
+      "at": "class.startsAt",
+      "kind": "classType",
+      "once": "class",
+      "title": "classType.name",
+      "when": {
+        "field": "state",
+        "in": [
+          "attended"
+        ]
+      }
+    },
     "customer": {
       "createOnly": [
         "class",
@@ -7316,6 +7329,803 @@
         ]
       }
     ]
+  },
+  "community.challenge": {
+    "ages": {
+      "from": "agesFrom",
+      "in": "agesIn",
+      "to": "agesTo"
+    },
+    "description": "Something people do so many of by a day: 30 classes in 8 weeks. What counts, who can join, what it costs and what they get.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "readOnly": true,
+        "type": "text"
+      },
+      "about": {
+        "description": "Shown on its page, under the name.",
+        "label": "About",
+        "readOnly": true,
+        "type": "longText"
+      },
+      "picture": {
+        "label": "Picture",
+        "readOnly": true,
+        "type": "image"
+      },
+      "counts": {
+        "default": "classes",
+        "label": "What counts",
+        "options": [
+          {
+            "label": "Classes",
+            "value": "classes"
+          },
+          {
+            "label": "Visits",
+            "value": "visits"
+          },
+          {
+            "label": "Their own workouts",
+            "value": "workouts"
+          },
+          {
+            "label": "A number they log",
+            "value": "log"
+          },
+          {
+            "label": "A result in a test",
+            "value": "test"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "unit": {
+        "description": "For a number they log.",
+        "label": "What they log",
+        "options": [
+          {
+            "label": "Kilometres",
+            "value": "km"
+          },
+          {
+            "label": "Miles",
+            "value": "miles"
+          },
+          {
+            "label": "Metres",
+            "value": "metres"
+          },
+          {
+            "label": "Minutes",
+            "value": "minutes"
+          },
+          {
+            "label": "Hours",
+            "value": "hours"
+          },
+          {
+            "label": "Steps",
+            "value": "steps"
+          },
+          {
+            "label": "Reps",
+            "value": "reps"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "target": {
+        "description": "Empty: as many as they can.",
+        "label": "How many",
+        "max": 10000000,
+        "min": 1,
+        "readOnly": true,
+        "type": "number"
+      },
+      "from": {
+        "label": "From",
+        "readOnly": true,
+        "type": "date"
+      },
+      "until": {
+        "label": "Last day",
+        "readOnly": true,
+        "type": "date"
+      },
+      "joinUntil": {
+        "description": "Empty: until its last day. What they did before they joined counts too.",
+        "label": "Join until",
+        "readOnly": true,
+        "type": "date"
+      },
+      "price": {
+        "description": "Empty: free.",
+        "label": "Price for people on a plan",
+        "min": 0,
+        "readOnly": true,
+        "type": "currency"
+      },
+      "otherPrice": {
+        "description": "Empty: the same as for people on a plan.",
+        "label": "Price for everybody else",
+        "min": 0,
+        "readOnly": true,
+        "type": "currency"
+      },
+      "board": {
+        "default": true,
+        "description": "Shows only people who said yes to boards. Nobody under 18 is on it.",
+        "label": "Board",
+        "readOnly": true,
+        "type": "boolean"
+      },
+      "boardShows": {
+        "default": "places",
+        "label": "The board shows",
+        "options": [
+          {
+            "label": "Who's ahead",
+            "value": "places"
+          },
+          {
+            "label": "Bands, such as 20 or more",
+            "value": "bands"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "prize": {
+        "default": "none",
+        "label": "Finish it and get",
+        "options": [
+          {
+            "label": "Nothing extra",
+            "value": "none"
+          },
+          {
+            "label": "Credit",
+            "value": "credit"
+          },
+          {
+            "label": "Something you hand over",
+            "value": "product"
+          },
+          {
+            "label": "An entry in a draw",
+            "value": "draw"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "prizeCredit": {
+        "label": "Credit",
+        "min": 0,
+        "readOnly": true,
+        "type": "currency"
+      },
+      "prizeText": {
+        "description": "What you hand over, or what the draw is for.",
+        "label": "What it is",
+        "readOnly": true,
+        "type": "text"
+      },
+      "shoutOut": {
+        "description": "A post on Home naming whoever made it and said yes to shout-outs.",
+        "label": "Shout-out at the end",
+        "readOnly": true,
+        "type": "boolean"
+      },
+      "shoutedAt": {
+        "label": "Shout-out posted",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "group": {
+        "description": "Whoever joins is added to it.",
+        "label": "Its group",
+        "readOnly": true,
+        "to": "community.group",
+        "type": "relation"
+      },
+      "agesFrom": {
+        "description": "The youngest it is for. Empty: no youngest.",
+        "label": "Ages from",
+        "max": 120,
+        "min": 0,
+        "readOnly": true,
+        "step": 1,
+        "type": "number"
+      },
+      "agesTo": {
+        "description": "The oldest it is for, included. Empty: no oldest.",
+        "label": "Ages to",
+        "max": 120,
+        "min": 0,
+        "readOnly": true,
+        "step": 1,
+        "type": "number"
+      },
+      "agesIn": {
+        "description": "Years, or months for little ones. Empty: years.",
+        "label": "Ages in",
+        "options": [
+          {
+            "label": "Years",
+            "value": "years"
+          },
+          {
+            "label": "Months",
+            "value": "months"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "whoCan": {
+        "description": "Empty: anyone. The host asks when someone buys, wherever they buy.",
+        "label": "Who can have it",
+        "options": [
+          {
+            "label": "New people",
+            "value": "new"
+          },
+          {
+            "label": "Coming back",
+            "value": "returning"
+          },
+          {
+            "label": "Locals",
+            "value": "locals"
+          },
+          {
+            "label": "People with proof",
+            "value": "proof"
+          },
+          {
+            "label": "Families",
+            "value": "families"
+          },
+          {
+            "label": "People on a plan",
+            "value": "members"
+          }
+        ],
+        "readOnly": true,
+        "type": "multiSelect"
+      },
+      "whoAway": {
+        "description": "For Coming back: no plan or pass in this many months. Empty: 1.",
+        "label": "Months away",
+        "max": 120,
+        "min": 1,
+        "readOnly": true,
+        "step": 1,
+        "type": "number"
+      },
+      "whoPostcodes": {
+        "description": "For Locals: 2261, 2260, 2250.",
+        "label": "Postcodes",
+        "readOnly": true,
+        "type": "text"
+      },
+      "whoProofs": {
+        "description": "For People with proof: any one of these. Empty: any kind.",
+        "label": "Proof of",
+        "many": true,
+        "readOnly": true,
+        "to": "proof",
+        "type": "relation"
+      },
+      "state": {
+        "label": "State",
+        "options": [
+          {
+            "color": "gray",
+            "label": "Draft",
+            "value": "draft"
+          },
+          {
+            "color": "green",
+            "label": "On Home",
+            "value": "on"
+          },
+          {
+            "color": "red",
+            "label": "Called off",
+            "value": "off"
+          }
+        ],
+        "type": "select"
+      }
+    },
+    "icon": "trophy",
+    "indexes": [
+      [
+        "state"
+      ],
+      [
+        "until"
+      ]
+    ],
+    "label": "Challenge",
+    "plural": "Challenges",
+    "signedIn": {
+      "read": [
+        "name",
+        "about",
+        "picture",
+        "counts",
+        "unit",
+        "target",
+        "from",
+        "until",
+        "joinUntil",
+        "price",
+        "otherPrice",
+        "board",
+        "boardShows",
+        "prize",
+        "prizeCredit",
+        "prizeText",
+        "shoutOut",
+        "group"
+      ],
+      "when": {
+        "field": "state",
+        "in": [
+          "on"
+        ]
+      }
+    },
+    "states": {
+      "field": "state",
+      "initial": "draft",
+      "moves": [
+        {
+          "by": [
+            "staff"
+          ],
+          "from": "draft",
+          "to": "on"
+        },
+        {
+          "by": [
+            "staff"
+          ],
+          "final": true,
+          "from": [
+            "draft",
+            "on"
+          ],
+          "to": "off"
+        }
+      ]
+    },
+    "titleField": "name",
+    "whoCan": {
+      "away": "whoAway",
+      "plans": "whoPlans",
+      "postcodes": "whoPostcodes",
+      "proofs": "whoProofs",
+      "who": "whoCan"
+    }
+  },
+  "community.entry": {
+    "agesOf": {
+      "anyway": "anywayRules",
+      "enter": [
+        "pending",
+        "in"
+      ],
+      "of": "challenge",
+      "person": "person",
+      "who": true
+    },
+    "customer": {
+      "field": "person",
+      "read": [
+        "challenge",
+        "state",
+        "price",
+        "paidOrder",
+        "prizeAt",
+        "createdAt"
+      ],
+      "write": []
+    },
+    "description": "One person's place in one challenge. How they are doing is counted when it is asked for.",
+    "fields": {
+      "challenge": {
+        "label": "Challenge",
+        "readOnly": true,
+        "to": "community.challenge",
+        "type": "relation"
+      },
+      "person": {
+        "label": "Person",
+        "readOnly": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "state": {
+        "label": "State",
+        "options": [
+          {
+            "color": "orange",
+            "label": "Paying",
+            "value": "pending"
+          },
+          {
+            "color": "green",
+            "label": "In it",
+            "value": "in"
+          },
+          {
+            "color": "gray",
+            "label": "Left",
+            "value": "left"
+          },
+          {
+            "color": "gray",
+            "label": "Taken out",
+            "value": "removed"
+          },
+          {
+            "color": "gray",
+            "label": "Not paid in time",
+            "value": "expired"
+          }
+        ],
+        "track": "timeline",
+        "type": "select"
+      },
+      "price": {
+        "description": "What it cost when they joined. Empty: free, or paid for at the desk.",
+        "label": "Price",
+        "readOnly": true,
+        "type": "currency"
+      },
+      "paidOrder": {
+        "format": "order",
+        "label": "Order",
+        "readOnly": true,
+        "type": "text"
+      },
+      "paidAt": {
+        "label": "Paid on",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "prizeAt": {
+        "label": "Prize given",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "prizeBy": {
+        "label": "Prize given by",
+        "readOnly": true,
+        "type": "user"
+      },
+      "anywayRules": {
+        "description": "What staff let them past when they were booked.",
+        "label": "Let past",
+        "options": [
+          {
+            "label": "Outside the ages",
+            "value": "ages"
+          },
+          {
+            "label": "No date of birth",
+            "value": "birth_date_needed"
+          },
+          {
+            "label": "Without what it needs",
+            "value": "needs"
+          },
+          {
+            "label": "On hold",
+            "value": "person_on_hold"
+          },
+          {
+            "label": "Outside what they can book",
+            "value": "person_limited"
+          },
+          {
+            "label": "Not who it is for",
+            "value": "who_can"
+          },
+          {
+            "label": "Booking had not opened",
+            "value": "not_open"
+          },
+          {
+            "label": "Booking had closed",
+            "value": "closed"
+          },
+          {
+            "label": "Another class at the same time",
+            "value": "overlap"
+          },
+          {
+            "label": "Two classes in a row",
+            "value": "in_row"
+          },
+          {
+            "label": "The most in a day",
+            "value": "most_in_day"
+          },
+          {
+            "label": "The most at once",
+            "value": "most_at_once"
+          }
+        ],
+        "readOnly": true,
+        "type": "multiSelect"
+      },
+      "anywayReason": {
+        "description": "The reason given, if any.",
+        "label": "Why they were let past",
+        "readOnly": true,
+        "type": "text"
+      }
+    },
+    "icon": "user-check",
+    "indexes": [
+      [
+        "challenge",
+        "state"
+      ],
+      [
+        "person"
+      ]
+    ],
+    "label": "Challenge place",
+    "plural": "Challenge places",
+    "sellable": {
+      "finance": {
+        "at": "challenge.until",
+        "category": {
+          "key": "challenges",
+          "label": "Challenges"
+        },
+        "earned": "at_date"
+      },
+      "moves": {
+        "expired": "expired",
+        "held": "pending",
+        "order": "paidOrder",
+        "paid": "in",
+        "paidAt": "paidAt",
+        "refund": [
+          "removed"
+        ],
+        "title": "challenge.name",
+        "tool": {
+          "price": true,
+          "sets": [
+            "challenge"
+          ]
+        }
+      },
+      "price": "price",
+      "usedIn": "in_person"
+    },
+    "states": {
+      "create": {
+        "in": {
+          "pending": [
+            "host"
+          ]
+        },
+        "requires": [
+          "person",
+          "challenge"
+        ]
+      },
+      "field": "state",
+      "follows": {
+        "from": [
+          "pending",
+          "in",
+          "left"
+        ],
+        "relation": "challenge",
+        "when": {
+          "off": "removed"
+        }
+      },
+      "initial": "in",
+      "moves": [
+        {
+          "by": [
+            "host"
+          ],
+          "from": "pending",
+          "to": "in"
+        },
+        {
+          "by": [
+            "host"
+          ],
+          "final": true,
+          "from": "pending",
+          "to": "expired"
+        },
+        {
+          "by": [
+            "staff",
+            "customer"
+          ],
+          "from": "in",
+          "to": "left"
+        },
+        {
+          "by": [
+            "staff",
+            "customer"
+          ],
+          "from": "left",
+          "to": "in"
+        },
+        {
+          "by": [
+            "host"
+          ],
+          "final": true,
+          "from": "pending",
+          "to": "removed"
+        },
+        {
+          "by": [
+            "staff",
+            "host"
+          ],
+          "final": true,
+          "from": [
+            "in",
+            "left"
+          ],
+          "to": "removed"
+        }
+      ]
+    },
+    "tally": {
+      "added": {
+        "amount": "amount",
+        "date": "date",
+        "object": "log",
+        "of": "challenge"
+      },
+      "board": {
+        "bands": {
+          "field": "boardShows",
+          "in": [
+            "bands"
+          ]
+        },
+        "on": "board"
+      },
+      "by": "counts",
+      "from": "from",
+      "in": {
+        "field": "state",
+        "in": [
+          "in"
+        ]
+      },
+      "of": "challenge",
+      "target": "target",
+      "until": "until",
+      "ways": {
+        "classes": {
+          "among": "classTypes",
+          "counted": "class"
+        },
+        "log": {
+          "added": true
+        },
+        "test": {
+          "among": "test",
+          "counted": "result",
+          "must": true
+        },
+        "visits": {
+          "visits": true
+        },
+        "workouts": {
+          "counted": "workout"
+        }
+      }
+    },
+    "timelineLinks": [
+      "person"
+    ],
+    "titleField": "state",
+    "unique": [
+      {
+        "fields": [
+          "challenge",
+          "person"
+        ],
+        "states": [
+          "pending",
+          "in",
+          "left"
+        ]
+      }
+    ]
+  },
+  "community.log": {
+    "customer": {
+      "delete": true,
+      "field": "person",
+      "read": [
+        "challenge",
+        "amount",
+        "date",
+        "note",
+        "byStaff",
+        "createdAt"
+      ],
+      "write": []
+    },
+    "description": "A number someone put in towards a challenge, or one staff added or took off to put a count right.",
+    "fields": {
+      "challenge": {
+        "label": "Challenge",
+        "readOnly": true,
+        "to": "community.challenge",
+        "type": "relation"
+      },
+      "person": {
+        "label": "Person",
+        "readOnly": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "amount": {
+        "label": "How many",
+        "max": 200000,
+        "min": -200000,
+        "readOnly": true,
+        "type": "number"
+      },
+      "date": {
+        "label": "Day",
+        "readOnly": true,
+        "type": "date"
+      },
+      "note": {
+        "label": "Note",
+        "readOnly": true,
+        "type": "text"
+      },
+      "byStaff": {
+        "description": "Added or taken off by someone on your team. The person can't delete it.",
+        "label": "Put right by staff",
+        "readOnly": true,
+        "type": "boolean"
+      }
+    },
+    "icon": "plus-circle",
+    "indexes": [
+      [
+        "challenge",
+        "person"
+      ],
+      [
+        "person"
+      ]
+    ],
+    "label": "Challenge number",
+    "plural": "Challenge numbers",
+    "titleField": "note"
   },
   "content.post": {
     "byHand": {
@@ -21651,6 +22461,17 @@
     "calendar": {
       "date": "date"
     },
+    "counted": {
+      "as": "workout",
+      "at": "date",
+      "title": "name",
+      "when": {
+        "field": "state",
+        "in": [
+          "done"
+        ]
+      }
+    },
     "customer": {
       "delete": "private",
       "field": "person",
@@ -25906,6 +26727,14 @@
     ]
   },
   "programs.result": {
+    "counted": {
+      "amount": "value",
+      "as": "result",
+      "at": "date",
+      "better": "test.better",
+      "kind": "test",
+      "title": "label"
+    },
     "customer": {
       "delete": true,
       "field": "person",
