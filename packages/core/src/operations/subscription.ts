@@ -345,6 +345,12 @@ export const subscriptionStart = defineOperation({
           "continuation offer on this plan, or a subscription from one still running: no trial on " +
           "top of it). Null otherwise",
       ),
+    waits: z
+      .boolean()
+      .describe(
+        "Nothing is charged yet: their bookings are on hold, and the first payment starts once " +
+          "that is over",
+      ),
     expiresAt: z.string().nullable(),
   }),
   permission: "records:write",
@@ -416,9 +422,13 @@ export const subscriptionInAppState = defineOperation({
   description:
     "How a plan the signed-in customer started in the phone app stands: `to_pay` (its page is still " +
     "open), `paying` (the payment provider has it and the host is waiting to hear), `paid` (the " +
-    "plan is theirs) or `gone` (the page was closed for good). Read-only.",
+    "plan is theirs) or `gone` (the page was closed for good). With `waits`, nothing is charged " +
+    "until its holder can train (a health answer). Read-only.",
   input: z.object({ id: z.string().min(1).max(64).describe("subscriptionId, as the start gave") }),
-  output: z.object({ state: z.enum(IN_APP_STATES) }),
+  output: z.object({
+    state: z.enum(IN_APP_STATES),
+    waits: z.boolean().describe("The first payment starts when its holder can train"),
+  }),
   permission: "records:read",
   risk: "read",
   audiences: ["customer"],
@@ -426,7 +436,7 @@ export const subscriptionInAppState = defineOperation({
   hostInternal: true,
   mcp: { expose: false },
   async handler(input, ctx) {
-    return { state: await startedInApp(ctx, input.id) };
+    return startedInApp(ctx, input.id);
   },
 });
 

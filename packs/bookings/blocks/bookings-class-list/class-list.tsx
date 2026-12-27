@@ -2,9 +2,10 @@
 // and who waits, drawn by the generated ClassListView. On the class's own day it is the check-in:
 // a box to tick each name, which the host answers (who ticked first when two coaches tick at once,
 // whether the list is open yet). Nothing here shows what anyone paid with. "Health note" marks a
-// yes on someone's current health form (stage 44, decision 18): the host gives the mark only.
+// yes on someone's current health form (stage 44, decision 18), with the line written for coaches
+// under the name (stage 177): the host gives those two and never an answer.
 // Not designed yet (stage 96 step 7's Status): choosing one of today's classes when the list is
-// opened from the navigation, the host's answer after a tick, the health note, and the phone's
+// opened from the navigation, the host's answer after a tick, and the phone's
 // cancel-class question (the button waits for it).
 import type { ScreenLinks } from "@composable-os/client";
 import { dateIn, formatClock } from "@composable-os/client";
@@ -105,6 +106,11 @@ function stateWords({ state, online }: { state: string | null; online: boolean }
   return online ? t("gym.classes.joiningOnline") : "";
 }
 
+/** What a coach is told of someone's health: the mark, and the line written for coaches. */
+function healthOf(b: Roster["bookings"][number]) {
+  return { healthNote: b.healthNote === true, healthLine: b.healthLine ?? undefined };
+}
+
 /** The view's props from the host's list: the check-in on the class's own day, else the list. */
 export function classListProps(
   list: Roster,
@@ -139,6 +145,7 @@ export function classListProps(
           divider: i > 0,
           onHold: b.onHold === true,
           missing: missingLabel(list.needs, b),
+          ...healthOf(b),
         })),
       },
       ...(waiting.length
@@ -154,6 +161,7 @@ export function classListProps(
                 divider: i > 0,
                 onHold: b.onHold === true,
                 missing: missingLabel(list.needs, b),
+                ...healthOf(b),
               })),
             },
           ]
@@ -167,6 +175,7 @@ export function classListProps(
       checked: b.state === "attended",
       onHold: b.onHold === true,
       missing: missingLabel(list.needs, b),
+      ...healthOf(b),
       checkboxCheckbox: {
         checked: b.state === "attended",
         disabled: on.busy || !on.tick,
@@ -214,7 +223,6 @@ export function ClassList({
     ...(links ? { back: links.screen("timetable") } : {}),
     ...(links ? { bookSomeoneIn: () => links.go(links.screen("desk")) } : {}),
   });
-  const noted = list.data.bookings.filter((b) => b.healthNote && ON_LIST.has(b.state ?? ""));
   return (
     <section aria-label="Class list">
       {/* Not designed yet: back to today's classes when one was chosen from the menu. */}
@@ -227,20 +235,11 @@ export function ClassList({
       <div className="px-4 pb-4 empty:hidden">
         <ClassGear list={list.data} />
       </div>
-      {/* Not designed yet: the host's answer after a tick, and who has a health note. */}
+      {/* Not designed yet: the host's answer after a tick. */}
       {message ? (
         <p role="status" className="px-4">
           {message}
         </p>
-      ) : null}
-      {noted.length ? (
-        <ul className="grid gap-1 px-4 pb-4 text-sm" aria-label="Health notes">
-          {noted.map((b) => (
-            <li key={b.id} data-testid="health-note">
-              Health note: {b.person?.name ?? "No name"}
-            </li>
-          ))}
-        </ul>
       ) : null}
     </section>
   );

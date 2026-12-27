@@ -9,6 +9,7 @@
 // member filters classes by; without it the filter lasts while the app is open.
 import {
   createDoorHooks,
+  createHealthHooks,
   createLocationHooks,
   createOpeningHoursHooks,
   createPayInAppHooks,
@@ -34,6 +35,8 @@ import { newsPart } from "./blocks/content-native-news/news-part.tsx";
 import { levelsPart } from "./blocks/levels-native-mine/my-levels.tsx";
 import { PlansScreen } from "./blocks/memberships-native-plans/plans-screen.tsx";
 import type { AppTab } from "./blocks/native-app/app-shell.tsx";
+import { letterFormOpener } from "./blocks/native-health/letter-form.ts";
+import { photoDevice } from "./blocks/native-photos/device.ts";
 import { TrainingTab } from "./blocks/programs-native-training/training-tab.tsx";
 import { addToPhone } from "./calendar.ts";
 import { lastLocation } from "./last-location.ts";
@@ -51,7 +54,7 @@ const ACCOUNT = "Account";
 const react = { useQuery, useMutation, useState, useEffect };
 
 export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabKey>[]] {
-  const { session, mediaUrl } = app;
+  const { session, hostUrl, mediaUrl } = app;
   const account = useAccount(app);
   const hooks = useMemo(
     () => ({
@@ -63,6 +66,7 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
       hours: createOpeningHoursHooks(react, session.api),
       locations: createLocationHooks(react, session.api),
       door: createDoorHooks(react, session.api),
+      health: createHealthHooks(react, session.api),
       // Paying by card for what is used in person: a room, a class, a session, a pass, a plan. Whether
       // the business takes cards in the app is its own setting (Settings, Orders).
       pay: { hooks: createPayInAppHooks(react, session.api), sheet: paySheet },
@@ -90,10 +94,21 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
     mediaUrl,
     pay: hooks.pay,
   });
+  // A doctor's letter, sent from the phone's camera or files to the staff who may read it.
+  const health = useMemo(
+    () => ({
+      health: hooks.health,
+      device: photoDevice,
+      upload: session.sendPhoto,
+      onLetterForm: letterFormOpener({ baseUrl: hostUrl, headers: session.headers }),
+    }),
+    [hooks, session, hostUrl],
+  );
   return useMemo(
     () =>
       memberTabs({
         ...account,
+        health,
         home: [
           newsPart({
             content: hooks.content,
@@ -147,6 +162,6 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
         // The shell signs this phone out once the account is deleted.
         onDeleted: () => {},
       }),
-    [account, hooks, mediaUrl, app.websiteUrl, coaches, oneToOnes, rooms],
+    [account, health, hooks, mediaUrl, app.websiteUrl, coaches, oneToOnes, rooms],
   );
 }

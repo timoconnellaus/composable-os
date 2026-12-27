@@ -61,3 +61,8 @@ offer is a move of price kept here; one that stands on something is worked out a
 The host's move by itself also takes a plan's holder to another plan and price on the birthday they
 grow out of theirs, as the family was told beforehand. It reads what was told, not the plan as it is
 that day.
+
+## Note, 2026-12-25: the first payment may wait (stage 177)
+
+[ADR 2373](2373-the-first-payment-waits-for-the-day-they-can-train.md) uses the same ask to start a
+membership whose holder could not train when they joined, and counts everything agreed from that day.

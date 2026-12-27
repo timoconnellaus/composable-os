@@ -152,9 +152,22 @@ const holdsFor = (some: PriceForSome, by: Parameters<typeof holdsOf>[2]) => {
   );
 };
 
+/** What the terms are worked out from: all of the deal that a waiting start keeps (health-wait.ts). */
+export interface AgreedPrice {
+  price: PlanPrice;
+  usual: PlanPrice;
+  deal: Pick<PlanDeal, "gift" | "amount" | "payments"> | null;
+}
+
+export const agreedPrice = ({ price, usual, deal }: JoiningDeal): AgreedPrice => ({
+  price,
+  usual,
+  deal: deal && { gift: deal.gift, amount: deal.amount, payments: deal.payments },
+});
+
 /** What joining means with the deal on it: `joiningTerms`, the contract still the price's own. */
 export function dealTerms(
-  joined: JoiningDeal,
+  joined: AgreedPrice,
   terms: Omit<Parameters<typeof joiningTerms>[0], "price">,
 ): JoiningTerms {
   const { deal, usual, price } = joined;
@@ -171,7 +184,7 @@ export function dealTerms(
     });
   }
   const worked = joiningTerms({ ...terms, price });
-  if (price === usual) return worked;
+  if (price === usual || !deal || deal.gift) return worked;
   return {
     ...worked,
     committedUntil: joiningTerms({ ...terms, price: usual }).committedUntil,

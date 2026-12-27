@@ -15,7 +15,11 @@ export const WORDS: Record<string, string> = {
   "gym.memberships.app.oneEach": "One per person.",
   "gym.memberships.app.paid": "Paid. {name} is yours.",
   "gym.memberships.app.pay": "Pay {price}",
+  "gym.memberships.app.theyWait":
+    "They've joined {name}. The first payment starts when they can train.",
   "gym.memberships.app.validFor": "Valid for {days} days",
+  "gym.memberships.app.youWait":
+    "You've joined {name}. Your first payment starts when you can train.",
   "gym.memberships.back": "Back",
   "gym.memberships.bookingsAfter": "Bookings after {day}",
   "gym.memberships.bookingsInThatTime": "Bookings in that time",

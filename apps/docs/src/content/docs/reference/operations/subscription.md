@@ -325,7 +325,7 @@ Get one subscription: its plan, price per period, state (trial, active, past due
 
 ## subscription.inAppState
 
-How a plan the signed-in customer started in the phone app stands: `to_pay` (its page is still open), `paying` (the payment provider has it and the host is waiting to hear), `paid` (the plan is theirs) or `gone` (the page was closed for good). Read-only.
+How a plan the signed-in customer started in the phone app stands: `to_pay` (its page is still open), `paying` (the payment provider has it and the host is waiting to hear), `paid` (the plan is theirs) or `gone` (the page was closed for good). With `waits`, nothing is charged until its holder can train (a health answer). Read-only.
 
 |  |  |
 | --- | --- |
@@ -346,6 +346,7 @@ How a plan the signed-in customer started in the phone app stands: `to_pay` (its
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `state` | `"to_pay"`, `"paying"`, `"paid"`, `"gone"` | yes |   |   |
+| `waits` | boolean | yes |   | The first payment starts when its holder can train |
 
 ## subscription.list
 
@@ -864,6 +865,7 @@ Start a subscription to a plan (a record of an object sold every week, month or 
 | `trialDays` | number or null | yes |   | The free days given; null: charged from the start |
 | `freeUntil` | string or null | yes |   | Free until this moment (a continuation offer taken), then charged; else null |
 | `noTrial` | `"sign_in"`, `"used"`, `"permission"`, `"held"`, `"unconfirmed"`, `"continuation"` or null | yes |   | Why the plan's trial was not given: sign_in (a guest: only a signed-in customer gets a trial), used (one trial per person per plan, had already), permission (staff without subscriptions:manage), held (another page with the trial is open for this person), unconfirmed (the payment provider could not say whether an earlier page was completed; try again later for the trial), continuation (this person has an open continuation offer on this plan, or a subscription from one still running: no trial on top of it). Null otherwise |
+| `waits` | boolean | yes |   | Nothing is charged yet: their bookings are on hold, and the first payment starts once that is over |
 | `expiresAt` | string or null | yes |   |   |
 
 ## subscription.startInApp
@@ -910,6 +912,7 @@ Start a plan from the phone app, as the signed-in customer: as subscription.star
 | `trialDays` | number or null | yes |   | The free days given; null: charged from the start |
 | `freeUntil` | string or null | yes |   | Free until this moment (a continuation offer taken), then charged; else null |
 | `noTrial` | `"sign_in"`, `"used"`, `"permission"`, `"held"`, `"unconfirmed"`, `"continuation"` or null | yes |   | Why the plan's trial was not given: sign_in (a guest: only a signed-in customer gets a trial), used (one trial per person per plan, had already), permission (staff without subscriptions:manage), held (another page with the trial is open for this person), unconfirmed (the payment provider could not say whether an earlier page was completed; try again later for the trial), continuation (this person has an open continuation offer on this plan, or a subscription from one still running: no trial on top of it). Null otherwise |
+| `waits` | boolean | yes |   | Nothing is charged yet: their bookings are on hold, and the first payment starts once that is over |
 | `expiresAt` | string or null | yes |   |   |
 
 ## subscription.unpause

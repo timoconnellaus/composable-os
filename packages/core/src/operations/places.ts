@@ -39,6 +39,7 @@ import { dashboardList } from "./dashboard.ts";
 import { doorSettingsGet, doorSettingsUpdate } from "./door.ts";
 import { duplicateList, duplicateSettings, duplicateUpdateSettings } from "./duplicate.ts";
 import { extensionSettingsUpdate } from "./extension-ui.ts";
+import { healthSettingsGet, healthSettingsSet } from "./health.ts";
 import { inboxList } from "./inbox.ts";
 import { inboxSettingsGet, inboxSettingsUpdate } from "./inbox-settings.ts";
 import { locationCreate, locationList } from "./location.ts";
@@ -297,6 +298,10 @@ const CORE_SETTINGS_GATES: Readonly<Record<string, { reads: AnyOperation; writes
       writes: routineMailSettingsUpdate as AnyOperation,
     },
     agreements: { reads: agreementList as AnyOperation, writes: agreementCreate as AnyOperation },
+    health: {
+      reads: healthSettingsGet as AnyOperation,
+      writes: healthSettingsSet as AnyOperation,
+    },
     ages: { reads: agesSettings as AnyOperation, writes: agesUpdateSettings as AnyOperation },
     proof: { reads: proofKinds as AnyOperation, writes: proofKindSave as AnyOperation },
     notes: { reads: noteKindsList as AnyOperation, writes: noteKindsSave as AnyOperation },
@@ -485,12 +490,13 @@ function offersOf(
     }
   }
   // Ages, and proof for a price, are for a business with something to set them on (ADRs 2041 and
-  // 2301), and getting in is for one people come to (ADR 2290): a trades business has none of them.
+  // 2301), and getting in is for one people come to (ADR 2290), as health holds are (stage 177): a
+  // trades business has none of them.
   if (!anyWho) offers.delete("proofs");
   const none = new Set([
     ...(anyAges ? [] : ["ages"]),
     ...(anyWho ? [] : ["proof"]),
-    ...(anyDoor ? [] : ["gettingIn"]),
+    ...(anyDoor ? [] : ["gettingIn", "health"]),
   ]);
   return {
     offers,

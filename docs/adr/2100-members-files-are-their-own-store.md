@@ -75,3 +75,9 @@ of the promises ADR 0834 makes.
 A private file can be attached to one thing of the host's own: a proof waiting to be checked
 (`personProof`, `card`). It is opened by the person it belongs to, their parent or guardian, and staff who
 hold `proof:check` and may read the person. It is deleted when staff answer, not a day later.
+
+## Note, 2026-12-25: a letter to staff (stage 177)
+
+[ADR 2372](2372-a-doctors-letter-is-a-private-file-of-the-check.md) keeps a private file on a health
+check rather than on a pack's record. It has its own three readers, is not taken back once sent, and
+may be kept without a person after an erase.

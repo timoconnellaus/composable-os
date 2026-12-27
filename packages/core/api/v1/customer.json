@@ -3123,6 +3123,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -3364,6 +3366,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -3571,6 +3575,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -4857,6 +4863,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -5032,6 +5040,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -5264,6 +5274,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -5325,6 +5337,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -5478,6 +5492,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -5733,6 +5749,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -6076,6 +6094,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -6494,6 +6514,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -6567,6 +6589,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -6746,6 +6770,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -6836,6 +6862,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -6907,6 +6935,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -6978,6 +7008,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -7075,6 +7107,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -7152,6 +7186,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -7281,6 +7317,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -8037,7 +8075,8 @@
                       "birth_date",
                       "book",
                       "plans",
-                      "wait"
+                      "wait",
+                      "health"
                     ]
                   },
                   "from": {
@@ -8234,7 +8273,8 @@
                       "birth_date",
                       "book",
                       "plans",
-                      "wait"
+                      "wait",
+                      "health"
                     ]
                   },
                   "from": {
@@ -8294,6 +8334,373 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
+        "me.location.get",
+        "me.may",
+        "me.phone.alerts",
+        "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
+        "me.sessions.list",
+        "my.get",
+        "my.given",
+        "my.list"
+      ]
+    },
+    {
+      "name": "me.health",
+      "description": "Your health, as a signed-in customer, and each child's linked to you: what staff need before they can train (a doctor's letter, how they are now, or only time), what was sent, who reads it, and once it is read, until when they are OK to train and the one line other staff see. Also whether a first payment waits until they can train. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean"
+          },
+          "readers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "First names of the staff who read answers and letters"
+          },
+          "letterWords": {
+            "type": "string",
+            "description": "What a doctor's letter should say"
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "personId": {
+                  "type": "string"
+                },
+                "firstName": {
+                  "description": "A child's; null for yourself",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "parentAnswers": {
+                  "type": "boolean",
+                  "description": "Yours, and a parent or guardian answers for you"
+                },
+                "paymentWaits": {
+                  "type": "boolean",
+                  "description": "The first payment starts when they can train"
+                },
+                "checks": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "source": {
+                        "type": "string",
+                        "enum": [
+                          "form",
+                          "hurt"
+                        ],
+                        "description": "Their health form, or something that happened here"
+                      },
+                      "wants": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "letter",
+                              "words",
+                              "staff",
+                              "days"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "letter: a doctor's letter; words: how they are now; staff: wait, we are reading it; days: time off; null: nothing, they are OK to train"
+                      },
+                      "held": {
+                        "type": "boolean",
+                        "description": "They can't book what it holds now"
+                      },
+                      "things": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "What it holds, by name; empty: everything"
+                      },
+                      "asked": {
+                        "description": "What staff asked for, in their words",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "sentAt": {
+                        "description": "When the last thing was sent that staff have not read",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "until": {
+                        "description": "Time off: when it is over",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "goodUntil": {
+                        "description": "OK to train until then; we remind you before",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "coachLine": {
+                        "description": "What other staff are told, and only that",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "canSend": {
+                        "type": "boolean"
+                      },
+                      "sent": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "fileId": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "type": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "image/jpeg",
+                                    "application/pdf"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "words": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "sentAt": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "fileId",
+                            "type",
+                            "words",
+                            "sentAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "description": "What you sent, the newest first"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "source",
+                      "wants",
+                      "held",
+                      "things",
+                      "asked",
+                      "sentAt",
+                      "until",
+                      "goodUntil",
+                      "coachLine",
+                      "canSend",
+                      "sent"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "personId",
+                "firstName",
+                "parentAnswers",
+                "paymentWaits",
+                "checks"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "on",
+          "readers",
+          "letterWords",
+          "people"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "me.health.letterForm",
+      "description": "What to take to the doctor: a page with your name (or your child's), the business's, what the letter should say, and boxes for the doctor to fill in. It says nothing of what was answered. The host draws it as a PDF (`/api/v1/health/letter-form/<check>.pdf`). Read-only.",
+      "risk": "read",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "checkId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "checkId"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "filename": {
+            "type": "string"
+          },
+          "form": {
+            "type": "object",
+            "properties": {
+              "business": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "says": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "business",
+              "name",
+              "says"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "filename",
+          "form"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "me.health.send",
+      "description": "Send what staff need before you, or a child linked to you, can train: a doctor's letter (the id of a private file just added with photo.upload, a photo or a PDF), or how you are now in your own words. Only the staff who read health answers see it. Once sent, a letter stays. Bookings open when they have read it.",
+      "risk": "write",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "checkId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Which one, from me.health (hck_…)"
+          },
+          "file": {
+            "description": "The letter (mfl_…)",
+            "type": "string",
+            "maxLength": 64,
+            "format": "starts_with",
+            "pattern": "^mfl_.*"
+          },
+          "words": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "checkId"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "sentAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "sentAt"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
+        "me.get",
+        "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -8599,6 +9006,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -8678,13 +9087,24 @@
               "type": "string",
               "enum": [
                 "message",
-                "pay"
+                "pay",
+                "letter",
+                "tell",
+                "read",
+                "rest"
               ]
             },
             "description": "What to do about it"
           },
           "limitMessage": {
             "description": "Said of what a limit keeps from them",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "someMessage": {
+            "description": "Said of what a health answer keeps from them, when it is only some things",
             "type": [
               "string",
               "null"
@@ -8700,7 +9120,8 @@
           "message",
           "doorMessage",
           "steps",
-          "limitMessage"
+          "limitMessage",
+          "someMessage"
         ],
         "additionalProperties": false
       },
@@ -8799,6 +9220,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -8881,6 +9304,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -8938,6 +9363,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -9018,6 +9445,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -9075,6 +9504,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -9142,6 +9573,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -9366,6 +9799,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -9536,6 +9971,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -9679,6 +10116,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -9735,6 +10174,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -9863,6 +10304,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -18675,7 +19118,7 @@
     },
     {
       "name": "subscription.inAppState",
-      "description": "How a plan the signed-in customer started in the phone app stands: `to_pay` (its page is still open), `paying` (the payment provider has it and the host is waiting to hear), `paid` (the plan is theirs) or `gone` (the page was closed for good). Read-only.",
+      "description": "How a plan the signed-in customer started in the phone app stands: `to_pay` (its page is still open), `paying` (the payment provider has it and the host is waiting to hear), `paid` (the plan is theirs) or `gone` (the page was closed for good). With `waits`, nothing is charged until its holder can train (a health answer). Read-only.",
       "risk": "read",
       "audiences": [
         "customer"
@@ -18706,10 +19149,15 @@
               "paid",
               "gone"
             ]
+          },
+          "waits": {
+            "type": "boolean",
+            "description": "The first payment starts when its holder can train"
           }
         },
         "required": [
-          "state"
+          "state",
+          "waits"
         ],
         "additionalProperties": false
       },
@@ -20162,6 +20610,10 @@
             ],
             "description": "Why the plan's trial was not given: sign_in (a guest: only a signed-in customer gets a trial), used (one trial per person per plan, had already), permission (staff without subscriptions:manage), held (another page with the trial is open for this person), unconfirmed (the payment provider could not say whether an earlier page was completed; try again later for the trial), continuation (this person has an open continuation offer on this plan, or a subscription from one still running: no trial on top of it). Null otherwise"
           },
+          "waits": {
+            "type": "boolean",
+            "description": "Nothing is charged yet: their bookings are on hold, and the first payment starts once that is over"
+          },
           "expiresAt": {
             "type": [
               "string",
@@ -20182,6 +20634,7 @@
           "trialDays",
           "freeUntil",
           "noTrial",
+          "waits",
           "expiresAt"
         ],
         "additionalProperties": false
@@ -20362,6 +20815,10 @@
             ],
             "description": "Why the plan's trial was not given: sign_in (a guest: only a signed-in customer gets a trial), used (one trial per person per plan, had already), permission (staff without subscriptions:manage), held (another page with the trial is open for this person), unconfirmed (the payment provider could not say whether an earlier page was completed; try again later for the trial), continuation (this person has an open continuation offer on this plan, or a subscription from one still running: no trial on top of it). Null otherwise"
           },
+          "waits": {
+            "type": "boolean",
+            "description": "Nothing is charged yet: their bookings are on hold, and the first payment starts once that is over"
+          },
           "expiresAt": {
             "type": [
               "string",
@@ -20382,6 +20839,7 @@
           "trialDays",
           "freeUntil",
           "noTrial",
+          "waits",
           "expiresAt"
         ],
         "additionalProperties": false
@@ -20951,6 +21409,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -21513,6 +21973,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -21689,6 +22151,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -22176,6 +22640,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -22671,6 +23137,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -23171,6 +23639,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -23613,6 +24083,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -23966,6 +24438,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -24297,6 +24771,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -25012,6 +25488,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -25198,6 +25676,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -28168,6 +28648,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -28864,6 +29346,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -29258,6 +29742,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -31056,6 +31542,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -31936,6 +32424,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -32366,6 +32856,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -32788,6 +33280,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -34466,6 +34960,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -35604,6 +36100,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -35684,6 +36182,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -35805,6 +36305,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -36306,6 +36808,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -36377,6 +36881,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -36452,6 +36958,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -36543,6 +37051,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -36605,6 +37115,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -36684,6 +37196,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -36755,6 +37269,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -36832,6 +37348,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -37004,6 +37522,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -38185,6 +38705,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -38285,6 +38807,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -38547,6 +39071,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -38864,6 +39390,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -38966,6 +39494,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -39516,6 +40046,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -39648,6 +40180,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -41275,6 +41809,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -41648,6 +42184,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -41776,6 +42314,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -41902,6 +42442,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -42359,6 +42901,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -42473,6 +43017,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -42735,6 +43281,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -42956,6 +43504,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -43190,6 +43740,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -44036,6 +44588,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -44938,6 +45492,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -45125,6 +45681,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -45347,6 +45905,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",
@@ -46455,6 +47015,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.health",
+        "me.health.letterForm",
         "me.location.get",
         "me.may",
         "me.phone.alerts",

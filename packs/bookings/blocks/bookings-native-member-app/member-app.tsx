@@ -116,7 +116,7 @@ export function memberTabs({
   door?: ComponentProps<typeof GetInButton>["door"];
   /** Paying by card in the app for a class nothing they hold covers (stage 171). */
   pay?: PayInApp;
-} & Omit<AccountProps, "title" | "onSignOut" | "childAgreed">): readonly [
+} & Omit<AccountProps, "title" | "onBook" | "onSignOut" | "childAgreed">): readonly [
   AppTab<MemberTab>,
   ...AppTab<MemberTab>[],
 ] {
@@ -250,10 +250,11 @@ export function memberTabs({
       label: t("gym.app.tab.account"),
       icon: UserRound,
       ownScreen: true,
-      render: ({ signOut }) => {
+      render: ({ signOut, open }) => {
         const screen = (own: AccountRow[]) => (
           <Account
             {...account}
+            onBook={{ label: bookLabel, onPress: () => open("book") }}
             bookings={bookings}
             title={t("gym.app.titleAccount")}
             sections={sections.filter((s) => !ARE_TABS.has(s.key))}
