@@ -56,6 +56,8 @@ export const MODULE_STATE = {
   "apps/app/src/lib/live.ts#hub": ["call", BROWSER],
   "apps/app/src/lib/live.ts#liveKeys": ["call", BROWSER],
   "apps/app/src/lib/live.ts#keyListeners": ["call", BROWSER],
+  // What the open screens read, by the page's own QueryClient (ADR 2900).
+  "apps/app/src/lib/open-screens.ts#byClient": ["call", BROWSER],
   "apps/app/src/lib/scroll-memory.ts#offsets": ["call", BROWSER],
   "apps/app/src/routes/_app/settings/checklists.tsx#nextKey": ["call", BROWSER],
   "apps/app/src/routes/_app/settings/notes.tsx#nextRow": ["call", BROWSER],

@@ -234,6 +234,7 @@ A block is a screen, or part of one, for a pack or the base layer, in a web or a
 | [ui-outline](/reference/blocks/ui-outline/) | web | base layer | The document a person builds, as rows that open: a label, a name, facts and a note, with sub-rows and text under them. |
 | [ui-page-header](/reference/blocks/ui-page-header/) | web | base layer |   |
 | [ui-page-layout](/reference/blocks/ui-page-layout/) | web | base layer | The frame of every signed-in page: a fixed header region (back link, title, live count, actions, then optional tabs and toolbar rows) that never scrolls away, and a body that is the page's only scroll region. |
+| [ui-page-skeleton](/reference/blocks/ui-page-skeleton/) | web | base layer | What a page, or a block that is a page's main part, shows while it loads: the shape of what is coming, never waiting words (docs/ui-rules.md, U54; ADR 2900). |
 | [ui-paper](/reference/blocks/ui-paper/) | web | base layer | A document as it prints or is emailed: the sheet, its head with who it is from, its text and its money lines. |
 | [ui-party-card](/reference/blocks/ui-party-card/) | web | base layer | A person or company with a part in a record: their role, name and details, with what can be done about them. |
 | [ui-photo](/reference/blocks/ui-photo/) | web | base layer | A photo with its caption, in three sizes, which can be ticked to pick it or leave it out. |

@@ -21,18 +21,57 @@ function reader(sent: string[]) {
   });
 }
 
+type Reads = ReturnType<typeof reader>;
+
+/** A board, then the person its answer names. */
+function BoardAndOwner({ read }: { read: Reads }) {
+  const board = useQuery(read("board", { owner: "ana" }));
+  const owner = (board.data as { owner: string } | undefined)?.owner;
+  useQuery({ ...read(`person ${owner}`), enabled: Boolean(owner) });
+  return null;
+}
+
+function NothingToRead({ read, ran }: { read: Reads; ran: () => void }) {
+  useQuery({ ...read("off"), enabled: false });
+  useQuery({ ...read("none"), queryFn: skipToken });
+  useEffect(() => ran());
+  return null;
+}
+
+function Pages() {
+  useInfiniteQuery({
+    queryKey: ["screen", "gym/list"],
+    queryFn: async ({ pageParam }) => `page ${pageParam}`,
+    initialPageParam: 1,
+    getNextPageParam: () => undefined,
+  });
+  return null;
+}
+
+function Refused({ asked }: { asked: () => void }) {
+  useQuery({
+    queryKey: ["screen", "gym/board"],
+    queryFn: async () => {
+      asked();
+      throw new Error("refused");
+    },
+  });
+  return null;
+}
+
+function Stops({ read }: { read: Reads }): never {
+  useQuery(read("board"));
+  throw new Error("needs the page");
+}
+
 describe("finding what a screen reads", () => {
   it("fetches its reads, then the ones that need their answers", async () => {
     const sent: string[] = [];
-    const read = reader(sent);
-    function Board() {
-      const board = useQuery(read("board", { owner: "ana" }));
-      const owner = (board.data as { owner: string } | undefined)?.owner;
-      useQuery({ ...read(`person ${owner}`), enabled: Boolean(owner) });
-      return null;
-    }
     const queryClient = client();
-    const keys = await fetchReads(queryClient, createElement(Board));
+    const keys = await fetchReads(
+      queryClient,
+      createElement(BoardAndOwner, { read: reader(sent) }),
+    );
     expect(sent).toEqual(["board", "person ana"]);
     expect(keys.map((key) => key[2])).toEqual(["board", "person ana"]);
     expect(queryClient.getQueryData(["screen", "gym/board", "board"])).toEqual({ owner: "ana" });
@@ -40,31 +79,17 @@ describe("finding what a screen reads", () => {
 
   it("sends no read that is off, and runs no effect", async () => {
     const sent: string[] = [];
-    const read = reader(sent);
     const ran = vi.fn();
-    function Board() {
-      useQuery({ ...read("off"), enabled: false });
-      useQuery({ ...read("none"), queryFn: skipToken });
-      useEffect(() => ran());
-      return null;
-    }
-    expect(await fetchReads(client(), createElement(Board))).toEqual([]);
+    expect(
+      await fetchReads(client(), createElement(NothingToRead, { read: reader(sent), ran })),
+    ).toEqual([]);
     expect(sent).toEqual([]);
     expect(ran).not.toHaveBeenCalled();
   });
 
   it("fetches the first page of a list read page by page", async () => {
     const queryClient = client();
-    function List() {
-      useInfiniteQuery({
-        queryKey: ["screen", "gym/list"],
-        queryFn: async ({ pageParam }) => `page ${pageParam}`,
-        initialPageParam: 1,
-        getNextPageParam: () => undefined,
-      });
-      return null;
-    }
-    await fetchReads(queryClient, createElement(List));
+    await fetchReads(queryClient, createElement(Pages));
     expect(queryClient.getQueryData(["screen", "gym/list"])).toEqual({
       pages: ["page 1"],
       pageParams: [1],
@@ -72,29 +97,14 @@ describe("finding what a screen reads", () => {
   });
 
   it("leaves a read that fails to the screen, and asks once", async () => {
-    let asked = 0;
-    function Board() {
-      useQuery({
-        queryKey: ["screen", "gym/board"],
-        queryFn: async () => {
-          asked += 1;
-          throw new Error("refused");
-        },
-      });
-      return null;
-    }
-    await fetchReads(client(), createElement(Board));
-    expect(asked).toBe(1);
+    const asked = vi.fn();
+    await fetchReads(client(), createElement(Refused, { asked }));
+    expect(asked).toHaveBeenCalledTimes(1);
   });
 
   it("still fetches what a screen asked for before it stopped", async () => {
     const sent: string[] = [];
-    const read = reader(sent);
-    function Board(): never {
-      useQuery(read("board"));
-      throw new Error("needs the page");
-    }
-    await fetchReads(client(), createElement(Board));
+    await fetchReads(client(), createElement(Stops, { read: reader(sent) }));
     expect(sent).toEqual(["board"]);
   });
 });
