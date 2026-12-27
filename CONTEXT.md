@@ -4677,8 +4677,10 @@ the bank and never charted; once called body areas)
 
 **Progression** (Programs)
 An ordered list of 2 to 12 levels, each an exercise of the bank (tuck, advanced tuck, straddle,
-full front lever), with the standard to move on. A program item may name one, and each person
-then does their own level of it (ADR 1270, amended).
+full front lever), with the standard to move on. A level may instead hold two to five exercises,
+done together (one then the next) or as alternatives (one or another); it is still one level,
+whichever a person does. A program item may name a progression, and each person then does their
+own level of it (ADR 1270, amended).
 _Avoid_: steps, ladder (the field that keeps the levels)
 
 **Level** (Programs, of a progression)
@@ -4690,7 +4692,7 @@ _Avoid_: step, rung
 
 **Program** (Programs)
 A plan of weeks of sessions of blocks of items, stored as one layout document: a class program
-(items with up to five levels), a client's own (typed sets) or an online program, all the same
+(items with up to twelve levels), a client's own (typed sets) or an online program, all the same
 object and the same schema. Publishable: coaches edit the working copy, people are given
 a version. A program is data, made and changed through the pack's operations (the builder, or an
 agent over MCP with `x.programs.programSave`); it has no text form (ADR 0448, amended 2026-12-09).
@@ -4743,7 +4745,7 @@ _Avoid_: block (a block is a lettered part of a session), cycle, mesocycle
 
 **Level** (Programs)
 One rung of a ladder of exercises that get harder, each with its own sets: tuck, advanced tuck,
-straddle, full. Today a coach types an item's levels in the builder (up to five), and a member
+straddle, full. Today a coach types an item's levels in the builder (up to twelve), and a member
 takes one. From stage 93 a progression is a library record of ordered levels, a program item
 names it with the levels it covers, and each person has their own level on it. The owner chose
 the word on 2026-12-12; stage 93's spec, written before, says "step" for the same thing. An

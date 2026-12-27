@@ -95,3 +95,26 @@ person reads says "level", and the new schema does too. The spec's `stepSet`, `s
 
 Belts, swim levels and other levels a person moves up through are the `levels` pack's. A
 progression stays what it is here: which exercise a person does today.
+
+## Amendment, 2026-12-28: a level with more than one exercise
+
+The owner decided on 2026-12-28 that a library progression's level can offer more than one option,
+as a level typed into a class already could (ADR 0448).
+
+1. **A level holds one to five bank exercises**, `together` (all of them, one then the next) or as
+   `alternatives` (the person does one). In `ladder` the first stays `exercise`; the others, with
+   the mode, are in an optional `more`. A level saved before has no `more` and reads as it did, so
+   no data changes.
+2. **A level is still one step.** A person's position, their moves and the standard to move up
+   belong to the level, whichever of its exercises they do. A logged set keeps the exercise done,
+   the progression and the level.
+3. **Sets.** A progression item's level gives sets for all its exercises, and `exercises` gives one
+   of them its own.
+4. **Reads.** A person's own level comes back with all its exercises and a `mode` in `progression`;
+   one of a set of alternatives done is that item done. A class is given each level as a typed one
+   is. `levelSet`, `levelMove`, `levels` and `levelCounts` answer `exerciseIds` and `mode` beside
+   `exerciseId`, the level's first exercise.
+5. **The bank's count** of programs using an exercise covers every exercise of the levels a program
+   names in a progression.
+6. **Both kinds of ladder hold up to 12 levels.** A typed one held five, so a longer library
+   progression could not be copied into a program.

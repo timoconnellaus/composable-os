@@ -412,7 +412,7 @@ describe("a progression's levels (decision 51)", () => {
     expect(levelSets(changed, 2)).toEqual([{ kind: "time", seconds: 25 }]);
     expect(levelSets(changed, 1)).toEqual([{ kind: "time", seconds: 20 }]);
     expect(levelSets(library, 2)).toEqual([{ kind: "time", seconds: 15 }]);
-    const own = copyOfProgression(library, ["ex_tuck", "ex_lsit"]);
+    const own = copyOfProgression(library, [{ exercise: "ex_tuck" }, { exercise: "ex_lsit" }]);
     expect(levelSets(withLevelSets(own, 1, [{ kind: "reps", reps: 5 }]), 1)).toEqual([
       { kind: "reps", reps: 5 },
     ]);
@@ -420,7 +420,7 @@ describe("a progression's levels (decision 51)", () => {
   });
 
   it("a copy for this program is its own progression of the library's exercises, sets kept", () => {
-    const own = copyOfProgression(library, ["ex_tuck", "ex_lsit"]);
+    const own = copyOfProgression(library, [{ exercise: "ex_tuck" }, { exercise: "ex_lsit" }]);
     expect(own).toEqual({
       kind: "levels",
       label: "B1",
@@ -439,15 +439,15 @@ describe("a progression's levels (decision 51)", () => {
     });
     // A level's exercise changed in the copy keeps its sets.
     const swapped = withLevelExercise(own, 2, "ex_straddle");
-    expect(ladderOf(swapped)).toEqual(["ex_tuck", "ex_straddle"]);
+    expect(ladderOf(swapped)).toEqual([{ exercises: ["ex_tuck"] }, { exercises: ["ex_straddle"] }]);
     expect(levelSets(swapped, 2)).toEqual([{ kind: "time", seconds: 15 }]);
     expect(validateDocument(LAYOUT_SCHEMA, inSession(swapped))).toMatchObject({ ok: true });
   });
 
   it("saved to the library, its own progression becomes a card naming it, each level's sets kept", () => {
-    const own = copyOfProgression(library, ["ex_tuck", "ex_lsit"]);
-    expect(savedToLibrary(own, "prg_new")).toEqual({ ...library, progression: "prg_new" });
-    expect(savedToLibrary(card("A1", "ex_a"), "prg_new")).toEqual(card("A1", "ex_a"));
+    const own = copyOfProgression(library, [{ exercise: "ex_tuck" }, { exercise: "ex_lsit" }]);
+    expect(savedToLibrary(own, "prg_new")).toEqual([{ ...library, progression: "prg_new" }]);
+    expect(savedToLibrary(card("A1", "ex_a"), "prg_new")).toEqual([card("A1", "ex_a")]);
   });
 
   it("the clock under a card's name sets every set's rest, each level's too", () => {

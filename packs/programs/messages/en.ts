@@ -1224,6 +1224,8 @@ export const WORDS: Record<string, string> = {
   "gym.programs.builder.most.weeks": "A program holds {max} weeks",
   "gym.programs.builder.most.sessions": "A week holds {max} sessions",
   "gym.programs.builder.most.exercises": "A block holds {max} exercises",
+  "gym.programs.builder.levelThen": "{first} then {next}",
+  "gym.programs.builder.levelOr": "{first} or {next}",
   "gym.programs.builder.most.levels": "An exercise holds {max} levels",
   "gym.programs.palette.full": "A session holds {max} blocks",
   "gym.programs.palette.cut": "{count} of {total} blocks added: a session holds {max}",

@@ -34,10 +34,16 @@ import {
   isBodyArea,
   isTrainingType,
   KEPT_AS_LEFT,
+  type LadderLevel,
   type Layout,
+  type LevelWritten,
+  ladderExercises,
+  ladderMode,
   ladderOf,
+  ladderWith,
   lastUsedSets,
   levelExercises,
+  levelNames,
   levelRx,
   levelSets,
   libraryState,
@@ -160,13 +166,11 @@ export interface ExerciseInfo {
   measure: string | null;
 }
 
-/** A progression of the library: its name and each level's exercise (its name and standard too). */
+/** A progression of the library: its name and its levels, level 1 first. */
 export interface ProgressionInfo {
   id: string;
   name: string;
-  levels: string[];
-  labels?: string[];
-  moveOn?: string[];
+  levels: LadderLevel[];
 }
 
 /** What the session writes beyond the program: the library's progressions and saved warm-ups. */
@@ -175,7 +179,7 @@ export interface LibraryActions {
   writeProgression: (input: {
     id?: string;
     name: string;
-    levels: { exercise: string; label?: string; moveOn?: string }[];
+    levels: LevelWritten[];
   }) => Promise<string>;
   /** A warm-up saved to reuse: its id. */
   saveWarmup: (name: string, content: WarmupContent) => Promise<string>;
@@ -323,6 +327,18 @@ function withItem(session: Session, at: CardAt, item: Item): Session {
       i === at.block ? { ...b, items: b.items.map((x, j) => (j === at.item ? item : x)) } : b,
     ),
   };
+}
+
+/** A session with one card made several, in its place. */
+function withItems(session: Session, at: CardAt, items: readonly Item[]): Session {
+  return relettered({
+    ...session,
+    blocks: session.blocks.map((b, i) =>
+      i === at.block
+        ? { ...b, items: b.items.flatMap((x, j) => (j === at.item ? items : [x])) }
+        : b,
+    ),
+  });
 }
 
 /** A session with a block's settings or name changed. */
@@ -588,6 +604,8 @@ export function SessionBody({
                         onCoachNote={() => setCoachNotes((was) => new Set(was).add(key))}
                         longPress={longPress}
                         onChange={(next, label) => onSession(withItem(session, at, next), label)}
+                        room={MAX_BLOCK_ITEMS - block.items.length}
+                        onSaved={(items, label) => onSession(withItems(session, at, items), label)}
                         onRemove={() =>
                           onSession(
                             withoutItem(session, at),
@@ -1334,6 +1352,8 @@ function CardView({
   onCoachNote,
   longPress,
   onChange,
+  room,
+  onSaved,
   onRemove,
   onDuplicate,
   onReplace,
@@ -1348,6 +1368,10 @@ function CardView({
   onCoachNote: () => void;
   longPress: ReturnType<typeof useLongPress>;
   onChange: (next: Item, label: string) => void;
+  /** How many more cards its block holds. */
+  room: number;
+  /** Its progression saved to the library: the cards that take its place. */
+  onSaved: (items: Item[], label: string) => void;
   onRemove: () => void;
   /** False: its block is full. */
   onDuplicate: false | (() => void);
@@ -1480,11 +1504,14 @@ function CardView({
               : null
           }
           onSave={async (typed) => {
+            // Said before the library is written: what everyone does beside the levels needs a card.
+            if (savedToLibrary(item, "").length > 1 + room)
+              throw new Error(t("gym.programs.builder.most.exercises", { max: MAX_BLOCK_ITEMS }));
             const id = await libraryActions.writeProgression({
               name: typed.trim(),
-              levels: ladderOf(item).map((exercise) => ({ exercise })),
+              levels: ladderOf(item),
             });
-            onChange(
+            onSaved(
               savedToLibrary(item, id),
               t("gym.programs.builder.savedToLibrary", { name: typed.trim() }),
             );
@@ -1609,19 +1636,18 @@ function LevelTable({
   const [pending, setPending] = useState(false);
   if (item.kind === "all") return null;
   const libraryOne = item.kind === "progression" ? lookup.progression(item.progression) : null;
-  const ladder = item.kind === "progression" ? (libraryOne?.levels ?? []) : ladderOf(item);
+  const ladder = libraryOne?.levels ?? [];
   const rows = item.levels.map((l) => {
-    const exercises =
-      item.kind === "progression"
-        ? [ladder[l.level - 1] ?? ""]
-        : levelExercises(item.levels.find((x) => x.level === l.level) as never);
-    const ids = exercises.map((x) => (typeof x === "string" ? x : x.exercise));
-    const joiner =
-      item.kind === "levels" && "mode" in l && l.mode === "alternatives" ? " / " : " + ";
+    const of = "mode" in l ? null : ladder[l.level - 1];
+    const ids = "mode" in l ? levelExercises(l).map((x) => x.exercise) : of && ladderExercises(of);
+    const mode = "mode" in l ? l.mode : of && ladderMode(of);
     return {
       level: l.level,
-      exercise: ids[0] ?? "",
-      name: ids.map((id) => lookup.exercise(id)?.name ?? "").join(joiner),
+      exercise: ids?.[0] ?? "",
+      name: levelNames(
+        (ids ?? []).map((id) => lookup.exercise(id)?.name ?? ""),
+        mode,
+      ),
       sets: levelSets(item, l.level),
       rx: levelRx(item, l.level),
     };
@@ -1646,15 +1672,7 @@ function LevelTable({
       await library.writeProgression({
         id: libraryOne.id,
         name: libraryOne.name,
-        levels: libraryOne.levels.map((exercise, i) =>
-          i === choice.level - 1
-            ? { exercise: choice.exercise.id }
-            : {
-                exercise,
-                ...(libraryOne.labels?.[i] ? { label: libraryOne.labels[i] } : {}),
-                ...(libraryOne.moveOn?.[i] ? { moveOn: libraryOne.moveOn[i] } : {}),
-              },
-        ),
+        levels: ladderWith(libraryOne.levels, choice.level, choice.exercise.id),
       });
       setChoice(null);
     } catch (error) {

@@ -188,8 +188,8 @@ const LEVEL = z.object({
     .number()
     .int()
     .min(1)
-    .max(5)
-    .describe("The level's number as the coach wrote it, 1 to 5; levels may skip (1, 3 and 5)"),
+    .max(12)
+    .describe("The level's number as the coach wrote it, 1 to 12; levels may skip (1, 3 and 5)"),
   exercises: z
     .array(PRESCRIPTION)
     .min(1)
@@ -202,6 +202,7 @@ const LEVEL = z.object({
       "For two to five exercises: together (all of them, one after another; the default) or " +
         'alternatives (written "or" or "|": the member does one of them)',
     ),
+  notes: NOTES,
 });
 
 const PROGRESSION = z
@@ -222,8 +223,21 @@ const PROGRESSION = z
         z.object({
           level: z.number().int().min(1).max(12).describe("The progression's level, 1 its first"),
           sets: z.array(SET).min(1).max(12).describe("The sets a person at this level does"),
-          rx: z.string().trim().min(1).max(160).optional().describe("The target as written"),
-          note: z.string().trim().min(1).max(300).optional(),
+          rx: PRESCRIPTION.shape.rx,
+          note: PRESCRIPTION.shape.note,
+          eachSide: PRESCRIPTION.shape.eachSide,
+          byRound: PRESCRIPTION.shape.byRound,
+          coachNote: PRESCRIPTION.shape.coachNote,
+          exercises: z
+            .array(PRESCRIPTION)
+            .min(1)
+            .max(5)
+            .optional()
+            .describe(
+              "Only for a level of several exercises that do not all do the same: those with " +
+                "sets of their own. One left out does the level's sets",
+            ),
+          notes: NOTES,
         }),
       )
       .min(1)
@@ -233,7 +247,8 @@ const PROGRESSION = z
       ),
   })
   .describe(
-    "A progression's levels instead of exercises: each person does their own level's exercise",
+    "A progression's levels instead of exercises: each person does their own level's exercise, or " +
+      "exercises (which ones, and whether all or one of them, is the progression's to say)",
   );
 
 const ITEM = z
@@ -256,9 +271,9 @@ const ITEM = z
     levels: z
       .array(LEVEL)
       .min(1)
-      .max(5)
+      .max(12)
       .optional()
-      .describe("Up to five levels, each its own number; a member takes one"),
+      .describe("Up to twelve levels, each its own number; a member takes one"),
     progression: PROGRESSION.optional(),
     name: z
       .string()
@@ -541,19 +556,21 @@ export function layoutOf(
     return hits.length === 1 ? (hits[0] as { id: string }).id : null;
   };
   const problems: ProgramProblem[] = [];
+  const prescribed = (
+    p: Omit<z.infer<typeof PRESCRIPTION>, "exercise">,
+  ): Omit<Prescription, "exercise"> => ({
+    sets: p.sets.map((s) => clean({ ...s }) as SetTarget),
+    ...(p.note ? { note: p.note } : {}),
+    // Empty is kept: it says no target is shown here.
+    ...(p.rx !== undefined ? { rx: p.rx } : {}),
+    ...(p.eachSide ? { eachSide: true } : {}),
+    ...(p.byRound ? { byRound: true } : {}),
+    ...(p.coachNote ? { coachNote: { text: p.coachNote } } : {}),
+  });
   const prescription = (p: z.infer<typeof PRESCRIPTION>, path: string): Prescription => {
     const found = find(p.exercise);
     if (typeof found === "string") problems.push({ path: `${path}.exercise`, message: found });
-    return {
-      exercise: typeof found === "string" ? p.exercise : found.id,
-      sets: p.sets.map((s) => clean({ ...s }) as SetTarget),
-      ...(p.note ? { note: p.note } : {}),
-      // Empty is kept: it says no target is shown here.
-      ...(p.rx !== undefined ? { rx: p.rx } : {}),
-      ...(p.eachSide ? { eachSide: true } : {}),
-      ...(p.byRound ? { byRound: true } : {}),
-      ...(p.coachNote ? { coachNote: { text: p.coachNote } } : {}),
-    };
+    return { exercise: typeof found === "string" ? p.exercise : found.id, ...prescribed(p) };
   };
   const phases = (data.phases ?? []).map((run, i) => {
     const found = findNamed(named.phases ?? [], run.phase, "phase");
@@ -629,14 +646,18 @@ export function layoutOf(
                     from: g.from,
                     to: g.to,
                     levels: g.levels
-                      .map((l) =>
-                        clean({
-                          level: l.level,
-                          sets: l.sets.map((x) => clean({ ...x }) as SetTarget),
-                          rx: l.rx,
-                          note: l.note,
-                        }),
-                      )
+                      .map((l, n) => ({
+                        level: l.level,
+                        ...prescribed(l),
+                        ...(l.exercises
+                          ? {
+                              exercises: l.exercises.map((p, k) =>
+                                prescription(p, `${iat}.levels.${n}.exercises.${k}`),
+                              ),
+                            }
+                          : {}),
+                        ...notesOf(l.notes),
+                      }))
                       .sort((a, b) => a.level - b.level),
                     ...notesOf(item.notes),
                   };
@@ -664,9 +685,20 @@ export function layoutOf(
                     const list = level.exercises.map((p, k) =>
                       prescription(p, `${iat}.levels.${l}.exercises.${k}`),
                     );
+                    const notes = notesOf(level.notes);
                     return list.length === 1
-                      ? { mode: "one", level: level.level, exercise: list[0] as Prescription }
-                      : { mode: level.mode ?? "together", level: level.level, exercises: list };
+                      ? {
+                          mode: "one",
+                          level: level.level,
+                          exercise: list[0] as Prescription,
+                          ...notes,
+                        }
+                      : {
+                          mode: level.mode ?? "together",
+                          level: level.level,
+                          exercises: list,
+                          ...notes,
+                        };
                   })
                   .sort((a, b) => a.level - b.level);
                 return {
@@ -715,8 +747,7 @@ export function dataOf(
   },
   layout: Layout,
 ): ProgramData {
-  const p = (x: Prescription) => ({
-    exercise: x.exercise,
+  const prescribed = (x: Omit<Prescription, "exercise">) => ({
     sets: x.sets.map((s) => ({ ...s })),
     ...(x.note ? { note: x.note } : {}),
     ...(x.rx !== undefined ? { rx: x.rx } : {}),
@@ -724,6 +755,7 @@ export function dataOf(
     ...(x.byRound ? { byRound: true } : {}),
     ...(x.coachNote ? { coachNote: x.coachNote.text } : {}),
   });
+  const p = (x: Prescription) => ({ exercise: x.exercise, ...prescribed(x) });
   const notes = (n: Note[] | undefined) => (n?.length ? { notes: n.map((x) => ({ ...x })) } : {});
   return {
     title: values.title,
@@ -771,9 +803,9 @@ export function dataOf(
                     to: i.to,
                     levels: i.levels.map((l) => ({
                       level: l.level,
-                      sets: l.sets.map((x) => ({ ...x })),
-                      ...(l.rx ? { rx: l.rx } : {}),
-                      ...(l.note ? { note: l.note } : {}),
+                      ...prescribed(l),
+                      ...(l.exercises?.length ? { exercises: l.exercises.map(p) } : {}),
+                      ...notes(l.notes),
                     })),
                   },
                   ...notes(i.notes),
@@ -788,6 +820,7 @@ export function dataOf(
                           level: l.level,
                           exercises: levelExercises(l).map(p),
                           ...(l.mode === "one" ? {} : { mode: l.mode }),
+                          ...notes(l.notes),
                         })),
                       }
                     : {}),

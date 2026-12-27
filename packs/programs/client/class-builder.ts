@@ -15,15 +15,22 @@ import {
   type EmptyBlock,
   type Item,
   LAYOUT_SCHEMA,
+  type LadderLevel,
   type Layout,
   type Level,
+  type LevelMode,
+  ladderExercises,
+  ladderMode,
   levelExercises,
+  MAX_PROGRESSION_LEVELS,
   MAX_SESSIONS_PER_WEEK,
   MAX_WEEKS,
   type PhaseRun,
   type Prescription,
   type ProgressionItem,
+  type ProgressionLevel,
   phaseRunOf,
+  prescribedAt,
   type Session,
   type SetTarget,
   sourceWeek,
@@ -465,12 +472,12 @@ export function replacement(old: Item, next: Item): Item {
     const {
       exercise: _x,
       level: _n,
+      exercises: _own,
+      notes: _notes,
       sets,
       rx,
       ...rest
-    } = clone(first) as Prescription & {
-      level?: number;
-    };
+    } = clone(first) as Prescription & Partial<ProgressionLevel>;
     const kept = setsKept(sets, to.sets);
     return { ...to, ...rest, ...(rx !== undefined && same(kept, sets) ? { rx } : {}), sets: kept };
   };
@@ -866,8 +873,8 @@ export const MAX_SESSION_BLOCKS = 10;
 /** The most sets a card holds, and the most cards a block does. */
 export const MAX_SETS = 12;
 export const MAX_BLOCK_ITEMS = 12;
-/** The most levels a card written here holds, and the most exercises a warm-up does. */
-export const MAX_CARD_LEVELS = 5;
+/** The most levels a card written here holds (as many as the library's, so a copy fits), and the most exercises a warm-up does. */
+export const MAX_CARD_LEVELS = MAX_PROGRESSION_LEVELS;
 export const MAX_WARMUP_EXERCISES = 15;
 
 /**
@@ -892,6 +899,16 @@ export function tooMany(layout: Layout): string | null {
     }
   }
   return null;
+}
+
+/** A level's exercises in one line: one then the next, or one or another. */
+export function levelNames(names: readonly string[], mode: LevelMode | null | undefined): string {
+  if (!names.length) return "";
+  return names.reduce((first, next) =>
+    mode === "alternatives"
+      ? t("gym.programs.builder.levelOr", { first, next })
+      : t("gym.programs.builder.levelThen", { first, next }),
+  );
 }
 
 /** The level one added to a card is: above the highest, or the first that is free. */
@@ -1618,66 +1635,112 @@ function levelWith(level: Level, change: Partial<Pick<Prescription, "exercise" |
 
 /**
  * "Make a copy for this program" (decision 51): a library progression's card as the program's own
- * progression, each level its library exercise (`ladder`, level 1 first) with the sets the program
- * gave it. Changing it changes only this program.
+ * progression, each level its library exercises (`ladder`, level 1 first) with the sets the program
+ * gave them. Changing it changes only this program.
  */
-export function copyOfProgression(item: ProgressionItem, ladder: readonly string[]): Item {
+export function copyOfProgression(item: ProgressionItem, ladder: readonly LadderLevel[]): Item {
   return {
     kind: "levels",
     label: item.label,
     ...(item.name ? { name: item.name } : {}),
-    levels: item.levels.map((l) => ({
-      mode: "one" as const,
-      level: l.level,
-      exercise: {
-        exercise: ladder[l.level - 1] ?? "",
-        sets: clone(l.sets),
-        ...(l.note ? { note: l.note } : {}),
-      },
-    })),
+    levels: item.levels.map((l): Level => {
+      const at = ladder[l.level - 1] ?? { exercise: "" };
+      const mode = ladderMode(at);
+      const exercises = ladderExercises(at).map((id) => clone(prescribedAt(l, id)));
+      const notes = l.notes?.length ? { notes: clone(l.notes) } : {};
+      return mode === "one"
+        ? { mode, level: l.level, exercise: exercises[0] as Prescription, ...notes }
+        : { mode, level: l.level, exercises, ...notes };
+    }),
     ...(item.notes ? { notes: clone(item.notes) } : {}),
   };
 }
 
-/** The exercises of a program's own progression, level 1 first, as the library is given them. */
-export function ladderOf(item: Item): string[] {
+/** A program's own progression's levels, level 1 first, as the library is given them. */
+export function ladderOf(item: Item): LevelWritten[] {
   if (item.kind !== "levels") return [];
   return [...item.levels]
     .sort((a, b) => a.level - b.level)
-    .map((l) => levelExercises(l)[0]?.exercise ?? "");
+    .map((l) => ({ exercises: levelExercises(l).map((p) => p.exercise), ...modeOf(l) }));
+}
+
+/** A progression's level as the library is written it (`x.programs.progressionWrite`). */
+export interface LevelWritten {
+  exercises: string[];
+  mode?: "together" | "alternatives";
+  label?: string;
+  moveOn?: string;
+}
+
+const modeOf = (l: Pick<Level, "mode">) => (l.mode === "one" ? {} : { mode: l.mode });
+
+/** A library progression's levels as they are written back, one level's first exercise changed. */
+export function ladderWith(
+  ladder: readonly LadderLevel[],
+  level: number,
+  exercise: string,
+): LevelWritten[] {
+  return ladder.map((l, i) => {
+    const changed = i === level - 1;
+    const all = ladderExercises(l);
+    // A new exercise that was already another of the level's takes the first's place.
+    const exercises = changed ? [...new Set([exercise, ...all.slice(1)])] : all;
+    const mode = ladderMode(l);
+    return {
+      exercises,
+      ...(exercises.length > 1 && mode !== "one" ? { mode } : {}),
+      // Its name and standard were the old exercise's.
+      ...(l.label && !changed ? { label: l.label } : {}),
+      ...(l.moveOn && !changed ? { moveOn: l.moveOn } : {}),
+    };
+  });
 }
 
 /**
  * "Save to library" (decision 51): a program's own progression, once the library holds it as
- * `progression`, as a card naming it, each level keeping the sets the program gave it.
+ * `progression`, as a card naming it, each level keeping the sets the program gave its exercises.
+ * The library numbers its levels from 1 with none left out, so the card's are numbered so too.
+ * What everyone does beside the levels is no level's, so it becomes a card of its own after it.
  */
-export function savedToLibrary(item: Item, progression: string): Item {
-  if (item.kind !== "levels") return item;
+export function savedToLibrary(item: Item, progression: string): Item[] {
+  if (item.kind !== "levels") return [item];
   const levels = [...item.levels].sort((a, b) => a.level - b.level);
-  return {
+  const saved: Item = {
     kind: "progression",
     label: item.label,
     ...(item.name ? { name: item.name } : {}),
     progression,
-    from: levels[0]?.level ?? 1,
-    to: levels.at(-1)?.level ?? 1,
-    levels: levels.map((l) => {
-      const first = levelExercises(l)[0];
+    from: 1,
+    to: Math.max(1, levels.length),
+    levels: levels.map((l, i) => {
+      const [first, ...others] = levelExercises(l);
+      const { exercise: _x, ...shared } = first as Prescription;
       return {
-        level: l.level,
-        sets: clone(first?.sets ?? []),
-        ...(first?.note ? { note: first.note } : {}),
+        level: i + 1,
+        ...clone(shared),
+        ...(others.length ? { exercises: clone(others) } : {}),
+        ...(l.notes?.length ? { notes: clone(l.notes) } : {}),
       };
     }),
     ...(item.notes ? { notes: clone(item.notes) } : {}),
   };
+  return item.exercises?.length
+    ? [saved, { kind: "all", label: item.label, exercises: clone(item.exercises) }]
+    : [saved];
 }
 
 /** Every set of a card at one rest (the clock under its name), each level's too. */
 export function withItemRest(item: Item, seconds: number | null): Item {
   const rest = (p: Prescription) => ({ ...p, sets: setRest(p.sets, seconds) });
   if (item.kind === "progression")
-    return { ...item, levels: item.levels.map((l) => ({ ...l, sets: setRest(l.sets, seconds) })) };
+    return {
+      ...item,
+      levels: item.levels.map((l) => ({
+        ...l,
+        sets: setRest(l.sets, seconds),
+        ...(l.exercises ? { exercises: l.exercises.map(rest) } : {}),
+      })),
+    };
   if (item.kind === "levels")
     return {
       ...item,

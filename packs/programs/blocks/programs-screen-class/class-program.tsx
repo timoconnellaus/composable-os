@@ -96,9 +96,12 @@ const HINTS_MS = 6_000;
 
 const STAGE = "absolute inset-y-[2.8125rem] inset-x-[5rem] flex flex-col";
 const k = (rem: number) => `calc(${rem}rem * var(--k))`;
+/** The wall has five level colours; a sixth level starts them again (its number tells it apart). */
+const LEVEL_COLOURS = 5;
+const colourOf = (n: number) => `--wall-level-${((n - 1) % LEVEL_COLOURS) + 1}`;
 const level = (n: number): CSSProperties => ({
-  background: `var(--wall-level-${n})`,
-  color: `var(--wall-level-${n}-ink)`,
+  background: `var(${colourOf(n)})`,
+  color: `var(${colourOf(n)}-ink)`,
 });
 
 /** The time, small, at the header's right. */
@@ -710,7 +713,7 @@ function LevelLanes({
           >
             <span className="flex justify-center gap-[0.6rem] font-bold text-[1.6rem]">
               {row.gap.map((n) => (
-                <b key={n} style={{ color: `var(--wall-level-${n})` }}>
+                <b key={n} style={{ color: `var(${colourOf(n)})` }}>
                   {n}
                 </b>
               ))}
@@ -722,7 +725,7 @@ function LevelLanes({
             className="grid flex-1 items-stretch overflow-hidden rounded-[0.6rem] divide-x divide-white/10"
             style={{
               ...columns,
-              background: `color-mix(in srgb, var(--wall-level-${row.level}) 13%, #141418)`,
+              background: `color-mix(in srgb, var(${colourOf(row.level ?? 1)}) 13%, #141418)`,
             }}
             data-level={row.level}
           >
@@ -791,7 +794,7 @@ function AllLane({ movement }: { movement: LaneMovement }) {
                 key={l.level}
                 className="grid flex-1 grid-cols-[auto_minmax(0,1fr)] items-center overflow-hidden rounded-[0.5rem]"
                 style={{
-                  background: `color-mix(in srgb, var(--wall-level-${l.level}) 13%, #141418)`,
+                  background: `color-mix(in srgb, var(${colourOf(l.level)}) 13%, #141418)`,
                 }}
                 data-level={l.level}
               >
@@ -805,7 +808,10 @@ function AllLane({ movement }: { movement: LaneMovement }) {
                   className="px-[0.8rem] py-[0.3rem] font-bold leading-[1.15]"
                   style={{ fontSize: k(2.2) }}
                 >
-                  {[...l.exercises, ...l.alternatives].map((e) => e.name).join(" or ")}
+                  {[
+                    l.exercises.map((e) => e.name).join(" then "),
+                    ...l.alternatives.map((e) => e.name),
+                  ].join(" or ")}
                 </span>
               </div>
             ))}

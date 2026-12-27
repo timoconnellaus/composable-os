@@ -572,7 +572,7 @@ export default defineExtension({
           required: true,
           description:
             "Weeks of sessions of blocks of items, each item bank exercises with typed sets, " +
-            "or up to five levels; notes for coaches unless marked as shown to members.",
+            "or up to twelve levels; notes for coaches unless marked as shown to members.",
           schema: LAYOUT_SCHEMA,
           maxBytes: 524_288,
           paths: { weekCount: { label: "Weeks", path: "weeks", count: true } },
@@ -1113,7 +1113,8 @@ export default defineExtension({
       byHand: { label: "New progression", fields: ["name", "ladder"] },
       description:
         "An ordered list of levels, each an exercise of the bank (tuck, advanced tuck, straddle, " +
-        "full). A program item names one, and each person does their own level.",
+        "full), or up to five done together or as alternatives. A program item names one, and " +
+        "each person does their own level.",
       place: { key: "programs", order: 24 },
       fields: {
         name: { type: "text", label: "Name", required: true },
@@ -1123,7 +1124,8 @@ export default defineExtension({
           label: "Levels",
           required: true,
           description:
-            "2 to 12 levels in order, each a bank exercise, with the standard to move on.",
+            "2 to 12 levels in order, each a bank exercise, or up to five done together or as " +
+            "alternatives, with the standard to move on.",
           schema: PROGRESSION_LEVELS_SCHEMA,
         },
       },
@@ -1340,7 +1342,7 @@ export default defineExtension({
         },
         item: { type: "text", label: "Item", description: "The item's label: A1." },
         setNumber: { type: "number", label: "Set number", min: 1, max: 30, step: 1 },
-        level: { type: "number", label: "Level taken", min: 1, max: 5, step: 1 },
+        level: { type: "number", label: "Level taken", min: 1, max: 12, step: 1 },
         progression: {
           type: "relation",
           label: "Progression",

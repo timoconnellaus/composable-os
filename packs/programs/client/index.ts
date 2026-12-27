@@ -45,6 +45,10 @@ export {
   datedByDay,
   type EmptyBlock,
   emptyBlocks,
+  isOneOf,
+  type LadderLevel,
+  ladderExercises,
+  ladderMode,
   phaseRunOf,
   sourceWeek,
   weekProblems,
@@ -72,7 +76,13 @@ import type {
   clientUndo,
 } from "../client-tools.ts";
 import { dayKeys, groupName } from "../clients.ts";
-import { MAX_PROGRESSION_LEVELS, progressionEntry, weeksAsRun } from "../layout.ts";
+import {
+  isOneOf,
+  type Ladder,
+  MAX_PROGRESSION_LEVELS,
+  progressionEntry,
+  weeksAsRun,
+} from "../layout.ts";
 import { t } from "../messages/en.ts";
 import type { SalesOutline, StartRule } from "../online.ts";
 import { exerciseIdsOf, previewOf, programsNamedIn, salesOutline } from "../online.ts";
@@ -623,6 +633,12 @@ export interface SessionSet<L extends SetPlace> {
   logged: L | undefined;
 }
 
+/** Of alternatives, the ones a person did, or the first when they did none. */
+function didOf(list: Prescription[], logged: readonly SetPlace[]): Prescription[] {
+  const did = list.filter((p) => logged.some((l) => l.exercise === p.exercise));
+  return did.length ? did : list.slice(0, 1);
+}
+
 /**
  * The sets of a session for one person, in the plan's order, each with what they logged. An item
  * for everyone has every exercise's sets; an item with levels the level they logged at (or its
@@ -661,8 +677,10 @@ export function sessionSets<L extends SetPlace>(
       const mine = logged.filter((l) => l.item === item.label);
       let level: number | null = null;
       let list: Prescription[];
-      if (item.kind === "all") list = item.exercises;
-      else if (item.kind === "progression") {
+      if (item.kind === "all") {
+        list = item.exercises;
+        if (isOneOf(item)) list = didOf(list, mine);
+      } else if (item.kind === "progression") {
         // Each person's own level: what they logged is what they did (stage 93 step 2).
         list = [...new Set(mine.map((l) => l.exercise ?? ""))]
           .filter(Boolean)
@@ -673,10 +691,7 @@ export function sessionSets<L extends SetPlace>(
         if (!chosen) continue;
         level = chosen.level;
         list = levelExercises(chosen);
-        if (chosen.mode === "alternatives") {
-          const did = list.filter((p) => mine.some((l) => l.exercise === p.exercise));
-          list = did.length ? did : list.slice(0, 1);
-        }
+        if (chosen.mode === "alternatives") list = didOf(list, mine);
         list = [...(item.exercises ?? []), ...list];
       }
       for (const p of list) {
@@ -1087,7 +1102,10 @@ export function progressed(item: Item, rule: CopyRule | undefined, weeks: number
   };
   if (copy.kind === "all") copy.exercises.forEach(move);
   else if (copy.kind === "progression")
-    for (const level of copy.levels) move(level as unknown as Prescription);
+    for (const level of copy.levels) {
+      move(level as unknown as Prescription);
+      (level.exercises ?? []).forEach(move);
+    }
   else {
     (copy.exercises ?? []).forEach(move);
     for (const level of copy.levels) levelExercises(level).forEach(move);
@@ -1647,7 +1665,7 @@ export function exercisesIn(layout: Layout): string[] {
         for (const i of b.items) {
           const all =
             i.kind === "progression"
-              ? []
+              ? i.levels.flatMap((l) => l.exercises ?? [])
               : i.kind === "all"
                 ? i.exercises
                 : [...(i.exercises ?? []), ...i.levels.flatMap(levelExercises)];
@@ -2100,14 +2118,13 @@ function allProgramsHooks(
     useProgressions() {
       const page = useQuery(api.query("record.list", PROGRESSION_LIST));
       return (page.data?.items ?? []).map((r) => {
-        const ladder = r.values.ladder as
-          | { levels?: { exercise: string; label?: string; moveOn?: string }[] }
-          | null
-          | undefined;
+        const ladder = r.values.ladder as Partial<Ladder> | null | undefined;
         return {
           id: r.id,
           name: typeof r.values.name === "string" ? r.values.name : "",
           levels: (ladder?.levels ?? []).map((x) => x.exercise),
+          /** Each level as stored: every exercise it has, and whether all or one is done. */
+          ladder: ladder?.levels ?? [],
           /** Each level's own name, where the progression gives one. */
           labels: (ladder?.levels ?? []).map((x) => x.label ?? ""),
           /** Each level's standard to move on, as the coach wrote it. */

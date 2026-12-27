@@ -349,3 +349,10 @@ weights. See [ADR 1300](1300-the-class-program-builder.md). Not built yet.
 (`plateStep`, 2.5 kg to start with), and the member doing the set sees them too. With no one-rep max
 in the last 90 days, the best before them is used. See
 [ADR 2322](2322-tests-results-and-goals.md).
+
+## Amendment, 2026-12-28: up to twelve levels
+
+An item's `levels` hold up to 12, numbered 1 to 12, and a logged set's `level` is 1 to 12: as many
+as a library progression, so a copy of one always fits
+([ADR 1270](1270-training-types-and-body-areas.md), amended the same day). A layout saved before
+is unchanged.

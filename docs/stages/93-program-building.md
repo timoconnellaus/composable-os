@@ -73,6 +73,8 @@ Members see only their own step and their own results.
    program item can name a progression, and each person works on their own step. A coach or the
    member can move them up a step, and the coach sees every change. Setting a person's starting
    step is the coach's job.
+   *Amended 2026-12-28:* a step holds one to five exercises, together or as alternatives, and is
+   still one step (ADR 1270).
 3. **The class TV** shows a progression's name and all its steps.
 4. **An assessment is a kind of item,** and any session can mix one in with ordinary exercises,
    whenever the gym wants. It records one result per person: reps, a time, a weight, or the
@@ -1070,6 +1072,10 @@ sheet; programs for one person and online and how online programs are sold are d
 28 to 31). No step's number or needs changed. The sheet's look, the new program page and the read
 of where one person stands on an exercise (`x.programs.standing`) were built beside the steps
 (ADR 0448, amended 2026-12-12), and step 2's progression item is drawn as the sheet's ladder.
+
+Amended 2026-12-28 (issue #1434): a library progression's level holds one to five exercises, as a
+typed level does, and both kinds of ladder hold up to 12 levels (ADR 1270). No step's number or
+needs changed.
 
 - **Step 1** — built — PR #900 — Training types and body areas: the fixed lists with their behaviour (`training.ts`), `type`, `secondType` and `area` on an exercise (`bodyAreas` renamed `joints`), the platform's `differ` rule, `exercisesUpsert`, the bank's types, filter and "No type" list, ADR 1270
 

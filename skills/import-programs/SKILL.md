@@ -36,7 +36,7 @@ its input schema with `describe_operations` and call it with `call_operation`:
    guidance for coaches; weeks; each session's name, its day of the week (Monday 1 to Sunday 7),
    focus and warm-up (its words, and exercises with numbers); blocks (A, B, …) with their rounds,
    as a number and as written ("About 3-5 rounds"); items with their labels exactly as written
-   (A1, B3, B4: numbers may skip); for each item the exercises for everyone, its levels (1 to 5,
+   (A1, B3, B4: numbers may skip); for each item the exercises for everyone, its levels (1 to 12,
    which may skip), or both; for each exercise its sets (reps or a range, seconds, holds, load,
    tempo such as `32X1`, rest) and the coach's words beside the numbers; and every note, with who
    it is for.
@@ -80,7 +80,8 @@ its input schema with `describe_operations` and call it with `call_operation`:
   min"), give that as `roundsText` too, as written. Members see it.
 - **Levels:** a level is one exercise, or two to five `together` (all of them) or
   `alternatives` (written "or" or "|": the member does one). An item with an exercise everyone
-  does after the level they took has both `exercises` and `levels`.
+  does after the level they took has both `exercises` and `levels`. A library progression's level
+  is the same: `progressionWrite` takes `exercise`, or `exercises` with `mode`.
 - **Notes:** a note is for coaches only unless `members: true`; only words meant for members (on
   the TV and in the app) are marked so. Guidance is for coaches. A coach's word beside an
   exercise's numbers is that exercise's `note`.
