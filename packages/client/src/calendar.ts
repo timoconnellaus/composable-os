@@ -363,7 +363,6 @@ export const CALENDAR_SAYS = {
   previous: "Previous month",
   next: "Next month",
   nothing: "Nothing booked",
-  loading: "Loading your calendar…",
   failed: "We could not load your calendar.",
   again: "Try again",
   whose: "For",
@@ -441,7 +440,6 @@ export function calendarLinkOpen(url: string): string {
 export const CALENDAR_LINK_SAYS = {
   about:
     "Get a private link for your phone's calendar app. What you and your children have booked then shows there, and stays right when it changes.",
-  loading: "Loading…",
   make: "Get my link",
   open: "Open in my calendar",
   copy: "Copy the link",

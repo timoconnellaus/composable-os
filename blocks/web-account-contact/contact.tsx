@@ -15,6 +15,7 @@ import {
 } from "@composable-os/client";
 import { useState } from "react";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { Toggle } from "../ui-toggle/toggle.tsx";
 
 type Hooks = Pick<AccountHooks, "useContactChoices" | "useSetContactChoices">;
@@ -23,7 +24,8 @@ export function ContactPreferences({ account }: { account: Hooks }) {
   const choices = account.useContactChoices();
   const set = account.useSetContactChoices();
   const [error, setError] = useState<string | null>(null);
-  if (choices.isPending) return <p aria-busy="true">Loading your contact preferences…</p>;
+  if (choices.isPending)
+    return <PageSkeleton inPage shape="form" label="your contact preferences" />;
   if (choices.error || !choices.data) {
     return <FieldError>We could not load your contact preferences.</FieldError>;
   }

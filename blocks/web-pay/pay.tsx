@@ -22,6 +22,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 
 /** The hooks this step calls (`createCreditHooks`). A guest's client holds them all. */
 export type PayHooks = Pick<CreditHooks, "useToPay" | "useOrderGiftCard" | "usePayOrder">;
@@ -93,7 +94,7 @@ export function PayOrder({
         </div>
       </div>
     ) : (
-      <p aria-busy="true">Working out what is left to pay…</p>
+      <PageSkeleton inPage shape="form" label="what is left to pay" />
     );
   }
   if (!choice) {
@@ -108,9 +109,7 @@ export function PayOrder({
         </div>
       </div>
     ) : (
-      <p role="status" aria-busy="true">
-        Opening the payment page…
-      </p>
+      <PageSkeleton inPage shape="form" label="the payment page" />
     );
   }
 

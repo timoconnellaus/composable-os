@@ -10,7 +10,14 @@
     "settings.timezone"
   ],
   "files": ["history.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "ui-card", "ui-input", "ui-field", "ui-empty-state"],
+  "dependsOn": [
+    "ui-button",
+    "ui-card",
+    "ui-input",
+    "ui-field",
+    "ui-empty-state",
+    "ui-page-skeleton"
+  ],
   "packages": {
     "@composable-os/pack-programs": "*"
   }

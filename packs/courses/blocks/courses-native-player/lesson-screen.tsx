@@ -6,6 +6,7 @@
 import type { CoursesHooks, Playback } from "@composable-os/pack-courses/client";
 import type { ReactNode } from "react";
 import { Button } from "../native-base/button.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
 
@@ -44,11 +45,7 @@ export function LessonScreen({
     | undefined;
   return (
     <Screen title={lesson?.title ?? "Lesson"}>
-      {isPending ? (
-        <Text tone="muted" accessibilityRole="progressbar">
-          Loading the lesson…
-        </Text>
-      ) : null}
+      {isPending ? <PageSkeleton shape="record" label="the lesson" /> : null}
       {error ? <Text accessibilityRole="alert">This lesson is not here.</Text> : null}
       {data && playback.data ? (
         <Player

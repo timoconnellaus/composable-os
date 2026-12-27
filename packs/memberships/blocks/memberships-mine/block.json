@@ -27,7 +27,8 @@
     "ui-page-layout",
     "ui-radio-group",
     "ui-textarea",
-    "web-birth-date"
+    "web-birth-date",
+    "ui-page-skeleton"
   ],
   "packages": {
     "@composable-os/client": "*",

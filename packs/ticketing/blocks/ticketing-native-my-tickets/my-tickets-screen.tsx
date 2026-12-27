@@ -3,6 +3,7 @@
 import type { TicketingHooks } from "@composable-os/pack-ticketing/client";
 import { eventTime, ticketStateLabel } from "@composable-os/pack-ticketing/client";
 import { List } from "../native-base/list.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Row } from "../native-base/row.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
@@ -21,11 +22,7 @@ export function MyTicketsScreen({
   const { data, isPending, error } = ticketing.useMyTickets();
   return (
     <Screen title="Tickets">
-      {isPending ? (
-        <Text tone="muted" accessibilityRole="progressbar">
-          Loading your tickets…
-        </Text>
-      ) : null}
+      {isPending ? <PageSkeleton shape="cards" label="your tickets" /> : null}
       {error ? <Text accessibilityRole="alert">We could not load your tickets.</Text> : null}
       {data ? (
         <List empty="You have no tickets yet.">

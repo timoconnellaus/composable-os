@@ -4,7 +4,7 @@
 import ts from "typescript";
 
 export const why =
-  "Draw what is coming: PageSkeleton for a page or a block, Skeleton for a line or a card (packages/ui), with what is loading in its label for screen readers. A button that fetches more is LoadMore, which keeps its words. An old one goes when its screen is next changed.";
+  "Draw what is coming: PageSkeleton for a page or a block (packages/ui; a phone screen's is in blocks/native-base), Skeleton for a line or a card (packages/ui), with what is loading in its label for screen readers. A button that fetches more is LoadMore, which keeps its words. An old one goes when its screen is next changed.";
 
 const READ =
   /^(?:packs\/[\w-]+\/(?:blocks|messages)|blocks|products|templates|packages\/(?:ui|client)\/src|apps\/(?:app|marketing)\/src)\//;
@@ -69,8 +69,13 @@ function isNoWait(element) {
   return Boolean(hidden && /^\W*true\W*$/.test(hidden.getText()));
 }
 
-/** Whether an element says it is busy now: `aria-busy` or `aria-busy="true"`, not worked out. */
+/**
+ * Whether an element says it is busy now: `aria-busy` or `aria-busy="true"`, not worked out, or a
+ * phone's text that is a progress bar.
+ */
 function isBusy(element) {
+  const role = attribute(element, "accessibilityRole");
+  if (role && /^\W*progressbar\W*$/.test(role.getText())) return true;
   return element.openingElement.attributes.properties.some((p) => {
     if (!ts.isJsxAttribute(p) || p.name.getText() !== "aria-busy") return false;
     const value = p.initializer;
@@ -104,7 +109,7 @@ function isWords(node) {
 
 /** The waiting words one file shows: `{ line, say }`. */
 export function waitingIn(file, source) {
-  if (!NEAR.test(source) && !source.includes("aria-busy")) return [];
+  if (!NEAR.test(source) && !/aria-busy|progressbar/.test(source)) return [];
   const kind = file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
   const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, kind);
   const found = [];
@@ -122,7 +127,7 @@ export function waitingIn(file, source) {
     }
     // "Searching…", or words from a pack's messages: whatever they say, a person reads them and waits.
     if (ts.isJsxElement(node) && isBusy(node) && hasWords(node) && !hiddenFromSight(node))
-      add(node, "words in an element marked aria-busy are waiting words");
+      add(node, "words in an element marked busy are waiting words");
     ts.forEachChild(node, visit);
   };
   visit(tree);

@@ -7,6 +7,7 @@ import { MySubscription } from "../courses-subscription/my-subscription.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 
 const WHY = {
   bought: "Bought",
@@ -28,7 +29,7 @@ export function MyCourses({
   onContinue?: (courseId: string, lessonKey: string | null) => void;
 }) {
   const { data, isPending, error } = courses.useMyCourses();
-  if (isPending) return <p aria-busy="true">Loading your courses…</p>;
+  if (isPending) return <PageSkeleton inPage shape="cards" label="your courses" />;
   if (error || !data) return <FieldError>We could not load your courses.</FieldError>;
   if (!data.courses.length) return <p>You have no courses yet.</p>;
   return (

@@ -18,7 +18,8 @@
     "web-agree",
     "ui-hooks",
     "ui-field",
-    "ui-empty-state"
+    "ui-empty-state",
+    "ui-page-skeleton"
   ],
   "packages": {
     "@composable-os/client": "*",

@@ -8,6 +8,7 @@ import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 
 // An event's times are shown in its own zone, with the zone said when it is not the viewer's.
 const when = (event: EventOnSale, at: "startsAt" | "endsAt" = "startsAt") =>
@@ -22,7 +23,7 @@ export function EventList({
   onOpen: (event: EventOnSale) => void;
 }) {
   const { data, isPending, error } = ticketing.useEventsOnSale();
-  if (isPending) return <p aria-busy="true">Loading events…</p>;
+  if (isPending) return <PageSkeleton inPage shape="cards" label="events" />;
   if (error) return <FieldError>We could not load the events. Try again in a moment.</FieldError>;
   if (!data?.events.length) return <EmptyState title="Nothing is on sale right now." />;
   return (

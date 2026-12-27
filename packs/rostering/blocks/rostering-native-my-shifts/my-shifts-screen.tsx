@@ -26,6 +26,7 @@ import { type ReactNode, useState } from "react";
 import { View } from "react-native";
 import { Button } from "../native-base/button.tsx";
 import { List } from "../native-base/list.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Row } from "../native-base/row.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
@@ -76,11 +77,7 @@ export function MyShiftsScreen({
   const shifts = mine.data?.shifts ?? [];
   return (
     <Screen title="My shifts">
-      {me.isPending || mine.isPending ? (
-        <Text tone="muted" accessibilityRole="progressbar">
-          Loading your shifts…
-        </Text>
-      ) : null}
+      {me.isPending || mine.isPending ? <PageSkeleton shape="list" label="your shifts" /> : null}
       {me.error || mine.error ? (
         <Text accessibilityRole="alert">{rosterRefusal(me.error ?? mine.error).message}</Text>
       ) : null}

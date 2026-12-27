@@ -4,7 +4,7 @@
   "skin": "web",
   "operations": ["x.courses.catalogue"],
   "files": ["catalogue.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "ui-card", "ui-field", "ui-empty-state"],
+  "dependsOn": ["ui-button", "ui-card", "ui-field", "ui-empty-state", "ui-page-skeleton"],
   "packages": {
     "@composable-os/pack-courses": "*"
   }

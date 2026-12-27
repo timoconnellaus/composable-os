@@ -9,6 +9,7 @@ import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui-card/card.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import {
   Table,
   TableBody,
@@ -42,7 +43,7 @@ export function Progress({
 }) {
   const progress = programs.useProgress(personId ? { personId } : {});
   const [exercise, setExercise] = useState<string | null>(null);
-  if (progress.isPending) return <p aria-busy="true">Loading progress…</p>;
+  if (progress.isPending) return <PageSkeleton inPage shape="list" label="progress" />;
   if (progress.error || !progress.data) return <FieldError>We could not load progress.</FieldError>;
   return (
     <div className="grid gap-4" data-testid="progress">
@@ -127,7 +128,7 @@ export function History({
   personId?: string;
 }) {
   const history = programs.useHistory({ exerciseId, ...(personId ? { personId } : {}) });
-  if (history.isPending) return <p aria-busy="true">Loading history…</p>;
+  if (history.isPending) return <PageSkeleton inPage shape="list" label="history" />;
   if (!history.data) return <FieldError>We could not load this exercise's history.</FieldError>;
   return (
     <Card data-testid="history">

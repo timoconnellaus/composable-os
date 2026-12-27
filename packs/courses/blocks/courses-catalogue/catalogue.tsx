@@ -8,6 +8,7 @@ import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 
 export function CourseCatalogue({
   courses,
@@ -20,7 +21,7 @@ export function CourseCatalogue({
 }) {
   const [theme, setTheme] = useState<string | undefined>(undefined);
   const { data, isPending, error } = courses.useCatalogue(theme ? { theme } : {});
-  if (isPending) return <p aria-busy="true">Loading courses…</p>;
+  if (isPending) return <PageSkeleton inPage shape="cards" label="courses" />;
   if (error || !data)
     return <FieldError>We could not load the courses. Try again soon.</FieldError>;
   return (

@@ -11,6 +11,7 @@ import {
   type NativeReaderHooks,
   ProcedureScreen,
 } from "../knowledge-native-procedures/procedures-screen.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
 
@@ -48,7 +49,7 @@ export function ToReadScreen({
       />
     );
   }
-  if (mine.isPending) return <Text tone="muted">Loading what you have to read…</Text>;
+  if (mine.isPending) return <PageSkeleton shape="list" label="what you have to read" />;
   if (mine.error) {
     return (
       <Text tone="danger" accessibilityRole="alert">

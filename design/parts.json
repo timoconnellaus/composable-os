@@ -7390,6 +7390,75 @@
       ]
     },
     {
+      "name": "Native / PageSkeleton",
+      "ref": "blocks/native-base/page-skeleton.tsx#PageSkeleton",
+      "native": true,
+      "variants": [
+        {
+          "values": {
+            "shape": "list"
+          },
+          "props": {
+            "shape": "list",
+            "label": "your bookings"
+          },
+          "width": 358
+        },
+        {
+          "values": {
+            "shape": "cards"
+          },
+          "props": {
+            "shape": "cards",
+            "label": "courses"
+          },
+          "width": 358
+        },
+        {
+          "values": {
+            "shape": "record"
+          },
+          "props": {
+            "shape": "record",
+            "label": "the coach"
+          },
+          "width": 358
+        },
+        {
+          "values": {
+            "shape": "form"
+          },
+          "props": {
+            "shape": "form",
+            "label": "the form"
+          },
+          "width": 358
+        },
+        {
+          "values": {
+            "shape": "calendar"
+          },
+          "props": {
+            "shape": "calendar",
+            "label": "classes"
+          },
+          "width": 358
+        },
+        {
+          "values": {
+            "shape": "list",
+            "inPage": "true"
+          },
+          "props": {
+            "shape": "list",
+            "label": "your time off",
+            "inPage": true
+          },
+          "width": 358
+        }
+      ]
+    },
+    {
       "name": "Native / Row",
       "ref": "blocks/native-base/row.tsx#Row",
       "native": true,

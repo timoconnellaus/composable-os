@@ -37,7 +37,6 @@ export const WORDS: Record<string, string> = {
   "community.app.empty": "Nothing here yet",
   "community.app.emptyLine": "Posts from people and the {term:business} show here.",
   "community.app.emptyNews": "No news yet",
-  "community.app.loading": "Loading posts",
   "community.app.tryAgain": "Try again",
   "community.app.reportPost": "Report this post",
   "community.app.reportComment": "Report this comment",

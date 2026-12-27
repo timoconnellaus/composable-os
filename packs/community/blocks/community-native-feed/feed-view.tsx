@@ -14,6 +14,7 @@ import { Field, Form } from "../native-base/field.tsx";
 import { Icon } from "../native-base/icon.tsx";
 import { Banner, Notice, NoticeBar } from "../native-base/notice.tsx";
 import { NoticeCard } from "../native-base/notice-card.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Sheet } from "../native-base/sheet.tsx";
 import { Text } from "../native-base/text.tsx";
@@ -170,7 +171,7 @@ function SheetContent(props: FeedViewProps & { sheet: FeedSheet }) {
   return (
     <View style={styles.comments}>
       {props.comments === null ? (
-        <Text tone="muted">{t("community.app.loading")}</Text>
+        <PageSkeleton inPage shape="list" label="comments" />
       ) : props.comments.length ? (
         props.comments.map(({ comment, when }) => (
           <CommentRow
@@ -294,9 +295,7 @@ export function FeedView(props: FeedViewProps) {
               <Button quiet label={t("community.app.tryAgain")} onPress={problem.onTryAgain} />
             </>
           ) : props.loading ? (
-            <Text tone="muted" accessibilityLiveRegion="polite">
-              {t("community.app.loading")}
-            </Text>
+            <PageSkeleton shape="cards" label="posts" />
           ) : posts.length ? (
             <Posts {...props} />
           ) : (

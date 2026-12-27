@@ -9,13 +9,14 @@ import { entryState, type PayInApp } from "@composable-os/client";
 import type { BookingsHooks } from "@composable-os/pack-bookings/client";
 import { oneToOnePaidWords, oneToOneTime } from "@composable-os/pack-bookings/client";
 import { useEffect } from "react";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import {
   type EntryOpeners,
   type OpenedEntry,
   useAddToPhone,
 } from "../native-calendar/calendar-screen.tsx";
 import { PayStep, usePayOffer } from "../native-pay/pay-step.tsx";
-import { CouldNotLoad, Loading } from "./book-one-to-one.tsx";
+import { CouldNotLoad } from "./book-one-to-one.tsx";
 import { MyOneToOnePage } from "./my-one-to-one.tsx";
 import { Page } from "./page.tsx";
 
@@ -60,7 +61,11 @@ function OneToOneEntry({
   if (!one) {
     return (
       <Page back={back} onBack={onBack} title={entry?.title ?? ""}>
-        {mine.error ? <CouldNotLoad onAgain={() => void mine.refetch?.()} /> : <Loading />}
+        {mine.error ? (
+          <CouldNotLoad onAgain={() => void mine.refetch?.()} />
+        ) : (
+          <PageSkeleton shape="record" label="the booking" />
+        )}
       </Page>
     );
   }

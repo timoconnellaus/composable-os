@@ -9,6 +9,7 @@ import { t } from "@composable-os/pack-bookings/messages";
 import { StyleSheet, View } from "react-native";
 import { Button } from "../native-base/button.tsx";
 import { Hero } from "../native-base/hero.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { TabParts } from "../native-base/tab-parts.tsx";
 import { Text } from "../native-base/text.tsx";
@@ -65,11 +66,7 @@ export function HomeScreen({
           <Button quiet label={t("gym.app.home.tryAgain")} onPress={() => void mine.refetch?.()} />
         </View>
       ) : (
-        <View style={styles.none}>
-          <Text tone="muted" accessibilityRole="progressbar">
-            {t("gym.app.home.loading")}
-          </Text>
-        </View>
+        <PageSkeleton inPage shape="cards" label="your next booking" />
       )}
       <TabParts />
     </Screen>

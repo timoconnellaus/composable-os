@@ -4,6 +4,7 @@
 import type { CoursesHooks } from "@composable-os/pack-courses/client";
 import { levelName } from "@composable-os/pack-courses/client";
 import { List } from "../native-base/list.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Row } from "../native-base/row.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
@@ -19,11 +20,7 @@ export function CatalogueScreen({
   const { data, isPending, error } = courses.useCatalogue({});
   return (
     <Screen title="Courses">
-      {isPending ? (
-        <Text tone="muted" accessibilityRole="progressbar">
-          Loading courses…
-        </Text>
-      ) : null}
+      {isPending ? <PageSkeleton shape="cards" label="courses" /> : null}
       {error ? <Text accessibilityRole="alert">We could not load the courses.</Text> : null}
       {data ? (
         <List empty="No courses yet.">

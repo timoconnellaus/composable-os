@@ -1045,7 +1045,8 @@ fetches more keeps its own words while it does.
 place around it. A skeleton shows what will be where.
 
 **Check:** `pnpm lint` refuses waiting words, and any words in an element always marked `aria-busy`
-(`scripts/rules/waiting.mjs`); a button that fetches more is `LoadMore`. One of the app's own pages
+or, on a phone, drawn as a progress bar (`scripts/rules/waiting.mjs`). A website's block uses
+`ui-page-skeleton`, a phone's `native-base/page-skeleton.tsx`; a button that fetches more is `LoadMore`. One of the app's own pages
 names its shape and what it reads as it opens on its route (`skeleton`, `opensWith`;
 `apps/app/src/lib/page-reads.ts`), and `pnpm lint` refuses one that doesn't (`scripts/rules/pages.mjs`).
 A pack's screen names its shape (`screens.<key>.skeleton`): the extension check and the app's build

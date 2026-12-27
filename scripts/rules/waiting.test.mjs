@@ -69,6 +69,7 @@ test("refuses words in an element marked busy, whatever they say", () => {
     'const a = <Button aria-busy="true">Searching…</Button>;',
     'const a = <div aria-busy="true"><h2>Loading…</h2><Skeleton /></div>;',
     'const a = (\n  <p aria-busy="true">\n    {t("gym.bring.reading")}\n  </p>\n);',
+    'const a = <Text accessibilityRole="progressbar">{t("gym.repeat.finding")}</Text>;',
   ])
     assert.equal(count(source), 1, source);
   for (const source of [
@@ -83,6 +84,7 @@ test("refuses words in an element marked busy, whatever they say", () => {
     'const a = <div aria-busy="true">{late ? <Skeleton /> : null}</div>;',
     'const a = <ul aria-busy="true">{rows.map(row)}</ul>;',
     'const a = <span aria-busy="true" className="sr-only">Searching…</span>;',
+    'const a = <View accessibilityRole="progressbar"><Bar /></View>;',
   ])
     assert.equal(count(source), 0, source);
 });
