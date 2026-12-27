@@ -15717,7 +15717,7 @@
         "label": "Who starts a pause",
         "options": [
           {
-            "label": "{term:Customers}, in the app",
+            "label": "The {term:customers} themselves",
             "value": "members"
           },
           {
