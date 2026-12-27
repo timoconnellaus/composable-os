@@ -6,9 +6,11 @@
 // from its manifest), so everything stands where the loaded page's will.
 import { PageSkeleton } from "@composable-os/ui/components/page-skeleton";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
+import { useQuery } from "@tanstack/react-query";
 import { useMatch, useMatches } from "@tanstack/react-router";
+import { myScreensQuery } from "#/lib/my-screens";
 import { PageLayout, useRoutePageWidth } from "./layout/page-layout.tsx";
-import { drawsOwnHeader, screenSkeleton, screenWidth, useMyScreens } from "./screens/screens.tsx";
+import { drawsOwnHeader, screenSkeleton, screenWidth } from "./screens/screens.tsx";
 
 export function PagePending() {
   // Pages of their own (the desk, the TV, sign-in) draw their own waiting: this is the shell's.
@@ -26,7 +28,9 @@ function ShellPending() {
       return params?.pack && params.screen ? `${params.pack}/${params.screen}` : null;
     },
   });
-  const mine = useMyScreens();
+  // Who is signed in is not known yet when the server draws this for a page it will refuse.
+  const user = useMatch({ from: "/_app", select: (match) => match.context.user?.id });
+  const mine = useQuery({ ...myScreensQuery(user ?? ""), enabled: Boolean(user) });
   const [pack, key] = screen?.split("/") ?? [];
   const label = mine.data?.screens.find((s) => s.pack === pack && s.key === key)?.label;
   return (
