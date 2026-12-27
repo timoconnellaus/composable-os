@@ -35,11 +35,17 @@ import { toast } from "sonner";
 import { PageLayout } from "#/components/layout/page-layout";
 import { onlyWithAi } from "#/lib/ai";
 import { formatDateTime } from "#/lib/format";
+import { opensWith, read } from "#/lib/page-reads";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/adjudicator")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "form" },
   beforeLoad: onlyWithAi,
+  loader: (page) =>
+    opensWith(page, [
+      page.context.isAdmin && read("adjudicator.get", {}),
+      page.context.isAdmin && read("adjudicator.agreement", { days: 30, bucket: "week" }),
+    ]),
   component: AdjudicatorPage,
 });
 

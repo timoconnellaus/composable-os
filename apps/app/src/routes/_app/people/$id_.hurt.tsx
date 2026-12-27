@@ -16,10 +16,16 @@ import { firstNameOf } from "#/components/health/health-access";
 import { HealthThings, type Thing, type ThingChoice } from "#/components/health/health-things";
 import { PageLayout } from "#/components/layout/page-layout";
 import { useHoldAccess } from "#/components/people/hold-access";
+import { opensWith, read } from "#/lib/page-reads";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/people/$id_/hurt")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "form" },
+  loader: (page) =>
+    opensWith(page, [
+      read("person.get", { id: page.params.id }),
+      page.context.navPermissions.includes("people:hold") && read("health.hurt.choices", {}),
+    ]),
   component: HurtPage,
 });
 

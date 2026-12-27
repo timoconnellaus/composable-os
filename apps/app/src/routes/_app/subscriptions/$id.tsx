@@ -57,10 +57,12 @@ import {
 } from "#/components/subscriptions/subscription-state-badge";
 import { formatDate, formatDateTime } from "#/lib/format";
 import { formatMoney, paidEvery } from "#/lib/money";
+import { opensWith, read } from "#/lib/page-reads";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/subscriptions/$id")({
-  staticData: { pageWidth: "standard" },
+  staticData: { pageWidth: "standard", skeleton: "record" },
+  loader: (page) => opensWith(page, [read("subscription.get", { id: page.params.id })]),
   component: SubscriptionPage,
 });
 

@@ -27,10 +27,16 @@ import { toast } from "sonner";
 import { EmptyState, ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { formatDate, formatDateTime, formatRelative } from "#/lib/format";
+import { opensWith, read } from "#/lib/page-reads";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/connected-apps")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "list" },
+  loader: (page) =>
+    opensWith(page, [
+      read("connectedApp.list", { includeRevoked: false }),
+      page.context.isAdmin && read("connectedApp.listAll", { includeRevoked: false }),
+    ]),
   component: ConnectedAppsPage,
 });
 

@@ -44,6 +44,8 @@ export function getRouter() {
     // or navigation always runs them, and TanStack Query's staleTime decides whether any of them
     // asks the host (a fresh entry costs nothing). The pattern TanStack documents with Query.
     defaultPreloadStaleTime: 0,
+    // A page fetched on a hover runs its loader as it opens, before it is drawn, not behind it.
+    defaultStaleReloadMode: "blocking",
     // A page whose loader still waits shows its skeleton after this long (most open at once, from
     // the cache), and keeps it at least defaultPendingMinMs so it does not flash.
     defaultPendingComponent: PagePending,

@@ -32,6 +32,7 @@ import { TestButton } from "#/components/automations/test-dialog";
 import { EmptyState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { formatRelative } from "#/lib/format";
+import { opensWith, read } from "#/lib/page-reads";
 import { errorMessage } from "#/lib/query";
 
 const TABS = ["overview", "runs", "code", "versions"] as const;
@@ -43,7 +44,7 @@ interface AutomationSearch {
 }
 
 export const Route = createFileRoute("/_app/automations/$id")({
-  staticData: { pageWidth: "standard" },
+  staticData: { pageWidth: "standard", skeleton: "record" },
   validateSearch: (search: Record<string, unknown>): AutomationSearch => ({
     ...(TABS.includes(search.tab as Tab) && search.tab !== "overview"
       ? { tab: search.tab as Exclude<Tab, "overview"> }
@@ -52,6 +53,7 @@ export const Route = createFileRoute("/_app/automations/$id")({
       ? { run: search.run }
       : {}),
   }),
+  loader: (page) => opensWith(page, [read("automation.get", { id: page.params.id })]),
   component: AutomationPage,
 });
 

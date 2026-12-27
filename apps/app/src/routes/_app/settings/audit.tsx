@@ -24,16 +24,23 @@ import { VirtualFeed } from "#/components/layout/infinite";
 import { PageCount, PageLayout } from "#/components/layout/page-layout";
 import { diffValue, formatDateTime } from "#/lib/format";
 import type { callOp } from "#/lib/operations";
+import { opensWith, read, readFirst } from "#/lib/page-reads";
 import { useInfiniteOp } from "#/lib/query";
 import { useDebounced } from "#/lib/use-debounced";
-import { useUsers } from "#/lib/users-adapter";
+import { ALL_USERS_INPUT, useUsers } from "#/lib/users-adapter";
 
 export const Route = createFileRoute("/_app/settings/audit")({
-  staticData: { pageWidth: "standard" },
+  staticData: { pageWidth: "standard", skeleton: "table" },
   validateSearch: (search: Record<string, unknown>): { pendingActionId?: string } =>
     typeof search.pendingActionId === "string" && /^pac_[\w-]{1,60}$/.test(search.pendingActionId)
       ? { pendingActionId: search.pendingActionId }
       : {},
+  loaderDeps: ({ search }) => ({ ...search }),
+  loader: (page) =>
+    opensWith(page, [
+      page.context.isAdmin && readFirst("audit.list", { limit: 50, ...page.deps }),
+      page.context.isAdmin && read("user.list", ALL_USERS_INPUT),
+    ]),
   component: AuditPage,
 });
 

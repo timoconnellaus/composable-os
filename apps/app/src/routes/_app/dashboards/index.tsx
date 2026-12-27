@@ -21,12 +21,12 @@ import { SharedBadge } from "#/components/dashboards/dashboard-view";
 import { EmptyState, ErrorState } from "#/components/empty-state";
 import { PageCount, PageLayout } from "#/components/layout/page-layout";
 import { callOp } from "#/lib/operations";
+import { opensWith, read } from "#/lib/page-reads";
 import { errorMessage, invalidateOps, preloadOp, useOp } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/dashboards/")({
-  staticData: { pageWidth: "narrow" },
-  // The list, read on hover (in the browser): the page opens with it (ADR 1250).
-  loader: ({ context }) => preloadOp(context.queryClient, "dashboard.list", {}),
+  staticData: { pageWidth: "narrow", skeleton: "list" },
+  loader: (page) => opensWith(page, [read("dashboard.list", {})]),
   component: DashboardsPage,
 });
 

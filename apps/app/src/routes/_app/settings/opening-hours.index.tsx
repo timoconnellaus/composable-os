@@ -39,11 +39,15 @@ import {
   stretchesOf,
   WeekBars,
 } from "#/components/settings/opening-hours";
+import { opensWith, read } from "#/lib/page-reads";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/opening-hours/")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "form" },
   validateSearch: locationSearch,
+  loaderDeps: ({ search }) => ({ ...search }),
+  loader: (page) =>
+    opensWith(page, [read("openingHours.get", page.deps), read("location.list", {})]),
   component: OpeningHoursPage,
 });
 

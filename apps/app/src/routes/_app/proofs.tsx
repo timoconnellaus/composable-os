@@ -13,11 +13,12 @@ import { PageCount, PageLayout } from "#/components/layout/page-layout";
 import { GoodUntil } from "#/components/proof/good-until";
 import { ProofCard } from "#/components/proof/proof-card";
 import { formatDate } from "#/lib/format";
+import { opensWith, read } from "#/lib/page-reads";
 import { errorMessage, preloadOp, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/proofs")({
-  staticData: { pageWidth: "narrow" },
-  loader: ({ context }) => preloadOp(context.queryClient, "proof.toCheck", {}),
+  staticData: { pageWidth: "narrow", skeleton: "list" },
+  loader: (page) => opensWith(page, [read("proof.toCheck", {})]),
   component: ProofsPage,
 });
 

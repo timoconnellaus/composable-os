@@ -4,11 +4,13 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { DashboardPage, validateFiltersSearch } from "#/components/dashboards/dashboard-page";
 import { ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
+import { opensWith, read } from "#/lib/page-reads";
 import { useOp } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/dashboards/$id")({
-  staticData: { pageWidth: "standard" },
+  staticData: { pageWidth: "standard", skeleton: "cards" },
   validateSearch: validateFiltersSearch,
+  loader: (page) => opensWith(page, [read("dashboard.get", { id: page.params.id })]),
   component: DashboardRoute,
 });
 

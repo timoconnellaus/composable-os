@@ -15,19 +15,22 @@ import { PageCount, PageLayout } from "#/components/layout/page-layout";
 import { type ActivityType, toTimelineItem } from "#/components/record/adapters";
 import { TimelineEntry, TimelineFilter, TimelineSkeleton } from "#/components/record/timeline";
 import { parseFilter } from "#/components/views/view-state";
-import { useRecordCount } from "#/lib/count";
+import { countQueryOptions, useRecordCount } from "#/lib/count";
+import { opensWith, readFirst, readQuery } from "#/lib/page-reads";
 import { preloadInfiniteOp, useInfiniteOp } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/activity")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "list" },
   validateSearch: (search: Record<string, unknown>): { filter?: Filter } => {
     const filter = parseFilter(search.filter);
     return filter ? { filter } : {};
   },
   loaderDeps: ({ search }) => ({ filter: search.filter }),
-  // The feed's first page, warmed on hover (in the browser; ADR 1250).
-  loader: ({ context, deps }) =>
-    preloadInfiniteOp(context.queryClient, "activity.list", activityInput(deps.filter)),
+  loader: (page) =>
+    opensWith(page, [
+      readFirst("activity.list", activityInput(page.deps.filter)),
+      readQuery(countQueryOptions("activity", page.deps.filter)),
+    ]),
   component: ActivityPage,
 });
 

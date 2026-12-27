@@ -11,6 +11,7 @@ import { AwaitingReview } from "#/components/approvals/awaiting-review";
 import { ChangeSetCard } from "#/components/approvals/change-set-card";
 import { EmptyState, ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
+import { opensWith, read } from "#/lib/page-reads";
 import { useOp } from "#/lib/query";
 
 interface ApprovalsSearch {
@@ -19,13 +20,20 @@ interface ApprovalsSearch {
 }
 
 export const Route = createFileRoute("/_app/approvals")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "list" },
   validateSearch: (search: Record<string, unknown>): ApprovalsSearch => ({
     ...(search.tab === "history" ? { tab: "history" as const } : {}),
     ...(typeof search.set === "string" && /^chs_[\w-]{1,60}$/.test(search.set)
       ? { set: search.set }
       : {}),
   }),
+  loaderDeps: ({ search }) => ({ tab: search.tab }),
+  loader: (page) =>
+    opensWith(page, [
+      page.deps.tab === "history"
+        ? read("approval.list", { status: "all", limit: 100 }, { staleTime: 0 })
+        : read("approval.list", { status: "awaiting_review", limit: 50 }, { staleTime: 0 }),
+    ]),
   component: ApprovalsPage,
 });
 
