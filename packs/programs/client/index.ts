@@ -2967,7 +2967,6 @@ function allProgramsHooks(
     useWorkingCopy(programId: string) {
       const store = copies.of(programId);
       const program = useQuery(api.query("record.get", { object: PROGRAM, id: programId }));
-      const save = useMutation(api.mutation("record.update"));
       const [, setSeen] = useState(0);
       useEffect(() => store.subscribe(() => setSeen((n) => n + 1)), [store]);
       const read = program.data;
@@ -2975,7 +2974,7 @@ function allProgramsHooks(
         if (read) store.offer(read);
         return undefined;
       }, [read, store]);
-      const { state, faults, message, clash, doc } = store.getState();
+      const { state, faults, message, clash, doc, setup } = store.getState();
       // Until the program is read again, what this app already holds of it is not shown.
       const current = read ? (doc ?? workingDoc(read)) : null;
       return {
@@ -2991,7 +2990,7 @@ function allProgramsHooks(
         message,
         /** Someone saved a different change to the same thing: nothing is saved until `settle`. */
         clash,
-        /** Whose change to keep where both changed the same thing; the program as it then is. */
+        /** Whose change to keep where both changed the same thing (`WorkingCopyStore.settle`). */
         settle: store.settle,
         /** Applies an edit (one of `layoutEdits`) and saves it shortly after. */
         change(layout: Layout) {
@@ -3002,22 +3001,19 @@ function allProgramsHooks(
         },
         /** Saves what waits, now; whether the host then has everything. */
         saveNow: store.saveNow,
+        /** Once the host has everything, however many tries that takes. */
+        onceSaved: store.onceSaved,
         /**
          * An online program's set-up and whether the program is in the library (stage 93 step
-         * 19), as the host has them. Each change is saved at once.
+         * 19), as changed here. Each change is saved at once, with what else waits.
          */
-        setup: programSetupOf(program.data?.values ?? {}),
+        setup: programSetupOf({ ...program.data?.values, ...setup }),
         async setSetup(values: Partial<ProgramSetup>) {
-          await store.beside(async () => {
-            const out = await save.mutateAsync({ object: PROGRAM, id: programId, values });
-            await program.refetch?.();
-            return out;
-          });
+          await store.beside(values);
+          await program.refetch?.();
         },
-        /** The working copy as a version had it (after restoring one), and when the host put it back. */
-        reset(layout: Layout, title?: string, stamp?: string) {
-          store.reset({ layout, ...(title === undefined ? {} : { title }) }, stamp);
-        },
+        /** Has the host put a version back and shows it; what waits is saved first. */
+        putBack: store.putBack,
       };
     },
   };

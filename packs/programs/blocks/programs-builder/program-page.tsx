@@ -347,6 +347,8 @@ export function ProgramPage({
     () => rebaseUndo<Doc>(stack ?? undoStack({ layout, title }), { layout, title }),
     [stack, layout, title],
   );
+  const stackNow = useRef(base);
+  stackNow.current = base;
   const apply = (next: Doc) => {
     if (!same(next.layout, layout)) copy.change(next.layout);
     if (next.title !== title) copy.rename(next.title);
@@ -634,16 +636,14 @@ export function ProgramPage({
     if (savedAs.current !== "saved" && copy.state === "saved") tellSaved.current?.();
     savedAs.current = copy.state;
   }, [copy.state]);
-  // Left with a save still out: its edge is told once that has landed.
-  const saveNow = copy.saveNow;
+  // Left with a change not saved yet: its edge is told once that has landed.
+  const onceSaved = copy.onceSaved;
   useEffect(
     () => () => {
       if (savedAs.current === "saved") return;
-      void saveNow().then((landed) => {
-        if (landed) tellSaved.current?.();
-      });
+      void onceSaved().then(() => tellSaved.current?.());
     },
-    [saveNow],
+    [onceSaved],
   );
   const tellPlace = useRef(edge.onPlace);
   tellPlace.current = edge.onPlace;
@@ -683,27 +683,40 @@ export function ProgramPage({
     setPublishing(false);
   };
   const doRestore = async (version: number) => {
-    const out = await restore.mutateAsync({ object: "programs.program", id: programId, version });
-    const next = out.record.values.layout as Layout;
-    const name = String(out.record.values.title ?? title);
-    copy.reset(next, name, out.record.updatedAt);
-    step(
-      pushEdit(base, { layout: next, title: name }, t("gym.programs.versionRestored", { version })),
-    );
+    await copy.putBack(async () => {
+      const { record } = await restore.mutateAsync({
+        object: "programs.program",
+        id: programId,
+        version,
+      });
+      const next = record.values.layout as Layout;
+      const name = String(record.values.title ?? title);
+      // What saving first may have brought in is already in the steps to undo.
+      step(
+        pushEdit(
+          stackNow.current,
+          { layout: next, title: name },
+          t("gym.programs.versionRestored", { version }),
+        ),
+      );
+      return record;
+    });
     setSaid(t("gym.programs.versionRestored", { version }));
   };
 
   /** The other's change in place of the coach's; undo brings the coach's back. */
   const takeTheirs = () => {
-    const next = copy.settle("theirs");
-    if (next)
-      step(
-        pushEdit(
-          base,
-          { layout: next.layout, title: next.title },
-          t("gym.programs.builder.tookTheirs"),
-        ),
-      );
+    const both = copy.settle("theirs");
+    if (!both) return;
+    const { doc, mine } = both;
+    // Undone, the coach's change is back and the rest of the other's is still there.
+    step(
+      pushEdit(
+        rebaseUndo<Doc>(base, { layout: mine.layout, title: mine.title }),
+        { layout: doc.layout, title: doc.title },
+        t("gym.programs.builder.tookTheirs"),
+      ),
+    );
   };
 
   // --- The header ---

@@ -5,13 +5,16 @@
   "compilerOptions": { "types": ["node"] },
   "include": ["dev-database.ts", "screens-plugin.ts", "test-node", "vitest.node.config.ts"],
   // The worker's, the live, the operator's and the message ways' tests reach the app's code
-  // (src/node/worker.ts, src/server/live, src/lib/live.ts, src/lib/message-ways.ts), which is
+  // (src/node/worker.ts, src/server/live, src/lib/live.ts, src/lib/message-ways.ts), as do a
+  // screen's reads' and a link's (src/lib/open-screens.ts, src/lib/preload-href.ts), which is
   // typed with the Worker's types beside the rest of src: tsconfig.json checks them.
   "exclude": [
     "test-node/worker.test.ts",
     "test-node/live-sockets.test.ts",
     "test-node/live-refetch.test.ts",
     "test-node/operator.test.ts",
-    "test-node/message-ways.test.ts"
+    "test-node/message-ways.test.ts",
+    "test-node/screen-reads.test.ts",
+    "test-node/preload-href.test.ts"
   ]
 }

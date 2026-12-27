@@ -80,7 +80,45 @@ function hunksOf(base: unknown[], side: unknown[]): Hunk[] {
 const moved = (base: unknown[], at: number, now: unknown) =>
   base.some((v, i) => i !== at && equal(v, now));
 
+/** The exercises (and progressions) something holds, however deep, in order. */
+function exercisesOf(value: unknown): string[] {
+  if (Array.isArray(value)) return value.flatMap(exercisesOf);
+  if (!isObject(value)) return [];
+  return Object.entries(value).flatMap(([key, v]) =>
+    key === "exercise" || key === "progression"
+      ? typeof v === "string"
+        ? [v]
+        : []
+      : key === "exercises" && Array.isArray(v)
+        ? v.flatMap((e) => (typeof e === "string" ? [e] : exercisesOf(e)))
+        : exercisesOf(v),
+  );
+}
+
+/**
+ * Whether `now` is still what `was` in its place: its exercises, some added or taken out, or one of
+ * several replaced. Otherwise something else took the place, and a change to what was there is not
+ * a change to it. What holds no exercise (a set) is told by `moved` alone.
+ */
+function sameThing(was: unknown, now: unknown): boolean {
+  const [a, b] = [exercisesOf(was), exercisesOf(now)];
+  const within = (some: string[], all: string[]) => some.every((e) => all.includes(e));
+  if (within(a, b) || within(b, a)) return true;
+  return a.length > 1 && a.length === b.length && a.filter((e, i) => e !== b[i]).length <= 1;
+}
+
+/** One side moved items that hold exercises about, so a place no longer says which item it is. */
+const reordered = (base: unknown[], side: unknown[]) =>
+  base.length === side.length &&
+  side.some(
+    (v, i) =>
+      !equal(v, base[i]) &&
+      exercisesOf(v).length > 0 &&
+      base.some((b, j) => j !== i && equal(v, b) && !equal(side[j], b)),
+  );
+
 function mergeLists(base: unknown[], mine: unknown[], theirs: unknown[]): Merged<unknown[]> {
+  if (reordered(base, mine) || reordered(base, theirs)) return { value: mine, clash: true };
   const all = [
     ...hunksOf(base, mine).map((h) => ({ ...h, side: 0 })),
     ...hunksOf(base, theirs).map((h) => ({ ...h, side: 1 })),
@@ -109,8 +147,9 @@ function mergeLists(base: unknown[], mine: unknown[], theirs: unknown[]): Merged
     if (
       !kept ||
       base.length !== theirs.length ||
-      moved(base, hunk.from, a.items[0]) ||
-      moved(base, hunk.from, b.items[0])
+      [a.items[0], b.items[0]].some(
+        (now) => moved(base, hunk.from, now) || !sameThing(base[hunk.from], now),
+      )
     )
       return { value: mine, clash: true };
     const part = merge(base[hunk.from], a.items[0], b.items[0]);

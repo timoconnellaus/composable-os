@@ -902,11 +902,17 @@ permissions are `records:publish` (a coach who is a member publishing programs) 
 A **shipped pack** (in `packs/<id>/`, never one written in the app) may show its staff web blocks
 in the product's admin by declaring **screens** (`screens`, `ScreenSpec` in `contract.ts`, ADR
 0660): `screens: { desk: { label: "Front desk", block: "<id>-desk", export: "FrontDesk", width:
-"narrow", place: { key: "bookings", order: 10 }, opens: ["findPeople", "bookFor"] } }`. `width` is
+"narrow", skeleton: "list", place: { key: "bookings", order: 10 }, opens: ["findPeople", "bookFor"] } }`. `width` is
 the page's width by the screen's kind (ADR 1316; `docs/screen-standards.md`, Page widths): `wide`
 for a table, a list, a board, a timetable, a roster or a builder, `standard` for a record's or a
 detail page and a dashboard, `narrow` for settings, a form or a feed. Every screen names one, the
-check refuses a screen without it, and a block never centres a column at a width of its own. `place` suggests where the
+check refuses a screen without it, and a block never centres a column at a width of its own. `skeleton` is the shape the page shows while
+its data comes (ADR 2900; U54): `board` for columns of cards, `table` for rows under a head,
+`calendar` for a timetable or a roster, `form` for fields or settings, `record` for one record's
+summary and sections, `cards` for a dashboard, `list` for lines or a feed. The check refuses a screen
+without it. The app finds what the screen reads by drawing it in memory, and fetches it on hover, so
+read through the hooks as you draw, never from an effect, and never print waiting words: for a read
+that comes later draw the shared `PageSkeleton` or `Skeleton`. `place` suggests where the
 screen goes, as an object's does (step 8): a neutral key, never a heading of the pack's own. A screen about the day
 (today's classes, today's checklists) says `onToday: { lead, order }` to be a part of Today's page
 (ADR 1410): `lead` puts it above the day's numbers, else it follows what waits for the person; it

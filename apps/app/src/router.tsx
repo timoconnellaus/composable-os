@@ -1,7 +1,9 @@
 import type { PageWidth } from "@composable-os/ui/components/page-layout";
+import type { SkeletonShape } from "@composable-os/ui/components/page-skeleton";
 import { dehydrate, hydrate } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
 import { PagePending } from "./components/page-pending.tsx";
+import { PRELOAD_DELAY_MS } from "./lib/preload-href.ts";
 import { createQueryClient } from "./lib/query.ts";
 import { routeTree } from "./routeTree.gen.ts";
 
@@ -36,6 +38,8 @@ export function getRouter() {
     // Hovering or focusing a link runs the next page's loaders, which warm the query cache, and
     // loads its code.
     defaultPreload: "intent",
+    // Long enough that passing over the menu fetches nothing (lib/preload-href.ts).
+    defaultPreloadDelay: PRELOAD_DELAY_MS,
     // The router keeps no loader data of its own: loaders only warm the query cache, so a preload
     // or navigation always runs them, and TanStack Query's staleTime decides whether any of them
     // asks the host (a fresh entry costs nothing). The pattern TanStack documents with Query.
@@ -66,5 +70,7 @@ declare module "@tanstack/react-router" {
      * record layout and its loading page all read it.
      */
     pageWidth?: PageWidth;
+    /** The shape the page shows while its loader waits (ADR 2900): `PageSkeleton`'s, by its kind. */
+    skeleton?: SkeletonShape;
   }
 }

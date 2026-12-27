@@ -11,7 +11,7 @@
 // Query and mutation keys start `["screen", scope]`, so the admin forgets a screen's data when it
 // closes (`forgetScreen`). A live read's ticket goes to the tab's live hub (lib/live.ts, stage 74).
 import { type HookCalls, hooksOperations, type LiveAnswer } from "@composable-os/client";
-import type { QueryClient } from "@tanstack/react-query";
+import type { Query, QueryClient } from "@tanstack/react-query";
 import { liveTicket } from "./live.ts";
 
 /** An error as the HTTP surface sends it, with the host's details. */
@@ -159,10 +159,16 @@ export async function refreshOtherScreens(queryClient: QueryClient, scope: strin
  * than the screen is open): its queries are removed from the cache, and its mutations (with what
  * was sent) from the mutation cache.
  */
-export function forgetScreen(queryClient: QueryClient, scope: string): void {
+export function forgetScreen(
+  queryClient: QueryClient,
+  scope: string,
+  /** Queries to keep: the same screen's on another record, which is open or about to be. */
+  keep?: (query: Query) => boolean,
+): void {
   const queryKey = screenKey(scope);
-  void queryClient.cancelQueries({ queryKey });
-  queryClient.removeQueries({ queryKey });
+  const gone = { queryKey, predicate: (query: Query) => !keep?.(query) };
+  void queryClient.cancelQueries(gone);
+  queryClient.removeQueries(gone);
   const mutations = queryClient.getMutationCache();
   for (const mutation of mutations.findAll({ mutationKey: queryKey })) mutations.remove(mutation);
 }

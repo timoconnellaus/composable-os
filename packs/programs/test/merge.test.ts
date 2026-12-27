@@ -79,6 +79,26 @@ describe("merge", () => {
     expect(merge(base, mine, theirs).clash).toBe(true);
   });
 
+  it("does not put one exercise's change into a block another took the place of", () => {
+    const block = (...items: unknown[]) => ({ kind: "strength", items });
+    const noted = { ...block(squat), note: "Slow down" };
+    // Mine replaced the only exercise of the block; theirs wrote a note for the one that was there.
+    expect(merge([block(squat), row], [block(press), row], [noted, row] as never).clash).toBe(true);
+    // One of two replaced: still the same block.
+    const pair = block(squat, press);
+    const out = merge([pair], [block(squat, row)], [{ ...pair, note: "Slow down" }] as never);
+    expect(out).toEqual({ value: [{ ...block(squat, row), note: "Slow down" }], clash: false });
+  });
+
+  it("is a clash when one moved a week and changed it, and the other changed the week there now", () => {
+    const week = (reps: number, load: number) => ({ items: [item("squat", set(reps, load))] });
+    const base = [week(5, 60), week(5, 70)];
+    const mine = [week(5, 70), week(6, 60)];
+    const theirs = [week(5, 60), { ...week(5, 70), note: "Heavy" }];
+    expect(merge<unknown>(base, mine, theirs).clash).toBe(true);
+    expect(merge<unknown>(base, theirs, mine).clash).toBe(true);
+  });
+
   it("says two documents are the same whatever the order of their keys", () => {
     expect(equal({ a: 1, b: [1] }, { b: [1], a: 1, c: undefined })).toBe(true);
     expect(equal([1, 2], [1])).toBe(false);

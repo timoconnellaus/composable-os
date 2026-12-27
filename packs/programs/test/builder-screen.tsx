@@ -77,7 +77,8 @@ function Screen({
     },
     rename: () => undefined,
     saveNow: async () => true,
-    reset: () => undefined,
+    onceSaved: async () => true,
+    putBack: async () => undefined,
   } as unknown as WorkingCopy;
   return <ProgramPage programs={hooks} programId="pgm_1" copy={copy} edge={edge} />;
 }
