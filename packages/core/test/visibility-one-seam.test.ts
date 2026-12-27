@@ -444,7 +444,9 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "pack-role-writes.ts": [4, WHY.role],
   // What "today" is for a role held to it (ADR 0553): the start, end and zone of the record the
   // limit names, and the ids on today. Listed since stage 165, when this test learned to see it.
-  "pack-role-today.ts": [3, WHY.role],
+  // And which of the People asked about are on one of today's lists (stage 173, ADR 2334): ids only,
+  // before the caller reads the person through the seam.
+  "pack-role-today.ts": [5, WHY.role],
   "operations/access-mine.ts": [2, WHY.role],
   // An invoice's state, kind and customer as its order is paid, for the `invoice.paid` signal.
   "orders/orders.ts": [3, WHY.host],
