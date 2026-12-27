@@ -1,10 +1,11 @@
 // A test run's connections to the local Postgres, taken again when the connect itself fails
-// (stage 67 step 10). Each unit of work opens a connection of its own (hyperdriveConnection): a
-// deployment's Hyperdrive answers that connect from its pool and queues it when the pool is busy,
-// but a test run's binding reaches Postgres directly, so a race of hundreds of units (a 500-way
-// booking race, a cron's steps beside a gatekeeper's) asks for more connections than the server
-// keeps (`sorry, too many clients already`), and a connect under that churn can be dropped before
-// the server answers (`Connection terminated unexpectedly`). Only the connect is taken again:
+// (stage 67 step 10). In Node a test file keeps one pool (postgres-schema.ts), and the files run
+// side by side, each with its own. In workerd each unit of work opens a connection of its own
+// (hyperdriveConnection): a deployment's Hyperdrive answers that connect from its pool and queues
+// it when the pool is busy, but a test run's binding reaches Postgres directly. Either way a run
+// can ask for more connections than the server keeps (`sorry, too many clients already`), and a
+// connect under that churn can be dropped before the server answers (`Connection terminated
+// unexpectedly`). Only the connect is taken again:
 // nothing of the unit has been sent, so trying again never runs a statement twice. A failure once
 // connected, or a refusal with any other SQLSTATE, is the unit's, as before.
 import type { PoolClient } from "pg";

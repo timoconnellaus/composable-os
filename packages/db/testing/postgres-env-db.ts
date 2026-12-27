@@ -28,7 +28,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  // The builder's preview copy, if a test filled one, goes with the database.
   await closeConnections();
+  // The builder's preview copy, if a test filled one, goes with the database.
   await dropFileDatabase();
 });
