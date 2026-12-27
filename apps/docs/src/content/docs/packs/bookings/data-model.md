@@ -1527,7 +1527,7 @@ One person's place in one class.
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `bookings`, position 32 |
-| Behaviours | [`located`](/reference/behaviours/#located), [`states`](/reference/behaviours/#states), [`healthNotes`](/reference/behaviours/#healthnotes), [`joined`](/reference/behaviours/#joined), [`agesOf`](/reference/behaviours/#agesof), [`agreements`](/reference/behaviours/#agreements), [`personRules`](/reference/behaviours/#personrules), [`claims`](/reference/behaviours/#claims), [`unique`](/reference/behaviours/#unique), [`gives`](/reference/behaviours/#gives), [`limits`](/reference/behaviours/#limits), [`sellable`](/reference/behaviours/#sellable), [`allowance`](/reference/behaviours/#allowance), [`customer`](/reference/behaviours/#customer), [`calendarEntry`](/reference/behaviours/#calendarentry), [`cancelRule`](/reference/behaviours/#cancelrule), [`bringOf`](/reference/behaviours/#bringof) |
+| Behaviours | [`located`](/reference/behaviours/#located), [`states`](/reference/behaviours/#states), [`healthNotes`](/reference/behaviours/#healthnotes), [`joined`](/reference/behaviours/#joined), [`agesOf`](/reference/behaviours/#agesof), [`agreements`](/reference/behaviours/#agreements), [`personRules`](/reference/behaviours/#personrules), [`claims`](/reference/behaviours/#claims), [`unique`](/reference/behaviours/#unique), [`gives`](/reference/behaviours/#gives), [`limits`](/reference/behaviours/#limits), [`sellable`](/reference/behaviours/#sellable), [`allowance`](/reference/behaviours/#allowance), [`counted`](/reference/behaviours/#counted), [`customer`](/reference/behaviours/#customer), [`calendarEntry`](/reference/behaviours/#calendarentry), [`cancelRule`](/reference/behaviours/#cancelrule), [`bringOf`](/reference/behaviours/#bringof) |
 | Indexes | `class, state`; `person, state`; `state` |
 
 ### Fields
@@ -2233,6 +2233,19 @@ One person's place in one class.
       "waived": "paidOtherwise",
       "released": "cancelled_by_us"
     }
+  },
+  "counted": {
+    "as": "class",
+    "when": {
+      "field": "state",
+      "in": [
+        "attended"
+      ]
+    },
+    "at": "class.startsAt",
+    "once": "class",
+    "kind": "classType",
+    "title": "classType.name"
   },
   "customer": {
     "field": "person",

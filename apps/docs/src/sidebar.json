@@ -1611,6 +1611,9 @@
             "slug": "reference/operations/sync"
           },
           {
+            "slug": "reference/operations/tally"
+          },
+          {
             "slug": "reference/operations/task"
           },
           {

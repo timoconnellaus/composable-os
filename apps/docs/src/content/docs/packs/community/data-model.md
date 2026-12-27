@@ -881,6 +881,419 @@ That a person read the house rules, until when they are paused, and where they c
 
 </details>
 
+## Challenge (`community.challenge`)
+
+Something people do so many of by a day: 30 classes in 8 weeks. What counts, who can join, what it costs and what they get.
+
+|  |  |
+| --- | --- |
+| Plural | Challenges |
+| Title field | `name` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`states`](/reference/behaviours/#states), [`ages`](/reference/behaviours/#ages), [`whoCan`](/reference/behaviours/#whocan), [`signedIn`](/reference/behaviours/#signedin) |
+| Indexes | `state`; `until` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `name` | `text` | Name |   | read-only |   |
+| `about` | `longText` | About |   | read-only | Shown on its page, under the name. |
+| `picture` | `image` | Picture |   | read-only |   |
+| `counts` | `select` | What counts |   | one of `classes`, `visits`, `workouts`, `log`, `test`; default `"classes"`; read-only |   |
+| `unit` | `select` | What they log |   | one of `km`, `miles`, `metres`, `minutes`, `hours`, `steps`, `reps`; read-only | For a number they log. |
+| `target` | `number` | How many |   | min 1; max 10000000; read-only | Empty: as many as they can. |
+| `from` | `date` | From |   | read-only |   |
+| `until` | `date` | Last day |   | read-only |   |
+| `joinUntil` | `date` | Join until |   | read-only | Empty: until its last day. What they did before they joined counts too. |
+| `price` | `currency` | Price for people on a plan |   | min 0; read-only | Empty: free. |
+| `otherPrice` | `currency` | Price for everybody else |   | min 0; read-only | Empty: the same as for people on a plan. |
+| `board` | `boolean` | Board |   | default `true`; read-only | Shows only people who said yes to boards. Nobody under 18 is on it. |
+| `boardShows` | `select` | The board shows |   | one of `places`, `bands`; default `"places"`; read-only |   |
+| `prize` | `select` | Finish it and get |   | one of `none`, `credit`, `product`, `draw`; default `"none"`; read-only |   |
+| `prizeCredit` | `currency` | Credit |   | min 0; read-only |   |
+| `prizeText` | `text` | What it is |   | read-only | What you hand over, or what the draw is for. |
+| `shoutOut` | `boolean` | Shout-out at the end |   | read-only | A post on Home naming whoever made it and said yes to shout-outs. |
+| `shoutedAt` | `datetime` | Shout-out posted |   | read-only |   |
+| `group` | `relation` | Its group |   | to `community.group`; read-only | Whoever joins is added to it. |
+| `agesFrom` | `number` | Ages from |   | min 0; max 120; read-only | The youngest it is for. Empty: no youngest. |
+| `agesTo` | `number` | Ages to |   | min 0; max 120; read-only | The oldest it is for, included. Empty: no oldest. |
+| `agesIn` | `select` | Ages in |   | one of `years`, `months`; read-only | Years, or months for little ones. Empty: years. |
+| `whoCan` | `multiSelect` | Who can have it |   | one of `new`, `returning`, `locals`, `proof`, `families`, `members`; read-only | Empty: anyone. The host asks when someone buys, wherever they buy. |
+| `whoAway` | `number` | Months away |   | min 1; max 120; read-only | For Coming back: no plan or pass in this many months. Empty: 1. |
+| `whoPostcodes` | `text` | Postcodes |   | read-only | For Locals: 2261, 2260, 2250. |
+| `whoProofs` | `relation` | Proof of |   | to `proof`, many; read-only | For People with proof: any one of these. Empty: any kind. |
+| `state` | `select` | State |   | one of `draft`, `on`, `off` |   |
+
+### Relations
+
+- `group` → `community.group`
+- `whoProofs` → `proof` (many)
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "states": {
+    "field": "state",
+    "initial": "draft",
+    "moves": [
+      {
+        "from": "draft",
+        "to": "on",
+        "by": [
+          "staff"
+        ]
+      },
+      {
+        "from": [
+          "draft",
+          "on"
+        ],
+        "to": "off",
+        "by": [
+          "staff"
+        ],
+        "final": true
+      }
+    ]
+  },
+  "ages": {
+    "from": "agesFrom",
+    "to": "agesTo",
+    "in": "agesIn"
+  },
+  "whoCan": {
+    "who": "whoCan",
+    "away": "whoAway",
+    "postcodes": "whoPostcodes",
+    "proofs": "whoProofs",
+    "plans": "whoPlans"
+  },
+  "signedIn": {
+    "read": [
+      "name",
+      "about",
+      "picture",
+      "counts",
+      "unit",
+      "target",
+      "from",
+      "until",
+      "joinUntil",
+      "price",
+      "otherPrice",
+      "board",
+      "boardShows",
+      "prize",
+      "prizeCredit",
+      "prizeText",
+      "shoutOut",
+      "group"
+    ],
+    "when": {
+      "field": "state",
+      "in": [
+        "on"
+      ]
+    }
+  }
+}
+```
+
+</details>
+
+## Challenge place (`community.entry`)
+
+One person's place in one challenge. How they are doing is counted when it is asked for.
+
+|  |  |
+| --- | --- |
+| Plural | Challenge places |
+| Title field | `state` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`states`](/reference/behaviours/#states), [`unique`](/reference/behaviours/#unique), [`sellable`](/reference/behaviours/#sellable), [`agesOf`](/reference/behaviours/#agesof), [`tally`](/reference/behaviours/#tally), [`customer`](/reference/behaviours/#customer) |
+| Indexes | `challenge, state`; `person` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `challenge` | `relation` | Challenge |   | to `community.challenge`; read-only |   |
+| `person` | `relation` | Person |   | to `person`; read-only |   |
+| `state` | `select` | State |   | one of `pending`, `in`, `left`, `removed`, `expired` |   |
+| `price` | `currency` | Price |   | read-only | What it cost when they joined. Empty: free, or paid for at the desk. |
+| `paidOrder` | `text` | Order |   | read-only |   |
+| `paidAt` | `datetime` | Paid on |   | read-only |   |
+| `prizeAt` | `datetime` | Prize given |   | read-only |   |
+| `prizeBy` | `user` | Prize given by |   | read-only |   |
+| `anywayRules` | `multiSelect` | Let past |   | one of `ages`, `birth_date_needed`, `needs`, `person_on_hold`, `person_limited`, `who_can`, `not_open`, `closed`, `overlap`, `in_row`, `most_in_day`, `most_at_once`; read-only | What staff let them past when they were booked. |
+| `anywayReason` | `text` | Why they were let past |   | read-only | The reason given, if any. |
+
+### Relations
+
+- `challenge` → `community.challenge`
+- `person` → `person`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "states": {
+    "field": "state",
+    "initial": "in",
+    "create": {
+      "in": {
+        "pending": [
+          "host"
+        ]
+      },
+      "requires": [
+        "person",
+        "challenge"
+      ]
+    },
+    "moves": [
+      {
+        "from": "pending",
+        "to": "in",
+        "by": [
+          "host"
+        ]
+      },
+      {
+        "from": "pending",
+        "to": "expired",
+        "by": [
+          "host"
+        ],
+        "final": true
+      },
+      {
+        "from": "in",
+        "to": "left",
+        "by": [
+          "staff",
+          "customer"
+        ]
+      },
+      {
+        "from": "left",
+        "to": "in",
+        "by": [
+          "staff",
+          "customer"
+        ]
+      },
+      {
+        "from": "pending",
+        "to": "removed",
+        "by": [
+          "host"
+        ],
+        "final": true
+      },
+      {
+        "from": [
+          "in",
+          "left"
+        ],
+        "to": "removed",
+        "by": [
+          "staff",
+          "host"
+        ],
+        "final": true
+      }
+    ],
+    "follows": {
+      "relation": "challenge",
+      "when": {
+        "off": "removed"
+      },
+      "from": [
+        "pending",
+        "in",
+        "left"
+      ]
+    }
+  },
+  "unique": [
+    {
+      "fields": [
+        "challenge",
+        "person"
+      ],
+      "states": [
+        "pending",
+        "in",
+        "left"
+      ]
+    }
+  ],
+  "sellable": {
+    "price": "price",
+    "usedIn": "in_person",
+    "moves": {
+      "held": "pending",
+      "paid": "in",
+      "expired": "expired",
+      "refund": [
+        "removed"
+      ],
+      "tool": {
+        "price": true,
+        "sets": [
+          "challenge"
+        ]
+      },
+      "title": "challenge.name",
+      "order": "paidOrder",
+      "paidAt": "paidAt"
+    },
+    "finance": {
+      "category": {
+        "key": "challenges",
+        "label": "Challenges"
+      },
+      "earned": "at_date",
+      "at": "challenge.until"
+    }
+  },
+  "agesOf": {
+    "person": "person",
+    "of": "challenge",
+    "enter": [
+      "pending",
+      "in"
+    ],
+    "who": true,
+    "anyway": "anywayRules"
+  },
+  "tally": {
+    "of": "challenge",
+    "in": {
+      "field": "state",
+      "in": [
+        "in"
+      ]
+    },
+    "from": "from",
+    "until": "until",
+    "by": "counts",
+    "ways": {
+      "classes": {
+        "counted": "class",
+        "among": "classTypes"
+      },
+      "visits": {
+        "visits": true
+      },
+      "workouts": {
+        "counted": "workout"
+      },
+      "log": {
+        "added": true
+      },
+      "test": {
+        "counted": "result",
+        "among": "test",
+        "must": true
+      }
+    },
+    "target": "target",
+    "added": {
+      "object": "log",
+      "of": "challenge",
+      "amount": "amount",
+      "date": "date"
+    },
+    "board": {
+      "on": "board",
+      "bands": {
+        "field": "boardShows",
+        "in": [
+          "bands"
+        ]
+      }
+    }
+  },
+  "customer": {
+    "field": "person",
+    "read": [
+      "challenge",
+      "state",
+      "price",
+      "paidOrder",
+      "prizeAt",
+      "createdAt"
+    ],
+    "write": []
+  }
+}
+```
+
+</details>
+
+## Challenge number (`community.log`)
+
+A number someone put in towards a challenge, or one staff added or took off to put a count right.
+
+|  |  |
+| --- | --- |
+| Plural | Challenge numbers |
+| Title field | `note` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`customer`](/reference/behaviours/#customer) |
+| Indexes | `challenge, person`; `person` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `challenge` | `relation` | Challenge |   | to `community.challenge`; read-only |   |
+| `person` | `relation` | Person |   | to `person`; read-only |   |
+| `amount` | `number` | How many |   | min -200000; max 200000; read-only |   |
+| `date` | `date` | Day |   | read-only |   |
+| `note` | `text` | Note |   | read-only |   |
+| `byStaff` | `boolean` | Put right by staff |   | read-only | Added or taken off by someone on your team. The person can't delete it. |
+
+### Relations
+
+- `challenge` → `community.challenge`
+- `person` → `person`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "customer": {
+    "field": "person",
+    "read": [
+      "challenge",
+      "amount",
+      "date",
+      "note",
+      "byStaff",
+      "createdAt"
+    ],
+    "write": [],
+    "delete": true
+  }
+}
+```
+
+</details>
+
 ## Views
 
 | View | Object | Label |

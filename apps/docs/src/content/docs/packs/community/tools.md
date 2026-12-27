@@ -1178,6 +1178,570 @@ No fields.
 | --- | --- | --- | --- | --- |
 | `words` | array of string | yes |   |   |
 
+### challenges
+
+For the signed-in customer: the challenges on now that they are in or could join, and for two weeks the finished ones they were in, theirs first: what each counts, how many by when, how many of theirs counted so far, how many people are in it and what joining would cost them. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `customer` |
+
+#### Input
+
+No fields.
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `challenges` | array of object | yes |   |   |
+| `challenges[].id` | string | yes |   |   |
+| `challenges[].name` | string | yes |   |   |
+| `challenges[].about` | string or null | yes |   |   |
+| `challenges[].picture` | string or null | yes |   | A picture of the host's media library |
+| `challenges[].counts` | `"classes"`, `"visits"`, `"workouts"`, `"log"`, `"test"` | yes |   |   |
+| `challenges[].unit` | `"km"`, `"miles"`, `"metres"`, `"minutes"`, `"hours"`, `"steps"`, `"reps"` or null | yes |   | What a logged number is of |
+| `challenges[].target` | number or null | yes |   | How many make it; null: as many as they can |
+| `challenges[].from` | string (date) or null | yes |   |   |
+| `challenges[].until` | string (date) or null | yes |   | The last day that counts |
+| `challenges[].joinUntil` | string (date) or null | yes |   | The last day to join |
+| `challenges[].board` | boolean | yes |   |   |
+| `challenges[].bands` | boolean | yes |   | The board shows bands, not places |
+| `challenges[].prize` | `"none"`, `"credit"`, `"product"`, `"draw"` | yes |   |   |
+| `challenges[].prizeCredit` | number or null | yes |   | In the major unit |
+| `challenges[].prizeText` | string or null | yes |   |   |
+| `challenges[].shoutOut` | boolean | yes |   |   |
+| `challenges[].state` | `"in"`, `"paying"`, `"open"`, `"closed"`, `"out"` | yes |   | in: they are in it; paying: held while they pay; open: they can join; closed: the last day to join is over; out: the business took them out |
+| `challenges[].people` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | How many are in it |
+| `challenges[].value` | number | yes |   | Theirs so far: also before they join, as it counts then |
+| `challenges[].counted` | boolean | yes |   | Something of theirs counted |
+| `challenges[].started` | boolean | yes |   |   |
+| `challenges[].over` | boolean | yes |   |   |
+| `challenges[].daysLeft` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | Days left with today; 0 once it is over |
+| `challenges[].price` | number | yes |   | What they would pay, in the major unit; 0: free |
+| `challenges[].currency` | string or null | yes |   |   |
+| `challenges[].made` | boolean | yes |   | They made it |
+
+### challenge
+
+For the signed-in customer: one challenge that is on: what counts, their count with the last ones that counted, the numbers they logged, and its board once they are in it: only people who said yes to boards, never anyone under 18. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `challengeId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `challenge` | object | yes |   |   |
+| `challenge.id` | string | yes |   |   |
+| `challenge.name` | string | yes |   |   |
+| `challenge.about` | string or null | yes |   |   |
+| `challenge.picture` | string or null | yes |   | A picture of the host's media library |
+| `challenge.counts` | `"classes"`, `"visits"`, `"workouts"`, `"log"`, `"test"` | yes |   |   |
+| `challenge.unit` | `"km"`, `"miles"`, `"metres"`, `"minutes"`, `"hours"`, `"steps"`, `"reps"` or null | yes |   | What a logged number is of |
+| `challenge.target` | number or null | yes |   | How many make it; null: as many as they can |
+| `challenge.from` | string (date) or null | yes |   |   |
+| `challenge.until` | string (date) or null | yes |   | The last day that counts |
+| `challenge.joinUntil` | string (date) or null | yes |   | The last day to join |
+| `challenge.board` | boolean | yes |   |   |
+| `challenge.bands` | boolean | yes |   | The board shows bands, not places |
+| `challenge.prize` | `"none"`, `"credit"`, `"product"`, `"draw"` | yes |   |   |
+| `challenge.prizeCredit` | number or null | yes |   | In the major unit |
+| `challenge.prizeText` | string or null | yes |   |   |
+| `challenge.shoutOut` | boolean | yes |   |   |
+| `challenge.state` | `"in"`, `"paying"`, `"open"`, `"closed"`, `"out"` | yes |   | in: they are in it; paying: held while they pay; open: they can join; closed: the last day to join is over; out: the business took them out |
+| `challenge.people` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | How many are in it |
+| `challenge.value` | number | yes |   | Theirs so far: also before they join, as it counts then |
+| `challenge.counted` | boolean | yes |   | Something of theirs counted |
+| `challenge.started` | boolean | yes |   |   |
+| `challenge.over` | boolean | yes |   |   |
+| `challenge.daysLeft` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | Days left with today; 0 once it is over |
+| `challenge.price` | number | yes |   | What they would pay, in the major unit; 0: free |
+| `challenge.currency` | string or null | yes |   |   |
+| `challenge.made` | boolean | yes |   | They made it |
+| `classes` | array of string | yes |   | The only classes that count; none named: any |
+| `test` | object or null | yes |   |   |
+| `test.name` | string | yes |   |   |
+| `test.measure` | `"weight"`, `"reps"`, `"time"`, `"distance"`, `"rounds"`, `"score"` or null | yes |   |   |
+| `test.lower` | boolean | yes |   | A lower result is better |
+| `program` | boolean | yes |   | Whoever joins is given a program |
+| `group` | string or null | yes |   | The name of its group |
+| `chat` | object or null | yes |   | Its group's chat, while chats are on and they are in it |
+| `chat.id` | string | yes |   |   |
+| `chat.unread` | number | yes |   |   |
+| `last` | array of object | yes |   |   |
+| `last[].title` | string or null | yes |   |   |
+| `last[].at` | string | yes |   |   |
+| `last[].amount` | number | yes |   |   |
+| `logs` | array of object | yes |   | The newest first |
+| `logs[].id` | string | yes |   |   |
+| `logs[].amount` | number | yes |   |   |
+| `logs[].date` | string | yes |   |   |
+| `logs[].note` | string or null | yes |   |   |
+| `logs[].yours` | boolean | yes |   | False: put right by the business |
+| `boardOf` | object or null | yes |   | Null before they join, for someone under 18, and when it has no board |
+| `boardOf.rows` | array of object | yes |   |   |
+| `boardOf.rows[].name` | string | yes |   |   |
+| `boardOf.rows[].picture` | string or null | yes |   | Their picture (mfl_…), when they have one |
+| `boardOf.rows[].you` | boolean | yes |   |   |
+| `boardOf.rows[].place` | integer or null | yes |   | Equal ones share a place; null in bands |
+| `boardOf.rows[].value` | number or null | yes |   |   |
+| `boardOf.rows[].band` | number or null | yes |   | In bands: at least this many |
+| `boardOf.count` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `boardOf.you` | boolean | yes |   | They said they may be shown on it |
+| `zone` | string | yes |   |   |
+| `today` | string | yes |   |   |
+
+### joinChallenge
+
+Joins the signed-in customer to a challenge that is on. What they did in its days before they joined counts too. Free, or paid for by card in the phone app with payNow. Refused after its last day to join, outside its ages, when it is not for them, and when there is something to pay and payNow was not given. Joining twice changes nothing.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `challengeId` | string | yes | min length 1, max length 64 |   |
+| `payNow` | boolean |   | default `false` | Pay by card in the phone app: the place is held for a few minutes (the business's number) and booked once the payment has gone through. Answers pending, with the order to pay. |
+| `price` | number |   | ≥ 0 | What they were told it costs; refused when it has changed |
+
+#### Output
+
+No fields.
+
+### leaveChallenge
+
+Takes the signed-in customer out of a challenge and off its board at once. They can join again without paying again. What they paid is not given back here.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `challengeId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `left` | boolean | yes |   |   |
+
+### logNumber
+
+Adds a number to the signed-in customer's count in a challenge people log a number for (5 km, 30 minutes), for today or an earlier day of it. Only what the person said they did.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `challengeId` | string | yes | min length 1, max length 64 |   |
+| `amount` | number | yes | &gt; 0, ≤ 200000 |   |
+| `date` | string (date) |   | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))$` | The day they did it (YYYY-MM-DD). Left out: today. |
+| `note` | string |   | max length 120 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+
+### takeOffNumber
+
+Deletes one number the signed-in customer logged by mistake. One the business added to put their count right stays.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `logId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `deleted` | boolean | yes |   |   |
+
+### challengeList
+
+Every challenge of the business's, the ones ending last first: what counts, how many by when, whether it is a draft, on or over, and how many people are in it. `ways` is what this business can count. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+
+#### Input
+
+No fields.
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `challenges` | array of object | yes |   |   |
+| `challenges[].id` | string | yes |   |   |
+| `challenges[].name` | string | yes |   |   |
+| `challenges[].about` | string or null | yes |   |   |
+| `challenges[].picture` | string or null | yes |   | A picture of the host's media library |
+| `challenges[].counts` | `"classes"`, `"visits"`, `"workouts"`, `"log"`, `"test"` | yes |   |   |
+| `challenges[].unit` | `"km"`, `"miles"`, `"metres"`, `"minutes"`, `"hours"`, `"steps"`, `"reps"` or null | yes |   | What a logged number is of |
+| `challenges[].target` | number or null | yes |   | How many make it; null: as many as they can |
+| `challenges[].from` | string (date) or null | yes |   |   |
+| `challenges[].until` | string (date) or null | yes |   | The last day that counts |
+| `challenges[].joinUntil` | string (date) or null | yes |   | The last day to join |
+| `challenges[].board` | boolean | yes |   |   |
+| `challenges[].bands` | boolean | yes |   | The board shows bands, not places |
+| `challenges[].prize` | `"none"`, `"credit"`, `"product"`, `"draw"` | yes |   |   |
+| `challenges[].prizeCredit` | number or null | yes |   | In the major unit |
+| `challenges[].prizeText` | string or null | yes |   |   |
+| `challenges[].shoutOut` | boolean | yes |   |   |
+| `challenges[].phase` | `"draft"`, `"coming"`, `"on"`, `"over"`, `"off"` | yes |   | draft; coming: on Home and not started; on; over: past its last day; off: called off |
+| `challenges[].people` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | How many are in it |
+| `ways` | array of `"classes"`, `"visits"`, `"workouts"`, `"log"`, `"test"` | yes |   |   |
+| `currency` | string or null | yes |   |   |
+| `today` | string | yes |   |   |
+
+### challengePeople
+
+One challenge with everybody in it: how many of theirs count so far, when the last one was, whether they made it, and whether they were given the prize; and how it is set up. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `challengeId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `challenge` | object | yes |   |   |
+| `challenge.id` | string | yes |   |   |
+| `challenge.name` | string | yes |   |   |
+| `challenge.about` | string or null | yes |   |   |
+| `challenge.picture` | string or null | yes |   | A picture of the host's media library |
+| `challenge.counts` | `"classes"`, `"visits"`, `"workouts"`, `"log"`, `"test"` | yes |   |   |
+| `challenge.unit` | `"km"`, `"miles"`, `"metres"`, `"minutes"`, `"hours"`, `"steps"`, `"reps"` or null | yes |   | What a logged number is of |
+| `challenge.target` | number or null | yes |   | How many make it; null: as many as they can |
+| `challenge.from` | string (date) or null | yes |   |   |
+| `challenge.until` | string (date) or null | yes |   | The last day that counts |
+| `challenge.joinUntil` | string (date) or null | yes |   | The last day to join |
+| `challenge.board` | boolean | yes |   |   |
+| `challenge.bands` | boolean | yes |   | The board shows bands, not places |
+| `challenge.prize` | `"none"`, `"credit"`, `"product"`, `"draw"` | yes |   |   |
+| `challenge.prizeCredit` | number or null | yes |   | In the major unit |
+| `challenge.prizeText` | string or null | yes |   |   |
+| `challenge.shoutOut` | boolean | yes |   |   |
+| `challenge.phase` | `"draft"`, `"coming"`, `"on"`, `"over"`, `"off"` | yes |   | draft; coming: on Home and not started; on; over: past its last day; off: called off |
+| `challenge.people` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | How many are in it |
+| `setUp` | object | yes |   |   |
+| `setUp.price` | number or null | yes |   |   |
+| `setUp.otherPrice` | number or null | yes |   |   |
+| `setUp.classTypes` | array of string | yes |   |   |
+| `setUp.test` | string or null | yes |   |   |
+| `setUp.program` | string or null | yes |   |   |
+| `setUp.agesFrom` | number or null | yes |   |   |
+| `setUp.agesTo` | number or null | yes |   |   |
+| `setUp.agesIn` | `"years"`, `"months"` or null | yes |   |   |
+| `setUp.whoCan` | array of `"new"`, `"returning"`, `"locals"`, `"proof"`, `"families"`, `"members"` | yes |   |   |
+| `setUp.whoAway` | number or null | yes |   |   |
+| `setUp.whoPostcodes` | string or null | yes |   |   |
+| `setUp.whoProofs` | array of string | yes |   |   |
+| `setUp.whoPlans` | array of string | yes |   |   |
+| `group` | object or null | yes |   |   |
+| `group.id` | string | yes |   |   |
+| `group.name` | string | yes |   |   |
+| `group.chat` | boolean | yes |   | Its people may chat in it, once chats are on |
+| `shoutOut` | object | yes |   | Its shout-out: only those who made it and said yes to being named |
+| `shoutOut.words` | string or null | yes |   | What it would say; null: nobody to name yet |
+| `shoutOut.postedAt` | string or null | yes |   |   |
+| `people` | array of object | yes |   | Who is furthest first |
+| `people[].entryId` | string | yes |   |   |
+| `people[].personId` | string | yes |   |   |
+| `people[].name` | string | yes |   |   |
+| `people[].paying` | boolean | yes |   | Held while they pay in the app |
+| `people[].value` | number | yes |   |   |
+| `people[].last` | string or null | yes |   | When the last one that counted was |
+| `people[].made` | boolean | yes |   |   |
+| `people[].prizeAt` | string or null | yes |   |   |
+| `people[].paid` | number or null | yes |   | What they paid in the app, in the major unit |
+| `people[].shoutOut` | boolean | yes |   | They said yes to shout-outs |
+| `fixed` | boolean | yes |   | Someone joined: what counts can no longer change |
+
+### saveChallenge
+
+Makes a challenge or changes one, whole: a term left out is emptied. What counts: classes (all or some class types), visits, people's own workouts, a number they log, or the best result in one test; how many (none: as many as they can), from and to, the last day to join, who can join, the price, the board and the prize. `onHome` puts it on everyone's Home; left false it stays as it is, a new one a draft. Never about body weight or body fat. Once someone has joined, what counts stays. An AI's call waits for a person.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Approval | a person approves anyone else's call (`personApproves`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `challengeId` | string |   | min length 1, max length 64 | The one to change; left out, a new one |
+| `name` | string | yes | min length 1, max length 80 |   |
+| `about` | string or null |   | default `null` |   |
+| `picture` | string or null |   | default `null` | From the media library |
+| `counts` | `"classes"`, `"visits"`, `"workouts"`, `"log"`, `"test"` |   | default `"classes"` |   |
+| `unit` | `"km"`, `"miles"`, `"metres"`, `"minutes"`, `"hours"`, `"steps"`, `"reps"` or null |   | default `null` |   |
+| `target` | number or null |   | default `null` |   |
+| `from` | string (date) or null |   | default `null` |   |
+| `until` | string (date) or null |   | default `null` |   |
+| `joinUntil` | string (date) or null |   | default `null` |   |
+| `price` | number or null |   | default `null` | For people on a plan; null: free |
+| `otherPrice` | number or null |   | default `null` | For everybody else; null: the same |
+| `board` | boolean |   | default `true` |   |
+| `bands` | boolean |   | default `false` | The board says "20 or more", never who is ahead |
+| `prize` | `"none"`, `"credit"`, `"product"`, `"draw"` |   | default `"none"` |   |
+| `prizeCredit` | number or null |   | default `null` |   |
+| `prizeText` | string or null |   | default `null` |   |
+| `shoutOut` | boolean |   | default `false` |   |
+| `group` | boolean |   | default `false` | A group for whoever joins |
+| `chat` | boolean |   |   | They chat in it. It also needs Chat in groups, in Community settings |
+| `classTypes` | array of string |   | at most 50 |   |
+| `test` | string or null |   |   |   |
+| `program` | string or null |   |   |   |
+| `agesFrom` | integer or null |   | default `null` |   |
+| `agesTo` | integer or null |   | default `null` |   |
+| `agesIn` | `"years"`, `"months"` or null |   | default `null` |   |
+| `whoCan` | array of `"new"`, `"returning"`, `"locals"`, `"proof"`, `"families"`, `"members"` |   | default `[]` |   |
+| `whoAway` | integer or null |   | default `null` |   |
+| `whoPostcodes` | string or null |   | default `null` |   |
+| `whoProofs` | array of string |   | at most 50, default `[]` |   |
+| `whoPlans` | array of string |   | at most 100 |   |
+| `onHome` | boolean |   | default `false` |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `onHome` | boolean | yes |   |   |
+
+### callOffChallenge
+
+Calls a challenge off for good: it leaves everyone's Home, everybody is out of it, and whoever paid in the app is owed their money back, which a person approves. An AI's call waits for a person.
+
+|  |  |
+| --- | --- |
+| Risk | `destructive` |
+| Audiences | `staff` |
+| Approval | a person approves anyone else's call (`personApproves`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `challengeId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `calledOff` | boolean | yes |   |   |
+
+### addToChallenge
+
+Puts a person in a challenge that is on, for whoever asks at the desk. What they did in its days counts. Anything to pay is taken at the desk: nothing is charged here. The host refuses someone outside its ages or it is not for, whom a person on the staff may let past.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `challengeId` | string | yes | min length 1, max length 64 |   |
+| `personId` | string | yes | min length 1, max length 64 |   |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 12 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway.reason` | string |   | max length 300 | Why, in your words |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `entryId` | string | yes |   |   |
+
+### takeOutOfChallenge
+
+Takes a person out of a challenge: they are off its board at once and can't join it again themselves. What they paid in the app is owed back, which a person approves. An AI's call waits for a person.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Approval | a person approves anyone else's call (`personApproves`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `entryId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `out` | boolean | yes |   |   |
+
+### putCountRight
+
+Adds to a person's count in a challenge, or takes from it (a number below 0), with why. A class ticked or unticked counts by itself: this is for what the app doesn't know of. Not for a result in a test, which is put right on the result. An AI's call waits for a person.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Approval | a person approves anyone else's call (`personApproves`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `entryId` | string | yes | min length 1, max length 64 |   |
+| `amount` | number | yes | ≥ -200000, ≤ 200000 |   |
+| `note` | string | yes | min length 1, max length 120 | Why. The person reads it. |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+
+### messageChallenge
+
+Posts to everybody in a challenge as the business, in the challenge's group: only they read it. Refused when it has no group. An AI's call waits for a person.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Approval | a person approves anyone else's call (`personApproves`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `challengeId` | string | yes | min length 1, max length 64 |   |
+| `words` | string | yes | min length 1, max length 2000 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `postId` | string | yes |   |   |
+
+### givePrizes
+
+Gives the challenge's prize to people who made it, after someone looked: credit goes on their account; a product or an entry in a draw is written down as given, and handed over or drawn by hand. Each is given once, however often this is called. Credit over what the person giving it may give waits for an admin.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `challengeId` | string | yes | min length 1, max length 64 |   |
+| `entryIds` | array of string | yes | at least 1, at most 100 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `given` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `waiting` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | Credit that waits for an admin's approval |
+| `not` | array of object | yes |   |   |
+| `not[].entryId` | string | yes |   |   |
+| `not[].why` | string | yes |   |   |
+
+### undoPrize
+
+Writes a prize down as not given after all: Give was pressed for the wrong person, or an admin said no to the credit. Credit already on their account stays there until someone takes it back (credit.takeBack).
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `entryId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `entryId` | string | yes |   |   |
+
+### shoutOutChallenge
+
+Posts on Home, once, as the business, the first names of whoever made the challenge and said yes to shout-outs (challengePeople's shoutOut says it first). Someone who didn't say yes is never named, nor anyone under 18.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `challengeId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `postId` | string | yes |   |   |
+
 ## Automations
 
 ### tellOfReport
@@ -1261,6 +1825,24 @@ No fields.
 | Trigger | schedule, 30 3 * * * |
 | Steps | `clear` Delete what is past its time |
 
+### challengeEntered
+
+**Keep a challenge's group to who is in it.** When someone joins a challenge that has a group, puts them in the group; when they leave the challenge or are taken out, takes them out of the group. For a child it is their parents, never the child. Someone who left only the group is not put back.
+
+|  |  |
+| --- | --- |
+| Trigger | record on community.entry (created, updated) |
+| Steps | `place` Put them in the group, or take them out |
+
+### fillChallengeGroup
+
+**Fill a challenge's new group.** When a challenge is given a group after people joined, puts in up to 500 of them, and for a child their parents.
+
+|  |  |
+| --- | --- |
+| Trigger | fieldChanged on community.challenge, field group |
+| Steps | `fill` Put in the people in the challenge |
+
 ## Groups for a class type
 
 A group whose people are whoever books a class type, added as they book. On only while [bookings](/packs/bookings/) is installed and on.
@@ -1283,6 +1865,29 @@ A group whose people are whoever books a class type, added as they book. On only
 | Trigger | record on community.group (created) |
 | Steps | `fill` Put in the people who booked it |
 
+## Challenges for some classes
+
+A challenge can count only the class types you pick. On only while [bookings](/packs/bookings/) is installed and on.
+
+## Challenges with a test or a program
+
+A challenge can count the best result in a test, and give whoever joins a program. On only while [programs](/packs/programs/) is installed and on.
+
+### giveProgram
+
+**Give the program that goes with a challenge.** When someone joins a challenge that comes with a program, gives it to them from that day, or from the challenge's first day. Someone given it for this challenge already is left as they are.
+
+|  |  |
+| --- | --- |
+| Trigger | record on community.entry (created, updated) |
+| Steps | `find` Find the challenge's program and whether they have it; `give` Give it to them; `keep` Keep that they have it |
+
+It may also call [`x.programs.assign`](/packs/programs/tools/#assign).
+
+## Challenges for people on some plans
+
+A challenge can be only for people on the plans you pick. On only while [memberships](/packs/memberships/) is installed and on.
+
 ## Core operations it may call
 
 The operations its code may call through `ctx.ops`, as its manifest asks for them.
@@ -1294,11 +1899,18 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`circle.tell`](/reference/operations/circle/#circletell)
 - [`circle.whoJoins`](/reference/operations/circle/#circlewhojoins)
 - [`content.list`](/reference/operations/content/#contentlist)
+- [`credit.giveForTool`](/reference/operations/credit/#creditgivefortool)
 - [`extensionSettings.list`](/reference/operations/extensionsettings/#extensionsettingslist)
 - [`me.family`](/reference/operations/me/#mefamily)
 - [`notification.send`](/reference/operations/notification/#notificationsend)
+- [`order.letGo`](/reference/operations/order/#orderletgo)
+- [`order.startHeld`](/reference/operations/order/#orderstartheld)
 - [`person.find`](/reference/operations/person/#personfind)
 - [`public.list`](/reference/operations/public/#publiclist)
 - [`settings.get`](/reference/operations/settings/#settingsget)
+- [`settings.timezone`](/reference/operations/settings/#settingstimezone)
+- [`tally.board`](/reference/operations/tally/#tallyboard)
+- [`tally.list`](/reference/operations/tally/#tallylist)
+- [`tally.mine`](/reference/operations/tally/#tallymine)
 
 Host modules it asks for: `ops`.
