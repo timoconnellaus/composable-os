@@ -37,6 +37,7 @@ import {
   publishChanges,
   pushEdit,
   putInPhase,
+  rebaseUndo,
   redo,
   redoLabel,
   removeBlocks,
@@ -77,6 +78,7 @@ import {
   type ReactNode,
   type PointerEvent as ReactPointerEvent,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -338,11 +340,16 @@ export function ProgramPage({
   const pills = sessionPills(layout, week);
 
   // --- Edits and undo ---
-  const doc: Doc = { layout, title };
-  const base = stack ?? undoStack(doc);
+  // What was saved somewhere else and came in is under the coach's own steps, not one of them.
+  const base = useMemo(
+    () => rebaseUndo<Doc>(stack ?? undoStack({ layout, title }), { layout, title }),
+    [stack, layout, title],
+  );
+  const stackNow = useRef(base);
+  stackNow.current = base;
   const apply = (next: Doc) => {
     if (!same(next.layout, layout)) copy.change(next.layout);
-    else if (next.title !== title) copy.rename(next.title);
+    if (next.title !== title) copy.rename(next.title);
   };
   /** The open session's blocks in another state of the program. */
   const blocksAt = (l: Layout) => l.weeks[written]?.sessions[sessionIndex]?.blocks ?? [];
@@ -621,6 +628,15 @@ export function ProgramPage({
     if (savedAs.current !== "saved" && copy.state === "saved") tellSaved.current?.();
     savedAs.current = copy.state;
   }, [copy.state]);
+  // Left with a change not saved yet: its edge is told once that has landed.
+  const onceSaved = copy.onceSaved;
+  useEffect(
+    () => () => {
+      if (savedAs.current === "saved") return;
+      void onceSaved().then(() => tellSaved.current?.());
+    },
+    [onceSaved],
+  );
   const tellPlace = useRef(edge.onPlace);
   tellPlace.current = edge.onPlace;
   useEffect(() => {
@@ -637,7 +653,11 @@ export function ProgramPage({
       return;
     }
     try {
-      await copy.saveNow();
+      // The header says why it was not saved; the version before it is not published in its place.
+      if (!(await copy.saveNow())) {
+        setPublishing(false);
+        return;
+      }
       const out = await publish.mutateAsync({ object: "programs.program", id: programId });
       setSaid(t("gym.programs.publishedAsVersion", { version: out.version }));
       setPublishing(false);
@@ -655,14 +675,40 @@ export function ProgramPage({
     setPublishing(false);
   };
   const doRestore = async (version: number) => {
-    const out = await restore.mutateAsync({ object: "programs.program", id: programId, version });
-    const next = out.record.values.layout as Layout;
-    const name = String(out.record.values.title ?? title);
-    copy.reset(next, name);
-    setStack(
-      pushEdit(base, { layout: next, title: name }, t("gym.programs.versionRestored", { version })),
-    );
+    // One object: asked for twice it is the same restore, done once.
+    const input = { object: "programs.program", id: programId, version };
+    const done = await copy.putBack(async () => {
+      const { record } = await restore.mutateAsync(input);
+      const next = record.values.layout as Layout;
+      const name = String(record.values.title ?? title);
+      // What saving first may have brought in is already in the steps to undo.
+      setStack(
+        pushEdit(
+          stackNow.current,
+          { layout: next, title: name },
+          t("gym.programs.versionRestored", { version }),
+        ),
+      );
+      return record;
+    });
+    // What waits could not be saved, and the header says why.
+    if (!done) return;
     setSaid(t("gym.programs.versionRestored", { version }));
+  };
+
+  /** The other's change in place of the coach's; undo brings the coach's back. */
+  const takeTheirs = () => {
+    const both = copy.settle("theirs");
+    if (!both) return;
+    const { doc, mine } = both;
+    // Undone, the coach's change is back and the rest of the other's is still there.
+    setStack(
+      pushEdit(
+        rebaseUndo<Doc>(base, { layout: mine.layout, title: mine.title }),
+        { layout: doc.layout, title: doc.title },
+        t("gym.programs.builder.tookTheirs"),
+      ),
+    );
   };
 
   // --- The header ---
@@ -689,13 +735,31 @@ export function ProgramPage({
       <span className="flex items-center gap-1.5" data-testid="save-state">
         <CloudOffIcon className="size-4 text-muted-foreground" aria-hidden />
         <FieldError className="flex items-center gap-1 text-sm">
-          {t("gym.programs.builder.notSaved")} ·
-          <Pressable
-            className="underline-offset-2 hover:underline"
-            press={{ onClick: () => void copy.saveNow() }}
-          >
-            {t("gym.programs.builder.retry")}
-          </Pressable>
+          {copy.message ?? t("gym.programs.builder.notSaved")} ·
+          {copy.clash ? (
+            <>
+              <Pressable
+                className="underline-offset-2 hover:underline"
+                press={{ onClick: () => void copy.settle("mine") }}
+              >
+                {t("gym.programs.builder.keepMine")}
+              </Pressable>
+              ·
+              <Pressable
+                className="underline-offset-2 hover:underline"
+                press={{ onClick: takeTheirs }}
+              >
+                {t("gym.programs.builder.useTheirs")}
+              </Pressable>
+            </>
+          ) : (
+            <Pressable
+              className="underline-offset-2 hover:underline"
+              press={{ onClick: () => void copy.saveNow() }}
+            >
+              {t("gym.programs.builder.retry")}
+            </Pressable>
+          )}
         </FieldError>
       </span>
     ) : (
