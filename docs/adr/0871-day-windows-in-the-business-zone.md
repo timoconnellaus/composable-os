@@ -56,3 +56,8 @@ Today and stage 52's reports need the same day too, so it is one function.
   one that wants the local day's instants uses a date-range filter.
 - Two instants that are the same local day in one zone may be two days in another: a business that
   changes its zone sees its history regrouped, as rostering and pay periods already do.
+
+## Note (2026-12-25, stage 168, ADR 2285): one location's zone
+
+With a `location` filter set to one location, `:today`, `:zone` and the date presets are that
+location's. For all of them they are the organisation's, as before.

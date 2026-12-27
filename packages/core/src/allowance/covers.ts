@@ -1,12 +1,14 @@
 // What on sale would pay for something a Person's own pass does not (stage 182, ADR 2423), for the
 // refusal's words: "Your Off-peak pass doesn't cover this. These do: Unlimited, 2 a week." Read from
 // what each plan and pass type grants, by the same conditions a spend is judged by, so the answer is
-// never a guess of the pack's own. Never one the Person could not buy: too young or too old for it, or
-// not one of the people it is for.
+// never a guess of the pack's own. Never one the Person could not buy (too young or too old for it, not
+// one of the people it is for, or without a level it needs), nor one that does not work where it is.
 import { ageRange, withinAges } from "@composable-os/sdk";
 import { ageOn, agesInForce, birthDateOf, businessDayAt, loadAgeSettings } from "../ages/index.ts";
 import { listObjects } from "../fields/index.ts";
 import type { GrantDefinition, ObjectDefinition } from "../fields/types.ts";
+import { homeOf, mainLocation } from "../locations/home.ts";
+import { answerItem, askedItems, enough, needFacts, needsOfRecords } from "../needs/facts.ts";
 import type { HandlerContext } from "../operation.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { jsonList } from "../records/common.ts";
@@ -68,6 +70,33 @@ function theirsToBuy(ctx: HandlerContext, personId: string) {
   };
 }
 
+/** Which of an object's records on sale this Person has what is needed for (ADR 2170), by id. */
+async function withNeeds(
+  ctx: HandlerContext,
+  item: ObjectDefinition,
+  ids: readonly string[],
+  personId: string,
+): Promise<ReadonlySet<string>> {
+  if (!item.needs || !ids.length) return new Set(ids);
+  const asked = await needsOfRecords(ctx.db, item, ids);
+  const needs = [...asked.values()].flatMap((one) => one.needs ?? []);
+  if (!needs.length) return new Set(ids);
+  const today = await businessDayAt(ctx.db, ctx.now);
+  const facts = await needFacts(ctx.db, needs, [personId], today);
+  const born = (await birthDateOf(ctx.db, personId))?.birthDate;
+  return new Set(
+    ids.filter((id) => {
+      const need = asked.get(id)?.needs;
+      if (!need) return true;
+      if (need.under !== null && born && ageOn(born, today) >= need.under) return true;
+      return enough(
+        need,
+        askedItems(need).map((one) => answerItem(facts, one, personId)),
+      );
+    }),
+  );
+}
+
 /** The names of what is on sale to the public, to this Person, that covers `values`: at most three. */
 export async function whatCovers(
   ctx: HandlerContext,
@@ -77,9 +106,12 @@ export async function whatCovers(
 ): Promise<string[]> {
   const names: string[] = [];
   const canBuy = theirsToBuy(ctx, personId);
+  const [home, main] = await Promise.all([homeOf(ctx.db, personId), mainLocation(ctx.db)]);
+  const places = { home, main };
   for (const { item, set, holder } of sellers(object)) {
     const when = item.public?.when;
-    const def = holderOf(listObjects().find((o) => o.name === holder) as ObjectDefinition);
+    const held = listObjects().find((o) => o.name === holder) as ObjectDefinition;
+    const def = holderOf(held);
     const state = when && !Array.isArray(when) ? (when as { field: string; in?: unknown }) : null;
     const field = state ? item.fields.find((f) => f.name === state.field) : undefined;
     const column = field ? viewColumnOf(field) : null;
@@ -90,11 +122,20 @@ export async function whatCovers(
       .where(column as never, "in", jsonList(state.in.map(String)) as never)
       .limit(READ)
       .execute()) as Values[];
-    for (const row of rows) {
-      const record = rowValues(item, row);
+    const fits = rows.flatMap((row) => {
+      const [id, record] = [String(row.id), rowValues(item, row)];
+      const given = { object: held, values: granted(record, id, set) };
+      return covers(def, object, values, given, places) ? [{ id, record }] : [];
+    });
+    const ready = await withNeeds(
+      ctx,
+      item,
+      fits.map((one) => one.id),
+      personId,
+    );
+    for (const { id, record } of fits) {
       const name = record[item.titleField];
-      if (typeof name !== "string" || !name || names.includes(name)) continue;
-      if (!covers(def, object, values, granted(record, String(row.id), set))) continue;
+      if (typeof name !== "string" || !name || names.includes(name) || !ready.has(id)) continue;
       if (await canBuy(item, record)) names.push(name);
       if (names.length === NAMED) return names;
     }

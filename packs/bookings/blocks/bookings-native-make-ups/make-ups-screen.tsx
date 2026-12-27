@@ -24,6 +24,7 @@ import { Button } from "../native-base/button.tsx";
 import { ItemRow } from "../native-base/item-row.tsx";
 import { List } from "../native-base/list.tsx";
 import { Banner, Notice } from "../native-base/notice.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
@@ -140,9 +141,7 @@ function MakeUpClasses({
           <Button quiet label={t("gym.app.home.tryAgain")} onPress={using.again} />
         </>
       ) : using.loading ? (
-        <Text tone="muted" accessibilityRole="progressbar">
-          {t("gym.makeUp.loading")}
-        </Text>
+        <PageSkeleton inPage shape="list" label="the classes it takes" />
       ) : using.classes.length ? (
         <List>
           {using.classes.map((klass, i) => (

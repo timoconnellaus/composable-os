@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [bookings](/packs/bookings/screens/) |
 | Add it | `cos add bookings-desk` |
 | Files | `desk.tsx`, `LICENSE` |
-| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-input](/reference/blocks/ui-input/), [ui-select](/reference/blocks/ui-select/), [ui-radio-group](/reference/blocks/ui-radio-group/), [ui-checkbox](/reference/blocks/ui-checkbox/), [ui-field](/reference/blocks/ui-field/), [ui-let-past](/reference/blocks/ui-let-past/) |
+| Depends on | [bookings-parts](/reference/blocks/bookings-parts/), [bookings-one-to-one-parts](/reference/blocks/bookings-one-to-one-parts/), [ui-button](/reference/blocks/ui-button/), [ui-checkbox](/reference/blocks/ui-checkbox/), [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-let-past](/reference/blocks/ui-let-past/), [ui-page-skeleton](/reference/blocks/ui-page-skeleton/), [ui-radio-group](/reference/blocks/ui-radio-group/), [ui-select](/reference/blocks/ui-select/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-bookings` |
 
 ## Operations it calls
@@ -25,6 +25,8 @@ Through its hooks; the host decides what each caller may do.
 
 - [`x.bookings.day`](/packs/bookings/tools/#day)
 - [`x.bookings.bookFor`](/packs/bookings/tools/#bookfor)
+- [`x.bookings.whatToBring`](/packs/bookings/tools/#whattobring)
+- [`x.bookings.changeGear`](/packs/bookings/tools/#changegear)
 - [`x.bookings.findPeople`](/packs/bookings/tools/#findpeople)
 - [`person.birthDate.set`](/reference/operations/person/#personbirthdateset)
 - [`person.ages`](/reference/operations/person/#personages)

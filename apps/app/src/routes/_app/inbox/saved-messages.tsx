@@ -5,11 +5,17 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { NoInboxAccess, useTextsAccess } from "#/components/inbox/access";
 import { PageLayout } from "#/components/layout/page-layout";
+import { opensWith, readDrawn } from "#/lib/page-reads";
 import { textsHooks } from "#/lib/texts";
 import { SavedTexts } from "../../../../../../blocks/web-conversation/saved-texts.tsx";
 
 export const Route = createFileRoute("/_app/inbox/saved-messages")({
-  staticData: { pageWidth: "standard" },
+  staticData: { pageWidth: "standard", skeleton: "form" },
+  loader: (page) =>
+    opensWith(page, [
+      page.context.navPermissions.includes("texts:send") &&
+        readDrawn(() => <SavedTexts texts={textsHooks} sample="Aroha" />),
+    ]),
   component: SavedMessagesPage,
 });
 

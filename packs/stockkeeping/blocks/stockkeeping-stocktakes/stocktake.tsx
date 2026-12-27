@@ -31,6 +31,7 @@ import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { ItemSheet } from "../ui-item-sheet/item-sheet.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { QueueGroup, WorkRow } from "../ui-queue/queue.tsx";
 
 type Stock = Pick<
@@ -139,7 +140,7 @@ export function StocktakeSheet({
         {read.error ? (
           <FieldError>{refusalWords(read.error)}</FieldError>
         ) : (
-          <p aria-busy="true">Loading the stocktake…</p>
+          <PageSkeleton inPage shape="table" label="the stocktake" />
         )}
       </ItemSheet>
     );
@@ -278,7 +279,7 @@ export function StocktakeSheet({
         {found.error ? (
           <FieldError>{refusalWords(found.error)}</FieldError>
         ) : search.trim().length < 2 ? null : found.isPending ? (
-          <p aria-busy="true">Looking…</p>
+          <PageSkeleton inPage shape="list" label="the parts" />
         ) : results.length === 0 ? (
           <EmptyState title="No part with that name" />
         ) : (

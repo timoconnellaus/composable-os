@@ -36,6 +36,7 @@ type Hooks = Pick<
   | "useSavePassType"
   | "usePlanChoices"
   | "useProofKinds"
+  | "useNeedsChoices"
   | "useStaffPassTypes"
 >;
 
@@ -118,6 +119,8 @@ export function PlansAndPasses({
         plan={plan}
         plans={plans.data.plans}
         currency={currency}
+        leaving={plans.data.leaving}
+        locations={plans.data.locations}
         proofsHref={links ? "/settings/proof" : undefined}
         backHref={links?.screen("plans")}
         recordHref={plan && links ? links.record(PLAN, plan.id) : undefined}
@@ -149,6 +152,7 @@ export function PlansAndPasses({
         pass={passType}
         plans={plans.data.plans}
         currency={currency}
+        locations={plans.data.locations}
         proofsHref={links ? "/settings/proof" : undefined}
         backHref={links?.screen("plans")}
         recordHref={passType && links ? links.record(PASSTYPE, passType.id) : undefined}

@@ -20,7 +20,7 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `people`, position 30 |
-| Behaviours | [`ages`](/reference/behaviours/#ages), [`whoCan`](/reference/behaviours/#whocan), [`public`](/reference/behaviours/#public), [`sellable`](/reference/behaviours/#sellable), [`agreements`](/reference/behaviours/#agreements) |
+| Behaviours | [`ages`](/reference/behaviours/#ages), [`whoCan`](/reference/behaviours/#whocan), [`needs`](/reference/behaviours/#needs), [`worksAt`](/reference/behaviours/#worksat), [`public`](/reference/behaviours/#public), [`sellable`](/reference/behaviours/#sellable), [`agreements`](/reference/behaviours/#agreements) |
 
 ### Fields
 
@@ -42,6 +42,8 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
 | `untilMinute` | `number` | Classes before |   | min 1; max 1440 | A class must start before this time of day (minutes after local midnight: 960 is 16:00, 1440 the end of the day). Empty: any. |
 | `sessionUses` | `number` | A one to one takes |   | min 1; max 100 | How many of its classes one one-to-one session takes: 2, and two classes a week is two classes or one session. Empty: as many as the service says. |
 | `makeUps` | `boolean` | Missed classes can be made up |   | a person's to change | Where the Class settings give make-ups. Off: customers on it never get one. Empty: they do. |
+| `worksAt` | `select` | Where it works |   | one of `every`, `home`, `chosen`; a person's to change | Every location, the location the person calls home, or the ones chosen. Empty: every location. |
+| `locations` | `relation` | Locations |   | to `location`, many; a person's to change | The locations it works at, when they are chosen. |
 | `opensDays` | `number` | Booking opens (days before) |   | min 0; max 56; a person's to change | People on it may book this many days before a class. Empty: the usual number. Someone holding more than one gets the longest. |
 | `closesMinutes` | `number` | Booking closes (minutes before) |   | min 0; max 10080; a person's to change | People on it may book until this many minutes before a class (0: until it starts). Empty: the usual time. |
 | `repeatsClasses` | `boolean` | Can repeat a class every week |   | a person's to change | Asked only when the Class settings let chosen plans repeat a class. Then people on it can have the same class booked for them every week. |
@@ -55,6 +57,7 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
 | `whoPostcodes` | `text` | Postcodes |   | a person's to change | For Locals: 2261, 2260, 2250. |
 | `whoProofs` | `relation` | Proof of |   | to `proof`, many; a person's to change | For People with proof: any one of these. Empty: any kind. |
 | `whoPlans` | `relation` | On these plans |   | to `memberships.plan`, many; a person's to change | For People on a plan. Empty: any plan. |
+| `needs` | `document` | Needs |   | a person's to change | What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`). needs.choices lists what can be asked for. Empty: nothing. |
 | `trialDays` | `number` | Free trial (days) |   | min 0; max 90 | Empty or 0: charged from the start. A person gets one trial on any plan. |
 | `includesOnline` | `boolean` | Includes online courses |   |   | Members on this plan get every online course, online programs included, at no extra cost. |
 | `pauseMinDays` | `number` | Shortest pause (days) |   | min 1; max 366 | Staff pause a membership for at least this long. Empty: 1 day. |
@@ -67,12 +70,19 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
 | `tooOldPlan` | `relation` | The plan they move to |   | to `memberships.plan` |   |
 | `tooOldPrice` | `relation` | At this price |   | to `memberships.price` |   |
 | `showAs` | `select` | Show its prices as |   | one of `weeks`, `always`, `never` |   |
+| `noticeCount` | `number` | Notice |   | min 0; max 366; a person's to change | How much notice customers give before they leave. Empty or 0: none. |
+| `noticeUnit` | `select` | Notice is counted in |   | one of `days`, `weeks`, `months`, `payments`; a person's to change |   |
+| `leaveEarly` | `select` | Leaving during a contract |   | one of `staff`, `amount`, `share`, `free`; a person's to change | Never more than what is left to pay. Empty: nothing is asked. |
+| `leaveAmount` | `currency` | Leaving fee |   | min 0; a person's to change | With a set amount. A price can have its own. |
+| `leaveShare` | `number` | Share of what is left (%) |   | min 1; max 100; a person's to change |   |
+| `leaveReasons` | `text` | Free with proof for |   | a person's to change | Reasons that make leaving free, with commas between. Staff say yes or no. |
 | `status` | `select` | Status |   | one of `draft`, `on_sale`, `retired`; default `"draft"` |   |
 
 ### Relations
 
 - `services` → `bookings.service` (many)
 - `classTypes` → `bookings.classtype` (many)
+- `locations` → `location` (many)
 - `rooms` → `bookings.room` (many)
 - `whoProofs` → `proof` (many)
 - `whoPlans` → `memberships.plan` (many)
@@ -98,6 +108,13 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
     "proofs": "whoProofs",
     "plans": "whoPlans"
   },
+  "needs": {
+    "field": "needs"
+  },
+  "worksAt": {
+    "field": "worksAt",
+    "locations": "locations"
+  },
   "public": {
     "read": [
       "title",
@@ -113,12 +130,16 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
       "weekdays",
       "fromMinute",
       "untilMinute",
-      "rooms",
-      "roomUses",
+      "worksAt",
+      "locations",
       "agesFrom",
       "agesTo",
       "agesIn",
+      "needs",
+      "rooms",
+      "roomUses",
       "trialDays",
+      "includesOnline",
       "opensDays",
       "closesMinutes"
     ],
@@ -131,6 +152,18 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
   },
   "sellable": {
     "price": "price",
+    "usedIn": {
+      "online": [
+        {
+          "first": [
+            "includesOnline"
+          ],
+          "in": [
+            true
+          ]
+        }
+      ]
+    },
     "tax": {
       "code": "txcd_50021001"
     },
@@ -158,6 +191,24 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
         "saleWindow": {
           "from": "saleFrom",
           "until": "saleTo"
+        },
+        "contract": "contract",
+        "stops": "stops",
+        "leaveAmount": "leaveAmount"
+      },
+      "leaving": {
+        "settings": {
+          "on": "leavingOn",
+          "tellDays": "contractTellDays",
+          "startWithin": "startWithin"
+        },
+        "plan": {
+          "noticeCount": "noticeCount",
+          "noticeUnit": "noticeUnit",
+          "early": "leaveEarly",
+          "amount": "leaveAmount",
+          "share": "leaveShare",
+          "reasons": "leaveReasons"
         }
       },
       "payDay": {
@@ -185,7 +236,8 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
         "price": "price",
         "name": "name",
         "amount": "amount",
-        "order": "position"
+        "order": "position",
+        "kept": "kept"
       },
       "trialDays": "trialDays",
       "pause": {
@@ -211,7 +263,9 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
           "classTypes": "item.classTypes",
           "weekdays": "item.weekdays",
           "fromMinute": "item.fromMinute",
-          "untilMinute": "item.untilMinute"
+          "untilMinute": "item.untilMinute",
+          "worksAt": "item.worksAt",
+          "locations": "item.locations"
         },
         "from": "from",
         "until": "until",
@@ -266,6 +320,9 @@ One price of a membership plan: how much, how often it is paid, how long it last
 | `lengthUnit` | `select` | Lasts for a number of |   | one of `none`, `weeks`, `months`, `payments`; default `"none"` |   |
 | `length` | `number` | How many |   | min 1; max 520 |   |
 | `next` | `relation` | Then moves to |   | to `memberships.price` | The price it moves to by itself when its length is over. Empty: it keeps going at the same price. |
+| `contract` | `boolean` | They agree to stay that long |   | a person's to change | For a price that moves to another: on, its length is a contract; off, a short price to begin with. |
+| `stops` | `boolean` | Stops when its length is over |   | a person's to change | Off: it keeps going at the same price, or moves to another. |
+| `leaveAmount` | `currency` | Its own leaving fee |   | min 0; a person's to change | Empty: the plan's. |
 | `position` | `number` | Order |   | min 0; max 1000 |   |
 | `shown` | `select` | Shown on the list of plans |   | one of `shown`, `hidden`; default `"shown"` |   |
 | `whoCan` | `multiSelect` | Who can have it |   | one of `new`, `returning`, `locals`, `proof`, `families`, `members`; a person's to change | Empty: anyone. The host asks when someone buys, wherever they buy. |
@@ -309,6 +366,8 @@ One price of a membership plan: how much, how often it is paid, how long it last
       "lengthUnit",
       "length",
       "next",
+      "contract",
+      "stops",
       "position",
       "saleFrom",
       "saleTo"
@@ -349,6 +408,7 @@ A fee taken once, with the first payment on a membership plan. A customer who mo
 | `plan` | `relation` | Plan | yes | to `memberships.plan` |   |
 | `price` | `relation` | Only with this price |   | to `memberships.price` | Empty: with every price of the plan. |
 | `amount` | `currency` | Amount | yes | min 0 |   |
+| `kept` | `boolean` | Kept when they leave in the cooling-off days |   | a person's to change |   |
 | `position` | `number` | Order |   | min 0; max 1000 |   |
 
 ### Relations
@@ -366,7 +426,7 @@ A member's membership: granted by the host when their subscription to a plan sta
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `people`, position 31 |
-| Behaviours | [`states`](/reference/behaviours/#states), [`joined`](/reference/behaviours/#joined), [`customer`](/reference/behaviours/#customer), [`allowance`](/reference/behaviours/#allowance) |
+| Behaviours | [`worksAt`](/reference/behaviours/#worksat), [`states`](/reference/behaviours/#states), [`joined`](/reference/behaviours/#joined), [`customer`](/reference/behaviours/#customer), [`allowance`](/reference/behaviours/#allowance) |
 | Indexes | `person`; `plan`; `subscription`; `status` |
 
 ### Fields
@@ -387,6 +447,8 @@ A member's membership: granted by the host when their subscription to a plan sta
 | `fromMinute` | `number` | Classes from |   | min 0; max 1440; read-only | A class must start at or after this time of day (minutes after local midnight: 540 is 09:00). Empty: any. |
 | `untilMinute` | `number` | Classes before |   | min 0; max 1440; read-only | A class must start before this time of day (minutes after local midnight: 960 is 16:00, 1440 the end of the day). Empty: any. |
 | `sessionUses` | `number` | A one to one takes |   | min 1; max 100; read-only | How many of its classes one one-to-one session takes: 2, and two classes a week is two classes or one session. Empty: as many as the service says. |
+| `worksAt` | `select` | Where it works |   | one of `every`, `home`, `chosen`; read-only | Every location, the location the person calls home, or the ones chosen. Empty: every location. |
+| `locations` | `relation` | Locations |   | to `location`, many; read-only | The locations it works at, when they are chosen. |
 | `from` | `datetime` | From |   | read-only |   |
 | `until` | `datetime` | Until |   | read-only | When it stops: set when it is ending, has ended, or a payment is failing. |
 | `status` | `select` | Status |   | one of `trialing`, `active`, `past_due`, `unpaid`, `paused`, `ended` |   |
@@ -398,6 +460,7 @@ A member's membership: granted by the host when their subscription to a plan sta
 - `plan` → `memberships.plan`
 - `services` → `bookings.service` (many)
 - `classTypes` → `bookings.classtype` (many)
+- `locations` → `location` (many)
 
 ### Behaviour declarations
 
@@ -406,6 +469,11 @@ A member's membership: granted by the host when their subscription to a plan sta
 
 ```json
 {
+  "worksAt": {
+    "field": "worksAt",
+    "locations": "locations",
+    "follows": "plan"
+  },
   "states": {
     "field": "status",
     "initial": "active",
@@ -511,6 +579,8 @@ A member's membership: granted by the host when their subscription to a plan sta
       "weekdays",
       "fromMinute",
       "untilMinute",
+      "worksAt",
+      "locations",
       "from",
       "until",
       "status"
@@ -541,6 +611,10 @@ A member's membership: granted by the host when their subscription to a plan sta
               "in": "covers"
             },
             {
+              "field": "location",
+              "worksAt": true
+            },
+            {
               "field": "classType",
               "in": "classTypes"
             },
@@ -568,6 +642,10 @@ A member's membership: granted by the host when their subscription to a plan sta
               "empty": "none"
             },
             {
+              "field": "placeId",
+              "worksAt": true
+            },
+            {
               "field": "serviceId",
               "in": "services"
             },
@@ -592,6 +670,10 @@ A member's membership: granted by the host when their subscription to a plan sta
               "field": "roomId",
               "in": "plan.rooms",
               "empty": "none"
+            },
+            {
+              "field": "placeId",
+              "worksAt": true
             }
           ],
           "apart": {
@@ -623,7 +705,7 @@ A pass bought once: a class pack of N that expires, a day pass for so many days 
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `people`, position 32 |
-| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`ages`](/reference/behaviours/#ages), [`whoCan`](/reference/behaviours/#whocan), [`public`](/reference/behaviours/#public), [`sellable`](/reference/behaviours/#sellable), [`agreements`](/reference/behaviours/#agreements) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`ages`](/reference/behaviours/#ages), [`whoCan`](/reference/behaviours/#whocan), [`needs`](/reference/behaviours/#needs), [`worksAt`](/reference/behaviours/#worksat), [`public`](/reference/behaviours/#public), [`sellable`](/reference/behaviours/#sellable), [`agreements`](/reference/behaviours/#agreements) |
 
 ### Fields
 
@@ -645,6 +727,8 @@ A pass bought once: a class pack of N that expires, a day pass for so many days 
 | `fromMinute` | `number` | Classes from |   | min 0; max 1440 | A class must start at or after this time of day (minutes after local midnight: 540 is 09:00). Empty: any. |
 | `untilMinute` | `number` | Classes before |   | min 1; max 1440 | A class must start before this time of day (minutes after local midnight: 960 is 16:00, 1440 the end of the day). Empty: any. |
 | `rooms` | `relation` | Rooms |   | to `bookings.room`, many | The rooms it pays for, when it pays for rooms. Empty: every one. |
+| `worksAt` | `select` | Where it works |   | one of `every`, `home`, `chosen`; a person's to change | Every location, the location the person calls home, or the ones chosen. Empty: every location. |
+| `locations` | `relation` | Locations |   | to `location`, many; a person's to change | The locations it works at, when they are chosen. |
 | `sessionUses` | `number` | A one to one takes |   | min 1; max 100 | How many of its classes one one-to-one session takes: 2, and two classes a week is two classes or one session. Empty: as many as the service says. |
 | `makeUps` | `boolean` | Missed classes can be made up |   | a person's to change | Where the Class settings give make-ups. Off: customers on it never get one. Empty: they do. |
 | `opensDays` | `number` | Booking opens (days before) |   | min 0; max 56; a person's to change | People on it may book this many days before a class. Empty: the usual number. Someone holding more than one gets the longest. |
@@ -658,6 +742,7 @@ A pass bought once: a class pack of N that expires, a day pass for so many days 
 | `whoPostcodes` | `text` | Postcodes |   | a person's to change | For Locals: 2261, 2260, 2250. |
 | `whoProofs` | `relation` | Proof of |   | to `proof`, many; a person's to change | For People with proof: any one of these. Empty: any kind. |
 | `whoPlans` | `relation` | On these plans |   | to `memberships.plan`, many; a person's to change | For People on a plan. Empty: any plan. |
+| `needs` | `document` | Needs |   | a person's to change | What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`). needs.choices lists what can be asked for. Empty: nothing. |
 | `onePerPerson` | `boolean` | Intro offer: one per person |   |   | A person buys one of these once, across every pass type marked so, signed in. |
 | `suggestPlan` | `relation` | Plan to suggest before it ends |   | to `memberships.plan` | Three days before the pass ends, its customer is emailed this plan, once. Empty: nothing is sent. |
 | `status` | `select` | Status |   | one of `draft`, `on_sale`, `retired`; default `"draft"` |   |
@@ -667,6 +752,7 @@ A pass bought once: a class pack of N that expires, a day pass for so many days 
 - `services` → `bookings.service` (many)
 - `classTypes` → `bookings.classtype` (many)
 - `rooms` → `bookings.room` (many)
+- `locations` → `location` (many)
 - `whoProofs` → `proof` (many)
 - `whoPlans` → `memberships.plan` (many)
 - `suggestPlan` → `memberships.plan`
@@ -699,6 +785,13 @@ A pass bought once: a class pack of N that expires, a day pass for so many days 
     "proofs": "whoProofs",
     "plans": "whoPlans"
   },
+  "needs": {
+    "field": "needs"
+  },
+  "worksAt": {
+    "field": "worksAt",
+    "locations": "locations"
+  },
   "public": {
     "read": [
       "title",
@@ -716,9 +809,12 @@ A pass bought once: a class pack of N that expires, a day pass for so many days 
       "weekdays",
       "fromMinute",
       "untilMinute",
+      "worksAt",
+      "locations",
       "agesFrom",
       "agesTo",
       "agesIn",
+      "needs",
       "onePerPerson",
       "opensDays",
       "closesMinutes"
@@ -732,6 +828,7 @@ A pass bought once: a class pack of N that expires, a day pass for so many days 
   },
   "sellable": {
     "price": "price",
+    "usedIn": "in_person",
     "tax": {
       "code": "txcd_50021001"
     },
@@ -751,7 +848,9 @@ A pass bought once: a class pack of N that expires, a day pass for so many days 
         "untilMinute": "item.untilMinute",
         "sessionUses": "item.sessionUses",
         "starts": "item.startsOn",
-        "days": "item.validDays"
+        "days": "item.validDays",
+        "worksAt": "item.worksAt",
+        "locations": "item.locations"
       },
       "void": "void",
       "valid": {
@@ -798,7 +897,7 @@ A customer's pass: granted by a paid order (or given by staff), with its classes
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `people`, position 33 |
-| Behaviours | [`states`](/reference/behaviours/#states), [`joined`](/reference/behaviours/#joined), [`agesOf`](/reference/behaviours/#agesof), [`agreements`](/reference/behaviours/#agreements), [`customer`](/reference/behaviours/#customer), [`allowance`](/reference/behaviours/#allowance) |
+| Behaviours | [`worksAt`](/reference/behaviours/#worksat), [`states`](/reference/behaviours/#states), [`joined`](/reference/behaviours/#joined), [`agesOf`](/reference/behaviours/#agesof), [`agreements`](/reference/behaviours/#agreements), [`customer`](/reference/behaviours/#customer), [`allowance`](/reference/behaviours/#allowance) |
 | Indexes | `person`; `passtype`; `order`; `status` |
 
 ### Fields
@@ -816,6 +915,8 @@ A customer's pass: granted by a paid order (or given by staff), with its classes
 | `weekdays` | `multiSelect` | Days |   | one of `1`, `2`, `3`, `4`, `5`, `6`, `7`; read-only | Empty: every day. |
 | `fromMinute` | `number` | Classes from |   | min 0; max 1440; read-only | A class must start at or after this time of day (minutes after local midnight: 540 is 09:00). Empty: any. |
 | `untilMinute` | `number` | Classes before |   | min 0; max 1440; read-only | A class must start before this time of day (minutes after local midnight: 960 is 16:00, 1440 the end of the day). Empty: any. |
+| `worksAt` | `select` | Where it works |   | one of `every`, `home`, `chosen`; read-only | Every location, the location the person calls home, or the ones chosen. Empty: every location. |
+| `locations` | `relation` | Locations |   | to `location`, many; read-only | The locations it works at, when they are chosen. |
 | `sessionUses` | `number` | A one to one takes |   | min 1; max 100; read-only | How many of its classes one one-to-one session takes: 2, and two classes a week is two classes or one session. Empty: as many as the service says. |
 | `starts` | `select` | Its days start |   | one of `bought`, `booking`, `visit`, `staff`; read-only |   |
 | `days` | `number` | Days |   | read-only |   |
@@ -824,7 +925,7 @@ A customer's pass: granted by a paid order (or given by staff), with its classes
 | `movedReason` | `text` | Why its days were moved |   | read-only |   |
 | `source` | `select` | Where it came from |   | one of `purchase`, `staff`; default `"purchase"`; read-only |   |
 | `reason` | `text` | Why it was given or voided |   | read-only |   |
-| `anywayRules` | `multiSelect` | Let past |   | one of `ages`, `birth_date_needed`, `person_on_hold`, `person_limited`, `who_can`, `not_open`, `closed`, `overlap`, `in_row`, `most_in_day`, `most_at_once`; read-only | What staff let them past when they were booked. |
+| `anywayRules` | `multiSelect` | Let past |   | one of `ages`, `birth_date_needed`, `adult_needed`, `adult_full`, `adult_place`, `tick_needed`, `needs`, `person_on_hold`, `person_limited`, `who_can`, `not_open`, `closed`, `overlap`, `in_row`, …; read-only | What staff let them past when they were booked. |
 | `anywayReason` | `text` | Why they were let past |   | read-only | The reason given, if any. |
 | `status` | `select` | Status |   | one of `active`, `void` |   |
 
@@ -834,6 +935,7 @@ A customer's pass: granted by a paid order (or given by staff), with its classes
 - `passtype` → `memberships.passtype`
 - `services` → `bookings.service` (many)
 - `classTypes` → `bookings.classtype` (many)
+- `locations` → `location` (many)
 
 ### Behaviour declarations
 
@@ -842,6 +944,11 @@ A customer's pass: granted by a paid order (or given by staff), with its classes
 
 ```json
 {
+  "worksAt": {
+    "field": "worksAt",
+    "locations": "locations",
+    "follows": "passtype"
+  },
   "states": {
     "field": "status",
     "initial": "active",
@@ -908,6 +1015,8 @@ A customer's pass: granted by a paid order (or given by staff), with its classes
       "sessionUses",
       "starts",
       "days",
+      "worksAt",
+      "locations",
       "from",
       "until",
       "source",
@@ -939,6 +1048,10 @@ A customer's pass: granted by a paid order (or given by staff), with its classes
               "in": "covers"
             },
             {
+              "field": "location",
+              "worksAt": true
+            },
+            {
               "field": "classType",
               "in": "classTypes"
             },
@@ -964,6 +1077,10 @@ A customer's pass: granted by a paid order (or given by staff), with its classes
               "value": "sessions",
               "in": "covers",
               "empty": "none"
+            },
+            {
+              "field": "placeId",
+              "worksAt": true
             },
             {
               "field": "serviceId",

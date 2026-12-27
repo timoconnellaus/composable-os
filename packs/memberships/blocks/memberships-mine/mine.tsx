@@ -3,7 +3,8 @@
 // or in all, from the host's count (`x.memberships.mine`, `allowance.get`); a child's the gym
 // linked to them too (decision 8: a parent sees a child's memberships and passes), each under the
 // child's name; and their membership subscriptions, through My account's one subscriptions part
-// (`web-account-subscriptions`): cancel at the period's end, keep it going, confirm a payment
+// (`web-account-subscriptions`): cancel it on its own screen, which says the last day and what is
+// still to pay first (cancel-membership.tsx, stage 161), keep it going, confirm a payment
 // that waits on them, and here a change of plan (the host decides: an upgrade now, its prorated
 // charge on the card, or a downgrade from the next period). The card is My account's Payment
 // method section, once for every subscription: this block has no card button.
@@ -25,23 +26,30 @@ import {
   canChangePlan,
   changeRefusalWords,
   changeWords,
+  contractLeftWords,
   coolingOffClosedWords,
   coolingOffWords,
   coolOffProgressWords,
   coolOffRefusalWords,
   day,
   daysOf,
+  declinedWords,
   everyOf,
   formatMinor,
   isLive,
+  leavingNow,
   leftWords,
   lengthWords,
+  noticeSays,
   subscriptionStatus,
+  worksWhere,
 } from "@composable-os/pack-memberships/client";
+import { t } from "@composable-os/pack-memberships/messages";
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
 import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import {
   Select,
   SelectContent,
@@ -51,6 +59,7 @@ import {
 } from "../ui-select/select.tsx";
 import { MySubscriptions } from "../web-account-subscriptions/subscriptions.tsx";
 import { BirthDateStep } from "../web-birth-date/birth-date-step.tsx";
+import { CancelMembership, LeavingLines } from "./cancel-membership.tsx";
 
 type Hooks = Pick<
   MembershipsHooks,
@@ -63,7 +72,9 @@ type Hooks = Pick<
   | "useCoolingOff"
   | "useCoolOff"
 > &
-  Partial<Pick<MembershipsHooks, "useFamily" | "useGiveBirthDate">>;
+  Partial<
+    Pick<MembershipsHooks, "useFamily" | "useGiveBirthDate" | "useLeaving" | "useProofUpload">
+  >;
 
 export function MyMemberships({
   memberships,
@@ -80,6 +91,12 @@ export function MyMemberships({
   const all = subs.data?.items ?? [];
   // The host's answer for each: offered or not, and a cooling off asked for.
   const cooling = memberships.useCoolingOff(all.map((sub) => sub.id));
+  // What each comes to when they leave, and one already leaving (stage 161). An app made before it
+  // has no such call: its cancel asks here and ends with the period.
+  const { useLeaving } = memberships;
+  const leaving = useLeaving?.(all.filter(isLive).map((sub) => sub.id));
+  const leavingOf = (id: string) => leaving?.data?.items.find((i) => i.id === id);
+  const [cancelling, setCancelling] = useState<string | null>(null);
   const [choosing, setChoosing] = useState<string | null>(null);
   // The price chosen to move to; each belongs to one plan.
   const [priceId, setPriceId] = useState("");
@@ -90,7 +107,7 @@ export function MyMemberships({
     sub: MembershipSubscription;
     asked: AgeRefusal & { personId: string };
   } | null>(null);
-  if (mine.isPending) return <p aria-busy="true">Loading your memberships…</p>;
+  if (mine.isPending) return <PageSkeleton inPage shape="stack" label="your memberships" />;
   if (mine.error || !mine.data) return <FieldError>We could not load your memberships.</FieldError>;
   const statusOf = (id: string): CoolingOffStatus | undefined =>
     cooling.data?.items.find((c) => c.subscriptionId === id);
@@ -171,8 +188,24 @@ export function MyMemberships({
     const status = statusOf(sub.id);
     const cooling =
       coolingOffWords(status) ?? coolOffProgressWords(status) ?? coolingOffClosedWords(status);
+    const item = leavingOf(sub.id);
+    const now = leavingNow(item, sub.currency);
+    const declined = declinedWords(item);
+    const left = now ? null : contractLeftWords(item);
+    const notice = now ? null : noticeSays(item);
     return (
       <>
+        {now ? (
+          <div className="grid gap-2" data-cos="part:memberships.leaving">
+            <p className="font-medium">{now.title}</p>
+            {now.says ? <p className="text-sm">{now.says}</p> : null}
+            <LeavingLines lines={now.lines} />
+            {now.staying ? <p className="text-sm">{now.staying}</p> : null}
+          </div>
+        ) : null}
+        {declined ? <p>{declined}</p> : null}
+        {left ? <p data-cos="part:memberships.contract.left">{left}</p> : null}
+        {notice ? <p data-cos="part:memberships.notice">{notice}</p> : null}
         {cooling ? <p data-testid="cooling-off">{cooling}</p> : null}
         {agreedWords(sub) ? (
           <p data-cos="part:memberships.subscription.agreed">{agreedWords(sub)}</p>
@@ -272,11 +305,28 @@ export function MyMemberships({
     );
   }
 
+  const cancelled = all.find((sub) => sub.id === cancelling);
+  if (cancelled && useLeaving) {
+    return (
+      <CancelMembership
+        memberships={{ ...memberships, useLeaving }}
+        sub={cancelled}
+        cooling={statusOf(cancelled.id)}
+        onBack={() => setCancelling(null)}
+        onDone={() => {
+          setCancelling(null);
+          void subs.refetch?.();
+          void leaving?.refetch?.();
+        }}
+      />
+    );
+  }
+
   return (
     <section className="grid gap-4" aria-label="My memberships">
       {mine.data.holdings.length ? null : <p>You have no membership or pass yet.</p>}
       <Holdings holdings={mine.data.holdings} />
-      <MySubscriptions
+      <MySubscriptions<MembershipSubscription>
         account={{
           useSubscriptions: memberships.useMySubscriptions,
           useCancelSubscription: memberships.useCancelSubscription,
@@ -288,10 +338,16 @@ export function MyMemberships({
         about={about}
         change={buttons}
         // While a cooling off is under way, it ends the membership: no ordinary cancel beside it.
-        cancellable={(sub) => !statusOf(sub.id)?.coolOff?.open}
+        cancellable={(sub) => !statusOf(sub.id)?.coolOff?.open && !leavingOf(sub.id)?.leaving}
+        resumable={(sub) => {
+          const now = leavingOf(sub.id)?.leaving;
+          // One that stops with its contract is not theirs to keep: they choose a plan.
+          return Boolean(now && now.how !== "stops");
+        }}
+        {...(useLeaving ? { onCancel: (sub) => setCancelling(sub.id) } : {})}
         words={{
           cancel: "Cancel membership",
-          resume: "Keep my membership",
+          resume: t("gym.memberships.keepMyMembership"),
           confirmCancel: "Cancel? Your membership runs until the period ends.",
           description: () => "Your membership's billing",
         }}
@@ -324,7 +380,9 @@ function Holdings({ holdings }: { holdings: readonly Holding[] }) {
     <Card key={h.id} data-kind={h.kind}>
       <CardHeader>
         <CardTitle>{h.title}</CardTitle>
-        <CardDescription>{allowsWords(h)}</CardDescription>
+        <CardDescription>
+          {[allowsWords(h), worksWhere(h)].filter(Boolean).join(" · ")}
+        </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-1">
         <p data-testid="holding-left">{leftWords(h)}</p>

@@ -3,7 +3,13 @@
 // (.kim/mockups/gym/plans/gym.html, "New room"). Nothing changes until Save; the host checks every
 // value and saves it, or says what is wrong.
 import type { ScreenLinks } from "@composable-os/client";
-import { shortPrice } from "@composable-os/pack-bookings/client";
+import {
+  ADULT_ANY,
+  ADULT_UNDER,
+  adultMostWords,
+  adultUnderWords,
+  shortPrice,
+} from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { XIcon } from "lucide-react";
 import { type FormEvent, type ReactNode, useId, useState } from "react";
@@ -11,9 +17,16 @@ import { AgesPick } from "../ui-ages-pick/ages-pick.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { Field, FieldError, FieldLabel, FieldLegend, FieldSet, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
+import { NeedsPick } from "../ui-needs-pick/needs-pick.tsx";
 import { PageBack, PageBackMark, PageHeader } from "../ui-page-layout/page-layout.tsx";
 import { Picker } from "../ui-picker/picker.tsx";
-import { SelectItem } from "../ui-select/select.tsx";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../ui-select/select.tsx";
 import { SettingSentence } from "../ui-setting-sentence/setting-sentence.tsx";
 import { Textarea } from "../ui-textarea/textarea.tsx";
 import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
@@ -35,6 +48,8 @@ import type { PlanHooks, RoomPlan, RoomSetupHooks } from "./setup.tsx";
 
 /** What is picked for "no limit", which a list holds as words. */
 const ANY = 0;
+/** What is picked to follow the business's own setting. */
+const USUAL = -1;
 const PEOPLE = [1, 2, 3, 4, 6, 8, 10, 12, 16, 20, 30];
 const FREE_AFTER = [0, 5, 10, 15, 20, 30, 60, 90];
 const AHEAD = [1, 2, 7, 14, 28, 56, 90];
@@ -116,6 +131,7 @@ export function EditRoom({
   plans,
   setsHours,
   currency,
+  locations,
   start,
   mediaUrl,
   onBack,
@@ -127,6 +143,8 @@ export function EditRoom({
   plans: readonly RoomPlan[] | null;
   setsHours: boolean;
   currency: string | null;
+  /** The locations it can be at; none while there is one. */
+  locations: readonly { id: string; name: string }[];
   start: Draft;
   mediaUrl?: (id: string, width: number) => string;
   onBack: () => void;
@@ -135,6 +153,9 @@ export function EditRoom({
   const save = bookings.useRoomSave();
   const saveHours = bookings.useRoomHoursSave?.();
   const savePlans = memberships?.useRoomPlansSave();
+  const choices = bookings.useNeedsChoices();
+  /** What it could need: none where nothing here says what people have. */
+  const lists = choices.data?.lists ?? [];
   const [draft, setDraft] = useState(start);
   /** As it was last saved; before that, as it was opened. */
   const [saved, setSaved] = useState(start);
@@ -282,6 +303,26 @@ export function EditRoom({
               onChange={(e) => change({ name: e.target.value })}
             />
           </Field>
+          {locations.length ? (
+            <Field>
+              <FieldLabel htmlFor={`${id}-where`}>{t("gym.oneToOne.location")}</FieldLabel>
+              <Select
+                value={draft.location ?? ""}
+                onValueChange={(location) => change({ location })}
+              >
+                <SelectTrigger id={`${id}-where`} className="max-md:min-h-11">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {locations.map((l) => (
+                    <SelectItem key={l.id} value={l.id}>
+                      {l.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+          ) : null}
           <SettingSentence
             control="switch"
             before={t("gym.roomSetUp.bookable")}
@@ -516,6 +557,63 @@ export function EditRoom({
                 onPick={(changeMinutes) => change({ changeMinutes })}
               />
               <AgesPick value={draft.ages} onChange={(ages) => change({ ages })} />
+              <Pick
+                before={t("gym.adult.rule.under")}
+                after={t("gym.adult.rule.underAfter")}
+                choices={[USUAL, ...ADULT_UNDER, ANY]}
+                value={draft.adultUnder ?? USUAL}
+                words={(n) => adultUnderWords(n === USUAL ? null : n)}
+                onPick={(n) => change({ adultUnder: n === USUAL ? null : n })}
+              />
+              {draft.adultUnder ? (
+                <>
+                  <Pick
+                    before={t("gym.adult.rule.most")}
+                    after={t("gym.adult.rule.mostAfter")}
+                    choices={[USUAL, 1, 2, 3, 4, ADULT_ANY]}
+                    value={draft.adultMost ?? USUAL}
+                    words={(n) => adultMostWords(n === USUAL ? null : n)}
+                    onPick={(n) => change({ adultMost: n === USUAL ? null : n })}
+                  />
+                  <Pick
+                    before={t("gym.adult.rule.place")}
+                    choices={[USUAL, 1, ANY]}
+                    value={draft.adultPlace === null ? USUAL : Number(draft.adultPlace === "place")}
+                    words={(n) =>
+                      t(
+                        n === USUAL
+                          ? "gym.adult.rule.placeUsual"
+                          : n
+                            ? "gym.adult.rule.needsPlace"
+                            : "gym.adult.rule.justStays",
+                      )
+                    }
+                    onPick={(n) =>
+                      change({ adultPlace: n === USUAL ? null : n ? "place" : "stays" })
+                    }
+                  />
+                </>
+              ) : null}
+              <Field need="optional" className="gap-1.5">
+                <FieldLabel>{t("gym.adult.rule.tick")}</FieldLabel>
+                <Input
+                  className="max-md:h-11"
+                  maxLength={300}
+                  placeholder={t("gym.adult.rule.tickSuch")}
+                  value={draft.tick}
+                  onChange={(e) => change({ tick: e.target.value })}
+                />
+              </Field>
+            </Part>
+          ) : null}
+          {draft.bookable && (lists.length || draft.needs) ? (
+            <Part label={t("gym.setUp.needs")}>
+              <NeedsPick
+                lists={lists}
+                value={draft.needs}
+                onChange={(needs) => change({ needs })}
+              />
+              <p className="text-muted-foreground text-sm">{t("gym.setUp.needsSays")}</p>
             </Part>
           ) : null}
           <Field need="optional">

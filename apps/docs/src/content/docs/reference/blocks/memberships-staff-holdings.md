@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [memberships](/packs/memberships/screens/) |
 | Add it | `cos add memberships-staff-holdings` |
 | Files | `holdings.tsx`, `LICENSE` |
-| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-card](/reference/blocks/ui-card/), [ui-input](/reference/blocks/ui-input/), [ui-select](/reference/blocks/ui-select/), [ui-field](/reference/blocks/ui-field/), [ui-let-past](/reference/blocks/ui-let-past/) |
+| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-card](/reference/blocks/ui-card/), [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-let-past](/reference/blocks/ui-let-past/), [ui-page-skeleton](/reference/blocks/ui-page-skeleton/), [ui-select](/reference/blocks/ui-select/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-memberships` |
 
 ## Operations it calls

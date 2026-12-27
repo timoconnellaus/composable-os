@@ -589,6 +589,9 @@ describe("prices are the host's: a caller sends at most a code", () => {
       const json = z.toJSONSchema(schema, { io: "input" }) as { properties: object };
       const keys = Object.keys(json.properties);
       for (const forbidden of ["amount", "percent", "total", "discount", "price", "deal"]) {
+        // A pack's own tool may send the price it worked out, only where its object says so (ADR
+        // 2310; anybody else's is refused: pay-in-app.test.ts).
+        if (name === "order.startHeld" && forbidden === "price") continue;
         expect(keys, name).not.toContain(forbidden);
       }
     }

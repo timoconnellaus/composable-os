@@ -35,7 +35,8 @@
     "web-pay",
     "web-birth-date",
     "web-who-can",
-    "web-family"
+    "web-family",
+    "ui-page-skeleton"
   ],
   "packages": {
     "@composable-os/client": "*",

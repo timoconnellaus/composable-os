@@ -92,7 +92,7 @@ test.describe
       await expect(personLink(page, ROWS - 1)).toBeInViewport();
       // The header did not move or scroll away.
       expect((await header.boundingBox())?.y).toBe(before?.y);
-      await expect(page.getByRole("heading", { level: 1, name: "People" })).toBeInViewport();
+      await expect(page.getByRole("heading", { level: 1, name: "Everyone" })).toBeInViewport();
       await expect(page.getByRole("columnheader", { name: /Name/ })).toBeInViewport();
       // Virtualised: only the rows near the viewport are in the DOM.
       expect(await renderedRows(page).count()).toBeLessThan(80);

@@ -8,6 +8,8 @@
     "x.bookings.roomTimes",
     "x.bookings.roomCheck",
     "x.bookings.bookRoom",
+    "x.bookings.whatToBring",
+    "x.bookings.changeGear",
     "x.bookings.myRooms",
     "x.bookings.cancelRoom",
     "x.bookings.moveRoom",
@@ -22,6 +24,7 @@
   "dependsOn": [
     "bookings-one-to-one-parts",
     "bookings-one-to-ones",
+    "bookings-parts",
     "ui-button",
     "ui-dialog",
     "ui-empty-state",

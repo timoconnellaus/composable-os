@@ -68,11 +68,11 @@ Read one date at a location: its name, whether it is a public holiday, how its o
 | `classes.people` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | How many bookings are on them |
 | `classes.one` | string | yes |   | The word for one, e.g. Class |
 | `classes.many` | string | yes |   | The word for many, e.g. Classes |
-| `canCloseTimetable` | boolean | yes |   | Whether openingHours.day.set may take the day off the timetable or put it back: only while one location is open, because a closure is every location's |
+| `canCloseTimetable` | boolean | yes |   | Whether openingHours.day.set may take this location's day off the timetable or put it back: false when several locations are open and the timetable's closures cannot name one |
 
 ## openingHours.day.set
 
-Say how one date differs at a location: its name (customers see it), whether the place is open and someone is on (usual, other hours or closed), and rooms with hours of their own that are shut. classes: keep leaves the timetable alone; cancel closes the timetable that day, as closing it on the timetable does: every class is cancelled, none is made, and the people booked are told and refunded as they are today. When classes are on, cancel is refused with how many classes and bookings (rule special_day_confirm): call again with confirm set to those. keep also undoes a one-day closure, but a class already cancelled stays cancelled. Left out, the timetable stays as it is. Everything usual and the timetable open puts the day back. Closing or reopening the timetable is refused while more than one location is open: that is done on the timetable. Refused for a day that has passed. A request from an AI always waits for a person to apply it.
+Say how one date differs at a location: its name (customers see it), whether the place is open and someone is on (usual, other hours or closed), and rooms with hours of their own that are shut. classes: keep leaves the timetable alone; cancel closes the timetable that day, as closing it on the timetable does: every class is cancelled, none is made, and the people booked are told and refunded as they are today. When classes are on, cancel is refused with how many classes and bookings (rule special_day_confirm): call again with confirm set to those. keep also undoes a one-day closure, but a class already cancelled stays cancelled. Left out, the timetable stays as it is. Everything usual and the timetable open puts the day back. Only this location's classes stop, or run again. Refused for a day that has passed. A request from an AI always waits for a person to apply it.
 
 |  |  |
 | --- | --- |

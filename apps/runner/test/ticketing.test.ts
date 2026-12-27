@@ -317,6 +317,8 @@ describe("the pack in a product (criterion 1)", () => {
         name: "ticketing.door",
         label: "Door",
         description: expect.any(String),
+        // A line of the product's own (ADR 2461): this host has none.
+        line: null,
         permissions: ["ticketing:checkin"],
         read: [EVENT, TICKET_TYPE, TICKET],
         packs: ["ticketing"],
@@ -510,6 +512,7 @@ function hostClient(
       mutationKey: [name],
       mutationFn: (input: unknown) => run(name, input, ctx),
     })) as TicketingClient["mutation"],
+    call: ((name: string, input: unknown) => run(name, input, ctx)) as TicketingClient["call"],
   };
 }
 

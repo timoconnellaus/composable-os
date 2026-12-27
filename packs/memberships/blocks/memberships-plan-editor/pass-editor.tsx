@@ -21,6 +21,7 @@ import { AgesPick } from "../ui-ages-pick/ages-pick.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
+import { NeedsPick } from "../ui-needs-pick/needs-pick.tsx";
 import {
   PageBack,
   PageBackMark,
@@ -38,9 +39,13 @@ import { cn } from "../ui-utils/utils.ts";
 import { WhoPick } from "../ui-who-pick/who-pick.tsx";
 import { AmountInput } from "./amount-input.tsx";
 import { PassPreview } from "./pass-preview.tsx";
-import { AddLink, Chips, type Choice, Section, Sentence, useChoices } from "./plan-editor.tsx";
+import { AddLink, Section, useChoices, WorksAt } from "./plan-editor.tsx";
+import { Chips, type Choice, Sentence } from "./sentence.tsx";
 
-type Hooks = Pick<MembershipsHooks, "useSavePassType" | "usePlanChoices" | "useProofKinds">;
+type Hooks = Pick<
+  MembershipsHooks,
+  "useSavePassType" | "usePlanChoices" | "useProofKinds" | "useNeedsChoices"
+>;
 type Status = PassForm["status"];
 
 const NONE = "none";
@@ -138,13 +143,14 @@ function Which({
   );
 }
 
-type Extra = "times" | "session" | "suggest" | "one" | "who" | "description";
+type Extra = "times" | "session" | "suggest" | "one" | "who" | "needs" | "description";
 
 export function PassEditor({
   memberships,
   pass,
   plans,
   currency,
+  locations = [],
   backHref,
   proofsHref,
   recordHref,
@@ -157,6 +163,8 @@ export function PassEditor({
   /** The business's plans: what to suggest when it ends, or who can have it. */
   plans: readonly StaffPlan[];
   currency: string | null;
+  /** The business's locations; empty while it has one, and then nothing here names them. */
+  locations?: { id: string; name: string }[];
   backHref?: string | undefined;
   proofsHref?: string | undefined;
   recordHref?: string | undefined;
@@ -172,6 +180,7 @@ export function PassEditor({
   const services = useChoices(memberships, "bookings.service");
   const rooms = useChoices(memberships, "bookings.room");
   const kinds = memberships.useProofKinds();
+  const needsLists = memberships.useNeedsChoices().data?.lists ?? [];
   const body = useRef<HTMLDivElement>(null);
   const id = useId();
   // One from before starts the minute it is bought: offered only to the pass that has it.
@@ -195,6 +204,7 @@ export function PassEditor({
     suggest: opened.has("suggest") || form.suggestPlan !== null,
     one: opened.has("one") || form.onePerPerson,
     who: opened.has("who") || form.who.whoCan.length > 0,
+    needs: opened.has("needs") || form.needs !== null,
     description: opened.has("description") || form.summary !== "" || form.description !== "",
   };
   const onPlans = plans
@@ -404,6 +414,13 @@ export function PassEditor({
               />
             ) : null}
 
+            <WorksAt
+              locations={locations}
+              value={form}
+              problem={problems?.locations}
+              onChange={set}
+            />
+
             <SettingLine>
               <span>{t("gym.memberships.passes.lasts")}</span>
               <Pick
@@ -553,6 +570,9 @@ export function PassEditor({
               {shows.who ? null : (
                 <AddLink onClick={() => open("who")}>{t("gym.memberships.plans.who")}</AddLink>
               )}
+              {shows.needs || !needsLists.length ? null : (
+                <AddLink onClick={() => open("needs")}>{t("gym.memberships.plans.needs")}</AddLink>
+              )}
               {shows.description ? null : (
                 <AddLink onClick={() => open("description")}>
                   {t("gym.memberships.plans.description")}
@@ -631,6 +651,20 @@ export function PassEditor({
                 proofsHref={proofsHref}
                 problem={problems?.who ?? null}
               />
+            </Section>
+          ) : null}
+
+          {shows.needs ? (
+            <Section title={t("gym.memberships.needs.first")}>
+              <NeedsPick
+                lists={needsLists}
+                value={form.needs}
+                onChange={(needs) => {
+                  open("needs");
+                  set({ needs });
+                }}
+              />
+              <p className="text-sm text-muted-foreground">{t("gym.memberships.needs.says")}</p>
             </Section>
           ) : null}
 

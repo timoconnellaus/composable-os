@@ -22,6 +22,7 @@ import { useEffect, useState } from "react";
 import { AppState, View } from "react-native";
 import { Button } from "../native-base/button.tsx";
 import { List } from "../native-base/list.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Row } from "../native-base/row.tsx";
 import { Text } from "../native-base/text.tsx";
 
@@ -55,9 +56,7 @@ export function MyHoursNative({
       <Text accessibilityRole="header">My hours</Text>
       <Text>Your own hours and shifts for each pay period, as payroll is given them.</Text>
       {hidden || periods.isPending ? (
-        <Text tone="muted" accessibilityRole="progressbar">
-          Loading the pay periods…
-        </Text>
+        <PageSkeleton inPage shape="list" label="the pay periods" />
       ) : null}
       {!hidden && refusal ? (
         <View>
@@ -110,11 +109,7 @@ function PeriodHours({
       <Text accessibilityRole="header">
         {dayLabel(period.start, locale, true)} to {dayLabel(period.end, locale, true)}
       </Text>
-      {mine.isPending ? (
-        <Text tone="muted" accessibilityRole="progressbar">
-          Loading your hours…
-        </Text>
-      ) : null}
+      {mine.isPending ? <PageSkeleton inPage shape="list" label="your hours" /> : null}
       {refusal ? (
         <View>
           <Text accessibilityRole="alert">

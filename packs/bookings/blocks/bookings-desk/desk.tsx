@@ -11,8 +11,22 @@
 // hold, or booked into what they are limited from, the same way, with a reason (stage 146).
 import { birthDateErrorWords } from "@composable-os/client";
 import type { BookForResult, BookingsHooks } from "@composable-os/pack-bookings/client";
-import { agedLabel, classTime, todayIn, viewerTimeZone } from "@composable-os/pack-bookings/client";
+import {
+  type AdultAnswer,
+  type AdultRefused,
+  adultAsk,
+  adultRule,
+  agedLabel,
+  agreeFirstWords,
+  classTime,
+  todayIn,
+  useBring,
+  viewerTimeZone,
+} from "@composable-os/pack-bookings/client";
+import { t } from "@composable-os/pack-bookings/messages";
 import { useState } from "react";
+import { WhatToBring } from "../bookings-one-to-one-parts/what-to-bring.tsx";
+import { AdultStep } from "../bookings-parts/adult-step.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { Checkbox } from "../ui-checkbox/checkbox.tsx";
 import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
@@ -24,6 +38,7 @@ import {
   LetPast,
   passAlso,
 } from "../ui-let-past/let-past.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { RadioGroup, RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
 import {
   Select,
@@ -35,7 +50,13 @@ import {
 
 type Hooks = Pick<
   BookingsHooks,
-  "useDay" | "useBookFor" | "useFindPeople" | "useAges" | "useAddBirthDate"
+  | "useDay"
+  | "useBookFor"
+  | "useFindPeople"
+  | "useAges"
+  | "useAddBirthDate"
+  | "useWhatToBring"
+  | "useChangeGear"
 >;
 
 type Refused = Extract<BookForResult, { result: "refused" }>;
@@ -100,6 +121,9 @@ export function Desk({
     tried: AnywayCall | undefined;
     confirmNew: boolean;
     chosen: string | null;
+    /** Which adult comes with a child, or what must be ticked (stage 167): asked for here. */
+    adult: AdultRefused | null;
+    comes: AdultAnswer;
   } | null>(null);
   const [ageProblem, setAgeProblem] = useState<string | null>(null);
   const addBirthDate = bookings.useAddBirthDate();
@@ -107,7 +131,18 @@ export function Desk({
   const ages = bookings.useAges(
     basicsOnly ? [] : (found.data?.people ?? []).map((person) => person.id),
   );
-  if (day.isPending) return <p aria-busy="true">Loading the day…</p>;
+  // What the class needs, for whoever is chosen. Staff may book without asking.
+  const bring = useBring(
+    { useState },
+    bookings,
+    classId ? { classId, ...(personId ? { forPersonId: personId } : {}) } : null,
+    {
+      who:
+        (personId ? found.data?.people.find((p) => p.id === personId)?.name : givenName.trim()) ||
+        null,
+    },
+  );
+  if (day.isPending) return <PageSkeleton shape="list" label="the front desk" />;
   if (day.error || !day.data) return <FieldError>We could not load the day.</FieldError>;
   // Only a scheduled class can be booked; the host refuses the others anyway.
   const open = day.data.classes.filter((klass) => klass.state === "scheduled");
@@ -117,7 +152,12 @@ export function Desk({
     // A missing date is only worth saying where the class has ages.
     return age === null && !klass?.ages ? "" : agedLabel(age);
   };
-  const submit = async (confirmNew = false, chosen = personId, anyway?: AnywayCall) => {
+  const submit = async (
+    confirmNew = false,
+    chosen = personId,
+    anyway?: AnywayCall,
+    comes: AdultAnswer = {},
+  ) => {
     setMessage(null);
     setAgeProblem(null);
     try {
@@ -127,6 +167,8 @@ export function Desk({
           ? { personId: chosen }
           : { newPerson: { givenName, ...(familyName ? { familyName } : {}) }, confirmNew }),
         paidAtDesk,
+        ...comes,
+        ...bring.gear,
         ...(anyway ? { anyway } : {}),
       });
       if (done.result === "confirm") {
@@ -138,6 +180,8 @@ export function Desk({
           tried: anyway,
           confirmNew,
           chosen,
+          adult: null,
+          comes,
         });
         return;
       }
@@ -158,7 +202,7 @@ export function Desk({
       setMatches(done.people ?? []);
       const aged =
         done.reason === "ages" || done.reason === "birth_date_needed" ? done.reason : null;
-      const rule = done.anyway ?? aged;
+      const rule = done.anyway ?? aged ?? adultRule(done);
       if (rule) {
         setAged({
           message: done.message,
@@ -167,12 +211,17 @@ export function Desk({
           tried: anyway,
           confirmNew,
           chosen,
+          adult: adultAsk(done),
+          comes,
         });
         return;
       }
       setMessage(done.message);
-    } catch {
-      setMessage("That did not work. Try again, or check the class and the person.");
+    } catch (error) {
+      setMessage(
+        agreeFirstWords(error) ??
+          "That did not work. Try again, or check the class and the person.",
+      );
     }
   };
   /** Their date of birth, added here; then the booking is tried again by their age. */
@@ -186,7 +235,7 @@ export function Desk({
       return;
     }
     ages.refetch?.();
-    await submit(who.confirmNew, who.chosen, who.tried);
+    await submit(who.confirmNew, who.chosen, who.tried, who.comes);
   };
   return (
     <section className="grid grid-cols-1 gap-4" aria-label="Front desk">
@@ -303,6 +352,8 @@ export function Desk({
             Paid at the desk (spends no membership or pass)
           </FieldLabel>
         </Field>
+        <WhatToBring bring={{ ...bring, know: [], rules: [], empty: !bring.asks.length }} />
+        {bring.line ? <p className="text-sm">{bring.line}</p> : null}
         {/* 44 high on a phone (U10): the desk books people in standing up. */}
         {aged ? null : (
           <Button type="submit" className="max-md:h-11" disabled={bookFor.isPending}>
@@ -350,9 +401,27 @@ export function Desk({
           problem={ageProblem}
           busy={bookFor.isPending || addBirthDate.isPending}
           onLetPast={(reason) =>
-            void submit(aged.confirmNew, aged.chosen, passAlso(aged.tried, aged.rules, reason))
+            void submit(
+              aged.confirmNew,
+              aged.chosen,
+              passAlso(aged.tried, aged.rules, reason),
+              aged.comes,
+            )
           }
-        />
+        >
+          {aged.adult ? (
+            <AdultStep
+              key={aged.adult.reason}
+              inside
+              asked={aged.adult}
+              busy={bookFor.isPending}
+              continueLabel={t("gym.adult.andBook")}
+              onAnswer={(answer) =>
+                void submit(aged.confirmNew, aged.chosen, aged.tried, { ...aged.comes, ...answer })
+              }
+            />
+          ) : null}
+        </LetPast>
       ) : null}
     </section>
   );

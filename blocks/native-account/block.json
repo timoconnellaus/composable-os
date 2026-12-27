@@ -34,6 +34,8 @@
     "me.calendarFeed.status",
     "me.calendarFeed.rotate",
     "me.calendarFeed.revoke",
+    "me.health",
+    "me.health.send",
     "credit.mine",
     "giftCard.add"
   ],
@@ -50,6 +52,7 @@
     "native-account-orders",
     "native-account-payment",
     "native-base",
+    "native-health",
     "native-my-agreements"
   ],
   "packages": {

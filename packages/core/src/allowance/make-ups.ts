@@ -26,6 +26,7 @@ import {
   lapseOf,
   type OpenUse,
   openUse,
+  placesFor,
   readSpender,
   readValues,
   spenderOf,
@@ -194,7 +195,7 @@ async function judge(
   if (allowed && (await pathReader(ctx, paid.object, paid.values).read(allowed)) === false) {
     return said(none("off"));
   }
-  const apart = apartOf(paid, object, values);
+  const apart = apartOf(paid, object, values, await placesFor(ctx, person, [paid]));
   if ((apart ? apart.uses : paid.terms.uses) === null) return said(none("nothing"));
   if (!inTime) return said(none("too_late", { notice }));
   const { zone } = paid.terms;
@@ -307,7 +308,7 @@ export async function settleMakeUp(
   }
   const { createRecord } = await import("../operations/record-create.ts");
   await createRecord(
-    asHostChange(ctx),
+    asHostChange(ctx, { object: held.name, makes: true }),
     held,
     {
       [holds.person]: person,

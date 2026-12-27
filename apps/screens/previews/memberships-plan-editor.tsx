@@ -5,6 +5,7 @@ import {
 } from "@composable-os/pack-memberships/client";
 import { PlansAndPasses } from "../../../packs/memberships/blocks/memberships-plan-editor/plans-and-passes.tsx";
 import { fakeClient, react } from "../src/fake.ts";
+import { needsLists } from "./data/bookings.ts";
 import { proofKinds, staffPlans, staffRecords } from "./data/memberships.ts";
 
 const memberships = createMembershipsHooks(
@@ -13,6 +14,7 @@ const memberships = createMembershipsHooks(
     "x.memberships.staffPlans": staffPlans,
     "record.list": staffRecords,
     "proof.kinds": proofKinds,
+    "needs.choices": needsLists,
   }),
 );
 

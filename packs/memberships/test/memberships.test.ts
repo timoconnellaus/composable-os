@@ -21,8 +21,10 @@ import {
   leftWords,
   localDay,
   type MembershipSubscription,
+  type PassType,
   refusalWords,
   subscriptionStatus,
+  worksWhere,
 } from "../client/index.ts";
 import memberships from "../index.ts";
 
@@ -40,7 +42,9 @@ const KNOWN = {
   ],
 };
 
-function hostWith(): TestHost {
+const MAIN = { id: "loc_main", name: "Kestrel Lane" };
+const HARBOUR = { id: "loc_harbour", name: "Harbour Road" };
+function hostWith(locations = [MAIN]): TestHost {
   const host: TestHost = createTestHost(memberships, {
     validate: KNOWN,
     records: {
@@ -114,6 +118,9 @@ function hostWith(): TestHost {
       ],
     },
     operations: {
+      // Nothing has a price or an age of its own at a location (stage 168).
+      "location.values.at": () => ({ location: "loc_main", items: [] }),
+      "location.shown": () => ({ items: locations, home: null }),
       // Nobody is told apart and nothing is on offer (stage 170).
       "person.whoFits": () => ({ personId: null, items: [] }),
       "discount.onSale": () => ({ items: [] }),
@@ -218,6 +225,8 @@ describe("the manifest", () => {
       expect(classes.object).toBe("bookings.booking");
       expect(classes.when).toEqual([
         { value: "classes", in: "covers" },
+        // Where the plan works (ADR 2281).
+        { field: "location", worksAt: true },
         { field: "classType", in: "classTypes" },
         { field: "weekday", in: "weekdays" },
         { field: "minute", atLeast: "fromMinute" },
@@ -226,6 +235,7 @@ describe("the manifest", () => {
       expect(sessions.object).toBe("bookings.appointment");
       expect(sessions.when).toEqual([
         { value: "sessions", in: "covers", empty: "none" },
+        { field: "placeId", worksAt: true },
         { field: "serviceId", in: "services" },
         { field: "weekday", in: "weekdays" },
         { field: "minute", atLeast: "fromMinute" },
@@ -264,10 +274,17 @@ describe("the manifest", () => {
       "public.list",
       "order.settings.get",
       "settings.timezone",
+      "extensionSettings.list",
       "allowance.list",
       "person.agesFit",
+      "location.values.at",
+      "location.shown",
+      "location.values.list",
+      "location.values.set",
       "person.whoFits",
       "discount.onSale",
+      "needs.check",
+      "needs.choices",
       "order.start",
       "me.family",
     ]);
@@ -301,6 +318,8 @@ describe("the tools", () => {
             lengthUnit: "none",
             length: null,
             next: null,
+            contract: false,
+            stops: false,
             who: { words: null, fits: true, needs: null, proofs: [] },
             offer: null,
           },
@@ -315,6 +334,10 @@ describe("the tools", () => {
       "person.whoFits",
       "person.whoFits",
       "discount.onSale",
+      // What differs where they would join (stage 168).
+      "location.values.at",
+      "location.values.at",
+      "location.shown",
     ]);
   });
 
@@ -360,6 +383,31 @@ describe("the tools", () => {
     expect(out.holdings.find((h) => h.id === "rec_given")?.live).toBe(false);
     expect(out.holdings.find((h) => h.id === "rec_p")?.live).toBe(true);
     expect(host.calls.filter((c) => c.operation === "my.list")).toHaveLength(2);
+  });
+
+  it("a pass says where it works once the business has more than one location", async () => {
+    type Passes = { passTypes: PassType[] };
+    const one = await hostWith().runTool<Passes>("passTypes", {}, { caller: PUBLIC });
+    expect(one.passTypes.map((p) => worksWhere(p))).toEqual([null, null]);
+    const host = hostWith([MAIN, HARBOUR]);
+    Object.assign(host.records.get("memberships.passtype")?.get("rec_pack") ?? {}, {
+      worksAt: "chosen",
+      locations: ["loc_harbour", "loc_main"],
+    });
+    Object.assign(host.records.get("memberships.pass")?.get("rec_p") ?? {}, { worksAt: "home" });
+    const two = await host.runTool<Passes>("passTypes", {}, { caller: PUBLIC });
+    expect(two.passTypes.map((p) => worksWhere(p))).toEqual([
+      "Kestrel Lane and Harbour Road",
+      "All locations",
+    ]);
+    const { holdings } = await host.runTool<{ holdings: Holding[] }>(
+      "mine",
+      {},
+      { caller: MEMBER },
+    );
+    const pass = holdings.find((h) => h.id === "rec_p");
+    expect(pass && worksWhere(pass)).toBe("Your location");
+    expect(pass && worksWhere(pass, "Home location")).toBe("Home location");
   });
 
   it("holdings: staff read one person's holdings", async () => {
@@ -597,6 +645,7 @@ describe("plan changes, pauses and the dashboard (stage 32b, ADRs 0530 to 0532)"
       until: "2026-10-12",
       endsAt: "2026-10-12T13:00:00.000Z",
       refund: 4450,
+      kept: 0,
       currency: "AUD",
       coolOff: null,
     };

@@ -405,12 +405,27 @@ export function recordHostChange(ctx: HandlerContext, change: RecordChange): voi
 }
 
 /**
- * `ctx` for the record code when the host writes another record by its own rule, as part of what
- * the caller did: a make-up in place of a cancelled class, a pass's days begun by a booking.
+ * `ctx` for the record code when the host writes another record by its own rule, as part of what the
+ * caller did: a make-up in place of a cancelled class, a pass's days begun by a booking, an adult's
+ * place given back with the child's. The caller may have no say over that record. `only` names it: by
+ * its id, or as the one this makes. Any other change made through this context is still the caller's.
  */
-export function asHostChange(ctx: HandlerContext): HandlerContext {
+export function asHostChange(
+  ctx: HandlerContext,
+  only: { object: string; id: string } | { object: string; makes: true },
+): HandlerContext {
+  const theirs = (change: RecordChange) =>
+    change.object === only.object &&
+    ("id" in only
+      ? change.id === only.id && change.action === "update"
+      : change.action === "create");
   return Object.create(ctx, {
-    recordChange: { value: (change: RecordChange) => recordHostChange(ctx, change) },
+    recordChange: {
+      value: (change: RecordChange) => {
+        if (theirs(change)) recordHostChange(ctx, change);
+        else ctx.recordChange(change);
+      },
+    },
   }) as HandlerContext;
 }
 
@@ -654,6 +669,8 @@ export interface OperationDefinition<
    * HTTP contract.
    */
   toolOnly?: boolean;
+  /** A staff `toolOnly` operation that a step of an extension's automation may call too. */
+  automationsToo?: true;
   /**
    * Called only by the desk origin's own handler (stage 44 step 6, ADR 0649): a public,
    * `hostInternal` core operation that reads the enrolled device's credential and the desk
@@ -922,6 +939,9 @@ export function operationProblems(op: AnyOperation): string[] {
     if (!audiences.includes("customer") && !(audiences.length === 1 && audiences[0] === "staff")) {
       problems.push("toolOnly is for an operation open to customer callers, or to staff only");
     }
+  }
+  if (op.automationsToo && (!op.toolOnly || isOpenOutside(op))) {
+    problems.push("automationsToo is for a toolOnly operation of staff's only");
   }
   if (op.publicLimit !== undefined) {
     const limit = op.publicLimit;

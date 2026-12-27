@@ -12,6 +12,8 @@
     "x.bookings.oneToOneTimes",
     "x.bookings.oneToOneCheck",
     "x.bookings.bookOneToOne",
+    "x.bookings.whatToBring",
+    "x.bookings.changeGear",
     "x.bookings.myOneToOnes",
     "x.bookings.cancelOneToOne",
     "x.bookings.moveOneToOne",
@@ -19,7 +21,13 @@
     "me.agreements.accept",
     "me.agreements.asked",
     "me.agreements.ask",
-    "me.agreements.askBusiness"
+    "me.agreements.askBusiness",
+    "order.inApp",
+    "order.inAppState",
+    "order.toPay",
+    "order.payInApp",
+    "order.chargeSavedCard",
+    "order.letGo"
   ],
   "files": [
     "one-to-ones-part.tsx",
@@ -31,11 +39,13 @@
     "LICENSE"
   ],
   "dependsOn": [
+    "bookings-native-parts",
     "native-agree",
     "native-base",
     "native-birth-date",
     "native-family",
-    "native-calendar"
+    "native-calendar",
+    "native-pay"
   ],
   "packages": {
     "@composable-os/client": "*",

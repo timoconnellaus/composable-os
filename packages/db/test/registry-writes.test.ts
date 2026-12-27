@@ -86,7 +86,7 @@ describe("adding a client", () => {
     ).toEqual([
       'the id: "admin" is reserved',
       "Callback.Fleet.Example is not a canonical hostname",
-      "COS_ROOT_KEY is not a client setting (COS_ADDITIONS, API_ALLOWED_ORIGINS, NATIVE_REDIRECT_URIS, APPROVAL_EXPIRY_DAYS, COS_CLIENT_NAME, COS_BUILD_MONTHLY_USD, COS_AI, COS_PRODUCT)",
+      "COS_ROOT_KEY is not a client setting (COS_ADDITIONS, API_ALLOWED_ORIGINS, NATIVE_REDIRECT_URIS, APPROVAL_EXPIRY_DAYS, COS_CLIENT_NAME, COS_BUILD_MONTHLY_USD, COS_AI, COS_SIDE_MENU, COS_PRODUCT)",
     ]);
     expect(
       newClientProblems(
@@ -396,5 +396,23 @@ describe("the AI switch (ADR 1800)", () => {
     expect(aiOf({ COS_AI: "off" }, { COS_AI: "on" })).toBe("on");
     expect(aiOf({ COS_AI: "on" }, { COS_AI: "off" })).toBe("off");
     expect(aiOf({}, {})).toBeUndefined();
+  });
+});
+
+describe("the setting that once chose the side menu (ADR 2700)", () => {
+  it("is still known, so a client with it stored keeps its environment", async () => {
+    await addClientRows(registry, gym("gym-one", { settings: { COS_SIDE_MENU: "off" } }));
+    const client = await readClient(registry, "gym-one" as ClientId);
+    if (!client) throw new Error("added");
+    expect(() =>
+      buildClientEnvironment(
+        {
+          ...fleetHost,
+          COS_PROPS_KEY: "registry-writes-test-props-key-0123456789",
+          COS_HOST_ENVIRONMENT: "live",
+        } as never,
+        { client, settings: { COS_SIDE_MENU: "off" }, database: registryHandle, given: {} },
+      ),
+    ).not.toThrow();
   });
 });

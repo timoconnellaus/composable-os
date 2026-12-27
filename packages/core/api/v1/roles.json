@@ -24,18 +24,58 @@
         "today.get",
         "today.rows",
         "x.bookings.bookFor",
+        "x.bookings.changeGear",
         "x.bookings.coachBookNext",
         "x.bookings.coachMark",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
         "x.bookings.coachTimes",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.markAll",
         "x.bookings.markAttended",
         "x.bookings.markNoShow",
+        "x.bookings.myCoachPage",
+        "x.bookings.myCoachPageSave",
         "x.bookings.roster",
         "x.bookings.undoAttended",
+        "x.bookings.whatToBring",
+        "x.dailychecks.day",
+        "x.dailychecks.done",
+        "x.dailychecks.tick",
+        "x.dailychecks.today",
+        "x.knowledge.confirm",
+        "x.knowledge.toRead",
+        "x.stockkeeping.countMine",
+        "x.stockkeeping.myPlaces",
+        "x.stockkeeping.myStockAt",
+        "x.stockkeeping.myStocktake",
+        "x.stockkeeping.myTransfers",
+        "x.stockkeeping.partsToAsk"
+      ]
+    },
+    {
+      "name": "community.staffmember",
+      "pack": "community",
+      "label": "{Term:staffmember}",
+      "description": "Community: reads the group chats, a children's {term:class} chat too, and writes in them under their first name, marked Staff; no reports, posts or settings.",
+      "read": [],
+      "operations": [
+        "access.mine",
+        "ack.confirm",
+        "ack.mine",
+        "content.search",
+        "content.staffGet",
+        "content.staffList",
+        "places.mine",
+        "screens.mine",
+        "settings.timezone",
+        "today.get",
+        "today.rows",
+        "x.community.staffChatOpen",
+        "x.community.staffChats",
+        "x.community.staffSay",
         "x.dailychecks.day",
         "x.dailychecks.done",
         "x.dailychecks.tick",
@@ -148,13 +188,17 @@
       "name": "programs.staffmember",
       "pack": "programs",
       "label": "{Term:staffmember}",
-      "description": "Clients: sees the clients they coach (an active program naming them their coach), their sessions, sets, history and progress, and logs sets and marks sessions for them; sets and moves their levels on progressions; builds and changes client programs (shared templates) and assigns them to their clients, and adds to the exercise bank and the progressions; no other clients, and no class programs.",
+      "description": "Clients: sees the clients they coach (an active program naming them their coach), their sessions, sets, history and progress, and logs sets and marks sessions for them; asks them for updates and answers them; sets and moves their levels on progressions; adds their test results, body scans and goals; builds and changes client programs (shared templates) and assigns them to their clients, and adds to the exercise bank and the progressions; no other clients, and no class programs.",
       "read": [
         "programs.assignment",
+        "programs.bodynumber",
         "programs.exercise",
         "programs.phase",
         "programs.progression",
         "programs.session",
+        "programs.test",
+        "programs.update",
+        "programs.updatedue",
         "programs.warmup"
       ],
       "operations": [
@@ -164,6 +208,10 @@
         "content.search",
         "content.staffGet",
         "content.staffList",
+        "photo.checkUpload",
+        "photo.open",
+        "photo.serve",
+        "photo.upload",
         "places.mine",
         "record.create",
         "record.get",
@@ -188,6 +236,10 @@
         "x.programs.classNext",
         "x.programs.classRefresh",
         "x.programs.classUnqueue",
+        "x.programs.clientScanAdd",
+        "x.programs.clientScanRemove",
+        "x.programs.clientTargetRemove",
+        "x.programs.clientTargetSave",
         "x.programs.exercisesUpsert",
         "x.programs.history",
         "x.programs.levelCounts",
@@ -200,10 +252,23 @@
         "x.programs.logUpdate",
         "x.programs.progress",
         "x.programs.progressionWrite",
+        "x.programs.resultRemove",
+        "x.programs.resultSave",
+        "x.programs.scans",
         "x.programs.sessionComplete",
         "x.programs.sessionGet",
         "x.programs.standing",
+        "x.programs.targets",
+        "x.programs.tests",
         "x.programs.today",
+        "x.programs.updateExcuse",
+        "x.programs.updateHistory",
+        "x.programs.updateMessage",
+        "x.programs.updateReply",
+        "x.programs.updateSave",
+        "x.programs.updateSetUps",
+        "x.programs.updates",
+        "x.programs.workoutResult",
         "x.stockkeeping.countMine",
         "x.stockkeeping.myPlaces",
         "x.stockkeeping.myStockAt",
@@ -216,7 +281,7 @@
       "name": "rostering.staffmember",
       "pack": "rostering",
       "label": "{Term:staffmember}",
-      "description": "Shifts: sees the roster and their own shifts, offers and takes shifts, says when they are away, records their time and asks for leave, sees their own leave balances, has their own calendar feed and sees their own hours for each pay period.",
+      "description": "Shifts: sees the roster and their own shifts, offers and takes shifts, says when they are away, records their time and asks for leave, sees their own leave balances, has their own calendar feed, sees their own hours for each pay period and keeps their own certificates.",
       "read": [],
       "operations": [
         "access.mine",
@@ -239,6 +304,11 @@
         "x.rostering.away",
         "x.rostering.back",
         "x.rostering.cancelLeave",
+        "x.rostering.certificateDrop",
+        "x.rostering.certificateHold",
+        "x.rostering.certificateShow",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
         "x.rostering.checklist",
         "x.rostering.checklistDone",
         "x.rostering.clockIn",
@@ -277,7 +347,7 @@
       "name": "rostering.team",
       "pack": "rostering",
       "label": "Rostered team",
-      "description": "Sees the roster and their own shifts, offers and takes shifts, says when they are away, records their time and asks for leave, sees their own leave balances, has their own calendar feed and sees their own hours for each pay period. Nothing else: no records, no people, no settings.",
+      "description": "Sees the roster and their own shifts, offers and takes shifts, says when they are away, records their time and asks for leave, sees their own leave balances, has their own calendar feed and sees their own hours for each pay period, and keeps their own certificates. Nothing else: no records, no people, no settings.",
       "read": [],
       "operations": [
         "access.mine",
@@ -300,6 +370,11 @@
         "x.rostering.away",
         "x.rostering.back",
         "x.rostering.cancelLeave",
+        "x.rostering.certificateDrop",
+        "x.rostering.certificateHold",
+        "x.rostering.certificateShow",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
         "x.rostering.checklist",
         "x.rostering.checklistDone",
         "x.rostering.clockIn",
@@ -493,21 +568,30 @@
       "label": "Front desk: find people; book, cancel and move classes and one-to-one sessions for anyone; give a use back; mark sessions; see any day's classes and lists and every {term:staffmember}'s day with its clients. For a {term:staffmember} who also works the desk.",
       "restricted": false,
       "operations": [
+        "x.bookings.answerPlace",
         "x.bookings.bookAppointment",
         "x.bookings.bookFor",
         "x.bookings.cancelAppointment",
         "x.bookings.cancelFor",
+        "x.bookings.changeGear",
         "x.bookings.classList",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.excuseAppointment",
         "x.bookings.findPeople",
+        "x.bookings.gearPaid",
+        "x.bookings.letOff",
         "x.bookings.makeUpGive",
         "x.bookings.makeUpTakeOff",
         "x.bookings.makeUpsFor",
         "x.bookings.markAppointment",
+        "x.bookings.missed",
         "x.bookings.move",
         "x.bookings.moveAppointment",
+        "x.bookings.moveUpWaitlist",
+        "x.bookings.offerPlace",
         "x.bookings.oneToOnePaid",
+        "x.bookings.placeAsks",
         "x.bookings.repeatSetFor",
         "x.bookings.repeatStopFor",
         "x.bookings.repeatsFor",
@@ -520,7 +604,8 @@
         "x.bookings.roomPaid",
         "x.bookings.roomSlots",
         "x.bookings.roomUnblock",
-        "x.bookings.staffMemberDay"
+        "x.bookings.staffMemberDay",
+        "x.bookings.whatToBring"
       ]
     },
     {
@@ -684,7 +769,7 @@
     {
       "permission": "rostering:manage",
       "pack": "rostering",
-      "label": "Rostering, rosters others: put people on shifts, say who may do which work, record others' time off, see shifts with nobody on them, mark a shift not worked, see everyone's checklists, and approve time and leave. Admins hold it.",
+      "label": "Rostering, rosters others: put people on shifts, say who may do which work, check certificates, record others' time off, see shifts with nobody on them, mark a shift not worked, see everyone's checklists, and approve time and leave. Admins hold it.",
       "restricted": true,
       "operations": [
         "x.rostering.addException",
@@ -695,6 +780,10 @@
         "x.rostering.awayList",
         "x.rostering.cancelApprovedLeave",
         "x.rostering.candidates",
+        "x.rostering.certificateCheck",
+        "x.rostering.certificateRemove",
+        "x.rostering.certificateSave",
+        "x.rostering.certificatesTeam",
         "x.rostering.check",
         "x.rostering.checklistCorrect",
         "x.rostering.checklistRuns",
@@ -749,6 +838,11 @@
         "x.rostering.away",
         "x.rostering.back",
         "x.rostering.cancelLeave",
+        "x.rostering.certificateDrop",
+        "x.rostering.certificateHold",
+        "x.rostering.certificateShow",
+        "x.rostering.certificatesAsked",
+        "x.rostering.certificatesPerson",
         "x.rostering.checklist",
         "x.rostering.checklistDone",
         "x.rostering.clockIn",
@@ -861,6 +955,16 @@
     ]
   },
   "parts": {
+    "bookings": {
+      "shopGear": {
+        "label": "Gear from the shop",
+        "needs": ["shop"]
+      },
+      "planGear": {
+        "label": "Gear that comes with a plan",
+        "needs": ["memberships"]
+      }
+    },
     "community": {
       "classGroups": {
         "label": "Groups for a class type",
@@ -882,6 +986,12 @@
     "offers": {
       "memberships": {
         "label": "Offers on memberships and passes",
+        "needs": ["memberships"]
+      }
+    },
+    "programs": {
+      "planUpdates": {
+        "label": "Updates for a whole plan",
         "needs": ["memberships"]
       }
     }
@@ -928,6 +1038,14 @@
           "web": {
             "block": "bookings-rooms",
             "export": "Rooms"
+          }
+        },
+        "coaches": {
+          "label": "{Term:staffmembers}",
+          "order": 13,
+          "web": {
+            "block": "bookings-coaches",
+            "export": "CoachList"
           }
         }
       }

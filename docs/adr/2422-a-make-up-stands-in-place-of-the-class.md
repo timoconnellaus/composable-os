@@ -36,6 +36,23 @@ more class, to use by a day the business sets.
    not the business cancelling the class later, not letting off a late cancel.
 10. **Staff add or take one off with a reason,** through a tool only a person with the permission may call. Its
     terms are read only to all other code, as a pass's are.
+11. **An adult who came with a child** ([ADR 2271](2271-the-adults-place-is-made-with-the-childs.md)) whose
+    place goes back with the child's is judged as if they had cancelled their own: where their place used a
+    class of theirs, they get a make-up too, on the same terms. Both are said before the yes.
+12. **A fee and a make-up are separate.** A late cancel ([ADR 2240](2240-what-a-late-cancel-or-a-no-show-costs.md))
+    may charge a fee and still be in time for a make-up, when the make-ups' notice is the shorter. Both are said
+    in one answer before the yes; a yes that was told of a make-up is refused if there is none any more. When
+    the miss later costs nothing (someone else took the place, a free one, let off by staff), the fee goes and
+    the make-up stays: the class is not back as well.
+13. **It pays for a place from the waitlist** like anything else they hold. Its hours
+    ([ADR 2424](2424-a-holder-that-pays-close-to-the-time.md)) are judged when the place comes, not when they joined.
+14. **A weekly booking never spends one by itself** ([ADR 2260](2260-a-class-every-week-is-a-record-the-host-books-from.md)), on the
+    class or on its waitlist. A make-up is for a class its person picks, and one used up by a class they book every
+    week would be gone before they knew. When nothing else pays, that week is not booked and they are told, as
+    before; they can book it with the make-up themselves.
+15. **Leaving a plan takes none away.** A make-up stands for a class they paid for and missed, so it stays
+    until its own last day, and so does a class booked with it. What the plan had paid for after its last day is
+    cancelled as the business's, which gives none.
 
 ## Consequences
 

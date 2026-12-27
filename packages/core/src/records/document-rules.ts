@@ -20,10 +20,13 @@ import {
   formatDocumentPath,
 } from "@composable-os/sdk";
 import { type Kysely, sql } from "kysely";
+import { doorsNeeding } from "../door/needs.ts";
 import { ValidationError } from "../errors.ts";
 import { fieldStorage, objectTableOf } from "../extensions/schema.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import type { FieldDefinition, ObjectDefinition } from "../fields/types.ts";
+import { neededRecords } from "../needs/facts.ts";
+import { needsName } from "../needs/write.ts";
 import type { HandlerContext } from "../operation.ts";
 import { visibleSource } from "../visibility/index.ts";
 import { viewColumnOf } from "./columns.ts";
@@ -105,14 +108,27 @@ function refusesDeleteOf(schema: DocumentSchema, to: string): boolean {
   return walk(schema.root) || Object.values(schema.defs ?? {}).some(walk);
 }
 
-/** The document fields, of every object, whose refs to `to` refuse its delete. */
-function guardingFields(to: string): { object: ObjectDefinition; field: FieldDefinition }[] {
-  const out: { object: ObjectDefinition; field: FieldDefinition }[] = [];
+/** The document fields, of every object, that refuse a delete of a `to` they name. */
+function guardingFields(to: string): {
+  object: ObjectDefinition;
+  field: FieldDefinition;
+  names: (doc: unknown, id: string) => boolean;
+}[] {
+  const out: ReturnType<typeof guardingFields> = [];
+  const needed = getObject(to)?.needed !== undefined;
   for (const object of listObjects()) {
     if (!objectTableOf(object.name)) continue;
     for (const field of object.fields) {
       const schema = schemaOf(field);
-      if (schema && refusesDeleteOf(schema, to)) out.push({ object, field });
+      if (!schema) continue;
+      if (refusesDeleteOf(schema, to)) {
+        const names = (doc: unknown, id: string) =>
+          documentRefs(schema, doc).some((r) => r.to === to && r.id === id && r.refuseDelete);
+        out.push({ object, field, names });
+      } else if (needed && object.needs?.field === field.name) {
+        // Something needs it first (ADR 2170): held as a ref with refuseDelete is.
+        out.push({ object, field, names: (doc, id) => needsName(doc, to, id) });
+      }
     }
   }
   return out;
@@ -153,13 +169,10 @@ export async function recordUsers(
     if (found) found.where.add(where);
     else users.push({ object: holder, id: user, where: new Set([where]) });
   };
-  const names = (schema: DocumentSchema, doc: unknown) =>
-    documentRefs(schema, doc).some((r) => r.to === object.name && r.id === id && r.refuseDelete);
-  for (const { object: holder, field } of guardingFields(object.name)) {
+  for (const { object: holder, field, names } of guardingFields(object.name)) {
     const table = objectTableOf(holder.name);
     const storage = fieldStorage(holder.name, field.name);
-    const schema = schemaOf(field);
-    if (!table || !storage?.column || !schema) continue;
+    if (!table || !storage?.column) continue;
     const column = sql.ref(`s.${storage.column}`);
     const source = storage.own
       ? sql`${sql.table(table)} AS s`
@@ -170,7 +183,7 @@ export async function recordUsers(
       WHERE ${live} AND strpos(CAST(${column} AS text), ${JSON.stringify(id)}) > 0
     `.execute(ctx.db);
     for (const row of rows.rows) {
-      if (names(schema, jsonColumn(row.doc))) add(holder, String(row.id), "working");
+      if (names(jsonColumn(row.doc), id)) add(holder, String(row.id), "working");
     }
     // The published versions still in use: a live record's current version, and those its
     // `pinnedBy` records run while live (a class running or queued, a person's program).
@@ -202,9 +215,18 @@ export async function recordUsers(
     `.execute(ctx.db);
     for (const row of versions.rows) {
       const content = jsonColumn<Record<string, unknown> | null>(row.content);
-      if (!names(schema, content?.[field.name])) continue;
+      if (!names(content?.[field.name], id)) continue;
       if (row.current) add(holder, String(row.id), "current");
       if (row.running) add(holder, String(row.id), "running");
+    }
+  }
+  // A group (a set of levels) is held by what needs one of its records (ADR 2170).
+  const members: RecordUser[] = [];
+  for (const member of listObjects()) {
+    const group = member.fields.find((f) => f.name === member.needed?.in);
+    if (group?.options?.to !== object.name) continue;
+    for (const one of await neededRecords(ctx.db, member, { by: "group", ids: [id] })) {
+      members.push(...(await recordUsers(ctx, member, one.id)));
     }
   }
   const out: RecordUser[] = [];
@@ -228,6 +250,13 @@ export async function recordUsers(
       out.push({ object: holder.name, id: u.id, title: seen.get(u.id) ?? null, where });
     }
   }
+  if (object.needed) {
+    // A location's door may ask for it too (ADR 2173).
+    for (const door of await doorsNeeding(ctx.db, (needs) => needsName(needs, object.name, id))) {
+      out.push({ object: "location", ...door, where: ["current"] });
+    }
+  }
+  for (const user of members) if (!out.some((o) => o.id === user.id)) out.push(user);
   return out;
 }
 

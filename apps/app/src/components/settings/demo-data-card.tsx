@@ -112,8 +112,8 @@ export function DemoDataCard() {
               <>
                 {running && (
                   <p className="text-sm" role="status" data-testid="demo-progress">
-                    {running.verb === "load" ? "Loading" : "Clearing"}: {running.done} of{" "}
-                    {running.total}
+                    {running.done} of {running.total}{" "}
+                    {running.verb === "load" ? "loaded" : "cleared"}
                   </p>
                 )}
                 {kept.length > 0 && (

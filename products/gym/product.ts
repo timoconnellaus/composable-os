@@ -8,6 +8,7 @@
 // Reports' own pages) is stage 80's, and the design's slice homes and the door are not built yet.
 import { defineProduct } from "../src/product.ts";
 import { setup } from "./setup.ts";
+import { sideMenu } from "./side-menu.ts";
 
 /** An owner's places, in order: the admin's menu. */
 const OWNER = [
@@ -101,6 +102,8 @@ export const gym = defineProduct({
           { screen: "bookings/timetable" },
           { screen: "bookings/classList" },
           { screen: "bookings/oneToOnes" },
+          // What members read about a coach, on the coach's own account (stage 186).
+          { screen: "bookings/myPage" },
           // Who has the sauna, the studio, the court (stage 158).
           { screen: "bookings/roomDay" },
           { screen: "bookings/desk", label: "Book someone in" },
@@ -112,6 +115,8 @@ export const gym = defineProduct({
         icon: "ticket",
         holds: [
           { list: "bookings.booking" },
+          // Late cancels and no-shows, to let someone off (stage 164).
+          { screen: "bookings/toSort" },
           { list: "bookings.roombooking" },
           { list: "bookings.roombooking", view: "roomsToPay" },
         ],
@@ -155,6 +160,8 @@ export const gym = defineProduct({
           { screen: "programs/bank" },
           // A coach's clients and each one's program (stage 101), where "Who has what" was.
           { screen: "programs/clients" },
+          // What clients answer each week, and who has missed a few (stage 176).
+          { screen: "programs/updates" },
           // The gym's online programs: when people start and who is on each (stage 101).
           { screen: "programs/online" },
           // Until the Progressions library is drawn and agreed (stage 93 step 2), its list.
@@ -189,8 +196,10 @@ export const gym = defineProduct({
         icon: "message-circle",
         holds: [
           { screen: "community/check" },
+          { screen: "community/posts" },
           { list: "community.post", label: "Posts" },
           { list: "community.group", label: "Groups" },
+          { screen: "community/chats" },
           { screen: "community/settings", label: "Settings" },
         ],
       },
@@ -230,6 +239,8 @@ export const gym = defineProduct({
           { screen: "rostering/home" },
           { screen: "rostering/roster" },
           { screen: "rostering/timeOff" },
+          // Who holds which certificate, and what is about to run out (stage 186).
+          { screen: "rostering/certificates" },
           { screen: "rostering/pay" },
           { list: "knowledge.procedure" },
           { screen: "rostering/patterns" },
@@ -248,6 +259,7 @@ export const gym = defineProduct({
           { screen: "rostering/myShifts" },
           { screen: "rostering/offers", label: "On offer" },
           { screen: "rostering/myTimeOff" },
+          { screen: "rostering/myCertificates" },
           { screen: "rostering/myCalendar" },
         ],
       },
@@ -310,8 +322,9 @@ export const gym = defineProduct({
       member: OWNER,
       viewer: OWNER,
       // A coach (`staffmember`): a pack role's small shell holds screens, never a list, so its
-      // Classes is the timetable and Team its own shifts and reading.
-      staffmember: ["today", "timetable", "programs", "members", "myShifts", "toRead"],
+      // Classes is the timetable, Community the chats of the groups it can answer in (stage 159)
+      // and Team its own shifts and reading.
+      staffmember: ["today", "timetable", "programs", "members", "community", "myShifts", "toRead"],
     },
     // Slices (stage 86, ADR 1080): the gym design's Classes, Programs and Members, with Events,
     // Shop, Online, Team and Website after them (docs/design/decisions.md, 2026-12-11).
@@ -351,6 +364,8 @@ export const gym = defineProduct({
       { key: "website", label: "Website", icon: "globe", places: ["website", "screens"] },
     ],
     across: ["people", "payments", "reports", "settings"],
+    // The one side menu (ADR 2700), for a gym whose switch is on; the menu above until then.
+    sideMenu,
     absorbs: { bookings: "timetable" },
     // What a gym does not have (ADR 1440): Suggested contacts, the companies a business emails
     // with, grouped by their domain and read from a connected mailbox. A gym's people are its
@@ -368,17 +383,22 @@ export const gym = defineProduct({
           "bookings.term",
           "levels.set",
         ],
-        screens: ["bookings/oneToOneSetup", "bookings/roomSetup"],
+        screens: ["bookings/oneToOneSetup", "bookings/bringSetup", "bookings/roomSetup"],
       },
       members: {
         packs: ["memberships", "community"],
         lists: ["memberships.passtype"],
       },
-      programs: { packs: ["programs"] },
+      programs: { packs: ["programs"], lists: ["programs.test", "programs.bodynumber"] },
       online: { lists: ["courses.plan", "courses.theme", "courses.progress"] },
       events: { packs: ["ticketing"], lists: ["ticketing.tickettype"] },
       shop: { packs: ["shop"], lists: ["shop.delivery"] },
-      team: { packs: ["rostering"], lists: ["rostering.duty", "knowledge.section"] },
+      team: {
+        packs: ["rostering"],
+        lists: ["rostering.duty", "knowledge.section"],
+        // The certificates the gym asks for, and who needs each (stage 186).
+        screens: ["rostering/certificateSetup"],
+      },
       website: { packs: ["forms"], lists: ["content.category", "knowledge.helptopic"] },
     },
     leaves: [
@@ -390,6 +410,8 @@ export const gym = defineProduct({
       // Offers is a screen, with its editor; a code is made and seen on its offer (stage 170).
       "offers.discount",
       "offers.code",
+      // Who asked for a place is answered on Today (stage 157).
+      "bookings.ask",
       // The builder is the way in to programs (its list, and a program opens in it, ADR 1260), the
       // bank screen to exercises, the roster to duty shifts, Patterns to duty series, a person's
       // training to logged sets, the timetable to classes.
@@ -407,8 +429,14 @@ export const gym = defineProduct({
       // Clients has its own screen, which reads who is on what (stage 101).
       "programs.client",
       "programs.assignment",
+      // Weekly updates has its own screen, and only the two people in one read its answers.
+      "programs.update",
+      "programs.updatedue",
+      "programs.updateanswer",
       // A date kept for a person is set where it is used: the Online screen.
       "programs.keydate",
+      // A result is read in the person's training, beside what it is a result of (stage 172).
+      "programs.result",
       "rostering.shift",
       "rostering.dutyseries",
       "bookings.class",
@@ -465,6 +493,21 @@ export const gym = defineProduct({
     "pipelines.offersQuestion": "Want free trials and offers by text?",
     "pipelines.termsCount": "Accepting the terms for a free trial or a membership counts as a yes.",
     "pipelines.endingHint": "Joined, Not now",
+  },
+  // What a gym calls its staff (ADR 2461). Coach is Bookings' own role.
+  staffRoles: {
+    admin: { label: "Owner", description: "Everything, including billing and roles" },
+    manager: {
+      label: "Manager",
+      description: "What Front desk does, plus the roster, refunds and reports",
+    },
+    member: { label: "Front desk", description: "Bookings, check-in, selling" },
+  },
+  packRoleLines: {
+    staffmember: "Their classes, their clients and their shifts",
+    team: "Their own shifts, time and leave",
+    stockroom: "Receives and counts stock",
+    door: "Checks event tickets in",
   },
   // The set-up records every gym starts with (stage 91): its demo files under them.
   setup,

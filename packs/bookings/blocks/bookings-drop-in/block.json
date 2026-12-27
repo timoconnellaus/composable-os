@@ -5,6 +5,8 @@
   "operations": [
     "x.bookings.timetable",
     "x.bookings.buy",
+    "x.bookings.whatToBring",
+    "x.bookings.changeGear",
     "order.checkout",
     "me.agreements.due",
     "me.agreements.accept",
@@ -19,15 +21,18 @@
   ],
   "files": ["drop-in.tsx", "LICENSE"],
   "dependsOn": [
+    "bookings-parts",
+    "bookings-one-to-one-parts",
     "ui-button",
     "ui-empty-state",
     "ui-field",
     "ui-hooks",
     "ui-input",
     "web-agree",
-    "web-pay",
     "web-birth-date",
-    "web-family"
+    "web-family",
+    "web-pay",
+    "ui-page-skeleton"
   ],
   "packages": {
     "@composable-os/client": "*",

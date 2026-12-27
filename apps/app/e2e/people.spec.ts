@@ -10,6 +10,7 @@ import {
   tableRows,
   unique,
 } from "./helpers.ts";
+import { byName } from "./names.ts";
 
 test("create a person and edit their details inline", { tag: "@phone" }, async ({ page }) => {
   const token = unique();
@@ -242,14 +243,13 @@ test("delete and restore a person", async ({ page }) => {
   await expect(page.getByText("No matches")).toBeVisible();
 });
 
-test("navigate with the mobile drawer", { tag: "@phone" }, async ({ page }) => {
+test("navigate with the phone's Menu", { tag: "@phone" }, async ({ page }) => {
   test.skip(!isPhone(page), "phone only");
   await open(page, "/");
-  await page.getByRole("button", { name: "Toggle navigation" }).click();
-  const drawer = page.getByRole("dialog", { name: /Sidebar/ });
-  await expect(drawer).toBeVisible();
-  await drawer.getByRole("link", { name: "People" }).click();
+  await byName(page, "part:foot-menu").click();
+  const menu = byName(page, "part:phone-menu");
+  await menu.getByRole("link", { name: "Everyone" }).click();
   await expect(page).toHaveURL(/\/people$/);
-  await expect(drawer).toBeHidden();
-  await expect(page.getByRole("heading", { level: 1, name: "People" })).toBeVisible();
+  await expect(menu).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1, name: "Everyone" })).toBeVisible();
 });

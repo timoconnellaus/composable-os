@@ -284,18 +284,30 @@ export const mostWords = (most: number, over: MakeUpAnswer["over"]): string =>
     over === "month" ? "in a month" : over === "term" ? "in a term" : "at once"
   }.`;
 
+interface MakeUpSaid {
+  makeUp: MakeUpGiven;
+  says: string | null;
+  /** Said instead of the sentence about the class going back or staying used. */
+  replaces: boolean;
+  /** A make-up paid for it, and is used. */
+  used: boolean;
+  /** " Use it by Sat 28 Feb.", or nothing. */
+  lastDay: string;
+}
+
 /**
  * What saying they can't come gives, beside what the cancel itself does: the make-up, or why there
  * is none where the business gives them. For a class a make-up paid for, what becomes of that one.
- * `replaces`: said instead of the sentence about the class going back or staying used.
+ * `who`: the child it is for, by first name; null: the reader.
  */
 export async function makeUpFor(
   ctx: Ctx,
   bookingId: string,
   state: "cancelled" | "late_cancelled",
   done: boolean,
-): Promise<{ makeUp: MakeUpGiven; says: string | null; replaces: boolean }> {
-  const none = { makeUp: null, says: null, replaces: false };
+  who: string | null = null,
+): Promise<MakeUpSaid> {
+  const none = { makeUp: null, says: null, replaces: false, used: false, lastDay: "" };
   let answer: MakeUpAnswer;
   try {
     answer = await ctx.ops.call<MakeUpAnswer>("allowance.makeUp", {
@@ -312,26 +324,37 @@ export async function makeUpFor(
   const zone = answer.until
     ? (await ctx.ops.call<{ timezone: string }>("settings.timezone", {})).timezone
     : null;
+  const lastDay = lastDayWords(answer.until, zone);
+  const whose = who ? `${who}'s` : "Your";
   if (answer.gives) {
+    const get = who
+      ? `${who} ${done ? "has got" : "will get"}`
+      : done
+        ? "You've got"
+        : "You'll get";
     return {
+      ...none,
       makeUp: { id: answer.id, until: answer.until },
-      says: `${done ? "You've got" : "You'll get"} a make-up class.${lastDayWords(answer.until, zone)}`,
+      says: `${get} a make-up class.${lastDay}`,
       replaces: true,
+      lastDay,
     };
   }
   if (answer.own && answer.why === "back") {
-    return {
-      ...none,
-      says: `${done ? "Your make-up class is yours again." : "Your make-up class goes back to you."}${lastDayWords(answer.until, zone)}`,
-      replaces: true,
-    };
+    const back = done
+      ? `is ${who ? "theirs" : "yours"} again`
+      : `goes back to ${who ? "them" : "you"}`;
+    return { ...none, says: `${whose} make-up class ${back}.${lastDay}`, replaces: true };
   }
   if (answer.own && answer.why === "too_late") {
-    const need = answer.notice ? ` You get it back up to ${before(answer.notice)} before.` : "";
+    const need = answer.notice
+      ? ` ${who ? "They get" : "You get"} it back up to ${before(answer.notice)} before.`
+      : "";
     return {
       ...none,
-      says: done ? "Your make-up class is used." : `Your make-up class will be used.${need}`,
+      says: `${whose} make-up class ${done ? "is used." : `will be used.${need}`}`,
       replaces: true,
+      used: true,
     };
   }
   if (answer.why === "too_late" && answer.notice) {
@@ -341,7 +364,73 @@ export async function makeUpFor(
     };
   }
   if (answer.why === "most" && answer.most) {
-    return { ...none, says: `${mostWords(answer.most, answer.over)} You won't get one for this.` };
+    return {
+      ...none,
+      says: `${mostWords(answer.most, answer.over)} ${who ? `${who} won't` : "You won't"} get one for this.`,
+    };
   }
   return none;
+}
+
+// --- Several cancelled together -------------------------------------------------------------------
+
+/** What someone gets for a cancel, in the words that go with what the cancel costs. */
+export interface CancelGives {
+  /** The make-up of the booking asked about, of any others cancelled with it. */
+  own: MakeUpGiven;
+  /** Said instead of the class going back or staying used. */
+  instead: string | null;
+  /** Said as well: why there is no make-up. */
+  also: string | null;
+}
+export const NO_GIVES: CancelGives = { own: null, instead: null, also: null };
+
+const listed = (names: readonly (string | null)[]): string => {
+  const said = names.map((name, i) => name ?? (i === 0 ? "You" : "you"));
+  return said.length < 2 ? (said[0] ?? "") : `${said.slice(0, -1).join(", ")} and ${said.at(-1)}`;
+};
+
+/**
+ * What cancelling these together gives, the one asked about first. `who`: the child each is for, by
+ * first name; null: the reader's own. `comesBack`: a late cancel that is given back once the class
+ * starts (a free one, or not their doing), so a make-up that paid is not used by it.
+ */
+export async function cancelGives(
+  ctx: Ctx,
+  bookings: readonly { id: string; who: string | null }[],
+  how: { state: "cancelled" | "late_cancelled"; done: boolean; comesBack: boolean },
+): Promise<CancelGives> {
+  const { state, done } = how;
+  const all = await Promise.all(
+    bookings.map(async ({ id, who }) => ({ who, ...(await makeUpFor(ctx, id, state, done, who)) })),
+  );
+  const own = all[0]?.makeUp ?? null;
+  const got = all.filter((one) => one.makeUp !== null);
+  const theirs = all.filter(
+    (one) => one.makeUp === null && one.replaces && !(one.used && how.comesBack),
+  );
+  const plain = all.filter((one) => !got.includes(one) && !theirs.includes(one));
+  if (!got.length && !theirs.length) {
+    const why = all.length === 1 && !how.comesBack && !all[0]?.used ? (all[0]?.says ?? null) : null;
+    return { own, instead: null, also: why };
+  }
+  const said: string[] = [];
+  if (got.length === 1) said.push(got[0]?.says as string);
+  else if (got.length) {
+    // One class, so one last day for them all.
+    const last = got[0]?.lastDay ?? "";
+    said.push(
+      `${listed(got.map((one) => one.who))} ${done ? "have each got" : "will each get"} a make-up class.${last.replace("Use it", "Use them")}`,
+    );
+  }
+  said.push(...theirs.map((one) => one.says as string));
+  if (plain.length) {
+    const names = listed(plain.map((one) => one.who));
+    const one = plain.length === 1 && plain[0]?.who !== null;
+    const back = state === "cancelled" || how.comesBack;
+    said.push(
+      `${names} ${one ? (back ? "gets" : "uses") : back ? "get" : "use"} the class${back ? " back" : ""}.`,
+    );
+  }
+  return { own, instead: said.join(" "), also: null };
 }

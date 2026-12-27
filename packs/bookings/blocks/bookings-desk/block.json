@@ -5,19 +5,24 @@
   "operations": [
     "x.bookings.day",
     "x.bookings.bookFor",
+    "x.bookings.whatToBring",
+    "x.bookings.changeGear",
     "x.bookings.findPeople",
     "person.birthDate.set",
     "person.ages"
   ],
   "files": ["desk.tsx", "LICENSE"],
   "dependsOn": [
+    "bookings-parts",
+    "bookings-one-to-one-parts",
     "ui-button",
-    "ui-input",
-    "ui-select",
-    "ui-radio-group",
     "ui-checkbox",
     "ui-field",
-    "ui-let-past"
+    "ui-input",
+    "ui-let-past",
+    "ui-page-skeleton",
+    "ui-radio-group",
+    "ui-select"
   ],
   "packages": {
     "@composable-os/client": "*",

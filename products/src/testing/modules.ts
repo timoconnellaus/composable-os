@@ -40,6 +40,7 @@ const HOST_READS = [
   "today.get",
   "user.grantablePermissions",
   "user.packRoles",
+  "user.places",
 ];
 
 /** Not read: a manifest is given as its pack wrote it. */

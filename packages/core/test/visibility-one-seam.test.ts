@@ -59,6 +59,8 @@ const READS = [
   /\b(?:selectFrom|innerJoin|leftJoin)\(\s*[A-Za-z_.]+\.source\b/g,
   /\bsql\.table\(\s*[A-Za-z_.]+\.source\b/g,
   /\b(?:FROM|JOIN)\s+\$\{\s*sql\.(?:table|ref|raw)\(/g,
+  // The same in SQL text put together by hand: FROM ${ident(object.source)}
+  /\b(?:FROM|JOIN)\s+\$\{\s*ident\(\s*[A-Za-z_.]+\.source\b/g,
 ];
 
 /** Reads of a record view or table in `text`, comments ignored. */
@@ -178,7 +180,8 @@ const WHY = {
   /**
    * Ages (stage 144, ADRs 2040 and 2041): the first name of the Person a refusal is about (the
    * caller, someone they act for, or one staff are booking), and the birthday of the Person whose
-   * date of birth is being set, after the operation settled who may.
+   * date of birth is being set, after the operation settled who may. With a child (stage 167, ADR
+   * 2270): the first names of the adults linked to them, once the child is settled.
    */
   ages: "ages: the name a refusal says, and the birthday a date of birth sets, of one settled Person",
   /**
@@ -193,6 +196,13 @@ const WHY = {
    * `rec_*` views do not carry (the bill-to's own columns; lines are no object).
    */
   accounting: "accounting: the runner's read of an issued document it sends to the books",
+  /**
+   * Late cancels and no-shows (stage 164, ADR 2240): one Person's own bookings counted, the
+   * bookings of the class a late cancel gave its place back to, the day a Person joined, and what
+   * the minute step settles. The caller read the booking, or the Person, through the seam first;
+   * what is answered is a number, or why one cost nothing, never anyone else's booking.
+   */
+  misses: "misses: a count of a settled Person's bookings, whether a place was taken, what is due",
 } as const;
 type Why = (typeof WHY)[keyof typeof WHY];
 
@@ -208,10 +218,14 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // Stage 36 (ADR 0740): a private mark deletes the summaries built from its conversation's
   // activities, found by the conversation in one statement.
   "ai/summaries.ts": [17, WHY.later],
+  "misses/count.ts": [6, WHY.misses],
+  "misses/settle.ts": [2, WHY.misses],
+  "operations/misses.ts": [4, WHY.misses],
   "finance/book.ts": [9, WHY.finance],
   "accounting/documents.ts": [5, WHY.accounting],
   "accounting/readback.ts": [1, WHY.accounting],
   // Stage 32b (ADR 0493): a spend checks its Person is not in the Trash, in the write's own path.
+  "ages/adults.ts": [2, WHY.ages],
   "ages/enforce.ts": [1, WHY.ages],
   "who-can/enforce.ts": [1, WHY.who],
   "who-can/facts.ts": [3, WHY.who],
@@ -258,10 +272,17 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "assistant/producers.ts": [5, WHY.sql],
   "assistant/routine-backtest.ts": [1, WHY.sql],
   "assistant/routines.ts": [2, WHY.sql],
+  // More than one location (stage 168, ADR 2280): the location a record is at, through the record
+  // it is reached by, inside a time automation's own query of what is due.
+  "automations/moments.ts": [1, WHY.org],
   "automations/records.ts": [7, WHY.org],
   // The waitlist (ADR 0520): the host's own conditions, its reads of who waits on a class and
-  // of an erased booking's class and state.
-  "capacity/waitlist.ts": [5, WHY.org],
+  // of an erased booking's class and state. A waiter's place in line and the count of who waits
+  // (numbers only, ADR 2252).
+  "capacity/waitlist.ts": [9, WHY.org],
+  // Places offered (stage 165, ADR 2250): the minute cron's asks that ran out and who to tell (ids
+  // only), and in a batch whether an ask is still open.
+  "capacity/waitlist-offers.ts": [8, WHY.org],
   "dashboards/describe.ts": [5, WHY.sql],
   "dashboards/overview.ts": [12, WHY.sql],
   // Which order was a membership's first payment, as one of its orders is refunded (ADR 2302).
@@ -307,6 +328,12 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // Measures (stage 82 step 1, ADR 1020): a counted signal tallies on the day it is about, read
   // by id from the records the write itself names (a class's startsAt), in the write's own batch.
   "journeys/measures.ts": [1, WHY.write],
+  // More than one location (stage 168, ADRs 2282 to 2284): who a parent acts for and when a Person
+  // joined, read by the host for the one it was asked about; and opening a location, which counts
+  // who holds a plan and copies rooms, never a Person.
+  "locations/home-move.ts": [1, WHY.write],
+  "locations/home.ts": [1, WHY.write],
+  "locations/opening.ts": [3, WHY.write],
   "notifications/routes.ts": [2, WHY.org],
   // Recipient resolution reads the record's user field, and a deleted record's title from its
   // table so the note names it (COS-62).
@@ -326,6 +353,10 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "operations/invoice.ts": [2, WHY.invoices],
   "operations/erasure.ts": [2, WHY.write],
   "operations/import.ts": [8, WHY.write],
+  // Health answers that hold (stage 177, ADR 2371): the names of the People whose checks a reader of
+  // health answers was given, and the name on the form a person takes to their doctor.
+  "operations/health.ts": [1, WHY.agreements],
+  "operations/me-health.ts": [1, WHY.agreements],
   "operations/inbox.ts": [2, WHY.inbox],
   "operations/text.ts": [4, WHY.texts],
   "texts/history.ts": [3, WHY.texts],
@@ -336,6 +367,9 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "follow-ups/index.ts": [2, WHY.texts],
   "operations/follow-up.ts": [1, WHY.texts],
   "inbox/index.ts": [2, WHY.inbox],
+  // Stage 159 (ADRs 2193 and 2194): a private chat's own messages, read by its two people alone.
+  "chat/private.ts": [7, WHY.inbox],
+  "operations/chat.ts": [5, WHY.inbox],
   // Stage 36 step 2 (ADR 0741): the host matches an inbound email's sender to the one Person who
   // holds the address, and finds the conversation a reply names. It answers no reader.
   "inbox/email-in.ts": [4, WHY.inbox],
@@ -391,6 +425,10 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "extensions/reconcile/data.ts": [1, WHY.write],
   // Stage 44 step 3 (ADR 0644): honouring a late payment reads the order's lines for their points.
   "orders/late.ts": [3, WHY.host],
+  // Paying in the app (stage 171, ADRs 2310 and 2312): the subscription the signed-in person pays
+  // for, whose card they may use, and how one they started in the app stands, once its checkout is
+  // known to be theirs.
+  "orders/in-app.ts": [2, WHY.host],
   // ADR 0560: a record an order moves, read as the host (its values, a twin of it for its Person, who a buyer may point at, members' unpaid holds, unsettled guest holds, a Person in the Trash; ADR 0694: whether a payment taken another way moves one).
   "orders/moves.ts": [10, WHY.host],
   // ADR 0560: an owed refund's order, read by the minute cron to settle the row.
@@ -407,6 +445,9 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // ADR 1001: which records a pack role making or changing them itself may change (its own and
   // those of the People it looks after), and `access.mine` asking it for a screen.
   "pack-role-writes.ts": [4, WHY.role],
+  // What "today" is for a role held to it (ADR 0553): the start, end and zone of the record the
+  // limit names, and the ids on today. Listed since stage 165, when this test learned to see it.
+  "pack-role-today.ts": [3, WHY.role],
   "operations/access-mine.ts": [2, WHY.role],
   // An invoice's state, kind and customer as its order is paid, for the `invoice.paid` signal.
   "orders/orders.ts": [3, WHY.host],
@@ -433,6 +474,9 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // publish's guard above).
   "records/still-in-state.ts": [1, WHY.write],
   "records/tags.ts": [1, WHY.part],
+  // The same class every week (stage 166, ADR 2260): the host's job finds the repeats due, the
+  // classes they are for and what is already booked. Listed since stage 165, as `pack-role-today`.
+  "repeats/index.ts": [8, WHY.org],
   "retention.ts": [1, WHY.org],
   // Routine mail (ADR 0590): the host reads the record it is about, its order, its person and
   // the orders an address paid itself, for a shipped pack's automation run with no caller.
@@ -452,6 +496,9 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "staffing/week.ts": [3, WHY.host],
   "operations/staffing.ts": [2, WHY.host],
   "operations/staffing-screens.ts": [2, WHY.host],
+  // A coach's shown certificates (stage 186, ADR 2460): from a profile's id to its account's, and
+  // the names of the certificates it chose to show. Nothing of the profile is answered.
+  "operations/staffing-certificates.ts": [1, WHY.host],
   // Open hours (stage 49 step 3, ADR 0762): that the kinds an entry is for exist, by id only.
   "operations/staffing-hours.ts": [1, WHY.host],
   // Free times (stage 49 step 4, ADR 0763): the qualified providers' profiles (id and account),
@@ -488,8 +535,14 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // payer checked by the host itself (a customer's own is the one they pay for, ADR 0487), their
   // paid orders and the refunds owed on them, and (in the end's batch and its follow-ups) the
   // bookings ahead the cooled-off membership paid for and the member's own waiting places, by the
-  // host.
-  "subscriptions/cooling-off.ts": [4, WHY.host],
+  // host. The fifth: which of those orders is the first, whose ticked fees are kept (ADR 2214).
+  "subscriptions/cooling-off.ts": [5, WHY.host],
+  // Leaving (stage 161, ADR 2212): the dates of one subscription's last paid period, to work out
+  // what ending its pause takes, and of those paid since notice was given. The caller's right to
+  // that subscription is checked before.
+  "subscriptions/leaving.ts": [2, WHY.host],
+  // The names on staff's list of people who asked to leave (subscriptions:manage).
+  "subscriptions/leaving-read.ts": [1, WHY.host],
   // `hasBought` (ADR 0458, #221): whose address it is, before anyone has signed in (no caller).
   // `samePeople` (ADR 0692): the ids of the People sharing a folded address with one the host
   // already has, for its own one-per-Person checks; never answered to a caller.
@@ -537,6 +590,7 @@ describe("records are read through the visibility seam only", () => {
     expect(recordReads("sql`SELECT id FROM x_deals_deal`")).toHaveLength(1);
     expect(recordReads("(db as AnyDb).selectFrom(object.source)")).toHaveLength(1);
     expect(recordReads(`sql\`SELECT 1 FROM ${OPEN}sql.table(def.source)} AS r\``)).toHaveLength(2);
+    expect(recordReads(`\`SELECT 1 FROM ${OPEN}ident(def.source)} r\``)).toHaveLength(1);
     // Not reads of a record: the seam itself, other tables, writes, comments.
     expect(recordReads("db.selectFrom(visibleSource(ctx, object))")).toHaveLength(0);
     expect(recordReads(`sql\`SELECT 1 FROM ${OPEN}visibleSource(ctx, object)}\``)).toHaveLength(0);

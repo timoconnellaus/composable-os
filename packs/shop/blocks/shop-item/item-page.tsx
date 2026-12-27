@@ -25,6 +25,7 @@ import {
   FieldSet,
 } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { RadioGroup, RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
 import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
 
@@ -50,7 +51,7 @@ export function ShopItem({
   renderText?: (description: unknown) => ReactNode;
 }) {
   const { item, isPending, error } = shop.useItem(slug);
-  if (isPending) return <p aria-busy="true">Loading…</p>;
+  if (isPending) return <PageSkeleton inPage shape="record" label="the item" />;
   if (error) return <FieldError>We could not load this item. Try again in a moment.</FieldError>;
   if (!item) {
     return (

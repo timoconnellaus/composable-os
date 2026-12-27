@@ -1,10 +1,12 @@
 // How people get in at one location (stage 169, ADR 2291): `core_door` and `core_door_plan` as the
 // host reads them. A location with no row has staff let people in, as every business did before.
 import { type CoreDatabase, flag, jsonColumn } from "@composable-os/db";
+import type { Needs } from "@composable-os/sdk";
 import type { Kysely } from "kysely";
 import { getObject, listObjects } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import type { Weekly } from "../opening/hours.ts";
+import { loadDoorNeeds } from "./needs.ts";
 
 type Db = Kysely<CoreDatabase>;
 
@@ -35,6 +37,8 @@ export interface DoorSettings {
   helpPhone: string | null;
   defibrillator: string | null;
   firstAid: string | null;
+  /** What people must have first: a level or a skill. Null: nothing. */
+  needs: Needs | null;
 }
 
 export const NO_DOOR: DoorSettings = Object.freeze({
@@ -48,9 +52,11 @@ export const NO_DOOR: DoorSettings = Object.freeze({
   helpPhone: null,
   defibrillator: null,
   firstAid: null,
+  needs: null,
 });
 
 export async function loadDoor(db: Db, location: string): Promise<DoorSettings> {
+  const needs = await loadDoorNeeds(db, location);
   const row = await db
     .selectFrom("core_door")
     .select([
@@ -67,7 +73,7 @@ export async function loadDoor(db: Db, location: string): Promise<DoorSettings> 
     ])
     .where("location_id", "=", location)
     .executeTakeFirst();
-  if (!row) return NO_DOOR;
+  if (!row) return { ...NO_DOOR, needs };
   const count = (value: unknown) => (value === null ? null : Number(value));
   return {
     way: row.way,
@@ -80,6 +86,7 @@ export async function loadDoor(db: Db, location: string): Promise<DoorSettings> 
     helpPhone: row.help_phone,
     defibrillator: row.defibrillator,
     firstAid: row.first_aid,
+    needs,
   };
 }
 

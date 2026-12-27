@@ -13,6 +13,7 @@ import {
 import type { z } from "@composable-os/sdk";
 import { t } from "../messages/en.ts";
 import type { timetable } from "../tools.ts";
+import { adultFact, comingFact } from "./adults.ts";
 import {
   cancelByLabel,
   cancelByOf,
@@ -22,8 +23,11 @@ import {
   placesOf,
   placesOfLabel,
   type TimetableClass,
-  waitlistPlace,
+  waitlistOpen,
+  whereLabel,
 } from "./index.ts";
+import { needsValue } from "./needs.ts";
+import { askFacts, hasAsk, waitlistFact } from "./waitlist.ts";
 
 type Input = z.input<(typeof timetable)["input"]>;
 type Choices = z.output<(typeof timetable)["output"]>["choices"];
@@ -402,14 +406,16 @@ export interface ClassFact {
 }
 
 /**
- * A class's facts on its own page: who and where, then the member's place (booked, on the
- * waitlist) or the places left, and until when a cancel is free.
+ * A class's facts on its own page: who and where, then that they are booked or the places left,
+ * who waits and until when the waitlist runs, and until when a cancel is free.
  */
 export function classFacts(
   klass: TimetableClass,
   booking: MyBooking | undefined,
   waiting: MyBooking | undefined,
   now = Date.now(),
+  /** Whose screen it is: the adult staying is "You" when that is them. */
+  me?: string | null,
 ): ClassFact[] {
   const facts: ClassFact[] = [];
   const add = (label: string, value: string | null | undefined) => {
@@ -421,11 +427,16 @@ export function classFacts(
     add(next?.label ?? "", next?.when);
     return facts;
   }
-  if (!klass.online?.only) add(t("gym.bookings.where"), klass.room?.name);
+  if (!klass.online?.only) add(t("gym.bookings.where"), whereLabel(klass));
   add(t("gym.bookings.ages"), klass.ages);
+  const mine = booking ?? waiting;
+  const coming = mine ? comingFact(mine, me) : null;
+  const adult = coming ?? adultFact(klass.adult);
+  add(adult?.label ?? "", adult?.value);
+  add(t("gym.adult.watching"), klass.watching);
+  add(t("gym.needs.label"), needsValue(klass));
   const about = () => {
     add(t("gym.classes.labels"), klass.labels.map((label) => label.name).join(", "));
-    add(t("gym.classes.goodToKnow"), klass.notes);
     add(t("gym.classes.ifWet"), klass.wetPlace);
   };
   const link = () => {
@@ -450,13 +461,15 @@ export function classFacts(
   }
   link();
   about();
-  if (waiting) {
-    add(t("gym.bookings.yourPlace"), waitlistPlace(waiting.position));
+  if (waiting && hasAsk(waiting)) {
+    facts.push(...askFacts(waiting));
     return facts;
   }
-  if (klass.places.status === "sold_out") {
+  if (waiting || klass.places.status === "sold_out") {
     const count = klass.waitlist?.waiting ?? 0;
-    if (count > 0) add(t("gym.bookings.waitlist"), t("gym.bookings.waitlistWaiting", { count }));
+    if (count > 0) add(t("gym.waitlist.waiting"), t("gym.waitlist.people", { count }));
+    const does = waitlistFact(klass);
+    if (does && waitlistOpen(klass)) facts.push(does);
     return facts;
   }
   add(t("gym.bookings.cancelForFree"), cancelByOf(klass));

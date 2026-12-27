@@ -73,6 +73,7 @@ export function checkFileFields(
         "defaultSetting",
         "track",
         "personApproves",
+        "byLocation",
         "restricted",
         "options",
         "format",
@@ -117,8 +118,10 @@ export function checkFileFields(
   const takesFiles = Object.values(m.objects).some((object) =>
     Object.values(object.fields).some((f) => f.type === "file" && f.members === undefined),
   );
+  // Or for its holder's own certificates (ADR 2460), which the pack with the roster's rules asks for.
+  const takesCertificates = m.staffing?.settings?.certificateRule !== undefined;
   for (const [key, role] of Object.entries(m.roles ?? {})) {
-    if (role.uploads === true && !takesFiles) {
+    if (role.uploads === true && !takesFiles && !takesCertificates) {
       contract(
         `roles.${key}.uploads`,
         "A role that uploads needs an object of this extension with a file field: the file goes on its record",
@@ -168,6 +171,11 @@ function checkMembersField(
       problem("members", `A private file is its person's alone: ${key}.read may not name it`);
     }
   }
+  // Every record private (ADR 2320): who reads the record is settled, so the file names nobody.
+  if (object.customer?.private === true && field.readers !== undefined) {
+    problem("readers", "Every record is private: its readers are the file's, so name none");
+  }
+  if (object.customer?.private === true) return;
   if (!field.readers || !(m.restricted ?? []).includes(field.readers)) {
     problem(
       "readers",

@@ -129,6 +129,10 @@ pnpm --filter @composable-os/app exec playwright test deals --project=desktop
 - **A dropdown is the shared select, not a browser's own**, so `selectOption` does not drive it:
   `await choose(form.getByLabel("Class"), "Morning HIIT")` (`e2e/helpers.ts`) opens it and picks
   the option by its words.
+- **A test that opens many pages in one tab** calls `await page.requestGC()` every ten or so: Chrome
+  keeps the pages the tab has left in memory, and drops the page once they fill it (issue #1397).
+  When a page does not start, `open` (`e2e/helpers.ts`) says in its error what the page and the
+  server were doing.
 - **One e2e test per user journey, not one per screen.** A new stage adds an e2e test for each
   journey a person takes through it. Rules, edge cases and anything that waits on time (cron
   ticks, delivery lags) belong in integration tests (vitest in Node), which are fast.

@@ -158,7 +158,7 @@ describe("places.mine with the fixture's menu and packs", () => {
     ]);
     expect(tabsOf(answer, "today")).toEqual(["Today", "Tasks", "Waiting for you"]);
     // Today's page from what packs declare (ADR 1410): Bookings' classes are a part of it.
-    expect(todayParts(answer)).toEqual(["today", "bookings/today"]);
+    expect(todayParts(answer)).toEqual(["today", "bookings/asks", "bookings/today"]);
     // Slices (stage 86 Part B): Today first, the four slices across the top, the rest across.
     expect(answer.landing).toBe("today");
     expect(answer.slices.map((s) => [s.label, s.places])).toEqual([
@@ -232,6 +232,7 @@ describe("places.mine with the fixture's menu and packs", () => {
     expect(bookings?.label).toBe("Bookings");
     expect(bookings?.entries.map((e) => e.ref)).toEqual([
       "bookings",
+      "bookings/bringSetup",
       "bookings.classtype",
       "bookings.closure",
       "bookings.label",
@@ -258,6 +259,8 @@ describe("places.mine with the fixture's menu and packs", () => {
     expect(answer.settings[0]?.entries.map((e) => e.ref)).toEqual([
       "general",
       "gettingIn",
+      // Locations (stage 168): the business's own set-up, beside its hours.
+      "locations",
       "routineEmail",
       "openingHours",
     ]);
@@ -457,7 +460,7 @@ describe("places.mine with no preset", () => {
     expect(new Set(all).size).toBe(all.length);
     expect(all).toEqual(expect.arrayContaining(["bookings/desk", "bookings.class", "jobs.job"]));
     // Today's page has the packs' parts with no product either.
-    expect(todayParts(answer)).toEqual(["today", "bookings/today"]);
+    expect(todayParts(answer)).toEqual(["today", "bookings/asks", "bookings/today"]);
   });
 });
 

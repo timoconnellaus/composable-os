@@ -24,7 +24,7 @@ import {
   type MembershipsOperations,
 } from "@composable-os/pack-memberships/client";
 import { at, dayAfter, fakeClient, react } from "../../src/fake.ts";
-import { forAnyone } from "./memberships.ts";
+import { forAnyone, leavingItem } from "./memberships.ts";
 
 type Out<N extends keyof AccountOperations> = AccountOperations[N]["output"];
 type AgreementsOut<N extends keyof AgreementsOperations> = AgreementsOperations[N]["output"];
@@ -647,6 +647,9 @@ export const memberships: {
         days: null,
         waits: null,
         startBy: null,
+        worksAt: "every",
+        locations: [],
+        locationNames: null,
       },
       {
         id: "pas_10",
@@ -674,6 +677,9 @@ export const memberships: {
         days: null,
         waits: null,
         startBy: null,
+        worksAt: "every",
+        locations: [],
+        locationNames: null,
       },
     ],
   },
@@ -688,6 +694,7 @@ export const memberships: {
         description: null,
         group: null,
         covers: ["classes"],
+        includesOnline: false,
         showAs: "weeks",
         prices: [
           {
@@ -697,6 +704,8 @@ export const memberships: {
             count: 1,
             lengthUnit: "none",
             length: null,
+            contract: false,
+            stops: false,
             next: null,
             ...forAnyone,
           },
@@ -705,12 +714,16 @@ export const memberships: {
         ages: null,
         fits: true,
         who: forAnyone.who,
+        needs: null,
         per: null,
         trialDays: 7,
         classTypes: [],
         weekdays: ["1", "2", "3", "4", "5"],
         fromMinute: null,
         untilMinute: 960,
+        worksAt: "every",
+        locations: [],
+        locationNames: null,
       },
       {
         id: "pln_unlimited",
@@ -719,6 +732,7 @@ export const memberships: {
         description: null,
         group: null,
         covers: ["classes"],
+        includesOnline: false,
         showAs: "weeks",
         prices: [
           {
@@ -728,6 +742,8 @@ export const memberships: {
             count: 1,
             lengthUnit: "none",
             length: null,
+            contract: false,
+            stops: false,
             next: null,
             ...forAnyone,
           },
@@ -736,12 +752,16 @@ export const memberships: {
         ages: null,
         fits: true,
         who: forAnyone.who,
+        needs: null,
         per: null,
         trialDays: 7,
         classTypes: [],
         weekdays: [],
         fromMinute: null,
         untilMinute: null,
+        worksAt: "every",
+        locations: [],
+        locationNames: null,
       },
     ],
   },
@@ -759,6 +779,7 @@ export const memberships: {
         until: "2025-10-12",
         endsAt: null,
         refund: 0,
+        kept: 0,
         currency: "GBP",
         coolOff: null,
       },
@@ -952,6 +973,27 @@ export const membershipsClient = fakeClient<MembershipsOperations>(MEMBERSHIPS_H
   "me.family": family,
   "subscription.list": memberships.subscriptions,
   "subscription.coolingOff": memberships.coolingOff,
+  // No notice asked for: the last day is the end of what is paid.
+  "subscription.leaving": {
+    items: [
+      {
+        ...leavingItem,
+        id: "sub_unlimited",
+        terms: null,
+        options: [
+          {
+            how: "notice",
+            lastDay: "2026-03-28",
+            endsAt: at("23:59", "2026-03-28"),
+            payments: [],
+            fee: 0,
+            total: 0,
+            needsStaff: false,
+          },
+        ],
+      },
+    ],
+  },
 });
 
 /** The app's sign-in, never asked for in a picture: the host answered without `sign_in_again`. */

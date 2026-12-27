@@ -48,6 +48,19 @@ seams).
 - `person.agesFit` says which plans or classes fit someone, for a screen that shows only those.
 - Rooms, events and ages by location declare the same behaviour when they are built.
 
+## Amended 2026-12-25 (stage 157, ADR 2171)
+
+What a thing needs first (a level, a skill) is asked at the same two seams, right after the ages. Whether
+a write is asking about a person at all is one function now, `records/entry-asked.ts`, used by both.
+`agesOf` is the declaration for both: a record that has it is asked for the ages and the needs of the same
+thing. The order of refusals is: on hold, the object's own windows, ages, needs, agreements, limits.
+
 ## Amended 2026-12-25: what happens on the birthday (stage 163, [ADR 2233](2233-a-child-too-old-for-their-plan.md))
 Ages were checked when something is bought or booked and never again. A plan whose holder passes its
 ages now moves, ends or asks the family, as the plan or the business says.
+
+## Amended 2026-12-26: an adult with a child, and words to tick (stage 167, [ADR 2270](2270-an-adult-with-a-child.md))
+
+`ages` may also name an age under which an adult comes too, and the business's own words to tick
+([ADR 2272](2272-words-to-tick-and-people-who-watch.md)). They are asked right after the age, before
+agreements, and staff may book anyway past all but a child named as the adult.

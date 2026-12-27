@@ -6,6 +6,7 @@ import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 
 /** A post's summary: its excerpt, else the start of its body. */
 function summary(post: PublicPost): string {
@@ -47,7 +48,7 @@ export function PostList({
     ...(category ? { filter: { field: "category", op: "eq", value: category } } : {}),
     ...(after ? { cursor: after } : {}),
   });
-  if (isPending) return <p aria-busy="true">Loading posts…</p>;
+  if (isPending) return <PageSkeleton inPage shape="stack" label="posts" />;
   if (error) return <FieldError>We could not load the posts. Try again in a moment.</FieldError>;
   if (!data?.items.length) return <EmptyState title="Nothing has been posted yet." />;
   return (

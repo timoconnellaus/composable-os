@@ -28,6 +28,27 @@ export interface NewsProps
   heading?: string;
 }
 
+/**
+ * Opens one post over a tab, for a list of another pack's that has the news in it (a gym's feed):
+ *
+ *   communityPart({ …, openNews: newsOpener({ content, openUrl, mediaUrl }) })
+ */
+export function newsOpener({
+  content,
+  heading = "News",
+  ...post
+}: Omit<NewsProps, "category">): (slug: string, context: TabPartContext) => void {
+  return (slug, { from, show }) =>
+    show((onBack) => (
+      <PostOver
+        content={content}
+        slug={slug}
+        back={{ label: from, title: heading, onBack }}
+        {...post}
+      />
+    ));
+}
+
 /** The news as a part of a tab. */
 export function newsPart(props: NewsProps): TabPart {
   return { key: "content.news", render: (context) => <News {...props} context={context} /> };
@@ -46,15 +67,8 @@ function News({
     return <NotLoaded heading={heading} onAgain={() => void categories.refetch?.()} />;
   }
   if (!id) return null;
-  const open = (slug: string) =>
-    context.show((onBack) => (
-      <PostOver
-        content={content}
-        slug={slug}
-        back={{ label: context.from, title: heading, onBack }}
-        {...post}
-      />
-    ));
+  const show = newsOpener({ content, heading, ...post });
+  const open = (slug: string) => show(slug, context);
   return <Posts content={content} category={id} heading={heading} zone={post.zone} open={open} />;
 }
 

@@ -26,6 +26,7 @@ import {
   DialogTitle,
 } from "../ui-dialog/dialog.tsx";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { QueueGroup, RowAction, WorkRow } from "../ui-queue/queue.tsx";
 
 export type MakeUpHooks = Pick<BookingsHooks, "useMakeUps" | "useMakeUpClasses" | "useBook">;
@@ -139,9 +140,7 @@ function UseDialog({
         {using.failed ? (
           <FieldError>{t("gym.repeat.noAnswer")}</FieldError>
         ) : using.loading ? (
-          <p aria-busy="true" className="text-sm text-muted-foreground">
-            {t("gym.makeUp.loading")}
-          </p>
+          <PageSkeleton inPage shape="list" label="the classes it takes" />
         ) : using.classes.length ? (
           <ul className="grid divide-y rounded-lg border">
             {using.classes.map((klass) => {

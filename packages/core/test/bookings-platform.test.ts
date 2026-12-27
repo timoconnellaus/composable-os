@@ -631,6 +631,7 @@ describe("state.resolve", () => {
     ).toEqual({
       state: "cancelled",
       label: "cancelled",
+      adultToo: null,
       from: "booked",
       until: new Date(T + 3 * 60 * MINUTE).toISOString(),
     });

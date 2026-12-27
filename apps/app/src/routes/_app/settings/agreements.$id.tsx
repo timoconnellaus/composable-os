@@ -52,10 +52,19 @@ import {
 } from "#/components/settings/agreement-labels";
 import { formatDateTime } from "#/lib/format";
 import { callOp } from "#/lib/operations";
+import { opensWith, read } from "#/lib/page-reads";
 import { errorMessage, invalidateOps, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/agreements/$id")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "form" },
+  loader: (page) =>
+    opensWith(page, [
+      read("agreement.get", { id: page.params.id }),
+      read("wording.numbers", {}),
+      read("health.questions.get", {}),
+      read("agreement.points", {}),
+      read("agreement.publishPreview", { id: page.params.id }),
+    ]),
   component: AgreementPage,
 });
 
@@ -106,6 +115,7 @@ function AgreementPage() {
         <Skeleton className="h-64 w-full" />
       ) : (
         <>
+          <NumbersChanged changed={doc.data.numbersChanged} />
           {doc.data.state !== "retired" && (
             <WorkingCopy
               doc={doc.data}
@@ -137,6 +147,20 @@ function AgreementPage() {
   );
 }
 
+/** A setting it states has changed since it was published: the paper still says the old number. */
+function NumbersChanged({ changed }: { changed: Doc["numbersChanged"] }) {
+  if (!changed.length) return null;
+  return (
+    <Alert variant="warning">
+      <AlertDescription>
+        {`This needs a new version. A setting it states has changed: ${changed
+          .map((n) => `${n.name} is now ${n.words}`)
+          .join(", ")}. Anyone who agreed keeps the words they agreed to.`}
+      </AlertDescription>
+    </Alert>
+  );
+}
+
 function WorkingCopy({
   doc,
   onDirty,
@@ -161,6 +185,7 @@ function WorkingCopy({
     if (shownRev === null) onShownRev(doc.draft.rev);
   }, [shownRev, doc.draft.rev, onShownRev]);
   const health = doc.kind === "health";
+  const numbers = useOp("wording.numbers", {}).data?.numbers ?? [];
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => {
     setDraft((d) => ({ ...d, [key]: value }));
     setDirty(true);
@@ -248,6 +273,13 @@ function WorkingCopy({
               onChange={(v) => set("body", v)}
             />
           </div>
+          {numbers.length ? (
+            <p className="text-muted-foreground text-xs">
+              {`To state a number from your settings, write its name in braces: ${numbers
+                .map((n) => `{${n.name}} is ${n.words}`)
+                .join(", ")}. Publishing puts the number in.`}
+            </p>
+          ) : null}
         </Field>
         <Field className="grid gap-1">
           <FieldLabel htmlFor="draft-tick">The words beside the box</FieldLabel>
@@ -344,6 +376,49 @@ function Choice({
 
 const CHILD_HELP = `${CHILD_NAME} is the child's first name.`;
 
+/** Questions to start from, in plain words (stage 177): added as they are, then yours to change. */
+function ReadyQuestions({
+  taken,
+  disabled,
+  onAdd,
+}: {
+  taken: string[];
+  disabled: boolean;
+  onAdd: (question: Question) => void;
+}) {
+  const ready = useOp("health.questions.get", {}).data?.ready ?? [];
+  const left = ready.filter((q) => !taken.includes(q.key));
+  if (!left.length) return null;
+  return (
+    <div className="grid gap-1 pt-2">
+      <p className="text-sm font-medium">Questions to start from</p>
+      <ul className="divide-y">
+        {left.map((q) => (
+          <li key={q.key} className="flex items-center gap-3 py-1.5 text-sm">
+            <span className="min-w-0 flex-1">{q.text}</span>
+            <Button
+              variant="outline"
+              size="sm"
+              className="max-md:h-11"
+              disabled={disabled}
+              aria-label={`Add: ${q.text}`}
+              onClick={() =>
+                onAdd({ key: q.key, text: q.text, childText: q.childText, noteOnYes: q.noteOnYes })
+              }
+            >
+              Add
+            </Button>
+          </li>
+        ))}
+      </ul>
+      <p className="text-muted-foreground text-xs">
+        Have a lawyer look at them before you publish. What a yes does is in Settings, Health and
+        waivers.
+      </p>
+    </div>
+  );
+}
+
 function Questions({
   questions,
   onChange,
@@ -411,6 +486,11 @@ function Questions({
       >
         <PlusIcon className="size-4" /> Add a question
       </Button>
+      <ReadyQuestions
+        taken={questions.map((q) => q.key)}
+        disabled={questions.length >= 40}
+        onAdd={(question) => onChange([...questions, question])}
+      />
       <Field className="grid gap-1 pt-2">
         <FieldLabel htmlFor="draft-ask-again">Ask again after (months; empty for never)</FieldLabel>
         <Input
@@ -468,8 +548,8 @@ function Publish({
         number: snapshot.number,
         ...(effectiveFrom ? { effectiveFrom } : {}),
       });
-      // The publish spends the reviewed rev: the editor now shows the next one, its own.
-      onPublished(snapshot.draftRev + 1);
+      // The publish spends the reviewed rev: the editor now shows the one it left.
+      onPublished(out.draftRev);
       toast.success(`Version ${out.version.number} published`);
       setWhen("");
     } catch (error) {

@@ -7,6 +7,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./postgres": "./src/postgres.ts",
+    "./open-unit": "./src/open-unit.ts",
     "./postgres-fleet": "./src/postgres-fleet.ts",
     "./postgres-files": "./src/postgres-files.ts",
     "./postgres-operator": "./src/postgres-operator.ts",

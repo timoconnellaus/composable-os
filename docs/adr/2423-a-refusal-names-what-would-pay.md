@@ -15,5 +15,6 @@ pass type grants, by the conditions a spend is judged by, never from a list a pa
 
 A refusal for another cause (it has ended, it has not started) is preferred to "does not cover
 this" when they hold several: it is the one they can do something about. Something not on sale is never
-named, nor something this person could not buy: by its ages, or by who it is for. With no date of birth,
-one with an oldest age is left out.
+named, nor something this person could not buy: by its ages, by who it is for, or because it needs a level or
+a skill they lack ([ADR 2170](2170-a-thing-says-what-it-needs-and-a-pack-says-what-can-be-needed.md)). Nor one that does not work at the class's
+location. With no date of birth, one with an oldest age is left out.

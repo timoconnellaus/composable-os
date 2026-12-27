@@ -1,9 +1,17 @@
 // The passes' staff tools (stage 182): saving a pass type from the pass editor, and starting a pass
 // or moving its days with a reason. What a pass pays for, when its days start and that they are whole
 // days is the host's (ADR 2420); a tool says which, and reports what the host answered.
-import { defineTool, type ExtensionContext, momentAt, OpsCallError, z } from "@composable-os/sdk";
+import {
+  defineTool,
+  type ExtensionContext,
+  momentAt,
+  needsSchema,
+  needsStored,
+  OpsCallError,
+  z,
+} from "@composable-os/sdk";
 import { age, agesIn, noPostcodes, refuse, status, whoTerms } from "./plan-tools.ts";
-import { id, num, type RecordShape, STARTS, signed, text } from "./tools.ts";
+import { id, num, type RecordShape, STARTS, signed, text, worksAt } from "./tools.ts";
 
 const PASS = "memberships.pass";
 const PASSTYPE = "memberships.passtype";
@@ -15,7 +23,7 @@ const ids = z.array(id).max(200).default([]);
 export const savePassType = defineTool({
   description:
     "For staff: save a pass type, a new one or one there is. Give the whole of it: a field left out " +
-    "is emptied. A pass has a number of classes (`uses`), days it lasts (`validDays`), or both: with " +
+    "is emptied, but `needs` and where it works, which stay. A pass has a number of classes (`uses`), days it lasts (`validDays`), or both: with " +
     "days alone it is a day pass, as many as they like for so many days in a row. `startsOn` says " +
     "what starts its days: bought (or, with `firstDayAhead`, the day the buyer picks), the first " +
     "booking, the first visit, or the day staff start it, by `startWithinMonths` from buying it. " +
@@ -67,6 +75,14 @@ export const savePassType = defineTool({
     agesFrom: age.nullable().default(null),
     agesTo: age.nullable().default(null),
     agesIn: agesIn.default("years"),
+    worksAt: worksAt
+      .optional()
+      .describe("Where it works; left out, as it is (a new one: every location)"),
+    locations: z.array(id).max(100).optional().describe("With `chosen`: the locations it works at"),
+    needs: needsSchema
+      .nullable()
+      .optional()
+      .describe("A level or a skill somebody has first; null: nothing. Left out, it stays"),
     ...whoTerms,
     status: status.default("draft"),
   }),
@@ -75,7 +91,7 @@ export const savePassType = defineTool({
   personApproves: true,
   permission: "memberships:plans",
   async handler(input, ctx) {
-    const { passTypeId, ...fields } = input;
+    const { passTypeId, needs, ...fields } = input;
     if (!fields.uses && !fields.validDays) {
       refuse("Say how many classes it has, or how many days it lasts", {
         rule: "uses_or_days",
@@ -99,6 +115,9 @@ export const savePassType = defineTool({
     if (fields.agesFrom !== null && fields.agesTo !== null && fields.agesFrom > fields.agesTo) {
       refuse("The oldest age can't be under the youngest", { rule: "ages", field: "agesTo" });
     }
+    if (fields.worksAt === "chosen" && !fields.locations?.length) {
+      refuse("Choose where the pass works", { rule: "locations", field: "locations" });
+    }
     noPostcodes(fields, { field: "whoPostcodes" });
     const pays = (what: "classes" | "sessions" | "rooms") =>
       fields.covers.includes(what) || (what === "classes" && !fields.covers.length);
@@ -111,6 +130,9 @@ export const savePassType = defineTool({
       sessionUses: pays("sessions") && fields.uses ? fields.sessionUses : null,
       startWithinMonths: later ? fields.startWithinMonths : null,
       firstDayAhead: fields.startsOn === "bought" ? fields.firstDayAhead : null,
+      ...(needs === undefined ? {} : { needs: needsStored(needs) }),
+      // Only a chosen list has locations: an old one never comes back with it.
+      ...(fields.worksAt && fields.worksAt !== "chosen" ? { locations: null } : {}),
     };
     if (passTypeId) {
       await ctx.ops.call("record.update", { object: PASSTYPE, id: passTypeId, values });

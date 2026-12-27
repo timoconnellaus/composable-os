@@ -12,6 +12,7 @@ import {
 } from "@composable-os/client";
 import { t } from "../messages/en.ts";
 import type { Holding, MembershipsOperations, PassType } from "./index.ts";
+import { type Needs, needsIn } from "./needs.ts";
 import { amountOf } from "./plan-form.ts";
 
 export type PassInput = MembershipsOperations["x.memberships.savePassType"]["input"];
@@ -152,6 +153,11 @@ export interface PassForm {
   agesFrom: number | null;
   agesTo: number | null;
   agesIn: "years" | "months";
+  worksAt: NonNullable<PassInput["worksAt"]>;
+  /** With `chosen`: the locations. */
+  locations: string[];
+  /** What somebody has first (stage 157); null: nothing. */
+  needs: Needs | null;
   who: WhoPick;
 }
 
@@ -184,6 +190,9 @@ export const blankPass = (): PassForm => ({
   agesFrom: null,
   agesTo: null,
   agesIn: "years",
+  worksAt: "every",
+  locations: [],
+  needs: null,
   who: anyone(),
 });
 
@@ -228,6 +237,9 @@ export function passFormOf(record: { id: string; values: Record<string, unknown>
     agesFrom: whole(v.agesFrom),
     agesTo: whole(v.agesTo),
     agesIn: v.agesIn === "months" ? "months" : "years",
+    worksAt: v.worksAt === "home" ? "home" : v.worksAt === "chosen" ? "chosen" : "every",
+    locations: v.worksAt === "chosen" ? several(v.locations) : [],
+    needs: needsIn(v.needs),
     who: whoPickOf({
       whoCan: several(v.whoCan) as WhoPick["whoCan"],
       whoAway: whole(v.whoAway),
@@ -244,6 +256,8 @@ export interface PassProblems {
   uses?: string;
   days?: string;
   times?: string;
+  /** Chosen locations, and none chosen. */
+  locations?: string;
   who?: string;
 }
 
@@ -270,6 +284,9 @@ export function passProblems(form: PassForm): PassProblems | null {
     form.fromMinute >= form.untilMinute
   ) {
     problems.times = t("gym.memberships.passes.timesWrong");
+  }
+  if (form.worksAt === "chosen" && !form.locations.length) {
+    problems.locations = t("gym.memberships.plans.locationsMissing");
   }
   const who = whoPickProblem(form.who);
   if (who) problems.who = who;
@@ -311,6 +328,9 @@ export function passInputOf(form: PassForm, status: PassForm["status"]): PassInp
     agesFrom: form.agesFrom,
     agesTo: form.agesTo,
     agesIn: form.agesIn,
+    worksAt: form.worksAt,
+    ...(form.worksAt === "chosen" ? { locations: form.locations } : {}),
+    needs: form.needs,
     ...whoSaved(form.who),
   };
 }

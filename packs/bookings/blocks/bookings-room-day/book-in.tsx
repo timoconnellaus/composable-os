@@ -1,20 +1,25 @@
 // Booking someone into a room at the desk: which room, who, how long, how many, when and what
 // pays. A time is typed, or one of the free ones pressed. What it passes (the room's hours, how far
-// ahead, how often) is said once and booked anyway; its ages, a hold or a limit on the person are let
+// ahead, how often) is said once and booked anyway; its ages, what it needs, a hold or a limit on the person are let
 // past with a reason. Which of these there is to say is the host's.
 import { formatClock } from "@composable-os/client";
 import {
+  type AdultAnswer,
+  type AdultRefused,
+  adultAsk,
   type BookingsHooks,
   instantOn,
   type RoomOnDay,
   roomSpan,
   shortPrice,
   timeOfDay,
+  whereLabel,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { TriangleAlertIcon } from "lucide-react";
 import { useId, useState } from "react";
 import { Rows, Tiles } from "../bookings-one-to-one-parts/parts.tsx";
+import { AdultStep } from "../bookings-parts/adult-step.tsx";
 import { Alert, AlertDescription } from "../ui-alert/alert.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { FieldError, FieldLabel } from "../ui-field/field.tsx";
@@ -46,7 +51,7 @@ export function RoomPick({
   value,
   onChange,
 }: {
-  rooms: readonly { id: string; name: string }[];
+  rooms: readonly Pick<RoomOnDay, "id" | "name" | "location">[];
   value: string;
   onChange: (id: string) => void;
 }) {
@@ -62,7 +67,7 @@ export function RoomPick({
         <SelectContent>
           {rooms.map((r) => (
             <SelectItem key={r.id} value={r.id}>
-              {r.name}
+              {whereLabel({ room: r.name, location: r.location })}
             </SelectItem>
           ))}
         </SelectContent>
@@ -76,17 +81,35 @@ export interface Stopped {
   message: string;
   rule: AnywayRule;
   tried: AnywayCall | undefined;
+  /** Which adult comes with a child, or what must be ticked (stage 167): asked for in place. */
+  adult?: AdultRefused | null;
 }
 
-const ABOUT_THEM = new Set(["ages", "birth_date_needed", "on_hold", "limited"]);
+const ABOUT_THEM = new Set([
+  "ages",
+  "birth_date_needed",
+  "needs",
+  "on_hold",
+  "limited",
+  ...["adult_needed", "adult_full", "adult_place", "tick_needed"],
+]);
 
 /** The rule about the person in a refusal, or null when it is about something else. */
 export function stoppedBy(
-  answer: { reason: string; message: string; code: string | null },
+  answer: Parameters<typeof adultAsk>[0] & {
+    reason: string;
+    message: string;
+    code: string | null;
+  },
   tried: AnywayCall | undefined,
 ): Stopped | null {
   if (!ABOUT_THEM.has(answer.reason) || !answer.code) return null;
-  return { message: answer.message, rule: answer.code as AnywayRule, tried };
+  return {
+    message: answer.message,
+    rule: answer.code as AnywayRule,
+    tried,
+    adult: adultAsk(answer),
+  };
 }
 
 /** Why they are refused, the reason to go on, and the button. */
@@ -96,12 +119,15 @@ export function LetThemPast({
   busy,
   problem,
   onGo,
+  onAdult,
 }: {
   stopped: Stopped;
   action: string;
   busy: boolean;
   problem: string | null;
   onGo: (anyway: AnywayCall) => void;
+  /** Where they can say here which adult comes. */
+  onAdult?: (answer: AdultAnswer) => void;
 }) {
   return (
     <LetPast
@@ -112,7 +138,18 @@ export function LetThemPast({
       busy={busy}
       problem={problem}
       onLetPast={(reason) => onGo(passAlso(stopped.tried, stopped.rule, reason))}
-    />
+    >
+      {onAdult && stopped.adult ? (
+        <AdultStep
+          key={stopped.adult.reason}
+          inside
+          asked={stopped.adult}
+          busy={busy}
+          continueLabel={t("gym.roomDay.book")}
+          onAnswer={onAdult}
+        />
+      ) : null}
+    </LetPast>
   );
 }
 
@@ -157,6 +194,7 @@ export function BookIn({
   const [pays, setPays] = useState<Pays | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [stopped, setStopped] = useState<Stopped | null>(null);
+  const [comes, setComes] = useState<AdultAnswer>({});
   const [problem, setProblem] = useState<string | null>(null);
 
   const found = bookings.useFindPeople({ query });
@@ -186,11 +224,14 @@ export function BookIn({
     setWarnings([]);
     setStopped(null);
     setProblem(null);
+    setComes({});
     what();
   };
 
-  async function send(sure: boolean, anyway?: AnywayCall) {
+  async function send(sure: boolean, anyway?: AnywayCall, answered: AdultAnswer = {}) {
     setProblem(null);
+    const given = { ...comes, ...answered };
+    setComes(given);
     if (!person) return setProblem(t("gym.roomDay.pickPerson"));
     if (!time) return setProblem(t("gym.roomDay.pickTime"));
     try {
@@ -202,9 +243,13 @@ export function BookIn({
         people,
         pays: pay,
         sure,
+        ...given,
         ...(anyway ? { anyway } : {}),
       });
-      if (answer.result === "ask") return setWarnings(answer.warnings);
+      if (answer.result === "ask") {
+        setStopped(null);
+        return setWarnings(answer.warnings);
+      }
       if (answer.result === "refused") {
         const rule = stoppedBy(answer, anyway);
         setStopped(rule);
@@ -373,6 +418,7 @@ export function BookIn({
           busy={book.isPending}
           problem={problem}
           onGo={(anyway) => void send(true, anyway)}
+          onAdult={(answer) => void send(warnings.length > 0, stopped.tried, answer)}
         />
       ) : problem ? (
         <FieldError>{problem}</FieldError>

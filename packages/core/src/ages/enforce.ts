@@ -29,12 +29,22 @@ import type { Kysely } from "kysely";
 import { ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
+import { homeOf } from "../locations/home.ts";
+import { byLocationFields, everyValue } from "../locations/values.ts";
 import type { HandlerContext } from "../operation.ts";
-import { anywayCleared, assertPersonLetsPast, rulesIn } from "../records/anyway.ts";
+import { entryAsked, idIn, textIn } from "../records/entry-asked.ts";
 import { callerOf, type Mover } from "../records/transitions.ts";
 import { pathReader, UNREADABLE } from "../records/windows.ts";
 import { isTimezone, loadGeneralSettings } from "../settings.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
+import {
+  type AdultRule,
+  adultLeaves,
+  assertAdultNamed,
+  enforceAdult,
+  firstNames,
+  readAdultRule,
+} from "./adults.ts";
 import { ageInWords, ageOn } from "./dates.ts";
 import { loadAgeSettings } from "./settings.ts";
 import { birthDateOf, businessDayAt } from "./store.ts";
@@ -53,6 +63,8 @@ interface Asked {
   day: () => Promise<string>;
   /** The rules a person on the staff let them past. */
   past: ReadonlySet<string>;
+  /** Under this age an adult comes with them (ADR 2270), so a date of birth is needed for that. */
+  adultUnder?: number | null;
 }
 
 /**
@@ -80,7 +92,7 @@ async function shortName(db: Db, personId: string): Promise<string> {
 }
 
 /** The same; null for someone not saved yet: a walk-in made in this very write. */
-async function savedName(db: Db, personId: string): Promise<string | null> {
+export async function savedName(db: Db, personId: string): Promise<string | null> {
   const row = await db
     .selectFrom("core_person")
     .select(["given_name", "display_name"])
@@ -91,7 +103,7 @@ async function savedName(db: Db, personId: string): Promise<string | null> {
 }
 
 /** Whether the caller is the person asked about: they are told "you", not their name. */
-function isSelf(ctx: HandlerContext, personId: string): boolean {
+export function isSelf(ctx: HandlerContext, personId: string): boolean {
   const caller = callerOf(ctx);
   return caller.kind === "customer" && caller.personId === personId;
 }
@@ -99,10 +111,14 @@ function isSelf(ctx: HandlerContext, personId: string): boolean {
 async function judge(ctx: HandlerContext, asked: Asked): Promise<void> {
   const { joinFrom } = await loadAgeSettings(ctx.db);
   const force = agesInForce(asked.own, joinFrom);
-  if (!force) return;
-  const { range } = force;
+  const under = asked.adultUnder ?? null;
+  if (!force && under === null) return;
+  const range: AgeRange = force?.range ?? { from: null, to: null, in: "years" };
   const details = { title: asked.title, from: range.from, to: range.to, unit: range.in };
-  const forWhom = `${asked.title} is for ${agePhrase(range)}.`;
+  const forWhom = force
+    ? `${asked.title} is for ${agePhrase(range)}.`
+    : `Under ${under}, an adult must be with them.`;
+  const inWords = force ? ageWords(range) : `Under ${under} with an adult`;
   const { personId } = asked;
   if (!personId) {
     const visitor = callerOf(ctx).kind === "public";
@@ -110,7 +126,7 @@ async function judge(ctx: HandlerContext, asked: Asked): Promise<void> {
       visitor
         ? `${forWhom} Sign in to carry on: we need a date of birth first.`
         : `${forWhom} That address belongs to more than one person: merge them first.`,
-      { rule: "birth_date_needed", signIn: visitor, ...details, words: ageWords(range) },
+      { rule: "birth_date_needed", signIn: visitor, ...details, words: inWords },
     );
   }
   const self = isSelf(ctx, personId);
@@ -130,7 +146,7 @@ async function judge(ctx: HandlerContext, asked: Asked): Promise<void> {
           self,
           signIn: false,
           ...details,
-          words: ageWords(range),
+          words: inWords,
         },
       );
     }
@@ -145,10 +161,11 @@ async function judge(ctx: HandlerContext, asked: Asked): Promise<void> {
         self,
         signIn: false,
         ...details,
-        words: ageWords(range),
+        words: inWords,
       },
     );
   }
+  if (!force) return;
   const day = await asked.day();
   const age = ageOn(held.birthDate, day, range.in);
   if (withinAges(range, age) || asked.past.has("ages")) return;
@@ -181,119 +198,148 @@ async function judge(ctx: HandlerContext, asked: Asked): Promise<void> {
   });
 }
 
-const idIn = (value: unknown): string | null => {
-  if (typeof value === "string") return value || null;
-  if (value && typeof value === "object" && "id" in value) {
-    return String((value as { id: unknown }).id) || null;
-  }
-  return null;
-};
+/** Ages of something that has none: read as no rule. */
+const AGE_FIELDS_NONE = { from: "", to: "", in: "" };
 
-const textIn = (value: unknown): string | null =>
-  typeof value === "string" && value.trim() ? value.trim() : null;
+/** What the check leaves the host to write: fields of the record, and an adult's place with it. */
+export interface AgedEntry {
+  values: Record<string, unknown>;
+  /** The adult who needs a place of their own, taken in this batch (ages/adults.ts). */
+  place: string | null;
+}
 
-const NOTHING_SET: Record<string, unknown> = {};
+const setting = (values: Record<string, unknown>): AgedEntry => ({ values, place: null });
 
 /**
- * Checks a record that declares `agesOf` as it enters a state it lists, for every actor:
- *
- * - a caller's own: made in one, moved into one, or in one while its person, what it is for or its
- *   day changes;
- * - the host's own only where a person is still being told: a place held while they pay
- *   (`sellable.moves.held`, before any money moves), and a place given to the next on a waitlist
- *   (they were asked when they joined it; a date corrected since is caught, and the next is tried).
- *   What a paid order books or grants was asked when the order started, and is never refused after.
- *
- * A record the import makes is someone moving over, and is not asked.
+ * Checks a record that declares `agesOf` as it enters a state it lists, for every actor, at the
+ * moments `entryAsked` gives (records/entry-asked.ts).
  *
  * Returns the values the host sets with the write: what someone was let past, emptied once the
  * record is for someone or something else.
+ *
+ * A record that says who comes with a child (`agesOf.adult`, stage 167) is checked for that next,
+ * and again when the adult on it changes. `asPerson`: the host makes it, and it is the Person's own
+ * as if they had pressed Book (a place every week).
  */
 export async function enforceAgesEntry(
   ctx: HandlerContext,
   object: ObjectDefinition,
+  id: string,
   before: Record<string, unknown> | null,
   after: Record<string, unknown>,
   by: Mover,
-  options: { written: Record<string, unknown>; imported?: boolean },
-): Promise<Record<string, unknown>> {
+  options: {
+    written: Record<string, unknown>;
+    imported?: boolean;
+    asPerson?: boolean;
+    /** The host moves it on somebody's own yes: they are there to say who comes (ADR 2250). */
+    answered?: boolean;
+  },
+): Promise<AgedEntry> {
   const spec = object.agesOf;
   const states = object.states;
-  if (!spec || !states || (options.imported && before === null)) return NOTHING_SET;
-  // Someone let past was let past for one thing on one day. When who it is for, what it is for or
-  // its day changes, what was kept no longer counts and is taken off the record, unless this very
-  // write is a person letting them past again.
-  const moved =
-    before !== null &&
-    [spec.person, spec.of.split(".")[0], spec.on?.split(".")[0]].some(
-      (name) => name && String(idIn(before[name]) ?? "") !== String(idIn(after[name]) ?? ""),
-    );
-  const again = rulesIn(spec.anyway ? options.written[spec.anyway] : null).size > 0;
-  const stale = moved && !again;
-  const cleared = stale ? anywayCleared(object, spec.anyway) : NOTHING_SET;
-  const field = states.field;
-  const to = textIn(after[field]);
-  const from = textIn(before?.[field]);
-  if (to === null) return cleared;
-  const held = object.sellable?.moves?.held;
-  const waiting = object.claims?.waitlist?.state;
-  const counts = (state: string | null) =>
-    state !== null &&
-    (spec.enter.includes(state) ||
-      object.claims?.held.includes(state) === true ||
-      object.claims?.confirmed.includes(state) === true);
-  if (!counts(to)) return cleared;
-  const created = before === null;
-  const past = rulesIn(spec.anyway && !stale ? after[spec.anyway] : null);
-  // Who was let past, and by whom, is a person's word: checked whenever the record says so anew.
-  const had = rulesIn(spec.anyway ? before?.[spec.anyway] : null);
-  if ((moved && again) || [...past].some((rule) => !had.has(rule))) assertPersonLetsPast(ctx);
-  if (by === "host") {
-    const paying = created && to === held;
-    const promoted = !created && from !== null && from === waiting && to !== from;
-    if (!paying && !promoted) return cleared;
-  } else if (!created) {
-    // Between two states that both hold the place it is the same booking, unless who it is for,
-    // what it is for or its day moved.
-    const entered = from !== to && spec.enter.includes(to) && (!counts(from) || from === waiting);
-    if (!entered && !moved) return cleared;
-  }
+  await assertAdultNamed(ctx, object, options.written, after);
+  if (!spec || !states || (options.imported && before === null)) return setting({});
+  const entry = entryAsked(ctx, object, before, after, by, options);
+  const { asked, past, cleared, promoted } = entry;
   const reader = pathReader(ctx, object, after);
   const target = targetOf(object, spec.of);
-  if (!target?.ages) return cleared;
-  const { ages } = target;
   // A class type in the Trash reads as no ages: its classes are closed to members already, and
   // staff see the class says so.
   const read = async (path: string) => {
     const value = await reader.read(path);
     return value === UNREADABLE ? null : value;
   };
+  const adultRule = (from = read): Promise<AdultRule> =>
+    readAdultRule(ctx.db, target?.ages ?? AGE_FIELDS_NONE, (name) => from(`${spec.of}.${name}`));
+  if (!entry.counts) {
+    if (before && entry.counted) {
+      const was = pathReader(ctx, object, before);
+      await adultLeaves(ctx, object, id, before, by, () =>
+        adultRule(async (path) => {
+          const value = await was.read(path);
+          return value === UNREADABLE ? null : value;
+        }),
+      );
+    }
+    return setting(cleared);
+  }
+  // The adult is there with a child (`as`): the class is not theirs to be the right age for.
+  if (spec.adult?.as && after[spec.adult.as] === true) return setting(cleared);
+  const personId = idIn(after[spec.person]);
+  const adultChanged =
+    before !== null &&
+    by !== "host" &&
+    personId !== null &&
+    [spec.adult?.with, spec.adult?.name].some(
+      (name) =>
+        name &&
+        Object.hasOwn(options.written, name) &&
+        String(idIn(before[name]) ?? "") !== String(idIn(after[name]) ?? ""),
+    );
+  if (!(asked || adultChanged) || !target?.ages) return setting(cleared);
+  const { ages } = target;
   const [youngest, oldest, unit, title] = [
     await read(`${spec.of}.${ages.from}`),
     await read(`${spec.of}.${ages.to}`),
     await read(`${spec.of}.${ages.in}`),
     target.titleField ? await read(`${spec.of}.${target.titleField}`) : null,
   ];
-  const personId = idIn(after[spec.person]);
-  // Only a visitor's held place has nobody yet; anything else with no person is refused elsewhere.
-  if (!personId && to !== held) return cleared;
-  await judge(ctx, {
-    personId,
-    title: textIn(title) ?? target.label,
-    own: ageRange(youngest, oldest, unit),
+  const day = () => dayOfEntry(ctx, object, after);
+  const own = ageRange(youngest, oldest, unit);
+  const rule = await adultRule();
+  // Everyone it is for is older than that already: no date of birth is asked for it.
+  const adultUnder =
+    spec.adult && rule.under !== null && !(own?.in === "years" && (own.from ?? 0) >= rule.under)
+      ? rule.under
+      : null;
+  const named = textIn(title) ?? target.label;
+  if (asked) await judge(ctx, { personId, title: named, own, past, adultUnder, day });
+  const born = adultUnder !== null && personId ? await birthDateOf(ctx.db, personId) : null;
+  const aged = await enforceAdult(ctx, {
+    object,
+    id,
+    after,
+    by,
+    rule: { ...rule, under: adultUnder },
+    title: named,
+    age: born
+      ? {
+          thatDay: ageOn(born.birthDate, await day()),
+          today: ageOn(born.birthDate, await businessDayAt(ctx.db, ctx.now)),
+        }
+      : null,
+    self: personId !== null && isSelf(ctx, personId),
+    name: personId
+      ? ((await firstNames(ctx.db, [personId])).get(personId) ?? "This person")
+      : "This person",
     past,
-    day: async () => {
-      const at = spec.on ? textIn(await read(spec.on)) : ctx.now;
-      if (at && /^\d{4}-\d{2}-\d{2}$/.test(at)) return at;
-      const zone = spec.zone ? textIn(await read(spec.zone)) : null;
-      return businessDayAt(ctx.db, at ?? ctx.now, zone && isTimezone(zone) ? zone : null);
-    },
+    promoted: promoted && !options.answered,
+    ticks: asked && !promoted,
   });
-  return cleared;
+  return { values: { ...cleared, ...aged.values }, place: aged.place };
+}
+
+/** The day a record that declares `agesOf` asks an age on: the class's, in the class's own zone. */
+export async function dayOfEntry(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  after: Record<string, unknown>,
+): Promise<string> {
+  const spec = object.agesOf;
+  const reader = pathReader(ctx, object, after);
+  const read = async (path: string) => {
+    const value = await reader.read(path);
+    return value === UNREADABLE ? null : textIn(value);
+  };
+  const at = spec?.on ? await read(spec.on) : ctx.now;
+  if (at && /^\d{4}-\d{2}-\d{2}$/.test(at)) return at;
+  const zone = spec?.zone ? await read(spec.zone) : null;
+  return businessDayAt(ctx.db, at ?? ctx.now, zone && isTimezone(zone) ? zone : null);
 }
 
 /** The object a path of one or two relations ends at. */
-function targetOf(object: ObjectDefinition, path: string): ObjectDefinition | null {
+export function targetOf(object: ObjectDefinition, path: string): ObjectDefinition | null {
   let on: ObjectDefinition | undefined = object;
   for (const part of path.split(".")) {
     const to: string | undefined = on?.fields.find((f) => f.name === part)?.options?.to;
@@ -317,7 +363,9 @@ export async function enforceAgesPurchase(
     const object = getObject(item.object);
     if (!object?.ages || seen.has(`${item.object}:${item.id}`)) continue;
     seen.add(`${item.object}:${item.id}`);
-    const { title, own } = await agesOfRecord(ctx.db, object, item.id);
+    // A location with ages of its own: the one they call home (ADR 2280).
+    const at = differsByLocation(object) ? await homeOf(ctx.db, participantId) : null;
+    const { title, own } = await agesOfRecord(ctx.db, object, item.id, at);
     await judge(ctx, {
       personId: participantId,
       title,
@@ -333,14 +381,27 @@ export async function agesOfRecord(
   db: Db,
   object: ObjectDefinition,
   id: string,
+  location: string | null = null,
 ): Promise<{ title: string; own: AgeRange | null }> {
-  return (await agesOfRecords(db, object, [id])).get(id) ?? { title: object.label, own: null };
+  return (
+    (await agesOfRecords(db, object, [id], location)).get(id) ?? { title: object.label, own: null }
+  );
 }
 
+/** Whether an object's ages can differ at a location (ADR 2280). */
+export function differsByLocation(object: ObjectDefinition): boolean {
+  const { ages } = object;
+  return (
+    ages !== undefined && byLocationFields(object).some((f) => Object.values(ages).includes(f))
+  );
+}
+
+/** Records' ages, as they are at `location` where it has its own. */
 export async function agesOfRecords(
   db: Db,
   object: ObjectDefinition,
   ids: readonly string[],
+  location: string | null = null,
 ): Promise<Map<string, { title: string; own: AgeRange | null }>> {
   const { ages } = object;
   if (!ages || !ids.length) return new Map();
@@ -352,7 +413,14 @@ export async function agesOfRecords(
     .selectAll()
     .where("id", "in", [...new Set(ids)])
     .execute()) as Record<string, unknown>[];
+  const own = new Map(
+    (location && differsByLocation(object) ? await everyValue(db, object.name, ids) : [])
+      .filter((v) => v.location === location)
+      .map((v) => [`${v.record}:${v.field}`, v.value]),
+  );
   const value = (row: Record<string, unknown>, name: string | undefined) => {
+    const here = own.get(`${String(row.id)}:${name}`);
+    if (here !== undefined) return here;
     const at = column(name);
     return at ? row[at] : null;
   };

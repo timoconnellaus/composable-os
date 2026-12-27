@@ -3,18 +3,22 @@
 // and hands it its generated client; the memberships blocks render what it returns.
 //
 // Nothing here decides a price, a trial, whether an intro offer may be bought, or how many classes
-// are left: the host does (`sellable`, the one-trial rule, `onePerPerson`, `allowance.get`). The
-// billing actions (subscribe, cancel, resume, change plan, the provider's portal, buying a pass)
-// are the web's; a native block reads only (the block lint). Pausing is staff's (decision 10).
+// are left: the host does (`sellable`, the one-trial rule, `onePerPerson`, `allowance.get`). What
+// takes money (subscribe, change plan, the provider's portal, buying a pass, cooling off) is the
+// web's (the block lint); cancelling and staying are the phone app's too (ADR 2212). Pausing is
+// staff's (decision 10).
 // Whether a member may cool off (stage 44 step 7) is the host's: a block asks, and never works
 // the window out on the device.
 // Whether a change is an upgrade (now, prorated) or a downgrade (next period) is the host's.
 import {
   type ClientHolding,
+  createPhotoUpload,
   formatDay as day,
   formatMinor,
   formatMinuteOfDay,
   formatMajor as formatPrice,
+  NOT_STARTED_WORDS,
+  type OpenPhoto,
   type OrderQuoteOperation,
   type PackClient,
   packHooks,
@@ -25,6 +29,7 @@ import {
   type UseQuery,
 } from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
+import { t } from "../messages/en.ts";
 import type { movePass, savePassType } from "../pass-tools.ts";
 import type { buyPlan, plans, savePlan, staffPlans } from "../plan-tools.ts";
 import type {
@@ -37,15 +42,27 @@ import type {
   roomPlansSave,
   voidPass,
 } from "../tools.ts";
+import type {
+  AskedOfProvider,
+  CancelInput,
+  Cancelled,
+  LeavingRequest,
+  LeavingTerms,
+  SubscriptionLeaving,
+} from "./leaving.ts";
+import { type PlanChoiceOf, planChoicesRequest } from "./plan-choices.ts";
 import { chargedWords, type SubscriptionEvery, type SubscriptionPrice } from "./plan-prices.ts";
-import { membershipsQueueFilter } from "./queue-filter.ts";
+import { membershipsQueueRequest } from "./queue-filter.ts";
 
 type Io<T extends { input: z.ZodType; output: z.ZodType }> = {
   input: z.input<T["input"]>;
   output: z.output<T["output"]>;
 };
 
+export * from "./leaving.ts";
+export * from "./needs.ts";
 export * from "./passes.ts";
+export * from "./plan-choices.ts";
 export * from "./plan-form.ts";
 export * from "./plan-prices.ts";
 
@@ -145,6 +162,8 @@ export interface CoolingOffStatus {
   endsAt: string | null;
   /** Paid and not refunded, in minor units. */
   refund: number;
+  /** Joining fees the business keeps, inside what was paid and not in `refund` (ADR 2214). */
+  kept: number;
   currency: string;
   coolOff: {
     state: "asked" | "ended" | "lapsed";
@@ -252,6 +271,14 @@ export interface PlanQuote {
   committedUntil: string | null;
   movesAt: string | null;
   endsAt: string | null;
+  /** What leaving takes for somebody joining now; null: nothing is asked. */
+  leaving: (LeavingTerms & { payments: number | null }) | null;
+  /** The first and last day they may choose to start on instead of today; null: today only. */
+  startChoice: { from: string; to: string } | null;
+  /** The day chosen, YYYY-MM-DD: the first payment is then. */
+  startsOn: string | null;
+  /** It stops by itself then. */
+  stopsAt: string | null;
   /** What makes it cheaper than the usual price: an offer, or a price for some people (ADR 2302). */
   offer: {
     title: string;
@@ -293,6 +320,30 @@ export type MembershipsOperations = SigningOperations & {
     };
   };
   // Staff only: the pass types a person may be given by hand, as the admin lists them (stage 47).
+  "needs.choices": {
+    kind: "query";
+    input: Record<string, never>;
+    output: {
+      lists: {
+        of: string;
+        label: string;
+        id: string | null;
+        title: string | null;
+        ordered: boolean;
+        items: { id: string; title: string }[];
+      }[];
+    };
+  };
+  "record.get": {
+    kind: "query";
+    input: { object: string; id: string };
+    output: { id: string; values: Record<string, unknown> };
+  };
+  "record.update": {
+    kind: "mutation";
+    input: { object: string; id: string; values: Record<string, unknown> };
+    output: { id: string; values: Record<string, unknown> };
+  };
   "record.list": {
     kind: "query";
     input: { object: string; sort?: { field: string; direction?: "asc" | "desc" }; limit?: number };
@@ -343,6 +394,7 @@ export type MembershipsOperations = SigningOperations & {
       once?: boolean;
       code?: string;
       personId?: string;
+      startsOn?: string;
     };
     output: PlanQuote;
   };
@@ -353,6 +405,8 @@ export type MembershipsOperations = SigningOperations & {
       plan: { object: string; id: string };
       /** Which of the plan's prices; needed when it has several. */
       priceId?: string;
+      /** The day it starts, YYYY-MM-DD, inside the quote's `startChoice`. Left out: today. */
+      startsOn?: string;
       code?: string;
       returnUrl: string;
       email?: string;
@@ -378,13 +432,41 @@ export type MembershipsOperations = SigningOperations & {
   };
   "subscription.cancel": {
     kind: "mutation";
-    input: { id: string; reason?: string };
-    output: { id: string; requested: true };
+    input: CancelInput;
+    output: Cancelled;
   };
+  // What leaving comes to, before anybody asks, and what staff answer (stage 161, ADR 2212).
+  "subscription.leaving": {
+    kind: "query";
+    input: { ids: string[] };
+    output: { items: SubscriptionLeaving[] };
+  };
+  "subscription.leavingRequests": {
+    kind: "query";
+    input: Record<string, never>;
+    output: { items: LeavingRequest[] };
+  };
+  "subscription.leavingAnswer": {
+    kind: "mutation";
+    input: { id: string; allow: boolean; endsOn?: string; answer?: string };
+    output: {
+      id: string;
+      state: "leaving" | "declined";
+      lastDay: string | null;
+      asked: AskedOfProvider;
+    };
+  };
+  // A photo that proves a reason to leave free (stage 150's private files).
+  "photo.checkUpload": {
+    kind: "query";
+    input: { use: "shared" | "private" | "profile"; person?: string; bytes: number };
+    output: { ok: true };
+  };
+  "photo.open": { kind: "query"; input: { ids: string[] }; output: { items: OpenPhoto[] } };
   "subscription.resume": {
     kind: "mutation";
     input: { id: string };
-    output: { id: string; requested: true };
+    output: { id: string; asked: "sent" | "pending" | "unknown"; requested: true };
   };
   "subscription.portal": {
     kind: "mutation";
@@ -469,6 +551,21 @@ const COVERED = [
   ["rooms", "room", "rooms"],
 ] as const;
 
+/**
+ * Where it works, for a business with more than one location: "All locations", "Your location" or
+ * their names. Null with one, when there is nothing to say (stage 168).
+ */
+export function worksWhere(
+  item: { worksAt: "every" | "home" | "chosen"; locationNames: readonly string[] | null },
+  /** Whose it is, as this reader says it: staff read "Home location". */
+  home = "Your location",
+): string | null {
+  if (!item.locationNames) return null;
+  if (item.worksAt === "every") return "All locations";
+  if (item.worksAt === "home") return home;
+  return new Intl.ListFormat("en-GB").format(item.locationNames) || null;
+}
+
 /** What a plan or pass allows, in words: `3 classes a week · Mon, Wed · from 9:00 am before 4:00 pm`. */
 export function allowsWords(item: {
   uses: number | null;
@@ -526,6 +623,7 @@ export function subscriptionStatus(sub: MembershipSubscription): string {
   const ends = sub.cancelAtPeriodEnd ? sub.currentPeriodEnd : sub.cancelAt;
   switch (sub.state) {
     case "trialing":
+      if (!(ends ?? sub.trialEnd ?? sub.currentPeriodEnd)) return NOT_STARTED_WORDS;
       return ends
         ? `Free, ending on ${day(ends)}: nothing will be charged`
         : `Free until ${day(sub.trialEnd ?? sub.currentPeriodEnd)}, then charged ${chargedWords(sub)}`;
@@ -620,6 +718,13 @@ export { day as localDay, formatMinor };
  */
 export function coolingOffWords(status: CoolingOffStatus | undefined): string | null {
   if (!status?.offered) return null;
+  if (status.kept > 0) {
+    return t("gym.memberships.leaving.coolingKept", {
+      amount: formatMinor(status.refund, status.currency),
+      day: day(status.until),
+      kept: formatMinor(status.kept, status.currency),
+    });
+  }
   return `You can cancel for a full refund until the end of ${day(status.until)}.`;
 }
 
@@ -678,7 +783,7 @@ export function coolOffProgressWords(
     case "held":
       return `Ended in the cooling-off period. A refund${money} is owed; the business will contact you about it.`;
     default:
-      return `Ended in the cooling-off period. A full refund${money} is owed: the business approves it, then it goes back to how you paid.`;
+      return `Ended in the cooling-off period. A ${status.kept > 0 ? "" : "full "}refund${money} is owed: the business approves it, then it goes back to how you paid.`;
   }
 }
 
@@ -751,6 +856,9 @@ export const MEMBERSHIPS_HOOKS_CALL = {
   // Staff: every plan with its prices, and the plan editor's save (stage 151).
   useStaffPlans: ["x.memberships.staffPlans"],
   useSavePlan: ["x.memberships.savePlan"],
+  useNeedsChoices: ["needs.choices"],
+  usePassType: ["record.get"],
+  useSavePassTypeRecord: ["record.update"],
   usePlanChoices: ["record.list"],
   usePassTypes: ["x.memberships.passTypes"],
   useBuyPass: ["x.memberships.buy", "order.checkout"],
@@ -777,6 +885,13 @@ export const MEMBERSHIPS_HOOKS_CALL = {
   useSubscribe: ["subscription.start"],
   useMySubscriptions: ["subscription.list"],
   useCancelSubscription: ["subscription.cancel"],
+  // Stage 161 (ADR 2212): what leaving comes to, read before cancelling; the photo that proves a
+  // reason to leave free; and staff's answers.
+  useLeaving: ["subscription.leaving"],
+  useProofUpload: ["photo.checkUpload"],
+  useLeavingRequests: ["subscription.leavingRequests"],
+  useLeavingAnswer: ["subscription.leavingAnswer"],
+  useProofs: ["photo.open"],
   useResumeSubscription: ["subscription.resume"],
   useBillingPortal: ["subscription.portal"],
   // Stage 32b (ADRs 0530, 0531): a member's plan change (web only); staff pause and end a pause,
@@ -852,15 +967,20 @@ function allMembershipsHooks(
     useQuote(
       planId: string,
       price: { id: string; once: boolean } | null,
-      forPersonId?: string | null,
-      code?: string,
+      more: {
+        forPersonId?: string | null | undefined;
+        code?: string | null | undefined;
+        /** The day they would start, when they chose one. */
+        startsOn?: string | null | undefined;
+      } = {},
     ) {
       return useQuery({
         ...api.query("subscription.quote", {
           plan: { object: PLAN, id: planId },
           ...(price ? { priceId: price.id, once: price.once } : {}),
-          ...(code ? { code } : {}),
-          ...(forPersonId ? { personId: forPersonId } : {}),
+          ...(more.code ? { code: more.code } : {}),
+          ...(more.forPersonId ? { personId: more.forPersonId } : {}),
+          ...(more.startsOn && !price?.once ? { startsOn: more.startsOn } : {}),
         }),
         enabled: price !== null,
       });
@@ -880,15 +1000,21 @@ function allMembershipsHooks(
     useSavePlan() {
       return useMutation(api.mutation("x.memberships.savePlan"));
     },
+    /** Staff: the levels and skills a plan or a pass type can need first (stage 157). */
+    useNeedsChoices() {
+      return useQuery(api.query("needs.choices", {}));
+    },
+    /** Staff: one pass type, on its own page. */
+    usePassType(id: string) {
+      return useQuery(api.query("record.get", { object: PASSTYPE, id }));
+    },
+    /** Staff who may: change a pass type. */
+    useSavePassTypeRecord() {
+      return useMutation(api.mutation("record.update"));
+    },
     /** Staff: the class types or the one-to-one services a plan can be limited to, by name. */
-    usePlanChoices(of: "bookings.classtype" | "bookings.service" | "bookings.room") {
-      return useQuery(
-        api.query("record.list", {
-          object: of,
-          sort: { field: "name", direction: "asc" },
-          limit: 200,
-        }),
-      );
+    usePlanChoices(of: PlanChoiceOf) {
+      return useQuery(api.query("record.list", planChoicesRequest(of)));
     },
     /** Staff: someone's date of birth, added where they had none. */
     useAddBirthDate() {
@@ -980,11 +1106,43 @@ function allMembershipsHooks(
         }),
       );
     },
-    /** End their own membership when its period ends (web only). */
+    /**
+     * Cancel a membership: the host works out the last day from the terms agreed to, and refuses
+     * when it no longer comes to what `seen` says the person was shown.
+     */
     useCancelSubscription() {
       return useMutation(api.mutation("subscription.cancel"));
     },
-    /** Undo that, before the period ends (web only). */
+    /** What leaving each of these comes to: the last day, every payment, the fee and the reasons. */
+    useLeaving(ids: readonly string[]) {
+      const list = [...ids].slice(0, 20);
+      const query = api.query("subscription.leaving", { ids: list });
+      return useQuery({ ...query, enabled: list.length > 0 });
+    },
+    /**
+     * Sends the photo that proves a reason to leave free, from a page on the business's own site.
+     * The phone app sends its own with `createPhotoUpload` and its session.
+     */
+    useProofUpload() {
+      // It reads its own operation alone, which this hook's list says the client holds.
+      type Client = Parameters<typeof createPhotoUpload>[0];
+      return createPhotoUpload(api as unknown as Client, { baseUrl: "" });
+    },
+    /** Staff: everybody waiting for an answer about leaving, the longest first. */
+    useLeavingRequests() {
+      return useQuery(api.query("subscription.leavingRequests", {}));
+    },
+    /** Staff (a person): say yes or no to one of them. */
+    useLeavingAnswer() {
+      return useMutation(api.mutation("subscription.leavingAnswer"));
+    },
+    /** Staff: the addresses of the photos sent as proof. They stop working in minutes. */
+    useProofs(ids: readonly string[]) {
+      const list = [...ids].slice(0, 50);
+      const query = api.query("photo.open", { ids: list });
+      return useQuery({ ...query, enabled: list.length > 0 });
+    },
+    /** Undo that, before the last day. */
     useResumeSubscription() {
       return useMutation(api.mutation("subscription.resume"));
     },
@@ -1026,13 +1184,7 @@ function allMembershipsHooks(
      * groups them; which state a subscription is in is the provider's, mirrored by the host.
      */
     useMembershipsQueue() {
-      return useQuery(
-        api.query("subscription.list", {
-          filter: membershipsQueueFilter(PLAN),
-          sort: { field: "name", direction: "asc" },
-          limit: 100,
-        }),
-      );
+      return useQuery(api.query("subscription.list", membershipsQueueRequest(PLAN)));
     },
     /** Staff: the names of these people, for a list that holds their ids. */
     usePeopleNames(ids: readonly string[]) {

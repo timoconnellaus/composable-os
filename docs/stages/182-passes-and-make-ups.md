@@ -17,7 +17,8 @@ ADRs 2420 to 2429.
 Different from the plan: the make-up rules are set once in Class settings, with a switch on each plan and
 pass type, where the drawing had them on every pass; the class goes back on a pass that lasts longer than the
 make-up would; a plan can't start straight after a pass (a subscription has no later first day), so a pass
-suggests one instead; paying for a guest is piece 41's. The make-up screens had no drawing. Not yet tried on
+suggests one instead; paying for a guest is piece 41's. A weekly booking never spends a make-up by itself, and
+leaving a plan takes none away (ADR 2422). The make-up screens had no drawing. Not yet tried on
 a real phone.
 
 ## Goal

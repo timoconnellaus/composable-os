@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [bookings](/packs/bookings/screens/) |
 | Add it | `cos add bookings-room-day` |
 | Files | `room-day.tsx`, `book-in.tsx`, `block-time.tsx`, `one-on-day.tsx`, `LICENSE` |
-| Depends on | [bookings-one-to-one-parts](/reference/blocks/bookings-one-to-one-parts/), [bookings-staff-timetable](/reference/blocks/bookings-staff-timetable/), [ui-alert](/reference/blocks/ui-alert/), [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-let-past](/reference/blocks/ui-let-past/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-pressable](/reference/blocks/ui-pressable/), [ui-search-select](/reference/blocks/ui-search-select/), [ui-select](/reference/blocks/ui-select/), [ui-side-dock](/reference/blocks/ui-side-dock/), [ui-utils](/reference/blocks/ui-utils/) |
+| Depends on | [bookings-one-to-one-parts](/reference/blocks/bookings-one-to-one-parts/), [bookings-parts](/reference/blocks/bookings-parts/), [bookings-staff-timetable](/reference/blocks/bookings-staff-timetable/), [ui-alert](/reference/blocks/ui-alert/), [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-let-past](/reference/blocks/ui-let-past/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-pressable](/reference/blocks/ui-pressable/), [ui-search-select](/reference/blocks/ui-search-select/), [ui-select](/reference/blocks/ui-select/), [ui-side-dock](/reference/blocks/ui-side-dock/), [ui-utils](/reference/blocks/ui-utils/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-bookings`, `lucide-react` |
 
 ## Operations it calls
@@ -29,6 +29,7 @@ Through its hooks; the host decides what each caller may do.
 - [`x.bookings.roomMoveFor`](/packs/bookings/tools/#roommovefor)
 - [`x.bookings.roomCancelFor`](/packs/bookings/tools/#roomcancelfor)
 - [`x.bookings.roomPaid`](/packs/bookings/tools/#roompaid)
+- [`x.bookings.gearPaid`](/packs/bookings/tools/#gearpaid)
 - [`x.bookings.roomBlock`](/packs/bookings/tools/#roomblock)
 - [`x.bookings.roomUnblock`](/packs/bookings/tools/#roomunblock)
 - [`x.bookings.findPeople`](/packs/bookings/tools/#findpeople)

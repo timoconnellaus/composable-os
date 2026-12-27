@@ -113,3 +113,8 @@ A core permission can be restricted too. `notes:clients`, `notes:sensitive` and 
 (`RESTRICTED_CORE_PERMISSIONS` in `principals.ts`) are listed `restricted` by
 `user.grantablePermissions`, so the `self_grant` refusal holds for them; as every core permission,
 they are never granted to a fixed role's account. They also give an AI actor nothing.
+
+## Amended 2026-12-25 (stage 186, ADR 2461)
+
+A manager holds the roster permission of each installed pack that declares one. It is given by an admin
+with the role and goes with it, and nobody makes themselves a manager. See [ADR 2461](2461-managers-and-where-people-work.md).

@@ -32,11 +32,14 @@ import { PageCount, PageLayout } from "#/components/layout/page-layout";
 import { formatDate, formatDateTime } from "#/lib/format";
 import { callOp } from "#/lib/operations";
 import { updateCached } from "#/lib/optimistic";
+import { opensWith, read, readFirst } from "#/lib/page-reads";
 import { errorMessage, invalidateAfterWrite, useInfiniteOp } from "#/lib/query";
-import { useUserLabel } from "#/lib/users-adapter";
+import { ALL_USERS_INPUT, useUserLabel } from "#/lib/users-adapter";
 
 export const Route = createFileRoute("/_app/trash")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "list" },
+  loader: (page) =>
+    opensWith(page, [readFirst("trash.list", { limit: 50 }), read("user.list", ALL_USERS_INPUT)]),
   component: TrashPage,
 });
 

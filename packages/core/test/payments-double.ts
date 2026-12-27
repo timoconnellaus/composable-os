@@ -42,15 +42,19 @@ export interface Gateway {
    * Stage 32b: how the next plan change, pause or unpause goes at the gatekeeper: applied (the
    * default), refused with nothing changed, an unknown outcome, or the call itself failing.
    */
-  nextChange: "applied" | "refused" | "unknown" | "throw";
+  nextChange: "applied" | "refused" | "unknown" | "throw" | "denied";
   /** Stage 163: how the next resumeSubscription goes at the gatekeeper (as nextChange). */
-  nextResume: "applied" | "refused" | "throw";
+  nextResume: "applied" | "refused" | "unknown" | "throw" | "pending" | "retryable" | "denied";
   /** Stage 44 step 7: how the next cancelSubscription goes at the gatekeeper (as nextChange). */
-  nextCancel: "applied" | "refused" | "unknown" | "throw" | "pending" | "retryable";
+  nextCancel: "applied" | "refused" | "unknown" | "throw" | "pending" | "retryable" | "denied";
+  /** The subscription whose cancel is refused, whatever `nextCancel` says, until it is cleared. */
+  refuseCancelOf?: string | undefined;
   /** Stage 32b second review: what the provider's subscription reads as (getSubscription). */
   providerReads: Map<string, Record<string, unknown>>;
   /** Run before the next plan change, pause or unpause answers (a verified read landing meanwhile). */
   beforeAnswer: (() => Promise<void>) | null;
+  /** Run once before the next cancelSubscription answers (somebody else staying meanwhile). */
+  beforeCancel?: (() => Promise<void>) | undefined;
   /** Stage 160: what waits at the provider for each subscription's next invoice, by its own ref. */
   charges: Map<
     string,
@@ -62,6 +66,12 @@ export interface Gateway {
   nextCharge?: "lost" | "throw" | undefined;
   /** Stage 44: run once while a subscription checkout is being opened (a write racing the start). */
   beforeSubscribe: (() => Promise<void>) | null;
+  /** Stage 171: the card the payer has here, and the customers it was asked for. */
+  card: { brand: string; last4: string } | null;
+  cardAsks: Record<string, unknown>[];
+  /** Stage 171: how the next saved card charge goes, and the payments charged so far. */
+  nextCardCharge: "paid" | "declined" | "pending";
+  cardCharged: string[];
 }
 
 export interface PaymentsDouble {
@@ -135,6 +145,10 @@ export function paymentsDouble(events: () => Events, crm: () => CrmDb = () => db
     charges: new Map(),
     charged: new Set(),
     beforeSubscribe: null,
+    card: null,
+    cardAsks: [],
+    nextCardCharge: "paid",
+    cardCharged: [],
   };
   let connectionId = "";
   const no = () => Promise.reject(new Error("not used in this test"));
@@ -157,11 +171,40 @@ export function paymentsDouble(events: () => Events, crm: () => CrmDb = () => db
         const request = input.args[0] as { orderId: string; amount: number; currency: string };
         const ref = `fcs_${unique("c")}`;
         gw.checkouts.push({ ref, ...request });
+        gw.pages.set(ref, "open");
         return {
           value: { provider: "fake", ref, url: `https://pay.example/${ref}`, expiresAt: null },
           pending: [],
           applied: [],
         };
+      }
+      // Stage 171 (ADRs 2311, 2312): what became of a payment, closing one, and a saved card.
+      if (input.method === "readCheckout" || input.method === "expireCheckout") {
+        const ref = String(input.args[0]);
+        const status = gw.pages.get(ref) ?? "expired";
+        if (status === "error") throw new Error("the provider did not answer");
+        if (status === "open" && input.method === "expireCheckout") gw.pages.set(ref, "expired");
+        return { value: { ref, status: gw.pages.get(ref) ?? "expired" }, pending: [], applied: [] };
+      }
+      if (input.method === "savedCard") {
+        gw.cardAsks.push(input.args[0] as Record<string, unknown>);
+        return { value: gw.card, pending: [], applied: [] };
+      }
+      if (input.method === "prepareSavedCard") {
+        const request = input.args[0] as { orderId: string; amount: number; currency: string };
+        const ref = `fpi_${unique("c")}`;
+        gw.checkouts.push({ ref, ...request });
+        gw.pages.set(ref, "open");
+        return { value: { provider: "fake", ref }, pending: [], applied: [] };
+      }
+      if (input.method === "chargeSavedCard") {
+        const ref = String(input.args[0]);
+        const status = gw.nextCardCharge;
+        if (status !== "declined") {
+          gw.pages.set(ref, "complete");
+          if (!gw.cardCharged.includes(ref)) gw.cardCharged.push(ref);
+        }
+        return { value: { ref, status }, pending: [], applied: [] };
       }
       // Stage 32a (ADR 0485): the host's own subscription calls.
       if (input.method === "createSubscriptionCheckout") {
@@ -226,7 +269,9 @@ export function paymentsDouble(events: () => Events, crm: () => CrmDb = () => db
         const how = changing
           ? gw.nextChange
           : cancelling
-            ? gw.nextCancel
+            ? (input.args[0] as { subscriptionId?: string }).subscriptionId === gw.refuseCancelOf
+              ? "refused"
+              : gw.nextCancel
             : resuming
               ? gw.nextResume
               : "applied";
@@ -236,6 +281,11 @@ export function paymentsDouble(events: () => Events, crm: () => CrmDb = () => db
         if (changing && gw.beforeAnswer) {
           const hook = gw.beforeAnswer;
           gw.beforeAnswer = null;
+          await hook();
+        }
+        if (cancelling && gw.beforeCancel) {
+          const hook = gw.beforeCancel;
+          gw.beforeCancel = undefined;
           await hook();
         }
         if (how === "throw") throw new Error("the gatekeeper did not answer");
@@ -279,6 +329,8 @@ export function paymentsDouble(events: () => Events, crm: () => CrmDb = () => db
           // A cancel waiting for a person at the gatekeeper: only its presence is read.
           pending: waiting && waiting.decision === "review" ? [waiting.pending] : [],
           applied: (changing || cancelling || resuming) && how !== "applied" ? [] : [action],
+          // The deploy-time floor denied it: never sent, and in no other list.
+          ...(how === "denied" ? { denied: [action.action] } : {}),
           ...(how === "retryable"
             ? {
                 failed: [
@@ -429,6 +481,7 @@ export function paymentsDouble(events: () => Events, crm: () => CrmDb = () => db
     providerPays(orderId, amount, currency = CURRENCY) {
       const opened = gw.checkouts.filter((c) => c.orderId === orderId).at(-1);
       if (!opened) throw new Error("no checkout");
+      gw.pages.set(opened.ref, "complete");
       return deliver({
         kind: "payment",
         provider: "fake",

@@ -40,16 +40,14 @@ import type { ReactNode } from "react";
 import { EmptyState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { useAiOn } from "#/lib/ai";
+import { opensWith } from "#/lib/page-reads";
 import { placeIcon, readMyPlaces, useMyPlaces } from "#/lib/places";
 
 export const Route = createFileRoute("/_app/settings/")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "cards" },
   // Your business is the menu's places (`places.mine`, cached; ADR 1250): read before the page
   // opens, in the browser, so it opens whole.
-  loader: async ({ context }) => {
-    if (typeof window === "undefined") return;
-    await readMyPlaces(context.queryClient, context.user.id).catch(() => undefined);
-  },
+  loader: (page) => opensWith(page, [(client) => readMyPlaces(client, page.context.user.id)]),
   component: SettingsPage,
 });
 

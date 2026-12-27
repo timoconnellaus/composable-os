@@ -1,5 +1,5 @@
 // What the memberships queue asks the host for (stage 96 step 9): the subscriptions to a plan
-// that need someone. Its own file, with no imports, so the host's tests run the same filter.
+// that need someone. Its own file, with no imports, so the host's tests run the same request.
 
 /**
  * A payment failing or waiting, the first payment not made, paused, or set to end: when its
@@ -26,4 +26,11 @@ export const membershipsQueueFilter = (planObject: string) => ({
       ],
     },
   ],
+});
+
+/** The whole request: the oldest membership is first. */
+export const membershipsQueueRequest = (planObject: string) => ({
+  filter: membershipsQueueFilter(planObject),
+  sort: { field: "createdAt", direction: "asc" as const },
+  limit: 100,
 });

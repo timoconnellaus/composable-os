@@ -3,6 +3,7 @@
 import type { JobsHooks } from "@composable-os/pack-jobs/client";
 import { visitLines } from "@composable-os/pack-jobs/client";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 
 /** The visits section of a job's page. */
 export function JobVisits({
@@ -15,7 +16,7 @@ export function JobVisits({
   const job = jobs.useJobSummary(jobId);
   const staff = jobs.useStaff();
   if (job.error) return <FieldError>We could not load the visits.</FieldError>;
-  if (!job.data || staff.isPending) return <p aria-busy="true">Loading…</p>;
+  if (!job.data || staff.isPending) return <PageSkeleton inPage shape="list" label="the visits" />;
   const names = new Map((staff.data?.items ?? []).map((u) => [u.id, u.name ?? ""]));
   const { lines, more } = visitLines(job.data, names);
   if (!lines.length) return <p className="text-sm text-muted-foreground">No visits booked</p>;

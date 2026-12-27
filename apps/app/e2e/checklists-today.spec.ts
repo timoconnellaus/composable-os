@@ -93,7 +93,8 @@ test("the owner sets a checklist's days, a member ticks today's off, and the own
     });
     expect(signedIn.ok(), await signedIn.text()).toBe(true);
     const member = await context.newPage();
-    await openScreen(member, "team", "Today's checklists");
+    // Today draws them, the page the menu opens for them.
+    await open(member, "/");
     const card = member.locator(`[data-day-checklist="${id}"]`);
     await expect(card).toContainText(name);
     // Nothing ticked yet. The minute cron makes today's run ("open") on its own, so whether it has

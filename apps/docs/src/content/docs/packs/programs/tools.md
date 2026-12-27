@@ -99,6 +99,9 @@ A person's own sessions on a date (default today, the gym's day); for an online 
 | `sessions[].exercises[].last[].load` | number or null | yes |   |   |
 | `sessions[].exercises[].last[].rpe` | number or null | yes |   |   |
 | `sessions[].exercises[].last[].level` | number or null | yes |   |   |
+| `sessions[].exercises[].loads` | array of object |   |   | Each percentage the session's sets name, in kilograms of the person's best one-rep max before it, to the nearest weight the gym's plates make; left out with no best to work from |
+| `sessions[].exercises[].loads[].percent` | number | yes |   |   |
+| `sessions[].exercises[].loads[].kg` | number | yes |   |   |
 | `coachName` | string |   |   |   |
 
 ### sessionGet
@@ -155,6 +158,9 @@ One session: its plan, the bank exercises it uses with the person's last numbers
 | `exercises[].last[].load` | number or null | yes |   |   |
 | `exercises[].last[].rpe` | number or null | yes |   |   |
 | `exercises[].last[].level` | number or null | yes |   |   |
+| `exercises[].loads` | array of object |   |   | Each percentage the session's sets name, in kilograms of the person's best one-rep max before it, to the nearest weight the gym's plates make; left out with no best to work from |
+| `exercises[].loads[].percent` | number | yes |   |   |
+| `exercises[].loads[].kg` | number | yes |   |   |
 | `logged` | array of object | yes |   |   |
 | `logged[].id` | string | yes |   |   |
 | `logged[].item` | string or null | yes |   |   |
@@ -233,6 +239,9 @@ A class type's sessions on a date (default today, the gym's day), with their pla
 | `sessions[].exercises[].last[].load` | number or null | yes |   |   |
 | `sessions[].exercises[].last[].rpe` | number or null | yes |   |   |
 | `sessions[].exercises[].last[].level` | number or null | yes |   |   |
+| `sessions[].exercises[].loads` | array of object |   |   | Each percentage the session's sets name, in kilograms of the person's best one-rep max before it, to the nearest weight the gym's plates make; left out with no best to work from |
+| `sessions[].exercises[].loads[].percent` | number | yes |   |   |
+| `sessions[].exercises[].loads[].kg` | number | yes |   |   |
 | `sessions[].label` | string | yes |   | How a person reads it: Handstands 1 · Press day, or Bodyweight for one a week |
 | `sessions[].series` | array of string | yes |   | The weekly classes (bookings.series) that run it that day; empty when not known (a member, or a session dated by weekday) |
 | `missing` | array of object | yes |   | Weekly classes that day whose session number the week does not have: they run none |
@@ -501,6 +510,7 @@ A person's training at a glance: for each exercise they logged, how many sets, t
 | `exercises[].best.reps` | number or null | yes |   | Most reps in one set |
 | `exercises[].best.seconds` | number or null | yes |   | Longest time in one set |
 | `exercises[].best.metres` | number or null |   |   | Furthest in one set, when one had a distance |
+| `exercises[].counts` | `"weight"`, `"reps"`, `"time"`, `"distance"`, `"rounds"`, `"score"` |   |   | What a goal on it counts: its heaviest weight, most reps, longest time |
 | `assignments` | array of object | yes |   |   |
 | `assignments[].id` | string | yes |   |   |
 | `assignments[].title` | string or null | yes |   |   |
@@ -518,7 +528,7 @@ A person's training at a glance: for each exercise they logged, how many sets, t
 
 ### standing
 
-Where one person stands on each exercise named, from the sets they logged in the last 90 days: the measure (an estimated one-rep max in kilograms for a loaded exercise, worked out from each set by Epley's formula and taken as lifted when the set was one rep; else the most reps in a set, or the longest hold or time in seconds), the latest day's figure with its date, how far it has moved since the first day of the window, the figures day by day for a trend, and the latest days as history with the best marked; and the person's name. Give percents for an exercise to get each as kilograms of the person's one-rep max, to the nearest 2.5 kg. An exercise with no sets in the window has no measure. What the program builder shows beside each exercise of one person's program. Read-only. Staff, and a coach for a client they look after; never a member.
+Where one person stands on each exercise named, from the sets they logged in the last 90 days: the measure (an estimated one-rep max in kilograms for a loaded exercise, worked out from each set by Epley's formula and taken as lifted when the set was one rep; else the most reps in a set, or the longest hold or time in seconds), the latest day's figure with its date, how far it has moved since the first day of the window, the figures day by day for a trend, and the latest days as history with the best marked; and the person's name. Give percents for an exercise to get each as kilograms of the person's best one-rep max of those 90 days (of any time when they logged none in them), to the nearest weight the gym's plates make, as their session shows it. An exercise with no sets in the window has no measure. What the program builder shows beside each exercise of one person's program. Read-only. Staff, and a coach for a client they look after; never a member.
 
 |  |  |
 | --- | --- |
@@ -2049,6 +2059,967 @@ For the signed-in member: how many workouts a week they go for, 1 to 7, from thi
 | `thisWeek` | number | yes |   | Workouts finished this week, Monday to Sunday |
 | `weeksInARow` | number | yes |   | Weeks in a row the goal was met, up to this week or last |
 
+### tests
+
+The gym's tests with a person's results in each: their best (the lowest where lower is better, such as a time), their latest, every result oldest first, and the week it is due again. And `workouts`: whole workouts they have a result for (a time, or rounds and reps), the latest first. A member reads their own; staff name the person. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff`, `customer` |
+| Permission | `programs:coach` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string |   | min length 1, max length 64 | Staff: the person. A member is always themselves. |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `tests` | array of object | yes |   |   |
+| `tests[].id` | string | yes |   |   |
+| `tests[].name` | string | yes |   |   |
+| `tests[].measure` | `"weight"`, `"reps"`, `"time"`, `"distance"`, `"rounds"`, `"score"` | yes |   |   |
+| `tests[].better` | `"higher"`, `"lower"` | yes |   |   |
+| `tests[].againEvery` | number or null | yes |   | Weeks until it is done again |
+| `tests[].coachesOnly` | boolean | yes |   | Only a coach adds its results |
+| `tests[].mayAdd` | boolean | yes |   |   |
+| `tests[].best` | object or null | yes |   |   |
+| `tests[].best.id` | string | yes |   |   |
+| `tests[].best.date` | string | yes |   |   |
+| `tests[].best.measure` | `"weight"`, `"reps"`, `"time"`, `"distance"`, `"rounds"`, `"score"` | yes |   |   |
+| `tests[].best.value` | number | yes |   | Kilograms, reps, seconds or metres; rounds and reps as rounds × 1000 + reps |
+| `tests[].best.text` | string | yes |   | As a person reads it: 8:42 |
+| `tests[].best.weightUsed` | string or null | yes |   |   |
+| `tests[].best.scaling` | `"written"`, `"changed"` or null | yes |   |   |
+| `tests[].best.note` | string or null | yes |   |   |
+| `tests[].best.recordedAs` | string or null | yes |   |   |
+| `tests[].best.recordedByName` | string or null | yes |   |   |
+| `tests[].latest` | object or null | yes |   |   |
+| `tests[].latest.id` | string | yes |   |   |
+| `tests[].latest.date` | string | yes |   |   |
+| `tests[].latest.measure` | `"weight"`, `"reps"`, `"time"`, `"distance"`, `"rounds"`, `"score"` | yes |   |   |
+| `tests[].latest.value` | number | yes |   | Kilograms, reps, seconds or metres; rounds and reps as rounds × 1000 + reps |
+| `tests[].latest.text` | string | yes |   | As a person reads it: 8:42 |
+| `tests[].latest.weightUsed` | string or null | yes |   |   |
+| `tests[].latest.scaling` | `"written"`, `"changed"` or null | yes |   |   |
+| `tests[].latest.note` | string or null | yes |   |   |
+| `tests[].latest.recordedAs` | string or null | yes |   |   |
+| `tests[].latest.recordedByName` | string or null | yes |   |   |
+| `tests[].next` | string or null | yes |   | The Monday of the week it is due again |
+| `tests[].results` | array of object | yes |   | Oldest first |
+| `tests[].results[].id` | string | yes |   |   |
+| `tests[].results[].date` | string | yes |   |   |
+| `tests[].results[].measure` | `"weight"`, `"reps"`, `"time"`, `"distance"`, `"rounds"`, `"score"` | yes |   |   |
+| `tests[].results[].value` | number | yes |   | Kilograms, reps, seconds or metres; rounds and reps as rounds × 1000 + reps |
+| `tests[].results[].text` | string | yes |   | As a person reads it: 8:42 |
+| `tests[].results[].weightUsed` | string or null | yes |   |   |
+| `tests[].results[].scaling` | `"written"`, `"changed"` or null | yes |   |   |
+| `tests[].results[].note` | string or null | yes |   |   |
+| `tests[].results[].recordedAs` | string or null | yes |   |   |
+| `tests[].results[].recordedByName` | string or null | yes |   |   |
+| `workouts` | array of object | yes |   |   |
+| `workouts[].key` | string | yes |   |   |
+| `workouts[].name` | string | yes |   |   |
+| `workouts[].best` | object | yes |   |   |
+| `workouts[].best.id` | string | yes |   |   |
+| `workouts[].best.date` | string | yes |   |   |
+| `workouts[].best.measure` | `"weight"`, `"reps"`, `"time"`, `"distance"`, `"rounds"`, `"score"` | yes |   |   |
+| `workouts[].best.value` | number | yes |   | Kilograms, reps, seconds or metres; rounds and reps as rounds × 1000 + reps |
+| `workouts[].best.text` | string | yes |   | As a person reads it: 8:42 |
+| `workouts[].best.weightUsed` | string or null | yes |   |   |
+| `workouts[].best.scaling` | `"written"`, `"changed"` or null | yes |   |   |
+| `workouts[].best.note` | string or null | yes |   |   |
+| `workouts[].best.recordedAs` | string or null | yes |   |   |
+| `workouts[].best.recordedByName` | string or null | yes |   |   |
+| `workouts[].latest` | object | yes |   |   |
+| `workouts[].latest.id` | string | yes |   |   |
+| `workouts[].latest.date` | string | yes |   |   |
+| `workouts[].latest.measure` | `"weight"`, `"reps"`, `"time"`, `"distance"`, `"rounds"`, `"score"` | yes |   |   |
+| `workouts[].latest.value` | number | yes |   | Kilograms, reps, seconds or metres; rounds and reps as rounds × 1000 + reps |
+| `workouts[].latest.text` | string | yes |   | As a person reads it: 8:42 |
+| `workouts[].latest.weightUsed` | string or null | yes |   |   |
+| `workouts[].latest.scaling` | `"written"`, `"changed"` or null | yes |   |   |
+| `workouts[].latest.note` | string or null | yes |   |   |
+| `workouts[].latest.recordedAs` | string or null | yes |   |   |
+| `workouts[].latest.recordedByName` | string or null | yes |   |   |
+| `workouts[].results` | array of object | yes |   |   |
+| `workouts[].results[].id` | string | yes |   |   |
+| `workouts[].results[].date` | string | yes |   |   |
+| `workouts[].results[].measure` | `"weight"`, `"reps"`, `"time"`, `"distance"`, `"rounds"`, `"score"` | yes |   |   |
+| `workouts[].results[].value` | number | yes |   | Kilograms, reps, seconds or metres; rounds and reps as rounds × 1000 + reps |
+| `workouts[].results[].text` | string | yes |   | As a person reads it: 8:42 |
+| `workouts[].results[].weightUsed` | string or null | yes |   |   |
+| `workouts[].results[].scaling` | `"written"`, `"changed"` or null | yes |   |   |
+| `workouts[].results[].note` | string or null | yes |   |   |
+| `workouts[].results[].recordedAs` | string or null | yes |   |   |
+| `workouts[].results[].recordedByName` | string or null | yes |   |   |
+| `capped` | boolean | yes |   |   |
+
+### resultSave
+
+Save a person's result: of one of the gym's tests (testId), or of a whole session's workout done for time or for rounds (sessionId; on a class session staff name the person). Give `value` in the measure's unit (kilograms, reps, seconds, metres, a score), or rounds and reps. One result a test a day and one a session: saving again changes it. A member saves their own, and not in a test only coaches add to. A result of the past is dated. Returns it.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff`, `customer` |
+| Permission | `programs:coach` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `testId` | string |   | min length 1, max length 64 |   |
+| `sessionId` | string |   | min length 1, max length 64 |   |
+| `personId` | string |   | min length 1, max length 64 | Staff: the person. A member is always themselves. |
+| `date` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The day it was done; left out, today or the session's day |
+| `value` | number |   | ≥ 0, ≤ 1000000 |   |
+| `rounds` | integer |   | ≥ 0, ≤ 999 |   |
+| `reps` | integer |   | ≥ 0, ≤ 999 | Reps past the last whole round |
+| `weightUsed` | string |   | max length 60 | As they say it: 43 kg |
+| `scaling` | `"written"`, `"changed"` |   |   | Done as written, or changed |
+| `note` | string |   | max length 500 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `date` | string | yes |   |   |
+| `measure` | `"weight"`, `"reps"`, `"time"`, `"distance"`, `"rounds"`, `"score"` | yes |   |   |
+| `value` | number | yes |   | Kilograms, reps, seconds or metres; rounds and reps as rounds × 1000 + reps |
+| `text` | string | yes |   | As a person reads it: 8:42 |
+| `weightUsed` | string or null | yes |   |   |
+| `scaling` | `"written"`, `"changed"` or null | yes |   |   |
+| `note` | string or null | yes |   |   |
+| `recordedAs` | string or null | yes |   |   |
+| `recordedByName` | string or null | yes |   |   |
+
+### resultRemove
+
+Take back a result of a test or a workout: to the Trash, where staff can restore it. A member takes back their own, but not in a test only coaches add to; staff take back a person's. For staff the approval policy may hold it for a person: `waiting` says so.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff`, `customer` |
+| Permission | `programs:coach` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `resultId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `removed` | boolean | yes |   |   |
+| `waiting` | boolean | yes |   |   |
+
+### workoutResult
+
+Whether a session's workout has one result (its last part done for time or for as many rounds as possible), the person's result on it, and `last`: theirs the last time they did the same workout, on any session. A member reads their own; staff name the person on a class session. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff`, `customer` |
+| Permission | `programs:coach` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `sessionId` | string | yes | min length 1, max length 64 |   |
+| `personId` | string |   | min length 1, max length 64 | Staff: the person. A member is always themselves. |
+| `date` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | A queued class session (weekly): the class's date |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `measure` | `"time"`, `"rounds"` or null | yes |   | Null when it has no one result |
+| `result` | object or null | yes |   |   |
+| `result.id` | string | yes |   |   |
+| `result.date` | string | yes |   |   |
+| `result.measure` | `"weight"`, `"reps"`, `"time"`, `"distance"`, `"rounds"`, `"score"` | yes |   |   |
+| `result.value` | number | yes |   | Kilograms, reps, seconds or metres; rounds and reps as rounds × 1000 + reps |
+| `result.text` | string | yes |   | As a person reads it: 8:42 |
+| `result.weightUsed` | string or null | yes |   |   |
+| `result.scaling` | `"written"`, `"changed"` or null | yes |   |   |
+| `result.note` | string or null | yes |   |   |
+| `result.recordedAs` | string or null | yes |   |   |
+| `result.recordedByName` | string or null | yes |   |   |
+| `last` | object or null | yes |   |   |
+| `last.id` | string | yes |   |   |
+| `last.date` | string | yes |   |   |
+| `last.measure` | `"weight"`, `"reps"`, `"time"`, `"distance"`, `"rounds"`, `"score"` | yes |   |   |
+| `last.value` | number | yes |   | Kilograms, reps, seconds or metres; rounds and reps as rounds × 1000 + reps |
+| `last.text` | string | yes |   | As a person reads it: 8:42 |
+| `last.weightUsed` | string or null | yes |   |   |
+| `last.scaling` | `"written"`, `"changed"` or null | yes |   |   |
+| `last.note` | string or null | yes |   |   |
+| `last.recordedAs` | string or null | yes |   |   |
+| `last.recordedByName` | string or null | yes |   |   |
+
+### scans
+
+A person's body scans, oldest first: each with its day, its numbers, who added it and the file kept with it. `state` is on; off while the gym has not turned body scans on; child for someone under 18; closed for staff who do not coach the person now. Only the person and the coach they are with now ever read one: an assistant or an automation gets none. `numbers` are the ones the gym uses. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff`, `customer` |
+| Permission | `programs:coach` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string |   | min length 1, max length 64 | Staff: the person. A member is always themselves. |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `state` | `"on"`, `"off"`, `"child"`, `"closed"` | yes |   |   |
+| `mayAdd` | boolean | yes |   |   |
+| `numbers` | array of object | yes |   |   |
+| `numbers[].id` | string | yes |   |   |
+| `numbers[].name` | string | yes |   |   |
+| `numbers[].unit` | string or null | yes |   |   |
+| `scans` | array of object | yes |   |   |
+| `scans[].id` | string | yes |   |   |
+| `scans[].date` | string | yes |   |   |
+| `scans[].numbers` | array of object | yes |   |   |
+| `scans[].numbers[].id` | string | yes |   |   |
+| `scans[].numbers[].name` | string | yes |   |   |
+| `scans[].numbers[].unit` | string |   |   |   |
+| `scans[].numbers[].value` | number | yes |   |   |
+| `scans[].file` | string or null | yes |   | The file kept with it, opened with photo.open |
+| `scans[].addedAs` | string or null | yes |   |   |
+| `scans[].addedByName` | string or null | yes |   |   |
+
+### scanAdd
+
+A member adds a body scan of their own, where the gym lets members: the numbers read off it by a person, for the ones the gym uses, and optionally a picture or PDF of it. Seen only by the person and the coach they are with now. Refused while the gym has body scans off, and for anyone under 18.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `customer` |
+| Kept from the audit log | `date`, `numbers`, `file` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `key` | string | yes | min length 8, max length 64, pattern `^[A-Za-z0-9_-]+$` | Made by the screen and kept by it: a save sent twice makes one record |
+| `date` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The day of the scan; left out, today |
+| `numbers` | array of object | yes | at least 1, at most 20 | Each number read off the scan, by the id `scans` gives it |
+| `numbers[].id` | string | yes | min length 1, max length 64 |   |
+| `numbers[].value` | number | yes | ≥ 0, ≤ 100000 |   |
+| `file` | string |   | min length 1, max length 64 | A picture or PDF of it, uploaded with photo.upload |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `ok` | `true` | yes |   |   |
+
+### clientScanAdd
+
+A coach adds a body scan of someone they coach now: the numbers read off it by a person, for the ones the gym uses, and optionally a picture or PDF of it. Seen only by the person and the coach they are with now. Refused while the gym has body scans off, and for anyone under 18.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `programs:coach` |
+| Who may call it | a person only (`humanOnly`) |
+| Kept from the audit log | `personId`, `date`, `numbers`, `file` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `key` | string | yes | min length 8, max length 64, pattern `^[A-Za-z0-9_-]+$` | Made by the screen and kept by it: a save sent twice makes one record |
+| `date` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The day of the scan; left out, today |
+| `numbers` | array of object | yes | at least 1, at most 20 | Each number read off the scan, by the id `scans` gives it |
+| `numbers[].id` | string | yes | min length 1, max length 64 |   |
+| `numbers[].value` | number | yes | ≥ 0, ≤ 100000 |   |
+| `file` | string |   | min length 1, max length 64 | A picture or PDF of it, uploaded with photo.upload |
+| `personId` | string | yes | min length 1, max length 64 | The person, someone you coach now |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `ok` | `true` | yes |   |   |
+
+### scanRemove
+
+A member deletes one of their body scans, with the file kept with it. It cannot be brought back.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `scanId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `ok` | `true` | yes |   |   |
+
+### clientScanRemove
+
+A coach deletes a body scan of someone they coach now, such as one added by mistake, with the file kept with it.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `programs:coach` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `scanId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `ok` | `true` | yes |   |   |
+
+### targets
+
+A person's goals, the newest first: in words, or a number to reach in an exercise or a test, perhaps by a day; for a number, how far along they are and the day they reached it. A goal reached stays in the list. A member reads their own; a coach those of someone they coach now; an assistant or an automation gets none. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff`, `customer` |
+| Permission | `programs:coach` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string |   | min length 1, max length 64 | Staff: the person. A member is always themselves. |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `goals` | array of object | yes |   |   |
+| `goals[].id` | string | yes |   |   |
+| `goals[].words` | string | yes |   | The goal as it reads: Deadlift 100 kg |
+| `goals[].kind` | `"words"`, `"number"` | yes |   |   |
+| `goals[].by` | string or null | yes |   |   |
+| `goals[].exerciseId` | string or null | yes |   |   |
+| `goals[].testId` | string or null | yes |   |   |
+| `goals[].measure` | `"weight"`, `"reps"`, `"time"`, `"distance"`, `"rounds"`, `"score"` or null | yes |   |   |
+| `goals[].target` | number or null | yes |   |   |
+| `goals[].start` | number or null | yes |   | Their best when it was set |
+| `goals[].now` | number or null | yes |   | Their best now |
+| `goals[].nowText` | string or null | yes |   |   |
+| `goals[].percent` | number or null | yes |   | How far along, 0 to 100; null for words alone |
+| `goals[].reachedOn` | string or null | yes |   |   |
+| `goals[].setAs` | string or null | yes |   |   |
+| `goals[].setByName` | string or null | yes |   |   |
+| `goals[].setOn` | string or null | yes |   |   |
+
+### targetSave
+
+A member sets or changes a goal of their own: in words, or a number to reach in an exercise (its heaviest weight, most reps, longest time or furthest) or in one of the gym's tests, perhaps by a day. Never a body number. Give goalId to change one's words, number or day, or to say a goal in words is done.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `customer` |
+| Kept from the audit log | `words`, `exerciseId`, `testId`, `target`, `by` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `goalId` | string |   | min length 1, max length 64 | A goal to change; left out, a new one |
+| `key` | string |   | min length 8, max length 64, pattern `^[A-Za-z0-9_-]+$` | A new goal's: a save sent twice makes one |
+| `words` | string |   | min length 1, max length 200 | A goal in words |
+| `exerciseId` | string |   | min length 1, max length 64 |   |
+| `testId` | string |   | min length 1, max length 64 |   |
+| `target` | number |   | ≥ 0, ≤ 1000000 | The number to reach, in the exercise's or test's unit, as results are kept |
+| `by` | string or null |   |   | The day to reach it by |
+| `done` | boolean |   |   | A goal in words: reached, or not after all |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `ok` | `true` | yes |   |   |
+
+### clientTargetSave
+
+A coach sets or changes a goal of someone they coach now: in words, or a number to reach in an exercise (its heaviest weight, most reps, longest time or furthest) or in one of the gym's tests, perhaps by a day. Never a body number. Give goalId to change one's words, number or day, or to say a goal in words is done.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `programs:coach` |
+| Who may call it | a person only (`humanOnly`) |
+| Kept from the audit log | `personId`, `words`, `exerciseId`, `testId`, `target`, `by` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `goalId` | string |   | min length 1, max length 64 | A goal to change; left out, a new one |
+| `key` | string |   | min length 8, max length 64, pattern `^[A-Za-z0-9_-]+$` | A new goal's: a save sent twice makes one |
+| `words` | string |   | min length 1, max length 200 | A goal in words |
+| `exerciseId` | string |   | min length 1, max length 64 |   |
+| `testId` | string |   | min length 1, max length 64 |   |
+| `target` | number |   | ≥ 0, ≤ 1000000 | The number to reach, in the exercise's or test's unit, as results are kept |
+| `by` | string or null |   |   | The day to reach it by |
+| `done` | boolean |   |   | A goal in words: reached, or not after all |
+| `personId` | string | yes | min length 1, max length 64 | The person, someone you coach now |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `ok` | `true` | yes |   |   |
+
+### targetRemove
+
+A member deletes one of their goals.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `goalId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `ok` | `true` | yes |   |   |
+
+### clientTargetRemove
+
+A coach deletes a goal of someone they coach now, such as one set by mistake.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `programs:coach` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `goalId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `ok` | `true` | yes |   |   |
+
+### updatesMine
+
+For the signed-in member: the updates their coach asks for. The ones to send now (the newest of each, late ones too) with their questions, the ones they sent with their answers and the coach's reply, newest first, and the crisis line of the gym's country, shown under the last question of every update. Nothing to send for someone under 18, or with no coach now. If their coach has changed, how many earlier updates the new one can't read (earlier): theirs to share or not. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `customer` |
+
+#### Input
+
+No fields.
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `today` | string | yes |   |   |
+| `toSend` | array of object | yes |   |   |
+| `toSend[].id` | string | yes |   |   |
+| `toSend[].every` | `"day"`, `"week"`, `"fortnight"`, `"month"` | yes |   |   |
+| `toSend[].day` | string | yes |   | The gym's day it is due |
+| `toSend[].dueAt` | string | yes |   |   |
+| `toSend[].hour` | number | yes |   | The hour of that day it is due by |
+| `toSend[].state` | `"waiting"`, `"sent"`, `"missed"`, `"excused"` | yes |   |   |
+| `toSend[].coach` | string or null | yes |   |   |
+| `toSend[].questions` | array of object | yes |   |   |
+| `toSend[].questions[].id` | string | yes | min length 1, max length 40 |   |
+| `toSend[].questions[].kind` | `"rating"`, `"number"`, `"yesno"`, `"words"`, `"photo"`, `"body"` | yes |   | rating: 1 to 5; number; yesno; words; photo (one at most); body: a body number |
+| `toSend[].questions[].words` | string | yes | min length 1, max length 120 |   |
+| `toSend[].questions[].low` | string |   | max length 30 | rating: what 1 means |
+| `toSend[].questions[].high` | string |   | max length 30 | rating: what 5 means |
+| `toSend[].questions[].unit` | string |   | max length 12 | A number's unit: hours, kg |
+| `sent` | array of object | yes |   |   |
+| `sent[].id` | string | yes |   |   |
+| `sent[].every` | `"day"`, `"week"`, `"fortnight"`, `"month"` | yes |   |   |
+| `sent[].day` | string | yes |   |   |
+| `sent[].dueAt` | string | yes |   |   |
+| `sent[].hour` | number | yes |   |   |
+| `sent[].sentAt` | string or null | yes |   |   |
+| `sent[].late` | boolean | yes |   |   |
+| `sent[].coach` | string or null | yes |   |   |
+| `sent[].answers` | array of object | yes |   |   |
+| `sent[].answers[].id` | string | yes | min length 1, max length 40 |   |
+| `sent[].answers[].kind` | `"rating"`, `"number"`, `"yesno"`, `"words"`, `"photo"`, `"body"` | yes |   | rating: 1 to 5; number; yesno; words; photo (one at most); body: a body number |
+| `sent[].answers[].words` | string | yes | min length 1, max length 120 |   |
+| `sent[].answers[].low` | string |   | max length 30 | rating: what 1 means |
+| `sent[].answers[].high` | string |   | max length 30 | rating: what 5 means |
+| `sent[].answers[].unit` | string |   | max length 12 | A number's unit: hours, kg |
+| `sent[].answers[].number` | number |   |   |   |
+| `sent[].answers[].yes` | boolean |   |   |   |
+| `sent[].answers[].text` | string |   |   |   |
+| `sent[].photo` | string or null | yes |   |   |
+| `sent[].reply` | string or null | yes |   |   |
+| `sent[].repliedAt` | string or null | yes |   |   |
+| `messages` | array of object | yes |   | What the coach or the gym wrote after some were missed, newest first |
+| `messages[].id` | string | yes |   |   |
+| `messages[].coach` | string or null | yes |   |   |
+| `messages[].words` | string | yes |   |   |
+| `messages[].at` | string | yes |   |   |
+| `earlier` | object or null | yes |   |   |
+| `earlier.coachId` | string | yes |   | Who would read them: given back to updatesShare |
+| `earlier.coach` | string or null | yes |   |   |
+| `earlier.count` | number | yes |   |   |
+| `help` | object | yes |   |   |
+| `help.name` | string | yes |   |   |
+| `help.phone` | string or null | yes |   |   |
+| `help.dial` | string or null | yes |   |   |
+| `help.emergency` | string or null | yes |   |   |
+| `help.url` | string | yes |   |   |
+
+### updateSend
+
+For the signed-in member: send an update to their coach, the answer to each question by its id (one left out is sent empty) and the photo's file if it asks for one. Only the newest of each can be sent, late or not; one sent already stays as it was sent. It goes to the coach they have now, whoever asked for it, and is refused with none, or for someone under 18. Read by the member and that coach alone.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `customer` |
+| Kept from the audit log | `answers` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 |   |
+| `answers` | array of object | yes | at most 10 |   |
+| `answers[].id` | string | yes | min length 1, max length 40 |   |
+| `answers[].number` | number |   | ≥ -100000, ≤ 100000 |   |
+| `answers[].yes` | boolean |   |   |   |
+| `answers[].text` | string |   | max length 2000 |   |
+| `photo` | string |   | min length 1, max length 64 | A private photo uploaded for it |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `sent` | boolean | yes |   |   |
+| `late` | boolean | yes |   |   |
+| `coach` | string or null | yes |   |   |
+
+### updatesShare
+
+For the signed-in member whose coach has changed: let the new coach read the updates they sent before, with their answers and the replies. coachId is the one they were shown (updatesMine's earlier): refused if their coach has changed since. Until they say so the new coach reads only those sent since they became their coach. Returns how many were shared.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `coachId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `shared` | number | yes |   |   |
+
+### updates
+
+A coach's own list of their clients' updates: the new ones (sent and not answered), oldest first, each with what the client answered the time before beside it and their sessions of that week; the ones they answered lately; the ones waiting to be sent; and each client who has missed several in a row, once, with a message ready to send; and every client they look after with what each is asked, and when. Only what was sent to the caller, or shown to them by the client. For a person: an assistant reads no answer. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `programs:coach` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `only` | `"missed"` |   |   | Just who has missed several, for Today |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `on` | boolean | yes |   |   |
+| `today` | string | yes |   |   |
+| `tellAfter` | number | yes |   |   |
+| `unanswered` | number | yes |   | How many were sent and wait for a reply |
+| `clients` | array of object | yes |   |   |
+| `clients[].personId` | string | yes |   |   |
+| `clients[].name` | string or null | yes |   |   |
+| `clients[].setUps` | array of object | yes |   | What they are asked themselves, not through a plan |
+| `clients[].setUps[].id` | string | yes |   |   |
+| `clients[].setUps[].every` | `"day"`, `"week"`, `"fortnight"`, `"month"` | yes |   |   |
+| `clients[].setUps[].day` | `"mon"`, `"tue"`, `"wed"`, `"thu"`, `"fri"`, `"sat"`, `"sun"` | yes |   |   |
+| `clients[].setUps[].hour` | number | yes |   |   |
+| `clients[].setUps[].questions` | array of object | yes |   |   |
+| `clients[].setUps[].questions[].id` | string | yes | min length 1, max length 40 |   |
+| `clients[].setUps[].questions[].kind` | `"rating"`, `"number"`, `"yesno"`, `"words"`, `"photo"`, `"body"` | yes |   | rating: 1 to 5; number; yesno; words; photo (one at most); body: a body number |
+| `clients[].setUps[].questions[].words` | string | yes | min length 1, max length 120 |   |
+| `clients[].setUps[].questions[].low` | string |   | max length 30 | rating: what 1 means |
+| `clients[].setUps[].questions[].high` | string |   | max length 30 | rating: what 5 means |
+| `clients[].setUps[].questions[].unit` | string |   | max length 12 | A number's unit: hours, kg |
+| `clients[].setUps[].on` | boolean | yes |   |   |
+| `clients[].setUps[].next` | string or null | yes |   | The next day one is due; null while it is off |
+| `fresh` | array of object | yes |   |   |
+| `fresh[].id` | string | yes |   |   |
+| `fresh[].every` | `"day"`, `"week"`, `"fortnight"`, `"month"` | yes |   |   |
+| `fresh[].day` | string | yes |   |   |
+| `fresh[].dueAt` | string | yes |   |   |
+| `fresh[].hour` | number | yes |   |   |
+| `fresh[].sentAt` | string or null | yes |   |   |
+| `fresh[].late` | boolean | yes |   |   |
+| `fresh[].coach` | string or null | yes |   |   |
+| `fresh[].answers` | array of object | yes |   |   |
+| `fresh[].answers[].id` | string | yes | min length 1, max length 40 |   |
+| `fresh[].answers[].kind` | `"rating"`, `"number"`, `"yesno"`, `"words"`, `"photo"`, `"body"` | yes |   | rating: 1 to 5; number; yesno; words; photo (one at most); body: a body number |
+| `fresh[].answers[].words` | string | yes | min length 1, max length 120 |   |
+| `fresh[].answers[].low` | string |   | max length 30 | rating: what 1 means |
+| `fresh[].answers[].high` | string |   | max length 30 | rating: what 5 means |
+| `fresh[].answers[].unit` | string |   | max length 12 | A number's unit: hours, kg |
+| `fresh[].answers[].number` | number |   |   |   |
+| `fresh[].answers[].yes` | boolean |   |   |   |
+| `fresh[].answers[].text` | string |   |   |   |
+| `fresh[].photo` | string or null | yes |   |   |
+| `fresh[].reply` | string or null | yes |   |   |
+| `fresh[].repliedAt` | string or null | yes |   |   |
+| `fresh[].personId` | string | yes |   |   |
+| `fresh[].person` | string or null | yes |   |   |
+| `fresh[].before` | array of object | yes |   | The time before, by the same question's id; empty: none |
+| `fresh[].before[].id` | string | yes | min length 1, max length 40 |   |
+| `fresh[].before[].kind` | `"rating"`, `"number"`, `"yesno"`, `"words"`, `"photo"`, `"body"` | yes |   | rating: 1 to 5; number; yesno; words; photo (one at most); body: a body number |
+| `fresh[].before[].words` | string | yes | min length 1, max length 120 |   |
+| `fresh[].before[].low` | string |   | max length 30 | rating: what 1 means |
+| `fresh[].before[].high` | string |   | max length 30 | rating: what 5 means |
+| `fresh[].before[].unit` | string |   | max length 12 | A number's unit: hours, kg |
+| `fresh[].before[].number` | number |   |   |   |
+| `fresh[].before[].yes` | boolean |   |   |   |
+| `fresh[].before[].text` | string |   |   |   |
+| `fresh[].beforeDay` | string or null | yes |   |   |
+| `fresh[].sessions` | array of object | yes |   |   |
+| `fresh[].sessions[].name` | string or null | yes |   |   |
+| `fresh[].sessions[].date` | string or null | yes |   |   |
+| `fresh[].sessions[].state` | string or null | yes |   | planned, done or skipped |
+| `answered` | array of object | yes |   |   |
+| `answered[].id` | string | yes |   |   |
+| `answered[].every` | `"day"`, `"week"`, `"fortnight"`, `"month"` | yes |   |   |
+| `answered[].day` | string | yes |   |   |
+| `answered[].dueAt` | string | yes |   |   |
+| `answered[].hour` | number | yes |   |   |
+| `answered[].sentAt` | string or null | yes |   |   |
+| `answered[].late` | boolean | yes |   |   |
+| `answered[].coach` | string or null | yes |   |   |
+| `answered[].answers` | array of object | yes |   |   |
+| `answered[].answers[].id` | string | yes | min length 1, max length 40 |   |
+| `answered[].answers[].kind` | `"rating"`, `"number"`, `"yesno"`, `"words"`, `"photo"`, `"body"` | yes |   | rating: 1 to 5; number; yesno; words; photo (one at most); body: a body number |
+| `answered[].answers[].words` | string | yes | min length 1, max length 120 |   |
+| `answered[].answers[].low` | string |   | max length 30 | rating: what 1 means |
+| `answered[].answers[].high` | string |   | max length 30 | rating: what 5 means |
+| `answered[].answers[].unit` | string |   | max length 12 | A number's unit: hours, kg |
+| `answered[].answers[].number` | number |   |   |   |
+| `answered[].answers[].yes` | boolean |   |   |   |
+| `answered[].answers[].text` | string |   |   |   |
+| `answered[].photo` | string or null | yes |   |   |
+| `answered[].reply` | string or null | yes |   |   |
+| `answered[].repliedAt` | string or null | yes |   |   |
+| `answered[].personId` | string | yes |   |   |
+| `answered[].person` | string or null | yes |   |   |
+| `waiting` | array of object | yes |   |   |
+| `waiting[].id` | string | yes |   |   |
+| `waiting[].every` | `"day"`, `"week"`, `"fortnight"`, `"month"` | yes |   |   |
+| `waiting[].day` | string | yes |   | The gym's day it is due |
+| `waiting[].dueAt` | string | yes |   |   |
+| `waiting[].hour` | number | yes |   | The hour of that day it is due by |
+| `waiting[].state` | `"waiting"`, `"sent"`, `"missed"`, `"excused"` | yes |   |   |
+| `waiting[].coach` | string or null | yes |   |   |
+| `waiting[].questions` | array of object | yes |   |   |
+| `waiting[].questions[].id` | string | yes | min length 1, max length 40 |   |
+| `waiting[].questions[].kind` | `"rating"`, `"number"`, `"yesno"`, `"words"`, `"photo"`, `"body"` | yes |   | rating: 1 to 5; number; yesno; words; photo (one at most); body: a body number |
+| `waiting[].questions[].words` | string | yes | min length 1, max length 120 |   |
+| `waiting[].questions[].low` | string |   | max length 30 | rating: what 1 means |
+| `waiting[].questions[].high` | string |   | max length 30 | rating: what 5 means |
+| `waiting[].questions[].unit` | string |   | max length 12 | A number's unit: hours, kg |
+| `waiting[].personId` | string | yes |   |   |
+| `waiting[].person` | string or null | yes |   |   |
+| `missed` | array of object | yes |   |   |
+| `missed[].id` | string | yes |   |   |
+| `missed[].personId` | string | yes |   |   |
+| `missed[].person` | string or null | yes |   |   |
+| `missed[].every` | `"day"`, `"week"`, `"fortnight"`, `"month"` | yes |   |   |
+| `missed[].count` | number | yes |   | Missed in a row |
+| `missed[].days` | array of object | yes |   | Each one, newest first |
+| `missed[].days[].id` | string | yes |   |   |
+| `missed[].days[].day` | string | yes |   |   |
+| `missed[].words` | string | yes |   | A message ready to send, theirs to change |
+| `missed[].messagedOn` | string or null | yes |   | The day the coach last wrote about this run |
+
+### updateHistory
+
+One client's updates as their coach reads them, newest first: what they answered, the photo and the reply. Only those sent to the caller while they are that client's coach, and the earlier ones the client chose to show them. For a person. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `programs:coach` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `sent` | array of object | yes |   |   |
+| `sent[].id` | string | yes |   |   |
+| `sent[].every` | `"day"`, `"week"`, `"fortnight"`, `"month"` | yes |   |   |
+| `sent[].day` | string | yes |   |   |
+| `sent[].dueAt` | string | yes |   |   |
+| `sent[].hour` | number | yes |   |   |
+| `sent[].sentAt` | string or null | yes |   |   |
+| `sent[].late` | boolean | yes |   |   |
+| `sent[].coach` | string or null | yes |   |   |
+| `sent[].answers` | array of object | yes |   |   |
+| `sent[].answers[].id` | string | yes | min length 1, max length 40 |   |
+| `sent[].answers[].kind` | `"rating"`, `"number"`, `"yesno"`, `"words"`, `"photo"`, `"body"` | yes |   | rating: 1 to 5; number; yesno; words; photo (one at most); body: a body number |
+| `sent[].answers[].words` | string | yes | min length 1, max length 120 |   |
+| `sent[].answers[].low` | string |   | max length 30 | rating: what 1 means |
+| `sent[].answers[].high` | string |   | max length 30 | rating: what 5 means |
+| `sent[].answers[].unit` | string |   | max length 12 | A number's unit: hours, kg |
+| `sent[].answers[].number` | number |   |   |   |
+| `sent[].answers[].yes` | boolean |   |   |   |
+| `sent[].answers[].text` | string |   |   |   |
+| `sent[].photo` | string or null | yes |   |   |
+| `sent[].reply` | string or null | yes |   |   |
+| `sent[].repliedAt` | string or null | yes |   |   |
+
+### updateReply
+
+A coach answers an update sent to them. The client gets an alert that their coach replied, without the words. Sent again it changes the reply and tells nobody twice. A person's own words: never an assistant's.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `programs:coach` |
+| Who may call it | a person only (`humanOnly`) |
+| Kept from the audit log | `reply` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 |   |
+| `reply` | string | yes | min length 1, max length 2000 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `repliedAt` | string | yes |   |   |
+
+### updateExcuse
+
+Excuse updates a client did not send, or one still to be sent: they don't count as missed. Several at once (the app was down). With undo, puts back ones excused by mistake. One the client sent is left as it is.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `programs:coach` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `ids` | array of string | yes | at least 1, at most 100 |   |
+| `undo` | boolean |   |   |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `changed` | number | yes |   |   |
+
+### updateMessage
+
+A coach writes to a client who has missed several updates in a row: an alert on their phone with the coach's words, which they also find beside their update. No links and no phone numbers. A person's own words: never an assistant's.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `programs:coach` |
+| Who may call it | a person only (`humanOnly`) |
+| Kept from the audit log | `words` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 |   |
+| `words` | string | yes | min length 1, max length 300 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `sentAt` | string | yes |   |   |
+
+### updateSetUps
+
+The updates asked of one client, each with its questions, how often and by when it is due, whether it is on and the next day; and what a new one starts with: the gym's own day and hour and the ready questions. Nobody under 18 is asked (adult is false). Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `programs:coach` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `allowed` | boolean | yes |   | The gym has updates turned on |
+| `adult` | boolean | yes |   | False for someone under 18, who is never asked |
+| `today` | string | yes |   |   |
+| `setUps` | array of object | yes |   |   |
+| `setUps[].id` | string | yes |   |   |
+| `setUps[].every` | `"day"`, `"week"`, `"fortnight"`, `"month"` | yes |   |   |
+| `setUps[].day` | `"mon"`, `"tue"`, `"wed"`, `"thu"`, `"fri"`, `"sat"`, `"sun"` | yes |   |   |
+| `setUps[].hour` | number | yes |   |   |
+| `setUps[].questions` | array of object | yes |   |   |
+| `setUps[].questions[].id` | string | yes | min length 1, max length 40 |   |
+| `setUps[].questions[].kind` | `"rating"`, `"number"`, `"yesno"`, `"words"`, `"photo"`, `"body"` | yes |   | rating: 1 to 5; number; yesno; words; photo (one at most); body: a body number |
+| `setUps[].questions[].words` | string | yes | min length 1, max length 120 |   |
+| `setUps[].questions[].low` | string |   | max length 30 | rating: what 1 means |
+| `setUps[].questions[].high` | string |   | max length 30 | rating: what 5 means |
+| `setUps[].questions[].unit` | string |   | max length 12 | A number's unit: hours, kg |
+| `setUps[].on` | boolean | yes |   |   |
+| `setUps[].next` | string or null | yes |   | The next day one is due; null while it is off |
+| `start` | object | yes |   |   |
+| `start.every` | `"day"`, `"week"`, `"fortnight"`, `"month"` | yes |   |   |
+| `start.day` | `"mon"`, `"tue"`, `"wed"`, `"thu"`, `"fri"`, `"sat"`, `"sun"` | yes |   |   |
+| `start.hour` | number | yes |   |   |
+| `start.questions` | array of object | yes |   |   |
+| `start.questions[].id` | string | yes | min length 1, max length 40 |   |
+| `start.questions[].kind` | `"rating"`, `"number"`, `"yesno"`, `"words"`, `"photo"`, `"body"` | yes |   | rating: 1 to 5; number; yesno; words; photo (one at most); body: a body number |
+| `start.questions[].words` | string | yes | min length 1, max length 120 |   |
+| `start.questions[].low` | string |   | max length 30 | rating: what 1 means |
+| `start.questions[].high` | string |   | max length 30 | rating: what 5 means |
+| `start.questions[].unit` | string |   | max length 12 | A number's unit: hours, kg |
+
+### updateSave
+
+Ask a client for an update: the questions, how often (every day, week, 2 weeks or month), the day and the hour it is due by. Every day asks at most three questions. Changing the questions changes the next one, never what was sent. Turned off, no more are asked for. Sent to whoever is the client's coach at the time. Nobody under 18 is asked: only their coach would read the answers.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `programs:coach` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes | min length 1, max length 64 |   |
+| `id` | string |   | min length 1, max length 64 | The one to change; left out, a new one |
+| `every` | `"day"`, `"week"`, `"fortnight"`, `"month"` | yes |   |   |
+| `day` | `"mon"`, `"tue"`, `"wed"`, `"thu"`, `"fri"`, `"sat"`, `"sun"` | yes |   | The day it is due; a daily one has none that matters |
+| `hour` | integer | yes | ≥ 9, ≤ 22 | The hour of the gym's day it is due by |
+| `questions` | array of object | yes | at least 1, at most 10 |   |
+| `questions[].id` | string | yes | min length 1, max length 40 |   |
+| `questions[].kind` | `"rating"`, `"number"`, `"yesno"`, `"words"`, `"photo"`, `"body"` | yes |   | rating: 1 to 5; number; yesno; words; photo (one at most); body: a body number |
+| `questions[].words` | string | yes | min length 1, max length 120 |   |
+| `questions[].low` | string |   | max length 30 | rating: what 1 means |
+| `questions[].high` | string |   | max length 30 | rating: what 5 means |
+| `questions[].unit` | string |   | max length 12 | A number's unit: hours, kg |
+| `on` | boolean |   |   | False stops it; what was sent stays |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `every` | `"day"`, `"week"`, `"fortnight"`, `"month"` | yes |   |   |
+| `day` | `"mon"`, `"tue"`, `"wed"`, `"thu"`, `"fri"`, `"sat"`, `"sun"` | yes |   |   |
+| `hour` | number | yes |   |   |
+| `questions` | array of object | yes |   |   |
+| `questions[].id` | string | yes | min length 1, max length 40 |   |
+| `questions[].kind` | `"rating"`, `"number"`, `"yesno"`, `"words"`, `"photo"`, `"body"` | yes |   | rating: 1 to 5; number; yesno; words; photo (one at most); body: a body number |
+| `questions[].words` | string | yes | min length 1, max length 120 |   |
+| `questions[].low` | string |   | max length 30 | rating: what 1 means |
+| `questions[].high` | string |   | max length 30 | rating: what 5 means |
+| `questions[].unit` | string |   | max length 12 | A number's unit: hours, kg |
+| `on` | boolean | yes |   |   |
+| `next` | string or null | yes |   | The next day one is due; null while it is off |
+
 ## Automations
 
 ### startOnDate
@@ -2069,6 +3040,209 @@ For the signed-in member: how many workouts a week they go for, 1 to 7, from thi
 | Trigger | fieldChanged on programs.session, field state |
 | Steps | `finished` See whether that was the program's last session; `start` Start what waited for it; `next` Give them the next program |
 
+### updatesDaily
+
+**Make the next updates.** Once a day, makes the updates to be asked for in the next day, each for its customer's coach, and closes any left open from before. Only while Weekly updates is on.
+
+|  |  |
+| --- | --- |
+| Trigger | schedule, 0 3 * * * |
+| Steps | `close` Close what was left open; `make` Make the next ones |
+
+### updateSetUp
+
+**Ask, when an update is set up.** When a coach sets up an update that is due today, asks for it today. A change to the questions, the day or the hour goes into the next one. Turned off, one still waiting to be sent no longer counts.
+
+|  |  |
+| --- | --- |
+| Trigger | record on programs.update (created, updated) |
+| Steps | `stop` Let go of one no longer asked for; `make` Make the next ones |
+
+### updateOpens
+
+**Tell a client their update is due today.** On the day an update is due, tells the customer it is ready to fill in. Not when their membership is paused, they have no coach now, the coach is on leave or they are under 18: that one doesn't count. Message: Update due.
+
+|  |  |
+| --- | --- |
+| Trigger | dateRelative on programs.updatedue, field opensAt |
+| Steps | `check` See whether this one counts; `send` Tell the customer |
+| Gatekeepers | `email-send` |
+
+### updateCoach
+
+**Give an open update to a new coach.** When a customer's coach changes, puts the new one on the update they can still send, so it goes to someone who can read it.
+
+|  |  |
+| --- | --- |
+| Trigger | record on programs.assignment (created, updated) |
+| Steps | `give` Put the new coach on it |
+
+### updateSent
+
+**Keep who an update was sent to.** When a customer sends an update just after their coach changed, puts it in the new coach's list: it was sent to them.
+
+|  |  |
+| --- | --- |
+| Trigger | fieldChanged on programs.updatedue, field state |
+| Steps | `give` Put it in the new coach's list |
+
+### updateCloses
+
+**When an update isn't sent in time.** At the hour an update is due, marks one not sent as missed, or as excused when the customer's membership is paused, they have no coach now, the coach is on leave or they are under 18. At the gym's number missed in a row, tells the coach once. It can still be sent, marked late.
+
+|  |  |
+| --- | --- |
+| Trigger | dateRelative on programs.updatedue, field dueAt |
+| Steps | `close` Mark it, and tell the coach |
+
+### updateReplied
+
+**Tell a client their coach replied.** When a coach answers an update, tells the customer there is a reply to read, without its words. Message: Coach replied.
+
+|  |  |
+| --- | --- |
+| Trigger | fieldChanged on programs.updatedue, field repliedAt |
+| Steps | `send` Tell the customer |
+| Gatekeepers | `email-send` |
+
+### updateNoted
+
+**Send a coach's message about missed updates.** When a coach writes to a customer who has missed several updates, sends their words. Message: Coach's message.
+
+|  |  |
+| --- | --- |
+| Trigger | fieldChanged on programs.updatedue, field noteAt |
+| Steps | `send` Tell the customer |
+| Gatekeepers | `email-send` |
+
+### updateNoticed
+
+**Send the notice after missed updates.** When a customer has missed as many updates in a row as Programs settings say, sends them the notice in the business's own words. Message: Missed updates notice.
+
+|  |  |
+| --- | --- |
+| Trigger | fieldChanged on programs.updatedue, field noticeAt |
+| Steps | `send` Tell the customer |
+| Gatekeepers | `email-send` |
+
+## Updates for a whole plan
+
+Asks everyone on a membership plan who has a coach for the same updates. On only while [memberships](/packs/memberships/) is installed and on.
+
+### updatePlans
+
+The membership plans, and the updates asked of everyone on each: the questions, how often, by when, whether it is on. With what a new one starts with. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `programs:clients` |
+
+#### Input
+
+No fields.
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `allowed` | boolean | yes |   |   |
+| `today` | string | yes |   |   |
+| `plans` | array of object | yes |   |   |
+| `plans[].planId` | string | yes |   |   |
+| `plans[].plan` | string or null | yes |   |   |
+| `plans[].setUp` | object or null | yes |   |   |
+| `plans[].setUp.id` | string | yes |   |   |
+| `plans[].setUp.every` | `"day"`, `"week"`, `"fortnight"`, `"month"` | yes |   |   |
+| `plans[].setUp.day` | `"mon"`, `"tue"`, `"wed"`, `"thu"`, `"fri"`, `"sat"`, `"sun"` | yes |   |   |
+| `plans[].setUp.hour` | number | yes |   |   |
+| `plans[].setUp.questions` | array of object | yes |   |   |
+| `plans[].setUp.questions[].id` | string | yes | min length 1, max length 40 |   |
+| `plans[].setUp.questions[].kind` | `"rating"`, `"number"`, `"yesno"`, `"words"`, `"photo"`, `"body"` | yes |   | rating: 1 to 5; number; yesno; words; photo (one at most); body: a body number |
+| `plans[].setUp.questions[].words` | string | yes | min length 1, max length 120 |   |
+| `plans[].setUp.questions[].low` | string |   | max length 30 | rating: what 1 means |
+| `plans[].setUp.questions[].high` | string |   | max length 30 | rating: what 5 means |
+| `plans[].setUp.questions[].unit` | string |   | max length 12 | A number's unit: hours, kg |
+| `plans[].setUp.on` | boolean | yes |   |   |
+| `plans[].setUp.next` | string or null | yes |   | The next day one is due; null while it is off |
+| `start` | object | yes |   |   |
+| `start.every` | `"day"`, `"week"`, `"fortnight"`, `"month"` | yes |   |   |
+| `start.day` | `"mon"`, `"tue"`, `"wed"`, `"thu"`, `"fri"`, `"sat"`, `"sun"` | yes |   | The day it is due; a daily one has none that matters |
+| `start.hour` | number | yes |   |   |
+| `start.questions` | array of object | yes | at least 1, at most 10 |   |
+| `start.questions[].id` | string | yes | min length 1, max length 40 |   |
+| `start.questions[].kind` | `"rating"`, `"number"`, `"yesno"`, `"words"`, `"photo"`, `"body"` | yes |   | rating: 1 to 5; number; yesno; words; photo (one at most); body: a body number |
+| `start.questions[].words` | string | yes | min length 1, max length 120 |   |
+| `start.questions[].low` | string |   | max length 30 | rating: what 1 means |
+| `start.questions[].high` | string |   | max length 30 | rating: what 5 means |
+| `start.questions[].unit` | string |   | max length 12 | A number's unit: hours, kg |
+
+### updatePlanSave
+
+Ask everyone on a membership plan for an update, as updateSave does for one client: each person on the plan who has a coach, sent to that coach. Someone whose coach asks them for updates of their own is asked those instead. Turned off, no more are asked for.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `programs:clients` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | string | yes | min length 1, max length 64 |   |
+| `id` | string |   | min length 1, max length 64 | The one to change; left out, a new one |
+| `every` | `"day"`, `"week"`, `"fortnight"`, `"month"` | yes |   |   |
+| `day` | `"mon"`, `"tue"`, `"wed"`, `"thu"`, `"fri"`, `"sat"`, `"sun"` | yes |   | The day it is due; a daily one has none that matters |
+| `hour` | integer | yes | ≥ 9, ≤ 22 | The hour of the gym's day it is due by |
+| `questions` | array of object | yes | at least 1, at most 10 |   |
+| `questions[].id` | string | yes | min length 1, max length 40 |   |
+| `questions[].kind` | `"rating"`, `"number"`, `"yesno"`, `"words"`, `"photo"`, `"body"` | yes |   | rating: 1 to 5; number; yesno; words; photo (one at most); body: a body number |
+| `questions[].words` | string | yes | min length 1, max length 120 |   |
+| `questions[].low` | string |   | max length 30 | rating: what 1 means |
+| `questions[].high` | string |   | max length 30 | rating: what 5 means |
+| `questions[].unit` | string |   | max length 12 | A number's unit: hours, kg |
+| `on` | boolean |   |   | False stops it; what was sent stays |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `every` | `"day"`, `"week"`, `"fortnight"`, `"month"` | yes |   |   |
+| `day` | `"mon"`, `"tue"`, `"wed"`, `"thu"`, `"fri"`, `"sat"`, `"sun"` | yes |   |   |
+| `hour` | number | yes |   |   |
+| `questions` | array of object | yes |   |   |
+| `questions[].id` | string | yes | min length 1, max length 40 |   |
+| `questions[].kind` | `"rating"`, `"number"`, `"yesno"`, `"words"`, `"photo"`, `"body"` | yes |   | rating: 1 to 5; number; yesno; words; photo (one at most); body: a body number |
+| `questions[].words` | string | yes | min length 1, max length 120 |   |
+| `questions[].low` | string |   | max length 30 | rating: what 1 means |
+| `questions[].high` | string |   | max length 30 | rating: what 5 means |
+| `questions[].unit` | string |   | max length 12 | A number's unit: hours, kg |
+| `on` | boolean | yes |   |   |
+| `next` | string or null | yes |   | The next day one is due; null while it is off |
+
+### planUpdatesDaily
+
+**Make the next updates for whole plans.** Once a day, makes the updates to be asked for in the next day of everyone on a membership plan whose customers are asked for them, each for their own coach. Someone with no coach, or with updates of their own, is not asked.
+
+|  |  |
+| --- | --- |
+| Trigger | schedule, 10 3 * * * |
+| Steps | `make` Make the next ones |
+
+### planUpdateSetUp
+
+**Ask a plan, when its update is set up.** When updates are set up or changed for everyone on a membership plan, makes the next ones.
+
+|  |  |
+| --- | --- |
+| Trigger | record on programs.update (created, updated) |
+| Steps | `make` Make the next ones |
+
 ## Dashboards
 
 | Dashboard | Label | Widgets |
@@ -2082,5 +3256,10 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`settings.timezone`](/reference/operations/settings/#settingstimezone)
 - [`record.usedBy`](/reference/operations/record/#recordusedby)
 - [`extensionSettings.mine`](/reference/operations/extensionsettings/#extensionsettingsmine)
+- [`settings.helpLine`](/reference/operations/settings/#settingshelpline)
+- [`subscription.list`](/reference/operations/subscription/#subscriptionlist)
+- [`staffing.now`](/reference/operations/staffing/#staffingnow)
+- [`record.adultMayKeep`](/reference/operations/record/#recordadultmaykeep)
+- [`notification.send`](/reference/operations/notification/#notificationsend)
 
-Host modules it asks for: `ops`, `ai`.
+Host modules it asks for: `ops`, `ai`, `routine-mail`, `email-send`.

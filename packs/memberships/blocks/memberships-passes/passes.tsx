@@ -56,8 +56,11 @@ import {
   formatPrice,
   isDayPass,
   lastsWords,
+  needsLineOf,
+  needsRefusalWords,
   refusalWords,
   startsWords,
+  worksWhere,
 } from "@composable-os/pack-memberships/client";
 import { t } from "@composable-os/pack-memberships/messages";
 import { useState } from "react";
@@ -68,6 +71,7 @@ import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
 import { OfferPrice } from "../ui-offer-price/offer-price.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import {
   Select,
   SelectContent,
@@ -162,7 +166,7 @@ export function Passes({
       />
     );
   }
-  if (isPending) return <p aria-busy="true">Loading the passes…</p>;
+  if (isPending) return <PageSkeleton inPage shape="stack" label="the passes" />;
   if (error || !data) return <FieldError>We could not load the passes.</FieldError>;
   const passTypes = data.passTypes.filter((type) => showsWho(type.who));
   if (!passTypes.length) return <EmptyState title="No passes are on sale yet." />;
@@ -227,6 +231,11 @@ export function Passes({
       if (other) {
         if (asksWho(other) && memberships.useSendProof) setOpening(other);
         else setProblem({ id: passTypeId, words: other.message });
+        return;
+      }
+      const without = needsRefusalWords(e);
+      if (without) {
+        setProblem({ id: passTypeId, words: without });
         return;
       }
       const sign = signingRefusal(e);
@@ -357,6 +366,8 @@ export function Passes({
                   startsWords(type),
                   forWords(who),
                   type.ages,
+                  needsLineOf(type),
+                  worksWhere(type),
                 ]
                   .filter(Boolean)
                   .join(" · ")}

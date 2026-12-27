@@ -9,8 +9,12 @@
     "me.family",
     "x.bookings.book",
     "x.bookings.payWith",
+    "x.bookings.askPlace",
+    "x.bookings.takeBackAsk",
     "x.bookings.cancel",
     "x.bookings.leaveWaitlist",
+    "x.bookings.answerFreePlace",
+    "x.bookings.tellMeIfPlaceOpens",
     "x.bookings.repeatFor",
     "x.bookings.repeatSet",
     "x.bookings.repeatSkip",
@@ -18,6 +22,9 @@
     "x.bookings.repeatFollow",
     "x.bookings.bookDates",
     "x.bookings.joinLink",
+    "x.bookings.going",
+    "x.bookings.whatToBring",
+    "x.bookings.changeGear",
     "me.birthDate.set",
     "me.agreements.due",
     "me.agreements.accept",
@@ -26,27 +33,43 @@
     "me.agreements.askBusiness",
     "me.family.statement",
     "me.family.sign",
-    "me.family.askToSign"
+    "me.family.askToSign",
+    "x.bookings.withAdult",
+    "order.inApp",
+    "order.inAppState",
+    "order.toPay",
+    "order.payInApp",
+    "order.chargeSavedCard",
+    "order.letGo"
   ],
   "files": [
+    "answer-place.ts",
     "timetable-screen.tsx",
     "timetable-view.tsx",
     "filter-sheet.tsx",
     "class-link.tsx",
     "bookings-screen.tsx",
     "cancel-booking.ts",
+    "late-cancel-sheet.tsx",
     "classes-view.tsx",
     "class-view.tsx",
+    "whos-going.tsx",
     "repeat-parts.tsx",
     "pay-with.tsx",
     "time-row.tsx",
     "LICENSE"
   ],
-  "dependsOn": ["native-agree", "native-base", "native-birth-date", "native-family"],
+  "dependsOn": [
+    "bookings-native-parts",
+    "native-agree",
+    "native-base",
+    "native-birth-date",
+    "native-family",
+    "native-pay"
+  ],
   "packages": {
     "@composable-os/client": "*",
     "@composable-os/pack-bookings": "*",
     "lucide-react-native": "1.67.0"
-  },
-  "noPurchase": true
+  }
 }

@@ -85,6 +85,27 @@ export function useScrollElement(): RefObject<HTMLElement | null> | null {
   return useContext(ScrollElementContext);
 }
 
+/**
+ * What the app's frame adds to the head of the page inside it (ADR 2700). A page draws its own
+ * head, and a pack's screen its own too, so the frame hands these down rather than each page asking
+ * for them. Nothing given, nothing drawn: a head is then exactly what its page gives.
+ */
+export interface PageFrame {
+  /** Beside the page's own actions, before them: the link to its area's settings. */
+  settings?: ReactNode;
+  /** Where the person came from: stands in for a page's own link back (`PageBack` with `href`). */
+  back?: ReactNode;
+  /** Under the title: the other ways the menu has of seeing the open page (`PageViews`). */
+  views?: ReactNode;
+  /** What the menu calls the open page. */
+  name?: {
+    label: string;
+    /** Its earlier names, in lower case: a title that is one of them says the menu's instead. */
+    was: readonly string[];
+  };
+}
+export const PageFrameContext = createContext<PageFrame>({});
+
 export interface PageLayoutProps {
   title: ReactNode;
   /** A live total next to the title (see PageCount). */
@@ -181,6 +202,8 @@ export function PageLayout({
 
 export interface PageHeaderProps {
   title: ReactNode;
+  /** The title says the days shown ("Week of 28 Dec"): under a menu's name for the page, it goes beside it. */
+  dated?: boolean;
   /** A live total next to the title (see PageCount). */
   count?: ReactNode;
   /** A line under the title. */
@@ -212,6 +235,7 @@ export interface PageHeaderProps {
  */
 export function PageHeader({
   title,
+  dated = false,
   count,
   description,
   titleAddon,
@@ -221,6 +245,10 @@ export function PageHeader({
   toolbar,
   className,
 }: PageHeaderProps) {
+  const { settings, name, views } = useContext(PageFrameContext);
+  const days = name && dated ? title : null;
+  const old = typeof title === "string" && name?.was.includes(title.trim().toLowerCase());
+  const heading = name && (dated || old) ? name.label : title;
   return (
     <header
       data-slot="page-header"
@@ -240,18 +268,21 @@ export function PageHeader({
             tabIndex={-1}
             data-page-title
           >
-            {title}
+            {heading}
           </h1>
+          {days && <p className="text-sm text-muted-foreground">{days}</p>}
           {count}
           {titleAddon}
         </div>
-        {actions && (
+        {(settings || actions) && (
           <div className="ml-auto flex shrink-0 items-center justify-end gap-2 self-start">
+            {settings}
             {actions}
           </div>
         )}
       </div>
       {description && <div className="text-sm text-muted-foreground">{description}</div>}
+      {views}
       {tabs}
       {toolbar && (
         <div className="flex min-w-0 flex-wrap items-center gap-2" data-testid="page-toolbar">
@@ -320,6 +351,10 @@ export function PageBack({
   children,
   ...props
 }: ComponentProps<"a"> & { asChild?: boolean }) {
+  const { back } = useContext(PageFrameContext);
+  // A link of the page's own to the list it belongs to. One that is the router's (`asChild`) is
+  // the app's to choose, and one with its own press goes somewhere inside the page.
+  if (back && !asChild && props.href !== undefined && !props.onClick) return back;
   const Comp = asChild ? Slot.Root : "a";
   return (
     <Comp

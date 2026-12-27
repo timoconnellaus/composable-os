@@ -3,7 +3,7 @@
 // booking", "Join the waitlist") with the line that goes with it. Written by hand from the shared
 // phone parts, to match the mock-up the owner agreed ("Gym members' app in two themes"; ADR 1770).
 // It holds no state: timetable-screen.tsx and bookings-screen.tsx give it its data.
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { ActionBar } from "../native-base/action-bar.tsx";
 import { BackHeader } from "../native-base/back-header.tsx";
@@ -20,6 +20,8 @@ import { theme } from "../native-base/theme.ts";
 export interface ClassViewFact {
   label: string;
   value: string;
+  /** Opens what the value names: the coach's own page. */
+  onPress?: () => void;
 }
 
 export interface ClassViewAction {
@@ -39,6 +41,8 @@ export interface ClassViewProps {
   /** "Today, 6:30 to 7:30 pm". */
   when: string;
   facts: ClassViewFact[];
+  /** Under the facts: who is going (`WhosGoing`). */
+  going?: ReactNode;
   /** "Every Tuesday", on or off, under the facts; nothing for a class that cannot repeat. */
   repeat?: Omit<ComponentProps<typeof SwitchRow>, "divider"> | null;
   /** What opens something, under that: "Book the next dates". */
@@ -53,6 +57,8 @@ export interface ClassViewProps {
   line?: string;
   /** What a press would do; none for a class with nothing to offer (full, its waitlist closed). */
   actions: ClassViewAction[];
+  /** Under the facts: what to bring, what is good to know, and the house rules for it. */
+  children?: ReactNode;
 }
 
 export function ClassView({
@@ -61,11 +67,13 @@ export function ClassView({
   className,
   when,
   facts,
+  going,
   problem,
   notice,
   toast,
   line,
   actions,
+  children,
   repeat,
   rows = [],
 }: ClassViewProps) {
@@ -78,10 +86,17 @@ export function ClassView({
           {problem ? <Banner tone="attention" message={problem} /> : null}
           <List>
             {facts.map((fact, i) => (
-              <Fact key={fact.label} label={fact.label} value={fact.value} divider={i > 0} />
+              <Fact
+                key={fact.label}
+                label={fact.label}
+                value={fact.value}
+                divider={i > 0}
+                {...(fact.onPress ? { pressable: true, onPress: fact.onPress } : {})}
+              />
             ))}
             {repeat ? <SwitchRow {...repeat} divider={facts.length > 0} /> : null}
           </List>
+          {going}
           {rows.length ? (
             <List>
               {rows.map((row, i) => (
@@ -97,6 +112,7 @@ export function ClassView({
               ))}
             </List>
           ) : null}
+          {children}
         </Screen>
       </View>
       {toast ? (

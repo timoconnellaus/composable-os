@@ -116,3 +116,9 @@ general form, and the plans list and plan page that show each price.
 A pass type may say when its days start (`grants.valid.starts`): bought, the first booking, the first
 visit or when staff say. Its days are then whole local days, ending at midnight. A type with nothing set keeps
 the rule above.
+
+## Amended 2026-12-25 (stage 161, ADRs 2210 to 2215)
+A plan says how much notice it asks for, what leaving a contract costs and which reasons make it free. A
+price says whether its length is a contract and whether it stops. Members cancel, see their last day and
+every payment first, and can stay until that day. Staff answer the people whose contract only staff can
+end.

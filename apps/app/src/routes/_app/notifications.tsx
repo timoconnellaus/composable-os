@@ -14,14 +14,18 @@ import { VirtualFeed } from "#/components/layout/infinite";
 import { PageCount, PageLayout } from "#/components/layout/page-layout";
 import { DigestEntry, isDigest } from "#/components/notifications/digest-entry";
 import { NotificationEntry } from "#/components/notifications/notification-bell";
+import { opensWith, readFirst } from "#/lib/page-reads";
 import { errorMessage } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/notifications")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "list" },
   validateSearch: (search: Record<string, unknown>): { unread?: true } =>
     search.unread === true || search.unread === "true" || search.unread === 1
       ? { unread: true }
       : {},
+  loaderDeps: ({ search }) => ({ unread: search.unread ?? false }),
+  loader: (page) =>
+    opensWith(page, [readFirst("notification.list", { unreadOnly: page.deps.unread, limit: 30 })]),
   component: NotificationsPage,
 });
 

@@ -4,6 +4,7 @@ import type { TicketingHooks } from "@composable-os/pack-ticketing/client";
 import { eventTime, ticketStateLabel } from "@composable-os/pack-ticketing/client";
 import { Button } from "../ui-button/button.tsx";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 
 export function MyTickets({
   ticketing,
@@ -14,7 +15,7 @@ export function MyTickets({
   onShow?: (ticket: { id: string; code: string | null }) => void;
 }) {
   const { data, isPending, error } = ticketing.useMyTickets();
-  if (isPending) return <p aria-busy="true">Loading your tickets…</p>;
+  if (isPending) return <PageSkeleton inPage shape="list" label="your tickets" />;
   if (error) return <FieldError>We could not load your tickets.</FieldError>;
   if (!data?.items.length) return <p>You have no tickets yet.</p>;
   return (
@@ -35,6 +36,9 @@ export function MyTickets({
                 .filter(Boolean)
                 .join(" · ")}
             </span>
+            {ticket.state === "valid" && ticket.know.length ? (
+              <span className="text-sm">{`Good to know: ${ticket.know.join(". ")}.`}</span>
+            ) : null}
           </div>
           {onShow && ticket.state === "valid" ? (
             <Button

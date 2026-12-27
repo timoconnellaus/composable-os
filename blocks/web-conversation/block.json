@@ -15,19 +15,20 @@
   ],
   "files": ["person-texts.tsx", "texts-inbox.tsx", "saved-texts.tsx", "text-check.tsx", "LICENSE"],
   "dependsOn": [
-    "ui-conversation",
-    "ui-message-writer",
+    "ui-avatar",
+    "ui-badge",
     "ui-button",
+    "ui-conversation",
+    "ui-empty-state",
     "ui-field",
     "ui-input",
-    "ui-badge",
     "ui-item",
+    "ui-message-writer",
+    "ui-page-skeleton",
     "ui-select",
-    "ui-utils",
-    "ui-avatar",
-    "ui-empty-state",
     "ui-skeleton",
-    "ui-toggle-group"
+    "ui-toggle-group",
+    "ui-utils"
   ],
   "packages": {
     "@composable-os/client": "*",

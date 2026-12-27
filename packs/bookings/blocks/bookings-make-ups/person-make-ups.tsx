@@ -24,6 +24,7 @@ import {
 } from "../ui-dialog/dialog.tsx";
 import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { QueueGroup, RowAction, WorkRow } from "../ui-queue/queue.tsx";
 
 type Hooks = Pick<BookingsHooks, "useMakeUpsFor" | "useMakeUpGive" | "useMakeUpTakeOff">;
@@ -182,7 +183,7 @@ export function PersonMakeUps({ bookings, personId }: { bookings: Hooks; personI
   const [asked, setAsked] = useState<Held | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  if (read.isPending) return <p aria-busy="true">{t("gym.repeat.staff.loading")}</p>;
+  if (read.isPending) return <PageSkeleton inPage shape="list" label={t("gym.makeUp.title")} />;
   if (read.error || !read.data) return <FieldError>{t("gym.makeUp.notRead")}</FieldError>;
   const { makeUps, classTypes, on } = read.data;
   const done = (words: string) => {

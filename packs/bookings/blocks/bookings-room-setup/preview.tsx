@@ -44,7 +44,7 @@ export function Preview({
             <p className="text-muted-foreground text-sm">
               {draft.bookable
                 ? [
-                    roomFits(draft),
+                    roomFits({ byPlace: draft.byPlace, most: draft.most }),
                     draft.ages && (draft.ages.from !== null || draft.ages.to !== null)
                       ? agesLine(draft.ages)
                       : "",

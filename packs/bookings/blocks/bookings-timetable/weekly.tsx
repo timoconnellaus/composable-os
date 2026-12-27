@@ -30,6 +30,7 @@ import {
   DialogTitle,
 } from "../ui-dialog/dialog.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { QueueGroup, RowAction, WorkRow } from "../ui-queue/queue.tsx";
 import { Switch } from "../ui-switch/switch.tsx";
 
@@ -263,9 +264,7 @@ export function ChangeDialog({
             {change.failed ? (
               <FieldError>{t("gym.repeat.noAnswer")}</FieldError>
             ) : change.loading ? (
-              <p aria-busy="true" className="text-sm text-muted-foreground">
-                {t("gym.repeat.changeLoading")}
-              </p>
+              <PageSkeleton inPage shape="list" label="other times" />
             ) : change.classes.length ? (
               <ul className="grid divide-y rounded-lg border">
                 {change.classes.map((klass) => {
@@ -275,7 +274,11 @@ export function ChangeDialog({
                       <span className="grid">
                         <span className="text-sm font-medium tabular-nums">{when}</span>
                         <span className="text-[13px] text-muted-foreground">
-                          {[klass.staffMember?.name, placesLabel(klass.places)]
+                          {[
+                            klass.staffMember?.name,
+                            klass.location?.name,
+                            placesLabel(klass.places),
+                          ]
                             .filter(Boolean)
                             .join(" · ")}
                         </span>

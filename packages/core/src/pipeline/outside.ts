@@ -100,7 +100,7 @@ import type {
   DeviceInvocationContext,
   OutsideInvocationContext,
 } from "./context.ts";
-import { isPrivateChange, PRIVATE_DIFF } from "./private-changes.ts";
+import { auditedDiff, isPrivateChange, PRIVATE_DIFF } from "./private-changes.ts";
 
 /** The plain members of a host context, without its throwing getters. */
 function pick(host: HandlerContext) {
@@ -185,7 +185,10 @@ function outsidePrincipal(value: unknown): OutsidePrincipal | DeviceCaller {
  * a field name beyond the one they wrote.
  */
 function outsideAllowance(error: OperationError): OperationError | null {
-  const details = error.details as Partial<AllowanceRefusalDetails> & { field?: unknown };
+  const details = error.details as Partial<AllowanceRefusalDetails> & {
+    field?: unknown;
+    forAdult?: unknown;
+  };
   if (details?.rule !== "allowance") return null;
   const reason = details.reason;
   if (!reason) {
@@ -204,6 +207,10 @@ function outsideAllowance(error: OperationError): OperationError | null {
     // Their own pass by its title, and what is on sale to anyone that would pay (ADR 2423).
     ...(details.title ? { title: details.title } : {}),
     ...(details.covers ? { covers: details.covers } : {}),
+    // The place a child's booking asks of the adult with them (stage 167): the caller's own.
+    ...(details.forAdult ? { forAdult: details.forAdult } : {}),
+    // What is on sale to them that does work there (ADR 2281), read as they would read it.
+    ...(reason === "not_at_location" && details.plans ? { plans: details.plans } : {}),
   };
   return error.code === "conflict"
     ? new ConflictError(allowanceMessage(safe), safe)
@@ -947,7 +954,8 @@ export async function invokeOutside<O extends AnyOperation>(
     const diff = change.diff ?? diffRecords(change.before, change.after);
     const timeline = timelineActivity(op.name, change, diff);
     if (timeline) host.postActivity(timeline);
-    changeRows.push({ o: change.object, r: change.id, a: change.action, d: JSON.stringify(diff) });
+    const d = JSON.stringify(auditedDiff(change.object, diff));
+    changeRows.push({ o: change.object, r: change.id, a: change.action, d });
     marked.push(markedChange(change, diff));
   }
   // A customer's own writes are theirs; the public's, an unauthenticated buyer's (ADR 0590). A

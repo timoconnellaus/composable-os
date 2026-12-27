@@ -66,6 +66,7 @@ export function checkRestrictedFields(
         "defaultSetting",
         "track",
         "personApproves",
+        "byLocation",
         "renamedFrom",
       ] as const) {
         if (field[key] !== undefined) {

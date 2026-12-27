@@ -4,6 +4,8 @@
 import type { CoreInput, CoreOperationName, CoreOutput } from "@composable-os/core";
 import {
   type EnsureQueryDataOptions,
+  type FetchInfiniteQueryOptions,
+  type InfiniteData,
   infiniteQueryOptions,
   QueryClient,
   type QueryKey,
@@ -133,6 +135,22 @@ export function readCached<TQueryFnData, TQueryKey extends QueryKey>(
   }
   return client.ensureQueryData({ ...options, revalidateIfStale: true });
 }
+
+/** The same for a list's first page: rows a write has since changed are read again, not shown. */
+export function readCachedList<T, K extends QueryKey, P>(
+  client: QueryClient,
+  options: FetchInfiniteQueryOptions<T, Error, T, K, P>,
+): Promise<InfiniteData<T, P>> {
+  return client.getQueryState(options.queryKey)?.isInvalidated
+    ? client.fetchInfiniteQuery({ ...options, staleTime: 0 } as typeof options)
+    : client.ensureInfiniteQueryData(options as never);
+}
+
+/**
+ * For what is asked again each time its page opens: the page's loader and the page itself read it
+ * within a moment of each other, and that is one opening.
+ */
+export const EACH_OPENING_MS = 2_000;
 
 /**
  * A loader's read: the cached answer when there is one (asked again in the background once

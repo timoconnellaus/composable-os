@@ -4,10 +4,15 @@
   "skin": "web",
   "operations": [
     "x.bookings.day",
+    "x.bookings.dayLocations",
     "x.bookings.classList",
+    "x.bookings.gearPaid",
+    "settings.get",
     "x.bookings.cancelFor",
     "x.bookings.move",
     "x.bookings.bookFor",
+    "x.bookings.offerPlace",
+    "x.bookings.moveUpWaitlist",
     "x.bookings.findPeople",
     "x.bookings.cancelClass",
     "record.list",
@@ -36,7 +41,9 @@
     "LICENSE"
   ],
   "dependsOn": [
+    "bookings-one-to-one-parts",
     "bookings-parts",
+    "ui-ages-pick",
     "ui-alert-dialog",
     "ui-at-width",
     "ui-badge",
@@ -48,7 +55,9 @@
     "ui-hooks",
     "ui-input",
     "ui-item-sheet",
+    "ui-let-past",
     "ui-page-layout",
+    "ui-page-skeleton",
     "ui-picker",
     "ui-popover",
     "ui-pressable",
@@ -58,15 +67,14 @@
     "ui-search-select",
     "ui-select",
     "ui-separator",
+    "ui-setting-sentence",
     "ui-side-dock",
     "ui-switch",
     "ui-textarea",
     "ui-toggle-group",
     "ui-utils",
     "ui-week",
-    "ui-weekly-times",
-    "ui-ages-pick",
-    "ui-let-past"
+    "ui-weekly-times"
   ],
   "packages": {
     "@composable-os/client": "*",

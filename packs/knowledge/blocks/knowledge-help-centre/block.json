@@ -4,7 +4,7 @@
   "skin": "web",
   "operations": ["x.knowledge.helpTopics", "content.list", "content.search"],
   "files": ["help-centre.tsx", "LICENSE"],
-  "dependsOn": ["ui-input", "ui-field", "ui-empty-state"],
+  "dependsOn": ["ui-input", "ui-field", "ui-empty-state", "ui-page-skeleton"],
   "packages": {
     "@composable-os/pack-knowledge": "*"
   }

@@ -9,6 +9,8 @@ import {
   anywaySchema,
   defineTool,
   type ExtensionContext,
+  needsFrom,
+  needsIn,
   OpsCallError,
   offerOut,
   offersOn,
@@ -49,6 +51,11 @@ export const currency = z
   .describe("The currency prices are in (ISO 4217), the deployment's one; null until it is set");
 
 /** What a plan, a pass type, a membership or a pass allows, as its record says. */
+export const oneOf = <T extends string>(value: unknown, of: readonly T[], or: T): T =>
+  of.includes(value as T) ? (value as T) : or;
+
+export const worksAt = z.enum(["every", "home", "chosen"]);
+
 export const limitsOut = z.object({
   classTypes: z.array(z.string()).describe("Class type ids; empty: every class type"),
   weekdays: z.array(z.string()).describe("1 Monday to 7 Sunday; empty: every day"),
@@ -57,17 +64,72 @@ export const limitsOut = z.object({
     .nullable()
     .describe("Classes starting at or after, minutes after midnight"),
   untilMinute: z.number().nullable().describe("Classes starting before, minutes after midnight"),
+  worksAt: worksAt.describe(
+    "Where it works: every location, the member's home, or the ones in `locations`",
+  ),
+  locations: z.array(z.string()).describe("With `chosen`: location ids"),
 });
 export const limitsOf = (v: Record<string, unknown>) => ({
   classTypes: list(v.classTypes),
   weekdays: list(v.weekdays),
   fromMinute: num(v.fromMinute),
   untilMinute: num(v.untilMinute),
+  worksAt: oneOf(v.worksAt, worksAt.options, "every"),
+  locations: v.worksAt === "chosen" ? list(v.locations) : [],
 });
 
 /** When a pass's days start (stage 182, ADR 2420). */
 export const STARTS = ["bought", "booking", "visit", "staff"] as const;
 export const startsOf = (value: unknown) => STARTS.find((s) => s === value) ?? null;
+
+export const namedOut = {
+  locationNames: z
+    .array(z.string())
+    .nullable()
+    .describe(
+      "The names of the `locations` it works at (empty unless `chosen`); null while the business " +
+        "has one location, when where it works is not worth saying",
+    ),
+};
+/** Names the locations each thing works at, for a business with more than one (stage 168). */
+export async function locationNames(ctx: ExtensionContext) {
+  const { items } = await ctx.ops.call<{ items: { id: string; name: string }[] }>(
+    "location.shown",
+    {},
+  );
+  return (v: Record<string, unknown>) => ({
+    locationNames:
+      items.length > 1
+        ? items.filter((l) => limitsOf(v).locations.includes(l.id)).map((l) => l.name)
+        : null,
+  });
+}
+
+/**
+ * Some records as they are at a location: the one asked about, else the caller's home (ADR 2283).
+ * A price or an age that location has of its own stands in for the usual one.
+ */
+export async function atLocation(
+  ctx: ExtensionContext,
+  object: string,
+  items: RecordShape[],
+  where: { location?: string | undefined; personId?: string | undefined },
+): Promise<{ items: RecordShape[]; location: string | null }> {
+  const found = await ctx.ops.call<{
+    location: string | null;
+    items: { id: string; values: Record<string, unknown> }[];
+  }>("location.values.at", {
+    object,
+    ids: items.map((p) => p.id),
+    ...(where.location ? { location: where.location } : {}),
+    ...(where.personId ? { personId: where.personId } : {}),
+  });
+  const own = new Map(found.items.map((i) => [i.id, i.values]));
+  return {
+    location: found.location,
+    items: items.map((p) => ({ ...p, values: { ...p.values, ...own.get(p.id) } })),
+  };
+}
 
 // --- What is on sale -----------------------------------------------------------------------------
 
@@ -90,7 +152,16 @@ export const agesOut = {
   fits: z
     .boolean()
     .nullable()
-    .describe("Whether it is for the person asked about; null when that is not known"),
+    .describe("Whether it is for the person asked about by age; null when that is not known"),
+  needs: z
+    .object({
+      words: z.string().describe('What it needs first: "Needs Induction"'),
+      met: z.boolean().nullable().describe("Whether they have it; null when that is not known"),
+      message: z.string().nullable().describe("When they do not: why, in words"),
+      from: z.array(needsFrom).describe("Where they get it. Empty: they ask the business"),
+    })
+    .nullable()
+    .describe("A level or a skill somebody has before they can have it; null when nothing"),
 };
 
 export const forWhom = z
@@ -109,11 +180,48 @@ export const forPersonInput = z.object({
     .describe(
       "Whose ages to go by: a child linked to them; left out, the signed-in customer's own",
     ),
+  location: id
+    .optional()
+    .describe("The location to price it at; left out, their home location, else the main one"),
 });
 
+/** What each of them needs first (stage 157), asked only about those that need something. */
+async function needsFor(
+  ctx: ExtensionContext,
+  object: string,
+  items: RecordShape[],
+  personId: string | null,
+) {
+  const out = new Map<string, NonNullable<z.infer<typeof agesOut.needs>>>();
+  const ids = items.filter((p) => needsIn(p.values.needs) !== null).map((p) => p.id);
+  if (!ids.length) return out;
+  const { items: found } = await ctx.ops.call<{
+    items: {
+      id: string;
+      words: string | null;
+      people: {
+        met: boolean | null;
+        message: string | null;
+        from: z.infer<typeof needsFrom>[];
+      }[];
+    }[];
+  }>("needs.check", { object, ids, personIds: personId ? [personId] : [] });
+  for (const { id: of, words, people } of found) {
+    const theirs = people[0];
+    if (!words) continue;
+    out.set(of, {
+      words,
+      met: theirs?.met ?? null,
+      message: theirs?.message ?? null,
+      from: theirs?.from ?? [],
+    });
+  }
+  return out;
+}
+
 /**
- * Each thing's ages, and whether it is for the person asked about, as the host says. A visitor is
- * told the ages only: there is nobody yet for them to fit.
+ * Each thing's ages and needs, and whether it is for the person asked about, as the host says. A visitor is
+ * told what they are only: there is nobody yet for them to fit.
  */
 export async function agesFor(
   ctx: ExtensionContext,
@@ -124,9 +232,14 @@ export async function agesFor(
   const own = (p: RecordShape) =>
     ageWords(ageRange(p.values.agesFrom, p.values.agesTo, p.values.agesIn));
   if (!items.length || ctx.caller?.kind !== "customer") {
+    const needs = await needsFor(ctx, object, items, null);
     return {
       person: null,
-      of: (p: RecordShape) => ({ ages: own(p), fits: own(p) === null ? true : null }),
+      of: (p: RecordShape) => ({
+        ages: own(p),
+        fits: own(p) === null ? true : null,
+        needs: needs.get(p.id) ?? null,
+      }),
     };
   }
   const { person, items: found } = await ctx.ops.call<{
@@ -138,11 +251,13 @@ export async function agesFor(
     ...(who ? { personId: who } : {}),
   });
   const by = new Map(found.map((item) => [item.id, item]));
+  const needs = await needsFor(ctx, object, items, person.id);
   return {
     person: { personId: person.id, name: person.name, self: person.self, age: person.age },
     of: (p: RecordShape) => ({
       ages: by.get(p.id)?.words ?? own(p),
       fits: by.get(p.id)?.fits ?? null,
+      needs: needs.get(p.id) ?? null,
     }),
   };
 }
@@ -183,6 +298,7 @@ export const passTypes = defineTool({
           .describe("They pick the first day, up to so many days ahead; null: they do not"),
         onePerPerson: z.boolean(),
         ...agesOut,
+        ...namedOut,
         who: whoOut,
         offer: offerOut,
       }),
@@ -199,14 +315,17 @@ export const passTypes = defineTool({
       limit: 50,
     });
     const ids = page.items.map((p) => p.id);
-    const [ages, who, offer] = await Promise.all([
-      agesFor(ctx, PASSTYPE, page.items, input.personId),
+    const { items } = await atLocation(ctx, PASSTYPE, page.items, input);
+    const [ages, named, who, offer] = await Promise.all([
+      agesFor(ctx, PASSTYPE, items, input.personId),
+      locationNames(ctx),
       whoFor(ctx, PASSTYPE, ids, input.personId),
-      offersOn(ctx, PASSTYPE, ids, input.personId),
+      offersOn(ctx, PASSTYPE, ids, input.personId, input.location),
     ]);
     return {
-      passTypes: page.items.map((p) => ({
+      passTypes: items.map((p) => ({
         ...onSale(p),
+        ...named(p.values),
         price: num(p.values.price),
         covers: list(p.values.covers),
         sessionUses: num(p.values.sessionUses),
@@ -255,6 +374,9 @@ export const buy = defineTool({
           "{ versionId, typedName, signature?, answers? }); the host checks and records them. A " +
           "signed-in customer agrees first.",
       ),
+    location: id
+      .optional()
+      .describe("The home location of a buyer who has none yet: whose price they pay"),
   }),
   output: z.object({
     id: z.string(),
@@ -286,6 +408,7 @@ export const buy = defineTool({
       ...(input.email === undefined ? {} : { email: input.email }),
       ...(input.forPersonId === undefined ? {} : { forPersonId: input.forPersonId }),
       ...(input.agreements === undefined ? {} : { agreements: input.agreements }),
+      ...(input.location === undefined ? {} : { location: input.location }),
     });
     return {
       id: order.id,
@@ -308,6 +431,7 @@ const periodOut = z.object({
 });
 
 const holding = limitsOut.extend({
+  ...namedOut,
   id: z.string(),
   kind: z.enum(["membership", "pass"]),
   title: z.string().nullable(),
@@ -368,9 +492,10 @@ async function holdingsOf(
           ).items.map((v) => [v.id, v]),
         )
       : new Map<string, AllowanceView>();
-  const [membershipCounts, passCounts] = await Promise.all([
+  const [membershipCounts, passCounts, named] = await Promise.all([
     counts(MEMBERSHIP, memberships.items),
     counts(PASS, passes.items),
+    locationNames(ctx),
   ]);
   const out: Holding[] = [];
   for (const [kind, items, views] of [
@@ -400,6 +525,7 @@ async function holdingsOf(
         live: view?.payable ?? false,
         period: view?.period ?? null,
         ...limitsOf(v),
+        ...named(v),
       });
     }
   }
@@ -473,8 +599,8 @@ export const givePass = defineTool({
     "pass bought. An intro offer given this way is the person's one: refused if they have had " +
     "it. Recorded as given by staff, with who gave it and why. A person on the staff only (never " +
     "the assistant or an automation), with the memberships:passes permission. Refused for someone " +
-    "outside the pass type's ages, unless `anyway` lets them past. With `after`, a pass of theirs, " +
-    "its days start the day after that one's last. Returns the pass.",
+    "outside the pass type's ages or without what it needs first, unless `anyway` lets them past. " +
+    "With `after`, a pass of theirs, its days start the day after that one's last. Returns the pass.",
   input: z.object({
     personId: id,
     passTypeId: id,

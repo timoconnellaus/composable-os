@@ -336,7 +336,9 @@ describe("a make-up", () => {
     // Late for a pass (12 hours), in time for a make-up (4 hours).
     await settings({ ...ON, lateMinutes: 720 });
     const early = await paid(5);
-    expect(early.preview.message).toBe("Your make-up class goes back to you.");
+    expect(early.preview.message).toBe(
+      "It's 5 hours before class. Your make-up class goes back to you.",
+    );
     expect(early.done).toMatchObject({
       result: "late_cancelled",
       makeUp: null,

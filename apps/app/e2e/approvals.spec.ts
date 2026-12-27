@@ -2,30 +2,22 @@
 // queued are approved or rejected whole or item by item, dependency cascades and out-of-order
 // refusals are shown, the count on Today follows, and records show pending-change badges.
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { expectNoHorizontalScroll, isPhone, open, sliceLink } from "./helpers.ts";
+import { expectNoHorizontalScroll, open, waitingOnToday } from "./helpers.ts";
 import { type SeededSet, seedChangeSet } from "./mcp.ts";
 
 /**
- * The count on Today's link (0 when it has none). The count is absent
- * both when nothing waits and while the count is still loading, so a single read means nothing on
- * its own: compare it with what the host says (`expectSidebarCount`), never read it as a baseline.
+ * Approvals is a tab of Today: the count is on Today's line in the menu. It is absent both when
+ * nothing waits and while it is still loading, so a single read means nothing on its own: it is
+ * compared with what the host says, never read as a baseline.
  */
-async function sidebarCount(page: Page): Promise<number> {
-  // Approvals is a tab of Today: the count is on Today's link across the top (stage 86), on a
-  // phone in the row under the bar.
-  const today = sliceLink(page, "today");
-  await expect(today).toBeVisible();
-  return Number((await today.getAttribute("data-count")) ?? "0");
-}
-
-async function expectSidebarCount(page: Page, expected: number) {
-  await expect(async () => expect(await sidebarCount(page)).toBe(expected)).toPass({
+async function expectMenuCount(page: Page, expected: number) {
+  await expect(async () => expect(await waitingOnToday(page)).toBe(expected)).toPass({
     timeout: 15_000,
   });
 }
 
 /**
- * How many actions wait for review across the organisation, from the operation the sidebar asks.
+ * How many actions wait for review across the organisation, from the operation the menu asks.
  * Other specs share the database and may leave actions waiting (an invite notice, an extension
  * proposal), so a count is only ever compared with this one, read just before.
  */
@@ -54,13 +46,13 @@ test("approving a whole change set applies it and lowers the count", { tag: "@ph
   page,
   baseURL,
 }) => {
-  // The count before, once the sidebar shows what the host says (it may not be 0: see hostCount).
+  // The count before, once the menu shows what the host says (it may not be 0: see hostCount).
   await open(page, "/approvals");
   const before = await hostCount(page);
-  await expectSidebarCount(page, before);
+  await expectMenuCount(page, before);
   const seeded = await seedChangeSet(page, baseURL ?? "");
   await open(page, "/approvals");
-  await expectSidebarCount(page, before + 2);
+  await expectMenuCount(page, before + 2);
 
   const set = changeSet(page, seeded);
   await expect(set).toBeVisible();
@@ -87,7 +79,7 @@ test("approving a whole change set applies it and lowers the count", { tag: "@ph
   await set.getByRole("button", { name: "Show changes" }).click();
   await expect(tag.getByTestId("status-badge")).toHaveText("Applied");
   await expect(remove.getByTestId("status-badge")).toHaveText("Applied");
-  await expectSidebarCount(page, before);
+  await expectMenuCount(page, before);
 
   // It applied: the second person has the tag, the first is in Trash.
   await open(page, `/people/${seeded.people[1]?.id}`);

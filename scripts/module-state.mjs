@@ -48,10 +48,23 @@ export const MODULE_STATE = {
   "apps/app/src/components/screens/screens.tsx#loadedScreens": ["call", BROWSER],
   "apps/app/src/components/screens/screens.tsx#loadingScreens": ["call", BROWSER],
   "apps/app/src/components/views/object-views.tsx#askedFor": ["call", BROWSER],
+  // The way back from a record and search's "Opened lately" (ADR 2700): never written to the browser.
+  "apps/app/src/lib/back-trail.ts#trails": ["call", BROWSER],
+  "apps/app/src/lib/back-trail.ts#opened": ["call", BROWSER],
+  "apps/app/src/lib/back-trail.ts#whose": ["call", BROWSER],
   // The tab's one live socket and the queries it watches (stage 74 step 3).
   "apps/app/src/lib/live.ts#hub": ["call", BROWSER],
   "apps/app/src/lib/live.ts#liveKeys": ["call", BROWSER],
   "apps/app/src/lib/live.ts#keyListeners": ["call", BROWSER],
+  // What the open screens read, by the page's own QueryClient (ADR 2900).
+  "apps/app/src/lib/open-screens.ts#byClient": ["call", BROWSER],
+  "apps/app/src/lib/page-reads.ts#openPage": ["call", BROWSER],
+  "apps/app/src/components/views/list-reads.ts#openView": ["call", BROWSER],
+  // The router a part is drawn with to find its reads, by the QueryClient made with it.
+  "apps/app/src/lib/screen-reads.ts#routers": [
+    "call",
+    "keyed by the page's QueryClient, made with its router: one a request on the server",
+  ],
   "apps/app/src/lib/scroll-memory.ts#offsets": ["call", BROWSER],
   "apps/app/src/routes/_app/settings/checklists.tsx#nextKey": ["call", BROWSER],
   "apps/app/src/routes/_app/settings/notes.tsx#nextRow": ["call", BROWSER],
@@ -128,6 +141,7 @@ export const MODULE_STATE = {
     "independent",
     "under pnpm dev, the one restart of the host after an edit; never in a deployment",
   ],
+  "packages/core/src/ages/adults.ts#leavingNow": ["client", PER_CALL],
   "packages/core/src/repeats/made.ts#made": ["independent", CODE],
   "packages/core/src/held.ts#process_": [
     "independent",
@@ -265,6 +279,7 @@ export const MODULE_STATE = {
     "client",
     "keyed by the client's staff auth secret the ticket key is derived from",
   ],
+  "packages/core/src/misses/enforce.ts#undo": ["independent", CODE],
   "packages/core/src/build/preview.ts#keys": [
     "client",
     "keyed by the client's staff auth secret the preview ticket key is derived from",
