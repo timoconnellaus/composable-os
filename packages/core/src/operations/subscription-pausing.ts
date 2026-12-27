@@ -255,7 +255,7 @@ export const subscriptionPause = defineOperation({
     "the subscription gives stops (no classes, no access); on the day they are back the provider " +
     "charges a new period, less the unused time of the one it was paused in. A fee, when the rules " +
     "have one, goes on that payment, or at each usual payment date in a longer pause. Bookings " +
-    "inside it are cancelled. A signed-in customer pauses their own, where its rules let members; " +
+    "inside it are cancelled. A signed-in customer pauses their own, where its rules let them; " +
     "staff any, with subscriptions:manage, and may give a special reason, no set end for one that " +
     "allows it, no fee, an exact moment, or go past a rule (`anyway`). Asked of the payment " +
     `provider: the subscription shows it paused once the provider confirms. ${PERSON}`,
@@ -270,7 +270,7 @@ export const subscriptionPause = defineOperation({
       .optional()
       .describe("Instead of startsOn, an exact moment later than now (ISO 8601)"),
     until: z.string().min(1).max(40).optional().describe("Instead of backOn, an exact moment"),
-    reason: z.string().trim().min(1).max(500).default("Paused by the member").describe("Why"),
+    reason: z.string().trim().min(1).max(500).default("They paused it themselves").describe("Why"),
     special: z.string().min(1).max(64).optional().describe("One of the special reasons (its id)"),
     noEnd: z.boolean().optional().describe("No set end, for a special reason that has none"),
     free: z.boolean().optional().describe("No fee"),

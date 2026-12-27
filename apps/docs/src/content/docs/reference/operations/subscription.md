@@ -797,7 +797,7 @@ Withdraw a continuation offer that has not been taken, with a reason: it can no 
 
 ## subscription.pause
 
-Pause a subscription for a set time (a membership, for travel or an injury), by its rules (subscription.pausing says them, and what it comes to): from `startsOn` (today when left out) until `backOn`. While it is paused the payment provider charges nothing of the price, and what the subscription gives stops (no classes, no access); on the day they are back the provider charges a new period, less the unused time of the one it was paused in. A fee, when the rules have one, goes on that payment, or at each usual payment date in a longer pause. Bookings inside it are cancelled. A signed-in customer pauses their own, where its rules let members; staff any, with subscriptions:manage, and may give a special reason, no set end for one that allows it, no fee, an exact moment, or go past a rule (`anyway`). Asked of the payment provider: the subscription shows it paused once the provider confirms. A person decides, not an AI assistant.
+Pause a subscription for a set time (a membership, for travel or an injury), by its rules (subscription.pausing says them, and what it comes to): from `startsOn` (today when left out) until `backOn`. While it is paused the payment provider charges nothing of the price, and what the subscription gives stops (no classes, no access); on the day they are back the provider charges a new period, less the unused time of the one it was paused in. A fee, when the rules have one, goes on that payment, or at each usual payment date in a longer pause. Bookings inside it are cancelled. A signed-in customer pauses their own, where its rules let them; staff any, with subscriptions:manage, and may give a special reason, no set end for one that allows it, no fee, an exact moment, or go past a rule (`anyway`). Asked of the payment provider: the subscription shows it paused once the provider confirms. A person decides, not an AI assistant.
 
 |  |  |
 | --- | --- |
@@ -821,7 +821,7 @@ Pause a subscription for a set time (a membership, for travel or an injury), by 
 | `seen.nextPayment` | integer | yes | ≥ 0, ≤ 9007199254740991 |   |
 | `from` | string |   | max length 40 | Instead of startsOn, an exact moment later than now (ISO 8601) |
 | `until` | string |   | min length 1, max length 40 | Instead of backOn, an exact moment |
-| `reason` | string |   | min length 1, max length 500, default `"Paused by the member"` | Why |
+| `reason` | string |   | min length 1, max length 500, default `"They paused it themselves"` | Why |
 | `special` | string |   | min length 1, max length 64 | One of the special reasons (its id) |
 | `noEnd` | boolean |   |   | No set end, for a special reason that has none |
 | `free` | boolean |   |   | No fee |

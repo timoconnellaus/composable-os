@@ -247,7 +247,7 @@ export async function answerPauseAsk(
         special: reason?.id,
         free: input.free,
         anyway: input.anyway,
-        reason: "Asked for by the member",
+        reason: "They asked for it",
       });
   closeAsk(ctx, ask.id, { ...decided, state: "agreed" });
   await queueSubscriptionMail(ctx, row, "pause_agreed", ask.id);

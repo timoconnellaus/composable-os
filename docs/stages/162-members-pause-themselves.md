@@ -97,7 +97,7 @@ mode before a business charges for a pause.
 
 ## Status
 
-- **Step 1** — built, 2026-12-27 — Members pause themselves (issue #210). Migration 2420, ADRs 2220 to 2224.
+- **Step 1** — built — PR #1421 — Members pause themselves (issue #210). Migration 2420, ADRs 2220 to 2224.
   The member's screens on the website and in the phone app, "+ Pausing" on a plan, the list of people who
   asked, and staff's own pause on a subscription's page. Two things differ from the drawing: the next
   payment is on the day they are back (ADR 2221), and when a payment comes before the pause starts,
