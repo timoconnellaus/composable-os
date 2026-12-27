@@ -1518,6 +1518,11 @@ core_location	created_at	TEXT	timestamptz	kysely-instant
 core_location	created_by	TEXT	text	kysely-text	
 core_location	updated_at	TEXT	timestamptz	kysely-instant	
 core_location	updated_by	TEXT	text	kysely-text	
+core_location	phone	-	text	judgment	migration 2480 (ADR 2280): no SQLite column
+core_location	map_url	-	text	judgment	migration 2480 (ADR 2280): no SQLite column
+core_location	photo	-	text	judgment	migration 2480 (ADR 2280): no SQLite column
+core_location	getting_there	-	text	judgment	migration 2480 (ADR 2280): no SQLite column
+core_location	has	-	jsonb	judgment	migration 2480 (ADR 2280): no SQLite column
 core_media	id	TEXT	text	kysely-text	
 core_media	kind	TEXT	text	kysely-text	
 core_media	key	TEXT	text	kysely-text	
@@ -1679,6 +1684,7 @@ core_order	channel	TEXT	text	kysely-text
 core_order	discount	INTEGER	bigint	kysely-number	
 core_order	invoice_id	TEXT	text	kysely-text	
 core_order	credited	INTEGER	bigint	kysely-number	
+core_order	location	-	text	judgment	migration 2480 (ADR 2280): no SQLite column
 core_order	for_person_id	-	text	judgment	migration 2430 (stage 163): no SQLite column
 core_order_adjustment	id	TEXT	text	kysely-text	
 core_order_adjustment	order_id	TEXT	text	kysely-text	
@@ -2171,6 +2177,11 @@ core_person_link	kept_at	-	timestamptz	judgment	migration 2430 (stage 163): no S
 core_person_link	told_at	-	timestamptz	judgment	migration 2430 (stage 163): no SQLite column
 core_person_link_guard	guardian_id	TEXT	text	kysely-text	
 core_person_link_guard	dependant_id	TEXT	text	kysely-text	
+core_person_location	person_id	-	text	judgment	migration 2480 (ADR 2280): no SQLite column
+core_person_location	location_id	-	text	judgment	migration 2480 (ADR 2280): no SQLite column
+core_person_location	moved_at	-	timestamptz	judgment	migration 2480 (ADR 2280): no SQLite column
+core_person_location	set_at	-	timestamptz	judgment	migration 2480 (ADR 2280): no SQLite column
+core_person_location	set_by	-	text	judgment	migration 2480 (ADR 2280): no SQLite column
 core_person_phones	id	TEXT	text	kysely-text	
 core_person_phones	person_id	TEXT	text	kysely-text	
 core_person_phones	number	TEXT	text	kysely-text	
@@ -2807,6 +2818,7 @@ core_staff_hours	only_for	TEXT	jsonb	check-json
 core_staff_hours	set_by	TEXT	text	kysely-text	
 core_staff_hours	set_at	TEXT	timestamptz	name-instant	
 core_staff_hours	break_minutes	INTEGER	bigint	kysely-number	
+core_staff_hours	location	-	text	judgment	migration 2480 (ADR 2280): no SQLite column
 core_staff_not_worked	object_type	TEXT	text	kysely-text	
 core_staff_not_worked	record_id	TEXT	text	kysely-text	
 core_staff_not_worked	starts	INTEGER	bigint	kysely-number	
@@ -2915,6 +2927,10 @@ core_subscription	then_interval	TEXT	text	kysely-text
 core_subscription	then_interval_count	INTEGER	bigint	kysely-number	
 core_subscription	then_plan_id	-	text	judgment	migration 2430 (stage 163): no SQLite column
 core_subscription	then_plan_title	-	text	judgment	migration 2430 (stage 163): no SQLite column
+core_subscription	leave_terms	-	jsonb	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription	starts_at	-	timestamptz	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription	stops_at	-	timestamptz	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription	contract_told	-	timestamptz	judgment	migration 2410 (stage 161): no SQLite column
 core_subscription_change	id	TEXT	text	kysely-text	
 core_subscription_change	subscription_id	TEXT	text	kysely-text	
 core_subscription_change	kind	TEXT	text	kysely-text	
@@ -2947,6 +2963,8 @@ core_subscription_change	to_interval	TEXT	text	kysely-text
 core_subscription_change	to_interval_count	INTEGER	bigint	kysely-number	
 core_subscription_change	to_committed_until	TEXT	timestamptz	kysely-instant	
 core_subscription_change	part_amount	INTEGER	bigint	kysely-number	
+core_subscription_change	to_leave_terms	-	jsonb	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_change	to_stops_at	-	timestamptz	judgment	migration 2410 (stage 161): no SQLite column
 core_subscription_checkout	id	TEXT	text	kysely-text	
 core_subscription_checkout	provider	TEXT	text	kysely-text	
 core_subscription_checkout	ref	TEXT	text	kysely-text	
@@ -2980,6 +2998,9 @@ core_subscription_checkout	then_interval_count	INTEGER	bigint	kysely-number
 core_subscription_checkout	first_amount	INTEGER	bigint	kysely-number	
 core_subscription_checkout	first_until	TEXT	timestamptz	kysely-instant	
 core_subscription_checkout	fees	-	jsonb	judgment	migration 2400 (stage 160): no SQLite column
+core_subscription_checkout	leave_terms	-	jsonb	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_checkout	starts_at	-	timestamptz	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_checkout	stops_at	-	timestamptz	judgment	migration 2410 (stage 161): no SQLite column
 core_subscription_cool_off	subscription_id	TEXT	text	kysely-text	
 core_subscription_cool_off	holder_person_id	TEXT	text	kysely-text	
 core_subscription_cool_off	asked_by	TEXT	text	kysely-text	
@@ -3043,6 +3064,43 @@ core_subscription_grant	subscription_id	TEXT	text	kysely-text
 core_subscription_grant	object_type	TEXT	text	kysely-text	
 core_subscription_grant	record_id	TEXT	text	kysely-text	
 core_subscription_grant	created_at	TEXT	timestamptz	kysely-instant	
+core_subscription_leaving	id	-	text	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_leaving	subscription_id	-	text	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_leaving	person_id	-	text	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_leaving	state	-	text	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_leaving	how	-	text	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_leaving	asked_at	-	timestamptz	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_leaving	asked_by	-	text	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_leaving	why	-	text	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_leaving	free_reason	-	text	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_leaving	proof_file	-	text	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_leaving	ends_at	-	timestamptz	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_leaving	fee	-	bigint	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_leaving	fee_charge_id	-	text	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_leaving	decided_by	-	text	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_leaving	decided_at	-	timestamptz	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_leaving	answer	-	text	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_leaving	call_outcome	-	text	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_leaving	call_error	-	text	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_leaving	called_at	-	timestamptz	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_leaving	closed_at	-	timestamptz	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_leaving	created_at	-	timestamptz	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_leaving	updated_at	-	timestamptz	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_mail	id	-	text	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_mail	subscription_id	-	text	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_mail	person_id	-	text	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_mail	what	-	text	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_mail	about	-	text	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_mail	to_address	-	text	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_mail	state	-	text	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_mail	send_key	-	text	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_mail	attempts	-	bigint	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_mail	next_at	-	timestamptz	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_mail	claimed_at	-	timestamptz	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_mail	sent_at	-	timestamptz	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_mail	pending_action_id	-	text	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_mail	error	-	text	judgment	migration 2410 (stage 161): no SQLite column
+core_subscription_mail	created_at	-	timestamptz	judgment	migration 2410 (stage 161): no SQLite column
 core_subscription_offer	id	TEXT	text	kysely-text	
 core_subscription_offer	plan_object	TEXT	text	kysely-text	
 core_subscription_offer	plan_id	TEXT	text	kysely-text	
@@ -3537,6 +3595,13 @@ core_location_hours	staffed	-	jsonb	judgment	migration 2250 (ADR 2050): no SQLit
 core_location_hours	region	-	text	judgment	migration 2250 (ADR 2050): no SQLite column
 core_location_hours	updated_at	-	timestamptz	judgment	migration 2250 (ADR 2050): no SQLite column
 core_location_hours	updated_by	-	text	judgment	migration 2250 (ADR 2050): no SQLite column
+core_location_value	location_id	-	text	judgment	migration 2480 (ADR 2280): no SQLite column
+core_location_value	owner	-	text	judgment	migration 2480 (ADR 2280): no SQLite column
+core_location_value	record_id	-	text	judgment	migration 2480 (ADR 2280): no SQLite column
+core_location_value	field	-	text	judgment	migration 2480 (ADR 2280): no SQLite column
+core_location_value	value	-	jsonb	judgment	migration 2480 (ADR 2280): no SQLite column
+core_location_value	set_at	-	timestamptz	judgment	migration 2480 (ADR 2280): no SQLite column
+core_location_value	set_by	-	text	judgment	migration 2480 (ADR 2280): no SQLite column
 core_owed_payment	id	-	text	judgment	migration 2400 (stage 160): no SQLite column
 core_owed_payment	provider	-	text	judgment	migration 2400 (stage 160): no SQLite column
 core_owed_payment	invoice_ref	-	text	judgment	migration 2400 (stage 160): no SQLite column
@@ -3663,3 +3728,124 @@ core_door_event	what	-	text	judgment	migration 2490 (ADR 2290): no SQLite column
 core_door_event	reason	-	text	judgment	migration 2490 (ADR 2290): no SQLite column
 core_door_event	at	-	timestamptz	judgment	migration 2490 (ADR 2290): no SQLite column
 core_door_event	last_at	-	timestamptz	judgment	migration 2490 (ADR 2290): no SQLite column
+core_conversation	kind	-	text	judgment	migration 2390 (ADR 2193): no SQLite column
+core_conversation	with_user_id	-	text	judgment	migration 2390 (ADR 2193): no SQLite column
+core_conversation	person_read_at	-	timestamptz	judgment	migration 2390 (ADR 2193): no SQLite column
+core_conversation	staff_read_at	-	timestamptz	judgment	migration 2390 (ADR 2193): no SQLite column
+core_chat_opening	id	-	text	judgment	migration 2390 (ADR 2193): no SQLite column
+core_chat_opening	conversation_id	-	text	judgment	migration 2390 (ADR 2193): no SQLite column
+core_chat_opening	admin_id	-	text	judgment	migration 2390 (ADR 2193): no SQLite column
+core_chat_opening	admin_name	-	text	judgment	migration 2390 (ADR 2193): no SQLite column
+core_chat_opening	reason	-	text	judgment	migration 2390 (ADR 2193): no SQLite column
+core_chat_opening	opened_at	-	timestamptz	judgment	migration 2390 (ADR 2193): no SQLite column
+core_chat_opening	ends_at	-	timestamptz	judgment	migration 2390 (ADR 2193): no SQLite column
+core_chat_opening	ended_at	-	timestamptz	judgment	migration 2390 (ADR 2193): no SQLite column
+core_chat_report	id	-	text	judgment	migration 2390 (ADR 2193): no SQLite column
+core_chat_report	conversation_id	-	text	judgment	migration 2390 (ADR 2193): no SQLite column
+core_chat_report	person_id	-	text	judgment	migration 2390 (ADR 2193): no SQLite column
+core_chat_report	user_id	-	text	judgment	migration 2390 (ADR 2193): no SQLite column
+core_chat_report	reported_by	-	text	judgment	migration 2390 (ADR 2193): no SQLite column
+core_chat_report	note	-	text	judgment	migration 2390 (ADR 2193): no SQLite column
+core_chat_report	messages	-	jsonb	judgment	migration 2390 (ADR 2193): no SQLite column
+core_chat_report	created_at	-	timestamptz	judgment	migration 2390 (ADR 2193): no SQLite column
+core_chat_report	answered_at	-	timestamptz	judgment	migration 2390 (ADR 2193): no SQLite column
+core_chat_report	answered_by	-	text	judgment	migration 2390 (ADR 2193): no SQLite column
+core_health_question	document_id	-	text	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_question	question_key	-	text	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_question	does	-	text	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_question	days	-	bigint	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_question	only_records	-	jsonb	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_question	updated_at	-	timestamptz	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_question	updated_by	-	text	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_check	id	-	text	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_check	person_id	-	text	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_check	source	-	text	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_check	document_id	-	text	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_check	acceptance_id	-	text	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_check	need	-	text	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_check	only_records	-	jsonb	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_check	state	-	text	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_check	opened_at	-	timestamptz	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_check	opened_by	-	text	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_check	note	-	text	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_check	waiting_since	-	timestamptz	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_check	ends_at	-	timestamptz	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_check	asked	-	text	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_check	coach_line	-	text	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_check	good_until	-	timestamptz	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_check	decided_by	-	text	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_check	decided_at	-	timestamptz	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_check	told_at	-	timestamptz	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_check	reminded_at	-	timestamptz	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_check	erased_at	-	timestamptz	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_check	keep_until	-	timestamptz	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_check	rev	-	bigint	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_sent	id	-	text	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_sent	check_id	-	text	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_sent	file_id	-	text	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_sent	words	-	text	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_sent	sent_at	-	timestamptz	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_sent	sent_by	-	text	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_decision	id	-	text	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_decision	check_id	-	text	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_decision	what	-	text	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_decision	good_until	-	timestamptz	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_decision	coach_line	-	text	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_decision	asked	-	text	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_decision	by_user	-	text	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_decision	at	-	timestamptz	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_mail	id	-	text	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_mail	check_id	-	text	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_mail	person_id	-	text	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_mail	what	-	text	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_mail	to_address	-	text	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_mail	state	-	text	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_mail	send_key	-	text	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_mail	attempts	-	bigint	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_mail	next_at	-	timestamptz	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_mail	claimed_at	-	timestamptz	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_mail	sent_at	-	timestamptz	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_mail	pending_action_id	-	text	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_mail	error	-	text	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_mail	created_at	-	timestamptz	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_wait	subscription_id	-	text	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_wait	terms	-	jsonb	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_wait	state	-	text	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_wait	created_at	-	timestamptz	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_wait	asked_at	-	timestamptz	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_wait	error	-	text	judgment	migration 2570 (ADR 2370): no SQLite column
+core_health_wait	starts_at	-	timestamptz	judgment	migration 2570 (ADR 2370): no SQLite column
+core_certificate	id	-	text	judgment	migration 2660 (ADR 2460): no SQLite column
+core_certificate	name	-	text	judgment	migration 2660 (ADR 2460): no SQLite column
+core_certificate	needed	-	boolean	judgment	migration 2660 (ADR 2460): no SQLite column
+core_certificate	lasts_months	-	bigint	judgment	migration 2660 (ADR 2460): no SQLite column
+core_certificate	created_at	-	timestamptz	judgment	migration 2660 (ADR 2460): no SQLite column
+core_certificate	updated_at	-	timestamptz	judgment	migration 2660 (ADR 2460): no SQLite column
+core_certificate	updated_by	-	text	judgment	migration 2660 (ADR 2460): no SQLite column
+core_certificate	removed_at	-	timestamptz	judgment	migration 2660 (ADR 2460): no SQLite column
+core_certificate_need	certificate_id	-	text	judgment	migration 2660 (ADR 2460): no SQLite column
+core_certificate_need	object_type	-	text	judgment	migration 2660 (ADR 2460): no SQLite column
+core_certificate_need	record_id	-	text	judgment	migration 2660 (ADR 2460): no SQLite column
+core_staff_certificate	id	-	text	judgment	migration 2660 (ADR 2460): no SQLite column
+core_staff_certificate	account_id	-	text	judgment	migration 2660 (ADR 2460): no SQLite column
+core_staff_certificate	certificate_id	-	text	judgment	migration 2660 (ADR 2460): no SQLite column
+core_staff_certificate	number	-	text	judgment	migration 2660 (ADR 2460): no SQLite column
+core_staff_certificate	from_date	-	date	judgment	migration 2660 (ADR 2460): no SQLite column
+core_staff_certificate	until_date	-	date	judgment	migration 2660 (ADR 2460): no SQLite column
+core_staff_certificate	file_id	-	text	judgment	migration 2660 (ADR 2460): no SQLite column
+core_staff_certificate	shown	-	boolean	judgment	migration 2660 (ADR 2460): no SQLite column
+core_staff_certificate	added_by	-	text	judgment	migration 2660 (ADR 2460): no SQLite column
+core_staff_certificate	added_at	-	timestamptz	judgment	migration 2660 (ADR 2460): no SQLite column
+core_staff_certificate	checked_by	-	text	judgment	migration 2660 (ADR 2460): no SQLite column
+core_staff_certificate	checked_at	-	timestamptz	judgment	migration 2660 (ADR 2460): no SQLite column
+core_staff_certificate	reminded	-	jsonb	judgment	migration 2660 (ADR 2460): no SQLite column
+core_staff_certificate	updated_at	-	timestamptz	judgment	migration 2660 (ADR 2460): no SQLite column
+core_staff_manager	account_id	-	text	judgment	migration 2660 (ADR 2461): no SQLite column
+core_staff_manager	set_by	-	text	judgment	migration 2660 (ADR 2461): no SQLite column
+core_staff_manager	set_at	-	timestamptz	judgment	migration 2660 (ADR 2461): no SQLite column
+core_user_location	account_id	-	text	judgment	migration 2660 (ADR 2461): no SQLite column
+core_user_location	location_id	-	text	judgment	migration 2660 (ADR 2461): no SQLite column
+core_user_location	set_by	-	text	judgment	migration 2660 (ADR 2461): no SQLite column
+core_user_location	set_at	-	timestamptz	judgment	migration 2660 (ADR 2461): no SQLite column
+core_user_invite	manager	-	boolean	judgment	migration 2660 (ADR 2461): no SQLite column
+core_user_invite	locations	-	jsonb	judgment	migration 2660 (ADR 2461): no SQLite column

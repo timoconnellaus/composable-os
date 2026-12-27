@@ -2,7 +2,13 @@
   "name": "programs-native-coach-client",
   "pack": "programs",
   "skin": "native",
-  "operations": ["record.list"],
+  "operations": [
+    "record.list",
+    "x.programs.clientScanAdd",
+    "x.programs.clientScanRemove",
+    "x.programs.clientTargetSave",
+    "x.programs.clientTargetRemove"
+  ],
   "files": ["coach-client-screen.tsx", "LICENSE"],
   "dependsOn": ["native-base"],
   "packages": {

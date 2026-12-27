@@ -2,6 +2,7 @@
 // them, and what a tool takes to say who comes.
 import { z } from "zod";
 import { ADULT_RULES, type AdultRuleCode } from "./ages.ts";
+import { GEAR_WAYS } from "./bring-words.ts";
 import { OpsCallError } from "./runtime.ts";
 
 /** Who comes with a child: someone on file, or a name. */
@@ -14,6 +15,11 @@ export const adultInput = z
       .optional()
       .describe("The adult on file: the caller, or another adult linked to that child"),
     name: z.string().trim().min(1).max(80).optional().describe("An adult not on file, by name"),
+    gear: z
+      .array(z.object({ item: z.string().min(1).max(64), way: z.enum(GEAR_WAYS) }))
+      .max(20)
+      .optional()
+      .describe("How the adult has each thing they need, where they need a place of their own"),
   })
   .strict()
   .refine((adult) => !adult.personId !== !adult.name, "Give personId or name, one of them")
@@ -29,12 +35,18 @@ export const tickedInput = z
 export const adultValues = (input: {
   adult?: AdultInput | undefined;
   ticked?: string | undefined;
-}): { adult?: string | null; adultName?: string | null; ticked?: string } => ({
+}): {
+  adult?: string | null;
+  adultName?: string | null;
+  adultGear?: { items: NonNullable<AdultInput["gear"]> };
+  ticked?: string;
+} => ({
   ...(input.adult
     ? input.adult.personId
       ? { adult: input.adult.personId }
       : { adult: null, adultName: input.adult.name ?? null }
     : {}),
+  ...(input.adult?.gear ? { adultGear: { items: input.adult.gear } } : {}),
   ...(input.ticked ? { ticked: input.ticked } : {}),
 });
 

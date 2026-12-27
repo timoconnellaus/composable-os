@@ -6,10 +6,12 @@
 // brings and whether they need a place are the host's.
 import {
   type AdultAnswer,
+  type AdultGearOf,
   type AdultRefused,
   adultChoices,
   adultLine,
   adultQuestion,
+  useAdultGear,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { useState } from "react";
@@ -21,19 +23,15 @@ import { Field, Form } from "../native-base/field.tsx";
 import { List } from "../native-base/list.tsx";
 import { Banner } from "../native-base/notice.tsx";
 import { OptionRow } from "../native-base/option-row.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { SwitchRow } from "../native-base/switch-row.tsx";
 import { useWholeScreen } from "../native-base/whole-screen.ts";
+import { WhatToBring } from "./what-to-bring.tsx";
 
 const SOMEONE_ELSE = "someone-else";
 
-export function AdultStep({
-  asked,
-  back,
-  onBack,
-  submitLabel = t("gym.app.class.bookClass"),
-  onAnswer,
-}: {
+interface StepProps {
   /** What the host still needs. */
   asked: AdultRefused;
   /** Where the way back goes: the class's name. */
@@ -42,7 +40,76 @@ export function AdultStep({
   submitLabel?: string;
   /** The caller tries again with it. The button stays busy until that is over. */
   onAnswer: (answer: AdultAnswer) => Promise<void> | void;
+}
+
+/** The adult has a place too: how they have what the class needs (ADR 2271). */
+function GearStep({
+  asked,
+  back,
+  onBack,
+  submitLabel = t("gym.app.class.bookClass"),
+  onAnswer,
+  gear,
+}: StepProps & { gear: AdultGearOf }) {
+  useWholeScreen();
+  const [busy, setBusy] = useState(false);
+  const { bring, answer } = useAdultGear({ useState }, gear, asked);
+  async function save() {
+    const said = busy ? null : answer();
+    if (!said) return;
+    setBusy(true);
+    try {
+      await onAnswer(said);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Form onSubmit={() => void save()}>
+      <View style={styles.root}>
+        <View style={styles.page}>
+          <Screen>
+            <BackHeader
+              back={back}
+              onBack={() => {
+                if (!busy) onBack();
+              }}
+              title={adultQuestion(asked)}
+              line={adultLine(asked)}
+            />
+            {bring.data ? (
+              <WhatToBring bring={bring} />
+            ) : (
+              <PageSkeleton inPage shape="form" label="what you need" />
+            )}
+          </Screen>
+        </View>
+        <ActionBar
+          actions={<Button size="large" submit label={bring.withPrice(submitLabel)} busy={busy} />}
+        />
+      </View>
+    </Form>
+  );
+}
+
+export function AdultStep({
+  gear,
+  ...step
+}: StepProps & {
+  /** Where the adult can be asked about their own gear too. */
+  gear?: AdultGearOf;
 }) {
+  if (step.asked.reason === "adult_gear") return gear ? <GearStep gear={gear} {...step} /> : null;
+  return <WhoStep {...step} />;
+}
+
+function WhoStep({
+  asked,
+  back,
+  onBack,
+  submitLabel = t("gym.app.class.bookClass"),
+  onAnswer,
+}: StepProps) {
   useWholeScreen();
   const [chosen, setChosen] = useState<string | null>(null);
   const [name, setName] = useState("");

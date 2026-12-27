@@ -342,6 +342,17 @@ export function formatClockRange(
   return start && end ? `${start}–${end}` : start;
 }
 
+/** A zone's name at a moment, as people there say it: `AEDT`, `GMT+8`; the zone itself if unknown. */
+export function formatZone(iso: string | Date, zone: string, locale = "en-AU"): string {
+  const at = instant(iso);
+  if (!at || !isTimeZone(zone)) return zone;
+  const parts = new Intl.DateTimeFormat(locale, {
+    timeZone: zone,
+    timeZoneName: "short",
+  }).formatToParts(at);
+  return parts.find((p) => p.type === "timeZoneName")?.value ?? zone;
+}
+
 /**
  * Minutes after midnight as a clock time (`540` is `9:00 am`); a number outside a day as itself.
  * As an upper bound (`end`), 1440 is the end of the day ("classes before midnight").
@@ -374,6 +385,8 @@ export type DayOptions = {
   zone?: string | null;
   /** The weekday before the date: `Tue 3 Dec 2026`, `Tuesday 3 December`. */
   weekday?: "short" | "long";
+  /** `false` for the weekday alone, a day in the last week: `Tuesday`. */
+  date?: false;
   /** `long` for the month's whole name: `3 December 2026`; `false` for none, a day in a week
    * already named (a week's day chooser: `Tue 8`). */
   month?: "short" | "long" | false;
@@ -401,6 +414,7 @@ export function formatDay(
   const at = new Date(`${calendar}T12:00:00Z`);
   if (Number.isNaN(at.getTime())) return "";
   const names = dayNames(at, options);
+  if (options.date === false) return names.weekday;
   return [
     options.weekday ? names.weekday : "",
     String(at.getUTCDate()),

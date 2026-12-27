@@ -13,6 +13,7 @@ import {
 import { useEffect, useState } from "react";
 import { AppState, View } from "react-native";
 import { Button } from "../native-base/button.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Sheet } from "../native-base/sheet.tsx";
 import { Text } from "../native-base/text.tsx";
@@ -82,11 +83,7 @@ export function MyCalendarScreen({
         Anyone with it sees your shifts, so do not share it. Calendars fetch it on their own
         schedule, often hours apart: this app is always the latest.
       </Text>
-      {feed.isPending ? (
-        <Text tone="muted" accessibilityRole="progressbar">
-          Loading…
-        </Text>
-      ) : null}
+      {feed.isPending ? <PageSkeleton inPage shape="form" label="your calendar link" /> : null}
       {feed.error ? (
         <Text accessibilityRole="alert">{rosterRefusal(feed.error).message}</Text>
       ) : null}

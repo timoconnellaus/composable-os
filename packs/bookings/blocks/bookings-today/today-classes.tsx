@@ -74,23 +74,59 @@ export function TodayClassesView({
 // tomorrow's) is the view's coach state, waiting for the host to say which classes are a coach's:
 // meanwhile a coach sees the desk's.
 import { type BookingsHooks, todayIn, viewerTimeZone } from "@composable-os/pack-bookings/client";
+import { useState } from "react";
 import { FieldError } from "../ui-field/field.tsx";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../ui-select/select.tsx";
 import { deskGroups, ownerGroups } from "./today-groups.ts";
 
 /** Whose Today it is, as the app says: it picks the view, never what may be read. */
 export type TodayViewer = "owner" | "coach" | "staff";
 
-/** Today's classes on Today, from the day view. */
+/** The choice of every location. */
+const EVERYWHERE = "all";
+
+/** Today's classes on Today, from the day view; one location's alone when there are several. */
 export function TodayClasses({
   bookings,
   viewer,
 }: {
-  bookings: Pick<BookingsHooks, "useDay">;
+  bookings: Pick<BookingsHooks, "useDay" | "useDayLocations">;
   viewer?: TodayViewer;
 }) {
-  const timeZone = viewerTimeZone();
-  const day = bookings.useDay({ date: todayIn(timeZone), timeZone });
-  if (day.isPending) return null;
+  const places = bookings.useDayLocations().data?.items ?? [];
+  const [picked, setPicked] = useState(EVERYWHERE);
+  const at = places.find((l) => l.id === picked);
+  // A location's day is its own; every one's together is this browser's.
+  const timeZone = at?.timezone ?? viewerTimeZone();
+  const day = bookings.useDay({
+    date: todayIn(timeZone),
+    timeZone,
+    ...(at ? { location: at.id } : {}),
+  });
+  const pick = places.length ? (
+    <div className="px-6 pt-4">
+      <Select value={at?.id ?? EVERYWHERE} onValueChange={setPicked}>
+        <SelectTrigger aria-label="Location" size="sm" className="max-md:min-h-11">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={EVERYWHERE}>All locations</SelectItem>
+          {places.map((l) => (
+            <SelectItem key={l.id} value={l.id}>
+              {l.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  ) : null;
+  if (day.isPending) return pick;
   // TODO-words
   if (day.error || !day.data) return <FieldError>We could not load today's classes.</FieldError>;
   const owner = viewer === "owner";
@@ -98,6 +134,11 @@ export function TodayClasses({
     ? ownerGroups(day.data.classes, Date.now())
     : deskGroups(day.data.classes, Date.now());
   // Nothing on today: Today shows no classes rather than an empty list.
-  if (!groups.length) return null;
-  return <TodayClassesView owner={owner} queueGroups={groups} />;
+  if (!groups.length) return at ? pick : null;
+  return (
+    <>
+      {pick}
+      <TodayClassesView owner={owner} queueGroups={groups} />
+    </>
+  );
 }

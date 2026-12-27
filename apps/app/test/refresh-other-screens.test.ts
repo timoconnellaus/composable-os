@@ -70,3 +70,49 @@ describe("a screen's write", () => {
     fetched.mockRestore();
   });
 });
+
+describe("a screen's one call", () => {
+  // The programs builder saves with it: without it nothing a coach writes is saved.
+  type Calls = {
+    call(name: string, input: unknown, options?: { idempotencyKey?: string }): Promise<unknown>;
+  };
+  const client = (onForbidden?: () => void, onWritten?: () => void) =>
+    staffClient<Calls>({ useX: ["record.update"] }, "programs/program", onForbidden, onWritten);
+
+  it("sends the key it is given, answers the data and says it wrote", async () => {
+    const fetched = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => Response.json({ data: { id: "pgm_1" } }));
+    const written = vi.fn();
+    const answer = await client(undefined, written).call(
+      "record.update",
+      { id: "pgm_1" },
+      { idempotencyKey: "key-1" },
+    );
+    expect(answer).toEqual({ id: "pgm_1" });
+    const [url, init] = fetched.mock.calls[0] ?? [];
+    expect(url).toBe("/api/v1/op/record.update");
+    expect(new Headers(init?.headers).get("idempotency-key")).toBe("key-1");
+    expect(init?.body).toBe(JSON.stringify({ id: "pgm_1" }));
+    expect(written).toHaveBeenCalledTimes(1);
+    await client().call("record.update", {});
+    expect(new Headers(fetched.mock.calls[1]?.[1]?.headers).get("idempotency-key")).toBeTruthy();
+    fetched.mockRestore();
+  });
+
+  it("tells of a right taken away, and not of a write", async () => {
+    const fetched = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () =>
+        Response.json({ error: { code: "forbidden", message: "No" } }, { status: 403 }),
+      );
+    const forbidden = vi.fn();
+    const written = vi.fn();
+    await expect(client(forbidden, written).call("record.update", {})).rejects.toMatchObject({
+      code: "forbidden",
+    });
+    expect(forbidden).toHaveBeenCalledTimes(1);
+    expect(written).not.toHaveBeenCalled();
+    fetched.mockRestore();
+  });
+});

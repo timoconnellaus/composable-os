@@ -4,7 +4,7 @@
   "skin": "web",
   "operations": ["me.agreements.due", "me.agreements.accept"],
   "files": ["before-you-go-on.tsx", "LICENSE"],
-  "dependsOn": ["web-agree", "ui-button", "ui-field", "ui-empty-state"],
+  "dependsOn": ["web-agree", "ui-button", "ui-field", "ui-empty-state", "ui-page-skeleton"],
   "packages": {
     "@composable-os/client": "*"
   }

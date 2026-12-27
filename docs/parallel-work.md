@@ -127,6 +127,7 @@ here is what made parallel PRs conflict.
 | DJ | 1910–1929 | — | Stage 105, a review comment's picture kept as a record file (`stage-98-pictures`): migration 1910 lets a record file belong to an extension's record (a field of type `file`); ADRs 0834 and 1332 amended 2026-12-16 | in flight |
 | GC | 2290–2299 | 2090–2099 | Stage 149, Community (spec `docs/stages/149-community.md`, agreed 2026-12-25, `claude/project-thread-wjckkh`): ADR 2090; no migrations | in flight |
 | PH | 2800–2809 (none used) | 2600–2609 | Our own packs in the host process, and several saves as one unit (issue #1326) | in flight |
+| MA | 2900–2909 (none used) | 2800–2809 | Stage 200, Members use their own AI agent (spec `docs/stages/200-members-ai-agents.md`, proposed 2026-12-26): ADR 2800 written, status proposed; no code | proposed |
 | GYM | 2200+10×NN to +9 | 2000+10×NN to +9 | The gym app plan, one row for all its pieces: piece NN is stage 140+NN, with migrations 2200+10×NN to 2209+10×NN and ADRs 2000+10×NN to 2009+10×NN (piece 05 is stage 145, migrations 2250–2259, ADRs 2050–2059). A piece adds no row of its own; its numbers are in its spec's Status | in flight |
 
 **A migration that replaces a trigger's function carries everything already in it** (in

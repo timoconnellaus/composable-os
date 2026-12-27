@@ -58,6 +58,10 @@ A business that changes no setting is as it was.
 7. A child is never the adult for a child, whoever books.
 8. Nobody finds out who else is on file by trying to name them.
 
+9. An adult who needs a place is asked what a booking of their own would be: what the class needs, a
+   hold, their gear.
+10. A child's late cancel with the adult's is one fee, said first.
+
 ## Not here
 
 Staff numbers for children (piece 33), free entry for the adult, and height and weight.
@@ -91,4 +95,4 @@ Numbers used: ADRs 2270 to 2272. No migration.
   and changing it
 
 - **Step 3** — built — PR #1361 — The website, the phone app, the desk, the class lists, the calendar,
-  and the settings of the business, a class type and a room
+  and the settings of the business, a class type and a room; the adult's own gear, asked after the child's

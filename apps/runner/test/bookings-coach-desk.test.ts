@@ -408,9 +408,12 @@ describe("who reads a class type (stage 102, the owner 2026-12-22)", () => {
         "agesFrom",
         "agesIn",
         "agesTo",
+        "askFirst",
         "bookingTick",
         "labels",
         "name",
+        // What it needs first (stage 157).
+        "needs",
         "online",
         "order",
         "stream",

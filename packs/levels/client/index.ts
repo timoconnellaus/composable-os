@@ -197,6 +197,7 @@ export {
   formOf,
   inputOf,
   type LevelForm,
+  neededWords,
   newLevel,
   newSkill,
   type Problem,

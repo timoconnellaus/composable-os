@@ -40,6 +40,8 @@ import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { ItemButton } from "../ui-item/item.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
+import { Skeleton } from "../ui-skeleton/skeleton.tsx";
 
 export type ReaderHooks = Pick<KnowledgeHooks, "useProcedure" | "useToRead" | "useConfirm">;
 export type ProceduresHooks = ReaderHooks &
@@ -161,7 +163,8 @@ function ConfirmPanel({
       </p>
     );
   }
-  if (mine.isPending) return <p aria-busy="true">Checking whether this is yours to confirm…</p>;
+  if (mine.isPending)
+    return <Skeleton role="status" aria-label="Loading your confirmation" className="h-20" />;
   if (mine.error) {
     return (
       <FieldError data-refusal={knowledgeRefusal(mine.error).kind}>
@@ -265,7 +268,7 @@ export function ProcedureReader({
       </Button>
     </div>
   ) : null;
-  if (answer.isPending) return <p aria-busy="true">Loading the procedure…</p>;
+  if (answer.isPending) return <PageSkeleton shape="record" label="the procedure" />;
   if (answer.error || !data || data.version === undefined) {
     const refusal = knowledgeRefusal(answer.error);
     return (
@@ -354,7 +357,7 @@ function SearchResults({
   onOpen: (hit: SearchHit) => void;
 }) {
   const found = knowledge.useSearchProcedures(q);
-  if (found.isPending) return <p aria-busy="true">Searching…</p>;
+  if (found.isPending) return <PageSkeleton inPage shape="list" label="what matches" />;
   if (found.error) {
     return <FieldError>{knowledgeRefusal(found.error).message}</FieldError>;
   }
@@ -407,7 +410,7 @@ function ProcedureList({
 }) {
   const list = knowledge.useProcedures({ sort: { field: "title", direction: "asc" }, limit: 100 });
   const mine = knowledge.useToRead();
-  if (list.isPending) return <p aria-busy="true">Loading the procedures…</p>;
+  if (list.isPending) return <PageSkeleton shape="list" label="the procedures" />;
   if (list.error) return <FieldError>{knowledgeRefusal(list.error).message}</FieldError>;
   const items = list.data?.items ?? [];
   if (!items.length) return <EmptyState title="No procedure has been published yet." />;

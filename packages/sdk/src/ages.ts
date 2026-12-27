@@ -61,7 +61,8 @@ export interface AdultWithSpec {
  *   record of their own (a room). Without it, an adult who needs a place is given a record.
  * - `as`: a read-only boolean the host sets on that record: there with a child, so not held to the
  *   ages. `copies`: the record's own fields given to it as well. `release`: the state, or the
- *   request, that gives that record's place back once no child is with them.
+ *   request, that gives that record's place back once no child is with them. `gear`: the document
+ *   field (`adultGearField`) saying how the adult has what it needs (ADR 2390), for that record.
  */
 export interface AdultOfSpec {
   with: string;
@@ -75,6 +76,7 @@ export interface AdultOfSpec {
   as?: string;
   copies?: readonly string[];
   release?: string;
+  gear?: string;
 }
 
 /**
@@ -178,6 +180,7 @@ export const agesOfManifestSchema = z
         as: z.string().max(40).optional(),
         copies: z.array(z.string().max(40)).max(10).optional(),
         release: z.string().max(40).optional(),
+        gear: z.string().max(40).optional(),
       })
       .strict()
       .optional(),
@@ -197,6 +200,8 @@ export function ageFields() {
       max: AGE_MAX_YEARS,
       step: 1,
       personApproves: true,
+      // One location's ages may differ (stage 168, ADR 2280).
+      byLocation: true,
     }) as const;
   return {
     agesFrom: age("Ages from", "The youngest it is for. Empty: no youngest."),
@@ -210,6 +215,7 @@ export function ageFields() {
         { value: "months", label: "Months" },
       ] as { value: string; label: string }[],
       personApproves: true,
+      byLocation: true,
     },
   } as const satisfies Record<string, FieldSpec>;
 }
@@ -375,10 +381,10 @@ export function checkObjectAges(
     of?.field.type === "relation" && !of.field.many && of.field.to?.startsWith(`${m.id}.`)
       ? m.objects[of.field.to.slice(m.id.length + 1)]
       : undefined;
-  if (!target?.ages) {
+  if (!target?.ages && !target?.needs) {
     contract(
       `${at}.of`,
-      `"${declared.of}" must reach one of this extension's objects that declares ages, at most two relations away`,
+      `"${declared.of}" must reach one of this extension's objects that declares ages or needs, at most two relations away`,
     );
   }
   if (declared.on !== undefined) {
@@ -475,6 +481,14 @@ function checkAdultOf(
     !Object.hasOwn(object.states?.requests ?? {}, adult.release)
   ) {
     contract(`${at}.release`, `"${adult.release}" is not a state or a request`);
+  }
+  if (adult.gear !== undefined) {
+    if (own(object, adult.gear)?.type !== "document") {
+      contract(`${at}.gear`, `"${adult.gear}" must be a document field (adultGearField)`);
+    }
+    if (adult.as === undefined || !object.bringOf) {
+      contract(`${at}.gear`, "gear goes with as, on an object that keeps gear (bringOf)");
+    }
   }
   for (const name of adult.copies ?? []) {
     if (!own(object, name)) contract(`${at}.copies`, `"${name}" is not a field`);

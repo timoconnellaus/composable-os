@@ -31,5 +31,6 @@ The decisions this pack rests on, as recorded in the repository's ADRs.
 | [ADR 0850](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0850-time-entries-the-hosts-clock-overlaps-refused-and-worked-on.md) | Time entries: one record of time worked, the host's clock, overlaps refused, and `workedOn` |
 | [ADR 0851](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0851-differences-from-the-roster-and-approval-of-time.md) | Differences from the roster and approval of time: the tolerance, approval on a match, approved changed, nobody their own |
 | [ADR 0853](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0853-leave-types-requests-the-balance-ledger-and-approved-leave-as-unavailability.md) | Leave: types, requests, days and the balance ledger; approved leave as unavailability, taking the person off shifts |
+| [ADR 2460](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2460-certificates-staff-hold-and-work-that-needs-them.md) | Certificates staff hold, and work that needs them |
 
 The specification is stage 45's, [45-rostering.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/stages/45-rostering.md).

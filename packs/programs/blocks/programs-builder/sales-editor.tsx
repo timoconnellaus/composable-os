@@ -15,6 +15,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { SalePage, SalePageStars } from "../ui-sale-page/sale-page.tsx";
 import {
   Select,
@@ -55,11 +56,7 @@ export function SalesEditor({
     void page.refetch().finally(() => setFresh(true));
   }, []);
   if (!page.data || !fresh) {
-    return (
-      <p aria-busy="true" className="p-6 text-sm text-muted-foreground">
-        {t("gym.programs.sales.title")}
-      </p>
-    );
+    return <PageSkeleton shape="form" label={t("gym.programs.sales.title")} />;
   }
   return <Editor key={programId} programs={programs} page={page.data} onDone={onDone} />;
 }

@@ -9,8 +9,14 @@ import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from ".
 import { extensionLabel } from "../extensions/label.ts";
 import { defineObject } from "../fields/types.ts";
 import { listInputSchema, pageQuery, pageSchema, selectFields } from "../list.ts";
-import { defineOperation } from "../operation.ts";
-import { availablePackRoles, PACK_ROLE_NAME_RE, parseGrants, spells } from "../pack-roles.ts";
+import { defineOperation, type HandlerContext } from "../operation.ts";
+import {
+  availablePackRoles,
+  PACK_ROLE_NAME_RE,
+  packRoleKey,
+  parseGrants,
+  spells,
+} from "../pack-roles.ts";
 import {
   FIXED_ROLE_CORE_GRANTS,
   GRANTABLE_PERMISSIONS,
@@ -19,8 +25,9 @@ import {
   RESTRICTED_CORE_PERMISSIONS,
   ROLES,
 } from "../principals.ts";
-import { inProductWords } from "../product.ts";
+import { inProductWords, packRoleLine } from "../product.ts";
 import { feedRevocations } from "../staffing/feed.ts";
+import { isManager, withoutManagerGrants } from "./user-places.ts";
 
 /** Users are not a record object (no tags, links or timeline); this only drives user.list. */
 export const userObject = defineObject({
@@ -124,12 +131,30 @@ export const userList = defineOperation({
   },
 });
 
+/**
+ * What stops an account being a manager (ADR 2461) when its role is changed: the row naming it one
+ * goes, and the permissions that gave. Nothing for an account that isn't one.
+ */
+async function managerLeft(
+  ctx: HandlerContext,
+  user: { id: string; granted_permissions: string | null },
+) {
+  if (!(await isManager(ctx.db, user.id))) return { columns: {}, statements: [], grants: null };
+  const grants = await withoutManagerGrants(ctx.db, parseGrants(user.granted_permissions));
+  return {
+    columns: { granted_permissions: grants.length ? JSON.stringify(grants) : null },
+    statements: [ctx.db.deleteFrom("core_staff_manager").where("account_id", "=", user.id)],
+    grants,
+  };
+}
+
 export const userUpdateRole = defineOperation({
   name: "user.updateRole",
   description:
     "Change a user's role: admin (everything, including erase, users and the approval " +
     "policy), member (read and write records) or viewer (read only). Admins only, and only a " +
-    "human can call it. The last admin cannot be demoted. Returns the user.",
+    "human can call it. The last admin cannot be demoted. A manager given another role is one no " +
+    "longer. Returns the user.",
   input: z.object({
     id: z.string().min(1).max(64).describe("User id (usr_…)"),
     role: z.enum(ROLES),
@@ -178,19 +203,34 @@ export const userUpdateRole = defineOperation({
           (typeof ROLES)[number]
         >`CASE WHEN EXISTS (SELECT 1 FROM core_user WHERE role = 'admin' AND id <> ${input.id} AND support_grant_id IS NULL) THEN ${input.role} ELSE 'no-admin-left' END`
       : input.role;
+    const left = await managerLeft(ctx, before);
     ctx.write(
-      ctx.db.updateTable("core_user").set({ role, updated_at: ctx.now }).where("id", "=", input.id),
+      ctx.db
+        .updateTable("core_user")
+        .set({ role, updated_at: ctx.now, ...left.columns })
+        .where("id", "=", input.id),
+      ...left.statements,
+      // An admin works everywhere (ADR 2461).
+      ...(input.role === "admin"
+        ? [ctx.db.deleteFrom("core_user_location").where("account_id", "=", input.id)]
+        : []),
       // A calendar feed the new role no longer lets them have is revoked with it (ADR 0628).
-      ...(await feedRevocations(ctx.db, input.id, { role: input.role })),
+      ...(await feedRevocations(ctx.db, input.id, {
+        role: input.role,
+        ...(left.grants ? { grants: left.grants } : {}),
+      })),
     );
     ctx.recordChange({
       object: "user",
       id: input.id,
       action: "update",
-      before: { role: before.role },
-      after: { role: input.role },
+      before: { role: before.role, ...(left.grants ? { manager: true } : {}) },
+      after: { role: input.role, ...(left.grants ? { manager: false } : {}) },
     });
-    return { ...toUser({ ...before, role: input.role }), previousRole: before.role };
+    return {
+      ...toUser({ ...before, ...left.columns, role: input.role }),
+      previousRole: before.role,
+    };
   },
 });
 
@@ -209,6 +249,8 @@ export const userPackRoles = defineOperation({
         name: z.string(),
         label: z.string(),
         description: z.string(),
+        /** The product's short line for it, for a list to pick from; null when it gives none. */
+        line: z.string().nullable(),
         permissions: z.array(z.string()),
         read: z.array(z.string()),
         /** The installed packs giving it (ADR 0990): one role however many declare it. */
@@ -226,6 +268,7 @@ export const userPackRoles = defineOperation({
         name: role.name,
         label: role.label,
         description: role.description,
+        line: packRoleLine(packRoleKey(role.name) ?? ""),
         permissions: [...role.permissions],
         read: [...role.read],
         packs: [...role.packs],
@@ -327,10 +370,15 @@ export const userSetPackRole = defineOperation({
     if (!before) throw new NotFoundError("user", input.id);
     const packRole =
       input.role === null ? null : await checkPackRole(ctx, input.role, before.role, "role");
+    // Given a fixed role, a manager is one no longer, and holds what that gave no longer (ADR 2461).
+    const left =
+      packRole === null
+        ? { columns: {}, statements: [], grants: null }
+        : await managerLeft(ctx, before);
     if (packRole !== null) {
       // Its grants must be ones a fixed role's account may hold (ADR 0600): a core grant would
       // count for nothing beside the role, so it is taken away by a person first, not silently.
-      const core = parseGrants(before.granted_permissions).filter(
+      const core = (left.grants ?? parseGrants(before.granted_permissions)).filter(
         (p) =>
           (GRANTABLE_PERMISSIONS as readonly string[]).includes(p) &&
           !(FIXED_ROLE_CORE_GRANTS as readonly string[]).includes(p),
@@ -345,14 +393,19 @@ export const userSetPackRole = defineOperation({
     const role = packRole === null ? before.role : "viewer";
     let update = ctx.db
       .updateTable("core_user")
-      .set({ pack_role: packRole, role, updated_at: ctx.now })
+      .set({ pack_role: packRole, role, updated_at: ctx.now, ...left.columns })
       .where("id", "=", input.id);
     // Never an admin row: an admin cannot hold a pack role, even if promoted meanwhile.
     if (packRole !== null) update = update.where("role", "<>", "admin");
     ctx.write(
       update,
+      ...left.statements,
       // A calendar feed the new pack role no longer lets them have is revoked with it (ADR 0628).
-      ...(await feedRevocations(ctx.db, input.id, { role, packRole })),
+      ...(await feedRevocations(ctx.db, input.id, {
+        role,
+        packRole,
+        ...(left.grants ? { grants: left.grants } : {}),
+      })),
     );
     ctx.recordChange({
       object: "user",
@@ -362,7 +415,7 @@ export const userSetPackRole = defineOperation({
       after: { packRole, role },
     });
     return {
-      ...toUser({ ...before, role, pack_role: packRole }),
+      ...toUser({ ...before, ...left.columns, role, pack_role: packRole }),
       previousPackRole: before.pack_role,
     };
   },

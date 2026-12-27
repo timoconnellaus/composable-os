@@ -18,6 +18,7 @@ import { AdultStep } from "../bookings-parts/adult-step.tsx";
 import { StopQuestion } from "../bookings-parts/stop-question.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { QueueGroup, RowAction, WorkRow } from "../ui-queue/queue.tsx";
 import { SearchSelect } from "../ui-search-select/search-select.tsx";
 
@@ -140,7 +141,7 @@ export function ClassWeekly({
   const [said, setSaid] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const found = bookings.useFindPeople({ query });
-  if (read.isPending) return <p aria-busy="true">{t("gym.repeat.staff.loading")}</p>;
+  if (read.isPending) return <PageSkeleton inPage shape="list" label={t("gym.repeat.everyWeek")} />;
   if (read.error || !read.data) return <FieldError>{t("gym.repeat.staff.notRead")}</FieldError>;
   const { repeats, at } = read.data;
   const people = (found.data?.people ?? []).map((one) => ({
@@ -241,7 +242,7 @@ export function ClassWeekly({
 export function PersonWeekly({ bookings, personId }: { bookings: Hooks; personId: string }) {
   const read = bookings.useRepeatsFor({ personId });
   const [said, setSaid] = useState<string | null>(null);
-  if (read.isPending) return <p aria-busy="true">{t("gym.repeat.staff.loading")}</p>;
+  if (read.isPending) return <PageSkeleton inPage shape="list" label={t("gym.repeat.everyWeek")} />;
   if (read.error || !read.data) return <FieldError>{t("gym.repeat.staff.notRead")}</FieldError>;
   const { repeats } = read.data;
   return (

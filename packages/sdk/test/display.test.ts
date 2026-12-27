@@ -19,6 +19,7 @@ import {
   formatMinutes,
   formatMonth,
   formatRate,
+  formatZone,
   missingWords,
   momentAt,
   plural,
@@ -105,6 +106,12 @@ describe("money", () => {
 });
 
 describe("clock times", () => {
+  it("names a zone as people there say it, whatever the season", () => {
+    expect(formatZone("2026-01-05T00:00:00Z", "Australia/Sydney")).toBe("AEDT");
+    expect(formatZone("2026-07-05T00:00:00Z", "Australia/Sydney")).toBe("AEST");
+    expect(formatZone("2026-01-05T00:00:00Z", "Nowhere/Else")).toBe("Nowhere/Else");
+  });
+
   // 19:00 UTC on 2 March 2026 is 6:00 am on 3 March in Sydney (UTC+11 in summer).
   const six = "2026-03-02T19:00:00Z";
 
@@ -163,6 +170,7 @@ describe("dates", () => {
   it("is 3 Dec 2026, with the weekday, the long month or no year when asked", () => {
     expect(formatDay("2026-12-03")).toBe("3 Dec 2026");
     expect(formatDay("2026-12-03", { weekday: "short", year: false })).toBe("Thu 3 Dec");
+    expect(formatDay("2026-12-03", { weekday: "long", date: false })).toBe("Thursday");
     // A day in a week already named: no month.
     expect(formatDay("2026-12-08", { weekday: "short", month: false, year: false })).toBe("Tue 8");
     expect(formatDay("2026-12-03", { weekday: "long", month: "long", year: false })).toBe(

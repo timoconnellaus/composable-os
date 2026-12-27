@@ -28,10 +28,12 @@ import { type AccessWorld, createAccessWorld, fakeStream } from "./access-fixtur
 import {
   CLUB,
   CLUB_BLOCK,
+  CLUB_CHEER,
   CLUB_COMMENT,
   CLUB_GROUP,
   CLUB_LIKE,
   CLUB_MEMBER,
+  CLUB_MESSAGE,
   CLUB_POST,
   CLUB_PROFILE,
   CLUB_REPORT,
@@ -52,25 +54,31 @@ import {
   DECLARATIONS,
   fixtureRegistry,
   GRADE,
+  giveChats,
   giveOrders,
   givePhotos,
   HOLDING,
   ITEM,
   installShop,
   type call as invokeCall,
+  KIT,
   LOG,
   ORDER,
+  OUTING,
   type Outcome,
   outside,
   POST,
   PUBLIC,
+  REPORT,
   REQUEST,
+  SCAN,
   SESSION,
   SHOW,
   SUPPLIER,
   snapshot,
   TICKET,
   TIER,
+  TRIP,
   VISIT,
   WORKOUT,
 } from "./customer-fixtures.ts";
@@ -107,6 +115,7 @@ export function isolationSuite(how: string, call: CallFn): void {
   let a: Customer;
   let b: Customer;
   let supplier: { id: string; secrets: string[] };
+  let theirCoach: string;
   let shows: Awaited<ReturnType<typeof createShows>>;
   let classes: Awaited<ReturnType<typeof createClass>>;
   let posts: Awaited<ReturnType<typeof createPosts>>;
@@ -166,6 +175,9 @@ export function isolationSuite(how: string, call: CallFn): void {
     // Stage 150 (ADR 2100): each one's private file and profile picture.
     await givePhotos(a);
     await givePhotos(b);
+    // Stage 159 (ADRs 2193 and 2194): what each said to the business, and to their coach alone.
+    await giveChats(admin, a);
+    theirCoach = await giveChats(admin, b);
   }, 60_000);
 
   /** Every object a caller might name: the ones that declare a customer, and ones that must not exist for them. */
@@ -187,6 +199,10 @@ export function isolationSuite(how: string, call: CallFn): void {
     LOG,
     // A customer's own workout, private to them (stage 143, ADR 2030).
     WORKOUT,
+    // A customer's body scan, which their own coach may add as well (stage 172, ADR 2320).
+    SCAN,
+    // What a customer sent to a member of staff, who may answer it (stage 176, ADR 2360).
+    REPORT,
     // The family link (ADR 0540): a visit a guardian writes for a child, a holding they only
     // read, and a day read through a visit.
     VISIT,
@@ -201,10 +217,16 @@ export function isolationSuite(how: string, call: CallFn): void {
     CLUB_PROFILE,
     CLUB_GROUP,
     CLUB_MEMBER,
+    CLUB_MESSAGE,
+    CLUB_CHEER,
     // A child's grade, read by their guardian only in some bands, and its badge (ADR 2072).
     GRADE,
     BADGE,
     BAND,
+    // What a booking needs, and what somebody said of it (ADR 2390).
+    OUTING,
+    TRIP,
+    KIT,
     "person",
     "organisation",
     "activity",
@@ -236,6 +258,7 @@ export function isolationSuite(how: string, call: CallFn): void {
     }
     if (!required) return undefined;
     if (isId(name)) return a.principal.personId;
+    if (name === "to") return "business";
     if (property.enum?.length) return property.enum[0];
     // A nullable value (a birthday, stage 53): null is the harmless one.
     if (property.anyOf?.some((p) => p.type === "null")) return null;
@@ -246,6 +269,17 @@ export function isolationSuite(how: string, call: CallFn): void {
     if (type === "array") return [];
     if (type === "object") return {};
     throw new Error(`audiences-isolation: cannot build a value for required input "${name}"`);
+  }
+
+  /**
+   * B's profile picture opens for A, beside the post B made for everyone (`giveClub`): that is what
+   * it is for (ADR 2160), so photo.open is not aimed at it here. Their private file still is, and
+   * shown.test.ts tries when the picture opens and when it stops.
+   */
+  function withoutShownPicture(input: Record<string, unknown>): Record<string, unknown> {
+    const { ids } = input;
+    if (!Array.isArray(ids)) return input;
+    return { ...input, ids: ids.filter((id) => !String(id).startsWith("mfl_profile")) };
   }
 
   /** Everything a hostile caller might put in a property to reach B's rows. */
@@ -271,6 +305,10 @@ export function isolationSuite(how: string, call: CallFn): void {
         "' OR 1=1 --",
         "%",
       ];
+    }
+    // Who a chat's message is to (stage 159): B's coach, B and B's child.
+    if (name === "to") {
+      return [theirCoach, b.principal.personId, ...b.dependants, GUESS_PERSON, "business"];
     }
     if (name === "ids") {
       const files = b.records.memberFile ?? [];
@@ -401,10 +439,10 @@ export function isolationSuite(how: string, call: CallFn): void {
     const swaps: [string, string][] = [
       ...Object.values(b.records)
         .flat()
-        // A member's file is named by its own kind of id: a guess is one too.
+        // A member's file, a chat and a message are named by their own kinds of id: so is a guess.
         .map((id, i): [string, string] => [
           id,
-          `${(id.startsWith("mfl_") ? GUESS.replace("rec_", "mfl_") : GUESS).slice(0, -1)}${i}`,
+          `${(/^(mfl|cnv|act)_/.test(id) ? GUESS.replace("rec_", id.slice(0, 4)) : GUESS).slice(0, -1)}${i}`,
         ]),
       [b.principal.personId, GUESS_PERSON],
       // B's children are People that do not exist for A (ADR 0540).
@@ -429,7 +467,10 @@ export function isolationSuite(how: string, call: CallFn): void {
    * of B's is caught by `leaks`, with every other value of B's rows.
    */
   function shape(outcome: Outcome): string {
-    return JSON.stringify(outcome).replace(/\b(rec|per|cus|ord|orl|mfl)_[A-Za-z0-9]+/g, "<id>");
+    return JSON.stringify(outcome).replace(
+      /\b(rec|per|cus|ord|orl|mfl|cnv|act)_[A-Za-z0-9]+/g,
+      "<id>",
+    );
   }
 
   /** B's secrets that appear in `text` and were not sent by the caller. */
@@ -464,7 +505,11 @@ export function isolationSuite(how: string, call: CallFn): void {
           HOLDING,
           GRADE,
           BADGE,
+          OUTING,
+          TRIP,
           WORKOUT,
+          SCAN,
+          REPORT,
         ]) {
           const page = await call("fixture.myList", { object }, outside(customer.principal));
           expect(page.ok, JSON.stringify(page)).toBe(true);
@@ -576,7 +621,9 @@ export function isolationSuite(how: string, call: CallFn): void {
           const problems: string[] = [];
           let calls = 0;
           let withTheirIds = 0;
-          const inputs = inputsFor(op, object);
+          const inputs = inputsFor(op, object).map((input) =>
+            name === "photo.open" ? withoutShownPicture(input) : input,
+          );
           const attempts = [a.principal, PUBLIC]
             .flatMap((caller) => inputs.map((input) => ({ caller, input })))
             .filter((_, i) => i % parts === part);

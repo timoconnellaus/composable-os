@@ -1,7 +1,7 @@
 // The core registry and typed entry points adapters call.
 import type { CoreDatabase } from "@composable-os/db";
 import type { Kysely } from "kysely";
-import { allowsAudience, audiencesOf, isOpenOutside } from "./audiences.ts";
+import { allowsAudience, audiencesOf, fromPackCode, isOpenOutside } from "./audiences.ts";
 import { UnknownOperationError } from "./errors.ts";
 import { loadExtensionOperations, resolveExtensionOperation } from "./extensions/tools.ts";
 import type { AnyOperation, OperationInput, OperationOutput } from "./operation.ts";
@@ -89,7 +89,7 @@ function callableBy(op: AnyOperation, ctx: AnyInvocationContext): boolean {
   if (ctx.principal?.kind === "device")
     return allowsAudience(op, ctx.principal) && Boolean(ctx.desk?.request);
   if (ctx.principal) return allowsAudience(op, ctx.principal) && !(op.toolOnly && !ctx.tool);
-  if (op.toolOnly && !isOpenOutside(op) && !(ctx.actor === "extension" && ctx.extension?.tool)) {
+  if (op.toolOnly && !isOpenOutside(op) && !fromPackCode(op, ctx)) {
     return false;
   }
   return allowsAudience(op, staffPrincipal(ctx.user));

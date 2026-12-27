@@ -3,6 +3,7 @@
 // is known of the person are read once for the whole list, and each price is weighed by the same
 // functions a purchase is (deal.ts, plan-deal.ts), so what is shown is what is charged. Reads only.
 import { getObject } from "../fields/index.ts";
+import { homeOf } from "../locations/home.ts";
 import type { HandlerContext } from "../operation.ts";
 import { onSaleAt, priceLines } from "../orders/orders.ts";
 import { loadOrderCurrency } from "../orders/settings.ts";
@@ -27,6 +28,8 @@ export async function offersOnSale(
   object: string,
   ids: readonly string[],
   personId: string | null,
+  /** The home location to price them at (ADR 2283); left out, the person's own. */
+  at?: string,
 ): Promise<OfferOnSale[]> {
   const currency = await loadOrderCurrency(ctx.db);
   const definition = getObject(object);
@@ -41,6 +44,7 @@ export async function offersOnSale(
   );
   if (!offers.automatic.length) return [];
   const caller = callerOf(ctx);
+  const location = at ?? (await homeOf(ctx.db, personId));
   const items: OfferOnSale[] = [];
   const asLine = async (line: DealLine, priceId: string | null) => {
     const deal = await bestByItself(ctx.db, offers, [line]);
@@ -62,6 +66,7 @@ export async function offersOnSale(
         currency,
         buyer: caller,
         onSale: onSaleAt(ctx.now, zone),
+        location,
       });
       for (const price of prices) {
         if (!price.every) {
@@ -92,6 +97,7 @@ export async function offersOnSale(
       currency,
       ctx.now,
       caller,
+      { location },
     ).catch(() => []);
     if (line) await asLine({ ...line, delivery: Boolean(line.delivery) }, null);
   }

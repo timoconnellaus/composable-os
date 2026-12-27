@@ -1,8 +1,9 @@
 // An adult with a child (stage 167, ADRs 2270 to 2272), as Bookings' tools read it and say it. The
 // rules are the host's (index.ts, `agesOf.adult`): under what age, who may be named, how many
 // children each, and the adult's own place, made and given back with the child's.
-import type { ExtensionContext } from "@composable-os/sdk";
-import { adultInput, OpsCallError, tickedInput, z } from "@composable-os/sdk";
+import type { AdultRefusal, ExtensionContext } from "@composable-os/sdk";
+import { adultInput, OpsCallError, PERSON_RULES, tickedInput, z } from "@composable-os/sdk";
+import { gearAfter, gearAgain } from "./gear-said.ts";
 
 type Ctx = ExtensionContext;
 type Values = Record<string, unknown>;
@@ -83,6 +84,18 @@ export const withOf = (values: Values): Values =>
     }),
   );
 
+/** The same for every week, with how the adult has what they need: what they bought is theirs now. */
+export const weeklyOf = (values: Values): Values => {
+  const gear = gearAfter(gearAgain(values.adultGear));
+  return { ...withOf(values), ...(gear ? { adultGear: { items: gear } } : {}) };
+};
+
+/** The same for the next date: what the adult buys is bought once, as the child's is. */
+export const comesAfter = <T extends Values | undefined>(comes: T): T => {
+  const gear = gearAfter(gearAgain(comes?.adultGear));
+  return gear ? { ...comes, adultGear: { items: gear } } : comes;
+};
+
 /** Who comes with someone, for a screen: null when nobody was asked for. */
 export const adultShown = z
   .object({ personId: z.string().nullable(), name: z.string() })
@@ -130,8 +143,14 @@ export async function childrenThere(
 }
 
 /** Said with a cancel: the adult's own place, made for this child, goes back with theirs. */
-export const goesToo = (adult: { name: string; self: boolean }, done: boolean): string => {
+export const goesToo = (
+  adult: { name: string; self: boolean },
+  done: boolean,
+  late = false,
+): string => {
   const whose = adult.self ? "Your" : `${adult.name}'s`;
+  // One fee for the two of them (ADR 2271), and the adult's class is used as the child's is.
+  if (late) return `${whose} place ${done ? "is cancelled" : "goes"} too, with no fee of its own.`;
   return done ? `${whose} place is cancelled too.` : `${whose} place goes too.`;
 };
 
@@ -159,22 +178,53 @@ export const namesList = (names: readonly string[]): string =>
     ? (names[0] ?? "")
     : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 
+/** Rules about the person booked, which say what the adult is without when it is their place. */
+const ABOUT_THE_PERSON = ["needs", ...PERSON_RULES] as const;
+
 /**
- * A refusal that is about the adult's place and not the child's: nothing they hold pays for it, or
- * there is room for one of the two. Null for any other.
+ * A refusal that is about the adult's place and not the child's: nothing they hold pays for it, they
+ * are without what it needs, or there is room for one of the two. Null for any other.
  */
-export function pairRefusal(
-  error: unknown,
-): { reason: "no_use" | "adult_place"; message: string } | null {
+export function pairRefusal(error: unknown): {
+  reason: "no_use" | "adult_place" | "adult_gear";
+  message: string;
+  /** With `adult_gear`: the adult to ask, who is asked nothing else. */
+  adult?: AdultRefusal;
+} | null {
   if (!(error instanceof OpsCallError)) return null;
   const details = (error.details ?? {}) as Values;
-  const other = details.forAdult as { name?: unknown } | undefined;
+  const other = details.forAdult as { personId?: unknown; name?: unknown } | undefined;
   if (!other) return null;
   const name = text(other.name) ?? "The adult";
   if (details.rule === "allowance") {
     return {
       reason: "no_use",
       message: `${name} needs a place too, and nothing they hold pays for it. Neither is booked.`,
+    };
+  }
+  // Said on the page that asks, with the choices: what the adult needs to have for it (ADR 2390).
+  if (details.rule === "gear") {
+    return {
+      reason: "adult_gear",
+      message: error.message,
+      adult: {
+        personId: text(other.personId),
+        name,
+        // Staff are never refused for it, and a customer takes a place for nobody but themselves.
+        self: true,
+        under: null,
+        most: null,
+        place: true,
+        adults: [],
+        tick: null,
+        children: [],
+      },
+    };
+  }
+  if (ABOUT_THE_PERSON.some((rule) => rule === details.rule)) {
+    return {
+      reason: "adult_place",
+      message: `${name} needs a place too. ${error.message} Neither is booked.`,
     };
   }
   if (details.rule === "unique") {

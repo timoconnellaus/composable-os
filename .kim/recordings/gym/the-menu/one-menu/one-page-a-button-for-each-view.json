@@ -1,0 +1,58 @@
+{
+  "name": "One page, a button for each view",
+  "description": "The owner opens Website, its posts, then Equipment and its faults, and Everyone with the duplicates.",
+  "size": "1280x800",
+  "url": "http://localhost:5290/sign-in",
+  "before": [
+    {
+      "click": "css:[data-testid=dev-quick-sign-in] button"
+    },
+    {
+      "wait": "css:[data-cos='part:side-areas']"
+    },
+    {
+      "wait": 3000
+    }
+  ],
+  "steps": [
+    {
+      "wait": 1200
+    },
+    {
+      "click": "css:[data-cos='part:side-area-marketing']",
+      "pause": 2300
+    },
+    {
+      "click": "css:[data-cos='part:side-page-website']",
+      "pause": 2600
+    },
+    {
+      "click": "css:[data-cos='part:page-views'] a[href*='/x/content.post']",
+      "pause": 2300
+    },
+    {
+      "click": "css:[data-cos='part:side-area-equipment']",
+      "pause": 2300
+    },
+    {
+      "click": "css:[data-cos='part:page-views'] a[href*='/x/equipment.fault']",
+      "pause": 2300
+    },
+    {
+      "click": "css:[data-cos='part:side-area-members']",
+      "pause": 2300
+    },
+    {
+      "click": "css:[data-cos='part:page-views'] a[href*='/duplicates']",
+      "pause": 2300
+    }
+  ],
+  "video": {
+    "seconds": 25.9,
+    "w": 1728,
+    "h": 1080,
+    "recordedAt": "2026-12-26T22:40:17.799Z",
+    "flow": "834e80141b9b8fcae39c5487cd2e8a1967afda7df07ce964977d273d09f07860",
+    "files": {}
+  }
+}

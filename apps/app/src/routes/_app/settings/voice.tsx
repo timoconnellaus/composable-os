@@ -36,11 +36,14 @@ import {
 import { ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { onlyWithAi } from "#/lib/ai";
-import { errorMessage, useOp, useOpMutation } from "#/lib/query";
+import { opensWith, read } from "#/lib/page-reads";
+import { errorMessage, inBrowser, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/voice")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "form" },
   beforeLoad: onlyWithAi,
+  loader: (page) =>
+    opensWith(page, [inBrowser() && read("voice.prefs.get", { deviceId: voiceDeviceId() })]),
   component: VoiceSettingsPage,
 });
 

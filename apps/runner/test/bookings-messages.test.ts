@@ -23,12 +23,14 @@ import {
   memoryRateLimit,
   type OutsideInvocationContext,
   refreshSchemaRegistry,
+  runMissesDue,
   runRepeatsDue,
   runWaitlistDue,
 } from "@composable-os/core";
 import { flag } from "@composable-os/db";
 import { jobScopeOf } from "@composable-os/db/job-scopes";
 import { env } from "@composable-os/db/testing/env";
+import { formatClock } from "@composable-os/sdk/display";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { dispatchAutomationMessages, runDeferredDue } from "../src/automations/dispatch.ts";
 import { runMomentDateRelative } from "../src/automations/schedule.ts";
@@ -48,12 +50,15 @@ const CLASS = "bookings.class";
 const BOOKING = "bookings.booking";
 const AUTOMATIONS = [
   "bookingConfirmed",
+  "waitlistAsked",
   "waitlistPassedOver",
   "weeklyBooking",
   "weeklyClassMoved",
   "placeFree",
+  "placeAlert",
   "classChanged",
   "classCancelled",
+  "missSettled",
   "classReminder",
   "dropInOrder",
   "oneToOneBooked",
@@ -288,8 +293,9 @@ describe("booked (criterion 13)", () => {
       { bookingId: out.bookingId, confirm: true, expect: "cancelled" },
       as(who),
     );
-    // Its place was given back after the cut-off? No: two days ahead, the waiting list's.
-    await finished("placeFree", out.bookingId as string);
+    // Time for an email that should not come; and nobody waits, so nobody is told of the place.
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    expect(await runsFor("placeFree", out.bookingId as string)).toEqual([]);
     expect(await mailTo(who.email)).toHaveLength(1);
   });
 });
@@ -320,6 +326,166 @@ describe("the waiting list (criterion 5's emails)", () => {
     expect((await mailTo(first.email)).map((m) => m.subject)).toEqual([
       expect.stringMatching(/^Booked: /),
     ]);
+  });
+});
+
+// Under Balanced, as a gym runs: each is routine email, so none waits for a person (ADR 0590).
+describe("a place that came free (stage 165)", { timeout: 60_000 }, () => {
+  const KIND = "SELECT status FROM core_routine_mail WHERE record_id = ? AND kind = ?";
+  const kindOf = (recordId: string, kind: string) =>
+    rawSql.all<{ status: string }>(KIND, recordId, `bookings.${kind}`);
+  const tick = () => runWaitlistDue(db, { events: sink });
+  const answer = (who: CustomerPrincipal, bookingId: unknown, yes: boolean) =>
+    run<Out>("x.bookings.answerFreePlace", { bookingId, yes }, as(who));
+  const free = (who: CustomerPrincipal, bookingId: unknown) =>
+    run("x.bookings.cancel", { bookingId, confirm: true, expect: "cancelled" }, as(who));
+
+  /**
+   * A full class of one place, its holder, and those waiting in their order, each with a pass (but
+   * "lapsed", who has nothing left to book with).
+   */
+  async function queue(way: "ask" | "all", labels: string[]) {
+    const kind = await create("bookings.classtype", { name: unique("Queue"), waitlistWay: way });
+    const k = await klass(kind, 2 * DAY, 1);
+    const holder = await member("holder");
+    await givePass(holder.personId);
+    const held = await book(holder, k);
+    expect(held.result).toBe("booked");
+    const waiting: { who: CustomerPrincipal & { email: string }; id: string }[] = [];
+    for (const label of labels) {
+      const who = await member(label);
+      if (label !== "lapsed") await givePass(who.personId);
+      const out = await book(who, k);
+      expect(out.result).toBe("waiting");
+      waiting.push({ who, id: out.bookingId as string });
+    }
+    return { k, holder, held: held.bookingId, waiting };
+  }
+
+  beforeAll(async () => {
+    await setPreset("balanced");
+    // The real clock is read here: no hour of it is quiet.
+    await run(
+      "extensionSettings.update",
+      { extension: "bookings", values: { askQuietFrom: 0, askQuietUntil: 0 } },
+      staff(),
+    );
+  });
+  afterAll(async () => {
+    await setPreset("autonomous");
+  });
+
+  it("the next person is asked with a time to answer; no passes it on, and yes books them", async () => {
+    const { k, holder, held, waiting } = await queue("ask", ["asked", "after"]);
+    const [first, second] = waiting as [(typeof waiting)[0], (typeof waiting)[0]];
+    await free(holder, held);
+    await tick();
+    await finished("waitlistAsked", first.id);
+    const [mail] = await mailsOnce(first.who.email, 1);
+    expect(mail?.text).toMatch(/Say yes by .*\d{1,2}:\d{2}/i);
+    expect(await kindOf(first.id, "placeAsk")).toEqual([{ status: "sent" }]);
+    expect(await mailTo(second.who.email)).toEqual([]);
+    // Kept for them: the class is full to everyone else, and staff see who was asked.
+    const mine = await run<{ bookings: Record<string, unknown>[] }>(
+      "x.bookings.mine",
+      {},
+      as(first.who),
+    );
+    expect(mine.bookings[0]).toMatchObject({ place: "asked", answerBy: expect.any(String) });
+    const list = await run<{ bookings: { id: string; waitlist: unknown }[] }>(
+      "x.bookings.classList",
+      { classId: k },
+      staff(),
+    );
+    expect(list.bookings.find((b) => b.id === first.id)?.waitlist).toMatchObject({ answer: null });
+
+    expect(await answer(first.who, first.id, false)).toMatchObject({ result: "passed" });
+    await tick();
+    await finished("waitlistAsked", second.id);
+    await mailsOnce(second.who.email, 1);
+    expect(await answer(second.who, second.id, true)).toMatchObject({ result: "booked" });
+    expect((await get(BOOKING, second.id)).state).toBe("booked");
+    expect((await get(BOOKING, first.id)).state).toBe("waiting");
+  });
+
+  it("an ask left open when the class is cancelled says so, and cannot be answered", async () => {
+    const { k, holder, held, waiting } = await queue("ask", ["open"]);
+    const [first] = waiting as [(typeof waiting)[0]];
+    await free(holder, held);
+    await tick();
+    await mailsOnce(first.who.email, 1);
+    await run("x.bookings.cancelClass", { classId: k, reason: "Coach is ill" }, staff());
+    expect(await answer(first.who, first.id, true)).toMatchObject({
+      result: "refused",
+      reason: "not_running",
+    });
+    const mails = await mailsOnce(first.who.email, 2);
+    expect(mails[1]?.subject).toMatch(/cancelled/i);
+  });
+
+  it("everyone is told, five say yes at once: one gets it and four stay on the list", async () => {
+    const { holder, held, waiting } = await queue("all", ["one", "two", "three", "four", "five"]);
+    await free(holder, held);
+    await tick();
+    for (const { who, id } of waiting) {
+      await finished("placeFree", id);
+      await mailsOnce(who.email, 1);
+    }
+    const said = await Promise.all(waiting.map(({ who, id }) => answer(who, id, true)));
+    expect(said.filter((one) => one.result === "booked")).toHaveLength(1);
+    const gone = said.filter((one) => one.result === "refused");
+    expect(gone).toHaveLength(4);
+    for (const one of gone) {
+      expect(one).toMatchObject({
+        reason: "gone",
+        message: "It's gone. You're still on the list.",
+      });
+    }
+    const states = await Promise.all(waiting.map(({ id }) => get(BOOKING, id)));
+    expect(states.map((one) => one.state).sort()).toEqual([
+      "booked",
+      "waiting",
+      "waiting",
+      "waiting",
+      "waiting",
+    ]);
+  });
+
+  it("someone who can no longer be booked is skipped, and told why", async () => {
+    const { holder, held, waiting } = await queue("ask", ["lapsed", "next"]);
+    const [lapsed, next] = waiting as [(typeof waiting)[0], (typeof waiting)[0]];
+    await free(holder, held);
+    await tick();
+    await finished("waitlistAsked", next.id);
+    await mailsOnce(next.who.email, 1);
+    await finished("waitlistPassedOver", lapsed.id);
+    const [mail] = await mailsOnce(lapsed.who.email, 1);
+    expect(mail?.text).toContain("nothing held could pay for it");
+    expect(mail?.text).toContain("still on the waitlist");
+    expect((await get(BOOKING, lapsed.id)).state).toBe("waiting");
+  });
+
+  it("a bell on a full class: told once when a place is anyone's, without being booked", async () => {
+    const { k, holder, held } = await queue("ask", []);
+    const who = await member("bell");
+    const ring = (on: boolean) =>
+      run<Out>("x.bookings.tellMeIfPlaceOpens", { classId: k, on }, as(who));
+    expect(await ring(true)).toMatchObject({ result: "on" });
+    const { placeAlerts } = await run<{ placeAlerts: { id: string; classId: string }[] }>(
+      "x.bookings.mine",
+      {},
+      as(who),
+    );
+    expect(placeAlerts).toEqual([expect.objectContaining({ classId: k })]);
+    await free(holder, held);
+    await tick();
+    const bell = placeAlerts[0]?.id as string;
+    await finished("placeAlert", bell);
+    await mailsOnce(who.email, 1);
+    expect(await kindOf(bell, "placeAlert")).toEqual([{ status: "sent" }]);
+    const mine = await run<{ bookings: unknown[] }>("x.bookings.mine", {}, as(who));
+    expect(mine.bookings).toEqual([]);
+    expect(await ring(false)).toMatchObject({ result: "off" });
   });
 });
 
@@ -584,6 +750,73 @@ describe("a change or a cancellation by the gym (criterion 13)", { timeout: 60_0
     const startsAt = Date.parse(String((await get(CLASS, k)).startsAt));
     await runMomentDateRelative(env, new Date(startsAt - 180 * MINUTE + MINUTE));
     expect(await runsFor("classReminder", k)).toEqual([]);
+  });
+});
+
+describe("late cancels and no-shows (stage 164)", { timeout: 60_000 }, () => {
+  const settings = (values: Record<string, unknown>) =>
+    run("extensionSettings.update", { extension: "bookings", values }, staff());
+  /** Books a class starting in half an hour, cancels it late, and has the minute step settle it. */
+  async function late(who: CustomerPrincipal & { email: string }) {
+    const out = await book(who, await klass(type, 30 * MINUTE));
+    await finished("bookingConfirmed", out.bookingId as string);
+    await run(
+      "x.bookings.cancel",
+      { bookingId: out.bookingId, confirm: true, expect: "late_cancelled" },
+      as(who),
+    );
+    // The minute step half an hour on. What it starts is sent now, by this file's own clock.
+    const clock = () => new Date(Date.now() + 31 * MINUTE);
+    const events: EventSink = {
+      ...sink,
+      statements: (to, messages) => sink.statements(to, messages, new Date().toISOString()),
+    };
+    await runMissesDue(db, { clock, events });
+    await runMissesDue(db, { clock, events });
+    await finished("missSettled", out.bookingId as string);
+  }
+
+  it("says what each came to, once: the free one, then the fee", async () => {
+    await run("order.settings.update", { currency: "AUD" }, staff());
+    await settings({ lateMinutes: 60, lateFee: 10, freeMisses: 1 });
+    try {
+      const who = await member("late");
+      await givePass(who.personId);
+      await late(who);
+      await late(who);
+      // Two confirmations, and one email for each late cancel.
+      const mails = (await mailsOnce(who.email, 4)).filter((m) => /^Late cancel: /.test(m.subject));
+      expect(mails).toHaveLength(2);
+      const [free, fee] = mails.map((m) => m.text ?? "");
+      expect(free).toContain("It was a free one for this year");
+      expect(free).not.toContain("$");
+      expect(fee).toContain("$10.00");
+      expect(fee).not.toContain("free one");
+    } finally {
+      await settings({ lateFee: null, freeMisses: null });
+    }
+  });
+
+  it("sends nothing where the business has set no fee and no stop", async () => {
+    const who = await member("plain");
+    await givePass(who.personId);
+    await late(who);
+    expect((await mailTo(who.email)).map((m) => m.subject)).toEqual([
+      expect.stringMatching(/^Booked: /),
+    ]);
+  });
+
+  it("a class the business cancels names the next one like it", async () => {
+    const kind = await create("bookings.classtype", { name: unique("Yoga") });
+    const k = await klass(kind, 2 * DAY);
+    await klass(kind, 3 * DAY);
+    const who = await member("next");
+    await givePass(who.personId);
+    await book(who, k);
+    await mailsOnce(who.email, 1);
+    await run("x.bookings.cancelClass", { classId: k, reason: "Coach away" }, staff());
+    const mails = await mailsOnce(who.email, 2);
+    expect(mails[1]?.text).toMatch(/The next one is .+\. You can book it when you sign in\./);
   });
 });
 
@@ -884,4 +1117,45 @@ describe("a closure of more classes than the runs-per-minute rail (ADR 0573)", (
     );
     expect(row?.paused_reason).toBeNull();
   }, 600_000);
+});
+
+// Last: from here the business has two locations, and a class must say which it is at.
+describe("a class at a location in another time zone (stage 168)", () => {
+  it("the reminder goes at its own moment, in that location's time", async () => {
+    const { items } = await run<{ items: { object: string; id: string }[] }>(
+      "location.plans",
+      {},
+      staff(),
+    );
+    const { id: location } = await run<{ id: string }>(
+      "location.create",
+      {
+        name: unique("Harbour Road "),
+        timezone: "Australia/Perth",
+        plans: items.map(({ object, id }) => ({ object, id, works: true })),
+      },
+      staff(),
+    );
+    const startsAt = new Date(Math.ceil((Date.now() + 2 * DAY) / 3_600_000) * 3_600_000);
+    const k = await create(CLASS, {
+      classType: type,
+      startsAt: startsAt.toISOString(),
+      endsAt: new Date(startsAt.getTime() + 60 * MINUTE).toISOString(),
+      places: 10,
+      location,
+    });
+    expect((await get(CLASS, k)).timezone).toBe("Australia/Perth");
+    const who = await member("perth");
+    await givePass(who.personId);
+    await book(who, k);
+    await mailsOnce(who.email, 1);
+    await runMomentDateRelative(env, new Date(startsAt.getTime() - 181 * MINUTE));
+    expect(await runsFor("classReminder", k)).toEqual([]);
+    await runMomentDateRelative(env, new Date(startsAt.getTime() - 180 * MINUTE));
+    await finished("classReminder", k);
+    const there = formatClock(startsAt.toISOString(), "Australia/Perth");
+    const mails = await mailsOnce(who.email, 2);
+    for (const mail of mails) expect(mail.text).toContain(there);
+    expect(mails[1]?.subject).toMatch(/^Reminder: /);
+  });
 });

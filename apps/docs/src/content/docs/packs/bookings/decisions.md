@@ -56,14 +56,34 @@ The decisions this pack rests on, as recorded in the repository's ADRs.
 | [ADR 2143](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2143-a-cancelled-class-stays-on-the-timetable.md) | A cancelled class stays on the timetable |
 | [ADR 2144](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2144-a-stand-in-is-shown-and-telling-people-is-a-setting.md) | A stand-in is shown, and telling people is a setting |
 | [ADR 2145](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2145-the-timetable-is-filtered-by-the-host.md) | The timetable is filtered by the host |
+| [ADR 2170](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2170-a-thing-says-what-it-needs-and-a-pack-says-what-can-be-needed.md) | A thing says what it needs, and a pack says what can be needed |
+| [ADR 2171](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2171-needs-are-asked-where-ages-are.md) | Needs are asked where ages are, and nowhere else |
+| [ADR 2172](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2172-ask-first-is-a-request-staff-answer.md) | Ask first is a request that staff answer |
 | [ADR 2180](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2180-a-room-shared-by-the-place.md) | A room may be shared by the place, counted at every moment |
 | [ADR 2181](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2181-a-customer-books-a-rooms-free-time.md) | A customer books a room's free time, inside the room's own limits |
 | [ADR 2182](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2182-a-plan-counts-room-bookings-apart.md) | A plan includes chosen rooms, counted apart from its classes |
 | [ADR 2183](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2183-rooms-members-book-in-bookings.md) | One room record serves classes, one to ones, members and hires |
+| [ADR 2240](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2240-what-a-late-cancel-or-a-no-show-costs.md) | What a late cancel or a no-show costs is one rule |
+| [ADR 2241](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2241-a-free-cancel-until-the-night-before.md) | A free cancel until the night before |
+| [ADR 2242](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2242-settled-once-and-taken-back-whole.md) | A miss is settled once, and taken back whole |
+| [ADR 2250](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2250-a-free-place-is-given-asked-about-or-anyones.md) | A free place is given, asked about, or open to the first yes |
+| [ADR 2251](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2251-staff-offer-a-place-by-hand.md) | Staff offer a place by hand |
+| [ADR 2252](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2252-who-is-next-and-how-many-may-wait.md) | Who is next, and how many may wait |
+| [ADR 2253](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2253-a-place-that-comes-late-can-be-given-back-free.md) | A place that comes late can be given back for free |
 | [ADR 2260](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2260-a-class-every-week-is-a-record-the-host-books-from.md) | A class every week is a record, and the host books from it as booking opens |
 | [ADR 2262](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2262-a-customer-changes-a-booking-to-another-time.md) | A customer changes a booking to another time, for what they paid |
 | [ADR 2270](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2270-an-adult-with-a-child.md) | An adult with a child, checked wherever someone books |
 | [ADR 2271](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2271-the-adults-place-is-made-with-the-childs.md) | The adult's place is made with the child's |
 | [ADR 2272](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2272-words-to-tick-and-people-who-watch.md) | The business's own words to tick, and people who only watch |
+| [ADR 2280](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2280-a-value-of-its-own-at-a-location.md) | A value of its own at a location |
+| [ADR 2285](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2285-classes-closures-and-reports-by-location.md) | Classes, closures and reports by location |
+| [ADR 2286](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2286-a-locations-own-page.md) | A location's own page |
+| [ADR 2310](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2310-the-app-sells-what-is-used-in-person.md) | The app sells what is used in person, by card, on the gym's own payment page |
+| [ADR 2311](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2311-a-place-is-held-while-it-is-paid-for-in-the-app.md) | A place is held while it is paid for in the app, and only one payment is open at a time |
+| [ADR 2312](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2312-a-card-somebody-already-has-with-the-business.md) | A card somebody already has with the business may be used with one press |
+| [ADR 2390](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2390-a-business-says-what-to-bring-and-the-host-asks.md) | A business says what to bring, and the host asks |
+| [ADR 2391](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2391-a-reminder-says-what-is-still-needed.md) | A reminder says what somebody still needs |
+| [ADR 2392](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2392-numbers-in-the-businesss-own-words.md) | Numbers in the business's own words |
+| [ADR 2462](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2462-a-page-about-each-coach.md) | A page about each coach |
 
 The specification is stage 31's, [31-bookings.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/stages/31-bookings.md).

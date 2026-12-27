@@ -12,6 +12,7 @@ import { Fact } from "../native-base/fact.tsx";
 import { ItemRow } from "../native-base/item-row.tsx";
 import { List } from "../native-base/list.tsx";
 import { Banner, Notice } from "../native-base/notice.tsx";
+import { NoticeCard } from "../native-base/notice-card.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { theme } from "../native-base/theme.ts";
 
@@ -39,6 +40,8 @@ export interface EntryPageProps {
   facts: readonly EntryFact[];
   /** What opens something or saves something: Move, "Add to phone calendar". */
   rows?: readonly { label: string; onPress: () => void }[];
+  /** What they must know or answer first, over the facts: "A place came free in Spin. Want it?" */
+  notice?: { title: string; line?: string } | null;
   /** What the host refused, or what could not be done, over the facts. */
   problem?: string | null;
   /** What was just done, over the foot for a few seconds: "Added to your phone calendar". */
@@ -56,6 +59,7 @@ export function EntryPage({
   when,
   facts,
   rows = [],
+  notice,
   problem,
   toast,
   line,
@@ -67,6 +71,7 @@ export function EntryPage({
       <View style={styles.page}>
         <Screen>
           <BackHeader back={back} onBack={onBack} title={title} line={when} />
+          {notice ? <NoticeCard title={notice.title} line={notice.line} /> : null}
           {problem ? <Banner tone="attention" message={problem} /> : null}
           {facts.length ? (
             <List>

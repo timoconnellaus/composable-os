@@ -18,7 +18,7 @@ import { ageWords, withinAges } from "@composable-os/sdk";
 import { z } from "zod";
 import { adultRulesOf, adultsOf } from "../ages/adults.ts";
 import { ageOn, birthDateSchema } from "../ages/dates.ts";
-import { agesInForce, agesOfRecords } from "../ages/enforce.ts";
+import { agesInForce, agesOfRecords, differsByLocation } from "../ages/enforce.ts";
 import {
   adultMostSchema,
   adultPlaceSchema,
@@ -35,6 +35,7 @@ import { birthDateOf, birthDatesOf, businessDayAt, queueSetBirthDate } from "../
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import { birthdayOf } from "../journeys/birthday.ts";
+import { homeOf } from "../locations/home.ts";
 import { defineOperation, type HandlerContext, recordHostChange } from "../operation.ts";
 import { isStaffPersonsCall } from "../records/anyway.ts";
 import { rowUserId } from "../users.ts";
@@ -230,7 +231,8 @@ export const personAgesFit = defineOperation({
     const today = await businessDayAt(ctx.db, ctx.now);
     const ageIn = (unit: AgeRange["in"]) => (held ? ageOn(held.birthDate, today, unit) : null);
     const { joinFrom } = await loadAgeSettings(ctx.db);
-    const found = await agesOfRecords(ctx.db, object, input.ids);
+    const at = differsByLocation(object) ? await homeOf(ctx.db, who.personId) : null;
+    const found = await agesOfRecords(ctx.db, object, input.ids, at);
     return {
       person: {
         id: who.personId,

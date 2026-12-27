@@ -6,7 +6,7 @@
 // they are not away over it, its claim with the kind's margins overlaps none of theirs, an allowed
 // room is free (the first, in the kind's order), no closure covers its dates, the client has no
 // live shift of the object overlapping it and, for a customer or the public, it is inside the
-// create rules' window. Worked in the organisation's zone by wall clock: start times sit on the
+// create rules' window. Worked in the location's zone (else the organisation's) by wall clock: start times sit on the
 // kind's step counted from local midnight, across a clock change and overnight hours. Only
 // qualified providers are read. The answer says which times are free and for whom, never why
 // one is not.
@@ -28,6 +28,8 @@ import type {
   OccupiesDefinition,
   StaffedOpenDefinition,
 } from "../fields/types.ts";
+import { closureAt, closureAtColumn, shuts } from "../locations/closures.ts";
+import { loadLocation, locationOfRecord } from "../locations/index.ts";
 import type { HandlerContext } from "../operation.ts";
 import type { Mover } from "../records/transitions.ts";
 import { pathReader, staffOnlySet, windowJudge } from "../records/windows.ts";
@@ -35,6 +37,7 @@ import type { MarkSource } from "../routine-mail/marks.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { instantSeconds, localParts, wallClockOf, wallClockToInstant } from "../time/local.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
+import { certificateBook, certificatesBlock, gapsOn, shiftDates } from "./certificates.ts";
 import { type KindRef, openRanges, type Range } from "./hours.ts";
 import { queuedClaims } from "./index.ts";
 import { kindObjectOf } from "./kinds.ts";
@@ -81,6 +84,8 @@ export interface FreeQuery {
   client?: string | null | undefined;
   /** A record of the object being moved: its own claims do not count against it. */
   exclude?: string | null | undefined;
+  /** At one location (ADR 2285): its rooms, its closures, and hours kept for it or for anywhere. */
+  location?: string | null | undefined;
   /** Judge the object's create rules (window, staff-only flag) as a customer's create is. */
   customerRules: boolean;
 }
@@ -401,6 +406,7 @@ export async function freeTimes(ctx: HandlerContext, query: FreeQuery): Promise<
   const length = query.seconds || facts.length;
   const { step } = facts;
   if (!length) return [];
+  const at = query.location ?? null;
   const now = Math.floor(Date.parse(ctx.now) / 1000);
   // Never a time that has started.
   const from = Math.max(query.from, now + 1);
@@ -409,7 +415,8 @@ export async function freeTimes(ctx: HandlerContext, query: FreeQuery): Promise<
   const providers = await providersOf(ctx, object, kindObject, query.kind, query.providers);
   if (!providers.length) return [];
   const accounts = providers.map((p) => p.account);
-  const zone = (await loadGeneralSettings(ctx.db)).timezone;
+  const place = at ? await loadLocation(ctx, at) : undefined;
+  const zone = place?.timezone ?? (await loadGeneralSettings(ctx.db)).timezone;
   // What a shift starting in from..to can touch, margins included.
   const lo = from - Math.max(facts.claimBefore, facts.roomBefore);
   const hi = to + length + Math.max(facts.claimAfter, facts.roomAfter);
@@ -423,6 +430,8 @@ export async function freeTimes(ctx: HandlerContext, query: FreeQuery): Promise<
     [def.kind]: query.kind,
     ...(def.zone ? { [def.zone]: zone } : {}),
     ...(states ? { [states.field]: states.initial } : {}),
+    // The rules of the place it would be at (ADR 2280).
+    ...(at && object.located && !object.located.via ? { [object.located.field]: at } : {}),
   };
   // Read org-wide, as the engine reads a customer's own create (a service's staff-only flag is
   // not the public's to read, yet it binds them).
@@ -445,8 +454,9 @@ export async function freeTimes(ctx: HandlerContext, query: FreeQuery): Promise<
       ends_at: string | null;
       zone: string;
       only_for: string | null;
+      location: string | null;
     }>`SELECT account_id, kind, weekdays, start_time, end_time, from_date, until_date, starts_at,
-        ends_at, zone, only_for FROM core_staff_hours
+        ends_at, zone, only_for, location FROM core_staff_hours
       WHERE account_id IN ${jsonList(accounts)}`.execute(ctx.db),
     // Only time off that can still overlap: one-off ranges ending after the earliest start,
     // regular rules not ended before its first local date.
@@ -486,14 +496,16 @@ export async function freeTimes(ctx: HandlerContext, query: FreeQuery): Promise<
   const fromCol = columnOf(closure, open.closedBy?.from);
   const untilCol = columnOf(closure, open.closedBy?.until);
   if (closure && fromCol && untilCol) {
+    const atCol = closureAtColumn(closure, open.closedBy?.at);
     const rows = (await (ctx.db as AnyDb)
       .selectFrom(visibleSource(orgReader(ctx.db), closure))
-      .select([`${fromCol} as from`, `${untilCol} as until`])
+      .select([`${fromCol} as from`, `${untilCol} as until`, ...(atCol ? [`${atCol} as at`] : [])])
       .where(fromCol, "<=", lastDate)
       .where(untilCol, ">=", firstDate)
-      .execute()) as { from: string | null; until: string | null }[];
+      .execute()) as { from: string | null; until: string | null; at?: unknown }[];
     for (const r of rows) {
       if (!r.from || !r.until || r.until < r.from) continue;
+      if (!shuts(closureAt(r.at), at)) continue;
       // Closed from its first local midnight to the one after its last date.
       shared.push({
         starts: midnight(r.from, zone) - length,
@@ -525,11 +537,13 @@ export async function freeTimes(ctx: HandlerContext, query: FreeQuery): Promise<
   if (facts.rooms?.length && object.occupies) {
     const occupies = object.occupies;
     const thing = getObject(occupies.thingObject);
+    const placeCol = thing?.located?.via ? undefined : columnOf(thing, thing?.located?.field);
     const found = thing
       ? ((await (ctx.db as AnyDb)
           .selectFrom(visibleSource(orgReader(ctx.db), thing))
           .select(["id", ...onlyColumns(thing, occupies)])
           .where("id", "in", jsonList(facts.rooms))
+          .where((eb) => (at && placeCol ? eb(placeCol, "=", at) : eb.val(true)))
           .execute()) as ({ id: string } & Record<string, unknown>)[])
       : [];
     const claimed = new Set(found.filter((r) => isClaimed(occupies, r)).map((r) => r.id));
@@ -569,13 +583,24 @@ export async function freeTimes(ctx: HandlerContext, query: FreeQuery): Promise<
   const queued = queuedClaims(ctx);
   const self = query.exclude ? key(object.name, query.exclude) : null;
   const plans = providers.map((p) => {
+    const own = hours.rows.filter((r) => r.account_id === p.account);
+    const elsewhere = (r: { location: string | null }) =>
+      at !== null && r.location !== null && r.location !== at;
     const ranges = openRanges(
-      hours.rows.filter((r) => r.account_id === p.account),
+      own.filter((r) => !elsewhere(r)),
       from,
       to + length,
       kindRef,
     );
     const busy: Range[] = [];
+    // A day whose hours are at another location stands in place of that day's here too.
+    for (const r of own) {
+      if (r.kind !== "day" || !r.from_date || !elsewhere(r)) continue;
+      busy.push({
+        starts: midnight(r.from_date, r.zone) - length,
+        ends: midnight(addDaysToDate(r.from_date, 1), r.zone),
+      });
+    }
     // Time off, read as open hours are (wall clock, overnight), then as start times it blocks.
     const offs = away.rows
       .filter((r) => r.account_id === p.account)
@@ -611,10 +636,28 @@ export async function freeTimes(ctx: HandlerContext, query: FreeQuery): Promise<
     ? await windowJudge(host, reader, rules.window, def.starts)
     : () => true;
 
+  // Somebody lacking a certificate the kind needs is not free where that stops them (ADR 2460):
+  // read once, and judged once for each person and day.
+  const book = (await certificatesBlock(ctx.db)) ? await certificateBook(ctx.db, accounts) : null;
+  const judged = new Map<string, boolean>();
+  const certified = (account: string, starts: number) => {
+    if (!book) return true;
+    const dates = shiftDates(starts, starts + length, zone);
+    const id = `${account}\u0000${dates.from}\u0000${dates.until}`;
+    const known = judged.get(id);
+    if (known !== undefined) return known;
+    const ok = !gapsOn(book, account, kindRef, dates.from, dates.until).length;
+    judged.set(id, ok);
+    return ok;
+  };
+
   const out: FreeTime[] = [];
   for (const s of grid(from, to, step, zone)) {
     if (blocked(closed, s)) continue;
-    const free = plans.filter((p) => covered(p.ranges, s, length) && !blocked(p.busy, s));
+    const free = plans.filter(
+      (p) =>
+        covered(p.ranges, s, length) && !blocked(p.busy, s) && certified(p.provider.account, s),
+    );
     if (!free.length) continue;
     const roomsFree = rooms
       ? rooms.filter((r) => r.taken === null || !blocked(r.taken, s)).map((r) => r.id)
@@ -708,6 +751,7 @@ export async function assertOnFreeTime(
     providers: [who],
     client: open.client ? text(after[open.client]) : null,
     exclude: id,
+    location: await locationOfRecord(ctx, object, after),
     customerRules: false,
   });
   if (!time || time.starts !== starts || !time.providers.length) {

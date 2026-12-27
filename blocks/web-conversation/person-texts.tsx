@@ -34,6 +34,7 @@ import {
 } from "../ui-conversation/conversation.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { MessageWriter } from "../ui-message-writer/message-writer.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 
 type Hooks = Pick<TextsHooks, "useThread" | "useSendText"> &
   Partial<Pick<TextsHooks, "useSavedTexts" | "useSaveText" | "useTextBlanks">>;
@@ -135,7 +136,7 @@ export function PersonTexts({
   const items = thread.data?.items;
   const shown = useMemo(() => (items ?? []).map(conversationText), [items]);
 
-  if (thread.isPending) return <p aria-busy="true">Loading…</p>;
+  if (thread.isPending) return <PageSkeleton inPage shape="list" label="the texts" />;
   if (thread.error || !thread.data) {
     return <FieldError>These texts could not be loaded. Try again soon.</FieldError>;
   }

@@ -33,7 +33,8 @@
     "web-birth-date",
     "web-who-can",
     "ui-alert",
-    "web-family"
+    "web-family",
+    "ui-page-skeleton"
   ],
   "packages": {
     "@composable-os/client": "*",

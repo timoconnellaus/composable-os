@@ -1,6 +1,6 @@
 // Booking someone into a room at the desk: which room, who, how long, how many, when and what
 // pays. A time is typed, or one of the free ones pressed. What it passes (the room's hours, how far
-// ahead, how often) is said once and booked anyway; its ages, a hold or a limit on the person are let
+// ahead, how often) is said once and booked anyway; its ages, what it needs, a hold or a limit on the person are let
 // past with a reason. Which of these there is to say is the host's.
 import { formatClock } from "@composable-os/client";
 import {
@@ -13,6 +13,7 @@ import {
   roomSpan,
   shortPrice,
   timeOfDay,
+  whereLabel,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { TriangleAlertIcon } from "lucide-react";
@@ -50,7 +51,7 @@ export function RoomPick({
   value,
   onChange,
 }: {
-  rooms: readonly { id: string; name: string }[];
+  rooms: readonly Pick<RoomOnDay, "id" | "name" | "location">[];
   value: string;
   onChange: (id: string) => void;
 }) {
@@ -66,7 +67,7 @@ export function RoomPick({
         <SelectContent>
           {rooms.map((r) => (
             <SelectItem key={r.id} value={r.id}>
-              {r.name}
+              {whereLabel({ room: r.name, location: r.location })}
             </SelectItem>
           ))}
         </SelectContent>
@@ -87,6 +88,7 @@ export interface Stopped {
 const ABOUT_THEM = new Set([
   "ages",
   "birth_date_needed",
+  "needs",
   "on_hold",
   "limited",
   ...["adult_needed", "adult_full", "adult_place", "tick_needed"],

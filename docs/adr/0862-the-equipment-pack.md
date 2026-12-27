@@ -10,6 +10,9 @@ made in the review of PR #491, are ADRs [0863](0863-a-state-only-tools-leave-kee
 (the Trash held to the moves) and [0864](0864-uniqueness-that-folds-case-and-spaces.md) (uniqueness
 that folds case and spaces). No migration.
 
+Amended 2026-12-26 by [ADR 2190](2190-a-groups-people-chat.md): after its record is made, a tool may
+empty a chat message its writer takes back, and nothing else.
+
 ## Context
 Stage 59 gives a business a register of what it owns and must look after, and a way for the people
 on the floor to say something is broken and stop anyone using it. Step 3 is the pack's spine: the

@@ -12,6 +12,8 @@
 // in its `operations`, and no price, buy hook or checkout in its code. Stage 32a adds the
 // subscription's billing operations (start, cancel, resume, the portal) and their hooks, and holds
 // every native block to them whether marked or not: in the app a subscription is read only.
+// Stage 171 lets the app sell what is used in person, by card: a block that does is not marked, and
+// a marked one may not name that either.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,6 +22,8 @@ import {
   BILLING_HOOK,
   BILLING_OPERATION,
   codeOnly,
+  IN_APP_HOOK,
+  IN_APP_OPERATION,
   PURCHASE_OPERATION,
 } from "../packages/create-composable-os/src/purchase-rules.ts";
 
@@ -61,9 +65,9 @@ export const RULES = [
 
 /** What a `noPurchase` block may not name in its code: buying, and any price. */
 const PURCHASE_CODE =
-  /\b(?:price|prices|useBuy\w*|checkout|orderStart|formatPrice|formatMinor|useSubscribe|useCancelSubscription|useResumeSubscription|useBillingPortal|useCoolOff)\b/;
+  /\b(?:price|prices|useBuy\w*|checkout|orderStart|formatPrice|formatMinor|useSubscribe|useBillingPortal|useCoolOff)\b/;
 const NATIVE_BILLING =
-  "is a native block that changes a subscription: in the app a subscription is read only; billing is on the web";
+  "is a native block that changes what a subscription charges: in the app it may be read and cancelled; billing is on the web";
 const NO_PURCHASE =
   "buys or shows a price in a block marked noPurchase: buying is on the web only; show no price and no buy button";
 
@@ -73,7 +77,7 @@ export function lintNoPurchase(source) {
   codeOnly(source)
     .split("\n")
     .forEach((line, index) => {
-      if (PURCHASE_CODE.test(line))
+      if (PURCHASE_CODE.test(line) || IN_APP_HOOK.test(line))
         problems.push({ line: index + 1, rule: "no-purchase", message: NO_PURCHASE });
     });
   return problems;
@@ -94,7 +98,7 @@ export function lintNativeBilling(source) {
 }
 
 /** A billing operation named in a string, read in the raw source (strings are not blanked). */
-const BILLING_NAME = /["'`]subscription\.(?:start|cancel|resume|portal|change|pause|coolOff)["'`]/;
+const BILLING_NAME = /["'`]subscription\.(?:start|portal|change|pause|coolOff)["'`]/;
 
 /** A native block that names a subscription's billing operation as a string: `{ line, … }`. */
 export function lintBillingNames(source) {
@@ -578,7 +582,7 @@ export function lintBlocks(folders, root) {
     }
     if (noPurchase) {
       for (const op of spec.operations ?? []) {
-        if (PURCHASE_OPERATION.test(op)) {
+        if (PURCHASE_OPERATION.test(op) || IN_APP_OPERATION.test(op)) {
           out.push(
             `${relative(root, join(dir, "block.json"))}: no-purchase: the block lists ${op}: ${NO_PURCHASE}`,
           );

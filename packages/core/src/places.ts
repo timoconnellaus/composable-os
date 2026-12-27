@@ -33,7 +33,7 @@ import {
   sliceOfPlace,
   tabItems,
 } from "@composable-os/products";
-import { placeLabel } from "@composable-os/sdk";
+import { placeLabel, type ViewFilter } from "@composable-os/sdk";
 
 /** One thing a tab shows, as the app opens it. */
 export interface PlacePart {
@@ -80,6 +80,8 @@ export interface Offer {
   onToday?: { lead: boolean; order: number } | null;
   /** The caller passes its gate. */
   passes: boolean;
+  /** A saved view's filter: the records it lists. */
+  filter?: ViewFilter | undefined;
 }
 
 /** One setting or set-up list of Settings → Your business. */
@@ -116,10 +118,12 @@ export const CORE_SETTINGS: Readonly<
     route: "/settings/general",
     suggests: null,
   },
+  locations: { label: "Locations", route: "/settings/locations", suggests: null },
   openingHours: { label: "Opening hours", route: "/settings/opening-hours", suggests: null },
   gettingIn: { label: "Getting in", route: "/settings/getting-in", suggests: null },
   routineEmail: { label: "Messages", route: "/settings/routine-email", suggests: null },
   agreements: { label: "Agreements", route: "/settings/agreements", suggests: "people" },
+  health: { label: "Health and waivers", route: "/settings/health", suggests: "people" },
   ages: { label: "Ages and families", route: "/settings/ages", suggests: "people" },
   proof: { label: "Proof for prices", route: "/settings/proof", suggests: "people" },
   notes: { label: "Notes", route: "/settings/notes", suggests: "people" },
@@ -271,13 +275,14 @@ export function corePageOffer(id: CorePageId, passes: boolean): Offer {
 }
 
 /** The ref an item of a preset has among the offers. */
-function refOf(item: PlaceItem): string {
+export function refOf(item: PlaceItem): string {
   if ("screen" in item) return item.screen;
   if ("list" in item) return item.view ? `${item.list}@${item.view}` : item.list;
   return item.core;
 }
 
-function tabOf(parts: PlacePart[], label: string | undefined): PlaceTab {
+/** A tab of these parts (at least one), named by `label` or by its first part. */
+export function tabOf(parts: PlacePart[], label: string | undefined): PlaceTab {
   const first = parts[0] as PlacePart;
   const named = label ?? first.label;
   const keywords = [...new Set(parts.map((p) => p.label).filter((l) => l !== named))];
@@ -550,7 +555,7 @@ export interface MySlices {
 }
 
 /** The pack a part comes from (`bookings/desk`, `shop.item@stock`), or null for core's own. */
-function packOfPart(part: PlacePart): string | null {
+export function packOfPart(part: PlacePart): string | null {
   if (part.kind === "core") return null;
   const pack = part.ref.split(/[./]/)[0] ?? "";
   return pack && pack !== "core" ? pack : null;

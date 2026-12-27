@@ -105,6 +105,18 @@ the release's (it lacks the export the section now names) is left out of the wir
 still compiles, and named with `cos diff <block>`; the upgrade also lists every copied block that
 changed upstream.
 
+## Paying by card in the app
+
+The app sells what is used in person: a room, a one to one, a class, a pass, a plan with no online courses
+([ADR 2310](../adr/2310-the-app-sells-what-is-used-in-person.md)). `cos add native-pay` copies `PayStep`,
+the last step of a check page: the ways to pay, the card the customer already has with the business, and
+what to do when the card is declined, the signal goes or the time runs out. Give it
+`createPayInAppHooks` from `@composable-os/client` and the template's `src/pay-sheet.ts`, which opens the
+payment provider's page in the phone's browser sheet. The screens of Bookings and Memberships take the same
+`pay` and leave the step out without it. The app never decides that something is paid: it asks the host.
+An object of your own is sold in the app only when its `sellable.usedIn` says it is used in person, and
+`cos app check` still refuses the website's buying operations in the app's code.
+
 ## The customer's calendar
 
 `createCalendarHooks` (`@composable-os/client`) reads everything booked for a customer and the children
@@ -149,6 +161,15 @@ The template mobile app takes the business's alerts when `product.ts` has `mobil
 An app made before this copies `src/alerts.ts`, `src/phone.ts` and their use in `App.tsx`,
 `src/link.ts` and `src/account.tsx` from the template, adds `expo-notifications`, and needs a new build.
 What a business sends, and when, is in Settings, Messages.
+
+## Photos a member sends
+
+The `native-photos` block picks or takes a photo and sends it. Parts of other blocks take it as `photos`:
+the template passes it to Training, where a question of a coach's weekly update may ask for one.
+`app.config.ts` asks iOS and Android for the camera and the photo library only when the app has
+`src/blocks/native-photos`, so an app that takes no photo asks for neither. Adding the block needs a new
+build. An app made before this copies `app.config.ts` and its use in `src/tabs.members.tsx`; without them
+the question shows with no photo to add.
 
 ## Staff screens
 

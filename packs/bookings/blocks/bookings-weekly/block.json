@@ -9,7 +9,14 @@
     "x.bookings.findPeople"
   ],
   "files": ["weekly-staff.tsx", "LICENSE"],
-  "dependsOn": ["bookings-parts", "ui-button", "ui-field", "ui-queue", "ui-search-select"],
+  "dependsOn": [
+    "bookings-parts",
+    "ui-button",
+    "ui-field",
+    "ui-page-skeleton",
+    "ui-queue",
+    "ui-search-select"
+  ],
   "packages": {
     "@composable-os/pack-bookings": "*"
   }

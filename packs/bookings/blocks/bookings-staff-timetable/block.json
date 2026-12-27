@@ -4,10 +4,15 @@
   "skin": "web",
   "operations": [
     "x.bookings.day",
+    "x.bookings.dayLocations",
     "x.bookings.classList",
+    "x.bookings.gearPaid",
+    "settings.get",
     "x.bookings.cancelFor",
     "x.bookings.move",
     "x.bookings.bookFor",
+    "x.bookings.offerPlace",
+    "x.bookings.moveUpWaitlist",
     "x.bookings.findPeople",
     "x.bookings.cancelClass",
     "record.list",
@@ -36,6 +41,7 @@
     "LICENSE"
   ],
   "dependsOn": [
+    "bookings-one-to-one-parts",
     "bookings-parts",
     "ui-ages-pick",
     "ui-alert-dialog",
@@ -51,6 +57,7 @@
     "ui-item-sheet",
     "ui-let-past",
     "ui-page-layout",
+    "ui-page-skeleton",
     "ui-picker",
     "ui-popover",
     "ui-pressable",

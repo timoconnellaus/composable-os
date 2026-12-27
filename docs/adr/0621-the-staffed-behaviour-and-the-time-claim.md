@@ -7,6 +7,9 @@ ADRs [0404](0404-behaviours-are-the-vocabulary.md) (behaviours are the vocabular
 [0502](0502-declared-uniqueness.md) (declared uniqueness). Amends
 [ADR 0414](0414-pack-tools-run-as-the-customer.md) (a staff operation may be tool-only).
 
+Amended 2026-12-26 by [ADR 2192](2192-alerts-for-a-chat.md): a tool-only staff operation may say
+`automationsToo`, and then a step of a pack's automation reaches it as well as a tool.
+
 ## Context
 Stage 45 rosters people onto shifts: a coach on each class, a cleaner on a duty, later a coach on an
 appointment (31b). Decision 9 of its interview: warn about the rest, but **refuse one person on two
@@ -148,3 +151,9 @@ Postgres fires triggers recursively, so a ported trigger guards its re-entry wit
 `pg_trigger_depth()`, and `INSERT OR REPLACE` does not exist there
 (`packages/db/postgres/README.md`, "Porting a trigger"). D1's own limits no longer bind; the bounds
 set from them stay in the code as they are.
+
+## Amended 2026-12-25 (stage 186, ADR 2460)
+
+The write of a shift also checks the certificates its kind of work, or its person's role, needs. Where
+the business says one that is missing or out of date stops them, the write is refused with
+`rule: "certificate"`, and a series makes the date with nobody on it. See [ADR 2460](2460-certificates-staff-hold-and-work-that-needs-them.md).

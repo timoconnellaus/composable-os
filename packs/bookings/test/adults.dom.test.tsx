@@ -16,6 +16,7 @@ import {
   myWeek,
   timetableOf,
 } from "../../../apps/screens/previews/data/bookings.ts";
+import { reformerNeeds } from "../../../apps/screens/previews/data/bring.ts";
 import { type Answers, fakeClient, NOW, react } from "../../../apps/screens/src/fake.ts";
 import { wearWords } from "../../../apps/screens/src/words.ts";
 import { ClassList } from "../blocks/bookings-class-list/class-list.tsx";
@@ -136,6 +137,19 @@ const needed = (more: Record<string, unknown> = {}, adult: Record<string, unknow
   ...more,
 });
 const TICK = "Toilet trained";
+/** The host's answer once Priya, who has a place too, is without what the class needs. */
+const adultGear = needed(
+  { reason: "adult_gear", message: "Choose an option for grip socks first." },
+  { ...PRIYA, place: true, adults: [] },
+);
+const nothingToSay = {
+  ...reformerNeeds,
+  gear: reformerNeeds.gear.map((one) => ({ ...one, start: null, last: false })),
+};
+/** The gear Priya sends with herself, borrowing the socks. */
+const PRIYA_BORROWS = {
+  adult: { personId: "p_10", gear: [{ item: "gear_socks", way: "borrow" }] },
+};
 const booked = { result: "booked", bookingId: "b_new", classId: "c", holderId: null };
 
 /** The host, as it answers a child's booking: an adult first, then a tick, then booked. */
@@ -220,6 +234,23 @@ describe("on the website", () => {
     expect(sent.at(-1)).toMatchObject({ adult: { personId: "p_12" } });
   });
 
+  it("asks the adult how they have what it needs, once they have a place too", async () => {
+    const { sent, answer } = host([needed({}, { place: true }), adultGear]);
+    await open(answer, { "x.bookings.whatToBring": nothingToSay });
+    await bookKids();
+    await tick("Me");
+    await send();
+    await says("You have a place too. Say how you have each of these.");
+    // Only what is asked of them: the class's page has the rest.
+    expect(words()).not.toContain("Bring water");
+    await send();
+    await says("Choose an option.");
+    expect(sent).toHaveLength(2);
+    await tick("Borrow$3.00");
+    await send();
+    expect(sent[2]).toMatchObject(PRIYA_BORROWS);
+  });
+
   it("asks once about both when an adult cancels a place a child needs", async () => {
     const [mine] = myWeek.bookings;
     if (!mine) throw new Error("the previews have a booking");
@@ -279,6 +310,31 @@ describe("on the phone", () => {
     await press("Book class");
     expect(sent).toHaveLength(2);
     expect(sent[1]).toMatchObject({ adult: { personId: "p_10" } });
+  });
+
+  it("asks the adult how they have what it needs, on a page of its own", async () => {
+    const { sent, answer } = host([adultGear]);
+    await show(
+      <TimetableScreen
+        bookings={hooks({
+          "x.bookings.timetable": timetableOf(busyDay),
+          "me.family": family,
+          "x.bookings.mine": myWeek,
+          "x.bookings.book": answer,
+          "x.bookings.whatToBring": (input: { forPersonId?: string }) =>
+            input.forPersonId ? { ...nothingToSay, gear: [] } : nothingToSay,
+        })}
+      />,
+    );
+    await press("Kids Gymnastics");
+    await press("Book class");
+    await says("What you need");
+    await press("Book class");
+    await says("Choose an option.");
+    await press("Borrow, $3.00");
+    await press("Book class · $3.00");
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toMatchObject(PRIYA_BORROWS);
   });
 });
 
@@ -380,6 +436,13 @@ describe("the words", () => {
     const ticking = { ...found, needed: false, tick: TICK };
     expect(adultStill(ticking, "Leo")?.reason).toBe("tick_needed");
     expect(adultStill(ticking, "Leo", { ticked: TICK })).toBeNull();
+    // An adult with a place of their own says how they have a must-have too.
+    const gear = [{ ...reformerNeeds.gear[0], must: true }] as typeof reformerNeeds.gear;
+    const placed = { ...found, place: true };
+    const priya = { adult: { personId: "p_10" } };
+    expect(adultStill(placed, "Leo", priya, { gear })?.reason).toBe("adult_gear");
+    expect(adultStill(found, "Leo", priya, { gear })).toBeNull();
+    expect(adultStill(placed, "Leo", { adult: { ...priya.adult, gear: [] } }, { gear })).toBeNull();
     // The words changed since it was ticked: asked again.
     expect(adultStill(ticking, "Leo", { ticked: "Can swim" })?.reason).toBe("tick_needed");
   });

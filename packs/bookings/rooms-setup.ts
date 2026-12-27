@@ -6,10 +6,14 @@ import {
   ADULT_UNDER_MAX,
   AGE_MAX_YEARS,
   defineTool,
+  needsIn,
+  needsSchema,
+  needsStored,
   OpsCallError,
   z,
 } from "@composable-os/sdk";
 import { allWith, type Ctx, id, type ListShape, type RecordShape, ROOM } from "./one-to-ones.ts";
+import { needsOut } from "./one-to-ones-setup.ts";
 import { lengthsOfRooms, ROOM_LENGTH, ROOM_PRICE, roomFacts } from "./rooms.ts";
 import { detailsOf, flag, num, text } from "./tools.ts";
 
@@ -91,10 +95,15 @@ export const roomSetup = defineTool({
   input: z.object({}),
   output: z.object({
     currency: z.string().nullable(),
+    locations: z
+      .array(z.object({ id: z.string(), name: z.string() }))
+      .describe("The open locations, the main one first; none while there is one"),
     rooms: z.array(
       z.object({
         id: z.string(),
+        location: z.string().nullable().describe("Where it is; null while there is one"),
         ...settings,
+        needs: needsOut.nullable().describe("A level or a skill somebody has first; null: nothing"),
         photo: z.object({ media: z.string() }).passthrough().nullable(),
         exclusive: z.boolean().describe("One booking at a time, for classes"),
         lengths: z.array(setLength.extend({ id: z.string() })),
@@ -112,12 +121,13 @@ export const roomSetup = defineTool({
       sort: { field: "name", direction: "asc" },
       limit: 100,
     });
-    const [lengths, booked] = await Promise.all([
+    const [lengths, open, booked] = await Promise.all([
       lengthsOfRooms(
         ctx,
         "record.list",
         found.items.map((r) => r.id),
       ),
+      ctx.ops.call<{ items: { id: string; name: string; state: string }[] }>("location.list", {}),
       ctx.ops.call<ListShape>("record.list", {
         object: "bookings.roombooking",
         filter: {
@@ -130,8 +140,11 @@ export const roomSetup = defineTool({
         limit: 200,
       }),
     ]);
+    const places = open.items.filter((l) => l.state === "open");
+    const several = places.length > 1;
     return {
       currency: found.currency ?? null,
+      locations: several ? places.map(({ id: at, name }) => ({ id: at, name })) : [],
       rooms: found.items.map((r) => {
         const v = r.values;
         const own = lengths.get(r.id) ?? [];
@@ -152,6 +165,7 @@ export const roomSetup = defineTool({
         }
         return {
           id: r.id,
+          location: several ? text(v.location) : null,
           name: facts.name,
           about: facts.about,
           photo: facts.photo,
@@ -174,6 +188,7 @@ export const roomSetup = defineTool({
           adultMost: num(v.adultMost),
           adultPlace: text(v.adultPlace) as "stays" | "place" | null,
           bookingTick: text(v.bookingTick),
+          needs: needsIn(v.needs),
           exclusive: flag(v.exclusive),
           lengths: own.map((l) => ({
             id: l.id,
@@ -266,13 +281,21 @@ export const roomSave = defineTool({
   description:
     "Save a room from its set-up screen, or make a new one (no roomId): its name and words, " +
     "whether {term:customers} book it, whole or by the place, for how many, when it is open, " +
-    "its lengths and prices, its limits, its ages, and until when a booking is free to change. " +
+    "its lengths and prices, its limits, its ages, what somebody needs first, and until when a booking is free to change. " +
     "What is booked already keeps its time and price. Refused when what is booked already does " +
     "not fit the change. A person at the screen only: prices and booking rules are never set by " +
     "the assistant or other code.",
   input: z.object({
     roomId: id.optional(),
+    location: id
+      .nullable()
+      .default(null)
+      .describe("Where it is; left out, as it is, or the only location there is"),
     ...settings,
+    needs: needsSchema
+      .nullable()
+      .optional()
+      .describe("A level or a skill somebody has first; null: nothing; left out, as it is"),
     photo: z.string().max(200).nullable().optional().describe("A media id; left out, as it is"),
     lengths: z
       .array(setLength)
@@ -292,7 +315,7 @@ export const roomSave = defineTool({
   humanOnly: true,
   permission: TIMETABLE,
   async handler(input, ctx) {
-    const { roomId: given, lengths, times, photo, bookable, ...rest } = input;
+    const { roomId: given, lengths, times, photo, needs, bookable, location, ...rest } = input;
     if (bookable && !lengths.length) {
       throw new OpsCallError("invalid_input", "Add how long it can be booked for first.", {
         field: "lengths",
@@ -304,7 +327,12 @@ export const roomSave = defineTool({
       });
     }
     rest.bookingTick ||= null;
-    const values = { ...rest, ...(photo === undefined ? {} : { photo }) };
+    const values = {
+      ...rest,
+      ...(location === null ? {} : { location }),
+      ...(photo === undefined ? {} : { photo }),
+      ...(needs === undefined ? {} : { needs: needsStored(needs) }),
+    };
     let roomId = given;
     try {
       // A new one is closed to {term:customers} until everything below is saved, so nobody books

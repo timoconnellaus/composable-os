@@ -70,6 +70,7 @@ import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { PageHeader } from "../ui-page-layout/page-layout.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import {
   Select,
   SelectContent,
@@ -87,7 +88,6 @@ import {
   WeeklyTimes,
   weeklyTimesProblem,
 } from "../ui-weekly-times/weekly-times.tsx";
-
 import { LabelsField, OnlineFields, WebsiteField } from "./class-details.tsx";
 import { OneOffForm } from "./one-off.tsx";
 
@@ -590,7 +590,7 @@ function NewClassPanel({
             <WeeklyTimes value={rows} onChange={setRows} />
           </Field>
           <div className="grid grid-cols-2 gap-3">
-            <Labelled id={`${id}-room`} label="Location" need="optional">
+            <Labelled id={`${id}-room`} label="Room" need="optional">
               <Select value={room} onValueChange={setRoom}>
                 <SelectTrigger id={`${id}-room`} className="w-full">
                   <SelectValue />
@@ -922,7 +922,7 @@ function ClassPanel({
           <WeeklyTimes value={rows} onChange={setRows} />
         </Field>
         <div className="grid grid-cols-2 gap-3">
-          <Labelled id={`${id}-room`} label="Location" need="optional">
+          <Labelled id={`${id}-room`} label="Room" need="optional">
             <Select value={room} onValueChange={setRoom}>
               <SelectTrigger id={`${id}-room`} className="w-full">
                 <SelectValue />
@@ -1079,6 +1079,34 @@ function ClassRow({
   );
 }
 
+/**
+ * The set-up hooks for one location (stage 168): what they read is on there, and what they save
+ * is there alone. With no location, as they are.
+ */
+export function setupAt(bookings: SetupHooks, location: string | undefined): SetupHooks {
+  if (!location) return bookings;
+  /** A mutation whose input always names the location. */
+  const there = <I extends { location?: string | undefined }, O>(m: {
+    mutate: (input: I) => void;
+    mutateAsync: (input: I) => Promise<O>;
+  }) => ({
+    mutate: (input: I) => m.mutate({ ...input, location }),
+    mutateAsync: (input: I) => m.mutateAsync({ ...input, location }),
+  });
+  return {
+    ...bookings,
+    useStreams: () => bookings.useStreams(location),
+    useAddClass: () => {
+      const add = bookings.useAddClass();
+      return { ...add, ...there(add) };
+    },
+    useChangeTimes: () => {
+      const change = bookings.useChangeTimes();
+      return { ...change, ...there(change) };
+    },
+  };
+}
+
 /** Classes in their streams, with the panel that is open beside them. Inside a SideDock. */
 export function ClassesSetup({
   bookings,
@@ -1105,7 +1133,7 @@ export function ClassesSetup({
     const over = setTimeout(() => setUndo(null), 8000);
     return () => clearTimeout(over);
   }, [undo]);
-  if (read.isPending) return <p aria-busy="true">Loading the classes…</p>;
+  if (read.isPending) return <PageSkeleton shape="list" label="the classes" />;
   if (read.error || !read.data) return <FieldError>We could not load the classes.</FieldError>;
   const { streams, unstreamed, rooms, labels } = read.data;
   const classes = [...streams.flatMap((s) => s.classes), ...unstreamed];

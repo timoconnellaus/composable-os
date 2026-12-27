@@ -12,6 +12,8 @@
     "x.bookings.roomTimes",
     "x.bookings.roomCheck",
     "x.bookings.bookRoom",
+    "x.bookings.whatToBring",
+    "x.bookings.changeGear",
     "x.bookings.myRooms",
     "x.bookings.cancelRoom",
     "x.bookings.moveRoom",
@@ -19,7 +21,13 @@
     "me.agreements.accept",
     "me.agreements.asked",
     "me.agreements.ask",
-    "me.agreements.askBusiness"
+    "me.agreements.askBusiness",
+    "order.inApp",
+    "order.inAppState",
+    "order.toPay",
+    "order.payInApp",
+    "order.chargeSavedCard",
+    "order.letGo"
   ],
   "files": [
     "rooms-part.tsx",
@@ -37,7 +45,8 @@
     "native-base",
     "native-birth-date",
     "native-calendar",
-    "native-family"
+    "native-family",
+    "native-pay"
   ],
   "packages": {
     "@composable-os/client": "*",

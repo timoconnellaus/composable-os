@@ -15,9 +15,13 @@ export * from "./archetypes/index.ts";
 export * from "./automation.ts";
 export * from "./automation-check.ts";
 export * from "./billable.ts";
+export * from "./bring.ts";
+export * from "./bring-words.ts";
 export * from "./business-day.ts";
 export * from "./by-hand.ts";
+export * from "./by-location.ts";
 export * from "./calendar-entry.ts";
+export * from "./cancel-rule.ts";
 export * from "./capacity.ts";
 export * from "./checklists.ts";
 export * from "./circle.ts";
@@ -25,7 +29,7 @@ export * from "./contract.ts";
 export * from "./discount.ts";
 // Calendar dates in a zone, for extension code that stamps "today" on a record: a business's day
 // is its own zone's, never UTC's; a moment in words, for a sentence a tool answers with; and a price
-// paid again and again in words, for code that titles or tells one (stage 151). (Screens take every
+// in words, once or again and again, for code that titles or tells one (stages 151 and 157). (Screens take every
 // display helper from `/display`.)
 export {
   addDays,
@@ -33,6 +37,9 @@ export {
   everyWords,
   formatClock,
   formatDay,
+  formatMinuteOfDay,
+  formatRate,
+  momentAt,
   type PaidEvery,
   priceWords,
   todayIn,
@@ -54,6 +61,9 @@ export * from "./media.ts";
 export * from "./message-blanks.ts";
 export * from "./messages.ts";
 export * from "./mine.ts";
+export * from "./needs.ts";
+export * from "./needs-refusal.ts";
+export * from "./needs-words.ts";
 export * from "./occupies.ts";
 export * from "./on-sale.ts";
 export * from "./parties.ts";
@@ -82,6 +92,7 @@ export {
   type RunResponse,
   runAutomation,
   runExtension,
+  type Together,
 } from "./runtime.ts";
 export * from "./screen-version.ts";
 export * from "./screens.ts";

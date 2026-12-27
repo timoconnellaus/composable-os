@@ -35,13 +35,16 @@ import {
   adultRule,
   agreeFirstWords,
   classTime,
+  missingLabel,
   ordinal,
   streamHex,
   takenLabel,
   viewerTimeZone,
+  waiterLine,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { type ReactNode, useEffect, useState } from "react";
+import { DeskGear } from "../bookings-one-to-one-parts/class-gear.tsx";
 import { AdultStep } from "../bookings-parts/adult-step.tsx";
 import { Button } from "../ui-button/button.tsx";
 import {
@@ -67,6 +70,7 @@ import {
   LetPast,
   passAlso,
 } from "../ui-let-past/let-past.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import {
   Select,
   SelectContent,
@@ -78,7 +82,7 @@ import { SideDock } from "../ui-side-dock/side-dock.tsx";
 import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
 import { type CardHooks, ClassCard } from "./class-card.tsx";
 import { OneClassPanel } from "./class-details.tsx";
-import { AddAtSlot, ClassesSetup, type SetupHooks, type Slot } from "./classes.tsx";
+import { AddAtSlot, ClassesSetup, type SetupHooks, type Slot, setupAt } from "./classes.tsx";
 import { type Closed, CloseGym, type CloseHooks, stillOnLine } from "./close-gym.tsx";
 import { StaffTimetableView, type StaffTimetableViewProps } from "./timetable-view.tsx";
 import { type MoveHooks, WeekCalendar, WeekStrip, weekDays } from "./week-calendar.tsx";
@@ -87,7 +91,7 @@ type Day = NonNullable<ReturnType<BookingsHooks["useDay"]>["data"]>;
 type Klass = Day["classes"][number];
 type Chip = StaffTimetableViewProps["crewWeeks2"][number]["visitChips"][number];
 
-/** The location filter's choice of every location. */
+/** The choice of every location, or every room. */
 const EVERYWHERE = "all";
 
 /** The bands of a day, by when a class starts in its own zone: before noon, then the rest. */
@@ -260,7 +264,7 @@ export type Sheet =
   | { dialog: "book" }
   | { dialog: "cancelClass" };
 
-const BOOKED = new Set(["booked", "attended", "no_show"]);
+const BOOKED = new Set(["booked", "attended", "no_show", "no_show_excused"]);
 const nameOf = (b: Booking) => b.person?.name ?? "No name";
 const firstName = (name: string) => name.split(" ")[0] ?? name;
 
@@ -305,7 +309,10 @@ export function sheetProps(
       ? {
           role: "button",
           tabIndex: 0,
-          "aria-label": `${nameOf(b)}: move or cancel`,
+          "aria-label":
+            b.state === "waiting"
+              ? t("gym.waitlist.rowMenu", { name: nameOf(b) })
+              : `${nameOf(b)}: move or cancel`,
           className: "self-stretch cursor-pointer",
           onClick: (event: { clientX: number; clientY: number }) =>
             on.rowMenu?.(b, { x: event.clientX, y: event.clientY }),
@@ -321,20 +328,30 @@ export function sheetProps(
           },
         }
       : undefined;
-  const row = (b: Booking, i: number, fact1: string) => ({
+  const row = (b: Booking, i: number, fact1: string, fact2 = "") => ({
     id: b.id,
     title: nameOf(b),
     fact1,
-    // When they booked is not on the host's list yet (stage 96 step 7's Status).
-    fact2: "",
+    // When they booked is not on the host's list yet (stage 96 step 7's Status). For a waiter,
+    // whether they were asked about a place, and what they said (stage 165).
+    fact2,
     onHold: b.onHold === true,
+    missing: missingLabel(list.needs, b),
     divider: i > 0,
-    ...(BOOKED.has(b.state ?? "") && press(b) ? { workRowPress: press(b) } : {}),
+    ...((BOOKED.has(b.state ?? "") || b.state === "waiting") && press(b)
+      ? { workRowPress: press(b) }
+      : {}),
   });
   const bookedRows = booked.map((b, i) =>
-    row(b, i, b.state === "attended" ? "Came" : b.state === "no_show" ? "Did not come" : ""),
+    row(
+      b,
+      i,
+      b.state === "attended" ? "Came" : b.state?.startsWith("no_show") ? "Did not come" : "",
+    ),
   );
-  const waitingRows = waiting.map((b, i) => row(b, i, ordinal(i + 1)));
+  const waitingRows = waiting.map((b, i) =>
+    row(b, i, ordinal(i + 1), waiterLine(b, klass.timeZone)),
+  );
   const when = klass.startsAt ? classTime({ ...klass, endsAt: null }) : "";
   const next = waiting[0] ? nameOf(waiting[0]) : null;
   const dialog = sheet.dialog;
@@ -342,8 +359,7 @@ export function sheetProps(
   const chosen = on.member?.options.find((p) => p.id === on.member?.value);
   const cancelBy = dialog === "cancelPlace" ? sheet.booking.cancelBy : null;
   const late = dialog === "cancelPlace" && (!cancelBy || Date.parse(cancelBy) <= now);
-  const gives = (whose: string) =>
-    next ? ` ${whose}'s place goes to ${next}, 1st on the waitlist.` : "";
+  const gives = (whose: string) => (next ? ` ${next} is next in line for ${whose}'s place.` : "");
   return {
     open: dialog === null,
     // Late once the host's in-time point (cancelBy) has passed; the host still decides on the cancel.
@@ -387,10 +403,10 @@ export function sheetProps(
     summary:
       dialog === "cancelPlace"
         ? late
-          ? `${name} starts ${when}, so this is a late cancel: it still counts against ${firstName(who)}'s week.${gives(firstName(who))}`
+          ? `${name} starts ${when}, so this is a late cancel. ${sheet.booking.lateSays ?? `It still counts against ${firstName(who)}'s week.`}${gives(firstName(who))}`
           : `${firstName(who)} gets the class back.${gives(firstName(who))}`
         : dialog === "move"
-          ? `From ${name}, ${when}.${next ? ` The place there goes to ${next}, 1st on the waitlist.` : ""}`
+          ? `From ${name}, ${when}.${next ? ` ${next} is next in line for the place.` : ""}`
           : dialog === "book"
             ? `${when}. The class is full, so ${chosen?.name ?? "they"} join${chosen ? "s" : ""} the waitlist, ${ordinal(waiting.length + 1)}.`
             : `The ${booked.length} people booked and the ${waiting.length} waiting are cancelled with the class and told. Their places count against no one's week.`,
@@ -501,6 +517,10 @@ type SheetHooks = Pick<
   | "useFindPeople"
   | "useCancelClass"
   | "useAddBirthDate"
+  | "useOfferPlace"
+  | "useMoveUp"
+  | "useGearPaid"
+  | "useCurrency"
 >;
 
 /**
@@ -561,6 +581,8 @@ function WeekWithSheet({
   const move = bookings.useMove();
   const bookFor = bookings.useBookFor();
   const cancelClass = bookings.useCancelClass();
+  const offerPlace = bookings.useOfferPlace();
+  const moveUp = bookings.useMoveUp();
   const [sheet, setSheet] = useState<Sheet>({ dialog: null });
   const [menu, setMenu] = useState<{ booking: Booking; x: number; y: number } | null>(null);
   const [reason, setReason] = useState("");
@@ -589,6 +611,7 @@ function WeekWithSheet({
       </>
     );
   }
+  const firstWaiting = list.data.bookings.find((b) => b.state === "waiting");
   const ask = (next: Sheet) => {
     setMessage(null);
     setSheet(next);
@@ -648,6 +671,16 @@ function WeekWithSheet({
         again: (past) => moveIt(b, toClassId, past),
       },
     );
+  const offerTo = (b: Booking) =>
+    void done(
+      offerPlace.mutateAsync({ bookingId: b.id }),
+      t("gym.waitlist.offered", { name: nameOf(b) }),
+    );
+  const putFirst = (b: Booking) =>
+    void done(
+      moveUp.mutateAsync({ bookingId: b.id }),
+      t("gym.waitlist.isFirst", { name: nameOf(b) }),
+    );
   const addToWaitlist = (personId: string, anyway?: AnywayCall, comes: AdultAnswer = {}): void =>
     void done(
       bookFor.mutateAsync({
@@ -676,7 +709,13 @@ function WeekWithSheet({
     const answer = await cancelling.catch(() => null);
     if (answer?.result === "refused" && answer.reason === "adult_has_children") {
       setSheet({ dialog: null });
-      setLeaving({ booking: b, message: answer.message });
+      // What each child's late cancel costs is said before the yes, as the adult's own is.
+      const costs = (list.data?.bookings ?? []).flatMap((child) =>
+        child.lateSays && child.person && child.adult?.personId === b.person?.id
+          ? [`${firstName(nameOf(child))}: ${child.lateSays}`]
+          : [],
+      );
+      setLeaving({ booking: b, message: [answer.message, ...costs].join(" ") });
       return;
     }
     await done(cancelling, `${nameOf(b)}'s place is cancelled.`);
@@ -735,6 +774,9 @@ function WeekWithSheet({
         change: setMoveTo,
       },
     }),
+    sheetMore: (
+      <DeskGear bookings={bookings} list={list.data} onChanged={() => void list.refetch?.()} />
+    ),
   } as StaffTimetableViewProps;
   return (
     <>
@@ -746,15 +788,30 @@ function WeekWithSheet({
             <span aria-hidden="true" style={{ position: "fixed", left: menu.x, top: menu.y }} />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
-            <DropdownMenuItem onSelect={() => ask({ dialog: "move", booking: menu.booking })}>
-              Move to another class
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              variant="destructive"
-              onSelect={() => ask({ dialog: "cancelPlace", booking: menu.booking })}
-            >
-              Cancel place
-            </DropdownMenuItem>
+            {menu.booking.state === "waiting" ? (
+              <>
+                <DropdownMenuItem onSelect={() => offerTo(menu.booking)}>
+                  {t("gym.waitlist.offer")}
+                </DropdownMenuItem>
+                {menu.booking.id === firstWaiting?.id ? null : (
+                  <DropdownMenuItem onSelect={() => putFirst(menu.booking)}>
+                    {t("gym.waitlist.putFirst")}
+                  </DropdownMenuItem>
+                )}
+              </>
+            ) : (
+              <>
+                <DropdownMenuItem onSelect={() => ask({ dialog: "move", booking: menu.booking })}>
+                  Move to another class
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  variant="destructive"
+                  onSelect={() => ask({ dialog: "cancelPlace", booking: menu.booking })}
+                >
+                  Cancel place
+                </DropdownMenuItem>
+              </>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       ) : null}
@@ -842,7 +899,7 @@ export function StaffTimetable({
   viewer,
   basicsOnly,
 }: {
-  bookings: Pick<BookingsHooks, "useDay"> &
+  bookings: Pick<BookingsHooks, "useDay" | "useDayLocations"> &
     Partial<SheetHooks & CardHooks & SetupHooks & MoveHooks & CloseHooks>;
   links?: ScreenLinks;
   /** Who reads it: a coach's chip opens its class list, the check-in, as on a phone. */
@@ -850,7 +907,12 @@ export function StaffTimetable({
   /** The reader sees a person's basics only (a fixed-role account). */
   basicsOnly?: boolean;
 }) {
-  const timeZone = viewerTimeZone();
+  // One location's timetable, or every one's; with one location there is nothing to pick.
+  const places = bookings.useDayLocations().data?.items ?? [];
+  const [place, setPlace] = useState<string | null>(null);
+  const at = places.find((l) => l.id === place) ?? null;
+  // A location's days are its own; every one's together are this browser's.
+  const timeZone = at?.timezone ?? viewerTimeZone();
   const today = todayIn(timeZone);
   const phone = useIsMobile();
   const [monday, setMonday] = useState(() => weekOf(today));
@@ -860,7 +922,7 @@ export function StaffTimetable({
   // The panel reads its class again when the card has changed it.
   const [changes, setChanges] = useState(0);
   const [view, setView] = useState<"calendar" | "classes">("calendar");
-  // One location's classes alone; none chosen is every location.
+  // One room's classes alone; none chosen is every room.
   const [room, setRoom] = useState(EVERYWHERE);
   // The day the gym is being closed from, or a closed day that was pressed.
   const [closing, setClosing] = useState<string | null>(null);
@@ -869,14 +931,15 @@ export function StaffTimetable({
   const [editing, setEditing] = useState<string | null>(null);
   // An empty time pressed on the week, and where: a class is added there.
   const [slot, setSlot] = useState<(Slot & { x: number; y: number }) | null>(null);
+  const here = at ? { location: at.id } : {};
   // A day each, Monday to Sunday: seven reads, always in this order.
-  const d0 = bookings.useDay({ date: monday, timeZone });
-  const d1 = bookings.useDay({ date: addDays(monday, 1), timeZone });
-  const d2 = bookings.useDay({ date: addDays(monday, 2), timeZone });
-  const d3 = bookings.useDay({ date: addDays(monday, 3), timeZone });
-  const d4 = bookings.useDay({ date: addDays(monday, 4), timeZone });
-  const d5 = bookings.useDay({ date: addDays(monday, 5), timeZone });
-  const d6 = bookings.useDay({ date: addDays(monday, 6), timeZone });
+  const d0 = bookings.useDay({ date: monday, timeZone, ...here });
+  const d1 = bookings.useDay({ date: addDays(monday, 1), timeZone, ...here });
+  const d2 = bookings.useDay({ date: addDays(monday, 2), timeZone, ...here });
+  const d3 = bookings.useDay({ date: addDays(monday, 3), timeZone, ...here });
+  const d4 = bookings.useDay({ date: addDays(monday, 4), timeZone, ...here });
+  const d5 = bookings.useDay({ date: addDays(monday, 5), timeZone, ...here });
+  const d6 = bookings.useDay({ date: addDays(monday, 6), timeZone, ...here });
   const reads = [d0, d1, d2, d3, d4, d5, d6];
   // Setting classes up is for staff who hold its hooks, never a coach.
   const setup = Boolean(
@@ -889,6 +952,32 @@ export function StaffTimetable({
       bookings.useAddOneOff &&
       bookings.useAddLabel,
   );
+  const pickPlace = (value: string) => {
+    setPlace(value === EVERYWHERE ? null : value);
+    setRoom(EVERYWHERE);
+    setOpened(null);
+    setPressed(null);
+    setSlot(null);
+  };
+  /** `all`: every location can be picked, not only one. */
+  const placePick = (all: boolean) =>
+    places.length ? (
+      <Select value={at?.id ?? (all ? EVERYWHERE : places[0]?.id)} onValueChange={pickPlace}>
+        <SelectTrigger aria-label="Location" size="sm" className="max-md:min-h-11">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {all ? <SelectItem value={EVERYWHERE}>All locations</SelectItem> : null}
+          {places.map((l) => (
+            <SelectItem key={l.id} value={l.id}>
+              {l.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    ) : null;
+  // A class is set up at one location: its days and rooms there are not another's.
+  const setUpAt = (at ?? places[0])?.id;
   const views = setup ? (
     <ToggleGroup
       type="single"
@@ -918,9 +1007,15 @@ export function StaffTimetable({
       <section aria-label="Classes">
         <SideDock scrolls>
           <ClassesSetup
-            bookings={bookings as SetupHooks}
+            key={setUpAt}
+            bookings={setupAt(bookings as SetupHooks, setUpAt)}
             today={today}
-            toolbar={views}
+            toolbar={
+              <div className="flex flex-wrap items-center gap-2">
+                {views}
+                {placePick(false)}
+              </div>
+            }
             onChanged={() => {
               for (const r of reads) void r.refetch?.();
             }}
@@ -929,7 +1024,8 @@ export function StaffTimetable({
       </section>
     );
   }
-  if (reads.some((r) => r.isPending)) return <p aria-busy="true">Loading the timetable…</p>;
+  if (reads.some((r) => r.isPending))
+    return <PageSkeleton shape="calendar" label="the timetable" />;
   if (reads.some((r) => r.error)) return <FieldError>We could not load the timetable.</FieldError>;
   const move = (days: number) => {
     const next = addDays(monday, days);
@@ -983,16 +1079,18 @@ export function StaffTimetable({
     r.data?.special ? [{ date: addDays(monday, i), ...r.data.special }] : [],
   );
   const closes = Boolean(hours && bookings.useCloseGym && bookings.useOpenGym);
+  const pick = placePick(true);
   const tools =
-    hours && (rooms.length > 1 || closes) ? (
-      <div className="flex items-center gap-2">
-        {rooms.length > 1 ? (
+    pick || (hours && (rooms.length > 1 || closes)) ? (
+      <div className="flex flex-wrap items-center gap-2">
+        {pick}
+        {hours && rooms.length > 1 ? (
           <Select value={rooms.includes(room) ? room : EVERYWHERE} onValueChange={setRoom}>
-            <SelectTrigger aria-label="Location" size="sm" className="max-md:min-h-11">
+            <SelectTrigger aria-label="Room" size="sm" className="max-md:min-h-11">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={EVERYWHERE}>All locations</SelectItem>
+              <SelectItem value={EVERYWHERE}>All rooms</SelectItem>
               {rooms.map((name) => (
                 <SelectItem key={name} value={name}>
                   {name}
@@ -1081,7 +1179,7 @@ export function StaffTimetable({
   return (
     <section aria-label="Timetable">
       <SideDock scrolls>
-        {views ? (
+        {views || tools ? (
           <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3 sm:px-6">
             {views}
             {tools}
@@ -1109,7 +1207,7 @@ export function StaffTimetable({
         )}
         {slot && hours ? (
           <AddAtSlot
-            bookings={bookings as SetupHooks}
+            bookings={setupAt(bookings as SetupHooks, setUpAt)}
             today={today}
             slot={slot}
             at={slot}
@@ -1141,6 +1239,8 @@ export function StaffTimetable({
           today={today}
           date={closing}
           closed={closedDays[closing] ?? null}
+          locations={places}
+          location={at?.id ?? null}
           onDone={(words) => {
             setClosing(null);
             setSaid(words);

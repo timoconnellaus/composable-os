@@ -3,10 +3,11 @@
 // The app puts it on Book beside the classes, and the page of one already booked on Calendar
 // (calendar-opener.tsx):
 //
-//   const oneToOnes = useOneToOnesPart({ bookings, agreements, mediaUrl });
+//   const oneToOnes = useOneToOnesPart({ bookings, agreements, mediaUrl, pay });
 //   memberTabs({ …, book: oneToOnes ? [oneToOnes] : [], calendar: calendarTab({ …, openers }) })
 //
 // A business that offers customers none has no such switch at all.
+import type { PayInApp } from "@composable-os/client";
 import type { BookingsHooks, MyOneToOne } from "@composable-os/pack-bookings/client";
 import { bookedWith, lengthsAndPrice } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
@@ -16,6 +17,7 @@ import { EmptyState } from "../native-base/empty-state.tsx";
 import { ItemRow } from "../native-base/item-row.tsx";
 import { List } from "../native-base/list.tsx";
 import { Banner, Notice, NoticeBar } from "../native-base/notice.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import type { TabPartContext } from "../native-base/tab-parts.tsx";
 import { theme } from "../native-base/theme.ts";
@@ -23,8 +25,8 @@ import {
   BookOneToOne,
   type BookOneToOneHooks,
   CouldNotLoad,
-  Loading,
   type OneToOneAgreements,
+  type OneToOneCoaches,
 } from "./book-one-to-one.tsx";
 import { MyOneToOnePage } from "./my-one-to-one.tsx";
 
@@ -36,6 +38,10 @@ export interface OneToOnesProps {
     >;
   agreements?: OneToOneAgreements;
   mediaUrl?: (id: string, width: number) => string;
+  /** Paying by card in the app (stage 171). Without it one is paid for at the business. */
+  pay?: PayInApp;
+  /** The coaches' own pages (`useCoachPages`). */
+  coaches?: OneToOneCoaches | null;
 }
 
 export interface OneToOnesPart {
@@ -55,7 +61,7 @@ export function oneToOnesPart(props: OneToOnesProps): OneToOnesPart {
 
 /** The part, once the business offers customers a one to one; nothing until then. */
 export function useOneToOnesPart(props: OneToOnesProps): OneToOnesPart | null {
-  const { bookings, agreements, mediaUrl } = props;
+  const { bookings, agreements, mediaUrl, pay, coaches } = props;
   const offered = (bookings.useOneToOnes().data?.services.length ?? 0) > 0;
   return useMemo(
     () =>
@@ -64,9 +70,11 @@ export function useOneToOnesPart(props: OneToOnesProps): OneToOnesPart | null {
             bookings,
             ...(agreements ? { agreements } : {}),
             ...(mediaUrl ? { mediaUrl } : {}),
+            ...(pay ? { pay } : {}),
+            ...(coaches ? { coaches } : {}),
           })
         : null,
-    [offered, bookings, agreements, mediaUrl],
+    [offered, bookings, agreements, mediaUrl, pay, coaches],
   );
 }
 
@@ -80,9 +88,13 @@ export function OneToOnesScreen({
   bookings,
   agreements,
   mediaUrl,
+  pay,
+  coaches,
   context,
-}: OneToOnesProps & { context: Pick<TabPartContext, "from"> }) {
-  const offered = bookings.useOneToOnes();
+}: OneToOnesProps & { context: Pick<TabPartContext, "from" | "location"> }) {
+  // Where they would be: the location Book is about, with what they cost there (stage 168).
+  const location = context.location ?? null;
+  const offered = bookings.useOneToOnes(location);
   const family = bookings.useFamily();
   const people = family.data?.people ?? [];
   // Read so that an Undo that would cost something can open the one it is about.
@@ -130,14 +142,19 @@ export function OneToOnesScreen({
     if (service) {
       return (
         <BookOneToOne
-          key={service.id}
+          key={`${service.id} ${location}`}
           bookings={bookings}
+          location={location}
           agreements={agreements}
           service={service}
           currency={currency}
           mediaUrl={mediaUrl}
+          coaches={coaches}
           back={context.from}
           onBack={() => setOpened(null)}
+          pay={pay}
+          // Paid for: taking it back is a refund, so there is no Undo.
+          onSaid={(message) => say(message)}
           onBooked={(made, forName) => say(bookedWith(made, forName), made.appointmentId)}
         />
       );
@@ -174,7 +191,7 @@ export function OneToOnesScreen({
           {offered.error ? (
             <CouldNotLoad onAgain={() => void offered.refetch?.()} />
           ) : !offered.data ? (
-            <Loading />
+            <PageSkeleton shape="list" label="one to ones" />
           ) : services.length ? (
             <List>
               {services.map((service, i) => (

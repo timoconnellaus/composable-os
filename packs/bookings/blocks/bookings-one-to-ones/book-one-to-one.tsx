@@ -15,6 +15,7 @@ import {
   extraLabel,
   leftAfter,
   minutesWith,
+  oneToOneNeeds,
   oneToOneTime,
   shortPrice,
   todayIn,
@@ -32,6 +33,7 @@ import {
   Tiles,
   Times,
 } from "../bookings-one-to-one-parts/parts.tsx";
+import { WhatToBring } from "../bookings-one-to-one-parts/what-to-bring.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
@@ -44,7 +46,13 @@ const STRIP_DAYS = 28;
 
 export type BookOneToOneHooks = Pick<
   BookingsHooks,
-  "useFamily" | "useOneToOneTimes" | "useOneToOneCheck" | "useBookOneToOne" | "useGiveBirthDate"
+  | "useFamily"
+  | "useOneToOneTimes"
+  | "useOneToOneCheck"
+  | "useBookOneToOne"
+  | "useGiveBirthDate"
+  | "useWhatToBring"
+  | "useChangeGear"
 > &
   Partial<SigningHooks>;
 export type OneToOneAgreements = Pick<AgreementsHooks, "useDue" | "useAccept">;
@@ -53,8 +61,12 @@ export function BookOneToOne({
   bookings,
   agreements,
   service,
+  location = null,
   currency,
   mediaUrl,
+  withStaffMember,
+  coachHref,
+  back,
   onBack,
   onBooked,
 }: {
@@ -62,12 +74,27 @@ export function BookOneToOne({
   /** For what must be agreed to first. Without it, the refusal is only named. */
   agreements?: OneToOneAgreements | undefined;
   service: OneToOneService;
+  /** Where it would be (stage 168); null while the business has one location. */
+  location?: string | null;
   currency: string | null;
   mediaUrl?: ((id: string, width: number) => string) | undefined;
+  /** Whom it is with to begin with: whose page it was opened from. */
+  withStaffMember?: string | undefined;
+  /** The address of a coach's own page. */
+  coachHref?: ((id: string) => string | undefined) | undefined;
+  /** Where the way back goes; the list of one to ones when not said. */
+  back?: string | undefined;
   onBack: () => void;
   onBooked: (made: OneToOneBooked, forName: string | null) => void;
 }) {
-  const run = useOneToOneBooking({ useState }, bookings, service, onBooked);
+  const run = useOneToOneBooking(
+    { useState },
+    bookings,
+    service,
+    onBooked,
+    location,
+    withStaffMember,
+  );
   if (run.due) {
     return agreements ? (
       <MemberAgreementStep
@@ -126,7 +153,8 @@ export function BookOneToOne({
     );
   }
   if (run.step === "time") return <PickTime key="time" run={run} service={service} />;
-  if (run.step === "check") return <CheckAndBook key="check" run={run} service={service} />;
+  if (run.step === "check")
+    return <CheckAndBook key="check" run={run} service={service} coachHref={coachHref} />;
   return (
     <Pick
       key="pick"
@@ -134,6 +162,7 @@ export function BookOneToOne({
       service={service}
       currency={currency}
       mediaUrl={mediaUrl}
+      back={back ?? t("gym.oneToOne.title")}
       onBack={onBack}
     />
   );
@@ -145,19 +174,22 @@ function Pick({
   service,
   currency,
   mediaUrl,
+  back,
   onBack,
 }: {
   run: OneToOneBooking;
   service: OneToOneService;
   currency: string | null;
   mediaUrl: ((id: string, width: number) => string) | undefined;
+  back: string;
   onBack: () => void;
 }) {
   const [one, ...more] = service.lengths;
   const [only, ...others] = run.staff;
+  const needs = oneToOneNeeds(service, Boolean(run.child));
   return (
     <Page
-      back={t("gym.oneToOne.title")}
+      back={back}
       onBack={onBack}
       title={service.title}
       line={
@@ -174,6 +206,7 @@ function Pick({
         />
       ) : null}
       {service.description ? <p>{service.description}</p> : null}
+      {needs ? <p>{needs}</p> : null}
       {run.people.length > 1 ? (
         <Tiles
           label={t("gym.oneToOne.whoFor")}
@@ -322,7 +355,15 @@ function PickTime({ run, service }: { run: OneToOneBooking; service: OneToOneSer
 }
 
 /** What is about to be booked, what pays for it, and what cancelling costs. */
-function CheckAndBook({ run, service }: { run: OneToOneBooking; service: OneToOneService }) {
+function CheckAndBook({
+  run,
+  service,
+  coachHref,
+}: {
+  run: OneToOneBooking;
+  service: OneToOneService;
+  coachHref: ((id: string) => string | undefined) | undefined;
+}) {
   const { told, pay } = run;
   const page = {
     back: t("gym.oneToOne.pickTime"),
@@ -360,6 +401,7 @@ function CheckAndBook({ run, service }: { run: OneToOneBooking; service: OneToOn
           },
           { label: t("gym.oneToOne.for"), value: run.child?.name ?? "" },
           { label: t("gym.oneToOne.when"), value: oneToOneTime(told) },
+          { label: t("gym.bookings.where"), value: told.location?.name ?? "" },
           {
             label: t("gym.bookings.coach"),
             value: [
@@ -369,6 +411,7 @@ function CheckAndBook({ run, service }: { run: OneToOneBooking; service: OneToOn
             ]
               .filter(Boolean)
               .join(" · "),
+            href: told.staffMember ? coachHref?.(told.staffMember.id) : undefined,
           },
         ]}
       />
@@ -398,6 +441,10 @@ function CheckAndBook({ run, service }: { run: OneToOneBooking; service: OneToOn
           <p className="text-muted-foreground text-sm">
             {cancelTerms(told, holder ? { uses: told.uses } : { there: true })}
           </p>
+          <WhatToBring bring={run.bring} />
+          {(run.bring.missing ?? run.bring.line) ? (
+            <p className="text-muted-foreground text-sm">{run.bring.missing ?? run.bring.line}</p>
+          ) : null}
           {run.problem ? <FieldError>{run.problem}</FieldError> : null}
           <Button
             type="button"
@@ -406,7 +453,7 @@ function CheckAndBook({ run, service }: { run: OneToOneBooking; service: OneToOn
             disabled={run.booking}
             onClick={() => void run.confirm()}
           >
-            {t("gym.oneToOne.book")}
+            {run.bring.withPrice(t("gym.oneToOne.book"))}
           </Button>
         </>
       ) : (

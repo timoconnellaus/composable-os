@@ -16,8 +16,11 @@ const THREE = ["scheduled", "done", "cancelled"];
 // The four objects as main expanded them before this step (products/test snapshot).
 const BEFORE: Record<string, Record<string, unknown>> = {
   "bookings.class": {
+    // Since stage 168: the location it is at (ADR 2285).
+    agree: [{ a: "location", b: "room.location" }],
+    located: { field: "location" },
     byHand: {
-      fields: ["classType", "startsAt", "endsAt", "room", "staffMember", "places"],
+      fields: ["classType", "startsAt", "endsAt", "location", "room", "staffMember", "places"],
       help: "A class outside the weekly timetable. Classes every week come from a weekly class.",
       label: "Add a one-off class",
     },
@@ -44,6 +47,7 @@ const BEFORE: Record<string, Record<string, unknown>> = {
         "staffMember",
         "notes",
         "state",
+        "location",
         "membersReason",
         "usualStaffMember",
         "wetPlace",
@@ -88,6 +92,7 @@ const BEFORE: Record<string, Record<string, unknown>> = {
         required: true,
         type: "timezone",
       },
+      location: { label: "Location", required: true, to: "location", type: "relation" },
       room: {
         label: "Room",
         to: "bookings.room",
@@ -210,6 +215,7 @@ const BEFORE: Record<string, Record<string, unknown>> = {
       ["series"],
       ["classType", "startsAt"],
       ["endsAt"],
+      ["location", "startsAt"],
     ],
     label: "Class",
     occupies: {
@@ -236,6 +242,7 @@ const BEFORE: Record<string, Record<string, unknown>> = {
         "staffMember",
         "notes",
         "state",
+        "location",
         "membersReason",
         "usualStaffMember",
         "wetPlace",
@@ -316,6 +323,9 @@ const BEFORE: Record<string, Record<string, unknown>> = {
     titleField: "title",
   },
   "bookings.appointment": {
+    // Since stage 168: the location it is at, and services not offered at one (ADRs 2280, 2285).
+    agree: [{ a: "location", b: "room.location" }],
+    located: { field: "location" },
     // Since stage 144: the ages of its service, and what staff let someone past.
     agesOf: {
       anyway: "anywayRules",
@@ -336,7 +346,10 @@ const BEFORE: Record<string, Record<string, unknown>> = {
     allowance: {
       spends: {
         at: "startsAt",
-        copy: { serviceId: "service.id" },
+        copy: {
+          serviceId: "service.id",
+          placeId: "location.id",
+        },
         holder: "holder",
         local: { minute: "minute", weekday: "weekday", zone: "timezone" },
         movedFrom: {
@@ -393,6 +406,7 @@ const BEFORE: Record<string, Record<string, unknown>> = {
         to: "bookings.staffmember",
         type: "relation",
       },
+      location: { label: "Location", required: true, to: "location", type: "relation" },
       room: {
         description: "Left empty, the host gives it the first of the service's rooms free then.",
         label: "Room",
@@ -442,6 +456,7 @@ const BEFORE: Record<string, Record<string, unknown>> = {
         readOnly: true,
         type: "text",
       },
+      placeId: { internal: true, label: "Location (for passes)", readOnly: true, type: "text" },
       weekday: {
         description: "The local weekday (1 Monday to 7 Sunday), set by the host.",
         format: "weekday",
@@ -521,6 +536,7 @@ const BEFORE: Record<string, Record<string, unknown>> = {
           { value: "adult_full", label: "More children than one adult brings" },
           { value: "adult_place", label: "The adult has no place" },
           { value: "tick_needed", label: "Not ticked" },
+          { value: "needs", label: "Without what it needs" },
           { value: "person_on_hold", label: "On hold" },
           { value: "person_limited", label: "Outside what they can book" },
           { value: "who_can", label: "Not who it is for" },
@@ -606,7 +622,12 @@ const BEFORE: Record<string, Record<string, unknown>> = {
       live: ["pending", "unpaid", "booked", "attended", "no_show"],
       open: {
         client: "person",
-        closedBy: { from: "fromDate", object: "closure", until: "untilDate" },
+        closedBy: {
+          at: "locations",
+          from: "fromDate",
+          object: "closure",
+          until: "untilDate",
+        },
         customer: true,
         length: {
           choice: { by: "lengthOption", field: "minutes", of: "service" },
@@ -626,8 +647,11 @@ const BEFORE: Record<string, Record<string, unknown>> = {
         { at: "endsAt", from: "booked", ifSet: ["staffMember"], minutesAfter: 30, to: "attended" },
       ],
       create: {
-        closed: "service.closed",
-        in: { pending: ["host"], unpaid: ["host"] },
+        closed: ["service.closed", "service.notHere"],
+        in: {
+          pending: ["host"],
+          unpaid: ["host"],
+        },
         requires: ["person"],
         staffOnly: "service.staffOnly",
         window: {
@@ -1265,6 +1289,21 @@ describe("adopted by Bookings and Jobs", () => {
     for (const [name, before] of Object.entries(BEFORE)) {
       const after = await packObject(name);
       if (name !== "jobs.assignment") expect(after.archetype?.name, name).toBe("scheduled");
+      if (name === "bookings.appointment") {
+        // Paid for by card in the app, and held while it is, since stage 171 (ADRs 2310, 2311).
+        expect(after.sellable.moves).toMatchObject({ held: "pending", order: "paidOrder" });
+        expect(after.agesOf.enter).toEqual(["pending", "booked"]);
+        after.agesOf.enter = ["booked"];
+        delete after.sellable;
+        delete after.fields.paidOrder;
+        // What somebody booked said about the gear it needs, since stage 179 (ADR 2390).
+        expect(after.bringOf).toBeDefined();
+        delete after.bringOf;
+        for (const field of ["gear", "gearDue", "gearPaid"]) {
+          expect(after.fields[field], field).toBeDefined();
+          delete after.fields[field];
+        }
+      }
       expect(Object.keys(after.fields), `${name}: fields and their order`).toEqual(
         Object.keys(before.fields as Obj),
       );
@@ -1277,6 +1316,12 @@ describe("adopted by Bookings and Jobs", () => {
         const { came, ...rules } = main.personRules;
         expect(came).toBeDefined();
         main.personRules = rules;
+      }
+      if (name === "bookings.class") {
+        // It says which setting shows who is going, since stage 156 (ADR 2160).
+        const { going, ...capacity } = after.capacity;
+        expect(going).toBeDefined();
+        after.capacity = capacity;
       }
       expect(behaviour(compared as Obj), name).toEqual(behaviour(before));
     }

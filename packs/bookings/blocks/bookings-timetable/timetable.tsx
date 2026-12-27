@@ -17,6 +17,8 @@
 // a full one, the reason a cancelled one was, and the link of one joined online once it is open.
 // The days, the filter and what the list says when it is empty are the phone app's too
 // (useClassFinder); what is filtered is the host's to answer, and is kept in this browser.
+// A waiter's class says where they are in line, or asks about a place that came free; a full one has
+// a bell too, to be told when a place opens without joining (stage 165).
 // What the designs do not draw yet keeps the old screen's way (stage 96 step 8, "not designed
 // yet" in its Status): the host's answer after a press, the agreements step,
 // and the cancel's question are shown around the view until the design editor draws them.
@@ -28,6 +30,8 @@ import {
   asksBirthDate,
   forgetAfter,
   formatClock,
+  locationOn,
+  locationsToPick,
   type PayingOrder,
   purchaseErrorWords,
   type RefusedDocument,
@@ -41,6 +45,7 @@ import type {
   AdultRefused,
   BookingsHooks,
   BookResult,
+  Bring,
   BuyResult,
   DeviceStorage,
   MyBooking,
@@ -48,30 +53,50 @@ import type {
 } from "@composable-os/pack-bookings/client";
 import {
   adultAsk,
+  answered,
   askToCancel,
+  bellFor,
   bookingFor,
   byDay,
   cancelledLine,
+  canJoinWaitlist,
   classFacts,
   classLength,
   classLine,
   classTime,
+  inTheWay,
   linkOpen,
+  type NeedsPlace,
+  needsPlaces,
   nextOne,
   opensLabel,
+  placeAsk,
   refusalMessage,
   startsLabel,
   streamHex,
   useAdultAnswers,
+  useBring,
   useClassFinder,
   waitingFor,
-  waitlistCloses,
+  waitingNotice,
+  waitingStatus,
+  waitlistDoes,
+  waitlistFull,
   waitlistOpen,
-  waitlistPlace,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { WhatToBring } from "../bookings-one-to-one-parts/what-to-bring.tsx";
 import { AdultStep } from "../bookings-parts/adult-step.tsx";
+import { Button } from "../ui-button/button.tsx";
+import { Field, FieldLabel } from "../ui-field/field.tsx";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../ui-select/select.tsx";
 import { MemberAgreementStep } from "../web-agree/agreement-step.tsx";
 import { BirthDateStep } from "../web-birth-date/birth-date-step.tsx";
 import { SignStep } from "../web-family/sign-step.tsx";
@@ -94,10 +119,18 @@ type Hooks = Pick<
   | "useMyBookings"
   | "useBook"
   | "useCancel"
+  | "useAskPlace"
+  | "useTakeBackAsk"
   | "useFamily"
   | "useBuy"
   | "useJoinLink"
+  | "useLeaveWaitlist"
+  | "useAnswerFreePlace"
+  | "useTellMe"
   | "useGiveBirthDate"
+  | "useLocations"
+  | "useWhatToBring"
+  | "useChangeGear"
 > &
   Partial<SigningHooks>;
 
@@ -108,6 +141,7 @@ type Preview = {
   message: string;
   /** The children there with them are cancelled too (stage 167). */
   withChildren?: boolean;
+  fee: number | null;
 };
 
 /** What pressing a class does. */
@@ -119,9 +153,23 @@ export interface TimetableHandlers {
   cancel(klass: TimetableClass, booking: MyBooking): void;
   confirmCancel(klass: TimetableClass, booking: MyBooking, preview: Preview): void;
   keep(): void;
+  /** Yes or no to a place that came free for a waiter. */
+  answer(waiting: MyBooking, yes: boolean): void;
+  /** Leaving a waitlist: asks, then with `sure` leaves. */
+  leave(waiting: MyBooking, sure?: boolean): void;
+  /** The bell on a full class, on or off. */
+  tellMe(klass: TimetableClass, on: boolean): void;
   /** Closes the class and shows another day. */
   see(date: string): void;
+  /** Asks for a place in a class nobody books themselves, and takes the ask back. */
+  ask(klass: TimetableClass): void;
+  takeBack(klass: TimetableClass, askId: string): void;
+  /** Where they get what they are missing; none where the page has no way there. */
+  goTo?: ((place: NeedsPlace) => (() => void) | null) | undefined;
 }
+
+/** Something to press beside what the host answered. */
+type Way = { key: string; label: string; href?: string; onPress?: () => void };
 
 /** What was pressed on a class. */
 type Then = "book" | "online" | "pay";
@@ -133,6 +181,10 @@ export interface TimetableState {
   payable: ReadonlySet<string>;
   canPay: boolean;
   preview: Preview | null;
+  /** The classes they asked to be told of when a place opens. */
+  bells?: readonly { id: string; classId: string }[] | undefined;
+  /** The waitlist they are asked about leaving, by their place on it. */
+  leaving?: string | null;
   busy: boolean;
 }
 
@@ -174,10 +226,14 @@ export function classRow(
     row.mine = true;
     if (preview) {
       row.actions = [
-        press("confirm", "Confirm cancel", () => on.confirmCancel(klass, booked, preview)),
+        press(
+          "confirm",
+          preview.state === "late_cancelled" ? t("gym.app.booking.cancelAnyway") : "Confirm cancel",
+          () => on.confirmCancel(klass, booked, preview),
+        ),
         press("keep", "Keep it", on.keep),
       ];
-    } else if (!klass.running && booked.state === "booked") {
+    } else if (!klass.running && booked.state === "booked" && !booked.cannotCancel) {
       row.actions = [
         press("cancel", "Cancel", () => on.cancel(klass, booked), {
           said: `Cancel ${name}, ${when}`,
@@ -185,13 +241,32 @@ export function classRow(
       ];
     }
   } else if (waiting) {
-    row.status = waitlistPlace(waiting.position);
+    row.status = waitingStatus(waiting);
     row.mine = true;
+    if (placeAsk(waiting)) {
+      const label = t("gym.waitlist.answer");
+      row.actions = [
+        press("answer", label, () => on.open(klass), { said: `${label}: ${name}, ${when}` }),
+      ];
+    }
   } else if (!klass.running && !opensLabel(klass)) {
-    if (klass.places.status === "sold_out") {
+    const way = inTheWay(klass);
+    if (way?.kind === "needs") row.status = way.status;
+    else if (way?.kind === "asked") {
+      row.status = t("gym.needs.asked");
+      row.mine = true;
+    } else if (way?.kind === "ask") {
+      row.actions = [
+        press("ask", t("gym.needs.askShort"), () => on.open(klass), {
+          said: `${t("gym.needs.ask")}: ${name}, ${when}`,
+        }),
+      ];
+    } else if (way) {
+      // They asked, and the answer was no: its own page says so.
+    } else if (klass.places.status === "sold_out") {
       const label = t("gym.classes.waitlist");
       // Its own page says what a waitlist does before they join it.
-      if (waitlistOpen(klass) || bothWays(klass)) {
+      if (canJoinWaitlist(klass) || bothWays(klass)) {
         row.actions = [
           press("join", label, () => on.open(klass), { said: `${label}: ${name}, ${when}` }),
         ];
@@ -213,6 +288,42 @@ export function classRow(
   return row;
 }
 
+/** What an opened class says and offers when it cannot be booked with one press (stage 157). */
+function wayFoot(
+  klass: TimetableClass,
+  way: NonNullable<ReturnType<typeof inTheWay>>,
+  main: (key: string, label: string, onPress: () => void) => TimetableViewAction,
+  on: TimetableHandlers,
+): Pick<TimetableViewClass, "line" | "actions"> {
+  switch (way.kind) {
+    case "needs":
+      return {
+        line: way.line,
+        actions: way.places.flatMap((place) => {
+          const go = on.goTo?.(place);
+          return go ? [main(place.key, place.label, go)] : [];
+        }),
+      };
+    case "ask":
+      return {
+        line: t("gym.needs.askLine"),
+        actions: [main("ask", t("gym.needs.ask"), () => on.ask(klass))],
+      };
+    case "asked":
+      return {
+        line: t("gym.needs.askedLine"),
+        actions: [
+          {
+            ...main("takeBack", t("gym.needs.takeBack"), () => on.takeBack(klass, way.askId)),
+            variant: "outline",
+          },
+        ],
+      };
+    default:
+      return { line: t("gym.needs.noPlace"), actions: [] };
+  }
+}
+
 /** A class opened: its facts and what can be done about it. */
 export function openedClass(
   klass: TimetableClass,
@@ -220,16 +331,20 @@ export function openedClass(
   link: { line?: string; action?: TimetableViewAction },
   on: TimetableHandlers,
   now = Date.now(),
+  coachHref?: (id: string) => string | undefined,
   /** Whose screen it is: the adult staying is "You" when that is them. */
   me?: string | null,
 ): TimetableViewClass {
+  const coachAt = klass.staffMember ? coachHref?.(klass.staffMember.id) : undefined;
   const booked = bookingFor(klass.id, data.bookings);
   const waiting = waitingFor(klass.id, data.bookings);
   const page: TimetableViewClass = {
     name: klass.title ?? "Class",
     when: classTime(klass),
-    notice: klass.state === "cancelled" ? cancelledLine(klass) : null,
-    facts: classFacts(klass, booked, waiting, now, me),
+    notice: klass.state === "cancelled" ? { title: cancelledLine(klass) } : null,
+    facts: classFacts(klass, booked, waiting, now, me).map((fact) =>
+      coachAt && fact.label === t("gym.bookings.coach") ? { ...fact, href: coachAt } : fact,
+    ),
     line: null,
     actions: [],
   };
@@ -250,7 +365,7 @@ export function openedClass(
     page.actions = [
       ...(link.action ? [link.action] : []),
       // Asked on the list, where the host's answer is shown.
-      ...(klass.running || booked.state !== "booked"
+      ...(klass.running || booked.state !== "booked" || booked.cannotCancel
         ? []
         : [
             {
@@ -262,10 +377,41 @@ export function openedClass(
     return page;
   }
   if (klass.running) return { ...page, line: t("gym.classes.started") };
-  if (waiting) return page;
+  if (waiting) {
+    const ask = placeAsk(waiting);
+    const asking = data.leaving === waiting.id;
+    const quiet = { variant: "outline" as const };
+    const full = klass.places.status === "sold_out";
+    page.notice = waitingNotice(waiting);
+    if (asking) page.line = t("gym.bookings.leaveWaitlist", { className: page.name });
+    page.actions = ask
+      ? [
+          main("yes", ask.yes, () => on.answer(waiting, true)),
+          { ...main("no", ask.no, () => on.answer(waiting, false)), ...quiet },
+        ]
+      : asking
+        ? [
+            {
+              ...main("leave", t("gym.app.class.leaveWaitlist"), () => on.leave(waiting, true)),
+              variant: "destructive",
+            },
+            { ...main("stay", t("gym.bookings.stayOnWaitlist"), on.keep), ...quiet },
+          ]
+        : [
+            // A place anyone may take now, theirs too.
+            ...(full ? [] : [main("book", t("gym.app.class.bookClass"), () => on.book(klass))]),
+            {
+              ...main("leave", t("gym.app.class.leaveWaitlist"), () => on.leave(waiting)),
+              ...quiet,
+            },
+          ];
+    return page;
+  }
   // Not open for them yet: the class says when, and offers nothing to press.
   const opens = opensLabel(klass);
   if (opens) return { ...page, line: `${opens}.` };
+  const way = inTheWay(klass);
+  if (way) return { ...page, ...wayFoot(klass, way, main, on) };
   const online: TimetableViewAction[] = bothWays(klass)
     ? [
         {
@@ -275,13 +421,35 @@ export function openedClass(
       ]
     : [];
   if (klass.places.status === "sold_out") {
-    // Full, and its waitlist has closed: only online is left, if it is that too.
-    if (!waitlistOpen(klass)) return { ...page, actions: online };
-    const time = waitlistCloses(klass);
+    // The bell, whether or not the waitlist still takes people: a place may open to anyone.
+    const rings = Boolean(bellFor(klass.id, data.bells));
+    const says = rings ? t("gym.waitlist.bellIsOn") : null;
+    const bell: TimetableViewAction[] = data.bells
+      ? [
+          {
+            ...main("bell", t(rings ? "gym.waitlist.bellOff" : "gym.waitlist.bellOn"), () =>
+              on.tellMe(klass, !rings),
+            ),
+            variant: "outline",
+          },
+        ]
+      : [];
+    if (!canJoinWaitlist(klass)) {
+      const closed = waitlistFull(klass) && waitlistOpen(klass) ? waitlistDoes(klass) : null;
+      return {
+        ...page,
+        line: [closed, says].filter(Boolean).join(" ") || null,
+        actions: [...bell, ...online],
+      };
+    }
     return {
       ...page,
-      line: time ? t("gym.bookings.aPlaceThatComesFreeBefore", { time }) : null,
-      actions: [main("join", t("gym.app.class.joinWaitlist"), () => on.book(klass)), ...online],
+      line: says ?? waitlistDoes(klass),
+      actions: [
+        main("join", t("gym.app.class.joinWaitlist"), () => on.book(klass)),
+        ...bell,
+        ...online,
+      ],
     };
   }
   return {
@@ -294,6 +462,30 @@ export function openedClass(
           ),
       ...online,
     ],
+  };
+}
+
+/** An opened class with what its gear costs, and a press that first asks what is not said. */
+function withGear(page: TimetableViewClass, bring: Bring): TimetableViewClass {
+  const books = (key: string) => key === "book" || key === "pay";
+  if (!page.actions.some((a) => books(a.key))) {
+    return { ...page, line: [page.line, bring.line].filter(Boolean).join(" ") || null };
+  }
+  const pays = page.actions.some((a) => a.key === "pay");
+  return {
+    ...page,
+    line: bring.missing ?? (pays ? bring.added : bring.line) ?? page.line,
+    actions: page.actions.map((a) =>
+      books(a.key)
+        ? {
+            ...a,
+            label: a.key === "book" ? bring.withPrice(a.label) : a.label,
+            onPress: () => {
+              if (bring.ready()) a.onPress?.();
+            },
+          }
+        : a,
+    ),
   };
 }
 
@@ -312,6 +504,9 @@ export function Timetable({
   credit,
   storage,
   payReturnUrl,
+  coachHref,
+  onOneToOne,
+  offerHref,
 }: {
   bookings: Hooks;
   /** For what must be agreed to first, shown inline. Without it, the refusal is only named. */
@@ -325,7 +520,22 @@ export function Timetable({
   storage?: DeviceStorage | undefined;
   /** Where the payment provider sends a member back after paying for a class (a drop-in). */
   payReturnUrl?: string;
+  /** The address of a coach's own page (the CoachList block); undefined for one who has none. */
+  coachHref?: (id: string) => string | undefined;
+  /** Opens the one to one somebody gets a skill in. Without it, its button is left out. */
+  onOneToOne?: (serviceId: string) => void;
+  /**
+   * The page a plan or a pass is bought on, for one that covers a class nothing they hold does.
+   * Without it, the plans are only named.
+   */
+  offerHref?: (offer: { kind: "plan" | "pass"; id: string }) => string;
 }) {
+  // Which location's classes: the one picked, else the member's home. Nothing with one location.
+  const places = bookings.useLocations();
+  const [picked, setPicked] = useState<string | null>(null);
+  const locations = locationsToPick(places.data?.items);
+  const location = locationOn(places.data?.items, picked, places.data?.home);
+  const placeId = useId();
   const now = useClock();
   const [kept] = useState(() => storage ?? browserStorage());
   const family = bookings.useFamily();
@@ -334,13 +544,27 @@ export function Timetable({
   const [personId, setPersonId] = useState<string | null>(null);
   const chosen = people.find((p) => p.personId === personId && !p.self);
   const self = people.find((p) => p.self);
-  const find = useClassFinder({ useState, useEffect, useRef }, bookings, kept, chosen?.personId);
+  const find = useClassFinder(
+    { useState, useEffect, useRef },
+    bookings,
+    kept,
+    chosen?.personId,
+    location,
+  );
   const { timetable } = find;
   const mine = bookings.useMyBookings(chosen ? { personId: chosen.personId } : {});
   const book = bookings.useBook();
   const cancel = bookings.useCancel();
   const buy = bookings.useBuy();
+  const ask = bookings.useAskPlace();
+  const takeBack = bookings.useTakeBackAsk();
+  const leave = bookings.useLeaveWaitlist();
+  const answerPlace = bookings.useAnswerFreePlace();
+  const tellMe = bookings.useTellMe();
+  const [leaving, setLeaving] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  // With the message: the plans and passes a class is in, or where they get what they are missing.
+  const [ways, setWays] = useState<Way[]>([]);
   // The classes the host said nothing they hold can pay for: they may pay for that one class.
   const [payable, setPayable] = useState<ReadonlySet<string>>(new Set());
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -380,6 +604,28 @@ export function Timetable({
     (opened && bookingFor(opened.id, mine.data?.bookings)) ?? null,
     now,
   );
+  // What the opened class needs: before it is booked, and on the booking.
+  const place =
+    opened &&
+    (bookingFor(opened.id, mine.data?.bookings) ?? waitingFor(opened.id, mine.data?.bookings));
+  const bring = useBring(
+    { useState },
+    bookings,
+    opened && opened.state !== "cancelled" && mine.data
+      ? place
+        ? { bookingId: place.id }
+        : { classId: opened.id, ...(chosen ? { forPersonId: chosen.personId } : {}) }
+      : null,
+    {
+      locked: Boolean(opened?.running),
+      who: chosen?.name ?? null,
+      later: Boolean(opened && !place && inTheWay(opened)),
+    },
+  );
+  // What they picked on the class's page, kept while something else is asked first.
+  const [said, setSaid] = useState<{ classId: string; gear: Bring["gear"] } | null>(null);
+  const gearFor = (klass: TimetableClass): Bring["gear"] =>
+    openId === klass.id ? bring.gear : said?.classId === klass.id ? said.gear : {};
   // A class that has started or ended since it was read: the host says what is on now.
   const passed = classes.some(
     (k) =>
@@ -404,8 +650,9 @@ export function Timetable({
   }
   const forPerson = chosen ? { id: chosen.personId, name: chosen.name } : null;
   const forWhom = forPerson ? { forPersonId: forPerson.id } : {};
-  const done = (text: string) => {
+  const done = (text: string, next: Way[] = []) => {
     setMessage(text);
+    setWays(next);
     void find.refetch().catch(() => undefined);
     mine.refetch?.();
   };
@@ -450,6 +697,16 @@ export function Timetable({
     return true;
   }
 
+  /** Pressed on its row, and it needs something: its own page asks how they have it. */
+  function gearAsked(klass: TimetableClass, result: BookResult | BuyResult): boolean {
+    if (result.result !== "refused" || result.reason !== "gear" || openId === klass.id) {
+      return false;
+    }
+    setMessage(null);
+    setOpenId(klass.id);
+    return true;
+  }
+
   /** A refusal until a parent or guardian signs: signed here, or a link sent. */
   function signingAsked(klass: TimetableClass, error: unknown, then: Then): boolean {
     const asked = signingRefusal(error);
@@ -473,6 +730,7 @@ export function Timetable({
           ...forWhom,
           ...(online ? { online: true } : {}),
           ...answers.of(klass.id, forPerson?.id),
+          ...gearFor(klass),
         }),
       );
     } catch (error) {
@@ -487,6 +745,7 @@ export function Timetable({
     const result = outcome.value;
     if (birthDateAsked(klass, result, online ? "online" : "book")) return;
     if (adultAsked(klass, result, online ? "online" : "book")) return;
+    if (gearAsked(klass, result)) return;
     if (result.result !== "refused") answers.forget(klass.id, forPerson?.id);
     const noUse =
       result.result === "refused" && (result.reason === "no_use" || result.reason === "used_up");
@@ -506,8 +765,47 @@ export function Timetable({
           ? `Booked${forPerson ? ` for ${forPerson.name}` : ""}: ${name}, ${classTime(klass)}.`
           : result.result === "waiting"
             ? `${name}: ${result.message}`
-            : refusalMessage(result)),
+            : result.result === "refused"
+              ? refusalMessage(result)
+              : // Held to pay for is the phone app's (stage 171); this never asks for it.
+                ""),
+      result.result === "refused" ? waysOf(result) : [],
     );
+  }
+
+  /** Where somebody can press to get what they are missing: the page it is on, or its classes. */
+  const goTo = (place: NeedsPlace): (() => void) | null => {
+    if (place.kind === "oneToOne") return onOneToOne ? () => onOneToOne(place.id) : null;
+    return () => {
+      setOpenId(null);
+      setMessage(null);
+      find.seeOnly(place.id);
+    };
+  };
+
+  /** What a refusal offers: each plan and pass that covers the class, or what comes first. */
+  function waysOf(refusal: Extract<BookResult, { result: "refused" }>): Way[] {
+    return [
+      ...(offerHref ? (refusal.offers ?? []) : []).map((offer) => ({
+        key: offer.id,
+        label: offer.title,
+        href: offerHref?.(offer) ?? "",
+      })),
+      ...needsPlaces(refusal.needs?.from ?? []).flatMap((place) => {
+        const onPress = goTo(place);
+        return onPress ? [{ key: place.key, label: place.label, onPress }] : [];
+      }),
+    ];
+  }
+
+  /** Asks for a place, or takes the ask back. */
+  async function asking(run: () => Promise<{ result: string; message?: string }>, said: string) {
+    try {
+      const answer = await run();
+      done(answer.result === "refused" ? (answer.message ?? "") : said);
+    } catch (error) {
+      done(purchaseErrorWords(error) ?? t("gym.needs.couldNot"));
+    }
   }
 
   async function pay(klass: TimetableClass, said: string | null = null) {
@@ -520,6 +818,7 @@ export function Timetable({
           classId: klass.id,
           ...forWhom,
           ...answers.of(klass.id, forPerson?.id),
+          ...gearFor(klass),
         }),
       );
     } catch (error) {
@@ -533,6 +832,7 @@ export function Timetable({
     const held = outcome.value;
     if (birthDateAsked(klass, held, "pay")) return;
     if (adultAsked(klass, held, "pay")) return;
+    if (gearAsked(klass, held)) return;
     if (held.result === "refused") {
       done(refusalMessage(held));
       return;
@@ -550,18 +850,27 @@ export function Timetable({
     payable,
     canPay: Boolean(payReturnUrl),
     preview,
-    busy: book.isPending || cancel.isPending || buy.start.isPending || buy.checkout.isPending,
+    bells: mine.data?.placeAlerts,
+    leaving,
+    busy: [ask, takeBack, book, cancel, buy.start, buy.checkout, leave, answerPlace, tellMe].some(
+      (w) => w.isPending,
+    ),
   };
   const on: TimetableHandlers = {
     open(klass) {
       setMessage(null);
+      setLeaving(null);
       setOpenId(klass.id);
+      // A coach may have ticked it off a moment ago: ask again.
+      if (klass.needs?.met === false) void find.refetch().catch(() => undefined);
     },
     book(klass, online) {
+      setSaid(openId === klass.id ? { classId: klass.id, gear: bring.gear } : null);
       setOpenId(null);
       void bookIt(klass, online);
     },
     pay(klass) {
+      setSaid(openId === klass.id ? { classId: klass.id, gear: bring.gear } : null);
       setOpenId(null);
       void pay(klass);
     },
@@ -570,8 +879,8 @@ export function Timetable({
       const { answer, withChildren } = await askToCancel(cancel.mutateAsync, booking.id);
       if (answer.result === "refused") done(refusalMessage(answer));
       else {
-        const { state, message } = answer;
-        setPreview({ classId: klass.id, state, message, withChildren });
+        const { state, message, fee = null } = answer;
+        setPreview({ classId: klass.id, state, message, fee, withChildren });
         setMessage(message);
       }
     },
@@ -581,6 +890,7 @@ export function Timetable({
         confirm: true,
         expect: asked.state,
         ...(asked.withChildren ? { withChildren: true } : {}),
+        expectFee: asked.fee ?? 0,
       });
       setPreview(null);
       done(
@@ -589,7 +899,76 @@ export function Timetable({
           : `${klass.title ?? "Class"}: ${result.message}`,
       );
     },
+    async answer(waiting, yes) {
+      // A must-have asked for since they joined the waitlist: said on this page first.
+      if (yes && !bring.ready()) return;
+      setOpenId(null);
+      try {
+        const outcome = await withAgreements(() =>
+          answerPlace.mutateAsync({ bookingId: waiting.id, yes }),
+        );
+        done(
+          outcome.kind === "done"
+            ? answered(outcome.value, waiting)
+            : outcome.kind === "due"
+              ? t("gym.waitlist.agreeFirst", {
+                  names: outcome.documents.map((d) => d.title).join(", "),
+                })
+              : outcome.message,
+        );
+      } catch (error) {
+        done(
+          signingRefusal(error)?.message || (purchaseErrorWords(error) ?? t("gym.waitlist.failed")),
+        );
+      }
+    },
+    async leave(waiting, sure = false) {
+      if (!sure) {
+        setLeaving(waiting.id);
+        return;
+      }
+      setOpenId(null);
+      setLeaving(null);
+      try {
+        const left = await leave.mutateAsync({ bookingId: waiting.id });
+        done(
+          left.result === "refused"
+            ? refusalMessage(left)
+            : `${waiting.title ?? "Class"}: you left the waitlist.`,
+        );
+      } catch {
+        done(t("gym.waitlist.failed"));
+      }
+    },
+    async tellMe(klass, turnOn) {
+      try {
+        const told = await tellMe.mutateAsync({ classId: klass.id, on: turnOn, ...forWhom });
+        if (told.result === "refused") {
+          setOpenId(null);
+          done(refusalMessage(told));
+        } else mine.refetch?.();
+      } catch {
+        setOpenId(null);
+        done(t("gym.waitlist.bellFailed"));
+      }
+    },
+    ask(klass) {
+      setOpenId(null);
+      void asking(
+        () => ask.mutateAsync({ classId: klass.id, ...forWhom }),
+        `${klass.title ?? "Class"}: ${t("gym.needs.askedLine")}`,
+      );
+    },
+    takeBack(klass, askId) {
+      setOpenId(null);
+      void asking(
+        () => takeBack.mutateAsync({ askId }),
+        t("gym.needs.takenBack", { className: klass.title ?? "Class" }),
+      );
+    },
+    goTo,
     keep() {
+      setLeaving(null);
       setPreview(null);
       setMessage(null);
     },
@@ -619,8 +998,52 @@ export function Timetable({
 
   return (
     <section className="grid gap-4" aria-label="Timetable">
+      {location ? (
+        <Field className="gap-1 text-sm">
+          <FieldLabel htmlFor={placeId}>Location</FieldLabel>
+          <Select
+            value={location}
+            onValueChange={(value) => {
+              setPicked(value);
+              setMessage(null);
+              setPreview(null);
+              setOpenId(null);
+            }}
+          >
+            <SelectTrigger id={placeId}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {locations.map((l) => (
+                <SelectItem key={l.id} value={l.id}>
+                  {l.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Field>
+      ) : null}
       {/* Not designed yet: the host's answer after a press (and the cancel's question). */}
-      {message ? <p role="status">{message}</p> : null}
+      {message ? (
+        <div className="grid gap-2">
+          <p role="status">{message}</p>
+          {ways.length ? (
+            <div className="flex flex-wrap gap-2">
+              {ways.map((way) =>
+                way.href ? (
+                  <Button key={way.key} asChild variant="outline" size="touch">
+                    <a href={way.href}>{way.label}</a>
+                  </Button>
+                ) : (
+                  <Button key={way.key} variant="outline" size="touch" onClick={way.onPress}>
+                    {way.label}
+                  </Button>
+                ),
+              )}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
       {/* Not designed yet: what must be agreed to before booking or paying. */}
       {due && agreements ? (
         <MemberAgreementStep
@@ -652,6 +1075,7 @@ export function Timetable({
         <AdultStep
           key={`${adult.klass.id}:${adult.asked.name}:${adult.asked.reason}`}
           asked={adult.asked}
+          gear={{ bookings, classId: adult.klass.id }}
           {...(adult.then === "pay" ? { continueLabel: "Pay" } : {})}
           onCancel={() => setAdult(null)}
           onAnswer={(answer) => {
@@ -704,7 +1128,12 @@ export function Timetable({
         }
         empty={find.empty()}
         more={find.more}
-        opened={opened ? openedClass(opened, data, link, on, now, self?.personId) : null}
+        opened={
+          opened
+            ? withGear(openedClass(opened, data, link, on, now, coachHref, self?.personId), bring)
+            : null
+        }
+        openedMore={<WhatToBring bring={bring} />}
         onClose={() => setOpenId(null)}
         sheet={{
           ...find.sheet,

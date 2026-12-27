@@ -33,6 +33,16 @@ then the other can stop half way, and leaves a child alone or an adult paying fo
 6. **On the website it is one order of two lines** at the drop-in price, since that order pays for
    both. An offer is judged on the child for both places: money off for new people comes off both
    when the child is new, whoever comes with them.
+7. **The adult is asked what their own booking would ask.** What the class needs first (ADR 2170), a hold,
+   one their health answers put on them included, and how they have each must-have (ADR 2390), wherever
+   the host makes their place: a pass, a paid class, one booked every week, a yes to a place that came
+   free. A level is asked of them too; the class's ages are not, since those are the child's. Their gear
+   is said with the child's booking (`agesOf.adult.gear`), kept for every week, and priced on their own
+   line of an order. Staff are never stopped by gear, here as elsewhere. The refusal says it is the
+   adult's, and an adult without what is needed leaves neither booked.
+8. **A late cancel of the two is one late cancel.** The child's has the fee, the free one and the miss.
+   The place made for the adult uses their class and nothing more (ADR 2240), whoever cancels, and the
+   words before the yes say so. Not turning up is still each person's own.
 
 ## Consequences
 
@@ -45,4 +55,5 @@ then the other can stop half way, and leaves a child alone or an adult paying fo
 ## Proof
 
 `apps/runner/test/bookings-adults.test.ts` ("an adult who needs a place", "an adult's
-place, given back by somebody else", "what must be agreed to first").
+place, given back by somebody else", "what must be agreed to first") and
+`apps/runner/test/bookings-adults-asked.test.ts` (needs, holds, gear, and the one fee).

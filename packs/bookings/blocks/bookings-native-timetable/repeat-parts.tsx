@@ -10,6 +10,7 @@ import {
   type AdultRefused,
   adultStill,
   type BookingsHooks,
+  type Bring,
   datesSaid,
   dayAndTime,
   keepLabel,
@@ -93,10 +94,14 @@ export function DatesPage({
   forPersonId,
   forName,
   asksAdult = false,
+  bring,
   onBack,
   onBooked,
 }: {
-  bookings: Pick<BookingsHooks, "useBookDates" | "useWithAdult">;
+  bookings: Pick<
+    BookingsHooks,
+    "useBookDates" | "useWithAdult" | "useWhatToBring" | "useChangeGear"
+  >;
   offer: RepeatOffer;
   className: string;
   zone: string | null;
@@ -104,6 +109,8 @@ export function DatesPage({
   forName?: string | undefined;
   /** The class asks for an adult with a child, or for a tick (stage 167): asked once for them all. */
   asksAdult?: boolean;
+  /** What they picked on the class's page, for each of the dates. */
+  bring?: Pick<Bring, "gear" | "eachTime" | "data"> | undefined;
   onBack: () => void;
   /** What came of them, in words. */
   onBooked: (said: string) => void;
@@ -127,7 +134,7 @@ export function DatesPage({
     setProblem(null);
     const given = { ...comes, ...answered };
     setComes(given);
-    const still = adultStill(adults.data, forName ?? null, given);
+    const still = adultStill(adults.data, forName ?? null, given, bring?.data);
     setAsked(still);
     if (still) return;
     try {
@@ -135,6 +142,7 @@ export function DatesPage({
         classIds: wanted.map((date) => date.classId),
         ...(forPersonId ? { forPersonId } : {}),
         ...given,
+        ...bring?.gear,
       });
       const said = datesSaid(dates, zone);
       // None of them booked is a refusal: it stays here, with the dates.
@@ -150,6 +158,7 @@ export function DatesPage({
       <AdultStep
         key={asked.reason}
         asked={asked}
+        {...(first ? { gear: { bookings, classId: first } } : {})}
         back={t("gym.repeat.datesRow")}
         onBack={() => setAsked(null)}
         submitLabel={t("gym.repeat.bookDates", { count: wanted.length })}
@@ -188,7 +197,8 @@ export function DatesPage({
         </Screen>
       </View>
       <ActionBar
-        hasLine={false}
+        hasLine={Boolean(bring?.eachTime)}
+        line={bring?.eachTime ?? undefined}
         actions={
           <Button
             size="large"

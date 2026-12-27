@@ -28,7 +28,12 @@ import { PlanEditor } from "./plan-editor.tsx";
 
 type Hooks = Pick<
   MembershipsHooks,
-  "useStaffPlans" | "useSavePlan" | "usePlanChoices" | "useProofKinds" | "useStaffPassTypes"
+  | "useStaffPlans"
+  | "useSavePlan"
+  | "usePlanChoices"
+  | "useProofKinds"
+  | "useNeedsChoices"
+  | "useStaffPassTypes"
 >;
 
 const NEW = "new";
@@ -109,6 +114,8 @@ export function PlansAndPasses({
         plan={plan}
         plans={plans.data.plans}
         currency={currency}
+        leaving={plans.data.leaving}
+        locations={plans.data.locations}
         proofsHref={links ? "/settings/proof" : undefined}
         backHref={links?.screen("plans")}
         recordHref={plan && links ? links.record(PLAN, plan.id) : undefined}

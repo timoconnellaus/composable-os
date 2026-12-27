@@ -6,11 +6,18 @@
 // and who marked it first when two coaches tick at once are the host's answers, shown as they
 // come. Nothing here shows what anyone paid with.
 import type { BookingsHooks, MarkResult } from "@composable-os/pack-bookings/client";
-import { classTime, withAdultLine } from "@composable-os/pack-bookings/client";
+import {
+  classTime,
+  gearToHandOver,
+  missingLabel,
+  withAdultLine,
+} from "@composable-os/pack-bookings/client";
+import { t } from "@composable-os/pack-bookings/messages";
 import { useState } from "react";
 import { View } from "react-native";
 import { Button } from "../native-base/button.tsx";
 import { List } from "../native-base/list.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Row } from "../native-base/row.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
@@ -24,6 +31,7 @@ const STATE_LABEL: Record<string, string> = {
   booked: "Booked",
   attended: "Came",
   no_show: "Did not come",
+  no_show_excused: "Did not come",
   waiting: "Waiting",
 };
 
@@ -47,11 +55,7 @@ export function ClassListScreen({
   }
   return (
     <Screen title="Today's classes">
-      {day.isPending ? (
-        <Text tone="muted" accessibilityRole="progressbar">
-          Loading the classes…
-        </Text>
-      ) : null}
+      {day.isPending ? <PageSkeleton shape="list" label="the classes" /> : null}
       {day.error ? <Text accessibilityRole="alert">We could not load today's classes.</Text> : null}
       {day.data ? (
         <List empty="No classes today.">
@@ -103,11 +107,7 @@ function ClassRoster({
   return (
     <Screen title={list.data?.class.title ?? "Class list"}>
       <Button label="Back to today's classes" quiet onPress={onBack} />
-      {list.isPending ? (
-        <Text tone="muted" accessibilityRole="progressbar">
-          Loading the list…
-        </Text>
-      ) : null}
+      {list.isPending ? <PageSkeleton shape="list" label="the list" /> : null}
       {list.error ? <Text accessibilityRole="alert">We could not load the list.</Text> : null}
       {message ? <Text accessibilityRole="alert">{message}</Text> : null}
       {list.data ? (
@@ -115,6 +115,9 @@ function ClassRoster({
           <Text>
             {classTime(list.data.class)} · {list.data.class.booked} booked of{" "}
             {list.data.class.places ?? "unlimited"}
+            {list.data.gearLine
+              ? ` · ${t("gym.bring.classNeeds", { line: list.data.gearLine })}`
+              : ""}
           </Text>
           <List empty="Nobody is booked yet.">
             {list.data.bookings
@@ -126,7 +129,11 @@ function ClassRoster({
                   <View key={booking.id}>
                     <Row
                       title={withAdultLine(name, booking.adult)}
-                      detail={`${STATE_LABEL[booking.state ?? ""]}${booking.markedBy ? ` (${booking.markedBy})` : ""}${booking.onHold ? " · On hold" : ""}${booking.healthNote ? " · Health note" : ""}`}
+                      detail={`${STATE_LABEL[booking.state ?? ""]}${booking.markedBy ? ` (${booking.markedBy})` : ""}${booking.onHold ? " · On hold" : ""}${booking.missing ? ` · ${missingLabel(list.data?.needs, booking)}` : ""}${booking.healthNote ? ` · Health note${booking.healthLine ? `: ${booking.healthLine}` : ""}` : ""}${gearToHandOver(
+                        booking.gear,
+                      )
+                        .map((line) => ` · ${line}`)
+                        .join("")}`}
                     />
                     {booking.state === "booked" || booking.state === "no_show" ? (
                       <Button

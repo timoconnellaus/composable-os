@@ -63,6 +63,7 @@ export {
   defineProduct,
   type GetStartedItem,
   isProductTheme,
+  itemKey,
   itemRef,
   type Menu,
   type MenuPlace,
@@ -78,6 +79,8 @@ export {
   SETUP_REQUIREMENTS,
   type SetupRequirement,
   type SetupScreen,
+  type StaffRole,
+  type StaffRoleWords,
   sliceOfPlace,
   tabItems,
 } from "./product.ts";
@@ -108,3 +111,33 @@ export {
   setupRefusal,
 } from "./setup.ts";
 export { checkSetup } from "./setup-check.ts";
+export { checkSideMenu } from "./side-check.ts";
+export {
+  ACCESS_PAGES,
+  type AccessPageId,
+  SIDE_AREAS_MAX,
+  SIDE_BAR_MAX,
+  SIDE_CELL_ABOUT,
+  SIDE_CELL_AMOUNT,
+  SIDE_CELL_KIND,
+  SIDE_CELL_RECORD,
+  SIDE_CELL_WHEN,
+  SIDE_CREATES,
+  SIDE_MANAGER,
+  SIDE_PAGES_MAX,
+  SIDE_ROW_PAGES,
+  SIDE_SETTINGS,
+  SIDE_SETTINGS_PAGE,
+  type SideAdd,
+  type SideArea,
+  type SideCreate,
+  type SideMenu,
+  type SidePage,
+  type SideRole,
+  type SideRow,
+  type SideSettingsGroup,
+  type SideSettingsItem,
+  type SideTab,
+  type SideView,
+} from "./side-menu.ts";
+export { isSideMenu } from "./side-shape.ts";

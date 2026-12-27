@@ -3,10 +3,11 @@
 // The app puts it on Book beside the classes, and the page of one already booked on Calendar
 // (calendar-opener.tsx):
 //
-//   const rooms = useRoomsPart({ bookings, agreements, mediaUrl });
+//   const rooms = useRoomsPart({ bookings, agreements, mediaUrl, pay });
 //   memberTabs({ …, book: rooms ? [rooms] : [], calendar: calendarTab({ …, openers }) })
 //
 // A business with no room open to customers has no such switch at all.
+import type { PayInApp } from "@composable-os/client";
 import type { BookingsHooks } from "@composable-os/pack-bookings/client";
 import { roomBookedLine } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
@@ -14,11 +15,11 @@ import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import {
   CouldNotLoad,
-  Loading,
   type OneToOneAgreements,
 } from "../bookings-native-one-to-ones/book-one-to-one.tsx";
 import { EmptyState } from "../native-base/empty-state.tsx";
 import { Banner, Notice, NoticeBar } from "../native-base/notice.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import type { TabPartContext } from "../native-base/tab-parts.tsx";
 import { theme } from "../native-base/theme.ts";
@@ -29,6 +30,8 @@ export interface RoomsProps {
   bookings: BookRoomHooks & Pick<BookingsHooks, "useRooms" | "useCancelRoom">;
   agreements?: OneToOneAgreements;
   mediaUrl?: (id: string, width: number) => string;
+  /** Paying by card in the app (stage 171). Without it a room is paid for at the business. */
+  pay?: PayInApp;
 }
 
 export interface RoomsPart {
@@ -48,7 +51,7 @@ export function roomsPart(props: RoomsProps): RoomsPart {
 
 /** The part, once the business opens a room to customers; nothing until then. */
 export function useRoomsPart(props: RoomsProps): RoomsPart | null {
-  const { bookings, agreements, mediaUrl } = props;
+  const { bookings, agreements, mediaUrl, pay } = props;
   const offered = (bookings.useRooms().data?.rooms.length ?? 0) > 0;
   return useMemo(
     () =>
@@ -57,9 +60,10 @@ export function useRoomsPart(props: RoomsProps): RoomsPart | null {
             bookings,
             ...(agreements ? { agreements } : {}),
             ...(mediaUrl ? { mediaUrl } : {}),
+            ...(pay ? { pay } : {}),
           })
         : null,
-    [offered, bookings, agreements, mediaUrl],
+    [offered, bookings, agreements, mediaUrl, pay],
   );
 }
 
@@ -70,6 +74,7 @@ export function RoomsScreen({
   bookings,
   agreements,
   mediaUrl,
+  pay,
   context,
 }: RoomsProps & { context: Pick<TabPartContext, "from"> }) {
   const offered = bookings.useRooms();
@@ -109,6 +114,14 @@ export function RoomsScreen({
         mediaUrl={mediaUrl}
         back={t("gym.room.title")}
         onBack={() => setOpened(null)}
+        pay={pay}
+        onSaid={(message) => {
+          setOpened(null);
+          setProblem(null);
+          // Paid for: taking it back is a refund, so there is no Undo.
+          setNotice({ message, undo: null });
+          void offered.refetch?.();
+        }}
         onBooked={(made, forName) => {
           setOpened(null);
           setProblem(null);
@@ -131,7 +144,7 @@ export function RoomsScreen({
           {offered.error ? (
             <CouldNotLoad onAgain={() => void offered.refetch?.()} />
           ) : !offered.data ? (
-            <Loading />
+            <PageSkeleton shape="cards" label="the rooms" />
           ) : rooms.length ? (
             rooms.map((r) => (
               <RoomCard

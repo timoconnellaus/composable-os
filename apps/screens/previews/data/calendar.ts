@@ -123,11 +123,17 @@ export const familyBookings = ({
       personId: e.person.id,
       state: e.state,
       position: e.state === "waiting" ? 2 : null,
+      place: null,
+      answerBy: null,
+      fromWaitlist: false,
+      freeMinutes: null,
       holderId: "mem_1",
       bookedAt: at("12:00", dayAfter(-3)),
       // Free to cancel until an hour before.
       cancelBy:
         e.state === "booked" ? new Date(Date.parse(e.startsAt) - 3_600_000).toISOString() : null,
+      freeEnded: null,
+      cannotCancel: false,
       changeBy:
         e.state === "booked" ? new Date(Date.parse(e.startsAt) - 3_600_000).toISOString() : null,
       dropInOrderId: null,
@@ -139,6 +145,7 @@ export const familyBookings = ({
       classState: "scheduled",
       staffMember: e.who,
       room: e.place,
+      location: null,
       stream: null,
       cancelledReason: null,
       standsInFor: null,
@@ -149,6 +156,7 @@ export const familyBookings = ({
       asked: { ...NOTHING_ASKED, under: e.with ? 8 : null },
     }),
   ),
+  placeAlerts: [],
 });
 
 /** Priya has Strength every Monday: today's is booked, and the next two book themselves. */
@@ -175,6 +183,7 @@ export const familyRepeats = (): BookingsOperations["x.bookings.repeats"]["outpu
         endsAt: at("19:30", dayAfter(ahead)),
         staffMember: "Jonah Reyes",
         room: "Main floor",
+        location: null,
         bookingId: ahead ? null : "bk_strength",
         state: ahead ? ("opens" as const) : ("booked" as const),
         opensAt: ahead ? at("08:00", dayAfter(ahead - 5)) : null,

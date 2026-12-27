@@ -22,6 +22,7 @@ import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { PageCount } from "../ui-page-header/page-header.tsx";
 import { PageHeader } from "../ui-page-layout/page-layout.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { Pressable } from "../ui-pressable/pressable.tsx";
 import {
   Select,
@@ -143,7 +144,14 @@ export function PipelinesBoard({
     briefs.flatMap((read) => read.data?.items ?? []).map((b) => [`${b.object}:${b.id}`, b]),
   );
 
-  if (board.isPending) return <p aria-busy="true">Loading…</p>;
+  if (board.isPending) {
+    return (
+      <div className="flex min-w-0 flex-col">
+        <PageHeader title={words.title} />
+        <PageSkeleton shape="board" label={words.title} className="px-4 pt-3 sm:px-6" />
+      </div>
+    );
+  }
   if (board.error || !board.data) {
     return <FieldError>The board could not be loaded. Try again soon.</FieldError>;
   }

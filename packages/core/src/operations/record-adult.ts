@@ -4,6 +4,7 @@
 import { placeForAdult, releaseAdult } from "../ages/adults.ts";
 import { enforceAdultEntry } from "../agreements/enforce.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
+import { enforceNeedsEntry } from "../needs/enforce.ts";
 import type { HandlerContext, RecordChange } from "../operation.ts";
 import type { Mover, TransitionOutcome } from "../records/transitions.ts";
 import { createRecord } from "./record-create.ts";
@@ -12,12 +13,18 @@ import { updateRecord } from "./record-update.ts";
 
 type Values = Record<string, unknown>;
 
-const codeFor = (ctx: HandlerContext, object: ObjectDefinition, by: Mover) => ({
+const codeFor = (ctx: HandlerContext, object: ObjectDefinition, by: Mover, asks?: Mover) => ({
   create: async (values: Values, seamSet: ReadonlySet<string>) => {
-    // The host's own records are not asked for agreements; this adult has not been asked yet.
-    const adult = values[object.agesOf?.person as string];
-    if (by === "host") await enforceAdultEntry(ctx, object, String(adult));
-    return createRecord(ctx, object, values, { by, seamSet });
+    // The host's own records are not asked what somebody needs first, nor for agreements; this adult
+    // has not been asked yet. A hold and a health answer stop any booking, the host's too.
+    if (by === "host") {
+      await enforceNeedsEntry(ctx, object, null, values, "customer", { written: values });
+      // With `asks`, the engine asks for the agreements as it makes it.
+      if (!asks) {
+        await enforceAdultEntry(ctx, object, String(values[object.agesOf?.person as string]));
+      }
+    }
+    return createRecord(ctx, object, values, { by, asks, seamSet });
   },
   // Used only to give back a place the host made for an adult (releaseAdult).
   update: (id: string, values: Values) =>
@@ -54,13 +61,13 @@ export async function adultWithNew(
   after: Values,
   adult: string | null,
   by: Mover,
-  onAdult?: (id: string) => void,
+  paid?: { values: Values; made: (id: string) => void },
 ): Promise<void> {
   if (!object.agesOf?.adult?.as) return;
   const code = codeFor(ctx, object, by);
   if (adult) {
-    const id = await placeForAdult(ctx, object, after, adult, code);
-    onAdult?.(id);
+    const id = await placeForAdult(ctx, object, after, adult, code, paid?.values);
+    paid?.made(id);
     return;
   }
   const moved =
@@ -84,10 +91,12 @@ export async function adultWithChange(
   after: Values,
   outcome: TransitionOutcome,
   by: Mover,
+  /** The host's move on somebody's own yes to a place that came free (ADR 2250). */
+  asks?: Mover,
 ): Promise<void> {
   const spec = object.agesOf?.adult;
-  if (!spec?.as || by === "host") return;
-  const code = codeFor(ctx, object, by);
+  if (!spec?.as || (by === "host" && !asks)) return;
+  const code = codeFor(ctx, object, by, asks);
   const was = before[spec.with] ?? null;
   const left = outcome.moved !== null && !spec.states.includes(outcome.moved.id);
   if (was !== null && (left || was !== (after[spec.with] ?? null))) {

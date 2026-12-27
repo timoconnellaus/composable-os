@@ -4,6 +4,7 @@
 // are the host's; these only read its answers.
 import { agreementRefusal, hostDetails } from "@composable-os/client";
 import { t } from "../messages/en.ts";
+import { type Bring, type ReactState, useBring, type WhatToBring } from "./bring.ts";
 import type { BookingsHooks, CancelResult, MyBooking } from "./index.ts";
 import { noAnswer, type UseState } from "./one-to-ones.ts";
 
@@ -33,7 +34,13 @@ export interface AdultAsked {
 
 /** What the host needs before it books: who comes, or a tick. */
 export interface AdultRefused {
-  reason: "adult_needed" | "adult_is_child" | "adult_full" | "adult_place" | "tick_needed";
+  reason:
+    | "adult_needed"
+    | "adult_is_child"
+    | "adult_full"
+    | "adult_place"
+    | "adult_gear"
+    | "tick_needed";
   /** The host's sentence: "Leo is 9. An adult must be with Leo." */
   message: string;
   /** Who it is for, by first name; null: the one asking. */
@@ -43,6 +50,8 @@ export interface AdultRefused {
   adults: { personId: string; name: string; self: boolean }[];
   /** The business's own words to tick. */
   tick: string | null;
+  /** With `adult_gear`: the adult who says how they have what it needs. */
+  adult?: { personId: string };
 }
 
 /** What the host answers before a booking: whether an adult is needed, and who can come. */
@@ -53,7 +62,7 @@ export interface AdultFound extends AdultAsked {
 
 /** What they answered, sent with the booking. */
 export interface AdultAnswer {
-  adult?: { personId: string } | { name: string };
+  adult?: ({ personId: string } | { name: string }) & Bring["gear"];
   ticked?: string;
 }
 
@@ -62,6 +71,7 @@ const ASKS: readonly AdultRefused["reason"][] = [
   "adult_is_child",
   "adult_full",
   "adult_place",
+  "adult_gear",
   "tick_needed",
 ];
 
@@ -72,6 +82,7 @@ export function adultAsk(answer: {
   message?: string;
   adult?:
     | {
+        personId: string | null;
         name: string | null;
         self: boolean;
         place: boolean;
@@ -82,18 +93,26 @@ export function adultAsk(answer: {
 }): AdultRefused | null {
   const reason = ASKS.find((one) => one === answer.reason);
   if (answer.result !== "refused" || !reason || !answer.adult) return null;
-  const { name, self, place, tick, adults } = answer.adult;
-  return { reason, message: answer.message ?? "", name: self ? null : name, place, tick, adults };
+  const { personId, name, self, place, tick, adults } = answer.adult;
+  return {
+    reason,
+    message: answer.message ?? "",
+    name: self ? null : name,
+    place,
+    tick,
+    adults,
+    ...(reason === "adult_gear" && personId ? { adult: { personId } } : {}),
+  };
 }
 
 /**
  * The rule about an adult staff may book past ("Book anyway", ADR 2270), as the refusal names it: the
- * code goes in `anyway.rules`. Null when refused for another, or for a child named as the adult, which
- * nobody passes.
+ * code goes in `anyway.rules`. Null when refused for another, for a child named as the adult, which
+ * nobody passes, or for the adult's gear, which staff are never refused for.
  */
 export function adultRule(answer: { reason?: string }) {
   const rule = ASKS.find((one) => one === answer.reason);
-  return rule && rule !== "adult_is_child" ? rule : null;
+  return rule && rule !== "adult_is_child" && rule !== "adult_gear" ? rule : null;
 }
 
 /**
@@ -118,6 +137,8 @@ export function adultStill(
   found: AdultFound | undefined,
   name: string | null,
   given: AdultAnswer = {},
+  /** What the class asks everyone to have: an adult with a place says theirs too. */
+  needs?: Pick<WhatToBring, "gear">,
 ): AdultRefused | null {
   if (!found) return null;
   const { place, tick, adults, under } = found;
@@ -127,6 +148,11 @@ export function adultStill(
   }
   if (tick && given.ticked !== tick) {
     return { reason: "tick_needed", message: "", name, place, tick, adults };
+  }
+  const { adult } = given;
+  if (place && adult && "personId" in adult && !adult.gear && needs?.gear.some((g) => g.must)) {
+    const { personId } = adult;
+    return { reason: "adult_gear", message: "", name, place, tick, adults, adult: { personId } };
   }
   return null;
 }
@@ -148,6 +174,7 @@ export function adultAnswerOf(booking: {
 /** What the page that asks is called: "Who is staying with Leo?" */
 export function adultQuestion(asked: Pick<AdultRefused, "reason" | "place" | "name">): string {
   if (asked.reason === "tick_needed") return t("gym.adult.beforeYouBook");
+  if (asked.reason === "adult_gear") return t("gym.adult.whatYouNeed");
   const name = asked.name ?? t("gym.adult.you");
   return t(asked.place ? "gym.adult.whoComes" : "gym.adult.whoStays", { name });
 }
@@ -155,6 +182,7 @@ export function adultQuestion(asked: Pick<AdultRefused, "reason" | "place" | "na
 /** What it says first: why it is asked, or what was wrong with the last answer. */
 export function adultLine(asked: AdultRefused): string | null {
   if (asked.reason === "tick_needed") return null;
+  if (asked.reason === "adult_gear") return t("gym.adult.yourGear");
   return asked.reason === "adult_needed" && asked.place
     ? `${asked.message} ${t("gym.adult.bothBooked")}`
     : asked.message;
@@ -204,6 +232,27 @@ export async function askToCancel(
     answer:
       both.result === "refused" ? both : { ...both, message: `${answer.message} ${both.message}` },
     withChildren: true,
+  };
+}
+
+/** Where the adult's own gear is asked about: the class they have a place in too. */
+export interface AdultGearOf {
+  bookings: Pick<BookingsHooks, "useWhatToBring" | "useChangeGear">;
+  classId: string;
+}
+
+/**
+ * What the adult says about their own gear, asked after the child's (ADR 2271): only what is asked,
+ * since the class's page has said the rest. `answer` is null until each must-have is said.
+ */
+export function useAdultGear(react: ReactState, of: AdultGearOf, asked: AdultRefused) {
+  const bring = useBring(react, of.bookings, { classId: of.classId });
+  return {
+    bring: { ...bring, know: [], rules: [] },
+    answer: (): AdultAnswer | null =>
+      asked.adult && bring.data && bring.ready()
+        ? { adult: { ...asked.adult, ...bring.gear } }
+        : null,
   };
 }
 

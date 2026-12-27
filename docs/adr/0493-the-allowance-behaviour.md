@@ -194,6 +194,12 @@ Hyperdrive; the decision stands. Writes of one client still run one at a time: e
 takes the client's advisory lock first, at `READ COMMITTED` (stage 67, "Writes, guards and the
 lock").
 
+## Note (2026-12-25, stage 168, ADR 2281): a condition on where it works
+
+A condition may be `worksAt: true`: the spender's field is a location, and the holder's own
+`worksAt` says whether it works there (every location, its Person's home, or chosen ones). It is
+asked where `in`, `atLeast` and `below` are, and refuses with `not_at_location`.
+
 ## Amended 2026-12-25 (stage 152, [ADR 2120](2120-lengths-uses-and-paying-at-the-business.md))
 
 A spender may spend more than one use (`units`), read by the host when the record is made and kept on

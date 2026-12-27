@@ -22,10 +22,13 @@ import { ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { KIND_LABELS } from "#/components/settings/agreement-labels";
 import { formatDateTime } from "#/lib/format";
+import { opensWith, read } from "#/lib/page-reads";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/agreements/")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "list" },
+  loader: (page) =>
+    opensWith(page, [read("agreement.list", { retired: false }), read("agreement.points", {})]),
   component: AgreementsPage,
 });
 
@@ -46,6 +49,9 @@ function AgreementsPage() {
       </Button>
       <Button asChild variant="outline" className="w-fit">
         <Link to="/settings/agreements/health">Health forms</Link>
+      </Button>
+      <Button asChild variant="outline" className="w-fit">
+        <Link to="/settings/health">What a yes on a health question does</Link>
       </Button>
       <Button asChild variant="outline" className="w-fit">
         <Link to="/settings/agreements/kept">Kept after erase</Link>
@@ -80,6 +86,9 @@ function AgreementsPage() {
                   </Link>
                   <Badge variant="secondary">{KIND_LABELS[doc.kind] ?? doc.kind}</Badge>
                   <Badge variant={doc.state === "live" ? "default" : "outline"}>{doc.state}</Badge>
+                  {doc.numbersChanged.length ? (
+                    <Badge variant="warning">Needs a new version</Badge>
+                  ) : null}
                   <span className="text-muted-foreground text-sm">
                     {doc.current ? `Version ${doc.current.number}` : "Not published"}
                     {doc.scheduled

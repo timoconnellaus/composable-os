@@ -84,6 +84,9 @@ export const ID_PREFIXES = {
   subscriptionOffer: "sof",
   /** A plan change or a pause the host asked a subscription's provider for (ADRs 0530, 0531). */
   subscriptionChange: "sbc",
+  /** Somebody leaving a subscription, and an email about its terms (stage 161, ADR 2212). */
+  subscriptionLeaving: "sbl",
+  subscriptionMail: "sbm",
   /** A native app's signed-in session on the HTTP surface (stage 23, ADR 0419). */
   deviceSession: "dvs",
   /** A change of a customer account's sign-in address, waiting for its code (stage 48, ADR 0712). */
@@ -112,6 +115,11 @@ export const ID_PREFIXES = {
   guardianSigning: "gsg",
   ageStep: "ags",
   familyMail: "fml",
+  /** A yes on a health form to look at (stage 177, ADR 2370), what was sent, said and emailed. */
+  healthCheck: "hck",
+  healthSent: "hst",
+  healthDecision: "hdn",
+  healthMail: "hml",
   /** An amount for someone's next payment, a payment that failed, and an email about it (stage 160). */
   pendingCharge: "pch",
   owedPayment: "owp",
@@ -119,6 +127,9 @@ export const ID_PREFIXES = {
   /** A time a Person came in, and what happened at the door (stage 169, ADR 2290). */
   visit: "vis",
   doorEvent: "dre",
+  // Stage 186 (ADR 2460): a certificate staff are asked for, and one a person holds.
+  certificate: "crt",
+  staffCertificate: "sct",
   /** Stage 56 (ADR 0831): a staff account that looks after a Person. */
   personCarer: "pcr",
   /** A kind of note and its template (stage 56 step 2, ADR 0833). */
@@ -211,6 +222,8 @@ export const ID_PREFIXES = {
   accountingReadback: "acr",
   /** A conversation in the shared inbox (stage 36, ADR 0740). */
   conversation: "cnv",
+  chatOpening: "cho",
+  chatReport: "crp",
   /** A saved reply in the shared inbox, a staff member's own or shared (stage 36, ADR 0749). */
   savedReply: "svr",
   /** A journey: steps the host takes for one Person at a time (stage 53, ADR 0800). */

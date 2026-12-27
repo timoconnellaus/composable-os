@@ -11,6 +11,7 @@ import {
 import { calendarTab } from "../../../packs/bookings/blocks/bookings-native-calendar/calendar-tab.tsx";
 import { fakeClient, react } from "../src/fake.ts";
 import { family } from "./data/bookings.ts";
+import { socksToBorrow } from "./data/bring.ts";
 import { familyBookings, familyCalendar, familyRepeats } from "./data/calendar.ts";
 
 const calendar = createCalendarHooks(
@@ -22,6 +23,8 @@ const bookings = createBookingsHooks(
   fakeClient<BookingsOperations>(BOOKINGS_HOOKS_CALL, {
     "x.bookings.mine": familyBookings,
     "me.family": family,
+    "x.bookings.going": { going: null },
+    "x.bookings.whatToBring": socksToBorrow,
     "x.bookings.repeats": familyRepeats,
   }),
 );

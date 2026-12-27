@@ -14,6 +14,7 @@ import {
 } from "@composable-os/ui/components/card";
 import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
+import { NeedsPick } from "@composable-os/ui/components/needs-pick";
 import { OptionCard } from "@composable-os/ui/components/option-card";
 import { RadioGroup } from "@composable-os/ui/components/radio-group";
 import { SelectItem } from "@composable-os/ui/components/select";
@@ -25,6 +26,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { ErrorState } from "#/components/empty-state";
 import { PageLayout, SaveBar } from "#/components/layout/page-layout";
+import { LocationPick, locationSearch } from "#/components/locations/location-pick";
 import {
   ChoiceRow,
   type HoursRow,
@@ -35,10 +37,19 @@ import {
 } from "#/components/settings/opening-hours";
 import { formatDate } from "#/lib/format";
 import { callOp } from "#/lib/operations";
+import { opensWith, read } from "#/lib/page-reads";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/getting-in")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "form" },
+  validateSearch: locationSearch,
+  loaderDeps: ({ search }) => ({ ...search }),
+  loader: (page) =>
+    opensWith(page, [
+      read("door.settings.get", page.deps),
+      read("needs.choices", {}),
+      read("location.list", {}),
+    ]),
   component: GettingInPage,
 });
 
@@ -56,6 +67,7 @@ const FIELDS = [
   "helpPhone",
   "defibrillator",
   "firstAid",
+  "needs",
 ] as const;
 
 interface PlanDraft {
@@ -82,6 +94,7 @@ export function draftOf(door: Door): Draft {
     helpPhone: door.helpPhone,
     defibrillator: door.defibrillator,
     firstAid: door.firstAid,
+    needs: door.needs,
     code: "",
     plans: Object.fromEntries(
       door.plans.map((p) => [
@@ -100,7 +113,7 @@ export function changeOf(door: Door, draft: Draft): Change | null {
   for (const field of FIELDS) {
     const value = draft[field];
     const now = typeof value === "string" ? blank(value) : value;
-    if (now !== door[field]) change[field] = now;
+    if (JSON.stringify(now) !== JSON.stringify(door[field])) change[field] = now;
   }
   const plans = door.plans.flatMap((p) => {
     const now = draft.plans[keyOf(p)];
@@ -211,8 +224,10 @@ function NumberSentence({
 
 function GettingInPage() {
   const { isAdmin } = Route.useRouteContext();
-  const door = useOp("door.settings.get", {});
-  if (door.data) return <DoorEditor door={door.data} isAdmin={isAdmin} />;
+  const door = useOp("door.settings.get", Route.useSearch());
+  // Another location's page starts afresh, with nothing typed for the one before.
+  if (door.data)
+    return <DoorEditor key={door.data.location.id} door={door.data} isAdmin={isAdmin} />;
   return (
     <PageLayout title="Getting in" back={{ to: "/settings", label: "Settings" }}>
       {door.isError ? (
@@ -233,6 +248,8 @@ function GettingInPage() {
 
 function DoorEditor({ door, isAdmin }: { door: Door; isAdmin: boolean }) {
   const save = useOpMutation("door.settings.update", { invalidates: ["door."] });
+  // Empty where nothing here can be needed (no levels pack), and then the line is not there.
+  const needed = useOp("needs.choices", {});
   const setCode = useOpMutation("door.code.set", { invalidates: ["door."] });
   // Null: nothing changed on this page, so what the host says is shown.
   const [edited, setEdited] = useState<Draft | null>(null);
@@ -244,14 +261,16 @@ function DoorEditor({ door, isAdmin }: { door: Door; isAdmin: boolean }) {
   const problems = problemsOf(door, draft);
   const shown = checked ? problems : { code: null, plans: {} };
   const busy = save.isPending || setCode.isPending;
+  const location = door.location.id;
+  const navigate = Route.useNavigate();
 
   async function onSave() {
     setChecked(true);
     if (problems.code || Object.keys(problems.plans).length) return;
     try {
       // The code first: people are shown one only once there is one.
-      if (newCode) await setCode.mutateAsync({ code: newCode });
-      if (change) await save.mutateAsync(change);
+      if (newCode) await setCode.mutateAsync({ location, code: newCode });
+      if (change) await save.mutateAsync({ location, ...change });
       toast.success(newCode ? "Saved. The new code shows in the app now." : "Saved");
       setEdited(null);
       setChecked(false);
@@ -288,6 +307,12 @@ function DoorEditor({ door, isAdmin }: { door: Door; isAdmin: boolean }) {
       }
     >
       <div className="flex flex-col gap-4">
+        {/* One location's door at a time. Not while something typed here would be lost. */}
+        <LocationPick
+          value={location}
+          disabled={change !== null || newCode !== ""}
+          onChange={(id) => void navigate({ search: id ? { location: id } : {}, replace: true })}
+        />
         {isAdmin ? null : (
           <p className="text-sm text-muted-foreground">Only admins can change these.</p>
         )}
@@ -380,6 +405,12 @@ function DoorEditor({ door, isAdmin }: { door: Door; isAdmin: boolean }) {
               disabled={!isAdmin}
             />
             <Documents titles={door.documents.door} none="They sign nothing extra." />
+            <NeedsPick
+              lists={needed.data?.lists ?? []}
+              value={draft.needs}
+              onChange={(needs) => edit({ needs })}
+              disabled={!isAdmin}
+            />
           </CardContent>
         </Card>
         <Card>
@@ -473,7 +504,7 @@ function DoorCode({
   async function show() {
     setFailed(null);
     try {
-      setSeen((await callOp("door.code.get", {})).code);
+      setSeen((await callOp("door.code.get", { location: door.location.id })).code);
     } catch (error) {
       setFailed(errorMessage(error));
     }

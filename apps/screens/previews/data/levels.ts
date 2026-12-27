@@ -21,6 +21,7 @@ const skill = (name: string) => ({
   video: null,
   runsOutAfter: null,
   auto: null,
+  from: null,
 });
 
 export const juniors: Set = {
@@ -77,6 +78,7 @@ export const sets: Out<"x.levels.sets"> = {
     { id: "ct_strength", name: "Strength" },
     { id: "ct_open", name: "Open gym" },
   ],
+  oneToOnes: [{ id: "svc_induction", name: "Induction" }],
 };
 
 const look = (name: string) => {

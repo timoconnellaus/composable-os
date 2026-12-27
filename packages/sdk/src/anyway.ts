@@ -19,6 +19,7 @@ export const ANYWAY_RULES = [
   { value: "adult_full", label: "More children than one adult brings" },
   { value: "adult_place", label: "The adult has no place" },
   { value: "tick_needed", label: "Not ticked" },
+  { value: "needs", label: "Without what it needs" },
   { value: "person_on_hold", label: "On hold" },
   { value: "person_limited", label: "Outside what they can book" },
   { value: "who_can", label: "Not who it is for" },
@@ -44,9 +45,9 @@ export const anywaySchema = z
   })
   .strict()
   .describe(
-    "Go ahead although a rule says no (their age, no date of birth, no adult with a child, on hold, " +
-      "outside what they can book, not who it is for, before booking opens or after it closes, or " +
-      "past a limit on how much one person books: " +
+    "Go ahead although a rule says no (their age, no date of birth, no adult with a child, without " +
+      "what it needs first, on hold, outside what they can book, not who it is for, before booking " +
+      "opens or after it closes, or past a limit on how much one person books: " +
       "on hold and outside what they can book need a reason). Only a person on the staff, after " +
       "being shown the rule; kept with the reason.",
   );

@@ -5,6 +5,7 @@ import { defineTool, OpsCallError, z } from "@composable-os/sdk";
 import {
   APPOINTMENT,
   allWith,
+  atLocation,
   booked,
   bookedAnswer,
   type Ctx,
@@ -231,6 +232,7 @@ export const coachOneToOne = defineTool({
                 lengthOption: text(v.lengthOption),
                 startsAt: text(v.startsAt),
                 timezone: text(v.timezone),
+                ...(text(v.location) ? { location: text(v.location) } : {}),
               },
             })
             .catch(() => null)
@@ -368,6 +370,7 @@ export const coachTimes = defineTool({
         ...(text(v.lengthOption) ? { length: text(v.lengthOption) } : {}),
         providers: [text(v.staffMember)],
         ...(text(v.person) ? { client: text(v.person) } : {}),
+        ...(text(v.location) ? { location: text(v.location) } : {}),
         from: new Date(now).toISOString(),
         to: new Date(now + LOOK_DAYS * DAY).toISOString(),
       });
@@ -416,11 +419,17 @@ export const coachBookNext = defineTool({
     const staff = staffCaller(ctx);
     const lengthId = text(v.lengthOption);
     const serviceId = text(v.service) as string;
-    const [service, others] = await Promise.all([
+    const where = { location: text(v.location) ?? undefined };
+    const [usual, lengths] = await Promise.all([
       ctx.ops.call<RecordShape>("record.get", { object: SERVICE, id: serviceId }),
       allWith(ctx, "record.list", LENGTH, "id", lengthId ? [lengthId] : []),
     ]);
-    // A new booking, so it lasts, costs and uses what that length does now.
+    const [here, { items: others }] = await Promise.all([
+      atLocation(ctx, SERVICE, [usual], where),
+      atLocation(ctx, LENGTH, lengths, where),
+    ]);
+    const service = here.items[0] ?? usual;
+    // A new booking at the same location, so it lasts, costs and uses what that length does now.
     const length = lengthsOf(service.values, others).find((l) => l.id === lengthId);
     if (!length) {
       return no("not_offered", "That length is not offered any more. Ask the desk to book it.");
@@ -435,6 +444,7 @@ export const coachBookNext = defineTool({
           staffMember: text(v.staffMember),
           startsAt: starts,
           endsAt: new Date(Date.parse(starts) + length.minutes * MINUTE).toISOString(),
+          ...(where.location ? { location: where.location } : {}),
           ...(staff?.userId ? { bookedBy: staff.userId } : {}),
           ...pays,
         },

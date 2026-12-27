@@ -228,7 +228,7 @@ test("Cmd-K finds a person by email", async ({ page }) => {
   await createPerson(page, { given: "Katherine", family: `G${token}`, email });
   await open(page, "/");
 
-  const palette = page.getByRole("dialog", { name: "Command palette" });
+  const palette = page.getByRole("dialog", { name: "Search" });
   await pressUntil(page, "ControlOrMeta+k", palette);
   await page.keyboard.type(email);
   const hit = palette.getByRole("option", { name: new RegExp(`Katherine G${token}`) });
@@ -282,7 +282,7 @@ test("an admin changes a user's role", async ({ page, baseURL }) => {
   await expectNoHorizontalScroll(page);
   await role.click();
   await page.getByRole("option", { name: "Viewer" }).click();
-  await expect(page.getByText(`${name} is now viewer`)).toBeVisible();
+  await expect(page.getByText(`${name}'s role is now Viewer`)).toBeVisible();
 
   await page.reload();
   await expect(

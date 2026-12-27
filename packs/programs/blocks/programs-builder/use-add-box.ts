@@ -54,11 +54,23 @@ export interface AddBoxHost {
   undo: () => readonly Block[] | null;
   /** Does the step taken back again, where the screen has that. */
   redo?: () => void;
-  /** Something to tell the person: read out, and shown as well when `show`. */
-  say?: (words: string, show: boolean) => void;
+  /**
+   * Something to tell the person: read out, and shown as well when `show` says how, with Undo
+   * for the step just made or as words alone.
+   */
+  say?: (words: string, show?: "undo" | "words") => void;
   /** The box as it starts (a picture of the screen with it open). */
   start?: { query?: string | undefined };
 }
+
+/** The field an event is in. */
+const fieldOf = (e: Event): Element | null =>
+  e.target instanceof Element ? e.target.closest("input, textarea, [contenteditable=true]") : null;
+/** What a field holds now. */
+const heldIn = (field: Element): string =>
+  field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement
+    ? field.value
+    : (field.textContent ?? "");
 
 export function useAddBox(host: AddBoxHost) {
   /** Where the next add goes: before the block at this place. */
@@ -154,7 +166,7 @@ export function useAddBox(host: AddBoxHost) {
     if (!blocks.length) return;
     const put = addInto(session, at ?? count, blocks, host.noLoads);
     if (!put) {
-      host.say?.(t("gym.programs.palette.full", { max: MAX_SESSION_BLOCKS }), true);
+      host.say?.(t("gym.programs.palette.full", { max: MAX_SESSION_BLOCKS }), "words");
       return;
     }
     const step = host.write(put.session, changeWords.added(found.name));
@@ -170,9 +182,9 @@ export function useAddBox(host: AddBoxHost) {
           total: put.count + put.left,
           max: MAX_SESSION_BLOCKS,
         }),
-        true,
+        "undo",
       );
-    else host.say?.(changeWords.added(found.name), false);
+    else host.say?.(changeWords.added(found.name));
     if (!more) {
       setAdding(false);
       restOn(put.at + put.count);
@@ -217,25 +229,49 @@ export function useAddBox(host: AddBoxHost) {
   }, [adding]);
   const keys = useRef({ undo, redo, open, at, count, enabled: host.enabled });
   keys.current = { undo, redo, open, at, count, enabled: host.enabled };
+  /** The field last typed in, and what it held before the typing: until then it has none. */
+  const typed = useRef<{ field: Element; was: string } | null>(null);
+  useEffect(() => {
+    const start = (e: Event) => {
+      const field = fieldOf(e);
+      if (field && typed.current?.field !== field) typed.current = { field, was: heldIn(field) };
+    };
+    // Left, or come to: what was typed is kept by now, and is the editor's to undo.
+    const over = () => {
+      typed.current = null;
+    };
+    window.addEventListener("beforeinput", start, true);
+    window.addEventListener("focusin", over, true);
+    window.addEventListener("focusout", over, true);
+    return () => {
+      window.removeEventListener("beforeinput", start, true);
+      window.removeEventListener("focusin", over, true);
+      window.removeEventListener("focusout", over, true);
+    };
+  }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const now = keys.current;
-      const target = e.target as HTMLElement | null;
-      // Typing in a field undoes its own typing; the Add box's empty field has none to undo.
-      const field = target?.closest?.("input, textarea, [contenteditable=true]");
+      const field = fieldOf(e);
+      const typing = field && typed.current?.field === field ? typed.current : null;
+      // Emptied by an add, or by the person: the Add box's search has nothing worth undoing.
+      const emptySearch = Boolean(field?.closest("[data-palette]") && !heldIn(field));
       const action = editorKey({
         key: e.key,
         command: e.metaKey || e.ctrlKey,
         shift: e.shiftKey,
         overlay: Boolean(document.querySelector("[role=dialog], [role=menu]")),
         enabled: now.enabled,
-        inField: Boolean(field),
-        emptySearch: Boolean(
-          field instanceof HTMLInputElement && !field.value && field.closest("[data-palette]"),
+        typing: Boolean(
+          field &&
+            !emptySearch &&
+            (!field.matches("[data-kept-as-left]") ||
+              (typing && (e.shiftKey || heldIn(field) !== typing.was))),
         ),
       });
       if (!action) return;
       e.preventDefault();
+      if (action !== "open") typed.current = null;
       if (action === "open") now.open(now.at ?? now.count);
       else if (action === "redo") now.redo();
       else now.undo();

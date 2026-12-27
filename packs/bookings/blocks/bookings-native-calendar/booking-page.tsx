@@ -5,12 +5,21 @@
 // free, and one booked every week can be skipped or stopped (.kim/mockups/gym/classes/, "intime" and
 // "rep-one"). Whether a cancel is in time, and whether a cancelled place can be had back, is the
 // host's answer. A class joined online has its link here once it is open, and one the business
-// cancelled what it wrote for its members (stage 154).
-import { CALENDAR_SAYS, type CalendarEntry, entryState, entryWhen } from "@composable-os/client";
+// cancelled what it wrote for its members (stage 154). While they wait, it says where they are in
+// line, and asks about a place that came free (stage 165, .kim/mockups/gym/classes, "ask").
+import {
+  CALENDAR_SAYS,
+  type CalendarEntry,
+  entryState,
+  entryWhen,
+  type PayInApp,
+} from "@composable-os/client";
 import {
   adultAnswerOf,
+  askFacts,
   type BookingsHooks,
   cancelledWords,
+  classPaidWords,
   classTime,
   coachOf,
   comingFact,
@@ -22,21 +31,29 @@ import {
   refusalMessage,
   startsLabel,
   useAdultChange,
+  useBring,
   useWeeklyBooking,
   type WeeklyBooking,
-  waitlistPlace,
+  waitingNotice,
   weekdayName,
   weekOf,
+  whereLabel,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { useEffect, useState } from "react";
 import { AdultStep } from "../bookings-native-parts/adult-step.tsx";
+import { WhatToBring } from "../bookings-native-parts/what-to-bring.tsx";
+import { useAnswerPlace } from "../bookings-native-timetable/answer-place.ts";
+import { toPayFor } from "../bookings-native-timetable/bookings-screen.tsx";
 import { useBookingCancel } from "../bookings-native-timetable/cancel-booking.ts";
 import { useClassLink, useClock, withLink } from "../bookings-native-timetable/class-link.tsx";
 import type { ClassViewAction } from "../bookings-native-timetable/class-view.tsx";
+import { LateCancelSheet } from "../bookings-native-timetable/late-cancel-sheet.tsx";
 import { StopSheet } from "../bookings-native-timetable/repeat-parts.tsx";
+import { type FaceHooks, WhosGoing } from "../bookings-native-timetable/whos-going.tsx";
 import { type OpenedEntry, useAddToPhone } from "../native-calendar/calendar-screen.tsx";
 import { type EntryFact, EntryPage } from "../native-calendar/entry-page.tsx";
+import { PayStep, usePayOffer } from "../native-pay/pay-step.tsx";
 import { ChangePage } from "./change-page.tsx";
 import type { RepeatHooks } from "./week-page.tsx";
 
@@ -46,12 +63,16 @@ export type BookingPageHooks = Pick<
   | "useBook"
   | "useCancel"
   | "useLeaveWaitlist"
+  | "useAnswerFreePlace"
   | "useJoinLink"
   | "useChangeOptions"
   | "useChange"
   | "useWithAdult"
   | "useSetAdult"
   | "useFamily"
+  | "useWhatToBring"
+  | "useChangeGear"
+  | "useGoing"
 > &
   RepeatHooks;
 
@@ -72,22 +93,22 @@ function factsOf(
     { label: CALENDAR_SAYS.whose, value: entry && (entry.person.name ?? CALENDAR_SAYS.you) },
     ...(coming ? [coming] : []),
     { label: t("gym.bookings.coach"), value: (booking && coachOf(booking, true)) || entry?.who },
-    { label: t("gym.bookings.where"), value: joining ? null : (booking?.room ?? entry?.place) },
+    {
+      label: t("gym.bookings.where"),
+      value: joining ? null : (booking && whereLabel(booking)) || entry?.place,
+    },
     {
       label: t("gym.bookings.yourPlace"),
-      value: waiting
-        ? waitlistPlace(booking.position)
-        : joining
-          ? t("gym.classes.joiningOnline")
-          : null,
+      value: joining ? t("gym.classes.joiningOnline") : null,
     },
     {
       label: t("gym.classes.online"),
       value: booking?.online && linkLine(booking.online, booking.timeZone, now),
     },
+    ...(booking ? askFacts(booking) : []),
     { label: t("gym.repeat.repeats"), value: repeat && everyDay(repeat) },
     { label: t("gym.app.booking.freeToChange"), value: booking && freeToChangeLabel(booking) },
-    // "Came", "Missed", "Cancelled": what the waitlist's place has not said already.
+    // "Came", "Missed", "Cancelled": what being in line has not said already.
     { label: entry?.label ?? "", value: entry && !waiting ? entryState(entry) : null },
   ];
   return facts.filter((fact): fact is EntryFact => Boolean(fact.value));
@@ -95,6 +116,7 @@ function factsOf(
 
 export function BookingPage({
   bookings,
+  pay,
   id,
   entry,
   back,
@@ -103,7 +125,12 @@ export function BookingPage({
   say,
   refresh,
   addToPhone,
-}: OpenedEntry & { bookings: BookingPageHooks }) {
+  photos,
+}: OpenedEntry & {
+  bookings: BookingPageHooks;
+  pay?: PayInApp | undefined;
+  photos?: FaceHooks | undefined;
+}) {
   const child = entry && !entry.person.self ? entry.person.id : null;
   const me = bookings.useFamily().data?.people.find((p) => p.self)?.personId;
   const mine = bookings.useMyBookings(child ? { personId: child } : {});
@@ -112,7 +139,18 @@ export function BookingPage({
   const booking = mine.data?.bookings.find((b) => b.id === id);
   const now = useClock();
   const link = useClassLink(bookings, booking && hasPlace(booking) ? booking : null, now);
+  const unpaid = booking ? toPayFor(booking) : null;
+  const offer = usePayOffer(pay, unpaid ? undefined : null);
   const cancelledClass = booking?.classState === "cancelled";
+  const bring = useBring(
+    { useState },
+    bookings,
+    booking && !cancelledClass ? { bookingId: booking.id } : null,
+    {
+      locked: Date.parse(booking?.startsAt ?? "") <= now,
+      who: entry && !entry.person.self ? entry.person.name : null,
+    },
+  );
   const cancelling = useBookingCancel({
     bookings,
     onRefused: () => void mine.refetch?.(),
@@ -133,6 +171,14 @@ export function BookingPage({
     },
   });
 
+  const answering = useAnswerPlace({
+    bookings,
+    onRefused: () => {
+      void mine.refetch?.();
+      refresh();
+    },
+    onDone: (_was, { said }) => done({ message: said }),
+  });
   const [changing, setChanging] = useState(false);
   const found = weekOf(bookings.useRepeats().data?.repeats, id);
   const steps = useWeeklyBooking({ useState }, bookings, {
@@ -200,6 +246,8 @@ export function BookingPage({
         ...(was.online?.joining ? { online: true } : {}),
         // With whoever was staying with a child; a tick they gave is theirs again.
         ...adultAnswerOf(was),
+        // How they had what it needs, as it stood.
+        ...bring.gear,
         waitlist: false,
       });
       say({
@@ -223,6 +271,26 @@ export function BookingPage({
     if (missing) onBack();
   }, [missing, onBack]);
   if (!entry && !booking) return null;
+  // Held while it is paid for (stage 171): the app may have been closed on the payment page.
+  if (booking && unpaid && pay && offer?.on) {
+    const name = child ? entry?.person.name : null;
+    return (
+      <PayStep
+        keep
+        pay={pay}
+        order={{ id: unpaid, minutes: null }}
+        what={[
+          { title: booking.title ?? "Class", detail: name ?? "" },
+          { title: classTime(booking) },
+        ]}
+        back={back}
+        onBack={onBack}
+        onPaid={() => done({ message: classPaidWords(booking, name) })}
+        onGone={(message) => done({ message })}
+        onPaying={(message) => done({ message })}
+      />
+    );
+  }
 
   if (changing && booking) {
     return (
@@ -276,14 +344,30 @@ export function BookingPage({
           ...phone.rows,
         ]}
         toast={phone.said}
+        notice={booking?.state === "waiting" && !cancelledClass ? waitingNotice(booking) : null}
         problem={
           booking && cancelledClass
             ? cancelledWords(booking)
-            : ((booking && cancelling.problemOf(booking)) ?? steps.problem ?? staying.problem)
+            : ((booking && (answering.problemOf(booking) ?? cancelling.problemOf(booking))) ??
+              steps.problem ??
+              staying.problem)
         }
-        {...(booking && !cancelledClass ? withLink(footOf(booking), link) : {})}
-      />
+        {...(booking && !cancelledClass
+          ? withLink(answering.footOf(booking, bring.ready) ?? footOf(booking), link)
+          : {})}
+      >
+        {booking ? (
+          <WhosGoing
+            bookings={bookings}
+            photos={photos}
+            klass={{ id: booking.classId, state: booking.classState, endsAt: booking.endsAt }}
+            now={now}
+          />
+        ) : null}
+        <WhatToBring bring={bring} />
+      </EntryPage>
       <StopSheet steps={steps} />
+      <LateCancelSheet late={booking ? cancelling.lateOf(booking) : null} />
     </>
   );
 }

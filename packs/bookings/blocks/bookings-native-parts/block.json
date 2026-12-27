@@ -7,6 +7,7 @@
     "adult-step.tsx",
     "check-in-code.tsx",
     "kiosk.tsx",
+    "what-to-bring.tsx",
     "assets/bee9d0edb11b05b0.png",
     "LICENSE"
   ],
@@ -14,6 +15,5 @@
   "packages": {
     "@composable-os/pack-bookings": "*",
     "lucide-react-native": "1.67.0"
-  },
-  "noPurchase": true
+  }
 }

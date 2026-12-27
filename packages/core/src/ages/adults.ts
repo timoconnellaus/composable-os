@@ -550,6 +550,8 @@ export async function placeForAdult(
   after: Values,
   adult: string,
   code: RecordCode,
+  /** What the host sets on it besides: its price and gear, on a paid class. */
+  paid: Values = {},
 ): Promise<string> {
   const spec = object.agesOf?.adult as AdultOfSpec;
   const person = object.agesOf?.person as string;
@@ -557,6 +559,7 @@ export async function placeForAdult(
   const by = object.customer?.guardians?.madeBy;
   const moved =
     object.allowance?.kind === "spender" ? object.allowance.movedFrom?.field : undefined;
+  const gear = object.bringOf?.choices;
   const source = moved ? text(after[moved]) : null;
   const old = source ? await loneAdult(ctx, object, source) : null;
   const values: Values = {
@@ -571,6 +574,9 @@ export async function placeForAdult(
     ),
     ...(by && text(after[by]) ? { [by]: after[by] } : {}),
     ...(moved && old?.person === adult ? { [moved]: old.id } : {}),
+    // Their own gear (ADR 2390), said with the child's.
+    ...(gear && spec.gear && after[spec.gear] ? { [gear]: after[spec.gear] } : {}),
+    ...paid,
   };
   try {
     return await code.create(
@@ -581,26 +587,35 @@ export async function placeForAdult(
         ...(by ? [by] : []),
         ...(moved ? [moved] : []),
         ...(spec.copies ?? []),
+        ...Object.keys(paid),
       ]),
     );
   } catch (error) {
-    // Neither is booked, and it is the adult's place that could not be had: said so.
-    if (error instanceof OperationError && error.details && typeof error.details === "object") {
-      const name = (await firstNames(ctx.db, [adult])).get(adult) ?? "";
-      const details = { ...error.details, forAdult: { personId: adult, name } };
-      const { rule, documents } = details as { rule?: unknown; documents?: { title: string }[] };
-      // Whose signature is missing: theirs, not the child's.
-      if (rule === "agreements_due" && documents) {
-        const titles = documents.map((one) => one.title).join(", ");
-        throw new ValidationError(
-          `${name} has something to agree to first: ${titles}. Neither is booked.`,
-          details,
-        );
-      }
-      Object.assign(error.details, details);
-    }
-    throw error;
+    throw await aboutAdult(ctx, adult, error);
   }
+}
+
+/** An error of the adult's place: neither is booked, and it says whose place could not be had. */
+export async function aboutAdult(
+  ctx: HandlerContext,
+  adult: string,
+  error: unknown,
+): Promise<unknown> {
+  if (error instanceof OperationError && error.details && typeof error.details === "object") {
+    const name = (await firstNames(ctx.db, [adult])).get(adult) ?? "";
+    const details = { ...error.details, forAdult: { personId: adult, name } };
+    const { rule, documents } = details as { rule?: unknown; documents?: { title: string }[] };
+    // Whose signature is missing: theirs, not the child's.
+    if (rule === "agreements_due" && documents) {
+      const titles = documents.map((one) => one.title).join(", ");
+      return new ValidationError(
+        `${name} has something to agree to first: ${titles}. Neither is booked.`,
+        details,
+      );
+    }
+    Object.assign(error.details, details);
+  }
+  return error;
 }
 
 /** The adult's record made for the child's record `id`, when no other child is with them there. */
