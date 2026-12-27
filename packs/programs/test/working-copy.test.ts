@@ -113,8 +113,8 @@ function tab(on: ReturnType<typeof host>) {
     listeners = mine;
     const store = createWorkingCopy({
       key: "pgm_1",
-      read: on.read,
-      send: on.send,
+      read: () => on.read(),
+      send: (...of) => on.send(...of),
       storage: {
         getItem: (k) => kept.get(k) ?? null,
         setItem(k, v) {
@@ -868,4 +868,192 @@ describe("putting a version back while something cannot be saved", () => {
     expect(await putBack(h, store)).toEqual({ put: false, done: false });
     expect(store.getState().clash).toBe(true);
   });
+});
+
+describe("a save whose answer was lost, and then a refusal", () => {
+  const signedOut = () => new ApiError("unauthenticated", "Sign in again", 401);
+  /** Saved on the host, with no answer; then the coach put the number back to what it was. */
+  const lost = async () => {
+    const h = host();
+    const { store } = tab(h).open();
+    h.lose = "one";
+    h.after = () => {
+      h.reachable = false;
+    };
+    store.change({ layout: program(6, 5) });
+    await pause();
+    expect(h.reps).toEqual([6, 5]);
+    store.change({ layout: program(5, 5) });
+    h.reachable = true;
+    return { h, store };
+  };
+  /** The host also refuses a key it knows: who asks is checked before what was asked. */
+  const refuseAll = (h: ReturnType<typeof host>, error: Error, reads = true) => {
+    const { send, read } = h;
+    let on = true;
+    h.send = async (...of) => {
+      if (on) throw error;
+      return send(...of);
+    };
+    h.read = async () => {
+      if (on && !reads) throw error;
+      return read();
+    };
+    return () => {
+      on = false;
+    };
+  };
+
+  it.each([
+    ["the program can be read", true],
+    ["nor can it be read", false],
+  ])("still sends what the coach did after it: %s", async (_, reads) => {
+    const { h, store } = await lost();
+    const allow = refuseAll(h, signedOut(), reads);
+    await store.saveNow();
+    expect(store.getState().state).toBe("refused");
+    expect(repsOf(store.getState().doc?.layout)).toEqual([5, 5]);
+    allow();
+    await store.saveNow();
+    expect(repsOf(store.getState().doc?.layout)).toEqual([5, 5]);
+    expect(h.reps).toEqual([5, 5]);
+    expect(store.getState()).toMatchObject({ state: "saved", clash: false });
+  });
+});
+
+describe("a host that breaks on one thing", () => {
+  const broken = () => new ApiError("internal", "Something went wrong", 500);
+
+  it("does not stop the change that puts it right", async () => {
+    const h = host();
+    const { store } = tab(h).open();
+    const { send } = h;
+    h.send = async (...of) => {
+      if (repsOf(of[0].layout)[0] === 6) throw broken();
+      return send(...of);
+    };
+    store.change({ layout: program(6, 5) });
+    await pause();
+    expect(store.getState().state).toBe("refused");
+    store.change({ layout: program(7, 5) });
+    await pause();
+    expect(h.reps).toEqual([7, 5]);
+    expect(store.getState().state).toBe("saved");
+  });
+
+  it("over a set-up value still saves the program", async () => {
+    const h = host();
+    const { store } = tab(h).open();
+    const { send } = h;
+    let breaks = true;
+    h.send = async (...of) => {
+      if (breaks && "inTurn" in of[0]) throw broken();
+      return send(...of);
+    };
+    store.change({ layout: program(6, 5) });
+    expect(await store.beside({ inTurn: true })).toBe(false);
+    expect(h.reps).toEqual([6, 5]);
+    expect(store.getState()).toMatchObject({ state: "refused", setup: { inTurn: true } });
+    breaks = false;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(h.record().values.inTurn).toBe(true);
+    expect(store.getState().state).toBe("saved");
+  });
+});
+
+describe("a refusal that passes by itself", () => {
+  it.each([
+    ["timeout", undefined],
+    ["config", undefined],
+    ["conflict", { reason: "idempotency_key_in_flight" }],
+  ])("is tried again: %s", async (code, details) => {
+    const h = host();
+    const { store } = tab(h).open();
+    h.refusal = new ApiError(code, "Not now", 409, details);
+    store.change({ layout: program(6, 5) });
+    await pause();
+    expect(store.getState().state).toBe("refused");
+    h.refusal = null;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(h.reps).toEqual([6, 5]);
+    expect(store.getState().state).toBe("saved");
+  });
+
+  it("is not called no connection when it is a fault of the page's own", async () => {
+    const h = host();
+    const { store } = tab(h).open();
+    h.refusal = new TypeError("x is not a function");
+    store.change({ layout: program(6, 5) });
+    await pause();
+    expect(store.getState().message).toBe("The server didn’t answer. Trying again.");
+  });
+});
+
+describe("taking the other's change", () => {
+  it("keeps what the coach changed elsewhere in the program, and saves it", async () => {
+    const h = host();
+    const { store } = tab(h).open();
+    h.elsewhere({ layout: program(3, 5) });
+    store.change({ layout: program(6, 9), title: "Power" });
+    await pause();
+    expect(store.getState().clash).toBe(true);
+    const both = store.settle("theirs");
+    expect(repsOf(both?.doc.layout)).toEqual([3, 9]);
+    expect(repsOf(both?.mine.layout)).toEqual([6, 9]);
+    await pause();
+    expect(h.reps).toEqual([3, 9]);
+    expect(h.title).toBe("Power");
+    expect(store.getState()).toMatchObject({ state: "saved", clash: false });
+  });
+});
+
+describe("a version put back without an answer", () => {
+  it("is shown when the host has it", async () => {
+    const h = host();
+    const { store } = tab(h).open();
+    const done = await store.putBack(async () => {
+      h.elsewhere({ layout: program(1, 1) });
+      throw new NetworkError("The answer was lost");
+    });
+    expect(done).toBe(true);
+    expect(repsOf(store.getState().doc?.layout)).toEqual([1, 1]);
+    expect(store.getState().state).toBe("saved");
+  });
+
+  it("is said to have failed when the host does not, or refused it", async () => {
+    const h = host();
+    const { store } = tab(h).open();
+    const gone = new NetworkError("No signal");
+    await expect(store.putBack(() => Promise.reject(gone))).rejects.toBe(gone);
+    const refused = new ApiError("forbidden", "You can’t", 403);
+    await expect(
+      store.putBack(async () => {
+        h.elsewhere({ title: "Someone else’s" });
+        throw refused;
+      }),
+    ).rejects.toBe(refused);
+    expect(repsOf(store.getState().doc?.layout)).toEqual([5, 5]);
+  });
+});
+
+describe("a set-up change whose answer was lost", () => {
+  it.each([["here"], ["after a refresh"]])(
+    "does not go over a newer one when sent again %s",
+    async (where) => {
+      const h = host();
+      const t = tab(h);
+      const { store } = t.open();
+      h.lose = "one";
+      h.after = () => h.elsewhere({ online: false });
+      expect(await store.beside({ online: true })).toBe(false);
+      const now = where === "here" ? store : t.open().store;
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(h.record().values.online).toBe(false);
+      expect(now.getState().state).toBe("saved");
+      now.change({ title: "Power" });
+      await pause();
+      expect(h.title).toBe("Power");
+      expect(now.getState()).toMatchObject({ state: "saved", clash: false });
+    },
+  );
 });
