@@ -103,13 +103,13 @@ Late arrivals to a one to one, picking a spot in the room, booking more people t
 
 Numbers: stage 173, ADRs 2330 to 2336, no migration (2530 to 2539 were kept for this and are free).
 
-- **Step 1** — built — PR #0000 — The host: moves before a moment, check-in closing, places kept back,
+- **Step 1** — built — PR #1427 — The host: moves before a moment, check-in closing, places kept back,
   who is here and who has stopped, a second coach every week
 
-- **Step 2** — built — PR #0000 — Bookings: the settings, the tools, walk-ins, groups, ticks with no
+- **Step 2** — built — PR #1427 — Bookings: the settings, the tools, walk-ins, groups, ticks with no
   signal, the messages
 
-- **Step 3** — built — PR #0000 — The screens: the class list on the web and the phone, Today, the
+- **Step 3** — built — PR #1427 — The screens: the class list on the web and the phone, Today, the
   staff timetable, Class settings, and what a member reads
 
 Drawn: `.kim/mockups/gym/classes` (`desk.js`: the class list, giving a place away, too few people,
