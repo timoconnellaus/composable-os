@@ -263,7 +263,10 @@ export function useAddBox(host: AddBoxHost) {
         overlay: Boolean(document.querySelector("[role=dialog], [role=menu]")),
         enabled: now.enabled,
         typing: Boolean(
-          field && typing && !emptySearch && (e.shiftKey || heldIn(field) !== typing.was),
+          field &&
+            !emptySearch &&
+            (!field.matches("[data-kept-as-left]") ||
+              (typing && (e.shiftKey || heldIn(field) !== typing.was))),
         ),
       });
       if (!action) return;
