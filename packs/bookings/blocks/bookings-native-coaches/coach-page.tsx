@@ -98,7 +98,7 @@ export function CoachPageScreen({
         ) : read.data ? (
           <EmptyState title={t("gym.coachPage.gone")} line={t("gym.coachPage.goneLine")} />
         ) : (
-          <PageSkeleton shape="record" label="the coach" />
+          <PageSkeleton shape="record" label="this person" />
         )}
       </Screen>
     );

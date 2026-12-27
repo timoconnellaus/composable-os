@@ -11,10 +11,10 @@ import { StyleSheet, View } from "react-native";
 import { theme } from "./theme.ts";
 
 /**
- * `list` rows in one box; `cards` pictures or sums, each on its own; `record` one thing's page: its
+ * `list` rows in one box; `feed` posts, each somebody's face and name over a few lines; `cards` pictures or sums, each on its own; `record` one thing's page: its
  * facts, then its words; `form` fields; `calendar` a strip of days over what is on.
  */
-export type SkeletonShape = "list" | "cards" | "record" | "form" | "calendar";
+export type SkeletonShape = "list" | "feed" | "cards" | "record" | "form" | "calendar";
 
 const times = (n: number) => Array.from({ length: n }, (_, i) => i);
 
@@ -43,6 +43,26 @@ function Cards({ inPage }: { inPage: boolean }) {
           <Bar width="55%" height={16} />
           <Bar width="90%" />
           <Bar width="35%" />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function Posts({ inPage }: { inPage: boolean }) {
+  return (
+    <View style={styles.stack}>
+      {times(inPage ? 1 : 3).map((post) => (
+        <View key={post} style={[styles.box, styles.card]}>
+          <View style={styles.top}>
+            <View style={styles.face} />
+            <View style={styles.name}>
+              <Bar width="45%" />
+              <Bar width="28%" />
+            </View>
+          </View>
+          <Bar width="100%" />
+          <Bar width="70%" />
         </View>
       ))}
     </View>
@@ -112,6 +132,7 @@ export function PageSkeleton({
       style={styles.root}
     >
       {shape === "list" ? <Rows rows={inPage ? 3 : 7} /> : null}
+      {shape === "feed" ? <Posts inPage={inPage} /> : null}
       {shape === "cards" ? <Cards inPage={inPage} /> : null}
       {shape === "record" ? <RecordPage inPage={inPage} /> : null}
       {shape === "form" ? <Fields inPage={inPage} /> : null}
@@ -134,6 +155,9 @@ const styles = StyleSheet.create({
   },
   divided: { borderTopWidth: 1, borderTopColor: theme.color.border },
   card: { gap: 12, padding: theme.space.md },
+  top: { flexDirection: "row", alignItems: "center", gap: 10 },
+  face: { width: 38, height: 38, borderRadius: 19, backgroundColor: theme.color.border },
+  name: { flex: 1, gap: 8 },
   field: { gap: theme.space.sm },
   input: {
     height: 48,

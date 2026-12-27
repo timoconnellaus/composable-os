@@ -1,11 +1,17 @@
 // One of the app's own pages fetches what its route says it reads (ADR 2900,
 // src/lib/page-reads.ts): on a hover one page at a time, and opened, all of it together.
-import { QueryClient, useQuery } from "@tanstack/react-query";
+import {
+  defaultScheduler,
+  notifyManager,
+  QueryClient,
+  QueryObserver,
+  useQuery,
+} from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, Link } from "@tanstack/react-router";
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AHEAD_EVERY_MS } from "../src/lib/open-screens.ts";
-import { opensWith, type PageRead, PageReads, readDrawn } from "../src/lib/page-reads.ts";
+import { opensWith, type PageRead, PageReads, readDrawn, readList } from "../src/lib/page-reads.ts";
 import { drawWithRouter } from "../src/lib/screen-reads.ts";
 
 /** Reads that note when they are sent, and answer when told to. */
@@ -56,9 +62,12 @@ const settle = () => vi.advanceTimersByTimeAsync(0);
 
 beforeEach(() => {
   vi.useFakeTimers();
+  // React Query's queue is a timer of its own: here it runs at once.
+  notifyManager.setScheduler(queueMicrotask);
   vi.stubGlobal("window", {});
 });
 afterEach(() => {
+  notifyManager.setScheduler(defaultScheduler);
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -126,6 +135,15 @@ describe("opening one of the app's pages", () => {
 });
 
 describe("hovering along a menu", () => {
+  // A link pressed while its hover's loader runs opens with the hover's answer: e2e/pages-open.spec.ts
+  // presses one. The router's own client half does not run in Node.
+  it("says the page is not opened yet, as the server does", async () => {
+    const hovered = await opensWith(page(new QueryClient(), "/tasks", "preload"), []);
+    vi.unstubAllGlobals();
+    expect(hovered).toBeDefined();
+    expect(hovered).toBe(await opensWith(page(new QueryClient(), "/tasks", "enter"), []));
+  });
+
   it("fetches one page at a time, then only the last one", async () => {
     const { read, answer, sent } = reads();
     const client = new QueryClient();
@@ -159,6 +177,59 @@ describe("hovering along a menu", () => {
     answer("a");
     await vi.advanceTimersByTimeAsync(AHEAD_EVERY_MS);
     expect(sent).toEqual(["a", "b"]);
+  });
+
+  it("forgets the link hovered on the way to the page that opened", async () => {
+    const { read, answer, sent } = reads();
+    const client = new QueryClient();
+    await opensWith(page(client, "/a", "preload"), [read("a")]);
+    await opensWith(page(client, "/passed", "preload"), [read("passed")]);
+    const opening = opensWith(page(client, "/b", "enter"), [read("b")]);
+    answer("b");
+    await opening;
+    answer("a");
+    await vi.advanceTimersByTimeAsync(AHEAD_EVERY_MS);
+    expect(sent).toEqual(["a", "b"]);
+  });
+});
+
+describe("a list a write has changed since", () => {
+  it("is read again before its page opens, not opened with the old rows", async () => {
+    let rows = ["old"];
+    const client = new QueryClient();
+    const list = {
+      queryKey: ["things"],
+      queryFn: async () => rows,
+      initialPageParam: 0,
+      getNextPageParam: () => undefined,
+      staleTime: 60_000,
+    };
+    await readList(list)(client);
+    rows = ["new"];
+    expect(await readList(list)(client)).toMatchObject({ pages: [["old"]] });
+    await client.invalidateQueries({ queryKey: ["things"] });
+    expect(await readList(list)(client)).toMatchObject({ pages: [["new"]] });
+  });
+});
+
+describe("a page whose last read has come", () => {
+  it("is told after the parts already on it, so none is drawn still waiting", async () => {
+    vi.useRealTimers();
+    notifyManager.setScheduler(defaultScheduler);
+    const client = new QueryClient();
+    const rows = { queryKey: ["rows"], queryFn: async () => ["a row"] };
+    // The page's own useQuery, on it since its title was drawn: it hears as React's hook does.
+    const part = new QueryObserver(client, rows);
+    let drawn = part.getCurrentResult();
+    const leave = part.subscribe(
+      notifyManager.batchCalls((result) => {
+        drawn = result;
+      }),
+    );
+    const page = new PageReads(client, [(from) => from.fetchQuery(rows)]);
+    const whenTold = await new Promise((resolve) => page.subscribe(() => resolve(drawn.data)));
+    expect(whenTold).toEqual(["a row"]);
+    leave();
   });
 });
 

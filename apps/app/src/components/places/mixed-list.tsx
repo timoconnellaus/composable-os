@@ -43,7 +43,6 @@ import { OwingMessageDialog } from "#/components/owing/message-dialog";
 import { amountsWords, type Owing, triedWords } from "#/components/owing/words";
 import { RecordName } from "#/components/record/record-name";
 import { moveState } from "#/lib/back-trail";
-import { countQueryOptions } from "#/lib/count";
 import { formatDateTime, formatRelative } from "#/lib/format";
 import { mixedLines } from "#/lib/mixed-list";
 import { PUBLISH_STATE_LABEL } from "#/lib/publish-state";
@@ -56,6 +55,7 @@ import {
   type Line,
   lineKind,
   lineWho,
+  mixedCountQuery,
   mixedQuery,
   type RecordSource,
   useSources,
@@ -358,17 +358,9 @@ export function MixedList({
   const sources = useSources(page);
   const records = sources.filter((s): s is RecordSource => s.from === "records");
   const [writing, setWriting] = useState<Owing | null>(null);
-  const list = useInfiniteQuery({
-    ...mixedQuery(page, sources),
-    // What someone owes, and a message, change by writes of their own: never kept from before.
-    refetchOnMount: "always",
-  });
+  const list = useInfiniteQuery(mixedQuery(page, sources));
   const counts = useQueries({
-    queries: records.map((s) => ({
-      ...countQueryOptions(s.info.name, s.filter ?? undefined),
-      // Asked again with the lines, so the two agree.
-      refetchOnMount: "always" as const,
-    })),
+    queries: records.map(mixedCountQuery),
   });
   const pages = list.data?.pages ?? [];
   // The core pages' own lines are counted as they are read.

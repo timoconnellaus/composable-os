@@ -82,7 +82,7 @@ export function GroupsView({
           <BackHeader back={back} onBack={onBack} title={t("community.app.groups")} />
           {problem ? <Banner tone="attention" message={problem} /> : null}
           {groups === null ? (
-            <PageSkeleton shape="list" label="groups" />
+            <PageSkeleton shape="list" label={t("community.app.groups")} />
           ) : groups.length ? (
             <View style={styles.list}>
               {groups.map((group, i) => (

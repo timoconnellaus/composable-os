@@ -24,7 +24,12 @@ function list() {
   });
   queryClient.setQueryData(
     ["saved-views", "person"],
-    [saved("members", { filter: FILTER }), saved("plain", {})],
+    [
+      saved("members", { filter: FILTER }),
+      saved("plain", {}),
+      saved("by-belt", { sort: { field: "belt", direction: "asc" } }),
+      saved("members-by-belt", { filter: FILTER, sort: { field: "belt", direction: "asc" } }),
+    ],
   );
   /** Where the loader sends the address on to, or null when it opens as it is. */
   return async (cause: "preload" | "enter" | "stay", search: ViewSearch) => {
@@ -38,6 +43,12 @@ function list() {
         },
         "person",
         DEFAULTS,
+        // The page's own reading drops a sort by a column a pack added.
+        ({ sort, ...kept }) =>
+          ({
+            ...kept,
+            ...(sort && !String(sort).includes("belt") ? { sort } : {}),
+          }) as ViewSearch,
       );
       return null;
     } catch (sent) {
@@ -65,6 +76,15 @@ it("leaves a filter off once a person takes it off the view", async () => {
   await open("enter", { view: "members" });
   expect(await open("enter", { view: "members", filter: FILTER })).toBeNull();
   expect(await open("stay", { view: "members" })).toBeNull();
+});
+
+it("is not sent on, again and again, for a sort the page's address does not keep", async () => {
+  const open = list();
+  expect(await open("enter", { view: "by-belt" })).toBeNull();
+  expect(await open("enter", { view: "members-by-belt" })).toEqual({
+    to: "/people",
+    search: { view: "members-by-belt", filter: FILTER },
+  });
 });
 
 it("opens as it is with no view, a view that is gone or one that sets nothing", async () => {

@@ -32,7 +32,7 @@ import {
 import { useRecordCount } from "#/lib/count";
 import { initials } from "#/lib/format";
 import { callOp } from "#/lib/operations";
-import { opensWith } from "#/lib/page-reads";
+import { opensWith, readsNothing } from "#/lib/page-reads";
 import { useObjectInfo } from "#/lib/schema";
 import { useUserLabel } from "#/lib/users-adapter";
 
@@ -48,8 +48,10 @@ export const Route = createFileRoute("/_app/people/")({
   loaderDeps: ({ search }) => ({ search }),
   // A coach's Members is the finder (stage 79 step 12): nothing of the list is theirs.
   loader: async (page) => {
-    if (page.context.packRole) return opensWith(page, []);
-    await openOnItsView(page, "person", PERSON_LIST_DEFAULTS);
+    if (page.context.packRole) return readsNothing("the finder asks once a name is typed")();
+    await openOnItsView(page, "person", PERSON_LIST_DEFAULTS, (search) =>
+      parseViewSearch(personObject, search),
+    );
     return opensWith(
       page,
       listReads({

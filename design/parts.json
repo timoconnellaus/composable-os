@@ -7406,6 +7406,16 @@
         },
         {
           "values": {
+            "shape": "feed"
+          },
+          "props": {
+            "shape": "feed",
+            "label": "posts"
+          },
+          "width": 358
+        },
+        {
+          "values": {
             "shape": "cards"
           },
           "props": {

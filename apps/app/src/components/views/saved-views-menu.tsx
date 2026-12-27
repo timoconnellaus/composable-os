@@ -99,7 +99,7 @@ export function SavedViewsMenu({
   useEffect(() => {
     if (!active || opened.current === active.id) return;
     opened.current = active.id;
-    // The page's loader applied it already (openedOnView, list-reads.ts).
+    // The page's loader applied it already (openOnItsView, list-reads.ts).
     if (view.isDirty) return;
     view.apply(partOf(active.spec), active.id);
   }, [active, view]);

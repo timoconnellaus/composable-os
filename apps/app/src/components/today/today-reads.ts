@@ -2,6 +2,7 @@
 // each only where this person's Today has it, and the packs' screens on it.
 import { type PageRead, read } from "#/lib/page-reads";
 import { readMyPlaces, todayScreenRefs } from "#/lib/places";
+import { EACH_OPENING_MS } from "#/lib/query";
 import { browserTimeZone } from "#/lib/time-zones";
 import { AWAITING_REVIEW } from "../approvals/awaiting-review.tsx";
 import { isBuiltScreen, prepareScreen, readMyScreens } from "../screens/screens.tsx";
@@ -34,7 +35,7 @@ export function todayReads(reader: Reader): (PageRead | false)[] {
     screens,
     navPermissions.includes("agreements:health") && read("health.waiting", {}),
     !packRole && ((client) => read("task.listMine", { timezone: browserTimeZone() })(client)),
-    !packRole && read("approval.list", AWAITING_REVIEW, { staleTime: 0 }),
+    !packRole && read("approval.list", AWAITING_REVIEW, { staleTime: EACH_OPENING_MS }),
     !packRole && isAdmin && read("setup.status", {}),
   ];
 }

@@ -15,13 +15,14 @@ import { createFileRoute } from "@tanstack/react-router";
 import { ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { opensWith, readQuery } from "#/lib/page-reads";
+import { EACH_OPENING_MS } from "#/lib/query";
 import { getSystemHealth } from "../../server/system.ts";
 
 const healthQuery = queryOptions({
   queryKey: ["system-health"],
   queryFn: () => getSystemHealth(),
   // What is failing now: asked again each time the page opens.
-  staleTime: 0,
+  staleTime: EACH_OPENING_MS,
 });
 
 export const Route = createFileRoute("/_app/status")({

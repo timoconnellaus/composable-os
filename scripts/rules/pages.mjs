@@ -10,6 +10,25 @@ export const why =
 
 const PAGES = /^apps\/app\/src\/routes\/_app\/.+\.tsx$/;
 
+/** The routes that draw a pack's screen: what it reads is found by drawing it. */
+const SCREENS = [
+  "apps/app/src/routes/_app/s.$pack.$screen.tsx",
+  "apps/app/src/routes/_app/settings/business.$place.tsx",
+];
+
+/** What a page reads with: an operation, a query of its own, or a list's count and people. */
+const READS = [
+  "useOp",
+  "useInfiniteOp",
+  "useSuspenseOp",
+  "useQuery",
+  "useQueries",
+  "useInfiniteQuery",
+  "useSuspenseQuery",
+  "useRecordCount",
+  "useUsers",
+];
+
 const nameOf = (property) => property.name?.getText().replace(/^["']|["']$/g, "");
 
 /** The property `name` of an object literal, if it has one. */
@@ -43,7 +62,7 @@ export function pageFaults(source, file = "page.tsx") {
   const at = (node) => tree.getLineAndCharacterOfPosition(node.getStart()).line + 1;
   const found = [];
   const loader = property(options, "loader");
-  const screens = loader && calls(loader, ["prepareScreen"]).length > 0;
+  const screens = SCREENS.includes(file) && loader && calls(loader, ["prepareScreen"]).length > 0;
   if (!screens && !property(property(options, "staticData")?.initializer, "skeleton"))
     found.push({ line: at(route), say: "this page says no skeleton: the shape it waits in" });
   if (!loader) {
@@ -53,17 +72,25 @@ export function pageFaults(source, file = "page.tsx") {
     });
     return found;
   }
+  const opens = calls(loader, ["opensWith"]);
+  for (const { arguments: given } of opens)
+    if (given[1] && ts.isArrayLiteralExpression(given[1]) && !given[1].elements.length)
+      found.push({
+        line: at(given[1]),
+        say: 'opensWith(page, []) names nothing it reads: name it, or say readsNothing("why")',
+      });
   const [nothing] = calls(loader, ["readsNothing"]);
   if (nothing) {
     if (!text(nothing.arguments[0]))
       found.push({ line: at(nothing), say: "readsNothing(…) says why this page reads nothing" });
-    const [read] = calls(tree, ["useOp", "useInfiniteOp", "useSuspenseOp"]);
+    // One that opens with something for other people reads that.
+    const [read] = opens.length ? [] : calls(tree, READS);
     if (read)
       found.push({
         line: at(read),
         say: `this page says it reads nothing, and reads ${text(read.arguments[0]) || "an operation"}`,
       });
-  } else if (!screens && !calls(loader, ["opensWith"]).length) {
+  } else if (!screens && !opens.length) {
     found.push({
       line: at(loader),
       say: "this loader fetches past opensWith: the page is not drawn as its skeleton while it waits",

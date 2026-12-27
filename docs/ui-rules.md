@@ -1037,7 +1037,7 @@ Tailwind reads as no file, so no class a block alone used was in the app.
 ### U54. A page opens finished, or as a skeleton in its own shape
 
 **Rule:** a page opens with its data in it, or shows a skeleton with the shape of what is coming
-(`PageSkeleton`), in the same place and at the same width. It never shows waiting words
+(`PageSkeleton`; on a phone `Skeleton`, in `native-base`), in the same place and at the same width. It never shows waiting words
 ("Loading…", "Please wait"), an empty area, or a body that moves when the data comes. A button that
 fetches more keeps its own words while it does.
 

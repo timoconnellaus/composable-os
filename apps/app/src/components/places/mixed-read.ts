@@ -6,8 +6,10 @@ import { infiniteQueryOptions } from "@tanstack/react-query";
 import { useTextsAccess } from "#/components/inbox/access";
 import { CHANNEL_LABELS, type Conversation, conversationWho } from "#/components/inbox/labels";
 import type { Owing } from "#/components/owing/words";
+import { countQueryOptions } from "#/lib/count";
 import type { MixedPage } from "#/lib/mixed-list";
 import { callOp } from "#/lib/operations";
+import { EACH_OPENING_MS } from "#/lib/query";
 import { type ObjectInfo, useSuspenseSchemaObjects } from "#/lib/schema";
 import type { MySidePage, MySideTab } from "#/lib/side";
 
@@ -224,8 +226,16 @@ export function mixedQuery({ key, oldest }: MySidePage, sources: readonly Source
     queryFn: ({ pageParam }) => readMixed(sources, pageParam, oldest),
     initialPageParam: null as Record<string, string> | null,
     getNextPageParam: (last) => (Object.keys(last.next).length ? last.next : undefined),
+    // What someone owes, and a message, change by writes of their own: never kept from before.
+    staleTime: EACH_OPENING_MS,
   });
 }
+
+/** A source's own count, asked again with the lines, so the two agree. */
+export const mixedCountQuery = (source: RecordSource) => ({
+  ...countQueryOptions(source.info.name, source.filter ?? undefined),
+  staleTime: EACH_OPENING_MS,
+});
 
 /** How many lines the core reads have so far, and whether there are more than that. */
 export function coreCount(pages: readonly MixedPage<Line>[]): { count: number; more: boolean } {

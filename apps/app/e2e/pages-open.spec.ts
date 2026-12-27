@@ -20,8 +20,12 @@ interface Seen {
   emptyMs: number;
   /** A skeleton was in the page. */
   skeleton: boolean;
+  /** The page was on screen, never having waited for what it says it reads. */
+  half: boolean;
   /** How far the page's own parts jumped once it was the page open. */
   shift: number;
+  /** What jumped, for the message. */
+  jumped: string[];
 }
 
 interface Watch {
@@ -34,7 +38,15 @@ type Watched = Window & {
   __TSR_ROUTER__: {
     navigate: (to: { href: string }) => Promise<void>;
     preloadRoute: (to: { to: "."; href: string }) => Promise<unknown>;
-    options: { context: { queryClient: { isFetching: () => number } } };
+    state: { matches: { loaderData?: unknown }[] };
+    options: {
+      context: {
+        queryClient: {
+          isFetching: () => number;
+          removeQueries: (which?: { queryKey: string[] }) => void;
+        };
+      };
+    };
   };
 };
 
@@ -71,6 +83,7 @@ async function pagesOf(page: Page): Promise<string[]> {
   return [
     ...routes,
     `/people/${person.id}`,
+    `/people/${person.id}/hold`,
     `/organisations/${organisation.id}`,
     `/x/bookings.classtype/${type.id}`,
   ];
@@ -80,12 +93,22 @@ async function pagesOf(page: Page): Promise<string[]> {
 async function openWatched(page: Page, href: string): Promise<Seen> {
   await page.evaluate(async (to) => {
     const w = window as unknown as Watched;
-    const seen: Seen = { waiting: [], emptyMs: 0, skeleton: false, shift: 0 };
+    const seen: Seen = {
+      waiting: [],
+      emptyMs: 0,
+      skeleton: false,
+      half: false,
+      shift: 0,
+      jumped: [],
+    };
     let emptySince: number | null = null;
     const look = () => {
       const main = document.querySelector("main");
       const words = main?.innerText.trim() ?? "";
-      const skeleton = Boolean(main?.querySelector('[data-slot="skeleton"]'));
+      // Not the placeholder at a long list's end: that is the next page of it, not this one.
+      const skeleton = [...(main?.querySelectorAll('[data-slot="skeleton"]') ?? [])].some(
+        (part) => !part.closest('[data-cos="part:list.more"]'),
+      );
       const wait = /^.*(?:\b(?:loading|please wait|fetching)\b\s*(?:…|\.\.\.|$)).*$/im.exec(words);
       if (wait && !/^finish loading$/i.test(wait[0]) && !seen.waiting.includes(wait[0]))
         seen.waiting.push(wait[0]);
@@ -102,10 +125,15 @@ async function openWatched(page: Page, href: string): Promise<Seen> {
     const shifts = new PerformanceObserver((list) => {
       for (const entry of list.getEntries() as unknown as {
         value: number;
-        sources: { node: Node | null }[];
+        sources: { node: Node | null; previousRect: DOMRect; currentRect: DOMRect }[];
       }[]) {
-        if (entry.sources.some(({ node }) => node?.parentElement?.closest("main")))
-          seen.shift += entry.value;
+        const inPage = entry.sources.filter(({ node }) => node?.parentElement?.closest("main"));
+        if (!inPage.length) continue;
+        seen.shift += entry.value;
+        for (const { node, previousRect, currentRect } of inPage)
+          seen.jumped.push(
+            `"${node?.textContent?.trim().slice(0, 40)}" from ${Math.round(previousRect.top)} to ${Math.round(currentRect.top)}`,
+          );
       }
     });
     shifts.observe({ type: "layout-shift" });
@@ -119,6 +147,12 @@ async function openWatched(page: Page, href: string): Promise<Seen> {
     };
   }, href);
   await settled(page);
+  await page.evaluate(() => {
+    const w = window as unknown as Watched;
+    // What `opensWith` answers when it opens a page is an object that says when all has come.
+    const opened = w.__TSR_ROUTER__.state.matches.at(-1)?.loaderData;
+    w.__pages.seen.half = typeof opened !== "object";
+  });
   return page.evaluate(() => {
     const { seen, stop } = (window as unknown as Watched).__pages;
     stop();
@@ -164,12 +198,84 @@ test("every page in the menu opens as itself on a slow host", async ({ page }) =
   const faults: string[] = [];
   for (const [i, route] of routes.entries()) {
     if (i % 10 === 9) await page.requestGC();
-    const { waiting, emptyMs, shift } = await openWatched(page, route);
+    const { waiting, emptyMs, shift, jumped } = await openWatched(page, route);
     if (waiting.length) faults.push(`${route} says "${waiting.join('", "')}"`);
     if (emptyMs > 150) faults.push(`${route} is empty for ${emptyMs} ms`);
-    if (shift > MOST_SHIFT) faults.push(`${route} jumps as its data comes (${shift.toFixed(3)})`);
+    if (shift > MOST_SHIFT)
+      faults.push(
+        `${route} jumps as its data comes (${shift.toFixed(3)}): ${jumped.slice(0, 5).join(", ")}`,
+      );
   }
   expect(faults, "docs/ui-rules.md U54").toEqual([]);
+});
+
+test("a link pressed while its hover still asks opens as its skeleton", async ({ page }) => {
+  await open(page, "/");
+  const type = await made(page, "bookings.classtype", { name: unique("Pressed ") });
+  const person = await op(page, "person.create", { givenName: unique("Pressed ") });
+  await slow(page);
+  // A pack's record and its list ask for the kinds of record before anything else, a person's page
+  // does not.
+  for (const href of [
+    `/x/bookings.classtype/${type.id}`,
+    "/x/bookings.classtype",
+    `/people/${person.id}`,
+  ]) {
+    await page.evaluate(async (to) => {
+      const router = (window as unknown as Watched).__TSR_ROUTER__;
+      await router.navigate({ href: "/notifications" });
+      router.options.context.queryClient.removeQueries();
+      void router.preloadRoute({ to: ".", href: to });
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }, href);
+    const { skeleton, emptyMs, shift, half } = await openWatched(page, href);
+    expect(skeleton, `${href} draws its skeleton`).toBe(true);
+    expect(half, `${href} is drawn before what it reads has come`).toBe(false);
+    expect(emptyMs, `${href} is empty`).toBeLessThanOrEqual(150);
+    expect(shift, `${href} jumps`).toBeLessThanOrEqual(MOST_SHIFT);
+  }
+});
+
+test("a filter pressed while its hover still asks leaves the page on screen", async ({ page }) => {
+  await open(page, "/people");
+  await settled(page);
+  // The saved views are asked for first, by the hover, before the rest of the list. Their answer is
+  // held until the link is pressed: held longer, the router itself would show the page waiting.
+  let release = () => {};
+  const pressed = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let ready = () => {};
+  const answered = new Promise<void>((resolve) => {
+    ready = resolve;
+  });
+  await page.route(/\/_serverFn\//, async (route) => {
+    if (!route.request().postData()?.includes("view.list")) return route.continue();
+    const response = await route.fetch();
+    ready();
+    await pressed;
+    await route.fulfill({ response });
+  });
+  const view = "/people?view=not-one";
+  await page.evaluate((to) => {
+    const router = (window as unknown as Watched).__TSR_ROUTER__;
+    router.options.context.queryClient.removeQueries({ queryKey: ["saved-views"] });
+    void router.preloadRoute({ to: ".", href: to });
+  }, view);
+  await answered;
+  await page.evaluate((to) => {
+    const w = window as unknown as Watched & { __gone: boolean };
+    w.__gone = false;
+    new MutationObserver(() => {
+      w.__gone ||= Boolean(document.querySelector('main [data-slot="page-skeleton"]'));
+    }).observe(document.body, { childList: true, subtree: true });
+    void w.__TSR_ROUTER__.navigate({ href: to });
+  }, view);
+  release();
+  await expect(page).toHaveURL(/view=not-one/);
+  await settled(page);
+  const gone = await page.evaluate(() => (window as unknown as { __gone: boolean }).__gone);
+  expect(gone, "the whole page went back to its skeleton").toBe(false);
 });
 
 test("a page fetched on a hover opens finished", async ({ page }) => {
