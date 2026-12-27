@@ -1,4 +1,4 @@
-// The fixture's side menu (ADR 2700), for the platform's own tests with the switch on. It has one
+// The fixture's side menu (ADR 2700), for the platform's own tests. It has one
 // of each thing a side menu may have: an area of one page and areas of several, a page of several
 // tabs, a page with views and one list of several things, a tab of two parts, a line, an area's
 // settings link, old names, a role given some of an area's pages, a role given less than it may

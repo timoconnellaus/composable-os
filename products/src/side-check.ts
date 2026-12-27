@@ -52,7 +52,7 @@ export interface SideFacts {
 export function checkSideMenu(menu: Menu, facts?: SideFacts): ProductIssue[] {
   const side = menu.sideMenu;
   if (side === undefined) return [];
-  // The host refuses a product whose side menu is misshapen, whatever its switch says.
+  // The host refuses a product whose side menu is misshapen.
   if (!isSideMenu(side)) {
     return [
       {

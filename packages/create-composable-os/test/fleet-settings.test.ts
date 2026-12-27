@@ -159,7 +159,7 @@ describe("cos client setting (G4)", () => {
     });
   });
 
-  it("turns the one side menu on or off for one client (ADR 2700), and takes nothing else", async () => {
+  it("still takes the setting that once chose the side menu (ADR 2700), and nothing but on or off", async () => {
     for (const value of ["yes", "true", "ON", ""]) {
       await expect(set("COS_SIDE_MENU", value), value).rejects.toThrow(/COS_SIDE_MENU/);
     }
