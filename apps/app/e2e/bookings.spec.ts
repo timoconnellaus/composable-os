@@ -603,8 +603,9 @@ test("a coach's day: their places, ticking today's names, booking someone in on 
     const came = list.getByRole("checkbox", { name: `Came: ${name}` });
     await expect(came).not.toBeChecked();
     await came.click();
-    await expect(list.getByRole("status")).toHaveText("Ticked: they came.");
+    // The tick is its own answer (stage 173): it stays, and can be pressed again once it is sent.
     await expect(came).toBeChecked();
+    await expect(came).toBeEnabled();
     // The same name ticked again: once, and the second is told who was first.
     const again = await op<{ result: string; message: string }>(
       page.request,
