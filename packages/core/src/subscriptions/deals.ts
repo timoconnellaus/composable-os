@@ -173,22 +173,24 @@ export function dealTerms(
   const { deal, usual, price } = joined;
   if (deal && !deal.gift && deal.amount === 0 && deal.payments && usual.every) {
     // Free payments are free time, after the trial when there is one too.
+    const { startsAt = null } = terms;
     const from = terms.trialDays
-      ? new Date(Date.parse(terms.now) + terms.trialDays * DAY).toISOString()
-      : (terms.freeUntil ?? terms.now);
-    return joiningTerms({
+      ? new Date(Date.parse(startsAt ?? terms.now) + terms.trialDays * DAY).toISOString()
+      : (startsAt ?? terms.freeUntil ?? terms.now);
+    const free = joiningTerms({
       ...terms,
       price: usual,
       trialDays: null,
+      startsAt: null,
       freeUntil: addPeriods(from, usual.every.interval, usual.every.count * deal.payments),
     });
+    // From the day they chose to start (ADR 2213), when that is not today.
+    return { ...free, startsLater: startsAt };
   }
   const worked = joiningTerms({ ...terms, price });
   if (price === usual || !deal || deal.gift) return worked;
-  return {
-    ...worked,
-    committedUntil: joiningTerms({ ...terms, price: usual }).committedUntil,
-  };
+  const { committedUntil, stopsAt } = joiningTerms({ ...terms, price: usual });
+  return { ...worked, committedUntil, stopsAt };
 }
 
 /** Whether this start's page must be given its free time as a date, not the plan's trial days. */

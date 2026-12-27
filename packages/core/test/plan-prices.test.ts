@@ -460,6 +460,7 @@ describe("a plan paid once, upfront (criterion 4)", () => {
     expect(await runPlanPriceSweep(db, { integrations: runtime, events, clock })).toEqual({
       asked: 0,
       ended: 0,
+      leaving: 0,
       repriced: 0,
       started: 0,
     });
@@ -467,6 +468,7 @@ describe("a plan paid once, upfront (criterion 4)", () => {
     expect(await runPlanPriceSweep(db, { integrations: runtime, events, clock })).toEqual({
       asked: 0,
       ended: 1,
+      leaving: 0,
       repriced: 0,
       started: 0,
     });
@@ -488,6 +490,7 @@ describe("a plan paid once, upfront (criterion 4)", () => {
     expect(await runPlanPriceSweep(db, { integrations: runtime, events, clock })).toEqual({
       asked: 0,
       ended: 1,
+      leaving: 0,
       repriced: 0,
       started: 0,
     });

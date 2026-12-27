@@ -3,9 +3,8 @@
 // it is opened or holds something. It holds what is typed (the pack's plan-form.ts), and saves it
 // with `x.memberships.savePlan`; what may be sold, and what a member is charged, is the host's.
 //
-// Joining fees (stage 160), ages (stage 144), who can have it (stage 170) and what somebody needs
-// first (stage 157) have a section here. Later pieces add their own sentences: cancelling and
-// pausing each in a Section between the prices
+// Joining fees (stage 160), cancelling (stage 161), ages (stage 144), who can have it (stage 170) and
+// what somebody needs first (stage 157) have a section here. Pausing adds its own between the prices
 // and the "+" links.
 //
 // Drawn from the mock-up .kim/mockups/gym/plan-prices/gym.html, "New plan".
@@ -29,7 +28,7 @@ import {
   withPrice,
 } from "@composable-os/pack-memberships/client";
 import { t } from "@composable-os/pack-memberships/messages";
-import { CheckIcon, PlusIcon } from "lucide-react";
+import { PlusIcon } from "lucide-react";
 import { type ReactNode, useId, useRef, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
@@ -41,21 +40,20 @@ import {
   PageHeader,
   pageWidthClass,
 } from "../ui-page-layout/page-layout.tsx";
-import { SelectItem } from "../ui-select/select.tsx";
 import { SettingSentence } from "../ui-setting-sentence/setting-sentence.tsx";
 import { Textarea } from "../ui-textarea/textarea.tsx";
-import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
 import { cn } from "../ui-utils/utils.ts";
 import { WhoPick } from "../ui-who-pick/who-pick.tsx";
+import { Cancelling } from "./cancelling.tsx";
 import { JoiningFees } from "./joining-fees.tsx";
 import { PlanPreview } from "./plan-preview.tsx";
 import { PriceRow, type WhoChoices } from "./price-row.tsx";
+import { Chips, type Choice, Sentence } from "./sentence.tsx";
 
 type Hooks = Pick<
   MembershipsHooks,
   "useSavePlan" | "usePlanChoices" | "useProofKinds" | "useNeedsChoices"
 >;
-type Choice = { value: string; label: string };
 
 /** A part of the plan, with a line over it. Its heading is left out for the "+" links. */
 function Section({ title, children }: { title?: string; children: ReactNode }) {
@@ -64,69 +62,6 @@ function Section({ title, children }: { title?: string; children: ReactNode }) {
       {title ? <h2 className="text-base font-semibold">{title}</h2> : null}
       {children}
     </section>
-  );
-}
-
-/** A sentence with a choice in it, from its choices and the one held. */
-function Sentence({
-  before,
-  after,
-  choices,
-  value,
-  onPick,
-}: {
-  before: string;
-  after?: string;
-  choices: readonly Choice[];
-  value: string;
-  onPick: (value: string) => void;
-}) {
-  return (
-    <SettingSentence
-      control="pick"
-      before={before}
-      hasAfter={after !== undefined}
-      after={after ?? ""}
-      value={choices.find((c) => c.value === value)?.label ?? value}
-      selectTriggerProps={{ value, onValueChange: onPick }}
-      selectTriggerChildren={choices.map((c) => (
-        <SelectItem key={c.value} value={c.value}>
-          {c.label}
-        </SelectItem>
-      ))}
-    />
-  );
-}
-
-/** Choices to press, any number of them, each with a tick when it is chosen. */
-function Chips({
-  label,
-  choices,
-  value,
-  onChange,
-}: {
-  label: string;
-  choices: readonly Choice[];
-  value: string[];
-  onChange: (value: string[]) => void;
-}) {
-  return (
-    <ToggleGroup
-      type="multiple"
-      variant="outline"
-      spacing={2}
-      className="flex-wrap"
-      aria-label={label}
-      value={value}
-      onValueChange={onChange}
-    >
-      {choices.map((c) => (
-        <ToggleGroupItem key={c.value} value={c.value} className="rounded-full px-3.5">
-          {value.includes(c.value) ? <CheckIcon /> : null}
-          {c.label}
-        </ToggleGroupItem>
-      ))}
-    </ToggleGroup>
   );
 }
 
@@ -274,6 +209,7 @@ export function PlanEditor({
   plan,
   plans = [],
   currency,
+  leaving,
   locations = [],
   backHref,
   proofsHref,
@@ -287,6 +223,8 @@ export function PlanEditor({
   /** The business's plans: what someone too old for this one can move to, or a price's people be on. */
   plans?: readonly StaffPlan[];
   currency: string | null;
+  /** Whether notice and leaving fees are switched on, and the cooling-off days, from the settings. */
+  leaving: { on: boolean; coolingOffDays: number };
   /** The business's locations; empty while it has one, and then nothing here names them. */
   locations?: { id: string; name: string }[];
   backHref?: string | undefined;
@@ -338,14 +276,18 @@ export function PlanEditor({
   const byMonth = form.prices.some((p) => p.unit === "month" || p.unit === "year");
 
   async function saveAs(status: PlanForm["status"]) {
-    const missing = problemsOf(form, status === "on_sale");
+    const missing = problemsOf(form, status === "on_sale", leaving.on);
     setProblems(missing);
     setRefused(null);
     if (missing) {
       // The first thing to put right, once it is drawn as wrong.
-      requestAnimationFrame(() =>
-        body.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus(),
-      );
+      requestAnimationFrame(() => {
+        const wrong = [
+          ...(body.current?.querySelectorAll<HTMLElement>("[aria-invalid=true]") ?? []),
+        ];
+        // A choice is drawn twice, for a desk and a phone: the one that shows.
+        (wrong.find((el) => el.getClientRects().length > 0) ?? wrong[0])?.focus();
+      });
       return;
     }
     try {
@@ -655,6 +597,16 @@ export function PlanEditor({
             </Section>
           ) : null}
 
+          <Section title={t("gym.memberships.plans.cancelling")}>
+            <Cancelling
+              form={form}
+              currency={currency}
+              leaving={leaving}
+              problems={problems}
+              onChange={set}
+            />
+          </Section>
+
           {shows.ages ? (
             <Section title={t("gym.memberships.plans.ages")}>
               <Sentence
@@ -885,7 +837,7 @@ export function PlanEditor({
           </Section>
         </div>
         <aside className="desk:sticky desk:top-4 desk:self-start">
-          <PlanPreview form={form} currency={currency} who={who} />
+          <PlanPreview form={form} currency={currency} who={who} leavingOn={leaving.on} />
         </aside>
       </div>
     </div>

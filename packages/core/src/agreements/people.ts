@@ -210,7 +210,10 @@ export async function queueEraseAgreements(
       WHERE h.person_id IN ${people} AND h.pending_action_id IS NOT NULL
       -- An email to them about money owed (ADR 2202).
       UNION SELECT w.pending_action_id FROM core_owing_mail w
-      WHERE w.person_id IN ${people} AND w.pending_action_id IS NOT NULL`.execute(ctx.db),
+      WHERE w.person_id IN ${people} AND w.pending_action_id IS NOT NULL
+      -- An email to them about what they joined on, or about leaving (ADR 2215).
+      UNION SELECT u.pending_action_id FROM core_subscription_mail u
+      WHERE u.person_id IN ${people} AND u.pending_action_id IS NOT NULL`.execute(ctx.db),
   ]);
   const approvals = [...papers.rows, ...notes.rows];
   const guests = await buyerAcceptances(ctx, personIds, addresses);

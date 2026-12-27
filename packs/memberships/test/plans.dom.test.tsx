@@ -358,8 +358,9 @@ it("a code is priced by the host, and one that is not needed is not sent", async
   const asked = vi.fn();
   const quoteFor = (answer: string) => ({
     useSubscribe: () => ({ mutateAsync: subscribe, isPending: false }),
-    useQuote: (_plan: string, _price: unknown, _forPersonId?: string, code?: string) => {
-      asked(code);
+    useQuote: (_plan: string, _price: unknown, more?: { code?: string | null }) => {
+      const code = more?.code;
+      if (code) asked(code);
       return {
         ...answered({
           currency: "AUD",

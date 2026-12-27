@@ -574,7 +574,7 @@ stage 97 step 4.
 **Proved packs in the host process** ([ADR 2600](adr/2600-proved-packs-run-in-the-host-process.md)).
 A deployment may run a shipped pack in the host process instead: it names the pack in
 `COS_IN_HOST_PACKS` (empty by default), the release lists the pack as proved
-(`apps/runner/scripts/in-host-packs.mjs`; Deals so far), and the installed version's source is the
+(`apps/runner/scripts/in-host-packs.mjs`; Deals and Leads so far), and the installed version's source is the
 release's by hash. What runs is the module compiled into the runner
 (`apps/runner/src/executor/in-host.ts`), through the same `RunHost`, so permissions, the principal,
 approvals, audit, run history, the time limit and quarantine are the same. Everything else runs in
@@ -4038,6 +4038,19 @@ to the provider as an invoice item by the minute's job, taken by the order the p
 renewal that fails is a row owed until it is paid; the email, the fee, the hold (`person-stops/computed.ts`),
 the children and telling staff are settings, and nothing new happens until one is set (`owingInUse`).
 Staff read it all at `/owing` (`owing.list`) and on a person's page (`owing.get`).
+
+**Contracts, notice and leaving** (stage 161, ADRs
+[2210](adr/2210-what-leaving-takes-is-kept-on-the-subscription.md) to
+[2215](adr/2215-emails-about-a-plan-are-the-hosts.md), `packages/core/src/subscriptions/leaving*.ts`,
+migration 2410). A plan object names where it says these things (`sellable.recurring.leaving`), and
+`leave_terms` keeps them on each subscription when it starts. `leaving-terms.ts` is pure: from the
+subscription's schedule it works out the last day, every payment until then and the fee, and both the
+screen (`subscription.leaving`) and the cancel use it. `subscription.cancel` writes a
+`core_subscription_leaving` row, then asks the provider for one end (`cancel_at`), and
+`subscription.leavingSweep`, run beside the price moves every five minutes, asks again for an end the
+provider has not shown, puts the leaving fee on the last payment, ends plans that stop and tells people
+their contract is about to end. Its emails are `core_subscription_mail`. `start-later.ts` is the day
+somebody chose to start.
 
 **Subscriptions** (stage 32a, ADRs [0485](adr/0485-recurring-billing-the-provider-runs-the-schedule.md)
 to [0487](adr/0487-the-payer-and-the-holder.md), `packages/core/src/subscriptions/`). The provider

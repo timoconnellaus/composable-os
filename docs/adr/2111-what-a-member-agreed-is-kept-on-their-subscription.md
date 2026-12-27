@@ -53,6 +53,12 @@ week left, and $50 on day 50 and every 2 weeks from there.
 Stripe's subscription schedules for prices. They stay in use for pauses only
 ([ADR 0531](0531-staff-pause-a-membership-for-a-set-time.md)).
 
+## Amended 2026-12-25 (stage 161)
+A price with its `contract` switch on binds the member for its length also when it moves to another price,
+and a price can stop ([ADR 2211](2211-a-contract-ends-by-carrying-on-moving-or-stopping.md)). When
+somebody leaves inside the period a price would move in, it doesn't move: the days they use are at the old
+price.
+
 **Amended 2026-12-25** ([ADR 2302](2302-an-offer-on-a-membership.md)): what a member agreed includes the
 offer or the price for some people it was made with, and what the price is after. A first-payments
 offer is a move of price kept here; one that stands on something is worked out again for each payment.

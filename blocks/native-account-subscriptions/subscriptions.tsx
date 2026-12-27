@@ -1,9 +1,10 @@
-// The subscriptions part of My account (stage 48), for the mobile app, read only: the
+// The subscriptions part of My account (stage 48), for the mobile app: the
 // subscriptions the signed-in customer pays, each with its state in words (trial until, next
 // charge on, ending on, a payment to confirm), and "Manage on the website", which opens the
-// business's website account page in the browser (`onManage`). Cancelling, keeping it going,
-// changing plan and the card are the website's (ADR 0490, ADR 0714): this block calls no billing
-// operation and shows no price (`noPurchase`). One part for every pack's section (Memberships,
+// business's website account page in the browser (`onManage`). Changing plan and the card are the
+// website's (ADR 0490, ADR 0714): this block calls no billing operation and shows no price
+// (`noPurchase`). A section whose pack cancels in the app (stage 161, ADR 2212) gives its own buttons
+// with `below`. One part for every pack's section (Memberships,
 // Courses): a section passes its own hooks over `subscription.list` (or the account's with
 // `only` for its plans), and `about` for words of its own (a plan change, a cooling off). With
 // none and the website link given, the part offers the website through native-base's EmptyState
@@ -15,6 +16,7 @@ import {
   type SubscriptionsPartHooks,
   subscriptionStatus,
 } from "@composable-os/client";
+import { Fragment, type ReactNode } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { Button } from "../native-base/button.tsx";
 import { EmptyState } from "../native-base/empty-state.tsx";
@@ -27,6 +29,7 @@ export function MySubscriptions<S extends AccountSubscription>({
   onManage,
   only,
   about,
+  below,
   status = subscriptionStatus,
   manageWords = "Manage it on the business's website.",
   empty = "You have no subscription.",
@@ -40,6 +43,8 @@ export function MySubscriptions<S extends AccountSubscription>({
   only?: (sub: S) => boolean;
   /** A pack's own words for one subscription, after its state. */
   about?: (sub: S) => string | null;
+  /** A pack's own lines and buttons for one subscription, under it. */
+  below?: (sub: S) => ReactNode;
   /** A subscription's state in words (a pack's own, which knows its pauses). */
   status?: (sub: S) => string;
   /** Said where there is no website link to press. */
@@ -85,6 +90,7 @@ export function MySubscriptions<S extends AccountSubscription>({
           );
         })}
       </List>
+      {below ? live.map((sub) => <Fragment key={sub.id}>{below(sub)}</Fragment>) : null}
       {live.length ? (
         onManage ? (
           <Button quiet label={MANAGE_ON_WEBSITE_WORDS} onPress={onManage} />

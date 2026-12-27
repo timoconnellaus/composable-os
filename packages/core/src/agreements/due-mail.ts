@@ -16,7 +16,11 @@ import {
 import { type HostMailSettled, tryHostMail } from "./host-mail.ts";
 
 /** The tables that are such a queue: the same columns for a row's address, state and key. */
-export type MailQueueTable = "core_person_stop_mail" | "core_owing_mail" | "core_health_mail";
+export type MailQueueTable =
+  | "core_person_stop_mail"
+  | "core_owing_mail"
+  | "core_health_mail"
+  | "core_subscription_mail";
 
 export interface MailQueue {
   table: MailQueueTable;
