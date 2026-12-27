@@ -7,9 +7,11 @@
 // that is not a record screen is given it as `recordId`, the one of its own records it has open
 // (the program builder's open program, so the browser's back and the place's tab work); the
 // block, and the host behind it, decide what that record shows.
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { Skeleton } from "@composable-os/ui/components/skeleton";
+import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { PageLayout } from "#/components/layout/page-layout";
 import {
   drawsOwnHeader,
@@ -19,6 +21,7 @@ import {
   prepareScreen,
   readMyScreens,
   ScreenView,
+  screenReady,
   screenWidth,
 } from "#/components/screens/screens";
 
@@ -61,14 +64,21 @@ function ScreenPage() {
   const mine = useSuspenseQuery(myScreensQuery(user.id));
   const found = mine.data.screens.find((s) => s.pack === pack && s.key === screen);
   // Listed by the host and held by this build (an org extension's screens are not built in).
-  const [ownHeader, setOwnHeader] = useState(() => drawsOwnHeader(pack, screen));
+  // Opened before what it reads is here (a click while its hover still fetched the code), the page
+  // shows the title over the skeleton, as the pending page does, until the screen is drawn.
+  const queryClient = useQueryClient();
+  const firstHeader = useCallback((): "own" | "page" | "waiting" => {
+    if (!drawsOwnHeader(pack, screen)) return "page";
+    return found && screenReady(queryClient, found, record) ? "own" : "waiting";
+  }, [pack, screen, record, found, queryClient]);
+  const [header, setHeader] = useState(firstHeader);
   const held = useRef<HTMLDivElement>(null);
   // One title per page: a screen drawn from its design brings its own header (its title and its
   // actions, such as the exercise bank's Add exercise), and the page then draws none. The build
   // says which screens draw one (the first guess, so the page opens right); what the screen shows
   // decides, since a screen can show a part with no design yet (an open program in the builder).
   useLayoutEffect(() => {
-    setOwnHeader(drawsOwnHeader(pack, screen));
+    setHeader(firstHeader());
     const box = held.current;
     if (!box) return;
     const look = () => {
@@ -76,18 +86,25 @@ function ScreenPage() {
       // to show draws no header, so the page has its title.
       const drawn = box.querySelector("[data-screen]");
       if (!drawn) return;
-      setOwnHeader(Boolean(drawn.querySelector('[data-slot="page-header"]')));
+      setHeader(drawn.querySelector('[data-slot="page-header"]') ? "own" : "page");
     };
     look();
-    const watch = new MutationObserver(look);
+    // Before the browser paints: never two titles, nor none.
+    const watch = new MutationObserver(() => flushSync(look));
     watch.observe(box, { childList: true, subtree: true });
     return () => watch.disconnect();
-  }, [pack, screen]);
+  }, [firstHeader]);
   if (!found || !isBuiltScreen(pack, screen)) return <NotFoundPage />;
   return (
     // The screen's width is its own (its pack's manifest says it), not the route's: one route
     // draws every pack's screens.
-    <PageLayout title={found.label} width={screenWidth(pack, screen)} header={!ownHeader}>
+    <PageLayout
+      title={found.label}
+      width={screenWidth(pack, screen)}
+      header={header !== "own"}
+      // The screen's own actions, on their way.
+      actions={header === "waiting" ? <Skeleton className="h-9 w-24" /> : null}
+    >
       <div ref={held} className="contents">
         {/* Keyed by the screen and its record: moving between them closes one and opens the other. */}
         <ScreenView

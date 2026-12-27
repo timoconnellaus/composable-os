@@ -269,6 +269,20 @@ describe("holding what was read", () => {
     expect(sent).toEqual(["a"]);
   });
 
+  it("forgets what came after the screen closed", async () => {
+    const queryClient = client();
+    const screens = new OpenScreens(queryClient);
+    const read = slow(queryClient, "a", []);
+    const leave = screens.show("a", SCOPE);
+    void screens.open("a", SCOPE, read.fetch);
+    leave();
+    await vi.advanceTimersByTimeAsync(0);
+    read.answer();
+    expect(held(queryClient, "a")).toBe("a");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(held(queryClient, "a")).toBeUndefined();
+  });
+
   it("opens a screen whose read never answers", async () => {
     const queryClient = client();
     const screens = new OpenScreens(queryClient);

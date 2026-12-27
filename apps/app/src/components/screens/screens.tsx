@@ -346,6 +346,12 @@ interface Drawing {
   go: (href: string) => void;
 }
 
+/** Whether a screen opens finished: its code and what it reads are here. */
+export const screenReady = (queryClient: QueryClient, screen: MyScreen, recordId?: string) => {
+  const scope = `${screen.pack}/${screen.key}`;
+  return loadedScreens.has(scope) && openScreens(queryClient).ready(openingId(scope, recordId));
+};
+
 /** The name a screen's data is held under: the screen, on its record. */
 const openingId = (scope: string, recordId?: string) => `${scope}/${recordId ?? ""}`;
 
@@ -515,9 +521,7 @@ function PackScreenView({
   const [failed, setFailed] = useState(false);
   // Opened through its route, its code and data are here already; shown as part of another page,
   // they are fetched now. Either way it is drawn once, finished, after its skeleton.
-  const [ready, setReady] = useState(
-    () => loadedScreens.has(scope) && openScreens(queryClient).ready(id),
-  );
+  const [ready, setReady] = useState(() => screenReady(queryClient, screen, recordId));
   const drawing = useMemo<Drawing>(
     () => ({
       screen,
@@ -544,6 +548,8 @@ function PackScreenView({
       loadScreenCode(latest.current.screen.pack, latest.current.screen.key)
         .then((loaded) => {
           if (!loaded) throw new Error("not in this build");
+          // Closed while its code came: nothing is read for it.
+          if (!live) return;
           return screens.open(id, scope, (found) =>
             fetchScreen(latest.current, queryClient, found),
           );

@@ -51,7 +51,12 @@ export class OpenScreens {
     }
     clearTimeout(opening.timer);
     let late: ReturnType<typeof setTimeout>;
-    const done = fetch((key) => opening.keys.add(hashKey(key))).catch(() => undefined);
+    const done = fetch((key) => opening.keys.add(hashKey(key)))
+      .catch(() => undefined)
+      .then(() => {
+        // Closed before its reads came: what came after is forgotten too.
+        if (this.openings.get(id) !== opening) this.forget(opening);
+      });
     const limit = new Promise<void>((resolve) => {
       late = setTimeout(resolve, OPEN_AFTER_MS);
     });
@@ -59,7 +64,6 @@ export class OpenScreens {
       clearTimeout(late);
       opening.coming = null;
       opening.fetched = true;
-      // Closed before its reads came: another opening may stand in its place.
       if (!opening.shown && this.openings.get(id) === opening) this.forgetLater(id, HOLD_MS);
     });
     return opening.coming;
@@ -111,17 +115,21 @@ export class OpenScreens {
     opening.timer = setTimeout(() => {
       if (opening.shown || this.openings.get(id) !== opening) return;
       this.openings.delete(id);
-      // The same screen on another record, open or about to, keeps what it read.
-      const others = [...this.openings.values()].filter((o) => o.scope === opening.scope);
-      forgetScreen(
-        this.client,
-        opening.scope,
-        others.length
-          ? (query) =>
-              query.getObserversCount() > 0 || others.some((o) => o.keys.has(query.queryHash))
-          : undefined,
-      );
+      this.forget(opening);
     }, ms);
+  }
+
+  private forget(opening: Opening): void {
+    // The same screen on another record, open or about to, keeps what it read.
+    const others = [...this.openings.values()].filter((o) => o.scope === opening.scope);
+    forgetScreen(
+      this.client,
+      opening.scope,
+      others.length
+        ? (query) =>
+            query.getObserversCount() > 0 || others.some((o) => o.keys.has(query.queryHash))
+        : undefined,
+    );
   }
 }
 
