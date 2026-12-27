@@ -27,6 +27,7 @@ import { Button } from "../ui-button/button.tsx";
 import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { SalePage, SalePageStars } from "../ui-sale-page/sale-page.tsx";
 import { Textarea } from "../ui-textarea/textarea.tsx";
 import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
@@ -86,7 +87,7 @@ export function CoursePage({
   // A member's "a copy is on its way".
   const [said, setSaid] = useState<string | null>(null);
   useForgetOnLeave(() => setAgreed(null));
-  if (isPending) return <p aria-busy="true">Loading the course…</p>;
+  if (isPending) return <PageSkeleton inPage shape="record" label="the course" />;
   if (error || !course) return <FieldError>This course is not here.</FieldError>;
 
   async function onBuy(given: AgreeInput[] | null = agreed) {

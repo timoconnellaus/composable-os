@@ -18,6 +18,7 @@ import { Button } from "../native-base/button.tsx";
 import { EmptyState } from "../native-base/empty-state.tsx";
 import { Icon } from "../native-base/icon.tsx";
 import { Notice } from "../native-base/notice.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Photo } from "../native-base/photo.tsx";
 import { PickRow } from "../native-base/pick-row.tsx";
 import { Text } from "../native-base/text.tsx";
@@ -292,11 +293,7 @@ export function PhotosScreen({
   return (
     <>
       <BackHeader back="Visit" onBack={onBack} title="Photos" line={about} />
-      {job.isPending ? (
-        <Text tone="muted" accessibilityRole="progressbar">
-          Loading the photos…
-        </Text>
-      ) : null}
+      {job.isPending ? <PageSkeleton shape="cards" label="the photos" /> : null}
       {job.error && !job.data ? (
         <Text tone="danger">{said(job.error) || "We could not load the photos."}</Text>
       ) : null}
@@ -340,7 +337,7 @@ export function PhotosScreen({
         </View>
       ) : null}
       {inFlight.length > 0 ? (
-        <Text tone="muted" accessibilityRole="progressbar">
+        <Text tone="muted" accessibilityLiveRegion="polite">
           {`Sending ${count(inFlight.length)}…`}
         </Text>
       ) : null}

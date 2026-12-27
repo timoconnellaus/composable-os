@@ -24,6 +24,7 @@ import { EmptyState } from "../native-base/empty-state.tsx";
 import { ItemRow } from "../native-base/item-row.tsx";
 import { Banner, Notice } from "../native-base/notice.tsx";
 import { OptionRow } from "../native-base/option-row.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { PickRow } from "../native-base/pick-row.tsx";
 import { SearchField } from "../native-base/search-field.tsx";
 import { Sheet } from "../native-base/sheet.tsx";
@@ -318,11 +319,7 @@ export function UsePartScreen({
           <Text accessibilityRole="alert">{refusalWords(mine.error)}</Text>
         )
       ) : null}
-      {mine.isPending ? (
-        <Text tone="muted" accessibilityRole="progressbar">
-          Loading your stock…
-        </Text>
-      ) : null}
+      {mine.isPending ? <PageSkeleton inPage shape="list" label="your stock" /> : null}
       {mine.data && places.length === 0 ? <EmptyState title="You hold no stock" /> : null}
       {places.length > 1 ? (
         <PickRow label="From" value={placeName} onPress={() => setChoosing(true)} />
@@ -337,11 +334,7 @@ export function UsePartScreen({
               <Text accessibilityRole="alert">{refusalWords(held.error)}</Text>
             )
           ) : null}
-          {held.isPending ? (
-            <Text tone="muted" accessibilityRole="progressbar">
-              Loading the stock…
-            </Text>
-          ) : null}
+          {held.isPending ? <PageSkeleton inPage shape="list" label="the stock" /> : null}
           {held.data && parts.length === 0 ? (
             <EmptyState
               title={

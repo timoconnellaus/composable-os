@@ -233,14 +233,18 @@ export function toTaskItem(task: Partial<Task> & { id: string }): TaskItem {
   };
 }
 
-/** Tasks linked to a record (`task.list` by linkedRecordId), open and done, by due date. */
-export function useRecordTasks(object: RecordObject, id: string): AdapterResult<TaskItem[]> {
-  void object; // ids are globally unique (per_…, org_…); the object keeps the signature uniform.
-  const query = useOp("task.list", {
+/** A record's tasks, open and done, by due date. */
+export const recordTasksInput = (id: string) =>
+  ({
     filter: { field: "linkedRecordId", op: "eq", value: id },
     sort: { field: "dueAt", direction: "asc" },
     limit: 200,
-  });
+  }) satisfies CoreInput<"task.list">;
+
+/** Tasks linked to a record (`task.list` by linkedRecordId), open and done, by due date. */
+export function useRecordTasks(object: RecordObject, id: string): AdapterResult<TaskItem[]> {
+  void object; // ids are globally unique (per_…, org_…); the object keeps the signature uniform.
+  const query = useOp("task.list", recordTasksInput(id));
   const data = useMemo(() => query.data?.items.map(toTaskItem) ?? [], [query.data]);
   return { data, isPending: query.isPending, error: query.error };
 }

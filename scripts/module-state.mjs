@@ -58,6 +58,13 @@ export const MODULE_STATE = {
   "apps/app/src/lib/live.ts#keyListeners": ["call", BROWSER],
   // What the open screens read, by the page's own QueryClient (ADR 2900).
   "apps/app/src/lib/open-screens.ts#byClient": ["call", BROWSER],
+  "apps/app/src/lib/page-reads.ts#openPage": ["call", BROWSER],
+  "apps/app/src/components/views/list-reads.ts#openView": ["call", BROWSER],
+  // The router a part is drawn with to find its reads, by the QueryClient made with it.
+  "apps/app/src/lib/screen-reads.ts#routers": [
+    "call",
+    "keyed by the page's QueryClient, made with its router: one a request on the server",
+  ],
   "apps/app/src/lib/scroll-memory.ts#offsets": ["call", BROWSER],
   "apps/app/src/routes/_app/settings/checklists.tsx#nextKey": ["call", BROWSER],
   "apps/app/src/routes/_app/settings/notes.tsx#nextRow": ["call", BROWSER],

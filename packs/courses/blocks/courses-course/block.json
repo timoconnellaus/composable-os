@@ -26,7 +26,8 @@
     "ui-textarea",
     "ui-toggle-group",
     "web-agree",
-    "web-pay"
+    "web-pay",
+    "ui-page-skeleton"
   ],
   "packages": {
     "@composable-os/client": "*",

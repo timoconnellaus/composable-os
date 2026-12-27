@@ -24,10 +24,17 @@ import { PageLayout } from "#/components/layout/page-layout";
 import { useBusinessZone } from "#/components/people/hold-access";
 import { UntilSentence } from "#/components/people/hold-until";
 import { formatDate, formatDateTime, holdDay, nextDay } from "#/lib/format";
+import { opensWith, read } from "#/lib/page-reads";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/health/$id")({
-  staticData: { pageWidth: "standard" },
+  staticData: { pageWidth: "standard", skeleton: "record" },
+  loader: (page) =>
+    opensWith(page, [
+      page.context.navPermissions.includes("agreements:health") &&
+        read("health.check.get", { id: page.params.id }),
+      read("settings.get", {}),
+    ]),
   component: HealthCheckPage,
 });
 

@@ -2,6 +2,7 @@
 // docked sidebar shows. No conversation list and no "new conversation": the chat never resets.
 // "Search this chat" finds anything said in it, and "Jump to" scrolls there.
 import { pageWidthClass } from "@composable-os/ui/components/page-layout";
+import { PageSkeleton } from "@composable-os/ui/components/page-skeleton";
 import { cn } from "@composable-os/ui/lib/utils";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
@@ -18,10 +19,12 @@ import { useAssistant } from "#/components/assistant/assistant-provider";
 import { useThread, useThreadVisible } from "#/components/assistant/thread-provider";
 import { VoiceStartButton } from "#/components/assistant/voice";
 import { onlyWithAi } from "#/lib/ai";
+import { readsNothing } from "#/lib/page-reads";
 import { errorMessage } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/assistant")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "list" },
+  loader: readsNothing("the thread is the shell's, read once and kept for the docked panel too"),
   // `seq` jumps to a message: a memory line's source link (ADR 0342).
   validateSearch: (search: Record<string, unknown>): { seq?: number } =>
     typeof search.seq === "number" ? { seq: search.seq } : {},
@@ -88,7 +91,9 @@ function AssistantPage() {
         data-testid="assistant-scroll"
       >
         <div className={pageWidthClass("narrow")}>
-          {thread.items.length === 0 && !thread.running && !thread.loading ? (
+          {thread.items.length === 0 && thread.loading ? (
+            <PageSkeleton shape="list" inPage label={name} />
+          ) : thread.items.length === 0 && !thread.running ? (
             <p className="text-sm text-muted-foreground">
               Ask {name} anything about your records, or to change them. This is one chat that keeps
               going: the sidebar shows it too. Changes that need approval show here with Approve and

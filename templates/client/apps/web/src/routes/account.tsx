@@ -42,6 +42,7 @@ import {
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from "react";
 import { signedOut } from "../agreements.ts";
+import { PageComing } from "../page-coming.tsx";
 import { useScreenHost } from "../screen-host/index.ts";
 
 export const Route = createFileRoute("/account")({
@@ -63,7 +64,6 @@ interface Loaded {
 }
 
 function Account() {
-  const signedInAs = Route.useLoaderData();
   const host = useScreenHost();
   const navigate = useNavigate();
   const [data, setData] = useState<Loaded | null>(null);
@@ -97,7 +97,7 @@ function Account() {
   }, [load]);
 
   if (failed) return <main role="alert">We could not load your account.</main>;
-  if (!data) return <main aria-busy="true">{`Signed in as ${signedInAs.displayName}…`}</main>;
+  if (!data) return <PageComing label="your account" />;
 
   const sections: Record<string, () => ReactNode> = {
     orders: () => <Orders orders={data.orders} />,

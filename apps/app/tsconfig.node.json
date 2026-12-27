@@ -15,6 +15,10 @@
     "test-node/operator.test.ts",
     "test-node/message-ways.test.ts",
     "test-node/screen-reads.test.ts",
-    "test-node/preload-href.test.ts"
+    "test-node/preload-href.test.ts",
+    "test-node/page-reads.test.ts",
+    "test-node/open-on-view.test.ts",
+    "test-node/in-app-links.test.ts",
+    "test-node/record-tab-values.test.ts"
   ]
 }

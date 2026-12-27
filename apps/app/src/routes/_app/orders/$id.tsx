@@ -46,10 +46,16 @@ import { RefundDialog } from "#/components/orders/refund-dialog";
 import { RecordSearch } from "#/components/record-picker";
 import { formatDateTime, formatDueDay } from "#/lib/format";
 import { formatMoney } from "#/lib/money";
+import { opensWith, read } from "#/lib/page-reads";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/orders/$id")({
-  staticData: { pageWidth: "standard" },
+  staticData: { pageWidth: "standard", skeleton: "record" },
+  loader: (page) =>
+    opensWith(page, [
+      read("order.get", { id: page.params.id }),
+      read("order.payments", { id: page.params.id }),
+    ]),
   component: OrderPage,
 });
 

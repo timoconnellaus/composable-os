@@ -15,10 +15,12 @@ import { ErrorState } from "#/components/empty-state";
 import { NoInboxAccess } from "#/components/inbox/access";
 import { PageLayout } from "#/components/layout/page-layout";
 import { same } from "#/lib/draft";
+import { opensWith, read } from "#/lib/page-reads";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/inbox")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "form" },
+  loader: (page) => opensWith(page, [page.context.isAdmin && read("inbox.settings.get", {})]),
   component: InboxSettingsPage,
 });
 
