@@ -187,14 +187,13 @@ const placesOut = z.object({
    */
   glossary: z.record(z.string(), z.object({ one: z.string(), other: z.string() })),
   /**
-   * The place everyone lands on (Today), the first link across the top, in a product with slices
+   * The place everyone lands on (Today), in a product with slices
    * (stage 86 Part B, ADR 1080); null in one without.
    */
   landing: z.string().nullable(),
   /**
    * The caller's slices, in the product's order: each the keys of the caller's places in it, its
-   * settings link and the packs its places hold. Empty in a product without slices. Two or more
-   * are links across the top; with one, there are none (U29).
+   * settings link and the packs its places hold. Empty in a product without slices.
    */
   slices: z.array(
     z.object({
@@ -509,8 +508,8 @@ export const placesMine = defineOperation({
   description:
     "The signed-in person's menu in the admin: the places their role sees, in the business's " +
     "order and words, each with its tabs (a pack screen, a list or a core page, with its route), " +
-    "how they group into the business's slices (the links across the top: each slice's places, " +
-    "its settings link and its packs; the landing place; the places across every slice), " +
+    "how they group into the business's slices (each slice's places, its settings link and its " +
+    "packs; the landing place; the places across every slice), the side menu made of them, " +
     "Settings → Your business grouped by the same places, and for an admin the pages of " +
     "Settings → Platform the product shows, with the addresses of the host's own pages the " +
     "product leaves out. Only what is installed and the " +
