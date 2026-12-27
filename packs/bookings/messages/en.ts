@@ -49,7 +49,6 @@ export const WORDS: Record<string, string> = {
   "gym.app.class.seeMemberships": "See memberships",
   "gym.app.home.bookAClass": "Book a class",
   "gym.app.home.bookAClassOrRoom": "Book a class or a room",
-  "gym.app.home.loading": "Loading your next booking…",
   "gym.app.home.next": "Next",
   "gym.app.home.notLoaded": "We could not load your bookings.",
   "gym.app.home.tryAgain": "Try again",
@@ -339,7 +338,6 @@ export const WORDS: Record<string, string> = {
   "gym.classes.linkMissing": "The {term:business} has not added the link yet. Ask them for it.",
   "gym.classes.linkOpen": "Link is open",
   "gym.classes.linkOpens": "Link opens {time}",
-  "gym.classes.loading": "Loading classes",
   "gym.classes.manyPlaces": "{count} places left",
   "gym.classes.midday": "Midday",
   "gym.classes.morning": "Morning",
@@ -467,7 +465,6 @@ export const WORDS: Record<string, string> = {
   "gym.oneToOne.lateUses":
     "After that it uses {count, plural, one {the session} other {the # sessions}}.",
   "gym.oneToOne.leftAfter": "{left} left, {after} after this",
-  "gym.oneToOne.loading": "Loading…",
   "gym.oneToOne.location": "Location",
   "gym.oneToOne.me": "Me",
   "gym.oneToOne.minutesWith": "{minutes} min with {name}",
@@ -970,7 +967,6 @@ export const WORDS: Record<string, string> = {
   "gym.repeat.booksWhen": "Books itself",
   "gym.repeat.change": "Change",
   "gym.repeat.changeFrom": "From {when}",
-  "gym.repeat.changeLoading": "Finding other times…",
   "gym.repeat.changeNone":
     "No other time with a place is open to you yet. You can still cancel this booking and book later.",
   "gym.repeat.changeTime": "Change to another time",

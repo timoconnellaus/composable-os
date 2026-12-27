@@ -60,6 +60,7 @@ import {
 } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { RadioGroup, RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
 import { GuestAgreementStep, MemberAgreementStep } from "../web-agree/agreement-step.tsx";
 import { type PayHooks, PayOrder } from "../web-pay/pay.tsx";
@@ -188,7 +189,8 @@ export function Checkout({
     );
   }
 
-  if (!basket.ready || options.isPending) return <p aria-busy="true">Loading checkout…</p>;
+  if (!basket.ready || options.isPending)
+    return <PageSkeleton inPage shape="form" label="checkout" />;
   if (!basket.lines.length) {
     return (
       <EmptyState
@@ -438,7 +440,7 @@ export function Checkout({
             </p>
           </>
         ) : quote.isPending ? (
-          <p aria-busy="true">Pricing your order…</p>
+          <PageSkeleton inPage shape="list" label="the prices" />
         ) : null}
       </section>
       <PromoCode value={promo} answer={code} busy={quote.isPending} onChange={setPromo} />
@@ -486,14 +488,14 @@ export function OrderPlaced({
     if (paid && ready && lines.length) clear();
     return undefined;
   }, [paid, ready, lines.length, clear]);
-  if (isPending) return <p aria-busy="true">Checking your order…</p>;
+  if (isPending) return <PageSkeleton inPage shape="record" label="your order" />;
   if (error || !data) return <FieldError>We could not find this order.</FieldError>;
   const status = orderStatus(data);
   return (
     <section className="grid gap-3" aria-live="polite">
       <h2 className="text-xl font-semibold">{status.title}</h2>
       {status.waiting ? (
-        <p aria-busy="true">This usually takes a few seconds. You can leave this page open.</p>
+        <p>This usually takes a few seconds. You can leave this page open.</p>
       ) : null}
       <ul className="grid gap-1">
         {data.lines.map((line) => (

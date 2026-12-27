@@ -9,8 +9,9 @@ import { entryState, type PayInApp } from "@composable-os/client";
 import type { BookingsHooks } from "@composable-os/pack-bookings/client";
 import { roomPaidWords, roomSpan } from "@composable-os/pack-bookings/client";
 import { useEffect } from "react";
-import { CouldNotLoad, Loading } from "../bookings-native-one-to-ones/book-one-to-one.tsx";
+import { CouldNotLoad } from "../bookings-native-one-to-ones/book-one-to-one.tsx";
 import { Page } from "../bookings-native-one-to-ones/page.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import {
   type EntryOpeners,
   type OpenedEntry,
@@ -60,7 +61,11 @@ function RoomEntry({
   if (!one) {
     return (
       <Page back={back} onBack={onBack} title={entry?.title ?? ""}>
-        {mine.error ? <CouldNotLoad onAgain={() => void mine.refetch?.()} /> : <Loading />}
+        {mine.error ? (
+          <CouldNotLoad onAgain={() => void mine.refetch?.()} />
+        ) : (
+          <PageSkeleton shape="record" label="the booking" />
+        )}
       </Page>
     );
   }

@@ -48,6 +48,7 @@ import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
 import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import {
   Select,
   SelectContent,
@@ -105,7 +106,7 @@ export function MyMemberships({
     sub: MembershipSubscription;
     asked: AgeRefusal & { personId: string };
   } | null>(null);
-  if (mine.isPending) return <p aria-busy="true">Loading your memberships…</p>;
+  if (mine.isPending) return <PageSkeleton inPage shape="stack" label="your memberships" />;
   if (mine.error || !mine.data) return <FieldError>We could not load your memberships.</FieldError>;
   const statusOf = (id: string): CoolingOffStatus | undefined =>
     cooling.data?.items.find((c) => c.subscriptionId === id);

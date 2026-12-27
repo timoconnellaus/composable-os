@@ -4,7 +4,7 @@
   "skin": "web",
   "operations": ["me.contact.choices", "me.contact.setChoices"],
   "files": ["contact.tsx", "LICENSE"],
-  "dependsOn": ["ui-field", "ui-toggle"],
+  "dependsOn": ["ui-field", "ui-toggle", "ui-page-skeleton"],
   "packages": {
     "@composable-os/client": "*"
   }
