@@ -75,3 +75,48 @@ it("Cmd Z while a number is being typed is the field's own", async () => {
   await screen.key("z", { meta: true });
   expect(reps(screen)).toEqual([6, 6, 6]);
 });
+
+it("Cmd Z in a name field opened and not typed in is the field's own", async () => {
+  await open();
+  const cell = screen.field("Set 1 Reps");
+  cell.select();
+  await screen.type(cell, "6");
+  await screen.tab(screen.field("Set 2 Reps"));
+  await screen.menu("Session 1");
+  await screen.press("Rename");
+  await screen.tab(screen.field("Name of session 1"));
+  await screen.key("z", { meta: true });
+  expect(reps(screen)).toEqual([6, 6, 6]);
+});
+
+it("Cmd Z in a field beside the builder, not in it, leaves the program alone", async () => {
+  await open();
+  const cell = screen.field("Set 1 Reps");
+  cell.select();
+  await screen.type(cell, "6");
+  await screen.tab(screen.field("Set 2 Reps"));
+  const beside = document.createElement("input");
+  document.body.append(beside);
+  await screen.tab(beside);
+  await screen.key("z", { meta: true });
+  beside.remove();
+  expect(reps(screen)).toEqual([6, 6, 6]);
+});
+
+it("Cmd Z in a search left with its words in it is the field's own; in an empty Add box it is not", async () => {
+  await open();
+  const cell = screen.field("Set 1 Reps");
+  cell.select();
+  await screen.type(cell, "6");
+  await screen.tab(screen.field("Set 2 Reps"));
+  await screen.press("Add exercise");
+  await screen.type(screen.field("Search exercises"), "rom");
+  await screen.tab(screen.field("Set 2 Reps"));
+  await screen.tab(screen.field("Search exercises"));
+  await screen.key("z", { meta: true });
+  expect(reps(screen)).toEqual([6, 6, 6]);
+  await screen.key("k", { meta: true });
+  expect(document.activeElement?.closest("[data-palette]")).toBeTruthy();
+  await screen.key("z", { meta: true });
+  expect(reps(screen)).toEqual([5, 5, 5]);
+});

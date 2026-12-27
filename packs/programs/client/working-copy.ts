@@ -350,6 +350,23 @@ export function createWorkingCopy({ key, read, send, storage, page }: WorkingCop
     keep();
     return refusal;
   };
+  /**
+   * What this copy and the host's last had in common. A save of its own whose answer was lost may be
+   * in the host's, with another's on top: what came after it is new, even a number put back.
+   */
+  const commonWith = (from: WorkingDoc, mine: WorkingDoc, now: WorkingDoc): WorkingDoc => {
+    const exact = sent.find((d) => equal(d, now));
+    if (exact) return exact;
+    const others = sent.filter((d) => !equal(d, from)).reverse();
+    const landed = others.find((d) => {
+      const both = mergePrograms(from, d, now);
+      return !both.clash && equal(both.value, now);
+    });
+    if (landed) return landed;
+    // The other wrote where this copy had, and the coach has put that back since: theirs to decide.
+    if (mergePrograms(from, mine, now).clash) return from;
+    return others.find((d) => mergePrograms(from, d, now).clash) ?? from;
+  };
   const save = async (): Promise<boolean> => {
     // A clash that waits stays on the screen while a set-up change is saved beside it.
     if (!theirs) set({ state: "saving" });
@@ -375,32 +392,49 @@ export function createWorkingCopy({ key, read, send, storage, page }: WorkingCop
       const doc = state.doc;
       const upTo = made;
       try {
-        try {
-          // Said before it goes: a page closed now does not hear whether it landed.
-          sent = [...sent, doc].slice(-SENT);
-          keep();
-          const out = await send(
-            { layout: doc.layout, title: doc.title, guidance: doc.guidance || null },
-            base.stamp,
-          );
+        let now: Base | null = null;
+        // Whether an unanswered save landed is asked before another goes: at most a few can be open.
+        if (sent.length) {
+          now = baseOf(await read());
           if (!owned()) continue;
-          base = { doc, stamp: out.updatedAt };
-          saved = upTo;
-          sent = [];
-          keep();
-          continue;
-        } catch (error) {
-          if (!owned()) continue;
-          if (!mayPass(error)) sent = sent.filter((d) => d !== doc);
-          if (!isStale(error) || ++rounds > ROUNDS) throw error;
+          if (now.stamp && now.stamp === base.stamp) now = null;
         }
-        const now = baseOf(await read());
-        if (!owned()) continue;
-        // One of this copy's own saves, whose answer was lost: what came after it is new.
-        const from = sent.find((d) => equal(d, now.doc)) ?? base.doc;
+        if (!now) {
+          const again = sent.some((d) => equal(d, doc));
+          try {
+            // Said before it goes: a page closed now does not hear whether it landed.
+            if (!again) sent = [...sent, doc].slice(-SENT);
+            keep();
+            const out = baseOf(
+              await send(
+                { layout: doc.layout, title: doc.title, guidance: doc.guidance || null },
+                base.stamp,
+              ),
+            );
+            if (!owned()) continue;
+            saved = upTo;
+            sent = [];
+            if (equal(out.doc, doc)) {
+              base = out;
+              keep();
+              continue;
+            }
+            // The host reads its answer after it saves: another's save may be in it already.
+            base = { doc, stamp: base.stamp };
+            now = out;
+          } catch (error) {
+            if (!owned()) continue;
+            if (!mayPass(error) && !again) sent = sent.filter((d) => d !== doc);
+            if (!isStale(error) || ++rounds > ROUNDS) throw error;
+            now = baseOf(await read());
+            if (!owned()) continue;
+          }
+        }
+        const from = commonWith(base.doc, state.doc, now.doc);
         const both = mergePrograms(from, state.doc, now.doc);
         if (both.clash) {
           theirs = now;
+          base = { doc: from, stamp: base.stamp };
           keep();
           break;
         }
@@ -480,6 +514,8 @@ export function createWorkingCopy({ key, read, send, storage, page }: WorkingCop
     /** An edit: shown at once, saved shortly after. */
     change(next: Partial<WorkingDoc>) {
       if (!state.doc) return;
+      // Made on what is no longer this store's: it cannot be told from the rest of it.
+      if (pending() && !owned()) return retire();
       made++;
       tries = 0;
       state = { ...state, doc: { ...state.doc, ...next } };
@@ -518,11 +554,13 @@ export function createWorkingCopy({ key, read, send, storage, page }: WorkingCop
     },
     /**
      * Has the host put a version back (`put`) and shows it. What waits is saved first, and nothing
-     * is sent while it is out: a save landing after it would undo it.
+     * is sent while it is out: a save landing after it would undo it. Answers false, with nothing put
+     * back, where what waits cannot be saved: it would be lost.
      */
-    async putBack(put: () => Promise<WorkingRecord>): Promise<void> {
-      await saveNow();
+    async putBack(put: () => Promise<WorkingRecord>): Promise<boolean> {
+      if (!(await saveNow())) return false;
       while (running) await running;
+      if (pending()) return false;
       let failed: { error: unknown } | null = null;
       await run(async () => {
         try {
@@ -537,12 +575,17 @@ export function createWorkingCopy({ key, read, send, storage, page }: WorkingCop
       });
       if (pending() && !theirs) plan(SAVE_AFTER_MS);
       if (failed) throw (failed as { error: unknown }).error;
+      return true;
     },
     /**
      * Set-up values beside the program (an online program's, a class program's), saved at once.
      * Whether the host then has everything.
      */
     beside(values: Record<string, unknown>): Promise<boolean> {
+      if (pending() && !owned()) {
+        retire();
+        return Promise.resolve(false);
+      }
       setup = { ...setup, ...values };
       tries = 0;
       state = { ...state, setup: { ...state.setup, ...values } };

@@ -144,9 +144,29 @@ function mergeLists(base: unknown[], mine: unknown[], theirs: unknown[]): Merged
     const single = (h: Hunk) => h.to - h.from === 1 && h.items.length === 1;
     const [a, b] = hunk.side === 0 ? [hunk, next] : [next, hunk];
     const kept = single(a) && single(b) && base.length === mine.length;
+    if (!kept || base.length !== theirs.length) {
+      // Something moved about besides: which item is where cannot be told.
+      if (all.some((h) => h.items.some((now) => moved(base, h.from, now))))
+        return { value: mine, clash: true };
+      // Mine for as far as the two reach into each other; what was changed elsewhere stays.
+      const tangled = [hunk];
+      let end = hunk.to;
+      for (let n = all[i + 1]; n && (n.from < end || n === next); n = all[i + 1]) {
+        tangled.push(n);
+        end = Math.max(end, n.to);
+        i++;
+      }
+      at = hunk.from;
+      for (const h of tangled.filter((t) => t.side === 0)) {
+        value.push(...base.slice(at, h.from), ...h.items);
+        at = h.to;
+      }
+      value.push(...base.slice(at, end));
+      at = end;
+      clash = true;
+      continue;
+    }
     if (
-      !kept ||
-      base.length !== theirs.length ||
       [a.items[0], b.items[0]].some(
         (now) => moved(base, hunk.from, now) || !sameThing(base[hunk.from], now),
       )

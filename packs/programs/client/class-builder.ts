@@ -423,7 +423,8 @@ export function warmupFilled(warmup: Warmup | undefined): boolean {
 }
 
 /** What a set counts, for whether another exercise's sets are counted the same way. */
-const counts = (set: SetTarget) => (set.kind === "max" ? set.of : set.kind);
+const counts = (set: SetTarget): Counted =>
+  set.kind === "max" ? set.of : set.kind === "hold" ? "time" : set.kind;
 
 /** The old card's sets for a new exercise: the same, or counted its way with the same loads and rest. */
 function setsKept(old: readonly SetTarget[], next: readonly SetTarget[]): SetTarget[] {
@@ -436,7 +437,7 @@ function setsKept(old: readonly SetTarget[], next: readonly SetTarget[]): SetTar
     return {
       ...count,
       ...(load === undefined ? {} : { load }),
-      ...(percent === undefined ? {} : { percent }),
+      ...(percent === undefined || like.kind === "distance" ? {} : { percent }),
       ...(rpe === undefined ? {} : { rpe }),
       ...(rest === undefined ? {} : { rest }),
     } as SetTarget;
@@ -453,7 +454,9 @@ export function replacement(old: Item, next: Item): Item {
   const [first] =
     old.kind === "progression" ? old.levels : old.kind === "all" ? old.exercises : levelsOf(old);
   if (!first) return next;
-  const notes = old.notes ? { notes: clone(old.notes) } : {};
+  const notes: { notes?: NonNullable<Item["notes"]> } = old.notes
+    ? { notes: clone(old.notes) }
+    : {};
   const into = <T extends { sets: SetTarget[] }>(to: T): T => {
     const {
       exercise: _x,
@@ -465,17 +468,24 @@ export function replacement(old: Item, next: Item): Item {
       level?: number;
     };
     const kept = setsKept(sets, to.sets);
-    return { ...to, ...rest, ...(rx && same(kept, sets) ? { rx } : {}), sets: kept };
+    return { ...to, ...rest, ...(rx !== undefined && same(kept, sets) ? { rx } : {}), sets: kept };
   };
   if (next.kind === "progression") {
-    const { sets, rx, note } = first;
-    const plain = { sets, ...(rx ? { rx } : {}), ...(note ? { note } : {}) };
+    // A level has no place for the coach's own note, so it goes on the card.
+    const { sets, rx, note, coachNote } = first as Prescription;
+    const plain = { sets, ...(rx === undefined ? {} : { rx }), ...(note ? { note } : {}) };
+    const own = coachNote ? [...(notes.notes ?? []), { ...coachNote }].slice(0, 10) : undefined;
     const levels = next.levels.map((l) => ({ ...l, ...clone(plain) }));
-    return { ...next, ...notes, levels };
+    return { ...next, ...notes, ...(own ? { notes: own } : {}), levels };
   }
   if (next.kind !== "all" || !next.exercises[0]) return next;
   // What is done beside it on the same card stays.
-  const beside = old.kind === "all" ? clone(old.exercises.slice(1)) : [];
+  const beside =
+    old.kind === "all"
+      ? clone(old.exercises.slice(1))
+      : old.kind === "levels"
+        ? clone(old.exercises ?? []).slice(0, 4)
+        : [];
   return { ...next, ...notes, exercises: [into(next.exercises[0]), ...beside] };
 }
 

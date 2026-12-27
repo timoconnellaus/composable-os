@@ -453,8 +453,9 @@ export function ProgramPage({
   /** A session's blocks and warm-up copied into another, over what is there. */
   const copyInto = (from: typeof place, to: typeof place, label: string) => {
     const over = layout.weeks[sourceWeek(layout, to.week)]?.sessions[to.session];
-    edit(copySessionInto(layout, from, to), label);
-    if (sessionFilled(over))
+    const next = copySessionInto(layout, from, to);
+    edit(next, label);
+    if (sessionFilled(over) && !same(next, layout))
       sayReplaced(
         `${t("gym.programs.weekN", { n: to.week + 1 })} · ${over?.name ?? placeName(to.session)}`,
       );
@@ -706,7 +707,7 @@ export function ProgramPage({
     setPublishing(false);
   };
   const doRestore = async (version: number) => {
-    await copy.putBack(async () => {
+    const done = await copy.putBack(async () => {
       const { record } = await restore.mutateAsync({
         object: "programs.program",
         id: programId,
@@ -724,6 +725,8 @@ export function ProgramPage({
       );
       return record;
     });
+    // What waits could not be saved, and the header says why.
+    if (!done) return;
     setSaid(t("gym.programs.versionRestored", { version }));
   };
 

@@ -63,6 +63,18 @@ describe("merge", () => {
     );
   });
 
+  it("keeps mine where they clash and the other's elsewhere in the list", () => {
+    const [heavier, more] = [item("squat", set(1), set(5, 60)), item("row", set(12))];
+    expect(merge([squat, press, row], [press, row], [heavier, press, more])).toEqual({
+      value: [press, more],
+      clash: true,
+    });
+    expect(merge([squat, press, row], [heavier, press, more], [press, row])).toEqual({
+      value: [heavier, press, more],
+      clash: true,
+    });
+  });
+
   it("is a clash when one changed the exercise and the other its sets", () => {
     const swapped = { ...squat, exercise: "front" };
     expect(merge([squat], [swapped], [item("squat", set(1), set(5, 60))]).clash).toBe(true);

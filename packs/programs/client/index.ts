@@ -954,7 +954,7 @@ export type NewSetFrom =
   | { measure?: string | null; type?: string | null };
 
 /**
- * A set as a new one starts: 8 reps, or 30 seconds for time, 20 for a hold; with the rest its
+ * A set as a new one starts: 8 reps, or 30 seconds for time, 20 for a hold, 100 metres for a distance; with the rest its
  * exercise's training type suggests, when it has one (ADR 1270).
  */
 export function newSet(from?: NewSetFrom): SetTarget {
@@ -963,6 +963,7 @@ export function newSet(from?: NewSetFrom): SetTarget {
   const rest = isTrainingType(type) ? { rest: defaultRest(type) } : {};
   if (measure === "time") return { kind: "time", seconds: 30, ...rest };
   if (measure === "hold") return { kind: "hold", seconds: 20, ...rest };
+  if (measure === "distance") return { kind: "distance", metres: 100, ...rest };
   return { kind: "reps", reps: 8, ...rest };
 }
 

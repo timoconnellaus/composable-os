@@ -69,6 +69,13 @@ it("a copy over a session with something in it says so, and its Undo brings that
   expect(cardAt(screen.layout(), { week: 1 })).toEqual(bench);
 });
 
+it("the same copy again says nothing, so there is no Undo for an earlier change", async () => {
+  await open(twoWeeks(session(bench)));
+  await copyToWeek2();
+  await copyToWeek2();
+  expect(screen.text()).not.toContain("replaced");
+});
+
 it("a copy into an empty session says nothing was replaced", async () => {
   await open(twoWeeks({ blocks: [] }));
   await copyToWeek2();
