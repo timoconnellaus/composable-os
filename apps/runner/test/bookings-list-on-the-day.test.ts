@@ -8,10 +8,8 @@ import {
   type InvocationContext,
   type OutsideInvocationContext,
   refreshSchemaRegistry,
-  runKeepsDue,
   runRecurringDue,
   runTimedMovesDue,
-  runWaitlistDue,
 } from "@composable-os/core";
 import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -47,8 +45,6 @@ const as = (principal: CustomerPrincipal): OutsideInvocationContext => ({
 });
 const create = async (object: string, values: Record<string, unknown>) =>
   (await run<{ id: string }>("record.create", { object, values }, staff())).id;
-const update = (object: string, id: string, values: Record<string, unknown>) =>
-  run("record.update", { object, id, values }, staff());
 const get = async (object: string, id: string) =>
   (await run<{ values: Record<string, unknown> }>("record.get", { object, id }, staff())).values;
 const member = async (label: string) => (await newCustomer(staff(), label)).principal;
@@ -71,12 +67,6 @@ const book = (who: CustomerPrincipal, classId: string) =>
   run<BookOut>("x.bookings.book", { classId }, as(who));
 const bookFor = (who: CustomerPrincipal, classId: string, extra: Record<string, unknown> = {}) =>
   run<BookOut>("x.bookings.bookFor", { classId, personId: who.personId, ...extra }, staff());
-const counter = (id: string) =>
-  rawSql.first(
-    "SELECT places, held, taken FROM core_capacity WHERE object_type = ? AND record_id = ?",
-    CLASS,
-    id,
-  );
 
 async function givePass(who: CustomerPrincipal, uses = 5): Promise<string> {
   const type = await create("memberships.passtype", {
@@ -101,19 +91,6 @@ async function people(count: number): Promise<CustomerPrincipal[]> {
   for (const one of all) await givePass(one);
   return all;
 }
-const child = async (years: number) => {
-  const who = await member(`child${years}`);
-  await givePass(who);
-  const born = new Date();
-  born.setUTCFullYear(born.getUTCFullYear() - years);
-  born.setUTCDate(born.getUTCDate() - 7);
-  await run(
-    "person.birthDate.set",
-    { personId: who.personId, birthDate: born.toISOString().slice(0, 10) },
-    staff(),
-  );
-  return who;
-};
 const setting = (values: Record<string, unknown>) =>
   run("extensionSettings.update", { extension: "bookings", values }, staff());
 

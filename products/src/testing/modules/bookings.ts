@@ -8,9 +8,87 @@ import {
   HOUR,
   holding,
   type Journey,
+  list,
   MINUTE,
   ZONE,
 } from "./journey.ts";
+
+/**
+ * On the day (stage 173): two people for each who gives it, and one place kept for staff. Another
+ * one on it adds two, and taking them off takes nobody's place away. Somebody who comes with no
+ * booking is ticked in and put in a group. A kind of session people just turn up to is not booked.
+ */
+async function onTheDay(host: ProductHost, classType: string): Promise<void> {
+  const settings = (values: Record<string, unknown>) =>
+    host.admin.call("extensionSettings.update", { extension: "bookings", values });
+  const gives = async (name: string) =>
+    (await create(host.admin, "bookings.staffmember", { name })).id;
+  const starts = Date.now() + 10 * MINUTE;
+  const { id: classId } = await create(host.admin, "bookings.class", {
+    classType,
+    staffMember: await gives("Bea Marsh"),
+    startsAt: new Date(starts).toISOString(),
+    endsAt: new Date(starts + HOUR).toISOString(),
+    timezone: ZONE,
+    places: 6,
+  });
+  await settings({ coachPlaces: 2, staffPlaces: 1, staffPlacesMinutes: 0 });
+  type Booked = { result: string; reason?: string; bookingId: string; ticked?: boolean };
+  const bookIn = async (name: string, more: object = {}) =>
+    host.staff.call<Booked>("x.bookings.bookFor", {
+      classId,
+      personId: (await host.customer(name)).personId,
+      paidAtDesk: true,
+      ...more,
+    });
+  expect((await bookIn("dayfirst")).result).toBe("booked");
+  // The place kept back is not the public's.
+  const passType = await create(host.admin, "memberships.passtype", {
+    title: "Five sessions",
+    price: 50,
+    uses: 5,
+    validDays: 60,
+    status: "on_sale",
+  });
+  const outside = await host.customer("dayoutside");
+  await host.staff.call("x.memberships.givePass", {
+    personId: outside.personId,
+    passTypeId: passType.id,
+    reason: "Paid at the desk",
+  });
+  expect((await outside.call<Booked>("x.bookings.book", { classId })).result).toBe("waiting");
+  expect((await bookIn("daysecond")).result).toBe("booked");
+  expect((await bookIn("daythird")).result).not.toBe("booked");
+  const another = await host.staff.call<{ result: string }>("x.bookings.classCoachAdd", {
+    classId,
+    staffMemberId: await gives("Cal Marsh"),
+  });
+  expect(another).toMatchObject({ result: "added", classes: 1 });
+  const walked = await bookIn("daywalkin", { walkIn: true });
+  expect(walked).toMatchObject({ result: "booked", ticked: true });
+  await host.staff.call("x.bookings.setGroup", {
+    classId,
+    bookingIds: [walked.bookingId],
+    group: "Left side",
+  });
+  const also = first(await list(host.admin, "bookings.classcoach"), "who else gives it");
+  await host.staff.call("x.bookings.classCoachRemove", { id: also.id });
+  const kept = await get(host.admin, "bookings.booking", walked.bookingId);
+  expect(kept.values).toMatchObject({ state: "attended", group: "Left side" });
+  await settings({ coachPlaces: null, staffPlaces: null, staffPlacesMinutes: null });
+
+  const open = await create(host.admin, "bookings.classtype", { name: "Open hour", turnUp: true });
+  const { id: openId } = await create(host.admin, "bookings.class", {
+    classType: open.id,
+    startsAt: new Date(starts).toISOString(),
+    endsAt: new Date(starts + HOUR).toISOString(),
+    timezone: ZONE,
+    places: 6,
+  });
+  expect(await outside.call("x.bookings.book", { classId: openId })).toMatchObject({
+    result: "refused",
+  });
+}
 
 /**
  * With no limit set, nothing is asked of whoever books them in. With one, staff read which rule it
@@ -300,7 +378,9 @@ async function weekly(
  * opened to customers by the place is shared up to its most, not past it, and the desk sees who has
  * it (stage 158). Then one is found by its label, joined online and called off (stage 154), one
  * asks what they bring (stage 179), one is cancelled late and let off (stage 164), and
- * a place that comes free is offered to somebody waiting for it (stage 165).
+ * a place that comes free is offered to somebody waiting for it (stage 165). Last, one is run on
+ * the day: people for each who gives it, a place kept back, a walk-in, and one nobody books
+ * (stage 173).
  */
 export const bookings: Journey = async (host) => {
   const type = await create(host.admin, "bookings.classtype", { name: "Saturday session" });
@@ -493,4 +573,5 @@ export const bookings: Journey = async (host) => {
   await aboutThem(host, customer);
   await whatToBring(host, customer);
   await waitedFor(host, type.id, customer);
+  await onTheDay(host, type.id);
 };
