@@ -565,3 +565,152 @@ describe("undo after the program came in changed (finding 7)", () => {
     expect(rebaseUndo(stack, doc(6, 5))).toBe(stack);
   });
 });
+
+describe("another's save that lands beside this one", () => {
+  /** The host saves, and the answer is lost on its way back. */
+  const loseOne = (h: ReturnType<typeof host>, after: () => void = () => undefined) => {
+    const send = h.send;
+    let lose = true;
+    h.send = async (values, since) => {
+      const out = await send(values, since);
+      if (!lose) return out;
+      lose = false;
+      after();
+      throw new NetworkError("The answer was lost");
+    };
+  };
+
+  it("is kept when it came back in the answer to this one", async () => {
+    const h = host();
+    const send = h.send;
+    let once = true;
+    h.send = async (values, since) => {
+      const out = await send(values, since);
+      if (!once) return out;
+      once = false;
+      h.elsewhere({ layout: program(6, 9) }); // The host reads its answer after it saves.
+      return structuredClone(h.record());
+    };
+    const { store } = tab(h).open();
+    store.change({ layout: program(6, 5) });
+    await pause();
+    expect(repsOf(store.getState().doc?.layout)).toEqual([6, 9]);
+    store.change({ title: "New name" });
+    await pause();
+    expect(h.title).toBe("New name");
+    expect(h.reps).toEqual([6, 9]);
+  });
+
+  for (const last of [5, 7])
+    it(`is told from a save of its own whose answer was lost, however many tries follow (${last})`, async () => {
+      const h = host();
+      loseOne(h, () => {
+        h.reachable = false;
+      });
+      const { store } = tab(h).open();
+      store.change({ layout: program(6, 5) });
+      await pause();
+      for (const reps of [8, 9, 10, last]) {
+        store.change({ layout: program(reps, 5) });
+        await pause();
+      }
+      await vi.advanceTimersByTimeAsync(20_000);
+      h.reachable = true;
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(store.getState()).toMatchObject({ clash: false, state: "saved" });
+      expect(repsOf(store.getState().doc?.layout)).toEqual([last, 5]);
+      expect(h.reps).toEqual([last, 5]);
+    });
+
+  it("does not take back a number put back after a lost answer", async () => {
+    const h = host();
+    loseOne(h, () => h.elsewhere({ layout: program(6, 9) }));
+    const { store } = tab(h).open();
+    store.change({ layout: program(6, 5) });
+    await pause();
+    store.change({ layout: program(5, 5) });
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(store.getState()).toMatchObject({ clash: false, state: "saved" });
+    expect(h.reps).toEqual([5, 9]);
+  });
+
+  it("asks where it wrote over a save whose answer was lost, and keeps the coach's if they say so", async () => {
+    const h = host();
+    loseOne(h, () => h.elsewhere({ layout: program(8, 5) }));
+    const { store } = tab(h).open();
+    store.change({ layout: program(6, 5) });
+    await pause();
+    store.change({ layout: program(5, 5) });
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(store.getState().clash).toBe(true);
+    store.settle("mine");
+    await settle();
+    expect(h.reps).toEqual([5, 5]);
+  });
+});
+
+describe("a tab that is another person's now", () => {
+  const refused = async () => {
+    const h = host();
+    const t = tab(h);
+    const { store } = t.open();
+    h.refusal = new ApiError("forbidden", "Signed out", 403, {});
+    store.change({ layout: program(6, 5) });
+    await pause();
+    expect(store.getState().state).toBe("refused");
+    t.kept.clear();
+    h.refusal = null;
+    return { h, store };
+  };
+
+  it("does not send the first's change with an edit", async () => {
+    const { h, store } = await refused();
+    store.change({ layout: program(6, 7), title: "New name" });
+    await pause();
+    expect(h.reps).toEqual([5, 5]);
+    expect(repsOf(store.getState().doc?.layout)).toEqual([5, 5]);
+  });
+
+  it("nor with a set-up change", async () => {
+    const { h, store } = await refused();
+    await store.beside({ online: true });
+    await pause();
+    expect(h.reps).toEqual([5, 5]);
+  });
+});
+
+describe("putting a version back while something cannot be saved", () => {
+  const putBack = async (
+    h: ReturnType<typeof host>,
+    store: ReturnType<typeof createWorkingCopy>,
+  ) => {
+    let put = false;
+    const done = await store.putBack(async () => {
+      put = true;
+      h.elsewhere({ layout: program(1, 1) });
+      return structuredClone(h.record());
+    });
+    return { put, done };
+  };
+
+  it("does not, and keeps the change, with no signal", async () => {
+    const h = host();
+    const { store } = tab(h).open();
+    h.reachable = false;
+    store.change({ layout: program(6, 5) });
+    await pause();
+    expect(await putBack(h, store)).toEqual({ put: false, done: false });
+    expect(store.getState().state).toBe("refused");
+    expect(repsOf(store.getState().doc?.layout)).toEqual([6, 5]);
+  });
+
+  it("does not while a clash waits", async () => {
+    const h = host();
+    const { store } = tab(h).open();
+    h.elsewhere({ layout: program(8, 5) });
+    store.change({ layout: program(6, 5) });
+    await pause();
+    expect(await putBack(h, store)).toEqual({ put: false, done: false });
+    expect(store.getState().clash).toBe(true);
+  });
+});

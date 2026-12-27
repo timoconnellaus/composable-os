@@ -675,7 +675,7 @@ export function ProgramPage({
     setPublishing(false);
   };
   const doRestore = async (version: number) => {
-    await copy.putBack(async () => {
+    const done = await copy.putBack(async () => {
       const { record } = await restore.mutateAsync({
         object: "programs.program",
         id: programId,
@@ -693,6 +693,8 @@ export function ProgramPage({
       );
       return record;
     });
+    // What waits could not be saved, and the header says why.
+    if (!done) return;
     setSaid(t("gym.programs.versionRestored", { version }));
   };
 
