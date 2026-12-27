@@ -25,6 +25,9 @@ may bring someone the business has never met.
 
 ## Consequences
 
+- **Ages, holds and needs are asked of the one it is booked for, not of the second person**, family or not.
+  The second is often only a typed name, which nothing can be asked of. A rule for family alone would be
+  passed by typing the name instead. Staff see who else is coming, and who to ask.
 - The second person gets no emails and has no booking of their own. The booking is the first person's to
   move or cancel.
 - No migration.

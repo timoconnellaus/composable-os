@@ -14,7 +14,8 @@ the client could no longer have cancelled for free themselves.
    object with the `allowance` behaviour, so the host decides what pays as it always does (ADR 0494). When
    the cancelled one used two sessions, the free one covers two.
 2. **It is given when the business cancels at a time that would have cost the client something**, where the
-   one to one says so. It starts off.
+   one to one says so. It starts off. It is made before the cancel and taken off again if the cancel
+   fails, so nobody is cancelled on without the one they were owed.
 3. **It can't be bought, given to somebody else or turned into money.** A person on the staff may take back
    one that hasn't been used.
 

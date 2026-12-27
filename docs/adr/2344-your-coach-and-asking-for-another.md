@@ -21,6 +21,9 @@ read it.
 
 ## Consequences
 
+- "Never shown" is what the app shows. A coach who also has a full staff account can open the record
+  through the general lists, as any staff member with that access can. A business that minds gives its
+  coaches the coach's role.
 - Where the only manager is the coach asked about, nobody can answer it in the app. Their page counts what
   is hidden from them, so they know to have somebody else look.
 - No message is sent when it is answered. The person sees it on their page.

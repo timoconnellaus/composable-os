@@ -368,7 +368,7 @@ export const personCoach = defineTool({
   input: z.object({ personId: id }),
   output: z.object({
     coach: coachOut.nullable(),
-    choices: z.array(coachOut).describe("Every {term:staffmember} shown to {term:customers}"),
+    choices: z.array(coachOut).describe("Every {term:staffmember} who has not left"),
   }),
   risk: "read",
   permission: ["bookings:desk", "bookings:appointments"],
@@ -382,8 +382,13 @@ export const personCoach = defineTool({
       }),
     ]);
     const now = text(had.get(input.personId)?.values.staffMember);
-    const all = staff.items.map((s) => ({ id: s.id, name: text(s.values.name) }));
-    return { coach: all.find((s) => s.id === now) ?? null, choices: all };
+    const shown = (s: RecordShape) => ({ id: s.id, name: text(s.values.name) });
+    const coach = staff.items.find((s) => s.id === now);
+    return {
+      coach: coach ? shown(coach) : null,
+      // One who has left is still said to be theirs until somebody else is, and is no choice.
+      choices: staff.items.filter((s) => s.values.active !== false).map(shown),
+    };
   },
 });
 

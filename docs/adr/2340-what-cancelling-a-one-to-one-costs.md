@@ -20,7 +20,8 @@ that sell one to ones use more: half the price inside a day, a set amount, all o
 3. **How it is paid follows how the booking was paid.** From a pass or plan: the session goes back and the
    charge waits for the next payment (ADR 2201). By card: the rest goes back to the card, once a person
    approves it, as any refund (`returnsTo: "payment"`). To be paid at the business: the charge is what they
-   owe there.
+   owe there. Paid at the business outside the app, or let off: there is nothing to take a part of, so a
+   step that costs a part keeps the payment, and that is what is said.
 4. **A step's time is minutes before, or a clock time so many days before**, on the one to one itself. A
    step with no time does not apply.
    A window's number may name a field read `first` for this: the clock time stands in place of the

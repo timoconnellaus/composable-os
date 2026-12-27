@@ -17,5 +17,7 @@ Some coaches rent space. Their clients book in the business's app and pay the co
 
 ## Consequences
 
-- The business can't charge for a late cancel of one of these. The screen says the coach decides.
+- A late cancel costs what the one to one's steps say, as for any other, and what it costs is owed to the
+  coach: "It costs $35.00, to pay Omar directly." The business charges nothing and keeps no debt for it.
+  Collecting it, or letting it go, is the coach's.
 - No migration.

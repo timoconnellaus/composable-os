@@ -69,6 +69,37 @@ describe("what a cancel costs", () => {
     expect((await get(APPT, middle.id)).state).toBe("late_cancelled");
   });
 
+  it("one paid for at the desk is kept in a step that costs part, said and done alike", async () => {
+    const coach = await newCoach();
+    const serviceId = await newOneToOne([coach], THREE_STEPS);
+    const who = await member("desk");
+    const paid = async (hours: number) => {
+      const made = await call("bookAppointment", {
+        personId: who.personId,
+        serviceId,
+        startsAt: iso(at(0, hours)),
+        staffMemberId: coach.id,
+        paidAtDesk: true,
+      });
+      return made.appointmentId as string;
+    };
+    const cancel = (appointmentId: string, input = {}) =>
+      call("cancelOneToOne", { appointmentId, ...input }, as(who));
+    const early = await cancel(await paid(30));
+    expect(early).toMatchObject({ late: false, now: { cost: "free" } });
+    const middle = await paid(10);
+    const said = await cancel(middle);
+    // Half can't be taken from money the business holds outside the app: nobody is told it is.
+    expect(said).toMatchObject({ late: true, now: { cost: "uses", charge: null } });
+    expect(said.message).toContain("The payment is kept.");
+    expect(said.message).not.toContain("still to pay");
+    expect(await cancel(middle, { confirm: true, expect: "late" })).toMatchObject({
+      result: "cancelled",
+      now: { cost: "uses", charge: null },
+    });
+    expect((await get(APPT, middle)).state).toBe("late_cancelled");
+  });
+
   it("can only be moved in between, and a move is still free then", async () => {
     const coach = await newCoach();
     const serviceId = await newOneToOne([coach], {

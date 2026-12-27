@@ -1274,7 +1274,12 @@ export const oneToOneCancelled = defineAutomation({
             : "returned";
       const free = await ctx.ops.call<{ items: RecordShape[] }>("record.list", {
         object: FREE_SESSION,
-        filter: { field: "cancelled", op: "eq", value: id },
+        filter: {
+          and: [
+            { field: "cancelled", op: "eq", value: id },
+            { field: "state", op: "neq", value: "taken_off" },
+          ],
+        },
         limit: 1,
       });
       const values = { video: false, money, free: free.items.length > 0 };

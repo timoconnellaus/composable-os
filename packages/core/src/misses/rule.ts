@@ -164,6 +164,9 @@ export async function readBooked(
   };
   const amount = async (from: CancelValue | undefined) =>
     charged ? minorOf(await setTo(reader, from)) : null;
+  // Paid to the business outside the platform, or by what the rule charges nobody for: there is
+  // nothing to charge a part of, so a step that costs one keeps the visit, said and done alike.
+  const takesPart = charged || owes || paidEach;
   let price: number | null = null;
   for (const named of rule.price ?? []) price ??= minorOf(await read(named));
   /** What a step costs in place of the visit; null when it can't be worked out. */
@@ -187,7 +190,7 @@ export async function readBooked(
       (paidEach && step.paidCosts ? textOf(await setTo(reader, step.paidCosts)) : null) ??
       textOf(await setTo(reader, step.costs));
     // The whole price is the visit itself, and so is a step whose cost can't be worked out.
-    const charge = await chargeOf(step, costs);
+    const charge = takesPart ? await chargeOf(step, costs) : null;
     const part = charge !== null && (price === null || charge < price);
     const cost: CancelCost = costs === "no" ? "no" : part ? (costs as "share" | "amount") : "uses";
     const credit = paidEach ? numberOf(await setTo(reader, step.credit)) : null;

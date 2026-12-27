@@ -148,6 +148,62 @@ describe("the same time every week", { timeout: 60_000 }, () => {
     expect(await list("bookings.weeklymiss", "weekly", held.weeklyId)).toHaveLength(1);
   });
 
+  it("is told again when a new pass pays for one week and not the next", async () => {
+    const coach = await newCoach();
+    const serviceId = await newOneToOne([coach], { payThere: false, opensDays: 16 });
+    const who = await member("one-more");
+    await passFor(who.personId, 2);
+    const first = await book(who, serviceId, at(1));
+    const held = await call(
+      "coachHoldWeekly",
+      { appointmentId: first.appointmentId },
+      asCoach(coach),
+    );
+    expect(held).toMatchObject({ booked: 1, missed: [{ reason: "nothing_pays" }] });
+    // One more session, and one more week open than it pays for.
+    await passFor(who.personId, 1);
+    await run(
+      "record.update",
+      { object: "bookings.service", id: serviceId, values: { opensDays: 23 } },
+      staff(),
+    );
+    const tick = new Date();
+    tick.setUTCMinutes(7, 0, 0);
+    await runAutomationCron(env, new Date(tick.getTime() + 8 * HOUR));
+    await waitWithJobs(async () => {
+      expect(await list("bookings.weeklymiss", "weekly", held.weeklyId)).toHaveLength(2);
+    }, SOON);
+    expect(await list(APPT, "weekly", held.weeklyId)).toHaveLength(2);
+    expect(await get(WEEKLY, held.weeklyId)).toMatchObject({ holding: false, toldUnpaid: true });
+  });
+
+  it("never overlaps another the coach keeps, and may follow straight after", async () => {
+    const coach = await newCoach();
+    const soon = await newOneToOne([coach], { opensDays: 10 });
+    const later = await newOneToOne([coach], {
+      lengths: [{ minutes: 120, price: 70 }],
+      opensDays: 60,
+    });
+    const [who, second, third] = [await member("has"), await member("over"), await member("next")];
+    const start = at(1);
+    const booked = async (person: typeof who, serviceId: string, startsAt: number) => {
+      await passFor(person.personId);
+      const made = await book(person, serviceId, startsAt);
+      expect(made).toMatchObject({ result: "booked" });
+      return made.appointmentId as string;
+    };
+    const hold = (appointmentId: string) =>
+      call("coachHoldWeekly", { appointmentId }, asCoach(coach));
+    const first = await booked(who, soon, start);
+    // Booked for once before the first is kept, in a week the first has not reached: two hours that
+    // run into it, and two that start as it ends.
+    const over = await booked(second, later, start + 14 * DAY - HOUR);
+    const next = await booked(third, later, start + 21 * DAY + HOUR);
+    expect(await hold(first)).toMatchObject({ result: "held" });
+    expect(await hold(over)).toMatchObject({ result: "refused", reason: "taken" });
+    expect(await hold(next)).toMatchObject({ result: "held" });
+  });
+
   it("ends when the client pauses, and is kept through a pause where the coach says so", async () => {
     const coach = await newCoach();
     const serviceId = await newOneToOne([coach], { payThere: false, opensDays: 14 });
@@ -262,6 +318,17 @@ describe("stand-ins", () => {
     );
     expect(told).toEqual([{ title: "You are standing in for 2 sessions" }]);
 
+    // Handed back to the coach they booked, nobody stands in any more.
+    await rawSql.run("DELETE FROM core_staff_away WHERE account_id = ?", tess.user.id);
+    expect(
+      await call("coverSave", {
+        bookings: [{ appointmentId: mine.appointmentId, staffMemberId: tess.id }],
+      }),
+    ).toMatchObject({ covered: 1 });
+    const back = await get(APPT, mine.appointmentId);
+    expect(back.staffMember).toBe(tess.id);
+    expect([back.cover ?? null, back.coverFor ?? null]).toEqual([null, null]);
+
     // Eight hours before it would have used the session: with a stand-in it does not.
     const said = await call("cancelOneToOne", { appointmentId: theirs.appointmentId }, as(second));
     expect(said).toMatchObject({ late: false, now: { cost: "free" } });
@@ -303,6 +370,12 @@ describe("your coach", () => {
     expect(answered.result).toBe("answered");
     const mine = await call("myCoach", {}, as(who));
     expect(mine.people[0]).toMatchObject({ coach: { id: omar.id, name: omar.name }, asks: [] });
+    // One who has left is no choice for the next person's coach.
+    const choices = async () =>
+      (await call("personCoach", { personId: who.personId })).choices.map((c: Answer) => c.id);
+    expect(await choices()).toContain(tess.id);
+    await rawSql.run("UPDATE x_bookings_staffmember SET active = false WHERE id = ?", tess.id);
+    expect(await choices()).not.toContain(tess.id);
     const [other] = [await member("nosy")];
     expect((await call("myCoach", {}, as(other))).people[0].coach).toBeNull();
   });

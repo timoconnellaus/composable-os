@@ -229,13 +229,13 @@ export const oneToOneObjects = {
           from: "ready",
           to: "taken_off",
           by: ["host"],
-          tools: ["freeSessionTakeOff"],
+          tools: ["freeSessionTakeOff", "cancelAppointmentByUs"],
           final: true,
         },
       ],
     },
     // One for each one cancelled, however often the cancel is asked for.
-    unique: [{ fields: ["cancelled"] }],
+    unique: [{ fields: ["cancelled"], states: ["ready"] }],
     allowance: {
       holds: {
         person: "person",

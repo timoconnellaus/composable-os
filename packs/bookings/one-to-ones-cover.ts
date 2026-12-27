@@ -345,9 +345,11 @@ export const coverSave = defineTool({
           id: appointmentId,
           values: {
             staffMember: staffMemberId,
-            cover: "stand_in",
-            // Handed over twice, it is still for whoever they booked.
-            coverFor: text(v.coverFor) ?? old,
+            // Handed over twice, it is still for whoever they booked; back with them, nobody
+            // stands in and a cancel costs what it did.
+            ...(staffMemberId === text(v.coverFor)
+              ? { cover: null, coverFor: null }
+              : { cover: "stand_in", coverFor: text(v.coverFor) ?? old }),
           },
         });
         taken.set(staffMemberId, [...(taken.get(staffMemberId) ?? []), found]);

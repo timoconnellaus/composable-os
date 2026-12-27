@@ -161099,7 +161099,7 @@
               ],
               "additionalProperties": false
             },
-            "description": "Every {term:staffmember} shown to {term:customers}"
+            "description": "Every {term:staffmember} who has not left"
           }
         },
         "required": [

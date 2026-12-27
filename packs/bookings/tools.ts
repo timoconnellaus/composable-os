@@ -5226,8 +5226,15 @@ export const cancelAppointment = defineTool({
           {
             uses: flag(v.owes) || flag(v.paidOtherwise) ? null : (num(v.uses) ?? 1),
             byCard: Boolean(text(v.paidOrder) && text(v.paidAt)),
+            atDesk: flag(v.paidOtherwise),
             price: num(v.amount),
-            direct: null,
+            direct: flag(v.direct)
+              ? (text(
+                  (await byIds(ctx, "record.list", STAFF_MEMBER, [text(v.staffMember)])).get(
+                    text(v.staffMember) ?? "",
+                  )?.name,
+                ) ?? "the {term:staffmember}")
+              : null,
           },
           cost.currency,
           "They",
@@ -5287,6 +5294,14 @@ async function giveFreeOne(ctx: Ctx, appointment: RecordShape): Promise<string |
   return made.id;
 }
 
+const takeOffFreeOne = (ctx: Ctx, id: string) =>
+  ctx.ops.call("record.update", {
+    object: FREE_SESSION,
+    id,
+    from: "ready",
+    values: { state: "taken_off" },
+  });
+
 export const freeSessionTakeOff = defineTool({
   description:
     "A person on the staff takes back a free session a client has not used. A person's own act: " +
@@ -5298,12 +5313,7 @@ export const freeSessionTakeOff = defineTool({
   permission: "bookings:appointments",
   recordAction: { object: FREE_SESSION, idInput: "freeSessionId", label: "Take off" },
   async handler(input, ctx) {
-    await ctx.ops.call("record.update", {
-      object: FREE_SESSION,
-      id: input.freeSessionId,
-      from: "ready",
-      values: { state: "taken_off" },
-    });
+    await takeOffFreeOne(ctx, input.freeSessionId);
     return { result: "taken_off" as const, freeSessionId: input.freeSessionId };
   },
 });
@@ -5346,13 +5356,21 @@ export const cancelAppointmentByUs = defineTool({
       );
     }
     const free = input.free ?? (state === "booked" && (await owesFreeOne(ctx, old)));
-    await ctx.ops.call("record.update", {
-      object: APPOINTMENT,
-      id: input.appointmentId,
-      from: state,
-      values: { state: "cancelled_by_us", cancelledReason: input.reason },
-    });
+    // Theirs before it is cancelled, so the email about it can say so and a failure in between
+    // leaves nobody without it; taken off again when it could not be cancelled after all.
     const freeSessionId = free ? await giveFreeOne(ctx, old) : null;
+    try {
+      await ctx.ops.call("record.update", {
+        object: APPOINTMENT,
+        id: input.appointmentId,
+        from: state,
+        values: { state: "cancelled_by_us", cancelledReason: input.reason },
+      });
+    } catch (error) {
+      // What stopped the cancel is what staff need to read, whatever happens to this.
+      if (freeSessionId) await takeOffFreeOne(ctx, freeSessionId).catch(() => undefined);
+      throw error;
+    }
     return {
       result: "cancelled_by_us" as const,
       appointmentId: input.appointmentId,

@@ -1421,6 +1421,7 @@ export const cancelOneToOne = defineTool({
       const paidBy = {
         uses: flag(v.owes) || flag(v.paidOtherwise) ? null : (num(v.uses) ?? 1),
         byCard: Boolean(text(v.paidOrder) && text(v.paidAt)),
+        atDesk: flag(v.paidOtherwise),
         price: num(v.amount),
         direct: flag(v.direct)
           ? (text(

@@ -102,6 +102,8 @@ export interface HowPaid {
   uses: number | null;
   /** Paid by card in the app: goes back to the card. */
   byCard: boolean;
+  /** Paid at the business already, outside the app. */
+  atDesk: boolean;
   /** The whole price, in the major unit. */
   price: number | null;
   /** Who is paid, when it is the coach and not the business. */
@@ -123,6 +125,11 @@ export function costWords(
   const { uses } = paid;
   if (now.cost === "free") {
     if (uses !== null) return `${you} ${get} ${sessions(uses)} back.`;
+    if (paid.atDesk) {
+      return who
+        ? `${who} paid at the {term:business}, so nothing goes back by itself.`
+        : "You paid at the {term:business}. Ask there about your money.";
+    }
     return paid.byCard
       ? `The payment goes back to ${your} card once the {term:business} approves it.`
       : "There is nothing to pay.";
@@ -142,6 +149,6 @@ export function costWords(
     return `It costs ${money(now.charge)} on ${your} next payment${back}.`;
   }
   if (uses !== null) return `It uses ${sessions(uses)}.`;
-  if (paid.byCard) return "The payment is kept.";
+  if (paid.byCard || paid.atDesk) return "The payment is kept.";
   return paid.direct ? `It is still to pay ${paid.direct} for.` : "It is still to pay for.";
 }

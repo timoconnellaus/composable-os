@@ -2454,7 +2454,7 @@ Who somebody's staff member is, as staff set it, and who could be. Read-only.
 | `coach` | object or null | yes |   |   |
 | `coach.id` | string | yes |   |   |
 | `coach.name` | string or null | yes |   |   |
-| `choices` | array of object | yes |   | Every staff member shown to customers |
+| `choices` | array of object | yes |   | Every staff member who has not left |
 | `choices[].id` | string | yes |   |   |
 | `choices[].name` | string or null | yes |   |   |
 
@@ -4467,7 +4467,7 @@ No fields.
 |  |  |
 | --- | --- |
 | Trigger | schedule, 7 * * * * |
-| Steps | `find` Find the times kept; `book` Book each week that has opened |
+| Steps | `find` Find the times kept; `book1` Book each week that has opened, part 1 of 10; `book2` Book each week that has opened, part 2 of 10; `book3` Book each week that has opened, part 3 of 10; `book4` Book each week that has opened, part 4 of 10; `book5` Book each week that has opened, part 5 of 10; `book6` Book each week that has opened, part 6 of 10; `book7` Book each week that has opened, part 7 of 10; `book8` Book each week that has opened, part 8 of 10; `book9` Book each week that has opened, part 9 of 10; `book10` Book each week that has opened, part 10 of 10 |
 
 ### weeklyTimeSaid
 

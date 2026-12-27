@@ -379,6 +379,29 @@ describe("the appointment tools", () => {
     ).rejects.toThrow(/only one still to come/);
   });
 
+  it("cancelAppointmentByUs gives the free one first, and takes it back when the cancel fails", async () => {
+    const h = host({
+      "record.update": (input) => {
+        if (input.object === "bookings.appointment") refusal("conflict", "moved_on");
+        return input;
+      },
+    });
+    await expect(
+      h.runTool(
+        "cancelAppointmentByUs",
+        { appointmentId: "apt_1", reason: "Coach ill", free: true },
+        { caller: STAFF },
+      ),
+    ).rejects.toThrow(/moved_on/);
+    const wrote = h.calls.filter((c) => /^record\.(create|update)$/.test(c.operation));
+    expect(wrote.map((c) => [c.operation, (c.input as { object: string }).object])).toEqual([
+      ["record.create", "bookings.freesession"],
+      ["record.update", "bookings.appointment"],
+      ["record.update", "bookings.freesession"],
+    ]);
+    expect(wrote[2]?.input).toMatchObject({ from: "ready", values: { state: "taken_off" } });
+  });
+
   it("markAppointment marks from where it is, with who marked it; excuseAppointment gives it back", async () => {
     const h = host();
     expect(

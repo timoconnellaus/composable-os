@@ -16,7 +16,8 @@ gives it, so the client has a say.
    left out. It is asked again as each is handed over, so a choice that has gone stale is refused.
 3. **The time, the price and what paid stay.** A dearer stand-in costs the client no more.
 4. **The client is told once and may say no for free at any time**, late limit or not, and gets the session
-   back. So may one who is told nobody can take it.
+   back. So may one who is told nobody can take it. Handed back to the coach they booked, it is an
+   ordinary one again and the late limit counts.
 5. **Each stand-in gets one notice** with all of theirs.
 
 ## Consequences

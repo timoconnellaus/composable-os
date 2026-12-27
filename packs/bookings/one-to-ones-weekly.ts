@@ -138,6 +138,72 @@ async function serviceAt(
   return length && !flag(service.notHere) ? { service, length } : null;
 }
 
+/** One time kept every week: what overlapping another is judged by. */
+export interface KeptTime {
+  weekday: number;
+  minute: number;
+  minutes: number;
+  /** Local dates; no `until`: no end. */
+  from: string;
+  until: string | null;
+  zone: string;
+  /** Minutes kept free in the coach's time around it. */
+  before: number;
+  after: number;
+}
+
+/** Whether two times one coach keeps ever overlap, the minutes kept free around each included. */
+export function keptOverlap(a: KeptTime, b: KeptTime): boolean {
+  const both = a.from > b.from ? a.from : b.from;
+  // The weeks around the first both are on: after that they repeat. One past midnight meets the
+  // next day's, so a week each side is looked at.
+  const spans = (k: KeptTime) =>
+    [-7, 0, 7]
+      .map((days) => addDays(firstOn(both, k.weekday), days))
+      .filter((date) => date >= k.from && !(k.until && date > k.until))
+      .map((date) => {
+        const start = Date.parse(momentAt(date, Math.floor(k.minute / 60), k.minute % 60, k.zone));
+        return [start - k.before * MINUTE, start + (k.minutes + k.after) * MINUTE] as const;
+      });
+  return spans(a).some(([from, to]) => spans(b).some(([start, end]) => start < to && end > from));
+}
+
+/** Whether another time the coach keeps for somebody overlaps this one. */
+async function overlapsKept(
+  ctx: Ctx,
+  staffMember: string,
+  time: Omit<KeptTime, "before" | "after">,
+  service: Record<string, unknown>,
+): Promise<boolean> {
+  const kept = (await allWith(ctx, "record.list", WEEKLY, "staffMember", [staffMember])).filter(
+    (w) => text(w.values.state) === "active",
+  );
+  const services = await byIds(
+    ctx,
+    "record.list",
+    SERVICE,
+    kept.map((w) => text(w.values.service)),
+  );
+  const gaps = (s: Record<string, unknown> | undefined) => ({
+    before: num(s?.bufferBefore) ?? 0,
+    after: num(s?.bufferAfter) ?? 0,
+  });
+  return kept.some(({ values: v }) =>
+    keptOverlap(
+      { ...time, ...gaps(service) },
+      {
+        weekday: num(v.weekday) ?? 1,
+        minute: num(v.minute) ?? 0,
+        minutes: num(v.minutes) ?? 0,
+        from: text(v.from) ?? "",
+        until: text(v.until),
+        zone: text(v.timezone) ?? "UTC",
+        ...gaps(services.get(text(v.service) ?? "")),
+      },
+    ),
+  );
+}
+
 /** Books each week of a weekly time that is open for booking, and keeps what came of it. */
 export async function bookWeeks(
   ctx: Ctx,
@@ -189,7 +255,8 @@ export async function bookWeeks(
   const miss = async (date: string, startsAt: string, reason: MissReason) => {
     out.missed.push({ date, reason });
     // Told once until it is sorted, not every hour or every week.
-    if (WAITS.has(reason) && flag(w.toldUnpaid)) return;
+    // A week booked just now, in this run, sorted it: the next one that waits is told again.
+    if (WAITS.has(reason) && flag(change.toldUnpaid ?? w.toldUnpaid)) return;
     try {
       await ctx.ops.call("record.create", {
         object: WEEKLY_MISS,
@@ -295,6 +362,8 @@ export async function bookWeeks(
   await keep();
   return out;
 }
+
+const TAKEN = "It overlaps a time you already keep for somebody every week. Pick another.";
 
 const MISS_WORDS: Record<MissReason, string> = {
   away: "you are away",
@@ -412,6 +481,16 @@ export const coachHoldWeekly = defineTool({
       .format(new Date(startsAt))
       .split(":")
       .map(Number);
+    const time = {
+      weekday: weekdayOf(date),
+      minute: hours * 60 + minutes,
+      minutes: found.length.minutes,
+      from: date,
+    };
+    const until = input.until ?? null;
+    if (await overlapsKept(ctx, staffMember, { ...time, until, zone }, found.service)) {
+      return no("taken", TAKEN);
+    }
     const caller = staffCaller(ctx);
     let made: RecordShape;
     try {
@@ -423,10 +502,7 @@ export const coachHoldWeekly = defineTool({
           ...(lengthId ? { lengthOption: lengthId } : {}),
           staffMember,
           ...(location ? { location } : {}),
-          weekday: weekdayOf(date),
-          minute: hours * 60 + minutes,
-          minutes: found.length.minutes,
-          from: date,
+          ...time,
           ...(input.until ? { until: input.until } : {}),
           keepPaused: input.keepPaused,
           holding: true,
@@ -437,7 +513,7 @@ export const coachHoldWeekly = defineTool({
       });
     } catch (error) {
       if (error instanceof OpsCallError && error.code === "conflict") {
-        return no("taken", "You already keep that time for somebody every week. Pick another.");
+        return no("taken", TAKEN);
       }
       throw error;
     }
@@ -693,6 +769,38 @@ export const stopWeeklyTime = defineTool({
   },
 });
 
+/** One step has 30 seconds: it takes no more than this many, and starts none after this long. */
+const GROUP = 25;
+const GROUP_MS = 12_000;
+/** A step runs once in a run, so each group has one of its own. */
+const GROUPS = Array.from({ length: 10 }, (_, i) => `book${i + 1}`);
+
+/** Books the weeks of some of the weekly times, from the one at `from`, and says where it stopped. */
+async function bookGroup(ctx: Ctx, ids: readonly string[], from: number) {
+  const began = Date.now();
+  const out = { booked: 0, missed: 0, failed: 0, next: from };
+  while (
+    out.next < Math.min(ids.length, from + GROUP) &&
+    (out.next === from || Date.now() - began < GROUP_MS)
+  ) {
+    const weeklyId = ids[out.next++] as string;
+    try {
+      const weekly = await ctx.ops.call<RecordShape>("record.get", {
+        object: WEEKLY,
+        id: weeklyId,
+      });
+      const done = await bookWeeks(ctx, weekly);
+      out.booked += done.booked;
+      out.missed += done.missed.length;
+    } catch {
+      // One that can't be read or written keeps nobody else from their week; the next hour tries
+      // it again.
+      out.failed++;
+    }
+  }
+  return out;
+}
+
 /** Every weekly time that is on, looked at each hour: the weeks whose booking has opened. */
 export const weeklyTimesBooked = defineAutomation({
   label: "Book one to ones kept every week",
@@ -703,13 +811,13 @@ export const weeklyTimesBooked = defineAutomation({
   trigger: { type: "schedule", cron: "7 * * * *" },
   steps: [
     { name: "find", label: "Find the times kept", reads: [WEEKLY] },
-    {
-      name: "book",
-      label: "Book each week that has opened",
+    ...GROUPS.map((name, i) => ({
+      name,
+      label: `Book each week that has opened, part ${i + 1} of ${GROUPS.length}`,
       reads: [SERVICE, LENGTH, STAFF_MEMBER, APPOINTMENT],
       writes: [{ object: APPOINTMENT }, { object: WEEKLY }, { object: WEEKLY_MISS }],
       calls: ["staffing.free", "allowance.options", "extensionSettings.list", "location.values.at"],
-    },
+    })),
   ],
   async run(_event, step, ctx) {
     const ids = await step.do("find", async () => {
@@ -726,30 +834,25 @@ export const weeklyTimesBooked = defineAutomation({
         all.push(...page.items.map((w) => w.id));
         cursor = page.nextCursor;
       } while (cursor);
-      return all;
+      // More than one run takes: each hour starts further on, so all have their turn, whatever
+      // became of the run before.
+      const most = GROUP * GROUPS.length;
+      const hour = Math.floor(Date.now() / (60 * MINUTE));
+      const start = all.length > most ? (hour * most) % all.length : 0;
+      return [...all.slice(start), ...all.slice(0, start)];
     });
-    return step.do("book", async () => {
-      let booked = 0;
-      let missed = 0;
-      let failed = 0;
-      for (const weeklyId of ids) {
-        const weekly = await ctx.ops
-          .call<RecordShape>("record.get", { object: WEEKLY, id: weeklyId })
-          .catch(() => null);
-        if (!weekly) continue;
-        try {
-          const done = await bookWeeks(ctx, weekly);
-          booked += done.booked;
-          missed += done.missed.length;
-        } catch (error) {
-          // One that can't be read or written keeps nobody else from their week; the next hour
-          // tries it again.
-          if (!(error instanceof OpsCallError)) throw error;
-          failed++;
-        }
-      }
-      return { booked, missed, failed };
-    });
+    const done = { booked: 0, missed: 0, failed: 0 };
+    let next = 0;
+    for (const name of GROUPS) {
+      if (next >= ids.length) break;
+      const from = next;
+      const came = await step.do(name, () => bookGroup(ctx, ids, from));
+      done.booked += came.booked;
+      done.missed += came.missed;
+      done.failed += came.failed;
+      next = came.next;
+    }
+    return { ...done, left: ids.length - next };
   },
 });
 
@@ -836,7 +939,7 @@ const MISS_MESSAGE: Record<MissReason, string> = {
   busy: "notFree",
   nothing_pays: "unpaid",
   on_hold: "onHold",
-  other: "notFree",
+  other: "refused",
 };
 
 export const weeklyAutomations = { weeklyTimesBooked, weeklyTimeSaid, weeklyWeekMissed };

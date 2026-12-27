@@ -486,6 +486,11 @@ const oneToOneMail = {
       away: missed("[{coach} is away then.]", "Every other week stays as it is."),
       closed: missed("The {term:business} is closed then.", "Every other week stays as it is."),
       notFree: missed("The time was not free that week.", "Every other week stays as it is."),
+      // A rule of the business or the person stopped it. Which one is theirs to hear from staff.
+      refused: missed(
+        "It could not be booked that week. Ask at the {term:business}.",
+        "Every other week stays as it is.",
+      ),
       unpaid: missed(
         "No pass or membership covers it.",
         "Once one does, we book it every week again if the time is still free.",

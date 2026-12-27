@@ -16,11 +16,16 @@ week can be booked.
 1. **An object may keep times** (`staffed.open.held`): its records name one staff member, one client, a
    weekday, a minute and a zone, from a date until a date or no end. A kept time is free for its client
    alone, in `staffing.free` and in the check on a customer's write. Staff may still book over it.
+   A coach can't keep two that overlap, the minutes kept free around each one to one included.
 2. **The pack books each week as its booking opens**, in an hourly automation, as an ordinary one to one:
-   the host judges it and a pass or membership pays. There is no second way to book.
+   the host judges it and a pass or membership pays. There is no second way to book. A run takes them in
+   ten steps of up to 25, and one that fails stops no other. Where there are more than a run takes, each
+   hour starts where the hour before was due to stop, so all have their turn.
 3. **A week that can't be booked is left out and told once**: the coach is away, the business is closed, or
    something else is on. `staffing.free` answers `why` for one start (`at`), to a person or a pack's
    automation and never to an assistant. The client reads that the coach is away, never the reason.
+   Where a rule of the business or about the person stopped it, they read that it could not be booked and
+   to ask, never which rule.
 4. **When nothing pays, or the person is on hold**, they are told once, the time is let go so others can
    book it, and it is tried again each hour. It is kept again when it can be booked.
 5. **A pause ends it, unless the coach said to keep it.** Either way the person is told.

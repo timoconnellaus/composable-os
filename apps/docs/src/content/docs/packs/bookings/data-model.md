@@ -4205,7 +4205,8 @@ One free session a client has because the business cancelled one of theirs late:
           "host"
         ],
         "tools": [
-          "freeSessionTakeOff"
+          "freeSessionTakeOff",
+          "cancelAppointmentByUs"
         ],
         "final": true
       }
@@ -4215,6 +4216,9 @@ One free session a client has because the business cancelled one of theirs late:
     {
       "fields": [
         "cancelled"
+      ],
+      "states": [
+        "ready"
       ]
     }
   ],
