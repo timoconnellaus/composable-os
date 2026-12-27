@@ -31,6 +31,7 @@ import {
   type Item,
   isBodyArea,
   isTrainingType,
+  KEPT_AS_LEFT,
   type Layout,
   ladderOf,
   lastUsedSets,
@@ -2028,6 +2029,7 @@ function TypedCell({
         "h-9 w-24 bg-background font-semibold tabular-nums phone:h-11",
         tight && "phone:w-16 phone:px-2",
       )}
+      {...KEPT_AS_LEFT}
       aria-label={label}
       value={text}
       onChange={(e) => setText(e.target.value)}
@@ -2062,6 +2064,7 @@ function NoteLine({
       <Input
         key={value}
         autoFocus={autoFocus}
+        {...KEPT_AS_LEFT}
         maxLength={maxLength}
         className="h-9 flex-1 border-transparent bg-transparent shadow-none phone:h-11"
         placeholder={label}
