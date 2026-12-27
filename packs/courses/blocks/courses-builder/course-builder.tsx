@@ -11,6 +11,7 @@ import { Button } from "../ui-button/button.tsx";
 import { Checkbox } from "../ui-checkbox/checkbox.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import {
   Select,
   SelectContent,
@@ -61,7 +62,7 @@ export function CourseBuilder({
   }, [working.data, outline]);
 
   if (working.isPending || schema.isPending || !outline)
-    return <p aria-busy="true">Loading the course…</p>;
+    return <PageSkeleton shape="record" label="the course" />;
   if (working.error) return <FieldError>This course is not here.</FieldError>;
 
   /** Runs the step and says how it went: `done`, or the host's reason (`failed` without one). */

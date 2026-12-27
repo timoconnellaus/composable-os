@@ -4,7 +4,9 @@
 // be booked and the most one person has of it (`occupies.open`), what pays (`allowance`), and until
 // when a cancel or a move is free (the states' windows).
 import {
-  AGES,
+  AGES_ADULT_READS,
+  adultFields,
+  adultWithFields,
   ageFields,
   anywayFields,
   type FieldSpec,
@@ -15,8 +17,10 @@ import {
   type ObjectSpec,
 } from "@composable-os/sdk";
 
-/** What a booked room's bookings hold it in: booked, and once they have come. */
+/** A booking that stands: booked, and once they have come. */
 const LIVE = ["booked", "attended"];
+/** What holds the room: those, and one held while it is paid for in the app (stage 171). */
+const HOLDS = ["pending", ...LIVE];
 
 const count = (label: string, description: string, min = 1, max = 1_000) =>
   ({ type: "number", label, description, min, max, step: 1, personApproves: true }) as const;
@@ -106,6 +110,8 @@ export const roomBookingFields = {
   // staff; {term:customers} only where it is theirs to book, which the host sees to first.
   owable: { type: "formula", label: "Booked now, paid for later", expression: "true" },
   ...ageFields(),
+  // An adult with a child (stage 167, ADR 2270): counted among the people when they need a place.
+  ...adultFields(),
   // A level or a skill they need first (stage 157, ADR 2170).
   ...needsField(),
 } as const satisfies Record<string, FieldSpec>;
@@ -113,6 +119,7 @@ export const roomBookingFields = {
 /** What anyone reads of a room, before they book it. Its name and hours were public already. */
 export const ROOM_READ = [
   "name",
+  "location",
   "hours",
   "about",
   "photo",
@@ -121,9 +128,7 @@ export const ROOM_READ = [
   "most",
   "changeMinutes",
   "payThere",
-  AGES.from,
-  AGES.to,
-  AGES.in,
+  ...AGES_ADULT_READS,
   NEEDS.field,
 ];
 
@@ -278,19 +283,21 @@ export const roomObjects = {
         label: "State",
         track: "timeline",
         options: [
+          { value: "pending", label: "Held while paying" },
           { value: "booked", label: "Booked" },
           { value: "attended", label: "Came" },
           { value: "cancelled", label: "Cancelled" },
           { value: "cancelled_by_us", label: "Cancelled by the {term:business}" },
           { value: "lost", label: "Lost while on hold" },
           { value: "moved", label: "Moved" },
+          { value: "expired", label: "Not paid in time" },
         ],
       },
       holder: {
         type: "text",
         label: "Paid from",
         format: "record",
-        refersTo: ["memberships.membership"],
+        refersTo: ["memberships.membership", "memberships.pass"],
         description: "The membership whose plan included it (its id).",
       },
       roomId: {
@@ -299,6 +306,14 @@ export const roomObjects = {
         readOnly: true,
         internal: true,
         description: "The room, copied by the host: what a plan's rooms are compared with.",
+      },
+      placeId: {
+        type: "text",
+        label: "Location (for plans)",
+        readOnly: true,
+        internal: true,
+        description:
+          "Where the room is, copied by the host: what a plan's locations are compared with.",
       },
       owes: {
         type: "boolean",
@@ -316,7 +331,21 @@ export const roomObjects = {
         type: "datetime",
         label: "Paid on",
         readOnly: true,
-        description: "When the desk took the money for it.",
+        description: "When it was paid, at the desk or by card in the app.",
+      },
+      paidOtherwise: {
+        type: "boolean",
+        label: "Paid on its own",
+        readOnly: true,
+        internal: true,
+        description: "Paid by card in the app, all of it: it uses nothing of a plan.",
+      },
+      paidOrder: {
+        type: "text",
+        label: "Order",
+        format: "order",
+        readOnly: true,
+        description: "The order that pays for it, when it is paid by card in the app.",
       },
       bookedBy: {
         type: "user",
@@ -347,15 +376,22 @@ export const roomObjects = {
         readOnly: true,
         description: "Read by staff only.",
       },
+      // Who comes with the child it is for (stage 167, ADR 2270).
+      ...adultWithFields(),
       // What they said about each thing the room needs, and what it comes to (stage 179).
       ...gearChoiceFields(),
       ...anywayFields(),
     },
+    // It is where its room is (stage 168): whose staff change it, and what is different there.
+    located: { path: "room.location" },
     states: {
       field: "state",
       initial: "booked",
-      create: { requires: ["person"] },
+      // Held while it is paid for in the app: the host's alone to make (ADR 0560).
+      create: { in: { pending: ["host"] }, requires: ["person"] },
       moves: [
+        { from: "pending", to: "booked", by: ["host"] },
+        { from: "pending", to: "expired", by: ["host"], final: true },
         // Free for its customer until the room says; then only the business changes it.
         {
           from: "booked",
@@ -378,6 +414,7 @@ export const roomObjects = {
             until: { at: "startsAt", minutesBefore: { field: "room.changeMinutes" } },
           },
         },
+        { from: "pending", to: "cancelled_by_us", by: ["host"], final: true },
         { from: "booked", to: "cancelled_by_us", by: ["staff", "host"], final: true },
         // Taken by a suspension, and cancelled as the business's if that is taken back (ADR 2401).
         { from: "booked", to: "lost", by: ["host"] },
@@ -399,7 +436,7 @@ export const roomObjects = {
       thing: "room",
       starts: "startsAt",
       ends: "endsAt",
-      live: LIVE,
+      live: HOLDS,
       after: { field: "room.keepFree" },
       people: { field: "people", most: "most", shared: "byPlace" },
       open: {
@@ -414,24 +451,51 @@ export const roomObjects = {
       },
     },
     // A membership whose plan includes the room pays, counted on its own so a sauna never uses up a
-    // class (ADR 2182). Else it is owed, at the price the pack's tool works out.
+    // class (ADR 2182), or a pass that pays for rooms (stage 182). Else it is owed, at the price the pack's tool works out.
     allowance: {
       spends: {
         person: "person",
         holder: "holder",
-        spendIn: ["booked"],
-        returnIn: ["cancelled", "cancelled_by_us", "moved"],
+        // One held while the people they bring are paid for has its use taken already.
+        spendIn: ["pending", "booked"],
+        returnIn: ["cancelled", "cancelled_by_us", "moved", "expired"],
         at: "startsAt",
-        copy: { roomId: "room.id" },
+        copy: { roomId: "room.id", placeId: "room.location" },
         local: { zone: "timezone" },
         movedFrom: {
           field: "movedFrom",
           state: "moved",
           fixed: ["startsAt", "endsAt", "room", "length"],
         },
-        paidBy: ["memberships.membership"],
+        paidBy: ["memberships.membership", "memberships.pass"],
+        came: ["attended"],
+        waived: "paidOtherwise",
         owed: { field: "owes", when: "room.owable" },
         released: "cancelled_by_us",
+      },
+    },
+    // Paid for by card in the app (stage 171, ADR 2310): the tool works out the price, the host
+    // holds the room while it is paid for and books it once the provider says so. Cancelled in
+    // time, or by the business, its money is owed back, which a person approves (ADR 0429).
+    sellable: {
+      price: "amount",
+      usedIn: "in_person",
+      tax: { code: "txcd_20030000" },
+      moves: {
+        held: "pending",
+        paid: "booked",
+        expired: "expired",
+        refund: ["cancelled", "cancelled_by_us"],
+        tool: { price: true },
+        title: "room.name",
+        order: "paidOrder",
+        paidAt: "paidAt",
+        hold: { setting: "payHoldMinutes" },
+      },
+      finance: {
+        category: { key: "rooms", label: "Rooms" },
+        earned: "at_date",
+        at: "startsAt",
       },
     },
     // The room's ages (stage 144, ADR 2041), on the day: a parent books it for a child of theirs
@@ -441,8 +505,18 @@ export const roomObjects = {
       of: "room",
       on: "startsAt",
       zone: "timezone",
-      enter: ["booked"],
+      enter: ["pending", "booked"],
       anyway: "anywayRules",
+      adult: {
+        with: "adult",
+        name: "adultName",
+        states: LIVE,
+        same: "room",
+        starts: "startsAt",
+        ends: "endsAt",
+        people: "people",
+      },
+      tick: "ticked",
     },
     // What the room needs them to bring (stage 179, ADR 2390).
     bringOf: {
@@ -450,12 +524,12 @@ export const roomObjects = {
       of: ["room"],
       at: "startsAt",
       ...GEAR_CHOICES,
-      enter: ["booked"],
+      enter: ["pending", "booked"],
     },
     // On hold, or limited in what they can book, rooms included (stage 146, ADR 2060).
     personRules: {
       person: "person",
-      enter: ["booked"],
+      enter: ["pending", "booked"],
       at: "startsAt",
       zone: "timezone",
       what: ["room"],
@@ -475,6 +549,9 @@ export const roomObjects = {
         "madeBy",
         "note",
         "gear",
+        "adult",
+        "adultName",
+        "ticked",
       ],
       anyway: "anywayRules",
       // It opens the door for the person it is for, once anything to pay is paid, and checking in
@@ -496,12 +573,29 @@ export const roomObjects = {
         "owes",
         "amount",
         "paidAt",
+        "adult",
+        "adultName",
+        "ticked",
+        "paidOtherwise",
+        "paidOrder",
         "gear",
         "gearDue",
         "gearPaid",
       ],
-      write: ["room", "length", "startsAt", "endsAt", "people", "state", "holder", "gear"],
-      createOnly: ["room", "length", "startsAt", "endsAt", "people", "holder"],
+      write: [
+        "room",
+        "length",
+        "startsAt",
+        "endsAt",
+        "people",
+        "state",
+        "holder",
+        "gear",
+        "adult",
+        "adultName",
+        "ticked",
+      ],
+      createOnly: ["room", "length", "startsAt", "endsAt", "people", "holder", "ticked"],
       guardians: { write: true, madeBy: "madeBy" },
     },
     calendarEntry: {
@@ -511,6 +605,7 @@ export const roomObjects = {
       live: LIVE,
       zone: "timezone",
       says: {
+        pending: "to_pay",
         attended: "came",
         cancelled: "cancelled",
         cancelled_by_us: "called_off",

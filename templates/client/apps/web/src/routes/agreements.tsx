@@ -11,6 +11,7 @@ import {
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { signedOut } from "../agreements.ts";
+import { PageComing } from "../page-coming.tsx";
 import { useScreenHost } from "../screen-host/index.ts";
 
 export const Route = createFileRoute("/agreements")({ component: Agreements });
@@ -38,7 +39,7 @@ function Agreements() {
       });
   }, [host, navigate]);
   if (failed) return <main role="alert">We could not load your agreements.</main>;
-  if (!data) return <main aria-busy="true">Loading…</main>;
+  if (!data) return <PageComing label="your agreements" />;
   const me = data.people.find((p) => p.self)?.personId ?? null;
   return (
     <main>

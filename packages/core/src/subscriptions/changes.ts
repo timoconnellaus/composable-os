@@ -50,6 +50,8 @@ import { enforceWhoPurchase, WHO_RULES } from "../who-can/enforce.ts";
 import { changedDeal, writeNextDeal } from "./deals.ts";
 import { refuseWithoutBoth } from "./erase.ts";
 import type { SubscriptionRow } from "./events.ts";
+import { expectedLeaving } from "./leaving-parts.ts";
+import { type LeaveTerms, storedLeaveTerms } from "./leaving-terms.ts";
 import type { ExpectedPart } from "./periods.ts";
 import type { PriceInterval } from "./prices.ts";
 import { priceItem } from "./prices.ts";
@@ -125,6 +127,26 @@ export const NO_MOVE = {
 
 const later = (a: string | null, b: string | null): string | null =>
   !a ? b : !b ? a : Date.parse(a) > Date.parse(b) ? a : b;
+
+/**
+ * What leaving takes after a plan change (ADR 2210): the new plan's terms. While the contract they
+ * joined on is the one that holds, leaving inside it costs what they agreed to then.
+ */
+function changedLeaveTerms(
+  row: SubscriptionRow,
+  terms: LeaveTerms | null,
+  committed: string | null,
+): string | null {
+  const had = storedLeaveTerms(row.leave_terms);
+  if (!terms && !had) return null;
+  const old =
+    had && row.committed_until && later(row.committed_until, committed) === row.committed_until;
+  return JSON.stringify({
+    ...(terms ?? { notice: null, tellDays: 0, early: null, reasons: [] }),
+    ...(old ? { early: had.early, reasons: had.reasons } : {}),
+    payments: null,
+  } satisfies LeaveTerms);
+}
 
 const plus = (iso: string, ms: number) => new Date(Date.parse(iso) + ms).toISOString();
 
@@ -308,8 +330,8 @@ async function requireActive(
 }
 
 /** One read of the subscription at the provider, through the gatekeeper (an observation), or null. */
-async function readFromProvider(
-  ctx: HandlerContext,
+export async function readFromProvider(
+  ctx: Pick<HandlerContext, "db" | "integrations">,
   row: SubscriptionRow,
 ): Promise<ProviderSubscription | null> {
   try {
@@ -378,7 +400,7 @@ export async function requestPlanChange(
     row.currency,
     ctx.now,
     callerOf(ctx),
-    { plans: "change" },
+    { plans: "change", holder: row.holder_person_id },
   );
   if (!plan?.recurring) throw new ValidationError("This is not a plan", { rule: "not_for_sale" });
   if (plan.unitPrice <= 0 && !plan.price) {
@@ -459,6 +481,9 @@ export async function requestPlanChange(
       to_interval_count: to.count,
       // A contract's last day never gets earlier by changing plan.
       to_committed_until: later(row.committed_until, committed),
+      to_leave_terms: changedLeaveTerms(row, plan.leaveTerms ?? null, committed),
+      // One that stops with its contract stops when the later of the two contracts is over.
+      to_stops_at: plan.price?.stops ? later(row.committed_until, committed) : null,
       pause_from: null,
       pause_until: null,
       effective_at: effectiveAt,
@@ -800,6 +825,23 @@ export async function requestUnpause(
     throw new ValidationError("Only staff end a pause", { rule: "staff" });
   }
   refuseWithoutBoth(row);
+  const ask = await pauseToEnd(ctx, row);
+  return afterCommit(async () => ({
+    id: row.id,
+    asked: await ask(reason),
+    requested: true as const,
+  }));
+}
+
+/**
+ * The pause `row` is in, or one asked for that has not started, ready to be ended: refused when
+ * there is none, or it was made at the provider. Asked after the commit. Leaving ends a pause with
+ * it, so a member who leaves needs no staff for this (ADR 2212).
+ */
+export async function pauseToEnd(
+  ctx: HandlerContext,
+  row: SubscriptionRow,
+): Promise<(reason: string) => Promise<"sent" | "pending" | "unknown">> {
   const { open, stale } = await openChange(ctx.db, row.id, ctx.now);
   const asked = open ?? stale;
   const scheduled = asked?.kind === "pause" ? asked : null;
@@ -827,7 +869,7 @@ export async function requestUnpause(
     );
   }
   const withdrawing = row.state !== "paused";
-  return afterCommit(async () => {
+  return async (reason) => {
     const outcome = await askProvider(ctx, row, pause.id, "end", "unpauseSubscription", {
       subscriptionId: row.id,
       subscriptionRef: row.provider_ref,
@@ -837,12 +879,8 @@ export async function requestUnpause(
     if (withdrawing && outcome === "sent") {
       await recordOutcome(ctx, pause.id, "withdraw", { state: "withdrawn" }, ["requested"]);
     }
-    return {
-      id: row.id,
-      asked: outcome,
-      requested: true as const,
-    };
-  });
+    return outcome;
+  };
 }
 
 /**
@@ -1147,6 +1185,10 @@ export function followChange(
     interval_count: to.count,
     price_id: change.to_price_id,
     committed_until: later(row.committed_until, change.to_committed_until),
+    // A move was agreed at joining, and what leaving takes with it: nothing of it changes.
+    ...(change.kind === "move"
+      ? {}
+      : { leave_terms: change.to_leave_terms ?? row.leave_terms, stops_at: change.to_stops_at }),
     ...NO_MOVE,
   });
   if (change.kind === "move") {
@@ -1273,13 +1315,17 @@ function postChange(ctx: HandlerContext, row: SubscriptionRow, change: ChangeRow
  * - an upgrade's prorated charge: an invoice the provider raised for a subscription update
  *   (`billing_reason` `subscription_update`), at most the difference in price, for an upgrade
  *   still open or applied in the last two days;
- * - the first period after a pause: the period's price less the unused time of the one paused in.
+ * - the first period after a pause: the period's price less the unused time of the one paused in;
+ * - the last days before it ends inside a period, or the rest of one when they stay (ADR 2212).
  * Null for any other invoice.
  */
 export async function expectedPart(
   db: Kysely<CoreDatabase>,
   row: SubscriptionRow,
-  invoice: Pick<ProviderInvoice, "amountPaid" | "currency" | "periodStart" | "billingReason">,
+  invoice: Pick<
+    ProviderInvoice,
+    "amountPaid" | "currency" | "periodStart" | "periodEnd" | "billingReason"
+  >,
   now: string,
   /** A change this event revived or applied (written in its batch, not yet in the database). */
   known: ChangeRow | null = null,
@@ -1300,6 +1346,8 @@ export async function expectedPart(
       };
     }
   }
+  const leaving = await expectedLeaving(db, row, invoice, now);
+  if (leaving) return leaving;
   const stored = await db
     .selectFrom("core_subscription_change")
     .selectAll()

@@ -29,6 +29,7 @@ import {
   WithoutFieldId,
 } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import {
   Select,
   SelectContent,
@@ -82,7 +83,7 @@ export function YourDetails({
   const [problems, setProblems] = useState<Partial<Record<keyof DetailsForm, string>>>({});
   const [said, setSaid] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  if (me.isPending) return <p aria-busy="true">Loading your details…</p>;
+  if (me.isPending) return <PageSkeleton inPage shape="form" label="your details" />;
   if (me.error || !me.data) return <FieldError>We could not load your details.</FieldError>;
   const person = me.data;
   const shown = form ?? detailsForm(person);
@@ -180,7 +181,7 @@ function YourBirthday({
   const [form, setForm] = useState<BirthdayForm | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
-  if (current.isPending) return <p aria-busy="true">Loading your birthday…</p>;
+  if (current.isPending) return <PageSkeleton inPage shape="form" label="your birthday" />;
   if (current.error || !current.data)
     return <FieldError>We could not load your birthday.</FieldError>;
   const saved = current.data.birthday;

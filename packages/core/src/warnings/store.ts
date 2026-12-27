@@ -12,6 +12,7 @@ import { ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import type { HandlerContext } from "../operation.ts";
 import { loadRecord } from "../operations/record-shape.ts";
+import { isManager } from "../operations/user-places.ts";
 import { personMay } from "../person-stops/may.ts";
 import { jsonList } from "../records/common.ts";
 import type { WarningSettings } from "./settings.ts";
@@ -104,13 +105,18 @@ export async function bookingsOf(
 
 /**
  * Suspending, ending a membership, taking a step back and letting someone back are an owner's,
- * unless the business says managers may too. Whoever asks has `people:hold` already.
+ * unless the business says managers may too. Whoever asks has `people:hold` already, which others may
+ * have been given: being a manager is asked by itself (ADR 2461).
  */
-export const mayDecide = (ctx: HandlerContext, settings: Pick<WarningSettings, "who">): boolean =>
-  ctx.user.role === "admin" || settings.who === "managers";
+export const mayDecide = async (
+  ctx: HandlerContext,
+  settings: Pick<WarningSettings, "who">,
+): Promise<boolean> =>
+  ctx.user.role === "admin" ||
+  (settings.who === "managers" && (await isManager(ctx.db, ctx.user.id)));
 
-export function assertMayDecide(ctx: HandlerContext, settings: WarningSettings): void {
-  if (mayDecide(ctx, settings)) return;
+export async function assertMayDecide(ctx: HandlerContext, settings: WarningSettings) {
+  if (await mayDecide(ctx, settings)) return;
   throw new ForbiddenError("Only an owner can do this. Ask one.", { rule: "warning_owner" });
 }
 

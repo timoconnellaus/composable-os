@@ -88,6 +88,8 @@ export async function targetOf(
   age: number,
   currency: string,
   now: string,
+  /** Whose home location's prices are read (ADR 2283). */
+  holder: string | null,
   buyer?: Principal,
 ): Promise<PlanTarget | null> {
   try {
@@ -106,7 +108,7 @@ export async function targetOf(
       currency,
       now,
       buyer,
-      { plans: "change" },
+      { plans: "change", holder },
     );
     if (!line?.recurring || (line.unitPrice <= 0 && !line.price)) return null;
     return {
@@ -271,6 +273,7 @@ async function tellFamilies(ctx: HandlerContext, mails: string[]): Promise<numbe
                 age,
                 row.currency,
                 ctx.now,
+                row.holder_person_id,
               )
             : null;
         const what: TooOld = wanted === "move" && !target ? "ask" : wanted;
@@ -547,6 +550,7 @@ export async function tooOldOptions(
         age,
         row.currency,
         ctx.now,
+        row.holder_person_id,
         buyer,
       );
       if (target) out.push(target);

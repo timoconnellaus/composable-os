@@ -46,6 +46,7 @@
     "ui-message-writer",
     "ui-page-header",
     "ui-page-layout",
+    "ui-page-skeleton",
     "ui-select",
     "ui-setting-sentence",
     "ui-table",

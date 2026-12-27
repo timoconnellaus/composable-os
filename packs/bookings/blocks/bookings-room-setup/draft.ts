@@ -54,14 +54,21 @@ type Settings = Pick<
   | "backToBack"
   | "changeMinutes"
   | "payThere"
+  | "adultUnder"
+  | "adultMost"
+  | "adultPlace"
 >;
 
 export interface Draft extends Settings {
   roomId: string | null;
+  /** Where it is; null while the business has one location. */
+  location: string | null;
   name: string;
   about: string;
   photo: string | null;
   ages: PickedAges;
+  /** The business's own words to tick before it is booked. */
+  tick: string;
   /** A level or a skill somebody has first; null: nothing. */
   needs: Needs | null;
   lengths: DraftLength[];
@@ -96,8 +103,9 @@ export const newLength = (minutes: number): DraftLength => ({
 });
 
 /** A new one: nobody books it until someone turns that on. */
-export const blankDraft = (): Draft => ({
+export const blankDraft = (location: string | null = null): Draft => ({
   roomId: null,
+  location,
   name: "",
   about: "",
   photo: null,
@@ -114,6 +122,10 @@ export const blankDraft = (): Draft => ({
   changeMinutes: 240,
   payThere: true,
   ages: null,
+  adultUnder: null,
+  adultMost: null,
+  adultPlace: null,
+  tick: "",
   needs: null,
   lengths: [newLength(30), newLength(60)],
   times: [],
@@ -127,6 +139,7 @@ export const draftOf = (
   plans: Draft["plans"],
 ): Draft => ({
   roomId: room.id,
+  location: room.location,
   name: room.name,
   about: room.about ?? "",
   photo: room.photo?.media ?? null,
@@ -146,6 +159,10 @@ export const draftOf = (
     room.agesFrom === null && room.agesTo === null
       ? null
       : { from: room.agesFrom, to: room.agesTo, in: room.agesIn },
+  adultUnder: room.adultUnder,
+  adultMost: room.adultMost,
+  adultPlace: room.adultPlace,
+  tick: room.bookingTick ?? "",
   needs: needsIn(room.needs),
   lengths: room.lengths.map((l) => ({
     id: l.id,
@@ -224,6 +241,7 @@ export function problemsOf(draft: Draft): Problems {
 /** What the host is asked to save. Only for a draft `problemsOf` finds nothing in. */
 export const saveOf = (draft: Draft): RoomSave => ({
   ...(draft.roomId ? { roomId: draft.roomId } : {}),
+  location: draft.location,
   name: draft.name.trim(),
   about: draft.about.trim() || null,
   bookable: draft.bookable,
@@ -241,6 +259,10 @@ export const saveOf = (draft: Draft): RoomSave => ({
   agesFrom: draft.ages?.from ?? null,
   agesTo: draft.ages?.to ?? null,
   agesIn: draft.ages?.in ?? "years",
+  adultUnder: draft.adultUnder,
+  adultMost: draft.adultMost,
+  adultPlace: draft.adultPlace,
+  bookingTick: draft.tick.trim() || null,
   needs: draft.needs,
   lengths: draft.lengths.map((l) => ({
     id: l.id,

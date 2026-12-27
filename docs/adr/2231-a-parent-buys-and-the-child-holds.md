@@ -24,3 +24,8 @@ other than the payer for staff.
 
 - Only one of two parents pays a plan. The other sees that the child has it, and not what it costs.
 - A visitor with no account signs in before they buy for a child: there is no link to go by.
+
+## Amended 2026-12-26 (stage 167, [ADR 2271](2271-the-adults-place-is-made-with-the-childs.md))
+
+An order for a child's class pays for their adult's place too, where the class wants one: two lines on
+one order, the second held by the parent.

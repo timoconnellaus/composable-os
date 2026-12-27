@@ -2,6 +2,7 @@
 // works. Its declaration, its manifest schema and its contract checks live here; the host's side
 // (the time claim, refused by the database, and the warnings) is packages/core/src/staffing/.
 import { z } from "zod";
+import { namesLocations } from "./by-location.ts";
 import type { ExtensionManifest, FieldManifest, ObjectManifest } from "./manifest.ts";
 
 /**
@@ -98,7 +99,7 @@ export interface StaffedOpenSpec {
   step?: { field: string };
   rooms?: { field: string };
   client?: string;
-  closedBy?: { object: string; from: string; until: string };
+  closedBy?: { object: string; from: string; until: string; at?: string };
   customer?: true;
 }
 
@@ -136,7 +137,12 @@ export const staffedManifestSchema = z
         rooms: z.object({ field: path }).strict().optional(),
         client: fieldName.optional(),
         closedBy: z
-          .object({ object: fieldName, from: fieldName, until: fieldName })
+          .object({
+            object: fieldName,
+            from: fieldName,
+            until: fieldName,
+            at: fieldName.optional(),
+          })
           .strict()
           .optional(),
         customer: z.literal(true).optional(),
@@ -403,6 +409,12 @@ export function checkObjectStaffed(
               `"${c[key]}" must be a date field of ${c.object}`,
             );
           }
+        }
+        if (c.at !== undefined && !namesLocations(closure, c.at)) {
+          contract(
+            `${at}.open.closedBy.at`,
+            `"${c.at}" must be a relation of ${c.object} to many locations`,
+          );
         }
       }
     }

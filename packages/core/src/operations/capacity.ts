@@ -3,6 +3,7 @@
 // only what the object's `show` allows, worked out in the host by the visibility seam
 // (visibility/capacity.ts). Claims are never made here: whatever needs places (an order, later a
 // booking) claims them in its own write's batch.
+import { WAITLIST_WAYS } from "@composable-os/sdk";
 import { z } from "zod";
 import { defineOperation } from "../operation.ts";
 
@@ -40,6 +41,28 @@ export const capacityViewSchema = z.object({
         .nullable()
         .describe(
           "When the waitlist stops moving people in (ISO 8601); null when it cannot be worked out",
+        ),
+      way: z
+        .enum(WAITLIST_WAYS)
+        .optional()
+        .describe(
+          "What happens to a place that comes free before then: next (the next person is moved " +
+            "in), ask (they are asked, and it is kept while they decide), all (everyone waiting " +
+            "is told, and the first to take it has it)",
+        ),
+      answerMinutes: z
+        .number()
+        .nullable()
+        .optional()
+        .describe("With ask: how long somebody has to say yes, in minutes"),
+      most: z.number().nullable().optional().describe("The most who may wait; null for no limit"),
+      freeMinutes: z
+        .number()
+        .nullable()
+        .optional()
+        .describe(
+          "How long somebody moved in close to the start may still cancel for free, in minutes; " +
+            "null when no longer than anyone",
         ),
     })
     .optional()

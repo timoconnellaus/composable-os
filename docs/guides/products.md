@@ -34,7 +34,7 @@ in the business's words. Two products ship: `gym` (an owner's 14 places, a coach
 - the packs installed;
 - the person's role and what they may open.
 
-The sidebar, a place's tab strip, the command palette, Settings → Your business and a fixed-role
+The side menu, a place's tab strip, search, Settings → Your business and a fixed-role
 account's small shell all render that one answer. Some things drop out:
 - a tab whose pack is not installed, or that the person may not open, is dropped;
 - a place left with no tab is dropped;
@@ -109,8 +109,8 @@ export const studio = defineProduct({
 - **`packs`** (the product's) names the packs it runs; the menu answers for each. **`leaves`**
   names what they offer that is reached only by links and search.
 - **`without`** names the host's own pages this kind of business does not have, by core page id
-  (ADR 1440): the gym's is `["suggestedContacts"]`. The menu puts such a page in no place and the
-  command palette does not offer it. Its operations, permissions and data are unchanged, and no
+  (ADR 1440): the gym's is `["suggestedContacts"]`. The menu puts such a page in no place and
+  search does not offer it. Its operations, permissions and data are unchanged, and no
   place may hold it.
 - **`recordTabs`** orders and labels the tab keys core and packs name on a record page (U26).
 - **`retired`** names the packs the product once listed and has dropped (stage 81 step 4). Every
@@ -118,6 +118,11 @@ export const studio = defineProduct({
   it; no client is given it anew, and its admin is not offered it.
 
 ## Its words
+
+Beside the glossary below, `staffRoles` says what this kind of business calls the staff roles (a gym's
+admin is its Owner), and `packRoleLines` gives one short line for each role its packs bring, by the
+role's key. Both are read where an admin picks a role
+([ADR 2461](../adr/2461-managers-and-where-people-work.md)).
 
 A word that depends on the kind of business is a **term**, named once by the platform with a
 neutral word ([ADR 1400](../adr/1400-a-products-own-words.md); `TERMS` in

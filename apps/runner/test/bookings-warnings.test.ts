@@ -9,11 +9,13 @@ import {
   type InvocationContext,
   type OutsideInvocationContext,
   refreshSchemaRegistry,
+  runMissesDue,
 } from "@composable-os/core";
 import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, createMember, db, newCustomer, run, unique } from "./helpers.ts";
 import { gymHost as shippedHost } from "./pack-files.ts";
 
@@ -262,5 +264,140 @@ it("a suspended parent's child still trains", async () => {
   expect(await book(parent, late)).toMatchObject({ result: "refused" });
   expect(await book(parent, late, { forPersonId: child.personId })).toMatchObject({
     result: "booked",
+  });
+});
+
+describe("beside what else a booking can do", () => {
+  const settings = (values: Record<string, unknown>) =>
+    run("extensionSettings.update", { extension: "bookings", values }, staff());
+  const makeUpsOf = async (who: CustomerPrincipal) =>
+    (
+      await run<{ people: { makeUps: { id: string }[] }[] }>("x.bookings.makeUps", {}, as(who))
+    ).people.flatMap((p) => p.makeUps);
+  const charges = (who: CustomerPrincipal) =>
+    rawSql.all("SELECT id FROM core_pending_charge WHERE person_id = ?", who.personId);
+  const sweep = (inMs: number) => runMissesDue(db, { clock: () => new Date(Date.now() + inMs) });
+
+  it("one lost gives no make-up, costs no fee and is no miss, however late it is taken", async () => {
+    await settings({
+      makeUps: "all",
+      makeUpMinutes: 240,
+      lateMinutes: 240,
+      lateFee: 10,
+      noShowFee: 20,
+      freeMisses: 0,
+    });
+    const who = await member("lost");
+    const pass = await givePass(who.personId);
+    const [soon, later] = [await klass({}, 2 * HOUR), await klass()];
+    const mine = [await book(who, soon), await book(who, later)];
+    const given = await suspend(who.personId, "lose");
+    expect(given.bookings).toBe(2);
+    await sweep(3 * DAY);
+    for (const { bookingId } of mine) {
+      const now = await get(BOOKING, bookingId);
+      expect(now.state).toBe("lost");
+      expect(now.missOutcome ?? null).toBeNull();
+    }
+    expect(await makeUpsOf(who)).toEqual([]);
+    expect(await charges(who)).toEqual([]);
+    expect((await get(PASS, pass)).left).toBe(3);
+    // Taken back, the classes come back themselves: a make-up is not given besides.
+    await takeBack(given.id);
+    expect((await get(PASS, pass)).left).toBe(5);
+    expect(await makeUpsOf(who)).toEqual([]);
+    expect(await charges(who)).toEqual([]);
+  });
+
+  it("one a make-up paid for uses it up, and taken back gives it back", async () => {
+    await settings({ makeUps: "all", makeUpMinutes: 240, lateMinutes: 60 });
+    const who = await member("makeup");
+    await run(
+      "x.bookings.makeUpGive",
+      { personId: who.personId, classTypeIds: [yoga], lastDay: null, reason: "Integration test" },
+      staff(),
+    );
+    const holderId = (await makeUpsOf(who))[0]?.id;
+    expect(holderId).toBeTruthy();
+    const made = await book(who, await klass(), { holderId });
+    expect(made.result).toBe("booked");
+    expect((await get(BOOKING, made.bookingId)).holder).toBe(holderId);
+    expect(await makeUpsOf(who)).toEqual([]);
+    const given = await suspend(who.personId, "lose");
+    expect(await makeUpsOf(who)).toEqual([]);
+    const [booking] = (await takeBack(given.id)).bookings;
+    expect((await makeUpsOf(who)).map((m) => m.id)).toEqual([holderId]);
+    const again = await giveBack(given.id, booking as { object: string; id: string });
+    expect((await get(BOOKING, again.id)).state).toBe("booked");
+  });
+
+  it("a child's goes with the place of the adult who comes, and both are booked again", async () => {
+    const kids = await create("bookings.classtype", {
+      name: unique("Kids "),
+      adultUnder: 13,
+      adultPlace: "place",
+    });
+    const born = (years: number) => {
+      const at = new Date();
+      at.setUTCFullYear(at.getUTCFullYear() - years);
+      return at.toISOString().slice(0, 10);
+    };
+    const [parent, child] = await Promise.all([member("parent"), member("child")]);
+    const passes: string[] = [];
+    for (const [who, years] of [
+      [parent, 40],
+      [child, 9],
+    ] as const) {
+      await run(
+        "person.birthDate.set",
+        { personId: who.personId, birthDate: born(years) },
+        staff(),
+      );
+      passes.push(await givePass(who.personId));
+    }
+    await run(
+      "person.link.add",
+      { guardianId: parent.personId, dependantId: child.personId },
+      staff(),
+    );
+    const id = await klass({ classType: kids, places: 5 });
+    const live = async () => {
+      const { items } = await run<{ items: { values: Record<string, unknown> }[] }>(
+        "record.list",
+        { object: BOOKING, filter: { field: "class", op: "eq", value: id }, limit: 50 },
+        staff(),
+      );
+      return items
+        .filter((b) => b.values.state === "booked")
+        .map((b) => [b.values.person, b.values.adult ?? null]);
+    };
+    const both = expect.arrayContaining([
+      [child.personId, parent.personId],
+      [parent.personId, null],
+    ]);
+    const made = await book(parent, id, {
+      forPersonId: child.personId,
+      adult: { personId: parent.personId },
+    });
+    expect(made).toMatchObject({ result: "booked" });
+    expect(await live()).toEqual(both);
+    const uses = (await get(PASS, passes[0] as string)).left;
+    const given = await suspend(child.personId, "lose");
+    expect(await live()).toEqual([]);
+    // The parent loses nothing by it.
+    expect((await get(PASS, passes[0] as string)).left).toBe(Number(uses) + 1);
+    const [booking] = (await takeBack(given.id)).bookings;
+    await giveBack(given.id, booking as { object: string; id: string });
+    expect(await live()).toHaveLength(2);
+    expect(await live()).toEqual(both);
+  });
+
+  it("somebody suspended with nothing to pay with is told of the hold first", async () => {
+    const who = await member("nothing");
+    await suspend(who.personId, "keep");
+    expect(await book(who, await klass({ places: 5 }))).toMatchObject({
+      result: "refused",
+      reason: "on_hold",
+    });
   });
 });

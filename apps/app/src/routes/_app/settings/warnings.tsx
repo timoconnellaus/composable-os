@@ -33,10 +33,12 @@ import {
   type WarningStep,
 } from "#/components/warnings/words";
 import { fromMajorInput } from "#/lib/money";
+import { opensWith, read } from "#/lib/page-reads";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/warnings")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "form" },
+  loader: (page) => opensWith(page, [read("warning.settings.get", {})]),
   component: WarningsPage,
 });
 
@@ -143,7 +145,7 @@ function WarningsPage() {
                   </>
                 }
                 hasSays
-                says="They can take it back too. Managers need to be able to put people on hold, in Settings, Users."
+                says="They can take it back too. You choose who is a manager in Settings, Users."
               />
               <SettingSentence
                 before="While someone is suspended, payments"

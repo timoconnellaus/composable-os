@@ -34,7 +34,7 @@ export interface Mine {
   };
 }
 
-/** The person's menu as the host answers it. The switch is on, so it has a side menu. */
+/** The person's menu as the host answers it. The fixture has a side menu. */
 export async function mine(page: Page): Promise<Mine> {
   const response = await page.request.post("/api/v1/op/places.mine", {
     data: {},
@@ -42,7 +42,7 @@ export async function mine(page: Page): Promise<Mine> {
   });
   expect(response.status()).toBe(200);
   const { data } = (await response.json()) as { data: Mine };
-  expect(data.side, "the switch is on").toBeTruthy();
+  expect(data.side, "the fixture has a side menu").toBeTruthy();
   return data;
 }
 
@@ -73,4 +73,14 @@ export async function expectReadable(page: Page, selector: string): Promise<void
     violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`),
     selector,
   ).toEqual([]);
+}
+
+/** A record made through the host, as the signed-in owner. */
+export async function made(page: Page, object: string, values: Record<string, unknown>) {
+  const response = await page.request.post("/api/v1/op/record.create", {
+    data: { object, values },
+    headers: { "idempotency-key": crypto.randomUUID() },
+  });
+  expect(response.status(), await response.text()).toBe(200);
+  return ((await response.json()) as { data: { id: string } }).data;
 }

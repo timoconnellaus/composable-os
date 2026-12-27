@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | the base layer |
 | Add it | `cos add web-note-composer` |
 | Files | `note-composer.tsx`, `LICENSE` |
-| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-select](/reference/blocks/ui-select/), [ui-utils](/reference/blocks/ui-utils/), [ui-textarea](/reference/blocks/ui-textarea/), [ui-radio-group](/reference/blocks/ui-radio-group/), [ui-field](/reference/blocks/ui-field/) |
+| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-field](/reference/blocks/ui-field/), [ui-page-skeleton](/reference/blocks/ui-page-skeleton/), [ui-radio-group](/reference/blocks/ui-radio-group/), [ui-select](/reference/blocks/ui-select/), [ui-textarea](/reference/blocks/ui-textarea/), [ui-utils](/reference/blocks/ui-utils/) |
 | Packages | `@composable-os/client` |
 
 ## Operations it calls

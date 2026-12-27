@@ -107,9 +107,12 @@ describe("a contact's page in the fixture's menu, with its packs", () => {
     expect(sectionsOf(tabs, "Sales")).toEqual(["leads.personLeads"]);
     expect(sectionsOf(tabs, "Jobs")).toEqual(["jobs.personJobs"]);
     expect(sectionsOf(tabs, "Bookings")).toEqual([
+      "bookings.personMakeUps",
       "bookings.personWeekly",
       "booking-rules",
       "getting-in",
+      // What they missed, first: it may be why they can't book (stage 164).
+      "bookings.personMisses",
       "bookings.personBookings",
       "bookings.personAppointments",
     ]);

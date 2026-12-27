@@ -316,6 +316,47 @@ export function SidePageTab({ asChild = false, className, children, ...props }: 
   );
 }
 
+/** Under a page's title, the other ways of seeing it: a button for each, in one row that scrolls. */
+export function PageViews({ className, ...props }: ComponentProps<"nav">) {
+  return (
+    <nav
+      data-slot="page-views"
+      className={cn("-mx-1 flex max-w-full overflow-x-auto px-1 [scrollbar-width:none]", className)}
+      {...props}
+    />
+  );
+}
+
+/** The buttons of `PageViews`, on one ground. */
+export function PageViewGroup({ className, ...props }: ComponentProps<"div">) {
+  return (
+    <div
+      className={cn("inline-flex shrink-0 gap-0.5 rounded-lg bg-muted p-0.75", className)}
+      {...props}
+    />
+  );
+}
+
+/** One of them: a link, current by `aria-current`. */
+export function PageView({ asChild = false, className, ...props }: LinkLook) {
+  const Comp = asChild ? Slot.Root : "a";
+  return (
+    <Comp
+      data-slot="page-view"
+      className={cn(
+        "inline-flex h-7.5 shrink-0 items-center gap-1.5 rounded-md px-3 text-sm font-medium whitespace-nowrap text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-[current=page]:bg-background aria-[current=page]:text-foreground aria-[current=page]:shadow-xs phone:h-11",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+/** How many a view has, after its words. */
+export function PageViewCount({ className, ...props }: ComponentProps<"span">) {
+  return <span className={cn("tabular-nums opacity-75", className)} {...props} />;
+}
+
 /** The bar along the foot of a phone: at most five, each with its words in full (U46). */
 export function FootBar({ className, ...props }: ComponentProps<"nav">) {
   return (

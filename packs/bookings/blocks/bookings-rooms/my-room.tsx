@@ -12,6 +12,7 @@ import {
   shortPrice,
   useBring,
   useRoomChange,
+  whereLabel,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { useState } from "react";
@@ -64,7 +65,7 @@ export function MyRoomPage({
     one.state === "booked" ? { roomBookingId: one.id } : null,
     { locked: Date.parse(one.startsAt) <= Date.now(), who: forName ?? null },
   );
-  const title = one.room ?? t("gym.room.room");
+  const title = whereLabel(one) || t("gym.room.room");
   const people = one.people > 1 ? peopleLabel(one.people) : "";
   if (run.birth) {
     return (

@@ -15,6 +15,7 @@ import { useState } from "react";
 import { View } from "react-native";
 import { Button } from "../native-base/button.tsx";
 import { List } from "../native-base/list.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Row } from "../native-base/row.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Sheet } from "../native-base/sheet.tsx";
@@ -64,11 +65,7 @@ export function OffersScreen({
   const open = offers.data?.open ?? [];
   return (
     <Screen title="Offered to me">
-      {me.isPending || offers.isPending ? (
-        <Text tone="muted" accessibilityRole="progressbar">
-          Loading offers…
-        </Text>
-      ) : null}
+      {me.isPending || offers.isPending ? <PageSkeleton shape="list" label="offers" /> : null}
       {me.error || offers.error ? (
         <Text accessibilityRole="alert">{rosterRefusal(me.error ?? offers.error).message}</Text>
       ) : null}

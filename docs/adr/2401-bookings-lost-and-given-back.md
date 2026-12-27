@@ -22,3 +22,11 @@ the bookings should come back, though somebody else may have the place by then.
 4. **`personRules.again`** names the fields copied to the new booking. The old record stays as history.
    One that an order paid for is not made again: its money goes back, and staff are told.
 5. Ending a suspension early ("End it now") gives nothing back, as with any hold.
+
+**Amended 2026-12-27**, for a child who comes with an adult (ADR 2271) and for make-ups (stage 182):
+
+- When the host cancels a child's booking for a hold or a suspension, the place it had made for the adult
+  is given back with it, and so is what that place used, also when the child's own booking is lost.
+- `warning.giveBack` asks what a person's own press of Book would be asked: ages, what is needed first,
+  and an adult for a young child, whose place is made again with the child's.
+- A booking a make-up paid for is lost, or given back, as one a pass paid for is.

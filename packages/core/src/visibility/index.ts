@@ -76,6 +76,7 @@ export {
   everyLiveRow,
   isPrivateRecord,
   keepsPrivate,
+  writesAsCarer,
 } from "./private.ts";
 export { type PublicScope, publicProblems, signedInProblems } from "./public.ts";
 export { customerViaProblems, type ViaScope } from "./via.ts";

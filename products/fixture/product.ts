@@ -6,9 +6,9 @@
 //     Bookings (its coach) and Memberships;
 //   - a menu with places, tabs, a tab of several parts, Settings by place, and a pack role's own
 //     menu (Bookings' coach, `staffmember`);
-//   - slices (stage 86, ADR 1080): Sales, Jobs, Bookings and Members across the top, the rest
-//     across every slice, and a coach who sees one slice and so no links;
-//   - the one side menu (ADR 2700, side-menu.ts), which shows only with its switch on;
+//   - slices (stage 86, ADR 1080): Sales, Jobs, Bookings and Members, and the rest
+//     across every slice;
+//   - the one side menu (ADR 2700, side-menu.ts);
 //   - a retired pack (Offers): updated where a business has it, installed for none anew;
 //   - setup with every kind of entry and reference, and an upgrade entry (setup.ts);
 //   - a small demo (demo/) and a scenario across two packs (scenarios/).
@@ -172,6 +172,7 @@ export const fixture = defineProduct({
           "bookings.room",
           "bookings.staffmember",
           "bookings.closure",
+          "bookings.term",
           "bookings.service",
         ],
         screens: ["bookings/bringSetup"],
@@ -184,10 +185,13 @@ export const fixture = defineProduct({
       "bookings.class",
       "bookings.repeat",
       "bookings.ask",
+      "bookings.makeup",
       "bookings/oneToOnes",
       "bookings/oneToOneSetup",
+      "bookings/myPage",
       "bookings/roomDay",
       "bookings/roomSetup",
+      "bookings/toSort",
       "bookings.roombooking",
       "memberships.plan",
     ],

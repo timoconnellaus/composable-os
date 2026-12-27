@@ -27,10 +27,10 @@ import {
   endMemberships,
   heldSubscriptions,
   planPayments,
-  standing,
   startingAgain,
 } from "../warnings/payments.ts";
 import { loadWarningSettings } from "../warnings/settings.ts";
+import { standing } from "../warnings/standing.ts";
 import {
   assertMayDecide,
   bookingsOf,
@@ -55,7 +55,7 @@ import {
 async function warningToChange(ctx: HandlerContext, id: string): Promise<WarningRow> {
   const row = await loadWarning(ctx.db, id);
   await requirePerson(ctx, row.person_id);
-  assertMayDecide(ctx, await loadWarningSettings(ctx.db));
+  await assertMayDecide(ctx, await loadWarningSettings(ctx.db));
   return row;
 }
 
@@ -331,6 +331,8 @@ export const warningGiveBack = defineOperation({
     const madeBy = object.customer?.guardians?.madeBy;
     const id = await createRecord(ctx, object, values, {
       by: "host",
+      // Ages and what it needs first are asked again, and a child's adult gets their place back.
+      asPerson: true,
       ...(madeBy ? { seamSet: new Set([madeBy]) } : {}),
     });
     ctx.write(

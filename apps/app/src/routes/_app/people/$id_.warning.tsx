@@ -34,10 +34,19 @@ import { BOOKINGS, type BookingsChoice, whichTime } from "#/components/warnings/
 import { formatDate, holdDay, nextDay } from "#/lib/format";
 import { formatMoney, fromMajorInput } from "#/lib/money";
 import { callOp } from "#/lib/operations";
+import { opensWith, read } from "#/lib/page-reads";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/people/$id_/warning")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "form" },
+  loader: (page) =>
+    opensWith(page, [
+      read("person.get", { id: page.params.id }),
+      read("settings.get", {}),
+      ...(page.context.navPermissions.includes("people:hold")
+        ? [read("warning.rules", {}), read("warning.preview", { personId: page.params.id })]
+        : []),
+    ]),
   component: WarningPage,
 });
 

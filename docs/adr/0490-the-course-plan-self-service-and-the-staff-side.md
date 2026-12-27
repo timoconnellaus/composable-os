@@ -81,3 +81,8 @@ subscription link to its page.
   (its own code and its copied blocks) for buying and billing operations and hooks, with the rules
   the block lint uses, now shared from `packages/create-composable-os/src/purchase-rules.ts`.
   `mobile.app.purchases` takes only `"none"` (stage 63).
+
+## Amended (2026-12-25, stage 171, [ADR 2310](2310-the-app-sells-what-is-used-in-person.md))
+- **What is used in person may be paid for in the app**, plans with no online courses in them included. A
+  course, and a plan that includes one, is sold on the website only: the host refuses it in the app. No
+  native block cancels or changes a subscription.

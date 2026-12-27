@@ -189,3 +189,9 @@ Each item has a test that fails without it (`subscription-changes.test.ts`, "the
 - A price that moves to another is not offered in a change, and a change ends a move still to come.
 - The contract's last day after a change is the later of the old and the new.
 - `core_subscription_change` has a third kind of change to a price, `move`, made by the host only.
+
+## Amended 2026-12-25 (stage 161, ADRs 2210 and 2212)
+- A change to another plan takes that plan's own notice and leaving terms, as somebody who joined it now
+  would have.
+- A subscription with a last day set isn't changed or paused: they keep it first, then change it.
+- A pause ends when somebody leaves, and their notice starts.

@@ -1,11 +1,13 @@
 // What a Person has booked ahead, across every object that books one (`personRules`), and
 // cancelling it as the business's when they are put on hold (stage 146, ADR 2061).
 import type { Kysely } from "kysely";
+import { releaseAdult } from "../ages/adults.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import type { HandlerContext } from "../operation.ts";
 import { updateRecordAsHost } from "../operations/record.ts";
 import { titleOf } from "../operations/record-defaults.ts";
+import { loadRecord } from "../operations/record-shape.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
 import { bookedThing } from "./enforce.ts";
@@ -109,6 +111,15 @@ export async function cancelBookings(
     const rules = object?.personRules;
     const into = lose && booking.losable ? rules?.lose : rules?.cancel;
     if (!object?.states || !into) continue;
-    await updateRecordAsHost(ctx, object.name, booking.id, { [object.states.field]: into });
+    const state = object.states.field;
+    const before = object.agesOf?.adult?.as ? await loadRecord(ctx, object, booking.id) : null;
+    await updateRecordAsHost(ctx, object.name, booking.id, { [state]: into });
+    // The place made for the adult who came with them goes too, its use given back: it is theirs
+    // for the child alone, and they lose nothing by it (stage 167, ADR 2271).
+    if (before) {
+      await releaseAdult(ctx, object, booking.id, before.values, {
+        update: (id) => updateRecordAsHost(ctx, object.name, id, { [state]: rules?.cancel }),
+      });
+    }
   }
 }

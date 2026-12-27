@@ -46,6 +46,7 @@ const { runtime, gw } = payments;
 let admin: ActingUser;
 let manager: ActingUser;
 let coach: ActingUser;
+let desk: ActingUser;
 let priya: Buyer;
 let rule: { object: string; id: string };
 let bought: { plan: string; price: string };
@@ -257,16 +258,18 @@ const newChild = async (parent: Buyer) => {
 };
 
 beforeAll(async () => {
-  [admin, manager, coach] = await Promise.all([
+  [admin, manager, coach, desk] = await Promise.all([
     createUser("admin"),
+    createUser("member"),
     createUser("member"),
     createUser("member"),
   ]);
   await rawSql.run(
     "UPDATE core_user SET granted_permissions = ? WHERE id = ?",
     JSON.stringify(["people:hold"]),
-    manager.id,
+    desk.id,
   );
+  await run("user.setManager", { id: manager.id, manager: true }, context(admin));
   const m = planPricesFixture(GYM);
   (m.objects as Record<string, unknown>).houserule = {
     label: "House rule",
@@ -620,6 +623,19 @@ describe("a suspension", () => {
     }
     await settings({ who: "managers" });
     const given = await give(id, "suspend", until, asManager());
+    // The front desk may put people on hold too, and is no manager.
+    expect(await preview(id, {}, staff(desk))).toMatchObject({ mayDecide: false });
+    expect(await list(id, staff(desk))).toMatchObject({ mayDecide: false });
+    for (const does of ["suspend", "end"]) {
+      expect(await refusal(give(id, does, until, staff(desk)))).toMatchObject({
+        code: "forbidden",
+        details: { rule: "warning_owner" },
+      });
+    }
+    for (const operation of ["warning.end", "warning.takeBack", "warning.letBack"]) {
+      expect((await refusal(run(operation, { id: given.id }, staff(desk)))).code).toBe("forbidden");
+    }
+    await give(id, "warn", {}, staff(desk));
     await run("warning.takeBack", { id: given.id }, asManager());
     expect((await refusal(give(id, "suspend", { ...until, payments: "go" }))).code).toBe(
       "invalid_input",
@@ -721,7 +737,7 @@ describe("a set fee", () => {
     expect((await refusal(give(leo, "fee", { fee: { id: FOB.id } }))).code).toBe("invalid_input");
     // Somebody who may not take money for the business cannot add one.
     await settings({ fees: [FOB] });
-    expect((await refusal(give(leo, "fee", { fee: { id: FOB.id } }, asManager()))).code).toBe(
+    expect((await refusal(give(leo, "fee", { fee: { id: FOB.id } }, staff(desk)))).code).toBe(
       "forbidden",
     );
   });
@@ -992,6 +1008,97 @@ describe("payments while a suspension stands", () => {
   });
 });
 
+describe("somebody who is leaving, and is then suspended", () => {
+  const cancel = (own: { id: string }, more: Record<string, unknown>) =>
+    run<{ lastDay: string | null; fee: number }>(
+      "subscription.cancel",
+      { id: own.id, ...more },
+      staff(),
+    );
+  const charged = (own: { id: string }) =>
+    rawSql.all<{ state: string }>(
+      "SELECT state FROM core_pending_charge WHERE subscription_id = ? AND state = 'waiting'",
+      own.id,
+    );
+
+  it("with nothing more to pay: it ends as it was, and owners have nothing to do", async () => {
+    const own = await join(priya);
+    await cancel(own, {});
+    await event(
+      { ...own.sub, cancelAtPeriodEnd: true, observedAt: plusDays(now, 0.01) },
+      "updated",
+    );
+    expect((await suspend()).payments).toEqual([{ title: "Unlimited", ok: true, why: null }]);
+    await sweep();
+    expect(asksOf(own).map((a) => a.method)).toEqual(["cancel"]);
+    expect(await noticesOf(`warning.paying:${own.id}`)).toEqual([]);
+  });
+
+  it("with a payment to come: their last day stands, and owners are told of the payment", async () => {
+    const own = await join(priya);
+    await cancel(own, { endsOn: "2027-03-16" });
+    const [step] = (await suspend()).payments;
+    expect(step).toMatchObject({ ok: false });
+    expect(step?.why).toContain("already leaving");
+    await sweep();
+    expect(asksOf(own).map((a) => a.method)).toEqual(["cancel"]);
+    expect(await noticesOf(`warning.paying:${own.id}`)).toHaveLength(1);
+  });
+
+  it("whose membership is ended: it ends today, and no leaving fee is owed", async () => {
+    const own = await join(priya);
+    await cancel(own, { endsOn: "2027-03-16" });
+    await rawSql.run(
+      "UPDATE core_subscription_leaving SET fee = 5000 WHERE subscription_id = ?",
+      own.id,
+    );
+    expect((await give(idOf(priya), "end")).payments).toMatchObject([{ ok: true }]);
+    await event(
+      { ...own.sub, status: "canceled", endedAt: now, observedAt: plusDays(now, 0.01) },
+      "deleted",
+    );
+    expect(
+      await rawSql.first(
+        "SELECT state, fee::int AS fee FROM core_subscription_leaving WHERE subscription_id = ?",
+        own.id,
+      ),
+    ).toEqual({ state: "left", fee: 0 });
+    expect(await charged(own)).toEqual([]);
+  });
+
+  it("the other way round: leaving while suspended ends it now and starts no payment", async () => {
+    const own = await join(priya);
+    await suspend();
+    await becomes(own, "paused");
+    await rawSql.run(
+      `UPDATE core_subscription SET leave_terms = ? WHERE id = ?`,
+      JSON.stringify({
+        notice: { unit: "weeks", count: 6 },
+        tellDays: 0,
+        early: null,
+        reasons: [],
+        payments: null,
+      }),
+      own.id,
+    );
+    const shown = await run<{ items: { options: { payments: unknown[]; total: number }[] }[] }>(
+      "subscription.leaving",
+      { ids: [own.id] },
+      as(priya),
+    );
+    expect(shown.items[0]?.options).toMatchObject([{ how: "notice", payments: [], total: 0 }]);
+    expect(await refusal(cancel(own, { endsOn: "2027-03-16" }))).toMatchObject({
+      details: { rule: "suspended" },
+    });
+    await run("subscription.cancel", { id: own.id }, as(priya));
+    expect(asksOf(own).map((a) => a.method)).toEqual(["pause", "cancel"]);
+    expect(calls("cancelSubscription").at(-1)).toMatchObject({
+      subscriptionId: own.id,
+      when: "now",
+    });
+  });
+});
+
 describe("ending what they hold, when the provider's answer isn't clear", () => {
   const ending = async () => (await list(idOf(priya))).items[0]?.ending;
 
@@ -1112,7 +1219,7 @@ describe("who reads and pays what", () => {
     await join(priya);
     const end = { does: "end" };
     expect((await preview(idOf(priya), end)).lastPaid).toBeTruthy();
-    expect((await preview(idOf(priya), end, asManager())).lastPaid).toBeNull();
+    expect((await preview(idOf(priya), end, staff(desk))).lastPaid).toBeNull();
   });
 });
 

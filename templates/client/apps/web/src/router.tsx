@@ -10,6 +10,9 @@ export function getRouter() {
     routeTree,
     context: { screenHost: cookieScreenHost() },
     scrollRestoration: true,
+    // A link hovered or focused fetches its page's code, and asks again when it is opened.
+    defaultPreload: "intent",
+    defaultPreloadStaleTime: 0,
   });
 }
 

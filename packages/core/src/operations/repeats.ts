@@ -13,7 +13,6 @@
 import type { CrmDb } from "@composable-os/db";
 import { REPEAT_ALLOWED } from "@composable-os/sdk";
 import { z } from "zod";
-import { enforceAgesEntry } from "../ages/enforce.ts";
 import { enforceEntry } from "../agreements/enforce.ts";
 import { heldTerms } from "../allowance/held.ts";
 import { openUse } from "../allowance/records.ts";
@@ -25,6 +24,7 @@ import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import type { GateFloor } from "../gate.ts";
 import { invoke } from "../invoke.ts";
+import { locationOfRecord } from "../locations/index.ts";
 import { enforceNeedsEntry } from "../needs/enforce.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { bookedPerson } from "../person-stops/enforce.ts";
@@ -104,11 +104,18 @@ const outcome = (
   [t.def.last.at]: now,
 });
 
-async function startOf(ctx: HandlerContext, t: RepeatTarget, on: string): Promise<string> {
+/** Where a repeat is, as its own field keeps it; nothing for one that is at no location. */
+const whereOf = (t: RepeatTarget, at: string | null): Record<string, unknown> => {
+  const located = t.object.located;
+  return located && !located.via && at ? { [located.field]: at } : {};
+};
+
+/** A class, and when it starts. */
+async function classOf(ctx: HandlerContext, t: RepeatTarget, on: string) {
   const stored = await loadRecord(ctx, t.claimed, on);
   const at = Date.parse(String(stored?.values[t.def.on.starts] ?? ""));
-  if (Number.isNaN(at)) throw new NotFoundError(t.claimed.name, on);
-  return new Date(at).toISOString();
+  if (!stored || Number.isNaN(at)) throw new NotFoundError(t.claimed.name, on);
+  return { values: stored.values, startsAt: new Date(at).toISOString() };
 }
 
 export const repeatTake = defineOperation({
@@ -134,7 +141,8 @@ export const repeatTake = defineOperation({
     assertSystem(ctx, "repeat.take");
     const t = requireRepeats(input.object);
     const repeat = await liveRepeat(ctx, t, input.id);
-    const startsAt = await startOf(ctx, t, input.on);
+    const claimed = await classOf(ctx, t, input.on);
+    const { startsAt } = claimed;
     const state = input.wait
       ? t.makes.claims?.waitlist?.state
       : (t.makes.states?.initial as string | undefined);
@@ -143,6 +151,10 @@ export const repeatTake = defineOperation({
     const gear = t.makes.bringOf?.choices;
     if (gear && values[gear] && (await hasMade(ctx.db, t, repeat.id))) {
       values[gear] = boughtOnce(values[gear]);
+    }
+    const adultGear = t.makes.agesOf?.adult?.gear;
+    if (adultGear && values[adultGear] && (await hasMade(ctx.db, t, repeat.id))) {
+      values[adultGear] = boughtOnce(values[adultGear]);
     }
     const { opens } = await bookingTimes(ctx.db, t, values, ctx.now, readCache());
     // Judged as at the moment booking opens: the host is a little ahead of it, so that nobody who
@@ -163,10 +175,9 @@ export const repeatTake = defineOperation({
       }
     }
     await assertCreateRules(early, t.makes, values, "customer");
-    // The host's own records are not asked for ages, needs, a parent's signature (ADR 2232) or
+    // The host's own records are not asked for needs, a parent's signature (ADR 2232) or
     // agreements; this one is the Person's, so each week is asked them again: a skill may have run
-    // out, and a child grown too old, since the last.
-    await enforceAgesEntry(early, t.makes, null, values, "customer", { written: values });
+    // out since the last. Ages, and the adult with a child, are asked as it is made (`asPerson`).
     await enforceNeedsEntry(early, t.makes, null, values, "customer", { written: values });
     await requireSigned(early, bookedPerson(t.makes, null, values));
     await enforceEntry(early, t.makes, null, values, "customer");
@@ -178,19 +189,25 @@ export const repeatTake = defineOperation({
     const madeBy = t.makes.customer?.guardians?.madeBy;
     const id = await createRecord(ctx, t.makes, values, {
       by: "host",
+      // Their age that day, and the adult with them, are asked as they would be of their own press.
+      asPerson: true,
       ...(madeBy ? { seamSet: new Set([madeBy]) } : {}),
     });
     await updateRecord(
       ctx,
       t.object,
       input.id,
-      outcome(
-        t,
-        repeat,
-        { id: input.on, through: startsAt },
-        input.wait ? "waiting" : null,
-        ctx.now,
-      ),
+      {
+        ...outcome(
+          t,
+          repeat,
+          { id: input.on, through: startsAt },
+          input.wait ? "waiting" : null,
+          ctx.now,
+        ),
+        // Its weekly class went to another location, and it with it.
+        ...whereOf(t, await locationOfRecord(ctx, t.claimed, claimed.values)),
+      },
       { by: "host", while: t.def.state },
     );
     return { id, state };
@@ -222,7 +239,7 @@ export const repeatSettle = defineOperation({
     assertSystem(ctx, "repeat.settle");
     const t = requireRepeats(input.object);
     const repeat = await liveRepeat(ctx, t, input.id);
-    const startsAt = await startOf(ctx, t, input.on);
+    const { startsAt } = await classOf(ctx, t, input.on);
     await updateRecord(
       ctx,
       t.object,
@@ -251,7 +268,13 @@ export const repeatAsk = defineOperation({
   input: z.object({
     object: objectName,
     id: recordId,
-    suggests: z.object({ weekday: z.number().int(), minute: z.number().int() }).nullable(),
+    suggests: z
+      .object({
+        weekday: z.number().int(),
+        minute: z.number().int(),
+        location: recordId.nullable().default(null).describe("Where the class is now"),
+      })
+      .nullable(),
   }),
   output: z.object({ id: z.string() }),
   permission: "records:write",
@@ -271,6 +294,7 @@ export const repeatAsk = defineOperation({
         [t.object.states?.field as string]: t.def.asks,
         [t.def.suggests.weekday]: input.suggests?.weekday ?? null,
         [t.def.suggests.minute]: input.suggests?.minute ?? null,
+        ...whereOf(t, input.suggests?.location ?? null),
       },
       { by: "host", from: t.def.state },
     );

@@ -5,6 +5,8 @@
 // their own record; another's is not found. Tool-only, as my.update is.
 import { moveOrigins } from "@composable-os/sdk";
 import { z } from "zod";
+import { adultGoesToo } from "../ages/adults.ts";
+import { makeUpAnswer } from "../allowance/make-ups.ts";
 import { NotFoundError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
@@ -40,6 +42,18 @@ export const stateResolve = defineOperation({
         "When the move's window closes (ISO 8601): until then the request enters `state` (a " +
           "cancel in time is cancelled until the late-cancel time). Null when its window has no end.",
       ),
+    adultToo: z
+      .object({
+        name: z.string(),
+        self: z.boolean().describe("The one asking"),
+        makeUp: z
+          .boolean()
+          .describe(
+            "They get a make-up for it (`allowance.makeUp`): said to them and to staff only",
+          ),
+      })
+      .nullable()
+      .describe("The adult whose own place, made for this child, is given back with it"),
   }),
   permission: "records:read",
   risk: "read",
@@ -72,6 +86,7 @@ export const stateResolve = defineOperation({
       const state = String(resolved[field]);
       return {
         ...describe(object, field, state, record.values[field]),
+        adultToo: await adultToo(ctx, object, input.id, record.values, state, null),
         until: await windowEnd(ctx, object, field, record.values, state),
       };
     }
@@ -100,12 +115,33 @@ export const stateResolve = defineOperation({
       callerMover(host),
     );
     const state = String(resolved[field]);
+    const me = caller.kind === "customer" ? caller.personId : null;
     return {
       ...describe(object, field, state, record.values[field]),
+      adultToo: await adultToo(host, object, input.id, record.values, state, me),
       until: await windowEnd(host, object, field, record.values, state, true),
     };
   },
 });
+
+/** Whose place goes with this one, when the move gives it up (ADR 2271). */
+async function adultToo(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  id: string,
+  values: Record<string, unknown>,
+  to: string,
+  me: string | null,
+) {
+  if (object.agesOf?.adult?.states.includes(to)) return null;
+  const adult = await adultGoesToo(ctx, object, id, values);
+  if (!adult) return null;
+  const self = adult.personId === me;
+  // What somebody else gets on their own pass is theirs to read, and the staff's.
+  const makeUp =
+    (self || me === null) && (await makeUpAnswer(ctx, object, adult.id, to))?.gives === true;
+  return { name: adult.name, self, makeUp };
+}
 
 /**
  * When the window of the move to `to` from where the record is closes, read as the write reads it

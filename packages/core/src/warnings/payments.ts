@@ -31,8 +31,11 @@ import {
 } from "../subscriptions/changes.ts";
 import { endedAtProvider } from "../subscriptions/cooling-off.ts";
 import type { SubscriptionRow } from "../subscriptions/events.ts";
+import { isWaiting } from "../subscriptions/health-wait.ts";
+import { openLeaving } from "../subscriptions/leaving.ts";
 import { type Asked, cancelNow } from "../subscriptions/subscriptions.ts";
 import { approvalState, TURNED_DOWN, WAITS, withdrawApproval } from "./approvals.ts";
+import { type Stopped, standing } from "./standing.ts";
 
 type Db = Kysely<CoreDatabase>;
 
@@ -43,6 +46,7 @@ const RENEW_DAYS = 30;
 const LOST_MS = 5 * 60_000;
 
 const LOST = "the payment provider's answer was lost. It is asked again within the hour";
+const LEAVING = "they are already leaving it, and it runs until their last day";
 const RESTARTED = "its payments had just been started again";
 
 export interface PaymentStep {
@@ -67,6 +71,11 @@ export async function heldSubscriptions(db: Db, personId: string): Promise<Subsc
     .execute();
 }
 
+/** Whether its next payment never comes: it ends with the period that is paid. */
+const endsWithPeriod = (row: SubscriptionRow) =>
+  flag(row.cancel_at_period_end) ||
+  (row.cancel_at !== null && at(row.cancel_at) <= at(row.current_period_end));
+
 /** What an answer from the provider comes to: `sent` alone is done. */
 const stepOf = (title: string, asked: Asked): PaymentStep => ({
   title,
@@ -80,45 +89,6 @@ const failed = (title: string, error: unknown): PaymentStep => ({
   ok: false,
   why: error instanceof OperationError ? error.message : LOST,
 });
-
-// --- What stands ---------------------------------------------------------------------------------
-
-/** Until when payments are to stay stopped (null: until staff say), and since when. */
-export interface Stopped {
-  until: string | null;
-  since: string;
-}
-
-/** The suspensions of theirs that stop payments now, as one; null when there is none. */
-export async function standing(
-  db: Db,
-  personId: string,
-  now: string,
-  options: { without?: string; adding?: { until: string | null } } = {},
-): Promise<Stopped | null> {
-  const rows = await db
-    .selectFrom("core_warning")
-    .select(["id", "ends_at", "given_at"])
-    .where("person_id", "=", personId)
-    .where("stops_payments", "=", true)
-    .where("ended_at", "is", null)
-    .where("taken_back_at", "is", null)
-    .where((eb) => eb.or([eb("ends_at", "is", null), eb("ends_at", ">", now)]))
-    .execute();
-  const all = rows
-    .filter((r) => r.id !== options.without)
-    .map((r) => ({ until: r.ends_at, since: r.given_at }));
-  if (options.adding) all.push({ until: options.adding.until, since: now });
-  const [first] = all;
-  if (!first) return null;
-  return all.reduce(
-    (a, b) => ({
-      until: at(b.until) > at(a.until) ? b.until : a.until,
-      since: at(b.since) < at(a.since) ? b.since : a.since,
-    }),
-    first,
-  );
-}
 
 // --- What each subscription needs ----------------------------------------------------------------
 
@@ -187,7 +157,12 @@ async function whileStopped(
   const last = inDays(now, MAX_PAUSE_DAYS);
   const reachable = stopped.until !== null && at(stopped.until) <= at(last);
   const want = reachable ? (stopped.until as string) : last;
-  if (row.state === "active" && flag(row.cancel_at_period_end)) return { kind: "kept" };
+  // Nothing more is taken: it ends with what is paid, or waits for a health answer (which a
+  // suspension holds back too, subscriptions/health-wait.ts).
+  if (row.state === "active" && endsWithPeriod(row)) return { kind: "kept" };
+  if (row.state === "trialing" && (await isWaiting(db, row.id))) return { kind: "kept" };
+  // Leaving on a day already asked for: pausing it would undo that, and the provider refuses it.
+  if ((await openLeaving(db, row.id))?.state === "leaving") return { kind: "stuck", why: LEAVING };
   if (row.state !== "paused") {
     if (row.state === "active" && change?.call_outcome === "pending" && change.suspended) {
       const approval = await approvalState(db, change.approval_id, now);

@@ -13,6 +13,7 @@ import { objectTableOf } from "../extensions/schema.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import type { ObjectDefinition, StaffedDefinition } from "../fields/types.ts";
 import type { HandlerContext } from "../operation.ts";
+import { isStaffPersonsCall } from "../records/anyway.ts";
 import { callerOf, type Mover } from "../records/transitions.ts";
 import {
   instantSeconds,
@@ -23,6 +24,14 @@ import {
   wallClockToInstant,
 } from "../time/local.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
+import {
+  type CertificateGap,
+  certificatesBlock,
+  gapLines,
+  gapWords,
+  shiftGaps,
+  todayOf,
+} from "./certificates.ts";
 import { shiftRemoved, shiftWritten } from "./changes.ts";
 import { openCovers, WEEKDAYS } from "./hours.ts";
 import { kindObjectOf } from "./kinds.ts";
@@ -65,7 +74,13 @@ export interface Shift {
 
 /** A warning a write is made with (ADR 0622). */
 export interface StaffWarning {
-  code: "unavailable" | "not_qualified" | "uncovered" | "outside_hours" | "client_busy";
+  code:
+    | "unavailable"
+    | "not_qualified"
+    | "uncovered"
+    | "certificate"
+    | "outside_hours"
+    | "client_busy";
   object: string;
   id: string;
   account: string | null;
@@ -642,12 +657,20 @@ export async function staffedWritten(
     if (clash) throw await doubleBooked(ctx, object.name, id, claim, clash);
   }
   noteClaim(ctx, object.name, id, claim);
+  // What this shift's person lacks for it (ADR 2460): refused when the business says so, unless
+  // they were on it lacking the same before.
+  const gaps =
+    shift.live && changesStaffing(object, before, after)
+      ? await shiftGaps(ctx, object, after, shift)
+      : [];
+  if (gaps.length) await assertCertified(ctx, object, before, shift, gaps);
   // A customer's or the public's booking of a shift booked at free times (ADR 0763) is answered
   // with no staff warnings, and tells the roster nobody: a booked shift is never offered, and
   // its provider hears from the pack's own messages.
   const outside = callerOf(ctx).kind !== "staff" && object.staffed.open !== undefined;
   const changes = changesStaffing(object, before, after);
-  const warnings = changes && !outside ? await warningsFor(ctx, object, id, shift) : [];
+  const warnings =
+    changes && !outside ? await warningsFor(ctx, object, id, shift, after, gaps) : [];
   batchOf(ctx).warnings.set(key(object.name, id), warnings);
   // Its open offer and who is told (ADRs 0623 and 0624), in this write's batch.
   if (changes && !options.restore && !outside) {
@@ -669,6 +692,54 @@ export async function staffedWritten(
         shift.starts < now + (await rosterNumbers(ctx.db)).uncoveredDays * 86_400,
     });
   }
+}
+
+/**
+ * Refuses a write that puts somebody on work a certificate they lack is needed for, when the
+ * business says it can't be done (ADR 2460). Never for a shift that has ended (a record of who
+ * worked it is corrected as it was), and never for what they already lacked on this shift: a class
+ * they were on keeps them, and is listed for a stand-in. Only whoever rosters, and the person,
+ * learn which certificate and when it ends, and only at the screen: an assistant acting for them
+ * learns that one is lacked, and the audit log keeps no more than anyone else is told.
+ */
+async function assertCertified(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  before: Record<string, unknown> | null,
+  shift: Shift,
+  gaps: readonly CertificateGap[],
+): Promise<void> {
+  const now = Math.floor(Date.parse(ctx.now) / 1000);
+  if (shift.ends !== null && shift.ends <= now) return;
+  if (!(await certificatesBlock(ctx.db))) return;
+  const was = before ? await shiftOf(ctx, object, before) : null;
+  const had =
+    before && was?.live && was.account === shift.account
+      ? new Set((await shiftGaps(ctx, object, before, was)).map((g) => g.id))
+      : new Set<string>();
+  const added = gaps.filter((g) => !had.has(g.id));
+  if (!added.length || !shift.account) return;
+  // A customer or a visitor books a time, never a certificate: the answer free times give.
+  if (callerOf(ctx).kind !== "staff") {
+    throw new ConflictError(
+      "That time is not free. Nothing was changed: choose another free time.",
+      { rule: "not_free_time" },
+    );
+  }
+  const name = await nameOf(ctx, shift.account);
+  const label = object.label.toLowerCase();
+  const mayKnow = actingAccount(ctx) === shift.account || (await mayRoster(ctx));
+  const refused = `${name} can't be put on this ${label}.`;
+  const bare = { rule: "certificate", account: shift.account };
+  const ask = `${refused} Ask whoever rosters.`;
+  if (!mayKnow) throw new ConflictError(ask, bare);
+  const why = (await gapLines(ctx, name, added)).join(" ");
+  if (!isStaffPersonsCall(ctx)) throw new ConflictError(`${refused} ${why}`, bare);
+  throw new ConflictError(`${refused} ${why}`, {
+    ...bare,
+    certificates: added.map((g) => g.id),
+    logged: { message: ask, details: bare },
+  });
 }
 
 /**
@@ -1232,6 +1303,42 @@ export async function personWithoutAccount(
 }
 
 /**
+ * What the person a record's values name lacks for it (ADR 2460), when the business says that
+ * stops them: the host's generation makes such a date with nobody on it, and says so.
+ */
+export async function generationGaps(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  values: Record<string, unknown>,
+): Promise<readonly CertificateGap[]> {
+  const shift = await shiftOf(ctx, object, values);
+  if (!shift?.account || !(await certificatesBlock(ctx.db))) return [];
+  return shiftGaps(ctx, object, values, shift);
+}
+
+/** The rosterers are told a date was made with nobody on it for want of a certificate (ADR 2460). */
+export async function certificateNotApplied(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  id: string,
+  date: string,
+  values: Record<string, unknown>,
+  gaps: readonly CertificateGap[],
+): Promise<void> {
+  const account = (await shiftOf(ctx, object, values))?.account;
+  const name = account ? await nameOf(ctx, account) : "Its regular person";
+  const title = (object.titleField ? text(values[object.titleField]) : null) ?? object.label;
+  const today = await todayOf(ctx);
+  await queueNotice(ctx, {
+    to: await rosterers(ctx.db),
+    title: `A shift has nobody on it: ${title} on ${date}`,
+    body: `${gaps.map((g) => gapWords(name, g, today)).join(" ")} So ${title} on ${date} was made with nobody on it.`,
+    link: shiftLink(object.name, id),
+    humanOnly: true,
+  });
+}
+
+/**
  * A date the host's generation left with nobody on it because its pattern person was already on
  * another shift then (ADR 0621): the rosterers are told the date and why (ADR 0624).
  */
@@ -1455,6 +1562,8 @@ export async function warningsFor(
   object: ObjectDefinition,
   id: string,
   shift: Shift,
+  values: Record<string, unknown>,
+  known?: readonly CertificateGap[],
 ): Promise<StaffWarning[]> {
   if (!shift.live) return [];
   const warn = (code: StaffWarning["code"], message: string): StaffWarning => ({
@@ -1489,6 +1598,11 @@ export async function warningsFor(
     out.push(
       warn("not_qualified", `${name} is not marked as qualified for this kind of ${label}.`),
     );
+  }
+  // A certificate it needs and they lack (ADR 2460), told as time off is: to them and whoever rosters.
+  if (mayKnow) {
+    const gaps = known ?? (await shiftGaps(ctx, object, values, shift));
+    for (const line of await gapLines(ctx, name, gaps)) out.push(warn("certificate", line));
   }
   // A booked shift staff make outside its person's open hours, or over its client's own (ADR
   // 0763): made, and said. A customer's is refused instead (staffing/free.ts).
@@ -1562,7 +1676,7 @@ export async function checkShift(
   const claim = claimOf(shift);
   const clash = claim ? await clashWith(ctx, object.name, id, claim) : null;
   return {
-    warnings: await warningsFor(ctx, object, id, shift),
+    warnings: await warningsFor(ctx, object, id, shift, values),
     clash: clash ? await described(ctx, clash) : null,
   };
 }

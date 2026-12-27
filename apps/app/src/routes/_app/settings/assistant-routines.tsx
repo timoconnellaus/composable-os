@@ -40,11 +40,13 @@ import { ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { onlyWithAi } from "#/lib/ai";
 import { formatDateTime } from "#/lib/format";
+import { opensWith, read } from "#/lib/page-reads";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/assistant-routines")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "list" },
   beforeLoad: onlyWithAi,
+  loader: (page) => opensWith(page, [read("routine.list", {})]),
   component: AssistantRoutinesPage,
 });
 

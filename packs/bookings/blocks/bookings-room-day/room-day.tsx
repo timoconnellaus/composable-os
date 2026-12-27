@@ -11,6 +11,7 @@ import {
   type RoomDayItem,
   type RoomDayView,
   type RoomOnDay,
+  whereLabel,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "lucide-react";
@@ -89,7 +90,11 @@ export function RoomDay({
       <div>
         <PageHeader title={t("gym.room.title")} />
         <div className="px-4 py-4 sm:px-6">
-          {read.error ? <CouldNotLoad onAgain={() => void read.refetch?.()} /> : <Loading />}
+          {read.error ? (
+            <CouldNotLoad onAgain={() => void read.refetch?.()} />
+          ) : (
+            <Loading shape="calendar" />
+          )}
         </div>
       </div>
     );
@@ -116,9 +121,9 @@ export function RoomDay({
   const rooms = one ? [one] : day.rooms;
   const first = one ?? day.rooms.find((r) => r.bookable) ?? day.rooms[0];
   const columns = rooms.map((r) => ({
-    name: r.name,
-    head: r.name,
-    long: r.name,
+    name: whereLabel({ room: r.name, location: r.location }),
+    head: whereLabel({ room: r.name, location: r.location }),
+    long: whereLabel({ room: r.name, location: r.location }),
     // The column's own key: here a room, where the timetable's is a date.
     date: r.id,
     times: placed(r, day),
@@ -227,7 +232,7 @@ export function RoomDay({
                     <SelectItem value={EVERY}>{t("gym.roomDay.all")}</SelectItem>
                     {day.rooms.map((r) => (
                       <SelectItem key={r.id} value={r.id}>
-                        {r.name}
+                        {whereLabel({ room: r.name, location: r.location })}
                       </SelectItem>
                     ))}
                   </SelectContent>

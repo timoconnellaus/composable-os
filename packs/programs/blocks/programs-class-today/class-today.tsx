@@ -7,6 +7,7 @@ import { useState } from "react";
 import { SessionView } from "../programs-session/session-view.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Input } from "../ui-input/input.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import {
   Select,
   SelectContent,
@@ -58,7 +59,7 @@ export function ClassToday({
           className="w-44"
         />
       </div>
-      {classes.isPending ? <p aria-busy="true">Loading the class…</p> : null}
+      {classes.isPending ? <PageSkeleton inPage shape="list" label="the class" /> : null}
       {classes.data && !classes.data.sessions.length ? (
         <EmptyState title="No class session on this day." />
       ) : null}

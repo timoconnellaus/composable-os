@@ -42,7 +42,7 @@ test("two staff work one conversation: take it, see who has it, file it, note it
   await expect(page.getByRole("button", { name: "Save categories" })).toBeVisible();
   if ((await page.getByTestId("inbox-category").filter({ hasText: category }).count()) === 0) {
     await page.getByLabel("New category").fill(category);
-    await page.getByRole("button", { name: "Add", exact: true }).click();
+    await page.locator("#main").getByRole("button", { name: "Add", exact: true }).click();
     await page.getByRole("button", { name: "Save categories" }).click();
     await expect(page.getByText("Categories saved")).toBeVisible();
   }

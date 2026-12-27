@@ -11,6 +11,7 @@ import { ItemRow } from "../native-base/item-row.tsx";
 import { List } from "../native-base/list.tsx";
 import { MonthGrid } from "../native-base/month-grid.tsx";
 import { Banner, Notice, NoticeBar } from "../native-base/notice.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
@@ -84,11 +85,7 @@ export function CalendarView({
               ) : null}
             </>
           ) : null}
-          {loading ? (
-            <Text tone="muted" size="body" accessibilityRole="progressbar">
-              {CALENDAR_SAYS.loading}
-            </Text>
-          ) : null}
+          {loading ? <PageSkeleton shape="list" label="your calendar" /> : null}
           {days.map((day) => (
             <Fragment key={day.key}>
               <GroupHeading label={day.title} hasCount={false} />

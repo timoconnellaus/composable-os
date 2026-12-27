@@ -249,6 +249,21 @@ export function gearChoiceFields() {
   } as const satisfies Record<string, FieldSpec>;
 }
 
+/** What the adult with a child said for the place made with the child's (`agesOf.adult.gear`). */
+export function adultGearField() {
+  return {
+    adultGear: {
+      type: "document",
+      label: "Gear for the adult",
+      description:
+        "What was said about the gear of the adult with them, for the adult's own booking made " +
+        "with this one. Changed on the adult's booking after.",
+      schema: CHOICES_SCHEMA,
+      maxBytes: 16_384,
+    },
+  } as const satisfies Record<string, FieldSpec>;
+}
+
 /** The names `gearChoiceFields` gives, for `bringOf`. */
 export const GEAR_CHOICES = { choices: "gear", due: "gearDue", paid: "gearPaid" } as const;
 

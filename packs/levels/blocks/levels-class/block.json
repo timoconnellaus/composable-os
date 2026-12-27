@@ -11,7 +11,14 @@
     "x.levels.undoMove"
   ],
   "files": ["class-levels.tsx", "LICENSE"],
-  "dependsOn": ["levels-parts", "ui-empty-state", "ui-field", "ui-page-layout", "ui-side-dock"],
+  "dependsOn": [
+    "levels-parts",
+    "ui-empty-state",
+    "ui-field",
+    "ui-page-layout",
+    "ui-page-skeleton",
+    "ui-side-dock"
+  ],
   "packages": {
     "@composable-os/client": "*",
     "@composable-os/pack-levels": "*"

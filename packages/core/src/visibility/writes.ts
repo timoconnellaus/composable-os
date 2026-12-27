@@ -4,6 +4,7 @@
 // The pipeline runs this on every change a customer's or the public's call recorded, before
 // anything is committed, so an operation's handler never checks whose record it is.
 import type { CompiledQuery } from "kysely";
+import { adultField } from "../ages/adults.ts";
 import { diffRecords } from "../diff.ts";
 import { ForbiddenError, NotFoundError, OperationError, ValidationError } from "../errors.ts";
 import { getObject, isCoreObject } from "../fields/index.ts";
@@ -175,7 +176,12 @@ export interface RecordWriter {
     object: ObjectDefinition,
     id: string,
     values: Record<string, unknown>,
-    options?: { from?: string | undefined; toolSet?: ReadonlySet<string> },
+    options?: {
+      from?: string | undefined;
+      seamSet?: ReadonlySet<string>;
+      toolSet?: ReadonlySet<string>;
+      takenBack?: boolean;
+    },
   ): Promise<boolean>;
   /** Moves a record to Trash with every rule `record.delete` holds. */
   delete(ctx: HandlerContext, object: ObjectDefinition, id: string): Promise<void>;
@@ -207,6 +213,13 @@ export interface SeamWriter {
   readonly widened?: ReadonlyMap<string, ReadonlySet<string>> | undefined;
   /** Called with each change the helpers record, so the final check knows it was checked here. */
   readonly mark: (change: RecordChange) => void;
+  /**
+   * Called with a change the record code made by the host's own rule to another record than the one
+   * the caller wrote (`recordHostChange`: a child's make-up, or the pass their booking starts, when
+   * a parent books or cancels for them, ADR 2422). The final check does not judge it against the
+   * caller's scope; the write it follows from is judged in full.
+   */
+  readonly markHost: (change: RecordChange) => void;
 }
 
 function customerScopeFor(writer: SeamWriter, name: string) {
@@ -253,8 +266,11 @@ async function assertRelationsVisible(
   object: ObjectDefinition,
   values: Record<string, unknown>,
 ): Promise<void> {
+  // The adult who comes with a child is no record the caller reads: the host asks that they are the
+  // caller, or linked to that child (`assertAdultNamed`, ADR 2270), on every write naming one.
+  const adult = adultField(object)?.adult;
   for (const [name, value] of Object.entries(values)) {
-    if (value === null || value === undefined) continue;
+    if (value === null || value === undefined || name === adult) continue;
     const field = object.fields.find((f) => f.name === name);
     const to = field?.fieldType === "relation" ? field.options?.to : undefined;
     if (!to) continue;
@@ -329,6 +345,12 @@ async function recording<T>(
     recordChange: {
       value: (change: RecordChange) => {
         writer.mark(change);
+        writer.host.recordChange(change);
+      },
+    },
+    recordHostChange: {
+      value: (change: RecordChange) => {
+        writer.markHost(change);
         writer.host.recordChange(change);
       },
     },
@@ -433,7 +455,7 @@ export async function updateVisible(
     .where("id", "=", id)
     .executeTakeFirst()) as AnyRow | undefined;
   if (!row) throw new NotFoundError(object.name, id);
-  await circleUpdate(writer.reader, object, id, values);
+  const byCircle = await circleUpdate(writer.reader, object, id, values);
   // A restricted field (ADR 0811): its author's own record only, kept by the store, not the record.
   const { plain, restricted } = splitRestricted(object, values);
   assertAuthor(object, restricted, String(row.owner) === scope.personId);
@@ -466,10 +488,24 @@ export async function updateVisible(
   // `from` is passed by the tool and judged by the record code: a move made from a current read.
   const from = options.from === undefined ? {} : { from: options.from };
   // The fields the calling tool lists go to the record code as on a create, which refuses the
-  // read-only ones on an update: a tool sets them once, when it makes the record (ADR 0862).
+  // read-only ones on an update: a tool sets them once, when it makes the record (ADR 0862). Only
+  // a message its writer takes back is emptied after (ADR 2190).
   const widened = writer.widened?.get(object.name);
   const toolSet = new Set(Object.keys(plain).filter((field) => widened?.has(field)));
-  await recording(writer, (host) => update(host, object, id, plain, { ...from, toolSet }));
+  await recording(writer, (host) =>
+    update(
+      host,
+      object,
+      id,
+      { ...plain, ...byCircle.host },
+      {
+        ...from,
+        seamSet: new Set(Object.keys(byCircle.host)),
+        toolSet,
+        takenBack: byCircle.takenBack,
+      },
+    ),
+  );
 }
 
 /**

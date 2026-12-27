@@ -275,3 +275,14 @@ the line says so ("with grip socks") ([ADR
 
 A paid drop-in its buyer moves keeps its order and the price it was bought at. The buyer is refused
 one that costs more now.
+
+## Amended 2026-12-26 (stage 167, [ADR 2271](2271-the-adults-place-is-made-with-the-childs.md))
+
+Holding a child's class while it is paid for may hold their adult's place in the same batch, as a second
+line of the order.
+
+## Amended 2026-12-25 (stage 171, ADRs [2310](2310-the-app-sells-what-is-used-in-person.md) and [2311](2311-a-place-is-held-while-it-is-paid-for-in-the-app.md))
+A room booking and a one to one are held and paid for the same way, in the phone app. `moves.hold` names
+the setting for how long that is (a website drop-in keeps its 15 minutes), `moves.paidAt` the field that
+says when, and `moves.tool` lets the pack's own tool send a price it worked out and the fields it lists. An
+order that holds a place gives it back only after its open payments are closed at the provider.

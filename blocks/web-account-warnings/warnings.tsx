@@ -14,11 +14,12 @@ import {
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { Textarea } from "../ui-textarea/textarea.tsx";
 
 export function YourWarnings({ warnings }: { warnings: WarningsHooks }) {
   const mine = warnings.useWarnings();
-  if (mine.isPending) return <p aria-busy="true">Loading your warnings…</p>;
+  if (mine.isPending) return <PageSkeleton inPage shape="list" label="your warnings" />;
   if (mine.error || !mine.data) {
     return (
       <div className="grid gap-2">

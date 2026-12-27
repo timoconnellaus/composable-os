@@ -21,6 +21,7 @@ import {
   type OutsideInvocationContext,
   onRecordMove,
   refreshSchemaRegistry,
+  runMissesDue,
   runRefundsDue,
   runUnsettledGuests,
   runWaitlistDue,
@@ -147,12 +148,18 @@ const waitForBooked = (bookingId: string) =>
   });
 
 /** The minute cron's sweep until `orderId` is expired, as if 16 minutes had passed. */
-async function expire(orderId: string) {
+/**
+ * The minute's sweep, so many minutes from now. At 16 the open payment page is closed first (stage
+ * 171, ADR 2311); at UNHEARD the provider could not be asked for half an hour, and the page is as
+ * it was: the only way a payment still comes after the place has gone back.
+ */
+const UNHEARD = 50;
+async function expire(orderId: string, minutes = 16) {
   for (let batch = 0; batch < 20; batch += 1) {
     const swept = await run<{ expired: string[] }>(
       "order.expireDue",
       {},
-      staff({ actor: "automation", clock: () => new Date(Date.now() + 16 * 60_000) }),
+      staff({ actor: "automation", clock: () => new Date(Date.now() + minutes * 60_000) }),
     );
     if (swept.expired.includes(orderId) || !swept.expired.length) break;
   }
@@ -310,6 +317,27 @@ describe("a visitor pays for one class (criterion 8)", () => {
 });
 
 describe("the place and the clock", () => {
+  it("the payment page is closed before the place goes back: it cannot be paid any more", async () => {
+    const id = await klass(yoga, 5 * HOUR, 1);
+    const bought = await buyAsGuest(id);
+    const checkout = await run<{ url: string }>(
+      "order.checkout",
+      { id: bought.orderId, token: bought.token, returnUrl: RETURN },
+      guest,
+    );
+    await expire(bought.orderId);
+    const paid = await runner.gatekeeperFetch(
+      "payments",
+      new Request(checkout.url, {
+        method: "POST",
+        body: new URLSearchParams({ outcome: "pay" }),
+        redirect: "manual",
+      }),
+    );
+    expect(paid.status).toBe(404);
+    expect(await places(id)).toEqual({ held: 0, taken: 0, available: 1 });
+  });
+
   it("an order left unpaid expires and the place goes back; a payment after that is owed back, never honoured", async () => {
     const id = await klass(yoga, 5 * HOUR, 1);
     const bought = await buyAsGuest(id);
@@ -319,7 +347,7 @@ describe("the place and the clock", () => {
       guest,
     );
     expect(await places(id)).toMatchObject({ held: 1, available: 0 });
-    await expire(bought.orderId);
+    await expire(bought.orderId, UNHEARD);
     expect((await get(BOOKING, bought.bookingId)).state).toBe("expired");
     expect(await places(id)).toEqual({ held: 0, taken: 0, available: 1 });
     // Someone else takes the place meanwhile.
@@ -873,6 +901,115 @@ describe("refunds through approval (decision 15, criterion 6's drop-in part)", (
     }
   });
 
+  describe("cancelled late with half the price back as credit (ADR 2240)", () => {
+    const setCredit = (percent: number | null) =>
+      run(
+        "extensionSettings.update",
+        { extension: "bookings", values: { payPerClassCredit: percent } },
+        staff(),
+      );
+    const credit = (personId: string) =>
+      rawSql
+        .all<{ amount: number }>(
+          "SELECT e.amount FROM core_stored_value_entry e JOIN core_stored_value v ON v.id = e.stored_value_id WHERE v.person_id = ? AND e.kind = 'issue' ORDER BY e.created_at",
+          personId,
+        )
+        .then((rows) => rows.map((r) => Number(r.amount)));
+    /** Paid $25, cancelled inside the hour and settled once the class has started: $12.50 back. */
+    async function settledLate(label: string) {
+      const who = await member(label);
+      const id = await klass(yoga, 40 * 60_000, 5);
+      const bought = await buy(id, as(who));
+      await pay(bought, as(who));
+      await waitForBooked(bought.bookingId);
+      await run(
+        "x.bookings.cancel",
+        { bookingId: bought.bookingId, confirm: true, expect: "late_cancelled" },
+        as(who),
+      );
+      await runMissesDue(db, { clock: () => new Date(Date.now() + 41 * 60_000) });
+      expect(await credit(who.personId)).toEqual([1250]);
+      return { who, id, bought };
+    }
+    const letOff = (bookingId: string) =>
+      run<{ result: string }>(
+        "x.bookings.letOff",
+        { bookingId, reason: "Car broke down" },
+        staff(),
+      );
+    /** The host's part of the same call, over a database of the test's own. */
+    const letOffOver = (over: typeof db, bookingId: string) =>
+      run(
+        "misses.letOff",
+        { object: BOOKING, id: bookingId, reason: "Car broke down" },
+        staff({
+          db: over,
+          actor: "extension",
+          origin: { surface: "extension", extensionId: "bookings" },
+          extension: {
+            id: "bookings",
+            tool: {
+              name: "letOff",
+              humanOnly: true,
+              permission: null,
+              calledBy: { account: admin.id, actor: "human" },
+            },
+            permissions: {
+              read: [BOOKING, CLASS, "person"],
+              write: [BOOKING],
+              operations: ["misses.letOff"],
+              modules: ["ops"],
+            },
+          },
+        }),
+      );
+    /** The database, with `meanwhile` committed just before the first write planned on it. */
+    const crossedBy = (meanwhile: () => Promise<unknown>): typeof db => {
+      let fired = false;
+      return Object.create(db, {
+        batch: {
+          value: async (...args: Parameters<typeof db.batch>) => {
+            if (!fired) {
+              fired = true;
+              await meanwhile();
+            }
+            return db.batch(...args);
+          },
+        },
+      });
+    };
+    beforeAll(() => setCredit(50));
+    afterAll(() => setCredit(null));
+
+    it("the gym then cancels the class: only the other half is refunded", async () => {
+      const { who, id, bought } = await settledLate("half");
+      await run("x.bookings.cancelClass", { classId: id, reason: "Coach ill" }, staff());
+      expect(await get(BOOKING, bought.bookingId)).toMatchObject({
+        state: "cancelled_by_us",
+        missCredit: 12.5,
+      });
+      expect((await sweep()).failed).toBe(0);
+      expect((await owed(bought.orderId))?.state).toBe("asked");
+      const refunds = await rawSql.all<{ amount: number }>(
+        "SELECT amount FROM core_order_refund WHERE order_id = ?",
+        bought.orderId,
+      );
+      expect(refunds.map((r) => Number(r.amount))).toEqual([1250]);
+      expect(await credit(who.personId)).toEqual([1250]);
+    });
+
+    it("two people let them off at once: the rest comes back once, and nothing more if the class is cancelled", async () => {
+      const { who, id, bought } = await settledLate("both");
+      const first = async () => expect((await letOff(bought.bookingId)).result).toBe("let_off");
+      const second = await refusal(letOffOver(crossedBy(first), bought.bookingId));
+      expect(second.code).toBe("conflict");
+      expect(await credit(who.personId)).toEqual([1250, 1250]);
+      await run("x.bookings.cancelClass", { classId: id, reason: "Coach ill" }, staff());
+      expect((await get(BOOKING, bought.bookingId)).state).toBe("cancelled_by_us");
+      expect(await owed(bought.orderId)).toBeNull();
+    });
+  });
+
   it("an approval rejected: the owed refund lapses, staff are told once, and can ask again", async () => {
     const who = await member("rejected");
     const id = await klass(yoga, 5 * HOUR);
@@ -1162,7 +1299,7 @@ describe("round two (review)", () => {
     const bought = await buyAsGuest(id);
     const first = await openCheckout(bought, RETURN);
     const second = await openCheckout(bought, "https://gym.test/again");
-    await expire(bought.orderId);
+    await expire(bought.orderId, UNHEARD);
     await payPage(first.url);
     await payPage(second.url);
     await waitDelivered(async () => expect(await owedRows(bought.orderId)).toHaveLength(2), {

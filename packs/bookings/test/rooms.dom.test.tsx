@@ -10,6 +10,7 @@ import {
   myRooms,
   roomAnswers,
   roomCheck,
+  roomDay,
   roomHooks,
   roomTimes,
 } from "../../../apps/screens/previews/data/rooms.ts";
@@ -28,6 +29,7 @@ wearWords(true);
 
 type Given = Answers<BookingsOperations>;
 type In<K extends keyof BookingsOperations> = BookingsOperations[K]["input"];
+type Out<K extends keyof BookingsOperations> = BookingsOperations[K]["output"];
 
 const { draw, find, press, type } = page(new Date(`${NOW}Z`));
 
@@ -354,6 +356,44 @@ describe("the desk's day of rooms", () => {
     expect(sent).toEqual([{ roomBookingId: "rbk_3", paid: true }]);
   });
 
+  it("one paid by card has no undo, and cancelling says its refund waits", async () => {
+    const byCard = roomDay({});
+    for (const room of byCard.rooms)
+      room.items = room.items.map((i) =>
+        i.id === "rbk_3" ? { ...i, owes: null, paid: true, byCard: true } : i,
+      );
+    await day({
+      "x.bookings.roomDay": byCard,
+      "x.bookings.roomCancelFor": (input) => ({
+        result: "cancelled",
+        roomBookingId: input.roomBookingId,
+        paid: false,
+        refund: true,
+      }),
+    });
+    await press("June Papadopoulos-Henderson");
+    says("Paid by card");
+    expect(find("Not paid yet")).toBeUndefined();
+    await press("Cancel booking");
+    says("the money goes back to it once the refund is approved");
+    await press("Cancel booking");
+    says("Their refund waits for approval");
+  });
+
+  it("one being paid for now offers nothing to press", async () => {
+    const paying = roomDay({});
+    for (const room of paying.rooms)
+      room.items = room.items.map((i) =>
+        i.id === "rbk_3" ? { ...i, owes: null, paying: true } : i,
+      );
+    await day({ "x.bookings.roomDay": paying });
+    await press("June Papadopoulos-Henderson");
+    says("Paying now");
+    for (const button of ["Move", "Cancel booking", "Mark as paid"]) {
+      expect(find(button), button).toBeUndefined();
+    }
+  });
+
   it("says what to hand over with it, and marks that paid (stage 179)", async () => {
     const sent: In<"x.bookings.gearPaid">[] = [];
     await day({
@@ -483,6 +523,30 @@ describe("setting a room up", () => {
         ],
       }),
     );
+  });
+
+  it("says where it is, and saves it, where the business has more than one location", async () => {
+    const { rooms, currency } = roomAnswers["x.bookings.roomSetup"] as Out<"x.bookings.roomSetup">;
+    const saves: In<"x.bookings.roomSave">[] = [];
+    await setUp({
+      "x.bookings.roomSetup": {
+        currency,
+        locations: [
+          { id: "loc_main", name: "Kestrel Lane" },
+          { id: "loc_road", name: "Harbour Road" },
+        ],
+        rooms: rooms.map((r) => ({ ...r, location: "loc_road" })),
+      },
+      "x.bookings.roomSave": (input) => {
+        saves.push(input);
+        return { result: "saved", roomId: "rm_sauna", bookable: true, lengthIds: ["a", "b"] };
+      },
+    });
+    says("Harbour Road · ");
+    await press("Sauna");
+    says("Location");
+    await press("Save room");
+    expect(saves[0]).toMatchObject({ location: "loc_road" });
   });
 
   it("a level or a skill somebody needs first is picked and saved", async () => {

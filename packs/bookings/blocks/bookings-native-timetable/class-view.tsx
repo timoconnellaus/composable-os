@@ -20,6 +20,8 @@ import { theme } from "../native-base/theme.ts";
 export interface ClassViewFact {
   label: string;
   value: string;
+  /** Opens what the value names: the coach's own page. */
+  onPress?: () => void;
 }
 
 export interface ClassViewAction {
@@ -39,6 +41,8 @@ export interface ClassViewProps {
   /** "Today, 6:30 to 7:30 pm". */
   when: string;
   facts: ClassViewFact[];
+  /** Under the facts: who is going (`WhosGoing`). */
+  going?: ReactNode;
   /** "Every Tuesday", on or off, under the facts; nothing for a class that cannot repeat. */
   repeat?: Omit<ComponentProps<typeof SwitchRow>, "divider"> | null;
   /** What opens something, under that: "Book the next dates". */
@@ -63,6 +67,7 @@ export function ClassView({
   className,
   when,
   facts,
+  going,
   problem,
   notice,
   toast,
@@ -81,10 +86,17 @@ export function ClassView({
           {problem ? <Banner tone="attention" message={problem} /> : null}
           <List>
             {facts.map((fact, i) => (
-              <Fact key={fact.label} label={fact.label} value={fact.value} divider={i > 0} />
+              <Fact
+                key={fact.label}
+                label={fact.label}
+                value={fact.value}
+                divider={i > 0}
+                {...(fact.onPress ? { pressable: true, onPress: fact.onPress } : {})}
+              />
             ))}
             {repeat ? <SwitchRow {...repeat} divider={facts.length > 0} /> : null}
           </List>
+          {going}
           {rows.length ? (
             <List>
               {rows.map((row, i) => (

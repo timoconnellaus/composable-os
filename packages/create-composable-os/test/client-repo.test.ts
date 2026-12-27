@@ -1914,6 +1914,7 @@ describe("blocks (criterion 10)", () => {
       "bookings.bookings",
       "bookings.oneToOnes",
       "bookings.rooms",
+      "bookings.coaches",
       "memberships.memberships",
     ]);
     expect(wiring()).not.toContain("courses");
@@ -2117,7 +2118,9 @@ describe("blocks (criterion 10)", () => {
       "ui-button",
       "ui-field",
       "ui-label",
+      "ui-page-skeleton",
       "ui-separator",
+      "ui-skeleton",
       "ui-utils",
     ]);
   });

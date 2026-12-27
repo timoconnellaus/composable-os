@@ -16,6 +16,8 @@ interface ItemRowLookProps {
   strongStatus?: boolean;
   /** Whose it is, under the detail, when it is not the member's own: a child's name. */
   whose?: string;
+  /** What it comes to, large at the end of the row: a test's result ("8:21"). */
+  value?: string | null;
   /** It comes round again: a mark beside the chevron, saying how often ("Every Tuesday"). */
   repeats?: string;
 }
@@ -32,6 +34,7 @@ function ItemRowLook({
   status,
   strongStatus = false,
   whose,
+  value,
   repeats,
 }: ItemRowLookProps) {
   return (
@@ -46,6 +49,7 @@ function ItemRowLook({
           {hasStatus && <Text style={styles.status}>{status}</Text>}
           {strongStatus && <Text style={styles.statusStrong}>{status}</Text>}
         </View>
+        {value ? <Text style={styles.value}>{value}</Text> : null}
         {repeats ? <Icon icon={Repeat} size={18} tone="muted" label={repeats} /> : null}
         <Icon icon={ChevronRight} tone="muted" />
       </View>
@@ -105,6 +109,17 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: theme.color.child,
   },
+  // Never wider than half the row, so a long one wraps before it squeezes the title.
+  value: {
+    maxWidth: "50%",
+    fontFamily: theme.font.family,
+    fontSize: theme.font.heading,
+    lineHeight: Math.round(theme.font.heading * 1.21),
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
+    color: theme.color.text,
+    textAlign: "right",
+  },
   statusStrong: {
     alignSelf: "stretch",
     fontFamily: theme.font.family,
@@ -118,8 +133,9 @@ const styles = StyleSheet.create({
 /**
  * A row that opens something: its title, up to three lines under it (what needs attention, a
  * detail, where it is up to) and a chevron. `strongStatus` draws the status in the brand's
- * colour, for the one that is under way. `whose` names a child it is for, and `repeats` marks
- * one that comes round again. A line that opens nothing is a Row; a label and its
+ * colour, for the one that is under way. `whose` names a child it is for, `value` is a number it
+ * comes to, large at the end, and `repeats` marks one that comes round again. A line that opens
+ * nothing is a Row; a label and its
  * value is a Fact.
  */
 export function ItemRow({

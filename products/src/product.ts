@@ -66,26 +66,34 @@ export interface MenuRecordTab {
 }
 
 /**
- * One slice (stage 86 Part B, ADR 1080 decision 2): an area of the business with its own work, a
- * short menu and its own settings. Its links sit across the top of the staff app; the open
- * slice's places are the sidebar, then its settings link. A slice groups places: it holds none of
- * its own.
+ * One slice (stage 86 Part B, ADR 1080 decision 2): an area of the business with its own work and
+ * its own settings. A slice groups places, for Settings and for the names of the app's pages; it
+ * holds none of its own. What staff see is the side menu (ADR 2700).
  */
 export interface MenuSlice {
   /** One camelCase word: `classes`, `shop`. */
   key: string;
-  /** Its name across the top, in the words of this kind of business: "Classes". */
+  /** Its name, in the words of this kind of business: "Classes". */
   label: string;
   /** A lucide icon name: `calendar-days`. */
   icon: string;
-  /** Its places' keys, in the order its menu lists them: five at most (U29). */
+  /** Its places' keys, in order: five at most (U29). */
   places: string[];
   /**
-   * The words of the link to its settings, the last entry of its menu ("Class settings"); left
+   * The words of the link to its settings ("Class settings"); left
    * out, "<label> settings". The link opens Settings → Your business at this slice's group:
    * `settings[key]`, the slice's own key there.
    */
   settingsLabel?: string;
+}
+
+/** A staff role a product may name: core's, and a manager (a member with more granted). */
+export type StaffRole = "admin" | "manager" | "member" | "viewer";
+
+/** A staff role's name and one line on what it may do. */
+export interface StaffRoleWords {
+  label: string;
+  description: string;
 }
 
 /** A product's menu: the places, their tabs, each role's menu and Settings by place. */
@@ -93,19 +101,18 @@ export interface Menu {
   /** The places, in menu order. A role's menu is some of these, in this order. */
   places: MenuPlace[];
   /**
-   * The slices (stage 86, ADR 1080), in the order of their links across the top. Left out: no
-   * slices, and the menu is the places alone. Each place is in one slice, or is `landing` or in
-   * `across` (U2). A person who sees one slice gets no links across the top (U29).
+   * The slices (stage 86, ADR 1080), in the product's order. Left out: no slices. Each place is in
+   * one slice, or is `landing` or in `across` (U2).
    */
   slices?: MenuSlice[];
-  /** With slices: the place everyone lands on, Today, the first link across the top. */
+  /** With slices: the place everyone lands on, Today. */
   landing?: string;
-  /** With slices: the places across every slice, under each slice's menu (People, Payments). */
+  /** With slices: the places that serve every slice (People, Payments). */
   across?: string[];
   /**
    * The one side menu (ADR 2700): what this menu's places hold, arranged into areas and their
-   * pages, for a business whose switch is on (`COS_SIDE_MENU`). It opens nothing the places do
-   * not. Left out: the business keeps the menu above whatever its switch says.
+   * pages, for every business of the product. It opens nothing the places do
+   * not. Left out: a plain one, with an area for each place.
    */
   sideMenu?: SideMenu;
   /**
@@ -139,8 +146,8 @@ export interface Menu {
   leaves?: string[];
   /**
    * The host's own pages this kind of business does not have (ADR 1440): core page ids
-   * (`suggestedContacts`). The menu puts one in no place, by suggestion either, and the command
-   * palette does not offer it. Nothing else changes: the page, its operations and their
+   * (`suggestedContacts`). The menu puts one in no place, by suggestion either, and search
+   * does not offer it. Nothing else changes: the page, its operations and their
    * permissions are the host's as before, so a business that adds to the product loses no data.
    * A page named here is held by no place. Left out: none.
    */
@@ -257,6 +264,19 @@ export interface Product {
    * them to the pack's screen, which falls back to its own neutral words. Left out: the pack's.
    */
   words?: Readonly<Record<string, string>>;
+  /**
+   * What this kind of business calls the staff roles (ADR 2461), each with a line on what it may
+   * do: a gym's admin is its Owner and a member of staff is the Front desk. A pack's fixed role
+   * (Coach) brings its own words. The role itself, and what it may do, never changes. Left out,
+   * whole or one: the platform's words.
+   */
+  staffRoles?: Readonly<Partial<Record<StaffRole, StaffRoleWords>>>;
+  /**
+   * One short line for a pack's fixed role, by the role's key (`staffmember`), shown where an
+   * admin picks a role (ADR 2461). A role several packs declare reads as a long list without one.
+   * The whole description still shows for the role picked. Left out: the packs' description.
+   */
+  packRoleLines?: Readonly<Record<string, string>>;
   /**
    * The set-up records and settings a business starts with, in order (stage 91 Part B, ADR 1160):
    * written in `products/<id>/setup.ts`. Each entry makes a record of a listed pack's object (or

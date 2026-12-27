@@ -25,6 +25,9 @@ The numbers this business's own words may state and what each says now: {free ca
 | `of` | object |   |   | A record that may have numbers of its own |
 | `of.object` | string | yes | min length 1, max length 81 |   |
 | `of.id` | string | yes | min length 1, max length 64 |   |
+| `at` | object |   |   | A record at a location (a class): the numbers as they are there |
+| `at.object` | string | yes | min length 1, max length 81 |   |
+| `at.id` | string | yes | min length 1, max length 64 |   |
 
 ### Output
 

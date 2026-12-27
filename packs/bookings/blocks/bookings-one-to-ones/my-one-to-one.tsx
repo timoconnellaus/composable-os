@@ -11,6 +11,7 @@ import {
   paidLine,
   useBring,
   useOneToOneChange,
+  whereLabel,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { useState } from "react";
@@ -129,7 +130,7 @@ export function MyOneToOnePage({
         facts={[
           { label: t("gym.bookings.coach"), value: one.staffMember?.name ?? "" },
           { label: t("gym.oneToOne.for"), value: forName ?? "" },
-          { label: t("gym.bookings.where"), value: one.video ? "" : (one.room ?? "") },
+          { label: t("gym.bookings.where"), value: one.video ? "" : whereLabel(one) },
           { label: t("gym.oneToOne.paidWith"), value: paidLine(one, currency) },
           {
             label: t("gym.oneToOne.freeToChange"),

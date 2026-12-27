@@ -15,7 +15,7 @@ export const SHORTCUTS: ShortcutGroup[] = [
   {
     title: "Anywhere",
     shortcuts: [
-      { keys: ["⌘", "K"], label: "Open the command palette (Ctrl K on Windows and Linux)" },
+      { keys: ["⌘", "K"], label: "Search (Ctrl K on Windows and Linux)" },
       { keys: ["?"], label: "Show keyboard shortcuts" },
       {
         keys: ["c"],

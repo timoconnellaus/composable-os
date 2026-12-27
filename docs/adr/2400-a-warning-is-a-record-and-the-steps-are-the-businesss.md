@@ -58,3 +58,17 @@ why, how often, and a way for the person to answer.
 
 - A merged Person keeps both sets of warnings; erasing someone deletes theirs, a ban included.
 - Suspending in one location only is left until a class knows its location (stage 168).
+
+**Amended 2026-12-27**, when this met what had been merged meanwhile:
+
+- **"Managers" in decision 6 are the accounts marked as a manager** in Settings, Users (ADR 2461), and
+  no longer everyone with `people:hold`. An owner always may.
+- **Leaving while suspended** (ADR 2212): someone whose payments a suspension stopped may still leave.
+  Their plan ends at once, with no notice payments and no leaving fee, because
+  nothing they would pay for is open to them. A later day can't be chosen (rule `suspended`).
+- **Already leaving, then suspended**: a plan running until its last day can't be paused at the
+  provider. It is said before the suspension, and owners are told, as for any payment that goes on.
+- **A plan waiting for a health answer** (ADR 2373) has nothing to pause. Its first payment waits for
+  the end of the suspension too, and starts by itself after both.
+- **One location only** is still not built, though classes and rooms have a location now (ADR 2285): a
+  hold covers the whole business.

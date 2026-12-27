@@ -10,9 +10,12 @@ import {
   formatClock,
   formatDay,
   formatMajor,
+  minutesHeld,
   purchaseErrorWords,
   type RefusedDocument,
+  type SavedCard,
   type SigningRefusal,
+  savedCardWords,
   signingRefusal,
   withAgreements,
 } from "@composable-os/client";
@@ -87,15 +90,24 @@ export function dayAndTime(at: string, zone: string | null, locale?: string): st
  */
 export function cancelTerms(
   check: Pick<OneToOneCheck, "freeUntil" | "timeZone">,
-  pays: { uses: number } | { there: true },
+  pays: { uses: number } | { there: true } | { card: true },
   locale?: string,
 ): string {
-  const there = "there" in pays;
-  const count = there ? 0 : pays.uses;
+  const count = "uses" in pays ? pays.uses : 0;
+  const said = (own: string, card: string, uses: string) =>
+    "there" in pays ? own : "card" in pays ? card : uses;
   if (!check.freeUntil) {
-    return there ? t("gym.oneToOne.nowOwes") : t("gym.oneToOne.nowUses", { count });
+    return said(
+      t("gym.oneToOne.nowOwes"),
+      t("gym.oneToOne.nowKept"),
+      t("gym.oneToOne.nowUses", { count }),
+    );
   }
-  const after = there ? t("gym.oneToOne.lateOwes") : t("gym.oneToOne.lateUses", { count });
+  const after = said(
+    t("gym.oneToOne.lateOwes"),
+    t("gym.oneToOne.lateKept"),
+    t("gym.oneToOne.lateUses", { count }),
+  );
   const until = dayAndTime(check.freeUntil, check.timeZone, locale);
   return `${t("gym.oneToOne.freeUntil", { time: until })} ${after}`;
 }
@@ -129,6 +141,10 @@ export function minutesWith(minutes: number, name: string | null | undefined): s
 /** What is paid, or how, on a booked one: "Uses 1 session of your pass", "$70 to pay when you come". */
 export function paidLine(one: MyOneToOne, currency: string | null): string {
   if (one.owes !== null) return t("gym.oneToOne.toPay", { price: shortPrice(one.owes, currency) });
+  if (one.state === "pending") return t("gym.oneToOne.notPaid");
+  if (one.paid !== null) {
+    return t("gym.oneToOne.paidByCard", { price: shortPrice(one.paid, currency) });
+  }
   if (one.uses === null) return t("gym.oneToOne.paid");
   return t("gym.oneToOne.usesOfPass", { count: one.uses });
 }
@@ -176,8 +192,14 @@ export function dayStrip(
 }
 
 /** Under a page over the internet: what to say when a call got no answer at all. */
-const noAnswer = (error: unknown): string =>
+export const noAnswer = (error: unknown): string =>
   signingRefusal(error)?.message || (purchaseErrorWords(error) ?? t("gym.oneToOne.offline"));
+
+/** "Paid. Booked with Tess, Thu 5 Feb". */
+export const oneToOnePaidWords = (
+  made: Parameters<typeof bookedWith>[0],
+  forName?: string | null,
+): string => t("gym.oneToOne.paidAnd", { booked: bookedWith(made, forName) });
 
 // --- Booking one ------------------------------------------------------------------------------------
 
@@ -195,8 +217,61 @@ type BookHooks = Pick<
 >;
 
 export type OneToOneStep = "pick" | "time" | "check";
-/** A pass or membership's id, or "there": paid for at the business. */
+/**
+ * A pass or membership's id; "there", paid for at the business; or by card in the phone app
+ * (`cardWay`).
+ */
 export type OneToOnePay = string;
+
+/** Paying by card in the phone app (stage 171): the card they have here, or the payment page. */
+export type CardWay = "saved" | "page";
+
+/** What the phone app gives a run that can be paid for by card. The website gives none. */
+export interface PaysByCard {
+  /** `order.inApp`: whether the business takes cards in the app, and the card they have. */
+  offer: { on: boolean; card: SavedCard | null } | null | undefined;
+  /** It was paid for and is booked, in words. */
+  onPaid: (said: string) => void;
+}
+
+/** What is held while it is paid for: its order, and how they said they would pay. */
+export interface HeldToPay {
+  orderId: string;
+  minutes: number | null;
+  start: CardWay;
+}
+
+/** A way to pay by card, with the plan that covers the rest where one does. */
+export const cardWay = (by: CardWay, holderId?: string): string => `card:${by}:${holderId ?? ""}`;
+
+/** What a way to pay by card says as a choice: "$24 now", "Visa ending 4242". */
+export function cardWayWords(
+  by: CardWay,
+  card: SavedCard | null | undefined,
+  amount: number,
+  currency: string | null | undefined,
+): { title: string; detail: string } {
+  return {
+    title: t("gym.oneToOne.payNow", { price: shortPrice(amount, currency) }),
+    detail:
+      by === "saved" && card
+        ? savedCardWords(card)
+        : t(card ? "gym.oneToOne.payOtherCard" : "gym.oneToOne.payPage"),
+  };
+}
+
+/** The ways to pay by card that the app can offer: their own card first. */
+export const cardWays = (card: PaysByCard | undefined, holderId?: string): string[] =>
+  card?.offer?.on
+    ? [...(card.offer.card ? [cardWay("saved", holderId)] : []), cardWay("page", holderId)]
+    : [];
+
+/** What a way to pay by card says: null for every other way. */
+export function readCardWay(way: string | null): { by: CardWay; holderId: string | null } | null {
+  const [kind, by, holderId] = way?.split(":") ?? [];
+  if (kind !== "card" || (by !== "saved" && by !== "page")) return null;
+  return { by, holderId: holderId || null };
+}
 export type OneToOneBooked = Extract<Out<"x.bookings.bookOneToOne">, { result: "booked" }>;
 
 /** A refusal that a date of birth settles, and whose it is. */
@@ -212,19 +287,25 @@ export function useOneToOneBooking(
   bookings: BookHooks,
   service: OneToOneService,
   onBooked: (made: OneToOneBooked, forName: string | null) => void,
+  /** Where it would be (stage 168); null while the business has one location. */
+  location: string | null = null,
+  /** Who it is with to begin with: whose page it was opened from. They can pick someone else. */
+  withStaffMember?: string,
+  card?: PaysByCard,
 ) {
   const family = bookings.useFamily();
   const people = family.data?.people ?? [];
   const [step, setStep] = useState<OneToOneStep>("pick");
   const [personId, setPersonId] = useState<string | null>(null);
   const [lengthId, setLengthId] = useState<string | null>(service.lengths[0]?.id ?? null);
-  const [staffMemberId, setStaffMemberId] = useState<string | null>(null);
+  const [staffMemberId, setStaffMemberId] = useState<string | null>(withStaffMember ?? null);
   const [date, setDate] = useState<string | null>(null);
   const [startsAt, setStartsAt] = useState<string | null>(null);
   const [payWith, setPayWith] = useState<OneToOnePay | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [due, setDue] = useState<RefusedDocument[] | null>(null);
   const [birth, setBirth] = useState<BirthDateAsked | null>(null);
+  const [held, setHeld] = useState<HeldToPay | null>(null);
   const [sign, setSign] = useState<SigningRefusal | null>(null);
 
   const child = people.find((p) => p.personId === personId && !p.self) ?? null;
@@ -232,6 +313,7 @@ export function useOneToOneBooking(
   const asked = {
     serviceId: service.id,
     ...(length?.id ? { lengthId: length.id } : {}),
+    ...(location ? { location } : {}),
     ...(child ? { personId: child.personId } : {}),
   };
   // Everyone's times: who gives it is read from them, and one person's are picked out here, so
@@ -253,7 +335,11 @@ export function useOneToOneBooking(
   );
   const told = check.data?.result === "check" ? check.data : null;
   const ways: OneToOnePay[] = told
-    ? [...told.holders.map((h) => h.id), ...(told.there ? ["there"] : [])]
+    ? [
+        ...told.holders.map((h) => h.id),
+        ...(told.now ? cardWays(card) : []),
+        ...(told.there ? ["there"] : []),
+      ]
     : [];
   const pay = payWith && ways.includes(payWith) ? payWith : (ways[0] ?? null);
   const book = bookings.useBookOneToOne();
@@ -280,6 +366,7 @@ export function useOneToOneBooking(
     setProblem(null);
     if (!bring.ready()) return;
     const there = pay === "there" ? told.there : null;
+    const byCard = readCardWay(pay);
     let outcome: AgreementsOutcome<Out<"x.bookings.bookOneToOne">>;
     try {
       outcome = await withAgreements(() =>
@@ -289,7 +376,11 @@ export function useOneToOneBooking(
           // Who they were told, not whoever is free first by now.
           ...(told.staffMember ? { staffMemberId: told.staffMember.id } : {}),
           ...bring.gear,
-          ...(there ? { payThere: true, amount: there.amount } : { holderId: pay }),
+          ...(there
+            ? { payThere: true, amount: there.amount }
+            : byCard
+              ? { payNow: true, ...(told.now ? { amount: told.now.amount } : {}) }
+              : { holderId: pay }),
         }),
       );
     } catch (error) {
@@ -315,6 +406,14 @@ export function useOneToOneBooking(
     const answer = outcome.value;
     if (answer.result === "booked") {
       onBooked(answer, child?.name ?? null);
+      return;
+    }
+    if (answer.result === "pending") {
+      setHeld({
+        orderId: answer.orderId,
+        minutes: minutesHeld(answer.expiresAt),
+        start: byCard?.by ?? "page",
+      });
       return;
     }
     const age = ageRefusal(answer);
@@ -343,7 +442,25 @@ export function useOneToOneBooking(
     date,
     check,
     told,
+    ways,
     pay,
+    /** The card they have here, for the ways to pay by card. */
+    card: card?.offer?.card ?? null,
+    /** Held while it is paid for by card: the app's own step, then `paid`, `payGone` or `payBack`. */
+    held,
+    paid() {
+      setHeld(null);
+      if (told) card?.onPaid(oneToOnePaidWords(told, child?.name));
+    },
+    /** The time ran out, or it was given up: to the times as they are now. */
+    async payGone(words: string) {
+      setHeld(null);
+      await takenBack(words);
+    },
+    payBack() {
+      setHeld(null);
+      void check.refetch?.();
+    },
     problem,
     /** What must be agreed to first (stage 44): the app's own step, then `confirm` again. */
     due,

@@ -23,6 +23,7 @@ const later = (iso: string, minutes: number) =>
 
 const room = (r: Partial<Room> & Pick<Room, "id" | "name">): Room => ({
   about: null,
+  location: null,
   photo: null,
   byPlace: false,
   most: 4,
@@ -118,10 +119,12 @@ export const roomCheck = (input: In<"x.bookings.roomCheck">): Out<"x.bookings.ro
 
 const mine = (m: Partial<Mine> & Pick<Mine, "id" | "startsAt" | "endsAt">): Mine => ({
   personId: "per_priya",
+  adult: null,
   state: "booked",
   roomId: "rm_sauna",
   room: "Sauna",
   about: null,
+  location: null,
   photo: null,
   lengthId: "rm_sauna_45",
   minutes: 45,
@@ -132,6 +135,8 @@ const mine = (m: Partial<Mine> & Pick<Mine, "id" | "startsAt" | "endsAt">): Mine
   owes: 20,
   freeUntil: later(m.startsAt, -240),
   open: true,
+  paid: null,
+  orderId: null,
   ...m,
 });
 
@@ -160,6 +165,8 @@ const item = (i: Partial<Item> & Pick<Item, "id" | "title" | "startsAt" | "endsA
   included: true,
   owes: null,
   paid: false,
+  byCard: false,
+  paying: false,
   lengthId: "rm_sauna_60",
   note: null,
   gear: [],
@@ -221,6 +228,7 @@ export const roomDay = (input: In<"x.bookings.roomDay">): Out<"x.bookings.roomDa
     .map((r) => ({
       id: r.id,
       name: r.name,
+      location: r.location,
       bookable: true,
       byPlace: r.byPlace,
       most: r.most,
@@ -235,6 +243,7 @@ export const roomDay = (input: In<"x.bookings.roomDay">): Out<"x.bookings.roomDa
 
 const setUp = (s: Partial<SetUp> & Pick<SetUp, "id" | "name">): SetUp => ({
   about: null,
+  location: null,
   photo: null,
   bookable: true,
   byPlace: false,
@@ -251,6 +260,10 @@ const setUp = (s: Partial<SetUp> & Pick<SetUp, "id" | "name">): SetUp => ({
   agesFrom: null,
   agesTo: null,
   agesIn: "years",
+  adultUnder: null,
+  adultMost: null,
+  adultPlace: null,
+  bookingTick: null,
   needs: null,
   exclusive: true,
   lengths: [],
@@ -388,6 +401,7 @@ export const roomAnswers: Answers<BookingsOperations> = {
     result: "cancelled",
     roomBookingId: input.roomBookingId,
     paid: false,
+    refund: false,
   }),
   "x.bookings.roomPaid": (input) => ({
     result: "saved",
@@ -407,13 +421,14 @@ export const roomAnswers: Answers<BookingsOperations> = {
               endsAt: at("18:00"),
               people: 1,
               paid: false,
+              byCard: false,
             },
           ],
         }
       : { result: "blocked", blockId: "blk_new", cancelled: input.cancel.length },
   "x.bookings.roomUnblock": (input) => ({ result: "open", blockId: input.blockId }),
   "needs.choices": needsLists,
-  "x.bookings.roomSetup": { currency: "AUD", rooms: setUpRooms },
+  "x.bookings.roomSetup": { currency: "AUD", locations: [], rooms: setUpRooms },
   "x.bookings.roomSave": (input) => ({
     result: "saved",
     roomId: input.roomId ?? "rm_new",

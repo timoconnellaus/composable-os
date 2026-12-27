@@ -36,6 +36,8 @@
     "me.calendarFeed.revoke",
     "me.warnings",
     "me.warning.answer",
+    "me.health",
+    "me.health.send",
     "credit.mine",
     "giftCard.add"
   ],
@@ -53,6 +55,7 @@
     "native-account-payment",
     "native-account-warnings",
     "native-base",
+    "native-health",
     "native-my-agreements"
   ],
   "packages": {

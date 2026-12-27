@@ -134,7 +134,14 @@ function Booking({
       const answer = await cancel.mutateAsync({ roomBookingId });
       if (answer.result === "refused") return setProblem(answer.message);
       onDone(
-        [t("gym.roomDay.cancelled", { name }), answer.paid ? t("gym.roomDay.giveBack") : ""]
+        [
+          t("gym.roomDay.cancelled", { name }),
+          answer.refund
+            ? t("gym.roomDay.refundWaits")
+            : answer.paid
+              ? t("gym.roomDay.giveBack")
+              : "",
+        ]
           .filter(Boolean)
           .join(". "),
       );
@@ -178,7 +185,7 @@ function Booking({
               {t("gym.roomDay.cancelBooking")}
             </Button>
           </>
-        ) : over ? null : (
+        ) : over || item.paying ? null : (
           <>
             <Button
               type="button"
@@ -202,9 +209,14 @@ function Booking({
     >
       {doing === "cancel" ? (
         <p className="text-sm">
-          {item.paid
-            ? t("gym.roomDay.cancelPaid", { name })
-            : t("gym.roomDay.cancelLine", { name })}
+          {t(
+            item.byCard
+              ? "gym.roomDay.cancelCard"
+              : item.paid
+                ? "gym.roomDay.cancelPaid"
+                : "gym.roomDay.cancelLine",
+            { name },
+          )}
         </p>
       ) : (
         <>
@@ -221,9 +233,11 @@ function Booking({
                   item.included ? t("gym.roomDay.plan") : "",
                   item.owes !== null
                     ? t("gym.roomDay.toPay", { price })
-                    : item.paid
-                      ? t("gym.oneToOne.paid")
-                      : "",
+                    : item.paying
+                      ? t("gym.roomDay.paying")
+                      : item.paid
+                        ? t(item.byCard ? "gym.roomDay.byCard" : "gym.oneToOne.paid")
+                        : "",
                 ]
                   .filter(Boolean)
                   .join(", "),
@@ -240,7 +254,7 @@ function Booking({
               { label: t("gym.roomDay.note"), value: item.note ?? "" },
             ]}
           />
-          {item.owes !== null || item.paid ? (
+          {item.owes !== null || (item.paid && !item.byCard) ? (
             <Button
               type="button"
               variant={item.paid ? "ghost" : "default"}

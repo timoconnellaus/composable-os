@@ -47,6 +47,10 @@ It requires no other pack. A business with shifts and no classes uses it alone; 
 - **Offer and take**: a person offers a shift they cannot work; another qualified person takes
   it. Exactly one take wins, decided by the database. Offers close a set time before the shift.
 - **Qualification**: which kinds of work a staff account may do, kept by the host.
+- **Certificate**: what the business asks its staff for (first aid, a working with children check),
+  needed or nice to have, by role or by kind of work; and what each person holds, with a number, dates,
+  a photo or file and who checked it. One counts once somebody else has checked it, for a shift it
+  covers whole.
 - **Time off** (unavailability): when a staff account is away. Kept by the host, out of every
   bulk read.
 - **Pay period**: weekly, fortnightly or monthly. The host totals each person's hours and shifts
@@ -76,6 +80,9 @@ The rules are platform behaviour, the screens and duties are the pack's:
 - **`staffed` and the time claim** are the host's. One staff account is never on two overlapping
   shifts, classes and duties alike, refused by the database for every writer. Each write of a
   shift answers its warnings (away, not qualified, nobody on it).
+- **Certificates are the host's too**, with every rule about them. A needed one that is missing or out
+  of date is a warning on the shift, or stops the person being put on it, by the setting
+  `certificateRule`. A member reads only the names of those a coach shows on their page.
 - **A duty series declares [`recurring`](/reference/behaviours/#recurring).** A person or time
   changed by hand on one date stays that date's own while the series changes around it.
 - **Qualifications, time off, who is counted for pay, pay periods and feed tokens** are core
@@ -102,7 +109,7 @@ The rules are platform behaviour, the screens and duties are the pack's:
   admin and shown to whoever may open each.
 
 **In the admin's menu** the pack names no section of its own (ADR 1000): its screens (Roster, My
-shifts, Offers, My time off, My calendar, Patterns, Who may do what, Time off, Checklists, Pay) and
+shifts, Offers, My time off, My calendar, Patterns, Who may do what, Certificates, My certificates, Time off, Checklists, Pay) and
 its lists (duty shifts, duty series) suggest the place `team`, which its settings and its set-up
 list (Duties) are about too. Where they sit is the client's preset's (the gym's Team, and a coach's My shifts), each place a few tabs over the routes that exist; with no preset, the menu has one place per suggested key. Its settings and set-up lists are edited in Settings → Your business, under the same place.
 
@@ -139,7 +146,12 @@ list (Duties) are about too. Where they sit is the client's preset's (the gym's 
     (`myLeave`, `myBalances`). Whoever rosters approves or declines it (`leavePending`,
     `approveLeave`, `declineLeave`), records it for someone (`requestLeaveFor`) and cancels
     approved leave (`cancelApprovedLeave`).
-11. **Bring in an existing roster.** `cos rostering import <roster.csv>` loads duties and who works
+11. **Certificates.** Whoever rosters says what is asked for (`certificatesAsked`, `certificateSave`,
+    `certificateRemove`), sees who holds what and which shifts need a stand-in (`certificatesTeam`), and
+    adds and checks one person's (`certificatesPerson`, `certificateHold`, `certificateCheck`). A person
+    adds their own, says whether it shows on their page (`certificateShow`) and removes one not checked
+    yet (`certificateDrop`). The person and whoever rosters are reminded 60 and 14 days before one ends.
+12. **Bring in an existing roster.** `cos rostering import <roster.csv>` loads duties and who works
    them, as a dry run unless `--apply`; the host checks every date for a clash first.
 
 ## What is built
@@ -160,13 +172,15 @@ All of stage 45's build steps, as the code has them:
 - from stage 58: time entries, differences from the roster and approval, leave types, requests and
   the balance ledger, as the pack's tools and settings (`recordsTime`, `matchMinutes`,
   `enterDays`, `finishMissingHours`), and the morning summary of time waiting.
+- from stage 186: certificates, with their screens (Certificates, Certificates you ask for, My
+  certificates), the reminders and the `certificateRule` setting;
 - a live roster (stage 74): a duty shift's duty is a live field and the week is a live read, so
   the Roster shows a change to a shift of a duty on it within a couple of seconds, with no reload.
 
 Checklists without a roster (a daily check on its own) are the [Daily checklists](/packs/dailychecks/)
 pack's.
 
-Not in the code: pay rates, amounts and payroll, screens for time and leave, connections to outside
+Not in the code: checking a certificate with a government register, pay rates, amounts and payroll, screens for time and leave, connections to outside
 calendars, two coaches on one class, rules other than weekly,
 and a native screen for rostering others.
 - from stage 104 step 8 (ADR 1389): usual hours as tools (`usualHours`, `setUsualHours`,

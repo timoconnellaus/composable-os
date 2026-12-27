@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [knowledge](/packs/knowledge/screens/) |
 | Add it | `cos add knowledge-to-read` |
 | Files | `to-read.tsx`, `LICENSE` |
-| Depends on | [knowledge-procedures](/reference/blocks/knowledge-procedures/), [ui-button](/reference/blocks/ui-button/), [ui-item](/reference/blocks/ui-item/), [ui-field](/reference/blocks/ui-field/), [ui-empty-state](/reference/blocks/ui-empty-state/) |
+| Depends on | [knowledge-procedures](/reference/blocks/knowledge-procedures/), [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-item](/reference/blocks/ui-item/), [ui-page-skeleton](/reference/blocks/ui-page-skeleton/) |
 | Packages | `@composable-os/pack-knowledge` |
 
 ## Operations it calls

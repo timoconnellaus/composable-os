@@ -11,8 +11,8 @@ import {
   formatClock,
   formatClockRange,
   formatDay,
+  minutesHeld,
   momentAt,
-  purchaseErrorWords,
   type RefusedDocument,
   type SigningRefusal,
   signingRefusal,
@@ -21,10 +21,21 @@ import {
   withAgreements,
 } from "@composable-os/client";
 import { t } from "../messages/en.ts";
+import { type AdultAnswer, type AdultRefused, adultAsk } from "./adults.ts";
 import { useBring } from "./bring.ts";
 import type { BookingsHooks, BookingsOperations } from "./index.ts";
 import { agesLine, cancelByLabel, nearDay } from "./index.ts";
-import { type BirthDateAsked, dayAndTime, shortPrice, type UseState } from "./one-to-ones.ts";
+import {
+  type BirthDateAsked,
+  cardWays,
+  dayAndTime,
+  type HeldToPay,
+  noAnswer,
+  type PaysByCard,
+  readCardWay,
+  shortPrice,
+  type UseState,
+} from "./one-to-ones.ts";
 
 type Out<N extends keyof BookingsOperations> = BookingsOperations[N]["output"];
 type In<N extends keyof BookingsOperations> = BookingsOperations[N]["input"];
@@ -45,16 +56,24 @@ export type RoomSave = In<"x.bookings.roomSave">;
 
 // --- Words -----------------------------------------------------------------------------------------
 
-/** "Yours alone, up to 4 people", "Shared, 6 places". */
-export function roomFits(room: { byPlace: boolean; most: number | null }): string {
-  if (room.byPlace) return t("gym.room.shared", { count: room.most ?? 1 });
-  return room.most !== null && room.most > 1
-    ? t("gym.room.alone", { count: room.most })
-    : t("gym.room.aloneOne");
+/** "Yours alone, up to 4 people", "Shared, 6 places", after where it is when there are several. */
+export function roomFits(room: {
+  byPlace: boolean;
+  most: number | null;
+  location?: { name: string | null } | null;
+}): string {
+  const fits = room.byPlace
+    ? t("gym.room.shared", { count: room.most ?? 1 })
+    : room.most !== null && room.most > 1
+      ? t("gym.room.alone", { count: room.most })
+      : t("gym.room.aloneOne");
+  return [room.location?.name, fits].filter(Boolean).join(" · ");
 }
 
 /** Its line on its own page: "Yours alone, up to 4 people · 16 and over". */
-export const roomLine = (room: Pick<BookableRoom, "byPlace" | "most" | "ages">): string =>
+export const roomLine = (
+  room: Pick<BookableRoom, "byPlace" | "most" | "ages" | "location">,
+): string =>
   [roomFits(room), room.ages.from === null && room.ages.to === null ? "" : agesLine(room.ages)]
     .filter(Boolean)
     .join(" · ");
@@ -134,8 +153,26 @@ export function roomBookedLine(
   return forName ? `${said}, ${t("gym.oneToOne.forName", { name: forName })}` : said;
 }
 
-/** What pays for one of theirs: "$20 to pay when you come", "In your plan", "Paid". */
+/** "Paid. Sauna is yours, Thu 5 Feb, 5:00 pm." */
+export function roomPaidWords(
+  made: { room: string | null; startsAt: string; timeZone: string | null },
+  forName?: string | null,
+): string {
+  const words = {
+    room: made.room ?? t("gym.room.room"),
+    time: dayAndTime(made.startsAt, made.timeZone),
+  };
+  return forName
+    ? t("gym.room.paidFor", { ...words, name: forName })
+    : t("gym.room.paidYours", words);
+}
+
+/** What pays for one of theirs: "$20 to pay when you come", "In your plan", "$24 paid by card". */
 export function roomPaidLine(one: MyRoom, currency: string | null): string {
+  if (one.state === "pending") return t("gym.oneToOne.notPaid");
+  if (one.paid !== null) {
+    return t("gym.oneToOne.paidByCard", { price: shortPrice(one.paid, currency) });
+  }
   if (one.owes !== null) return t("gym.oneToOne.toPay", { price: shortPrice(one.owes, currency) });
   return one.included ? t("gym.room.inYourPlan") : t("gym.oneToOne.paid");
 }
@@ -230,16 +267,15 @@ export function dayItemLine(item: RoomDayItem, currency: string | null): string 
     item.people ? t("gym.room.people", { count: item.people }) : "",
     item.owes !== null
       ? t("gym.roomDay.toPay", { price: shortPrice(item.owes, currency) })
-      : item.paid
-        ? t("gym.oneToOne.paid")
-        : "",
+      : item.paying
+        ? t("gym.roomDay.paying")
+        : item.paid
+          ? t(item.byCard ? "gym.roomDay.byCard" : "gym.oneToOne.paid")
+          : "",
   ]
     .filter(Boolean)
     .join(" · ");
 }
-
-const noAnswer = (error: unknown): string =>
-  signingRefusal(error)?.message || (purchaseErrorWords(error) ?? t("gym.oneToOne.offline"));
 
 // --- Booking one ------------------------------------------------------------------------------------
 
@@ -278,8 +314,9 @@ function daysOf(data: RoomTimes | undefined, date: string | null) {
 export function useRoomBooking(
   { useState }: { useState: UseState },
   bookings: BookHooks,
-  room: Pick<BookableRoom, "id" | "lengths" | "most" | "needs">,
+  room: Pick<BookableRoom, "id" | "name" | "lengths" | "most" | "needs">,
   onBooked: (made: RoomBooked, forName: string | null) => void,
+  card?: PaysByCard,
 ) {
   const family = bookings.useFamily();
   const everyone = family.data?.people ?? [];
@@ -293,7 +330,11 @@ export function useRoomBooking(
   const [problem, setProblem] = useState<string | null>(null);
   const [due, setDue] = useState<RefusedDocument[] | null>(null);
   const [birth, setBirth] = useState<BirthDateAsked | null>(null);
+  const [held, setHeld] = useState<HeldToPay | null>(null);
   const [sign, setSign] = useState<SigningRefusal | null>(null);
+  // Which adult comes with a child, or a tick (stage 167): asked for, and what was answered.
+  const [adult, setAdult] = useState<AdultRefused | null>(null);
+  const [comes, setComes] = useState<AdultAnswer>({});
 
   const child = everyone.find((p) => p.personId === personId && !p.self) ?? null;
   const length = room.lengths.find((l) => l.id === lengthId) ?? room.lengths[0];
@@ -312,8 +353,13 @@ export function useRoomBooking(
   const owed = told?.extras ?? 0;
   const ways: string[] = told
     ? [
-        // What the extra people add is paid at the business, so only where that can be done.
-        ...(owed === 0 || told.payThere ? told.holders.map((h) => h.id) : []),
+        // What the extra people add is paid by card in the app, or at the business, where each can
+        // be done.
+        ...told.holders.flatMap((h) => [
+          ...(owed > 0 ? cardWays(card, h.id) : []),
+          ...(owed === 0 || told.payThere ? [h.id] : []),
+        ]),
+        ...(told.alone !== null && told.alone > 0 ? cardWays(card) : []),
         ...(told.alone !== null && (told.payThere || told.alone === 0) ? ["there"] : []),
       ]
     : [];
@@ -332,25 +378,37 @@ export function useRoomBooking(
     what();
   };
 
-  async function confirm(): Promise<void> {
+  async function confirm(answered: AdultAnswer = {}): Promise<void> {
     if (!told || !pay || book.isPending) return;
     setProblem(null);
     if (!bring.ready()) return;
+    const byCard = readCardWay(pay);
+    const given = { ...comes, ...answered };
+    setComes(given);
     let outcome: AgreementsOutcome<Out<"x.bookings.bookRoom">>;
     try {
       outcome = await withAgreements(() =>
         book.mutateAsync({
           ...asked,
+          ...given,
           startsAt: told.startsAt,
           ...bring.gear,
           ...(pay === "there"
             ? { payThere: true, amount: told.alone ?? 0 }
-            : { holderId: pay, amount: told.extras }),
+            : byCard
+              ? {
+                  payNow: true,
+                  ...(byCard.holderId
+                    ? { holderId: byCard.holderId, amount: told.extras }
+                    : { amount: told.alone ?? 0 }),
+                }
+              : { holderId: pay, amount: told.extras }),
         }),
       );
     } catch (error) {
       setDue(null);
       setBirth(null);
+      setAdult(null);
       const signs = signingRefusal(error);
       setSign(signs);
       if (!signs) setProblem(noAnswer(error));
@@ -359,6 +417,7 @@ export function useRoomBooking(
     // Whatever the answer, a date of birth or a signature given a moment ago is behind them.
     setBirth(null);
     setSign(null);
+    setAdult(null);
     if (outcome.kind === "due") {
       setDue(outcome.documents);
       return;
@@ -373,9 +432,22 @@ export function useRoomBooking(
       onBooked(answer, child?.name ?? null);
       return;
     }
+    if (answer.result === "pending") {
+      setHeld({
+        orderId: answer.orderId,
+        minutes: minutesHeld(answer.expiresAt),
+        start: byCard?.by ?? "page",
+      });
+      return;
+    }
     const age = ageRefusal(answer);
     if (asksBirthDate(age)) {
       setBirth(age);
+      return;
+    }
+    const who = adultAsk(answer);
+    if (who) {
+      setAdult(who);
       return;
     }
     setProblem(answer.message);
@@ -400,6 +472,26 @@ export function useRoomBooking(
     told,
     ways,
     pay,
+    /** The card they have here, for the ways to pay by card. */
+    card: card?.offer?.card ?? null,
+    /** Held while it is paid for by card: the app's own step, then `paid`, `payGone` or `payBack`. */
+    held,
+    paid() {
+      setHeld(null);
+      if (told) card?.onPaid(roomPaidWords({ ...told, room: room.name }, child?.name));
+    },
+    /** The time ran out, or it was given up: to the times as they are now. */
+    payGone(words: string) {
+      setHeld(null);
+      setStartsAt(null);
+      setStep("pick");
+      setProblem(words);
+      void times.refetch?.();
+    },
+    payBack() {
+      setHeld(null);
+      void check.refetch?.();
+    },
     problem,
     /** What must be agreed to first (stage 44): the app's own step, then `confirm` again. */
     due,
@@ -407,6 +499,8 @@ export function useRoomBooking(
     birth,
     /** Who a parent or guardian signs for first (stage 163): in place, then `confirm` again. */
     sign,
+    /** Which adult comes, or what must be ticked (stage 167): asked in place, then `confirm`. */
+    adult,
     booking: book.isPending,
     /** What they need to bring, and how they have it (stage 179). */
     bring,
@@ -416,6 +510,7 @@ export function useRoomBooking(
       change(() => {
         setPersonId(id);
         setStartsAt(null);
+        setComes({});
       }),
     howMany: (count: number) =>
       change(() => setPeople(Math.min(Math.max(count, 1), room.most ?? 1))),
@@ -442,6 +537,7 @@ export function useRoomBooking(
       setDue(null);
       setBirth(null);
       setSign(null);
+      setAdult(null);
     },
     back: () => change(() => setStep("pick")),
   };

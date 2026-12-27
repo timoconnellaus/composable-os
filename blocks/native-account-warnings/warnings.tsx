@@ -12,14 +12,15 @@ import {
   warningTitle,
 } from "@composable-os/client";
 import { useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { Button } from "../native-base/button.tsx";
 import { Field, Form } from "../native-base/field.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { theme } from "../native-base/theme.ts";
 
 export function YourWarnings({ warnings }: { warnings: WarningsHooks }) {
   const mine = warnings.useWarnings();
-  if (mine.isPending) return <ActivityIndicator color={theme.color.muted} />;
+  if (mine.isPending) return <PageSkeleton shape="list" label="your warnings" />;
   if (mine.error || !mine.data) {
     return (
       <View style={styles.part}>

@@ -28,6 +28,7 @@ Check a promo code against a basket before an order is started: whether it appli
 | `lines[].id` | string | yes | min length 1, max length 64 | The record to buy |
 | `lines[].quantity` | integer |   | ≥ 1, ≤ 1000, default `1` |   |
 | `lines[].priceId` | string |   | min length 1, max length 64 | A plan's price that is paid once, upfront: the plan's record is the line, one of it. What a subscription to the plan gives is given from the payment until the price's length is over. Any other plan is subscribed to (subscription.start) |
+| `lines[].firstDay` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The first day of a pass whose buyer picks it (YYYY-MM-DD): from today, up to as many days ahead as the pass allows. Left out: today |
 
 ### Output
 
@@ -61,6 +62,7 @@ What the offers that apply by themselves take off things on sale, for a list of 
 | `object` | string | yes | min length 1, max length 81 | What is sold, e.g. memberships.plan |
 | `ids` | array of string | yes | at least 1, at most 100 |   |
 | `personId` | string |   | min length 1, max length 64 | Who it is for (per_…) |
+| `location` | string |   | min length 1, max length 64 | The home location to price them at; left out, the person's own, else the main one |
 
 ### Output
 

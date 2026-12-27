@@ -15,6 +15,7 @@ import { GroupHeading } from "../native-base/group-heading.tsx";
 import { Icon } from "../native-base/icon.tsx";
 import { List } from "../native-base/list.tsx";
 import { Banner, Notice, NoticeBar } from "../native-base/notice.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { theme } from "../native-base/theme.ts";
 import type { ClassesViewNotice } from "./classes-view.tsx";
@@ -259,11 +260,7 @@ function ClassRow({ row, divider }: { row: TimetableViewRow; divider: boolean })
 }
 
 function Loading() {
-  return (
-    <Text style={styles.quiet} accessibilityRole="progressbar">
-      {t("gym.classes.loading")}
-    </Text>
-  );
+  return <PageSkeleton shape="list" label="classes" />;
 }
 
 const styles = StyleSheet.create({

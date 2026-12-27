@@ -31,7 +31,7 @@ import { localDay } from "../time/local.ts";
 import { visibleSource } from "../visibility/index.ts";
 import { barOf } from "../warnings/bar.ts";
 import { queueWarningMail } from "../warnings/mail.ts";
-import { heldSubscriptions, pausePreview, standing, startingAgain } from "../warnings/payments.ts";
+import { heldSubscriptions, pausePreview, startingAgain } from "../warnings/payments.ts";
 import {
   BOOKINGS_CHOICES,
   feeAmount,
@@ -50,6 +50,7 @@ import {
   warningStepSchema,
   warningStepsSchema,
 } from "../warnings/settings.ts";
+import { standing } from "../warnings/standing.ts";
 import {
   bookingsOf,
   countingWarnings,
@@ -428,7 +429,7 @@ export const warningPreview = defineOperation({
       nth,
       months: settings.months,
       step: { ...step, until: step.days ? localDay(ctx.now, zone, step.days).date : null },
-      mayDecide: mayDecide(ctx, settings),
+      mayDecide: await mayDecide(ctx, settings),
       paymentsMayGo: settings.payments === "go",
       barred: (await barOf(ctx.db, input.personId)) !== null,
       until,
@@ -615,7 +616,7 @@ export const warningList = defineOperation({
           : null,
       };
     });
-    return { items, mayDecide: mayDecide(ctx, settings) };
+    return { items, mayDecide: await mayDecide(ctx, settings) };
   },
 });
 

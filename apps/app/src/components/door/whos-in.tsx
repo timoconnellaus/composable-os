@@ -21,6 +21,7 @@ import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
+import { LocationPick, usePickedLocations } from "#/components/locations/location-pick";
 import { useBusinessZone } from "#/components/people/hold-access";
 import { RecordSearch } from "#/components/record-picker";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
@@ -37,14 +38,22 @@ export const HOW_WORDS: Record<Visit["how"], string> = {
 };
 
 export function WhosInScreen() {
+  // One location at a time: whoever is at the desk picks theirs once.
+  const [location, setLocation] = useState<string | null>(null);
+  const zone = usePickedLocations().find((l) => l.id === location)?.timezone;
+  const at = location ? { location } : {};
   return (
     <div className="flex flex-col gap-4">
-      <CheckSomeoneIn />
-      <InNow />
-      <Stopped />
+      <LocationPick value={location} onChange={setLocation} />
+      <CheckSomeoneIn key={location} at={at} />
+      <InNow at={at} zone={zone} />
+      <Stopped at={at} zone={zone} />
     </div>
   );
 }
+
+/** The location the screen is about; empty for the main one. */
+type At = { location?: string };
 
 /** Someone the host stopped, and every reason staff were shown for them. */
 interface Refused {
@@ -55,7 +64,7 @@ interface Refused {
 }
 
 /** Find someone, press their name, and they are in; or what stops them. */
-function CheckSomeoneIn() {
+function CheckSomeoneIn({ at }: { at: At }) {
   const checkIn = useOpMutation("visit.checkIn", { invalidates: ["visit.", "door.", "record."] });
   const [refused, setRefused] = useState<Refused | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -65,7 +74,11 @@ function CheckSomeoneIn() {
   async function tryIn(personId: string, name: string, past?: { rules: Rule[]; reason: string }) {
     setProblem(null);
     try {
-      const answer = await checkIn.mutateAsync({ personId, ...(past ? { anyway: past } : {}) });
+      const answer = await checkIn.mutateAsync({
+        personId,
+        ...at,
+        ...(past ? { anyway: past } : {}),
+      });
       if (answer.result === "refused" && answer.reason) {
         setRefused({
           personId,
@@ -144,9 +157,10 @@ function CheckSomeoneIn() {
   );
 }
 
-function InNow() {
-  const zone = useBusinessZone();
-  const visits = useOp("visit.list", {}, { refetchInterval: 30_000 });
+function InNow({ at, zone: own }: { at: At; zone: string | undefined }) {
+  const usual = useBusinessZone();
+  const zone = own ?? usual;
+  const visits = useOp("visit.list", at, { refetchInterval: 30_000 });
   const undo = useOpMutation("visit.undo", { invalidates: ["visit."] });
   return (
     <Card>
@@ -221,9 +235,10 @@ export function LetIn({ visit }: { visit: Visit }) {
 
 const DAY_MS = 86_400_000;
 
-function Stopped() {
-  const zone = useBusinessZone();
-  const log = useOp("door.log", { what: "stopped", limit: 20 }, { refetchInterval: 30_000 });
+function Stopped({ at, zone: own }: { at: At; zone: string | undefined }) {
+  const usual = useBusinessZone();
+  const zone = own ?? usual;
+  const log = useOp("door.log", { ...at, what: "stopped", limit: 20 }, { refetchInterval: 30_000 });
   const today = (log.data?.items ?? []).filter((e) => Date.now() - Date.parse(e.at) < DAY_MS);
   if (!today.length) return null;
   return (

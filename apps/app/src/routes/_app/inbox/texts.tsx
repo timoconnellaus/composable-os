@@ -9,15 +9,24 @@ import { BookmarkIcon, UserIcon } from "lucide-react";
 import { NoInboxAccess, useTextsAccess } from "#/components/inbox/access";
 import { InboxTabs } from "#/components/inbox/tabs";
 import { PageLayout } from "#/components/layout/page-layout";
+import { opensWith, readDrawn } from "#/lib/page-reads";
 import { textsHooks } from "#/lib/texts";
 import { TextsInbox } from "../../../../../../blocks/web-conversation/texts-inbox.tsx";
 
 export const Route = createFileRoute("/_app/inbox/texts")({
-  staticData: { pageWidth: "wide" },
+  staticData: { pageWidth: "wide", skeleton: "list" },
   validateSearch: (search: Record<string, unknown>): { person?: string } =>
     typeof search.person === "string" && search.person.startsWith("per_")
       ? { person: search.person }
       : {},
+  loaderDeps: ({ search }) => ({ person: search.person }),
+  loader: (page) =>
+    opensWith(page, [
+      page.context.navPermissions.includes("texts:read") &&
+        readDrawn(() => (
+          <TextsInbox texts={textsHooks} personId={page.deps.person ?? null} onOpen={() => {}} />
+        )),
+    ]),
   component: TextsPage,
 });
 

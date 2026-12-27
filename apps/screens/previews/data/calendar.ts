@@ -9,6 +9,7 @@ import {
 } from "@composable-os/client";
 import type { BookingsOperations, MyBooking } from "@composable-os/pack-bookings/client";
 import { at, dayAfter, fakeClient, react, TIME_ZONE } from "../../src/fake.ts";
+import { NOTHING_ASKED } from "./bookings.ts";
 
 const LEO = { id: "per_leo", self: false, name: "Leo" };
 const AVA = { id: "per_ava", self: false, name: "Ava" };
@@ -61,6 +62,7 @@ const ENTRIES: CalendarEntry[] = [
   }),
   klass("bk_tumbling", "Tumbling", dayAfter(5), "10:00", "10:45", {
     person: AVA,
+    with: { self: true, name: "Priya" },
     state: "waiting",
     place: "Studio 1",
     who: "Mei Tan",
@@ -121,11 +123,17 @@ export const familyBookings = ({
       personId: e.person.id,
       state: e.state,
       position: e.state === "waiting" ? 2 : null,
+      place: null,
+      answerBy: null,
+      fromWaitlist: false,
+      freeMinutes: null,
       holderId: "mem_1",
       bookedAt: at("12:00", dayAfter(-3)),
       // Free to cancel until an hour before.
       cancelBy:
         e.state === "booked" ? new Date(Date.parse(e.startsAt) - 3_600_000).toISOString() : null,
+      freeEnded: null,
+      cannotCancel: false,
       changeBy:
         e.state === "booked" ? new Date(Date.parse(e.startsAt) - 3_600_000).toISOString() : null,
       dropInOrderId: null,
@@ -137,12 +145,18 @@ export const familyBookings = ({
       classState: "scheduled",
       staffMember: e.who,
       room: e.place,
+      location: null,
       stream: null,
       cancelledReason: null,
       standsInFor: null,
       online: null,
+      // Ava is under 8, so Priya stays with her.
+      adult: e.with ? { personId: "per_priya", name: "Priya Nair" } : null,
+      withChild: false,
+      asked: { ...NOTHING_ASKED, under: e.with ? 8 : null },
     }),
   ),
+  placeAlerts: [],
 });
 
 /** Priya has Strength every Monday: today's is booked, and the next two book themselves. */
@@ -169,6 +183,7 @@ export const familyRepeats = (): BookingsOperations["x.bookings.repeats"]["outpu
         endsAt: at("19:30", dayAfter(ahead)),
         staffMember: "Jonah Reyes",
         room: "Main floor",
+        location: null,
         bookingId: ahead ? null : "bk_strength",
         state: ahead ? ("opens" as const) : ("booked" as const),
         opensAt: ahead ? at("08:00", dayAfter(ahead - 5)) : null,

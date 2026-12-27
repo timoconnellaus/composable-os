@@ -1,7 +1,15 @@
 // The fixture extension of the plan prices tests (stage 151): a plan with prices of their own
 // records, one payment day for everybody, and the membership a plan grants.
 import type { ExtensionManifest } from "@composable-os/sdk";
-import { AGES, ageFields, WHO_CAN_FIELDS, whoFields, whoPlansField } from "@composable-os/sdk";
+import {
+  AGES,
+  ageFields,
+  LEAVING_EARLY,
+  LEAVING_NOTICE_UNITS,
+  WHO_CAN_FIELDS,
+  whoFields,
+  whoPlansField,
+} from "@composable-os/sdk";
 import { manifest } from "./extension-helpers.ts";
 import { CURRENCY } from "./order-fixtures.ts";
 
@@ -37,6 +45,7 @@ const offersFixture = (id: string): Partial<ExtensionManifest["objects"]> => ({
     public: { read: ["title", "price"] },
     sellable: {
       price: "price",
+      usedIn: "in_person",
       grants: {
         object: "pass",
         set: { person: "order.person", title: "line.title", order: "order", uses: "item.uses" },
@@ -128,7 +137,8 @@ const offersFixture = (id: string): Partial<ExtensionManifest["objects"]> => ({
  * `prices: false`: the plan as it was before, with one price of its own a month. `fees`: joining
  * fees of their own records, on a plan or one of its prices (stage 160). `point`: where the business
  * asks for its documents when a plan is started. `who`: the plan and its prices say who can have
- * them, with offers and passes beside.
+ * them, with offers and passes beside. `leaving`: notice, what
+ * leaving a contract costs, a later start and the cooling-off days (stage 161).
  */
 export function planPricesFixture(
   id: string,
@@ -136,13 +146,51 @@ export function planPricesFixture(
     prices = true,
     fees = false,
     who = false,
+    leaving = false,
     point,
-  }: { prices?: boolean; fees?: boolean; who?: boolean; point?: string } = {},
+  }: {
+    prices?: boolean;
+    fees?: boolean;
+    who?: boolean;
+    leaving?: boolean;
+    point?: string;
+  } = {},
 ): ExtensionManifest {
   const forWhom = who ? { whoCan: WHO_CAN_FIELDS } : {};
   const whoCanFields = who ? { ...whoFields(), ...whoPlansField(`${id}.plan`) } : {};
   return manifest(id, {
-    ...(prices ? { settings: PAY_DAY } : {}),
+    ...(prices
+      ? {
+          settings: {
+            ...PAY_DAY,
+            ...(leaving
+              ? {
+                  leavingOn: {
+                    type: "boolean" as const,
+                    label: "Notice and leaving fees",
+                    default: false,
+                    personApproves: true,
+                  },
+                  tellDays: { type: "number" as const, label: "Told before", default: 30, min: 0 },
+                  startWithin: {
+                    type: "number" as const,
+                    label: "Start within",
+                    default: 0,
+                    min: 0,
+                  },
+                  coolingOffDays: {
+                    type: "number" as const,
+                    label: "Cooling off",
+                    default: 0,
+                    min: 0,
+                    max: 90,
+                    personApproves: true,
+                  },
+                }
+              : {}),
+          },
+        }
+      : {}),
     objects: {
       plan: {
         label: "Plan",
@@ -163,6 +211,20 @@ export function planPricesFixture(
                 tooOldPrice: { type: "relation" as const, label: "At", to: `${id}.price` },
               }
             : {}),
+          ...(leaving
+            ? {
+                noticeCount: { type: "number" as const, label: "Notice" },
+                noticeUnit: select("Notice in", LEAVING_NOTICE_UNITS),
+                leaveEarly: select("Leaving early", LEAVING_EARLY),
+                leaveAmount: {
+                  type: "currency" as const,
+                  label: "Leaving fee",
+                  currency: CURRENCY,
+                },
+                leaveShare: { type: "number" as const, label: "Share of what is left" },
+                leaveReasons: { type: "text" as const, label: "Free for" },
+              }
+            : {}),
         },
         ages: AGES,
         ...forWhom,
@@ -170,6 +232,7 @@ export function planPricesFixture(
         public: { read: ["title", "uses"], when: { field: "status", in: ["on_sale"] } },
         sellable: {
           price: "price",
+          usedIn: "in_person",
           recurring: {
             interval: "month",
             ...(prices
@@ -187,6 +250,9 @@ export function planPricesFixture(
                     shown: "shown",
                     order: "position",
                     saleWindow: { from: "saleFrom", until: "saleTo" },
+                    ...(leaving
+                      ? { contract: "contract", stops: "stops", leaveAmount: "leaveAmount" }
+                      : {}),
                   },
                   payDay: { settings: PAY_NAMES, plan: PAY_NAMES },
                   tooOld: { what: "tooOld", plan: "tooOldPlan", price: "tooOldPrice" },
@@ -201,6 +267,23 @@ export function planPricesFixture(
                     name: "name",
                     amount: "amount",
                     order: "position",
+                    ...(leaving ? { kept: "kept" } : {}),
+                  },
+                }
+              : {}),
+            ...(leaving
+              ? {
+                  coolingOff: { setting: "coolingOffDays" },
+                  leaving: {
+                    settings: { on: "leavingOn", tellDays: "tellDays", startWithin: "startWithin" },
+                    plan: {
+                      noticeCount: "noticeCount",
+                      noticeUnit: "noticeUnit",
+                      early: "leaveEarly",
+                      amount: "leaveAmount",
+                      share: "leaveShare",
+                      reasons: "leaveReasons",
+                    },
                   },
                 }
               : {}),
@@ -247,6 +330,8 @@ export function planPricesFixture(
                   label: "Amount",
                   currency: CURRENCY,
                   required: true,
+                  // Each location may have its own (stage 168, ADR 2283).
+                  byLocation: true,
                 },
                 unit: { ...select("Every", ["week", "month", "year", "once"]), required: true },
                 count: { type: "number" as const, label: "How many" },
@@ -261,6 +346,17 @@ export function planPricesFixture(
                   ? { after: { type: "relation" as const, label: "After", to: `${id}.price` } }
                   : {}),
                 ...whoCanFields,
+                ...(leaving
+                  ? {
+                      contract: { type: "boolean" as const, label: "A contract" },
+                      stops: { type: "boolean" as const, label: "Stops" },
+                      leaveAmount: {
+                        type: "currency" as const,
+                        label: "Leaving fee",
+                        currency: CURRENCY,
+                      },
+                    }
+                  : {}),
               },
               ...forWhom,
               public: {
@@ -290,8 +386,10 @@ export function planPricesFixture(
                   label: "Amount",
                   currency: CURRENCY,
                   required: true,
+                  byLocation: true,
                 },
                 position: { type: "number" as const, label: "Order" },
+                ...(leaving ? { kept: { type: "boolean" as const, label: "Kept" } } : {}),
               },
             },
           }

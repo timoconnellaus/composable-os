@@ -11,7 +11,8 @@
     "ui-textarea",
     "ui-checkbox",
     "ui-radio-group",
-    "ui-field"
+    "ui-field",
+    "ui-page-skeleton"
   ],
   "packages": {
     "@composable-os/client": "*"

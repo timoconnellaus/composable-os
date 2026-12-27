@@ -38,8 +38,12 @@ import { creditNoteObject, invoiceObject } from "../fields/invoice.ts";
 import { type OrderState, orderObject } from "../fields/order.ts";
 import type { FieldDefinition, ObjectDefinition } from "../fields/types.ts";
 import type { Guesses } from "../guesses.ts";
+import type { HeldThing } from "../health/checks.ts";
+import { enforceHealthPurchase } from "../health/purchase.ts";
 import { newId } from "../ids.ts";
 import { mulDivHalfUp } from "../invoices/tax.ts";
+import { homeOf } from "../locations/home.ts";
+import { byLocationFields, valuesAt } from "../locations/values.ts";
 import { enforceNeedsPurchase } from "../needs/enforce.ts";
 import { type HandlerContext, recordHostChange } from "../operation.ts";
 import type { Principal } from "../principals.ts";
@@ -49,6 +53,7 @@ import { callerOf, type Mover } from "../records/transitions.ts";
 import { extensionSettingValues } from "../records/windows.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { FEE_LINE, feesFor, type Joiner } from "../subscriptions/fees.ts";
+import { type LeaveTerms, leaveTermsOf } from "../subscriptions/leaving-terms.ts";
 import {
   choosePrice,
   type PlanPrice,
@@ -58,7 +63,7 @@ import {
   priceItem,
 } from "../subscriptions/prices.ts";
 import { type PayDay, payDayOf } from "../subscriptions/terms.ts";
-import { addLocalDays, localDateStart, parseLocalDate } from "../time/local.ts";
+import { addLocalDays, localDateStart, localDay, parseLocalDate } from "../time/local.ts";
 import {
   type AnyRow,
   buyableSource,
@@ -166,6 +171,8 @@ export interface LineRequest {
    * is priced, the one it is on. Left out, the plan's only one that fits.
    */
   priceId?: string | undefined;
+  /** The first day of what it grants, as its buyer picked it (`YYYY-MM-DD`, ADR 2420). */
+  firstDay?: string | undefined;
 }
 
 export interface PricedLine {
@@ -187,8 +194,13 @@ export interface PricedLine {
   /** The plan's price chosen (ADR 2110), and the day everybody pays, when there is one. */
   price?: PlanPrice;
   payDay?: PayDay | null;
+  /** What leaving takes for whoever joins now (ADR 2210), and how many days ahead one may start. */
+  leaveTerms?: LeaveTerms | null;
+  startWithin?: number;
   /** A plan paid once, upfront (ADR 2113): how long the line gives it for. */
   upfront?: { priceId: string; lasts: PriceLength };
+  /** The first day of what it grants, when its buyer picked one (ADR 2420). */
+  firstDay?: string;
   /** Sold once per Person (ADR 0512): the record's `onePerPerson` field is on. */
   once?: boolean;
   /** Goods (ADR 0682): where the record is sold. */
@@ -210,7 +222,8 @@ export type LineRule =
   | "duplicate_line"
   | "deposit_not_offered"
   | "sale_window"
-  | "max_per_order";
+  | "max_per_order"
+  | "first_day";
 
 function refuseLine(rule: LineRule, line: number, message: string, extra?: object): never {
   throw new ValidationError(message, { rule, line, ...extra });
@@ -289,7 +302,15 @@ export async function priceLines(
    * `plans`: price recurring plans (subscription.start, ADR 0485) instead of things to buy;
    * `change`: for a running subscription, which never changes to a price that moves by itself.
    */
-  options: { plans?: boolean | "change" } = {},
+  options: {
+    plans?: boolean | "change";
+    /**
+     * Where prices are read (ADR 2283): the location named, else the home of the Person who will
+     * hold what is bought, else the signed-in buyer's. Asked only when a price differs somewhere.
+     */
+    location?: string | null | undefined;
+    holder?: string | null | undefined;
+  } = {},
 ): Promise<PricedLine[]> {
   // The host's own read, org-wide: a guest cannot see a ticket type through the seam, and the
   // price is the host's to read whoever is buying.
@@ -298,6 +319,13 @@ export async function priceLines(
   const priced: PricedLine[] = [];
   /** Units on the lines so far whose objects grant something. */
   let granting = 0;
+  let at: Promise<string | null> | undefined;
+  const pricedAt = () => {
+    at ??= options.location
+      ? Promise.resolve(options.location)
+      : homeOf(db, options.holder ?? (buyer?.kind === "customer" ? buyer.personId : null));
+    return at;
+  };
   /** The business's time zone, read once when a line has a sale window or a deposit. */
   let zone: string | undefined;
   const businessZone = async () => {
@@ -342,7 +370,11 @@ export async function priceLines(
       refuseLine("not_for_sale", index, "This cannot be bought");
     }
     const field = (name: string) => object.fields.find((f) => f.name === name);
+    const here = byLocationFields(object).length
+      ? await valuesAt(db, { owner: object.name, record: line.id }, await pricedAt())
+      : {};
     const read = (name: string) => {
+      if (Object.hasOwn(here, name)) return here[name];
       const col = column(field(name));
       return col ? (row[col] ?? null) : null;
     };
@@ -366,6 +398,11 @@ export async function priceLines(
         currency,
         buyer,
         purpose: upfront ? "once" : options.plans === "change" ? "change" : "join",
+        location:
+          getObject(sellable.recurring.prices.object)?.fields.some((f) => f.options?.byLocation) ===
+          true
+            ? await pricedAt()
+            : null,
         onSale: onSaleAt(now, tz),
       });
       if (upfront && line.quantity !== 1) {
@@ -415,6 +452,21 @@ export async function priceLines(
       }
       granting += line.quantity;
     }
+    if (line.firstDay !== undefined) {
+      const ahead = sellable.grants?.valid?.firstDay;
+      const most = ahead ? read(ahead.slice("item.".length)) : null;
+      const today = localDay(now, await businessZone());
+      const last = localDay(now, await businessZone(), Number(most ?? 0)).date;
+      if (most === null) {
+        refuseLine("first_day", index, "Its first day is not chosen when it is bought");
+      }
+      if (!parseLocalDate(line.firstDay) || line.firstDay < today.date || line.firstDay > last) {
+        refuseLine("first_day", index, "Choose a first day from the days offered", {
+          from: today.date,
+          until: last,
+        });
+      }
+    }
     let deposit: PricedLine["deposit"] = null;
     if (sellable.deposit) {
       const amount = toMinorUnits(read(sellable.deposit.amount), currency);
@@ -433,6 +485,12 @@ export async function priceLines(
       sellable.goods || sellable.delivery
         ? await goodsFactsOf(db, object, sellable, row, currency)
         : {};
+    const { payDay, leaving } = sellable.recurring ?? {};
+    const settings =
+      (payDay || leaving) && object.extension
+        ? await extensionSettingValues(db, object.extension)
+        : {};
+    const startWithin = Number(settings[leaving?.settings.startWithin ?? ""] ?? 0);
     priced.push({
       ...facts,
       ...(onceFlag === 1 || onceFlag === true ? { once: true } : {}),
@@ -444,19 +502,23 @@ export async function priceLines(
               trialDays:
                 typeof trial === "number" && Number.isInteger(trial) && trial > 0 ? trial : null,
             },
-            payDay: sellable.recurring.payDay
-              ? payDayOf(
-                  object,
-                  read,
-                  object.extension ? await extensionSettingValues(db, object.extension) : {},
-                )
-              : null,
+            payDay: payDay ? payDayOf(object, read, settings) : null,
+            leaveTerms: leaveTermsOf(
+              leaving,
+              read,
+              settings,
+              { leaveAmount: price?.leaveAmount ?? null },
+              currency,
+              null,
+            ),
+            startWithin: Number.isInteger(startWithin) ? Math.max(0, startWithin) : 0,
           }
         : {}),
       ...(price ? { price } : {}),
       ...(upfront && price?.id && price.length
         ? { upfront: { priceId: price.id, lasts: price.length } }
         : {}),
+      ...(line.firstDay ? { firstDay: line.firstDay } : {}),
       id: newId("orderLine"),
       position: index,
       object: object.name,
@@ -526,6 +588,9 @@ export async function priceOrder(
     noDeal?: boolean | undefined;
     /** Wrong codes per client address, on a call from outside the org (ADR 0940). */
     guesses?: Guesses | undefined;
+    /** Who will hold what is bought: their home location's prices (ADR 2283). */
+    holder?: string | null | undefined;
+    location?: string | null | undefined;
     /** Joining fees staff leave out for this person (ADR 2200). */
     leaveOutFees?: readonly string[] | undefined;
     /** The child it is bought for (ADR 2231): the one who joins, so whose joining fees they are. */
@@ -537,14 +602,24 @@ export async function priceOrder(
     : [...lines];
   const priced = options.priced
     ? [...options.priced]
-    : await withJoiningFees(db, await priceLines(db, all, currency, now, buyer), currency, now, {
-        // A visitor only typed an address: new to the host, whoever it matches (ADR 2200).
-        personId:
-          options.dealBuyer?.placedAs === "public"
-            ? null
-            : (options.forPersonId ?? options.dealBuyer?.personId ?? null),
-        leaveOut: options.leaveOutFees,
-      });
+    : await withJoiningFees(
+        db,
+        await priceLines(db, all, currency, now, buyer, {
+          holder: options.holder,
+          location: options.location,
+        }),
+        currency,
+        now,
+        {
+          // A visitor only typed an address: new to the host, whoever it matches (ADR 2200).
+          personId:
+            options.dealBuyer?.placedAs === "public"
+              ? null
+              : (options.forPersonId ?? options.dealBuyer?.personId ?? null),
+          leaveOut: options.leaveOutFees,
+          location: options.location,
+        },
+      );
   const worked: { deal: Deal | null; code: CodeOutcome } = options.noDeal
     ? { deal: null, code: { given: false } }
     : await workOutDeal(
@@ -653,6 +728,8 @@ export interface NewOrder {
    * dependant (`order.startHeld`). Left out, the order's Person.
    */
   participantId?: string | null;
+  /** What a record made in this same batch books, which cannot be read yet (`order.startHeld`). */
+  books?: readonly HeldThing[];
   /**
    * Who holds what it grants, when not the order's Person (ADR 2231): the child a parent buys it
    * for, already checked (`heldBy`). They are its participant too.
@@ -678,8 +755,12 @@ export interface NewOrder {
    * `priced` built from the invoice's. No operation takes it from its input.
    */
   invoice?: InvoiceOrder | undefined;
+  /** Where it belongs: where what is bought is held, or the buyer's home; its prices are read there. */
+  location?: string | null | undefined;
   /** Platform code only: no discount or member's price applies (a gift card, ADR 2152). */
   noDeal?: boolean | undefined;
+  /** Platform code only: how long what it holds is held, when not the orders' own time to pay. */
+  holdMinutes?: number | undefined;
   /**
    * Platform code only (`charge.add`, ADR 2201): the order is owed from now and never expires, as
    * an invoice's is. Its due date is when it was made.
@@ -777,6 +858,8 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
       priced: input.priced,
       noDeal: Boolean(input.invoice) || input.noDeal === true,
       guesses: ctx.guesses,
+      location: input.location,
+      holder: participant,
       leaveOutFees: input.leaveOutFees,
       forPersonId: input.forPersonId,
     },
@@ -858,6 +941,18 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
     participant,
     { visitor: input.placedAs === "public" },
   );
+  // Nobody pays for what a health answer keeps them from (stage 177, ADR 2373): first, as a hold is
+  // wherever someone books.
+  await enforceHealthPurchase(
+    ctx,
+    lines.map((line) => ({ object: line.object, id: line.recordId })),
+    {
+      guest: input.placedAs === "public",
+      personId: participant,
+      agreements: input.agreements,
+      books: input.books,
+    },
+  );
   // Nobody buys what is not for their age (stage 144, ADR 2041), before anything they must agree
   // to. A visitor is nobody the host knows, whoever the address matches: they sign in first.
   await enforceAgesPurchase(
@@ -905,7 +1000,7 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
   // A visitor's order always has its address; only an invoice's (staff's) may have none.
   const guestRows = await agreed.guestRows({ orderId: id, email: input.email ?? "" });
 
-  const minutes = await loadOrderExpiryMinutes(ctx.db);
+  const minutes = input.holdMinutes ?? (await loadOrderExpiryMinutes(ctx.db));
   const row: OrderRow = {
     id,
     person_id: input.personId,
@@ -948,6 +1043,7 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
     channel: goods.channel,
     invoice_id: invoice?.id ?? null,
     credited: 0,
+    location: input.location ?? null,
     for_person_id: forPersonId,
   };
   // The host creates the order: its first history row is the host's, whoever is buying.
@@ -966,7 +1062,14 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
   await claimOrderPlaces(ctx, id, lines);
 
   ctx.write(
-    ctx.db.insertInto("core_order").values(row),
+    ctx.db.insertInto("core_order").values({
+      ...row,
+      // Where what was bought is held, else where the buyer calls home; null reads as the main
+      // location (ADR 2284).
+      location:
+        input.location ??
+        sql<string>`(SELECT location_id FROM core_person_location WHERE person_id = ${forPersonId ?? input.personId})`,
+    }),
     ...lines.map((line) =>
       ctx.db.insertInto("core_order_line").values({
         id: line.id,
@@ -989,6 +1092,7 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
               lasts: line.upfront.lasts.count,
             }
           : {}),
+        ...(line.firstDay ? { first_day: line.firstDay } : {}),
       }),
     ),
     ...outcome.history,

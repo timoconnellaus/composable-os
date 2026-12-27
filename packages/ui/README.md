@@ -33,6 +33,7 @@ What a screen is built from, and the hand-written element each replaces:
 | `weekly-times` (`WeeklyTimes`, ours: one row per time with its days as buttons; `WeekdayButtons` for the days alone) | a select of days, or a list of days with a time each |
 | `birth-date` (`BirthDate`, ours: Day, Month and Year) | a date input for a date of birth |
 | `ages-pick` (`AgesPick`, ours: "+ Ages", then "For ages 6 to 12") | two number inputs for a youngest and an oldest age |
+| `different-at` (`DifferentAt`, ours: "Same at every location", then the setting's own control for one location; nothing with one location) | a settings page per location, a column per location, a location select above a setting |
 | `who-pick` (`WhoPick`, ours: Anyone, New people, Coming back, Locals… and what each needs) | a select or checkboxes for who something is for |
 | `offer-price` (`OfferPrice`, ours: the usual price crossed out, the offer's, and what follows) | a struck-out price of its own |
 | `needs-pick` (`NeedsPick`, ours: "+ Needs", then "Needs Green belt or higher, for people under 17") | a list of levels or skills to tick for what something needs first |
@@ -46,6 +47,8 @@ What a screen is built from, and the hand-written element each replaces:
 | `empty` (`Empty`, `EmptyHeader`, `EmptyMedia`, `EmptyTitle`, `EmptyDescription`, `EmptyContent`) | a hand-built empty panel |
 | `empty-state` (ours, on `empty`: `title`, `description`, `icon`, `action`) | a "No … yet" line |
 | `button` `size="inline"` (ours) | a `<button>` styled as words in a sentence ("Try again") |
+| `page-skeleton` (`PageSkeleton`, ours: `shape` is `board`, `table`, `calendar`, `form`, `record`, `cards`, `stack` or `list`, and `inPage` for a part of another page; U54) | "Loading…", or an empty page while its data comes |
+| `load-more` (`LoadMore`, ours: `fetching`, and its own words if they are not "Load more"; U54) | a `Button` that fetches the rest of a list and says "Loading…" while it does |
 | `badge`, `tabs`, `alert-dialog`, `skeleton`, `separator`, `card`, `label` | their hand-rolled versions |
 
 These components are also the web base layer a client app copies (`blocks/ui-*`, ADR 0424):

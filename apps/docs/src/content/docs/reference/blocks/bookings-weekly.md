@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [bookings](/packs/bookings/screens/) |
 | Add it | `cos add bookings-weekly` |
 | Files | `weekly-staff.tsx`, `LICENSE` |
-| Depends on | [bookings-parts](/reference/blocks/bookings-parts/), [ui-button](/reference/blocks/ui-button/), [ui-field](/reference/blocks/ui-field/), [ui-queue](/reference/blocks/ui-queue/), [ui-search-select](/reference/blocks/ui-search-select/) |
+| Depends on | [bookings-parts](/reference/blocks/bookings-parts/), [ui-button](/reference/blocks/ui-button/), [ui-field](/reference/blocks/ui-field/), [ui-page-skeleton](/reference/blocks/ui-page-skeleton/), [ui-queue](/reference/blocks/ui-queue/), [ui-search-select](/reference/blocks/ui-search-select/) |
 | Packages | `@composable-os/pack-bookings` |
 
 ## Operations it calls

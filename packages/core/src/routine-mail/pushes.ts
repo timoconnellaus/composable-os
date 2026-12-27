@@ -13,6 +13,7 @@
 //   Taken, it is not sent; anything else and the text is decided on its own, now.
 import { type CoreDatabase, flag } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
+import { CHAT_ALERT, CHAT_ALERTS_PER_DAY, chatAlertKind } from "../chat/alerts.ts";
 import { contactDecision, registerRefusal } from "../contact/decide.ts";
 import type { IntegrationRuntime } from "../integrations/runtime.ts";
 import { type Phone, phonesOf, pushTarget } from "../push/devices.ts";
@@ -109,7 +110,8 @@ async function claim(
     return null;
   };
   if (row.until_at !== null && row.until_at <= now) return done("expired", null);
-  const kind = kinds.get(row.kind);
+  const chat = row.kind === CHAT_ALERT;
+  const kind = chat ? chatAlertKind : kinds.get(row.kind);
   if (!kind?.on || !kind.packOn || !kind.channels.push) return done("off", null);
   const refused = await registerRefusal(db, {
     person: row.recipient_person_id,
@@ -121,6 +123,7 @@ async function claim(
   const phones = await phonesOf(db, { person: row.recipient_person_id }, now);
   if (!phones.length) return done("no_channel", "not signed in on the app with alerts allowed");
   if (!row.subject) return done("failed", "it has no words");
+  const limit = chat ? CHAT_ALERTS_PER_DAY : PUSHES_PER_DAY;
   const day = new Date(Date.parse(now) - 86_400_000).toISOString();
   const claimed = await db
     .updateTable("core_routine_mail")
@@ -135,10 +138,12 @@ async function claim(
           .select((o) => o.fn.countAll<number>().as("n"))
           .where("o.channel", "=", "push")
           .where("o.recipient_key", "=", row.recipient_key)
+          // Chats have a count of their own: they never use up what a cancelled class needs.
+          .where("o.kind", chat ? "=" : "!=", CHAT_ALERT)
           .where("o.claimed_at", ">", day)
           .where("o.id", "!=", id),
         "<",
-        PUSHES_PER_DAY,
+        limit,
       ),
     )
     .executeTakeFirst();
@@ -151,7 +156,7 @@ async function claim(
       .where("updated_at", "=", row.updated_at)
       .executeTakeFirst();
     // Unchanged, so it was the day's count that refused it; else another run has it.
-    return same ? done("over_limit", `they have had ${PUSHES_PER_DAY} alerts today`) : null;
+    return same ? done("over_limit", `they have had ${limit} alerts today`) : null;
   }
   const screen = kind.spec.open?.screen;
   return {

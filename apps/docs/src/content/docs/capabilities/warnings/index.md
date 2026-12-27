@@ -36,6 +36,10 @@ follows, and the person reads it in plain words, with a way to answer. Everythin
 - Payments of a plan are paused and started again through the payment provider, as staff would do it.
   While any suspension that stops payments stands, what the person holds stays paused. Every hour the host
   checks that, asks again for anything the provider didn't confirm, and tells owners which payments go on.
+- Someone who leaves while their payments are stopped by a suspension leaves at once, with no notice to pay.
+  A plan still waiting for a health answer takes its first payment after the suspension as well.
+- An owner may always suspend, end a membership or take a step back. A business can let managers do it too:
+  the accounts marked as a manager in Settings, Users.
 - A set fee is a waiting charge ([Joining fees and late payments](/capabilities/late-payments/)).
 
 ## Main flows

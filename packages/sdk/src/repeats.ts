@@ -30,9 +30,13 @@ import type { ExtensionManifest, ObjectManifest } from "./manifest.ts";
  *   looks again.
  * - `last`: what came of the last one, for a message: the class (`on`), why it was not booked
  *   (`reason`; `waiting` when it joined the waitlist, empty when it was booked) and when (`at`).
+ * - `copies`: fields of the same name on both, given to every record made (who comes with a child).
  * - `kept`: a number setting, the most places of one class repeats may take; empty is all of them.
  * - `allowed`: a select setting with the options `everyone`, `plans` and `nobody`, who may set one
  *   themselves; with `plans`, those whose plan gives the term `held` (`allowance.holds.windows`).
+ *
+ * An object also `located` by a field of its own is for the classes at that location only (ADR
+ * 2281): the host copies it from the class, and says in its suggestion where the class moved to.
  */
 export interface RepeatsSpec {
   makes: string;
@@ -56,6 +60,7 @@ export interface RepeatsSpec {
   through: string;
   nextAt: string;
   last: { on: string; reason: string; at: string };
+  copies?: readonly string[];
   kept?: string;
   allowed?: { setting: string; held: string };
 }
@@ -89,6 +94,7 @@ export const repeatsManifestSchema = z
     through: name,
     nextAt: name,
     last: z.object({ on: name, reason: name, at: name }).strict(),
+    copies: z.array(name).max(10).optional(),
     kept: name.optional(),
     allowed: z.object({ setting: name, held: name }).strict().optional(),
   })
@@ -175,6 +181,13 @@ export function checkObjectRepeats(
   check(own, "last.on", r.last.on, "relation", { to: claimed, ...kept });
   check(own, "last.reason", r.last.reason, "text", kept);
   check(own, "last.at", r.last.at, "datetime", kept);
+  for (const field of r.copies ?? []) {
+    const mine = Object.hasOwn(object.fields, field) ? object.fields[field] : undefined;
+    const theirs = Object.hasOwn(makes.fields, field) ? makes.fields[field] : undefined;
+    if (!mine || mine.type !== theirs?.type || mine.to !== theirs?.to) {
+      contract(`${rp}.copies`, `"${field}" must be the same field of ${name} and ${r.makes}`);
+    }
+  }
   if (series && !objectNamed(series)?.recurring) {
     contract(`${rp}.series`, `"${series}" must be recurring: a repeat follows a weekly one`);
   }

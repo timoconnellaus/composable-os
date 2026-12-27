@@ -13,6 +13,7 @@ import {
 } from "../agreements/people.ts";
 import { queueMergeAllowances } from "../allowance/people.ts";
 import { assignOwner, recordAssignment } from "../assignment/index.ts";
+import { mergeChatStatements } from "../chat/private.ts";
 import { mergeChoiceStatements } from "../contact/register.ts";
 import { queueMergeCustomers } from "../customers/merge.ts";
 import { queueEraseVisits, queueMergeVisits } from "../door/people.ts";
@@ -41,6 +42,7 @@ import {
 import { queueMergeMeasures } from "../journeys/measures.ts";
 import { queueMergeSignals } from "../journeys/signals.ts";
 import { listInputSchema, pageSchema, runListQuery, selectFields } from "../list.ts";
+import { queueEraseHome, queueMergeHome } from "../locations/home.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { queueMergeOrders } from "../orders/merge.ts";
 import { queueMergeOutside } from "../outside/erase.ts";
@@ -1264,6 +1266,7 @@ export const personMerge = defineOperation({
     queueMergeLinks(ctx, survivor.id, merged.id, plan);
     // Holds and what they can book (ADR 2060): a live hold on either keeps holding them.
     queueMergePersonStops(ctx, survivor.id, merged.id);
+    queueMergeHome(ctx, survivor.id, merged.id);
     queueMergeProof(ctx, survivor.id, merged.id);
     // What their family asked, signed and was told (stage 163, ADR 2230).
     queueMergeFamily(ctx, survivor.id, merged.id);
@@ -1375,6 +1378,8 @@ export const personMerge = defineOperation({
     queueMoveLinks(ctx, "person", merged.id, survivor.id);
     // Its parties move too (ADR 1141): on each record, in the same role, once.
     queueMoveParties(ctx, "person", merged.id, survivor.id);
+    // One chat with the business, and with each member of staff, is left (ADR 2193).
+    ctx.write(...mergeChatStatements(ctx.db, survivor.id, merged.id));
     // Their conversations follow the Person (stage 36, ADR 0740); a concurrent inbox write
     // that read the old version fails, not this.
     ctx.write(
@@ -1599,6 +1604,7 @@ export const personErase = defineOperation({
       .executeTakeFirst()) as { n: number } | undefined;
     queueEraseLinks(ctx, ids, leftAlone);
     queueErasePersonStops(ctx, ids);
+    queueEraseHome(ctx, ids);
     queueEraseProof(ctx, ids);
     queueEraseFamily(ctx, ids, subject.addresses);
     queueEraseOwing(ctx, ids);

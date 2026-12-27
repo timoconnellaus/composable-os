@@ -27,7 +27,9 @@
     ],
     "features": {},
     "setup": {
+      "bookings:settings:cancelling": { "kind": "settings", "hash": "3h6c6bq4h7vb43gb" },
       "bookings:settings:overlap": { "kind": "settings", "hash": "pds61q3801t3vrqr" },
+      "bookings:settings:waitlist": { "kind": "settings", "hash": "8qfeznff6dh0x6k2" },
       "core:member-app": {
         "kind": "settings",
         "hash": "mpqrksda2bmkh4t9"
@@ -128,7 +130,8 @@
       "pipelines:source:referral": {
         "kind": "record",
         "hash": "8vhyn0y1pzfbb8s1"
-      }
+      },
+      "rostering:certificates:start": { "kind": "call", "hash": "wq4whfe4y8vekcjy" }
     }
   },
   "fixture": {

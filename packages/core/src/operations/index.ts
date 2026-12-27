@@ -39,6 +39,7 @@ import { campaignOperations } from "./campaign.ts";
 import { capacityOperations } from "./capacity.ts";
 import { capacityEntryOperations } from "./capacity-entry.ts";
 import { carerOperations } from "./carer.ts";
+import { chatOperations } from "./chat.ts";
 import { checklistOperations } from "./checklist.ts";
 import { checklistDayOperations } from "./checklist-days.ts";
 import { circleOperations } from "./circle.ts";
@@ -70,6 +71,8 @@ import { fileOperations } from "./file.ts";
 import { financeOperations } from "./finance.ts";
 import { followUpOperations } from "./follow-up.ts";
 import { giftCardOperations } from "./gift-card.ts";
+import { healthOperations } from "./health.ts";
+import { homeLocationOperations } from "./home-location.ts";
 import { importOperations } from "./import.ts";
 import { importRecordsOperations } from "./import-records.ts";
 import { inboxOperations } from "./inbox.ts";
@@ -82,17 +85,21 @@ import { invoiceOrderOperations } from "./invoice-orders.ts";
 import { journeyOperations } from "./journey.ts";
 import { judgeOperations } from "./judge.ts";
 import { locationOperations } from "./location.ts";
+import { locationPriceOperations } from "./location-prices.ts";
+import { locationValueOperations } from "./location-values.ts";
 import { meOperations } from "./me.ts";
 import { meAttentionOperations } from "./me-attention.ts";
 import { meCalendarOperations } from "./me-calendar.ts";
 import { meCalendarFeedOperations } from "./me-calendar-feed.ts";
 import { meDocumentsOperations } from "./me-documents.ts";
+import { meHealthOperations } from "./me-health.ts";
 import { mePhoneOperations } from "./me-phone.ts";
 import { mePortalOperations } from "./me-portal.ts";
 import { meWarningsOperations } from "./me-warnings.ts";
 import { mediaOperations } from "./media.ts";
 import { mediaVideoOperations } from "./media-video.ts";
 import { memoryOperations } from "./memory.ts";
+import { missesOperations } from "./misses.ts";
 import { myOperations } from "./my.ts";
 import { myWriteOperations } from "./my-write.ts";
 import { needsOperations } from "./needs.ts";
@@ -144,6 +151,7 @@ import { searchOperations } from "./search.ts";
 import { settingsOperations } from "./settings.ts";
 import { setupOperations } from "./setup.ts";
 import { staffingOperations } from "./staffing.ts";
+import { staffingCertificateOperations } from "./staffing-certificates.ts";
 import { staffingFeedOperations } from "./staffing-feed.ts";
 import { staffingFitOperations } from "./staffing-fit.ts";
 import { staffingFreeOperations } from "./staffing-free.ts";
@@ -170,9 +178,11 @@ import { trashOperations } from "./trash.ts";
 import { updateOperations } from "./update.ts";
 import { userOperations } from "./user.ts";
 import { userEmailOperations } from "./user-email.ts";
+import { userPlaceOperations } from "./user-places.ts";
 import { viewOperations } from "./view.ts";
 import { voiceOperations } from "./voice.ts";
 import { waitlistOperations } from "./waitlist.ts";
+import { waitlistOfferOperations } from "./waitlist-offers.ts";
 import { warningOperations } from "./warning.ts";
 import { warningBackOperations } from "./warning-back.ts";
 import { warningGiveOperations } from "./warning-give.ts";
@@ -186,6 +196,7 @@ export const coreOperations = [
   ...affiliationOperations,
   ...trashOperations,
   ...userOperations,
+  ...userPlaceOperations,
   ...inviteOperations,
   ...practitionerOperations,
   ...userEmailOperations,
@@ -211,6 +222,9 @@ export const coreOperations = [
   ...contentOperations,
   ...ackOperations,
   ...locationOperations,
+  ...locationValueOperations,
+  ...locationPriceOperations,
+  ...homeLocationOperations,
   ...openingHoursOperations,
   ...mediaOperations,
   ...mediaVideoOperations,
@@ -243,6 +257,7 @@ export const coreOperations = [
   ...automationOperations,
   ...automationBindingOperations,
   ...myWriteOperations,
+  ...chatOperations,
   ...circleOperations,
   ...restrictedOperations,
   ...publicReadOperations,
@@ -250,6 +265,7 @@ export const coreOperations = [
   ...intakeOperations,
   ...stateResolveOperations,
   ...timedMoveOperations,
+  ...missesOperations,
   ...notificationOperations,
   ...notificationDeliveryOperations,
   ...assistantOperations,
@@ -289,6 +305,8 @@ export const coreOperations = [
   ...warningGiveOperations,
   ...warningBackOperations,
   ...meWarningsOperations,
+  ...healthOperations,
+  ...meHealthOperations,
   ...proofOperations,
   ...doorOperations,
   ...noteOperations,
@@ -318,6 +336,7 @@ export const coreOperations = [
   ...meCalendarFeedOperations,
   ...staffingHoursOperations,
   ...staffingFitOperations,
+  ...staffingCertificateOperations,
   ...staffingFreeOperations,
   ...staffingLeaveOperations,
   ...staffingPayOperations,
@@ -339,6 +358,7 @@ export const coreOperations = [
   ...allowanceOperations,
   ...bringOperations,
   ...waitlistOperations,
+  ...waitlistOfferOperations,
   ...repeatOperations,
   ...agreementOperations,
   ...agreementAcceptanceOperations,

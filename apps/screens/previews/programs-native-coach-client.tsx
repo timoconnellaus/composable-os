@@ -22,6 +22,7 @@ export default function Preview() {
       personId={MEMBER.id}
       name={MEMBER.name}
       onOpen={() => undefined}
+      onProgress={() => undefined}
     />
   );
 }

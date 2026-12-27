@@ -12,6 +12,7 @@ import {
   type BringManifest,
   type BringOfManifest,
   type CalendarEntryManifest,
+  type CancelRuleManifest,
   type CapacityManifest,
   type ChecklistsManifest,
   type CircleManifest,
@@ -55,6 +56,7 @@ import {
   type UniqueManifest,
   type WhoCanManifest,
   type WorkedOnManifest,
+  type WorksAtManifest,
 } from "@composable-os/sdk";
 import {
   compileFormula,
@@ -161,6 +163,7 @@ export interface ObjectDefinitionJson {
   claims?: ClaimsManifest;
   unique?: UniqueManifest;
   limits?: LimitsManifest;
+  cancelRule?: CancelRuleManifest;
   repeats?: RepeatsManifest;
   recurring?: RecurringScheduleManifest;
   /** A shift (stage 45, ADR 0621), as declared. */
@@ -177,6 +180,7 @@ export interface ObjectDefinitionJson {
   keepsHours?: KeepsHoursManifest;
   /** Which location each record is at (stage 64, ADR 0911), as declared. */
   located?: LocatedManifest;
+  worksAt?: WorksAtManifest;
   /** Paths that must name the same location (ADR 0911), as declared. */
   agree?: AgreeManifest;
   /** Events in a customer's calendar feed (stage 62, ADR 0891), as declared. */
@@ -206,6 +210,9 @@ export interface ObjectDefinitionJson {
         }
       | undefined;
     private?: true | "alone" | { field: string; in: string[] } | undefined;
+    teamWrites?: boolean | undefined;
+    adults?: boolean | undefined;
+    carers?: { named?: string[] | undefined; write?: string[] | undefined } | undefined;
   };
   /** Who on the staff looks after the Person a record is about (ADR 0831), its states resolved. */
   team?: { person: string; staff: string[]; live?: { field: string; states: string[] } };
@@ -1050,6 +1057,7 @@ function allowanceDefinition(object: ObjectState): ObjectDefinition["allowance"]
         object: qualify(s.object),
         when: (s.when ?? []).map((c) => ({ ...c })),
         ...(s.apart ? { apart: { ...s.apart } } : {}),
+        ...(s.takes ? { takes: s.takes } : {}),
       })),
       ...(h.from ? { from: h.from } : {}),
       ...(h.until ? { until: h.until } : {}),
@@ -1057,6 +1065,8 @@ function allowanceDefinition(object: ObjectState): ObjectDefinition["allowance"]
       ...(h.zone ? { zone: h.zone } : {}),
       emptyIsUnlimited: h.emptyIsUnlimited === true,
       ...(h.windows ? { windows: { ...h.windows } } : {}),
+      ...(h.starts ? { starts: { ...h.starts } } : {}),
+      ...(h.within ? { within: h.within } : {}),
     };
   }
   const sp = declared.spends;
@@ -1075,6 +1085,18 @@ function allowanceDefinition(object: ObjectState): ObjectDefinition["allowance"]
     ...(sp.units ? { units: { field: sp.units.field, from: [...sp.units.from] } } : {}),
     ...(sp.owed ? { owed: { ...sp.owed } } : {}),
     ...(sp.released ? { released: sp.released } : {}),
+    came: [...(sp.came ?? [])],
+    ...(sp.makeUp
+      ? {
+          makeUp: {
+            ...sp.makeUp,
+            object: qualify(sp.makeUp.object),
+            ...(sp.makeUp.terms
+              ? { terms: { ...sp.makeUp.terms, object: qualify(sp.makeUp.terms.object) } }
+              : {}),
+          },
+        }
+      : {}),
   };
 }
 
@@ -1092,6 +1114,15 @@ function capacityDefinition(object: ObjectState, own: FieldState[]): ObjectDefin
     show: declared.show ?? "availability",
     ...(declared.lowAt !== undefined ? { lowAt: declared.lowAt } : {}),
     ...(declared.showSetting ? { showSetting: declared.showSetting } : {}),
+    ...(declared.going
+      ? {
+          going: {
+            setting: declared.going.setting,
+            until: nameOf(declared.going.until),
+            when: { field: nameOf(declared.going.when.field), in: declared.going.when.in },
+          },
+        }
+      : {}),
     releaseOnRefund: declared.releaseOnRefund ?? true,
   };
 }
@@ -1188,6 +1219,28 @@ function claimsDefinition(
               promotedAt: named(waitlist.promotedAt),
               passedOverAt: named(waitlist.passedOverAt),
               passedOverReason: named(waitlist.passedOverReason),
+              order: named(waitlist.order),
+              most: waitlist.most,
+              drop: waitlist.drop
+                ? { ...waitlist.drop, until: named(waitlist.drop.until) as string }
+                : undefined,
+              offers: waitlist.offers
+                ? {
+                    ...waitlist.offers,
+                    askedAt: named(waitlist.offers.askedAt) as string,
+                    answerBy: named(waitlist.offers.answerBy) as string,
+                    answer: named(waitlist.offers.answer) as string,
+                    answeredAt: named(waitlist.offers.answeredAt) as string,
+                    toldAt: named(waitlist.offers.toldAt) as string,
+                    // An object of the same extension: its own fields keep their names.
+                    watch: waitlist.offers.watch
+                      ? {
+                          ...waitlist.offers.watch,
+                          object: `${object.extensionId}.${waitlist.offers.watch.object}`,
+                        }
+                      : undefined,
+                  }
+                : undefined,
             },
           }
         : {}),
@@ -1351,7 +1404,7 @@ function locatedDefinition(
   };
   const at = located?.field ?? located?.path;
   return {
-    ...(at ? { located: path(at) } : {}),
+    ...(at ? { located: { ...path(at), ...(located?.copied ? { copied: true } : {}) } } : {}),
     ...(agree?.length ? { agree: agree.map((r) => ({ a: path(r.a), b: path(r.b) })) } : {}),
   };
 }
@@ -1520,6 +1573,8 @@ function sellableDefinition(object: ObjectState, own: FieldState[]): ObjectDefin
         }
       : {}),
     ...(declared.onePerPerson ? { onePerPerson: nameOf(declared.onePerPerson) } : {}),
+    // Its paths stay as declared, as moves' do.
+    usedIn: declared.usedIn ?? "online",
     // Paths (`event.startsAt`) stay as declared, as moves' do; a field of the object is named.
     finance: finance.at?.includes(".") === false ? { ...finance, at: nameOf(finance.at) } : finance,
     // Paths (`class.classType.dropInPrice`) stay as declared: the host's path reader names each
@@ -1536,6 +1591,16 @@ function sellableDefinition(object: ObjectState, own: FieldState[]): ObjectDefin
             ...(declared.moves.order ? { order: nameOf(declared.moves.order) } : {}),
             ...(declared.moves.guest ? { guest: true } : {}),
             ...(declared.moves.holdCap ? { holdCap: { ...declared.moves.holdCap } } : {}),
+            ...(declared.moves.hold ? { hold: { ...declared.moves.hold } } : {}),
+            ...(declared.moves.paidAt ? { paidAt: nameOf(declared.moves.paidAt) } : {}),
+            ...(declared.moves.tool
+              ? {
+                  tool: {
+                    price: declared.moves.tool.price === true,
+                    sets: (declared.moves.tool.sets ?? []).map(nameOf),
+                  },
+                }
+              : {}),
           },
         }
       : {}),
@@ -1601,6 +1666,7 @@ function sellableDefinition(object: ObjectState, own: FieldState[]): ObjectDefin
                   },
                 }
               : {}),
+            ...(declared.recurring.leaving ? { leaving: declared.recurring.leaving } : {}),
             ...(declared.recurring.payDay ? { payDay: { ...declared.recurring.payDay } } : {}),
             ...(declared.recurring.tooOld ? { tooOld: { ...declared.recurring.tooOld } } : {}),
             ...(declared.recurring.grants
@@ -1660,6 +1726,7 @@ function registryField(field: FieldState, object: string): FieldDefinition {
     ...(def.default !== undefined ? { default: def.default } : {}),
     ...(def.defaultSetting ? { defaultSetting: def.defaultSetting } : {}),
     ...(def.personApproves ? { personApproves: true } : {}),
+    ...(def.byLocation ? { byLocation: true } : {}),
     ...(def.lockedIn?.length ? { lockedIn: [...def.lockedIn] } : {}),
     ...(def.board ? { board: true } : {}),
     ...(def.to ? { to: def.to } : {}),
@@ -1886,6 +1953,7 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
       ...claimsDefinition(object, own),
       ...(object.definition.unique?.length ? { unique: object.definition.unique } : {}),
       ...(object.definition.limits ? { limits: object.definition.limits } : {}),
+      ...(object.definition.cancelRule ? { cancelRule: object.definition.cancelRule } : {}),
       ...repeatsDefinition(object),
       ...recurringDefinition(object),
       ...staffedDefinition(object, own),
@@ -1895,6 +1963,7 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
       ...occupiesDefinition(object, own),
       ...(object.definition.keepsHours ? { keepsHours: object.definition.keepsHours } : {}),
       ...locatedDefinition(object, own),
+      ...(object.definition.worksAt ? { worksAt: object.definition.worksAt } : {}),
       ...(object.definition.calendarEntry
         ? {
             calendarEntry: {

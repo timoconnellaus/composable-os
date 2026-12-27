@@ -73,7 +73,7 @@ Set fees and "keep going" say to ask a lawyer first. A business that sets none c
 ## Not here
 
 Warnings made by themselves from cameras or doors; a fee nobody pressed for; a suspension from one
-location only (a class has no location on main until stage 168); a message as a text or a phone alert.
+location only (a hold covers the whole business); a message as a text or a phone alert.
 
 ## Done when
 

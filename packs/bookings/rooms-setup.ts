@@ -2,6 +2,8 @@
 // themselves, how, and for how much. Which plans include a room is the Memberships pack's to say, on
 // the same screen (x.memberships.roomPlans).
 import {
+  ADULT_MOST_MAX,
+  ADULT_UNDER_MAX,
   AGE_MAX_YEARS,
   defineTool,
   needsIn,
@@ -64,6 +66,24 @@ const settings = {
   agesFrom: z.number().int().min(0).max(AGE_MAX_YEARS).nullable().default(null),
   agesTo: z.number().int().min(0).max(AGE_MAX_YEARS).nullable().default(null),
   agesIn: z.enum(["years", "months"]).default("years"),
+  // An adult with a child (stage 167): null follows Settings, Ages and families.
+  adultUnder: z
+    .number()
+    .int()
+    .min(0)
+    .max(ADULT_UNDER_MAX)
+    .nullable()
+    .default(null)
+    .describe("Under this age an adult must be with them. 0: nobody; null: the usual setting"),
+  adultMost: z.number().int().min(1).max(ADULT_MOST_MAX).nullable().default(null),
+  adultPlace: z.enum(["stays", "place"]).nullable().default(null),
+  bookingTick: z
+    .string()
+    .trim()
+    .max(300)
+    .nullable()
+    .default(null)
+    .describe("Words ticked before it is booked"),
 };
 
 export const roomSetup = defineTool({
@@ -75,9 +95,13 @@ export const roomSetup = defineTool({
   input: z.object({}),
   output: z.object({
     currency: z.string().nullable(),
+    locations: z
+      .array(z.object({ id: z.string(), name: z.string() }))
+      .describe("The open locations, the main one first; none while there is one"),
     rooms: z.array(
       z.object({
         id: z.string(),
+        location: z.string().nullable().describe("Where it is; null while there is one"),
         ...settings,
         needs: needsOut.nullable().describe("A level or a skill somebody has first; null: nothing"),
         photo: z.object({ media: z.string() }).passthrough().nullable(),
@@ -97,12 +121,13 @@ export const roomSetup = defineTool({
       sort: { field: "name", direction: "asc" },
       limit: 100,
     });
-    const [lengths, booked] = await Promise.all([
+    const [lengths, open, booked] = await Promise.all([
       lengthsOfRooms(
         ctx,
         "record.list",
         found.items.map((r) => r.id),
       ),
+      ctx.ops.call<{ items: { id: string; name: string; state: string }[] }>("location.list", {}),
       ctx.ops.call<ListShape>("record.list", {
         object: "bookings.roombooking",
         filter: {
@@ -115,8 +140,11 @@ export const roomSetup = defineTool({
         limit: 200,
       }),
     ]);
+    const places = open.items.filter((l) => l.state === "open");
+    const several = places.length > 1;
     return {
       currency: found.currency ?? null,
+      locations: several ? places.map(({ id: at, name }) => ({ id: at, name })) : [],
       rooms: found.items.map((r) => {
         const v = r.values;
         const own = lengths.get(r.id) ?? [];
@@ -137,6 +165,7 @@ export const roomSetup = defineTool({
         }
         return {
           id: r.id,
+          location: several ? text(v.location) : null,
           name: facts.name,
           about: facts.about,
           photo: facts.photo,
@@ -155,6 +184,10 @@ export const roomSetup = defineTool({
           agesFrom: num(v.agesFrom),
           agesTo: num(v.agesTo),
           agesIn: facts.ages.in,
+          adultUnder: num(v.adultUnder),
+          adultMost: num(v.adultMost),
+          adultPlace: text(v.adultPlace) as "stays" | "place" | null,
+          bookingTick: text(v.bookingTick),
           needs: needsIn(v.needs),
           exclusive: flag(v.exclusive),
           lengths: own.map((l) => ({
@@ -254,6 +287,10 @@ export const roomSave = defineTool({
     "the assistant or other code.",
   input: z.object({
     roomId: id.optional(),
+    location: id
+      .nullable()
+      .default(null)
+      .describe("Where it is; left out, as it is, or the only location there is"),
     ...settings,
     needs: needsSchema
       .nullable()
@@ -278,7 +315,7 @@ export const roomSave = defineTool({
   humanOnly: true,
   permission: TIMETABLE,
   async handler(input, ctx) {
-    const { roomId: given, lengths, times, photo, needs, bookable, ...rest } = input;
+    const { roomId: given, lengths, times, photo, needs, bookable, location, ...rest } = input;
     if (bookable && !lengths.length) {
       throw new OpsCallError("invalid_input", "Add how long it can be booked for first.", {
         field: "lengths",
@@ -289,8 +326,10 @@ export const roomSave = defineTool({
         field: "agesFrom",
       });
     }
+    rest.bookingTick ||= null;
     const values = {
       ...rest,
+      ...(location === null ? {} : { location }),
       ...(photo === undefined ? {} : { photo }),
       ...(needs === undefined ? {} : { needs: needsStored(needs) }),
     };

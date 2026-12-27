@@ -9,17 +9,12 @@
 // customer asks for themselves or a child linked to them.
 import { fillNumbers, GEAR_PAID, GEAR_WAYS, gearChoicesOf, knowWords } from "@composable-os/sdk";
 import { z } from "zod";
-import {
-  type BringSource,
-  bringSources,
-  documentIn,
-  gearAsked,
-  lastAnswers,
-  startFrom,
-} from "../bring/gear.ts";
+import { bringSources, documentIn, gearAsked, lastAnswers, startFrom } from "../bring/gear.ts";
 import { numbersSaid } from "../bring/numbers.ts";
 import { NotFoundError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
+import { locationOfRecord } from "../locations/index.ts";
+import { recordAt } from "../locations/values.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { loadOrderCurrency } from "../orders/settings.ts";
 import { pathReader } from "../records/windows.ts";
@@ -138,7 +133,9 @@ export const bringOptions = defineOperation({
     const said = new Map(
       gearChoicesOf(documentIn(values[spec.choices])).map((c) => [c.item, c] as const),
     );
-    const numbers = sources.length ? await numbersSaid(ctx.db, sources) : [];
+    const numbers = sources.length
+      ? await numbersSaid(ctx.db, sources, await paths.location())
+      : [];
     const noMoney = byRoleAlone(ctx);
     const paid = GEAR_PAID.find((one) => one === values[spec.paid]) ?? null;
     return {
@@ -179,6 +176,10 @@ export const wordingNumbers = defineOperation({
       .object({ object: z.string().min(1).max(81), id: z.string().min(1).max(64) })
       .optional()
       .describe("A record that may have numbers of its own"),
+    at: z
+      .object({ object: z.string().min(1).max(81), id: z.string().min(1).max(64) })
+      .optional()
+      .describe("A record at a location (a class): the numbers as they are there"),
   }),
   output: z.object({
     numbers: z.array(z.object({ name: z.string(), words: z.string(), label: z.string() })),
@@ -190,16 +191,22 @@ export const wordingNumbers = defineOperation({
   hostInternal: true,
   mcp: { idempotent: true },
   async handler(input, ctx) {
-    const of: Pick<BringSource, "object" | "values">[] = [];
-    if (input.of) {
-      const object = getObject(input.of.object);
-      if (!object) throw new ValidationError("No such kind of record", { field: "of" });
-      await readable(ctx, object.name, input.of.id);
-      const reader = orgReader(ctx.db);
-      const found = await loadRecord(reader, object, input.of.id);
-      if (found) of.push({ object, values: found.values });
-    }
-    const numbers = await numbersSaid(ctx.db, of);
+    const load = async (field: "of" | "at") => {
+      const named = input[field];
+      if (!named) return null;
+      const object = getObject(named.object);
+      if (!object) throw new ValidationError("No such kind of record", { field });
+      await readable(ctx, object.name, named.id);
+      const found = await loadRecord(orgReader(ctx.db), object, named.id);
+      return found ? { object, id: named.id, values: found.values } : null;
+    };
+    const at = await load("at");
+    const location = at ? await locationOfRecord(ctx, at.object, at.values) : null;
+    const own = await load("of");
+    const of = own
+      ? [{ ...own, values: await recordAt(ctx.db, own.object, own.id, own.values, location) }]
+      : [];
+    const numbers = await numbersSaid(ctx.db, of, location);
     return { numbers, texts: input.texts.map((t) => fillNumbers(t, numbers)) };
   },
 });

@@ -33,6 +33,7 @@ import {
   type AgeRefusal,
   type AgreeInput,
   type AgreementsHooks,
+  accountErrorWords,
   ageRefusal,
   agreementRefusal,
   askFor,
@@ -64,14 +65,17 @@ import type {
 import {
   afterWords,
   allowsWords,
+  cancelWords,
   everyOf,
   feeRows,
+  joinRows,
   leadPrice,
   leadPriceWords,
   lengthWords,
   needOf,
   needsLineOf,
   offered,
+  openPrice,
   PLAN,
   paymentRows,
   planOffer,
@@ -80,6 +84,7 @@ import {
   shownPrice,
   thenWords,
   todayWords,
+  worksWhere,
 } from "@composable-os/pack-memberships/client";
 import { t } from "@composable-os/pack-memberships/messages";
 import { ChevronRightIcon } from "lucide-react";
@@ -87,10 +92,11 @@ import { type FormEvent, type ReactNode, useState } from "react";
 import { Alert, AlertTitle } from "../ui-alert/alert.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
-import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
+import { Field, FieldDescription, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
 import { PageBack, PageBackMark } from "../ui-page-layout/page-layout.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { Pressable } from "../ui-pressable/pressable.tsx";
 import { RadioGroup, RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
 import { GuestAgreementStep, MemberAgreementStep } from "../web-agree/agreement-step.tsx";
@@ -190,7 +196,7 @@ export function Plans({ planId, forPersonId, ...props }: PlansProps) {
     return (
       <section className="grid gap-6" aria-label="Memberships">
         {childId ? who : null}
-        <p aria-busy="true">Loading the memberships…</p>
+        <PageSkeleton inPage shape="cards" label="the memberships" />
       </section>
     );
   }
@@ -278,7 +284,13 @@ export function Plans({ planId, forPersonId, ...props }: PlansProps) {
 
 /** What a plan gives, in a line, with who it is for and what they need first. */
 const linesOf = (plan: Plan) =>
-  [plan.summary ?? allowsWords(plan), forWords(plan.who), plan.ages, needsLineOf(plan)]
+  [
+    plan.summary ?? allowsWords(plan),
+    forWords(plan.who),
+    plan.ages,
+    needsLineOf(plan),
+    worksWhere(plan),
+  ]
     .filter(Boolean)
     .join(" · ");
 
@@ -360,11 +372,14 @@ function PriceChoice({
   plan,
   currency,
   chosen,
+  cancel,
 }: {
   price: PlanPrice;
   plan: Plan;
   currency: string | null;
   chosen: boolean;
+  /** How to cancel a price with no length. */
+  cancel: string;
 }) {
   const shown = shownPrice(price, currency, plan.showAs);
   const offer = offered(price, currency);
@@ -379,7 +394,7 @@ function PriceChoice({
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="font-medium">{lengthWords(price)}</span>
         <span className="text-sm text-muted-foreground">
-          {[forWords(price.who), afterWords(price, price.next, currency)]
+          {[forWords(price.who), afterWords(price, price.next, currency, cancel)]
             .filter(Boolean)
             .join(" · ")}
         </span>
@@ -404,6 +419,66 @@ function PriceChoice({
         </span>
       )}
     </FieldLabel>
+  );
+}
+
+/** Today, or a day they choose: the first payment is taken then (stage 161, ADR 2213). */
+function StartDay({
+  id,
+  choice,
+  value,
+  onChange,
+}: {
+  id: string;
+  choice: { from: string; to: string };
+  /** YYYY-MM-DD; null: today. */
+  value: string | null;
+  onChange: (day: string | null) => void;
+}) {
+  const days = [
+    { key: "today", label: t("gym.memberships.plans.startToday") },
+    { key: "later", label: t("gym.memberships.plans.startLater") },
+  ];
+  return (
+    <div className="grid gap-2">
+      <RadioGroup
+        className="gap-0"
+        value={value ? "later" : "today"}
+        onValueChange={(key) => onChange(key === "later" ? choice.from : null)}
+        aria-label={t("gym.memberships.plans.startWhen")}
+      >
+        {days.map((day) => (
+          <div key={day.key} className="flex min-h-11 items-center gap-3">
+            <RadioGroupItem id={`start-${id}-${day.key}`} value={day.key} />
+            <FieldLabel className="flex-1 cursor-pointer" htmlFor={`start-${id}-${day.key}`}>
+              {day.label}
+            </FieldLabel>
+          </div>
+        ))}
+      </RadioGroup>
+      {value ? (
+        <Field className="max-w-xs gap-1">
+          <FieldLabel htmlFor={`start-day-${id}`}>{t("gym.memberships.plans.startDay")}</FieldLabel>
+          <Input
+            id={`start-day-${id}`}
+            type="date"
+            min={choice.from}
+            max={choice.to}
+            value={value}
+            aria-describedby={`start-day-${id}-help`}
+            onChange={(e) => {
+              if (e.target.value) onChange(e.target.value);
+            }}
+          />
+          <FieldDescription id={`start-day-${id}-help`}>
+            {t("gym.memberships.plans.startDayHelp", {
+              from: formatDay(choice.from),
+              to: formatDay(choice.to),
+            })}
+          </FieldDescription>
+        </Field>
+      ) : null}
+    </div>
   );
 }
 
@@ -447,12 +522,18 @@ function PlanPage({
   const [promo, setPromo] = useState<string | null>(null);
   // What must come first for this price: signing in, a card, a postcode.
   const need = needOf(plan, price);
+  // The day it starts; null: today. The plan says how far ahead one may be chosen.
+  const [startsOn, setStartsOn] = useState<string | null>(null);
   // One not theirs yet has no price of theirs to ask for.
-  const quote = memberships.useQuote(
+  const asks = price && !need ? { id: price.id, once } : null;
+  const theirs = { forPersonId: forChild?.personId, code: promo };
+  const quote = memberships.useQuote(plan.id, asks, { ...theirs, startsOn });
+  // The days they may start on are said by the quote for today, which stays while another loads.
+  const choice = memberships.useQuote(plan.id, asks, theirs).data?.startChoice ?? null;
+  // The notice is the plan's: the price with no length says it, whichever price is chosen.
+  const open = memberships.useQuote(
     plan.id,
-    price && !need ? { id: price.id, once } : null,
-    forChild?.personId,
-    promo ?? undefined,
+    openPrice(plan.prices.filter((p) => !needOf(plan, p))),
   );
   const [email, setEmail] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
@@ -509,6 +590,7 @@ function PlanPage({
               started: await forgetAfter(subscribe, {
                 plan: { object: PLAN, id: plan.id },
                 priceId: price.id,
+                ...(startsOn ? { startsOn } : {}),
                 returnUrl,
                 ...code,
                 ...(forChild ? { holderPersonId: forChild.personId } : {}),
@@ -802,6 +884,7 @@ function PlanPage({
                 plan={plan}
                 currency={currency}
                 chosen={p.id === price.id}
+                cancel={open.data ? cancelWords(open.data.leaving) : ""}
               />
             ))}
           </RadioGroup>
@@ -859,18 +942,26 @@ function PlanPage({
                 value={formatDay(comes.freeUntil)}
               />
             ) : null}
-            {comes?.committedUntil ? (
-              <Line
-                label={t("gym.memberships.plans.contract")}
-                value={t("gym.memberships.plans.contractToDay", {
-                  day: formatDay(comes.committedUntil),
-                })}
-              />
-            ) : null}
+            {comes
+              ? joinRows(comes).map((row) => (
+                  <Line key={row.label} label={row.label} value={row.value} />
+                ))
+              : null}
             {comes?.endsAt ? (
               <Line label={t("gym.memberships.plans.endsOn")} value={formatDay(comes.endsAt)} />
             ) : null}
           </dl>
+          {!forChild && choice ? (
+            <StartDay
+              id={plan.id}
+              choice={choice}
+              value={startsOn}
+              onChange={(day) => {
+                setStartsOn(day);
+                setProblem(null);
+              }}
+            />
+          ) : null}
           {need ? null : (
             <PromoCode
               value={promo}
@@ -902,7 +993,11 @@ function PlanPage({
             </p>
           ) : null}
           {problem ? <FieldError>{problem}</FieldError> : null}
-          {quote.error ? <FieldError>{t("gym.memberships.plans.noQuote")}</FieldError> : null}
+          {quote.error ? (
+            <FieldError>
+              {startsOn ? accountErrorWords(quote.error) : t("gym.memberships.plans.noQuote")}
+            </FieldError>
+          ) : null}
           <div className="sticky bottom-0 grid gap-2 border-t border-border bg-background pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             <div
               className={`flex flex-wrap items-baseline justify-between gap-x-4 ${need ? "" : "min-h-6"}`}

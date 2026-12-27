@@ -29,6 +29,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { EmptyState, ErrorState } from "#/components/empty-state";
 import { PageLayout, SaveBar } from "#/components/layout/page-layout";
+import { LocationPick, locationSearch } from "#/components/locations/location-pick";
 import {
   ChoiceRow,
   type HoursRow,
@@ -38,10 +39,15 @@ import {
   stretchesOf,
   WeekBars,
 } from "#/components/settings/opening-hours";
+import { opensWith, read } from "#/lib/page-reads";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/opening-hours/")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "form" },
+  validateSearch: locationSearch,
+  loaderDeps: ({ search }) => ({ ...search }),
+  loader: (page) =>
+    opensWith(page, [read("openingHours.get", page.deps), read("location.list", {})]),
   component: OpeningHoursPage,
 });
 
@@ -123,9 +129,10 @@ function problemsOf(hours: Hours, draft: Draft) {
 
 function OpeningHoursPage() {
   const { isAdmin } = Route.useRouteContext();
-  const hours = useOp("openingHours.get", {});
+  const { location } = Route.useSearch();
+  const hours = useOp("openingHours.get", location ? { location } : {});
   return (
-    <PageLayoutFor hours={hours.data} isAdmin={isAdmin}>
+    <PageLayoutFor key={location ?? "main"} hours={hours.data} isAdmin={isAdmin}>
       {hours.isError ? (
         <ErrorState
           title="Opening hours could not be loaded"
@@ -161,6 +168,7 @@ function PageLayoutFor({
 }
 
 function HoursEditor({ hours, isAdmin }: { hours: Hours; isAdmin: boolean }) {
+  const navigate = Route.useNavigate();
   const save = useOpMutation("openingHours.set", { invalidates: ["openingHours."] });
   // Null: nothing changed on this page, so what the host says is shown.
   const [edited, setEdited] = useState<Draft | null>(null);
@@ -173,11 +181,20 @@ function HoursEditor({ hours, isAdmin }: { hours: Hours; isAdmin: boolean }) {
   const shown = checked ? problems : { open: null, staffed: null, things: {} };
   const empty = hours.open === null && hours.staffed === null && !edited && !adding;
 
+  // One location's hours at a time. Not while something typed here would be lost.
+  const pick = (
+    <LocationPick
+      value={hours.location.id}
+      disabled={change !== null}
+      onChange={(id) => void navigate({ search: id ? { location: id } : {}, replace: true })}
+    />
+  );
+
   async function onSave() {
     setChecked(true);
     if (!change || problems.open || problems.staffed || Object.keys(problems.things).length) return;
     try {
-      await save.mutateAsync(change);
+      await save.mutateAsync({ ...change, location: hours.location.id });
       toast.success("Opening hours saved");
       setEdited(null);
       setChecked(false);
@@ -212,6 +229,7 @@ function HoursEditor({ hours, isAdmin }: { hours: Hours; isAdmin: boolean }) {
         ) : undefined
       }
     >
+      {empty ? <div className="pb-4 empty:hidden">{pick}</div> : null}
       {empty ? (
         <EmptyState
           icon={ClockIcon}
@@ -227,6 +245,7 @@ function HoursEditor({ hours, isAdmin }: { hours: Hours; isAdmin: boolean }) {
         />
       ) : (
         <div className="flex flex-col gap-4">
+          {pick}
           {isAdmin ? null : (
             <p className="text-sm text-muted-foreground">Only admins can change these.</p>
           )}
@@ -414,7 +433,7 @@ function SpecialDays({
           <ul className="divide-y" aria-label="Special days">
             {days.map((day) => (
               <li key={`${day.date} ${day.name}`}>
-                <SpecialDayRow day={day} />
+                <SpecialDayRow day={day} location={hours.location.id} />
               </li>
             ))}
           </ul>
@@ -434,7 +453,11 @@ function SpecialDays({
           ) : null}
           {isAdmin ? (
             <Button variant="outline" size="sm" className="max-md:min-h-11" asChild>
-              <Link to="/settings/opening-hours/$date" params={{ date: "new" }}>
+              <Link
+                to="/settings/opening-hours/$date"
+                params={{ date: "new" }}
+                search={{ location: hours.location.id }}
+              >
                 <PlusIcon />
                 Add a special day
               </Link>
@@ -449,7 +472,7 @@ function SpecialDays({
 /** How many days the list shows before "Show all". */
 const SHORT_LIST = 6;
 
-function SpecialDayRow({ day }: { day: Hours["days"][number] }) {
+function SpecialDayRow({ day, location }: { day: Hours["days"][number]; location: string }) {
   const words = (
     <>
       <span className="min-w-0 flex-1">
@@ -478,6 +501,7 @@ function SpecialDayRow({ day }: { day: Hours["days"][number] }) {
     <Link
       to="/settings/opening-hours/$date"
       params={{ date: day.date }}
+      search={{ location }}
       className="flex min-h-13 items-center gap-2 rounded-md py-2 hover:bg-accent/50 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
     >
       <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4">{words}</span>

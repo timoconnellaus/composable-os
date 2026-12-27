@@ -12,8 +12,15 @@ import { queueStopMail } from "../person-stops/mail.ts";
 import { untilDay } from "../person-stops/may.ts";
 import { cancelBookings, upcomingBookings } from "../person-stops/upcoming.ts";
 import { attachWarningPhoto } from "../photos/store.ts";
+import { forgoLeavingFee } from "../subscriptions/leaving.ts";
 import { queueWarningMail } from "../warnings/mail.ts";
-import { endMemberships, type PaymentStep, planPayments, standing } from "../warnings/payments.ts";
+import {
+  endMemberships,
+  heldSubscriptions,
+  type PaymentStep,
+  planPayments,
+} from "../warnings/payments.ts";
+import { standing } from "../warnings/standing.ts";
 import { assertMayDecide } from "../warnings/store.ts";
 import { subjectOf } from "../warnings/words.ts";
 import { endOf } from "./person-hold.ts";
@@ -138,7 +145,7 @@ export const warningGive = defineOperation({
     if (does !== "note" && !input.message) {
       throw new ValidationError("Write what they are told", { field: "message" });
     }
-    if (suspending || ending) assertMayDecide(ctx, settings);
+    if (suspending || ending) await assertMayDecide(ctx, settings);
     if (suspending && input.payments === "go" && settings.payments !== "go") {
       throw new ValidationError("Payments stop while someone is suspended", {
         field: "payments",
@@ -241,6 +248,12 @@ export const warningGive = defineOperation({
       });
     }
     const now = ending && from <= ctx.now;
+    // Somebody already leaving: ended by the business, so no leaving fee is owed (ADR 2212).
+    if (now) {
+      for (const { id: held } of await heldSubscriptions(ctx.db, input.personId)) {
+        await forgoLeavingFee(ctx, held);
+      }
+    }
     const db = ctx.db as Kysely<CoreDatabase>;
     return ctx.afterCommit(async () => {
       let payments: PaymentStep[] = [];

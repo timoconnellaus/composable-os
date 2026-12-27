@@ -10,6 +10,7 @@ import { waitlistMove } from "../capacity/waitlist.ts";
 import { ForbiddenError, ValidationError } from "../errors.ts";
 import { enforceSignedEntry } from "../family/signed.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
+import { enforceCancelRule } from "../misses/enforce.ts";
 import { enforceNeedsEntry } from "../needs/enforce.ts";
 import { assertThingBookable } from "../occupies/open.ts";
 import type { HandlerContext } from "../operation.ts";
@@ -36,10 +37,18 @@ export interface TransitionOptions {
    * calls the engine itself passes it, and no operation takes it from its input.
    */
   by: Mover;
+  /**
+   * With `by: "host"`: whose own word the host is acting on, when somebody said yes to something it
+   * asked them (a place on a waitlist, ADR 2250). They are asked all that their own write would ask
+   * of them: a parent's signature, agreements, gear and how much one Person may hold.
+   */
+  asks?: Mover | undefined;
   /** Stage reads shared across one operation (an import touches the same few stages). */
   cache?: StageCache | undefined;
   /** The record import (`record.import`, a person's door) is writing it: someone moving over. */
   imported?: boolean | undefined;
+  /** The host makes it for its Person, who is asked what their own press of Book would be. */
+  asPerson?: boolean | undefined;
   /**
    * Host facts platform code withdraws in this write without moving the record (ADR 0757: an
    * invoice voided clears a job's invoicedAt). Only with `by: "host"`.
@@ -155,6 +164,7 @@ export async function applyTransition(
   written: Record<string, unknown>,
   options: TransitionOptions,
 ): Promise<TransitionOutcome> {
+  const asks = options.asks ?? options.by;
   const run = async <P extends Placement>(lifecycle: Lifecycle<P>) => {
     assertClaimRelationKept(object, before, written);
     // Nobody is booked who may not book now (stage 146, ADR 2060), whoever makes the booking, the
@@ -184,12 +194,22 @@ export async function applyTransition(
     const aged = await enforceAgesEntry(
       ctx,
       object,
+      id,
       before,
       { ...(before ?? {}), ...written, ...placed.values },
       options.by,
-      { written, imported: options.imported === true },
+      {
+        written,
+        imported: options.imported === true,
+        asPerson: options.asPerson === true,
+        answered: options.by === "host" && asks !== "host",
+      },
     );
-    const outcome = { ...placed, values: { ...placed.values, ...aged } };
+    const outcome = {
+      ...placed,
+      values: { ...placed.values, ...aged.values },
+      placeFor: aged.place,
+    };
     // Nor without the level or skill it needs first (ADR 2171), at the same moments.
     await enforceNeedsEntry(
       ctx,
@@ -205,7 +225,7 @@ export async function applyTransition(
       object,
       before,
       { ...(before ?? {}), ...written, ...outcome.values },
-      options.by,
+      asks,
       options.imported === true,
     );
     // Nobody books without the agreements they need (stage 44 step 3, ADR 0644): a caller's
@@ -216,7 +236,7 @@ export async function applyTransition(
       object,
       before,
       { ...(before ?? {}), ...written, ...outcome.values },
-      options.by,
+      asks,
       options.imported === true,
     );
     Object.assign(
@@ -230,6 +250,20 @@ export async function applyTransition(
         written,
       ),
     );
+    // What cancelling late, or not turning up, costs (stage 164, ADR 2240): kept as it happens.
+    if (!(options.imported && before === null)) {
+      Object.assign(
+        outcome.values,
+        await enforceCancelRule(
+          ctx,
+          object,
+          id,
+          before,
+          { ...(before ?? {}), ...written, ...outcome.values },
+          options.by,
+        ),
+      );
+    }
     // A room fits so many, and customers book its free times (ADRs 2180 and 2181).
     await assertThingBookable(
       ctx,
@@ -248,12 +282,12 @@ export async function applyTransition(
         object,
         before,
         { ...(before ?? {}), ...written, ...outcome.values },
-        options.by,
+        asks,
         { id, written, imported: options.imported === true },
       ),
     );
     // How much one Person may hold (ADR 2131): a customer's own write, never staff's or the host's.
-    if (options.by === "customer") {
+    if (asks === "customer") {
       await assertLimits(ctx, object, id, before, {
         ...(before ?? {}),
         ...written,

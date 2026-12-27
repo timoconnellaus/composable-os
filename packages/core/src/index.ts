@@ -216,6 +216,8 @@ export { PAYOUT_CALLS_PER_RUN } from "./finance/payout-sync.ts";
 export * from "./follow-ups/index.ts";
 export * from "./gate.ts";
 export * from "./guesses.ts";
+export { sendHealthMail } from "./health/mail.ts";
+export { runHealthRetention, runHealthSweep } from "./health/sweep.ts";
 export * from "./http/index.ts";
 export * from "./ids.ts";
 // The shared inbox's writers (stage 36, ADR 0740): the host's own code writes conversations and
@@ -327,6 +329,7 @@ export * from "./operations/me-portal.ts";
 export * from "./operations/media.ts";
 export * from "./operations/media-video.ts";
 export * from "./operations/memory.ts";
+export { type MissesDueOptions, runMissesDue } from "./operations/misses.ts";
 export * from "./operations/my.ts";
 export * from "./operations/notification.ts";
 export * from "./operations/notification-delivery.ts";
@@ -448,10 +451,7 @@ export {
   productDefinitionOf,
   productHasBuild,
   productIdOf,
-  SIDE_MENU_VAR,
   setDeployedProduct,
-  sideMenuOn,
-  sideMenuSwitch,
 } from "./product.ts";
 export * from "./proof/index.ts";
 export * from "./public-limits.ts";

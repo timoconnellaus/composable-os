@@ -4,7 +4,9 @@
   "skin": "web",
   "operations": [
     "x.bookings.timetable",
+    "location.shown",
     "x.bookings.mine",
+    "x.bookings.myMisses",
     "me.family",
     "x.bookings.book",
     "x.bookings.whatToBring",
@@ -13,6 +15,9 @@
     "x.bookings.takeBackAsk",
     "x.bookings.joinLink",
     "x.bookings.cancel",
+    "x.bookings.leaveWaitlist",
+    "x.bookings.answerFreePlace",
+    "x.bookings.tellMeIfPlaceOpens",
     "x.bookings.buy",
     "order.checkout",
     "me.agreements.due",
@@ -21,6 +26,9 @@
     "order.applyGiftCard",
     "order.removeGiftCard",
     "me.birthDate.set",
+    "x.bookings.makeUps",
+    "x.bookings.makeUpClasses",
+    "x.bookings.payWith",
     "x.bookings.repeats",
     "x.bookings.repeatFor",
     "x.bookings.repeatSet",
@@ -40,6 +48,8 @@
     "my-bookings.tsx",
     "my-bookings-view.tsx",
     "weekly.tsx",
+    "make-ups.tsx",
+    "pay-with.tsx",
     "LICENSE"
   ],
   "dependsOn": [
@@ -57,10 +67,12 @@
     "ui-page-layout",
     "ui-pressable",
     "ui-queue",
+    "ui-select",
     "ui-toggle-group",
     "ui-utils",
     "web-pay",
-    "web-family"
+    "web-family",
+    "ui-page-skeleton"
   ],
   "packages": {
     "@composable-os/client": "*",
