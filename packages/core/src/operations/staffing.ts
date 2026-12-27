@@ -94,7 +94,9 @@ export async function assertShippedToolRun(ctx: HandlerContext, name: string): P
  */
 export async function assertShippedRun(ctx: HandlerContext, name: string): Promise<void> {
   const caller = ctx.extension;
-  if (ctx.actor !== "extension" || !caller) throw new UnknownOperationError(name);
+  if ((ctx.actor !== "extension" && ctx.actor !== "automation") || !caller) {
+    throw new UnknownOperationError(name);
+  }
   const row = await ctx.db
     .selectFrom("core_extensions")
     .select(["source", "status"])
@@ -752,7 +754,10 @@ export const staffingAwayList = defineOperation({
     from: localDate.optional(),
     to: localDate.optional(),
   }),
-  output: z.object({ items: z.array(awaySchema) }),
+  output: z.object({
+    items: z.array(awaySchema),
+    everyone: z.boolean().describe("Everybody's was read, not only the caller's own"),
+  }),
   permission: "records:read",
   risk: "read",
   toolOnly: true,
@@ -800,6 +805,7 @@ export const staffingAwayList = defineOperation({
     // person at the screen reads it (ADR 0626).
     const person = ctx.extension?.tool?.calledBy?.actor === "human";
     return {
+      everyone: account === undefined,
       // Approved leave is a person's to read (stage 58, ADR 0853): an assistant acting for its
       // own person gets the times they said they cannot work, never their leave.
       items: rows

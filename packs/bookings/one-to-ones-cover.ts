@@ -28,6 +28,8 @@ const localDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const staffOut = z.object({ id: z.string(), name: z.string().nullable() });
 
 interface AwayShape {
+  /** False: the caller may read only their own. */
+  everyone: boolean;
   items: {
     account: string;
     kind: "leave" | "regular" | "other";
@@ -94,21 +96,16 @@ export const coverNeeded = defineTool({
     ),
   }),
   risk: "read",
+  // Who is away is read by a person at the screen, never by an assistant.
+  humanOnly: true,
   permission: "bookings:appointments",
   async handler(_input, ctx) {
     const now = Date.now();
-    let off: AwayShape;
-    try {
-      off = await ctx.ops.call<AwayShape>("staffing.awayList", {
-        from: new Date(now).toISOString().slice(0, 10),
-        to: new Date(now + AHEAD_DAYS * DAY).toISOString().slice(0, 10),
-      });
-    } catch (error) {
-      if (error instanceof OpsCallError && error.code === "forbidden") {
-        return { timeOff: false, staffMembers: [] };
-      }
-      throw error;
-    }
+    const off = await ctx.ops.call<AwayShape>("staffing.awayList", {
+      from: new Date(now).toISOString().slice(0, 10),
+      to: new Date(now + AHEAD_DAYS * DAY).toISOString().slice(0, 10),
+    });
+    if (!off.everyone) return { timeOff: false, staffMembers: [] };
     if (!off.items.length) return { timeOff: true, staffMembers: [] };
     const coaches = await ctx.ops.call<ListShape>("record.list", {
       object: STAFF_MEMBER,
@@ -297,6 +294,8 @@ export const coverSave = defineTool({
     message: z.string(),
   }),
   risk: "write",
+  // Who works a session is a person's to change (ADR 0626): an AI's call waits for a person.
+  personApproves: true,
   permission: "bookings:appointments",
   async handler(input, ctx) {
     const taken = new Map<string, RecordShape[]>();
@@ -323,7 +322,6 @@ export const coverSave = defineTool({
           await ctx.ops.call("record.update", {
             object: APPOINTMENT,
             id: appointmentId,
-            from: "booked",
             values: { cover: "asked" },
           });
         }
@@ -343,7 +341,6 @@ export const coverSave = defineTool({
         await ctx.ops.call("record.update", {
           object: APPOINTMENT,
           id: appointmentId,
-          from: "booked",
           values: {
             staffMember: staffMemberId,
             cover: "stand_in",
@@ -365,7 +362,7 @@ export const coverSave = defineTool({
       const userId = text(coaches.get(coach)?.user);
       if (!userId) continue;
       await ctx.ops.call("notification.send", {
-        to: { userId },
+        to: [{ userId }],
         title:
           items.length === 1
             ? "You are standing in for one session"

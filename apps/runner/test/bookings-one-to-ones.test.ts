@@ -431,7 +431,7 @@ describe("what pays, moving and cancelling (criteria 3, 8)", () => {
     expect(await left(pass)).toBe(5);
   });
 
-  it("gives a member an https link to meet by, and no other kind", async () => {
+  it("gives a member an https link to meet by from 15 minutes before, and no other kind", async () => {
     const coach = await newCoach();
     const { serviceId } = await newOneToOne([coach], {
       video: true,
@@ -456,6 +456,17 @@ describe("what pays, moving and cancelling (criteria 3, 8)", () => {
       );
       return mine.oneToOnes[0]?.videoLink;
     };
+    // Five days before there is no link yet, only from a quarter of an hour before (stage 174).
+    expect(await linkWith("https://meet.example/rosa")).toBeNull();
+    const startsIn = (minutes: number) =>
+      rawSql.run(
+        "UPDATE x_bookings_appointment SET starts_at = ? WHERE id = ?",
+        iso(Date.now() + minutes * 60_000),
+        booked.appointmentId as string,
+      );
+    await startsIn(20);
+    expect(await linkWith("https://meet.example/rosa")).toBeNull();
+    await startsIn(14);
     expect(await linkWith("https://meet.example/rosa")).toBe("https://meet.example/rosa");
     for (const link of ["javascript:alert(1)", "http://meet.example/rosa", "tel:000"]) {
       expect(await linkWith(link), link).toBe("https://meet.example/room");

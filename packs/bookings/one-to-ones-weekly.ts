@@ -733,16 +733,24 @@ export const weeklyTimesBooked = defineAutomation({
     return step.do("book", async () => {
       let booked = 0;
       let missed = 0;
+      let failed = 0;
       for (const weeklyId of ids) {
         const weekly = await ctx.ops
           .call<RecordShape>("record.get", { object: WEEKLY, id: weeklyId })
           .catch(() => null);
         if (!weekly) continue;
-        const done = await bookWeeks(ctx, weekly);
-        booked += done.booked;
-        missed += done.missed.length;
+        try {
+          const done = await bookWeeks(ctx, weekly);
+          booked += done.booked;
+          missed += done.missed.length;
+        } catch (error) {
+          // One that can't be read or written keeps nobody else from their week; the next hour
+          // tries it again.
+          if (!(error instanceof OpsCallError)) throw error;
+          failed++;
+        }
       }
-      return { booked, missed };
+      return { booked, missed, failed };
     });
   },
 });

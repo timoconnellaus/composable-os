@@ -309,7 +309,7 @@ export const oneToOneSetup = defineTool({
           { extension: "bookings" },
         ),
         // Only where Memberships is on.
-        list("memberships.plan", "name").catch(() => null),
+        list("memberships.plan", "title").catch(() => null),
       ]);
     const set = settings.items.find((s) => s.extension === "bookings")?.values ?? {};
     const live = staff.items.filter((s) => s.values.active !== false);
@@ -382,7 +382,7 @@ export const oneToOneSetup = defineTool({
       plans:
         plans?.items
           .filter((p) => p.values.active !== false)
-          .map((p) => ({ id: p.id, name: text(p.values.name) ?? p.title ?? "" })) ?? null,
+          .map((p) => ({ id: p.id, name: text(p.values.title) ?? "" })) ?? null,
       rooms: rooms.items.map((r) => ({ id: r.id, name: text(r.values.name) ?? "" })),
       defaults: {
         opensDays: num(set.appointmentOpensDays) ?? DEFAULTS.opensDays,

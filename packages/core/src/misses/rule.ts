@@ -189,8 +189,7 @@ export async function readBooked(
     // The whole price is the visit itself, and so is a step whose cost can't be worked out.
     const charge = await chargeOf(step, costs);
     const part = charge !== null && (price === null || charge < price);
-    const cost: CancelCost =
-      costs === "no" ? "no" : part ? (costs as "share" | "amount") : "uses";
+    const cost: CancelCost = costs === "no" ? "no" : part ? (costs as "share" | "amount") : "uses";
     const credit = paidEach ? numberOf(await setTo(reader, step.credit)) : null;
     steps.push({
       from: new Date(from).toISOString(),
@@ -269,7 +268,12 @@ export function costOf(booked: Booked, kind: MissKind, at: string): CostNow {
   const charge = step?.charge ?? null;
   if (charge === null) return { ...none, fee: step?.fee ?? null, credit: step?.credit ?? null };
   if (booked.paidEach) {
-    return { ...none, fee: null, charge, back: booked.price === null ? null : booked.price - charge };
+    return {
+      ...none,
+      fee: null,
+      charge,
+      back: booked.price === null ? null : booked.price - charge,
+    };
   }
   return { ...none, fee: booked.charged ? charge : null, charge, returns: booked.charged };
 }

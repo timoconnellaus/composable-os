@@ -198,10 +198,18 @@ export async function settleMiss(
     const credit = currency ? toMinorUnits(numberOf(values.missCredit), currency) : null;
     const order = refundsTo(object, booked);
     if (credit && order) {
-      oweRefund(ctx, order, object, id, state as string, `Part of ${booked.title}, cancelled late`, {
-        paymentRef: null,
-        amount: credit,
-      });
+      oweRefund(
+        ctx,
+        order,
+        object,
+        id,
+        state as string,
+        `Part of ${booked.title}, cancelled late`,
+        {
+          paymentRef: null,
+          amount: credit,
+        },
+      );
     } else if (credit && currency && personId) {
       issue(ctx, {
         storedValueId: await ensureCredit(ctx, personId, currency),
