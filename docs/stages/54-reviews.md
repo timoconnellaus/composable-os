@@ -541,6 +541,12 @@ the trades' moment and review sites are to be checked with each business during 
   task); notices go to the admins, since an automation cannot address the holders of a permission;
   no limit on the words' length or links, which the door checks.
 
+  (2026-12-22, second part, draft.) Branch `cloud/reviews-answer`, on top of the first part:
+  [ADR 1721](../adr/1721-a-declared-intake-through-the-door.md) (proposed), the `declared` intake
+  role, `intake.answer` and its tests. **Draft: it opens a write to the public and waits for a
+  security review and the owner.** The pack does not use it yet; ADR 1721 lists what is undecided
+  (consent at the answer, restricted fields, making the link, the page, withdrawing by link).
+
 - **Step 5** — not built — needs: step 4, stage 47 step 1, stage 48 step 5 — Blocks (web and
   native), headless hooks, the staff screen, the My account section
 

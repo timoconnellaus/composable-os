@@ -6,6 +6,33 @@ sidebar:
 editUrl: false
 ---
 
+## intake.answer
+
+From a pack's tool: send one invited Person's answer to one of its declared intakes (a review, ADR 1721), by their personal link (`link`, or `linkId` for a signed-in customer). The host keeps one record with only the fields the object declares, as the link's Person's, moves the record the link is about to answered, and uses the link up, in one batch. A used, expired, unknown or wrong link, or one about a record that can no longer be answered, is one refusal; of two answers at once by one link the database keeps one.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer`, `public` |
+| Also | called only from a tool's run (`toolOnly`); host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes | min length 1, max length 81 | The form object, e.g. forms.form |
+| `values` | map of any | yes |   | The answer's fields by name: only those the object declares |
+| `honeypot` | string |   | max length 1000 | The hidden field a person leaves empty |
+| `link` | string |   | min length 1, max length 200 | A personal link's token (ADR 0723) |
+| `linkId` | string |   | min length 1, max length 64 | A signed-in customer's own personal link, by its id |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `received` | `true` | yes |   |   |
+
 ## intake.open
 
 From a pack's tool: one of its forms as the caller may answer it now (published, open, within its dates and open to them; otherwise not found, whatever the reason). Returns the published version's number and content (its questions, title and thank-you words) and, for a caller who is not signed in, `shown`: the host's token of when the form was shown, which intake.submit needs to tell a person from a script. Give the form's id, or its address (`slug`) when the form object has one: a link or a QR code names a form by its address. Or give a personal link (`link`, its token, or `linkId` for a signed-in customer's own): the form it is for, if it is live; one answer whatever is wrong with it, and opening it uses nothing. Read-only.

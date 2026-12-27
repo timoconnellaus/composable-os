@@ -221,6 +221,8 @@ describe("the generic writes are for tools only", () => {
       // Stage 143 (ADR 2031): the calling pack's own settings.
       "extensionSettings.mine",
       // Stage 29 step 2 (ADR 0720): the public-write door, a pack's form opened and answered.
+      // Stage 54 (ADR 1721, proposed): the same door for a declared intake, by a personal link.
+      "intake.answer",
       "intake.open",
       "intake.submit",
       // What a cancel costs, and a member's own count (stage 164): a pack's tool says them.
