@@ -40,8 +40,12 @@ const STATE_LABEL: Record<string, string> = {
   no_show: "Did not come",
   no_show_excused: "Did not come",
   waiting: "Waiting",
-  given_away: t("gym.roll.away"),
-  no_show_given: t("gym.roll.noShow"),
+  get given_away() {
+    return t("gym.roll.away");
+  },
+  get no_show_given() {
+    return t("gym.roll.noShow");
+  },
 };
 
 /** What staff want to know as somebody walks in: "First time · Birthday". */

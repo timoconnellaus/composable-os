@@ -34,8 +34,8 @@ import { type AtLocations, type LocationHooks, RulesAt, useAtLocations } from ".
 import { AfterLine, FeePick, FeeWarning, NightLine } from "./cancel-rules.tsx";
 import {
   CheckInLine,
-  CoachPlacesLine,
   GiveAwayLine,
+  PerCoachLine,
   SmallClassLine,
   StaffPlacesLine,
   type WordRule,
@@ -238,7 +238,7 @@ function Rule({
         />
       );
     case "coachPlaces":
-      return <CoachPlacesLine own at={at} rules={{ coachPlaces: rule }} />;
+      return <PerCoachLine own at={at} rules={{ coachPlaces: rule }} />;
     case "youngUnder":
       return (
         <YoungLine

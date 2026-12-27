@@ -174,11 +174,12 @@ export async function beforeCutoff(
  * gave a place back on it in this batch, and anyone other than it is waiting there: a waitlist
  * hold, and with it the counter's held up by one, so both happen or neither does. Only while the
  * place is still free: one that came free where more had a place than it takes now (a coach is
- * away, ADR 2333) is kept back and goes to nobody. Keyed to the claim really released, not to the state change (ADR 0520): `claims` are the
- * ids of the record's claims that were live when the write was planned, and the condition is that
- * one of them is now released, at `now`, on `on`. A claim goes from live to released once, so
- * only the batch that released it can match. A record holding nothing (an erased Person's
- * booking, kept anonymous) has no live claim, and is given no hand-on.
+ * away, ADR 2333) is kept back and goes to nobody. Keyed to the claim really released, not to the
+ * state change (ADR 0520): `claims` are the ids of the record's claims that were live when the
+ * write was planned, and the condition is that one of them is now released, at `now`, on `on`. A
+ * claim goes from live to released once, so only the batch that released it can match. A record
+ * holding nothing (an erased Person's booking, kept anonymous) has no live claim, and is given no
+ * hand-on.
  */
 export function handOnStatements(
   t: WaitlistTarget,

@@ -216,7 +216,7 @@ const people = (n: number) =>
     : t("gym.classSettings.waitlist.people", { count: String(n) });
 
 /** "At most [10 people] for each coach". */
-export function CoachPlacesLine({ own, ...props }: DayLine<"coachPlaces"> & { own?: boolean }) {
+export function PerCoachLine({ own, ...props }: DayLine<"coachPlaces"> & { own?: boolean }) {
   return (
     <Line
       {...props}

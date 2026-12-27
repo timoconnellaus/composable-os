@@ -272,7 +272,8 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // The waitlist (ADR 0520): the host's own conditions, its reads of who waits on a class and
   // of an erased booking's class and state. A waiter's place in line and the count of who waits
   // (numbers only, ADR 2252).
-  "capacity/waitlist.ts": [9, WHY.org],
+  // And how many wait as places come free with nobody giving one back (stage 173, ADR 2333).
+  "capacity/waitlist.ts": [10, WHY.org],
   // Places offered (stage 165, ADR 2250): the minute cron's asks that ran out and who to tell (ids
   // only), and in a batch whether an ask is still open.
   "capacity/waitlist-offers.ts": [8, WHY.org],
@@ -339,6 +340,9 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // and agreement.listHealthNotes: the list's own record and the People on the declared list.
   "operations/agreement-acceptance.ts": [6, WHY.agreements],
   "operations/agreement.ts": [1, WHY.agreements],
+  // person.listMarks (stage 173, ADR 2334), as agreement.listHealthNotes: the People on a declared
+  // list whose own record the caller read through the seam, answered as yes or no.
+  "operations/coming.ts": [5, WHY.agreements],
   "operations/duplicate.ts": [3, WHY.later],
   // A demo's load and Clear (an admin's): how many people it did not make, and whether one it
   // made is still there to remove.
@@ -464,6 +468,10 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // publish's guard above).
   "records/still-in-state.ts": [1, WHY.write],
   "records/tags.ts": [1, WHY.part],
+  // The largest number of minutes set anywhere, so the minute's sweep reads no further (ADR 2330).
+  "records/windows.ts": [2, WHY.org],
+  // Who goes with each week's record, as the host makes it (stage 173, ADR 2335): ids only.
+  "recurring/index.ts": [6, WHY.org],
   // The same class every week (stage 166, ADR 2260): the host's job finds the repeats due, the
   // classes they are for and what is already booked. Listed since stage 165, as `pack-role-today`.
   "repeats/index.ts": [8, WHY.org],

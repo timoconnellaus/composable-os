@@ -41,8 +41,6 @@ async function onTheDay(host: ProductHost, classType: string): Promise<void> {
       paidAtDesk: true,
       ...more,
     });
-  expect((await bookIn("dayfirst")).result).toBe("booked");
-  // The place kept back is not the public's.
   const passType = await create(host.admin, "memberships.passtype", {
     title: "Five sessions",
     price: 50,
@@ -50,16 +48,22 @@ async function onTheDay(host: ProductHost, classType: string): Promise<void> {
     validDays: 60,
     status: "on_sale",
   });
-  const outside = await host.customer("dayoutside");
-  await host.staff.call("x.memberships.givePass", {
-    personId: outside.personId,
-    passTypeId: passType.id,
-    reason: "Paid at the desk",
-  });
-  expect((await outside.call<Booked>("x.bookings.book", { classId })).result).toBe("waiting");
-  expect((await bookIn("daysecond")).result).toBe("booked");
-  expect((await bookIn("daythird")).result).not.toBe("booked");
-  const another = await host.staff.call<{ result: string }>("x.bookings.classCoachAdd", {
+  const books = async (name: string, id: string) => {
+    const who = await host.customer(name);
+    await host.staff.call("x.memberships.givePass", {
+      personId: who.personId,
+      passTypeId: passType.id,
+      reason: "Paid at the desk",
+    });
+    return who.call<Booked>("x.bookings.book", { classId: id });
+  };
+  // Of the two places, one is kept for staff: a second customer finds it full (it is too
+  // close to the start for the waitlist), and staff can still book.
+  expect(await books("dayfirst", classId)).toMatchObject({ result: "booked" });
+  expect(await books("daysecond", classId)).toMatchObject({ reason: "waitlist_closed" });
+  expect((await bookIn("daythird")).result).toBe("booked");
+  expect((await bookIn("dayfourth")).result).not.toBe("booked");
+  const another = await host.admin.call<{ result: string }>("x.bookings.classCoachAdd", {
     classId,
     staffMemberId: await gives("Cal Marsh"),
   });
@@ -72,7 +76,7 @@ async function onTheDay(host: ProductHost, classType: string): Promise<void> {
     group: "Left side",
   });
   const also = first(await list(host.admin, "bookings.classcoach"), "who else gives it");
-  await host.staff.call("x.bookings.classCoachRemove", { id: also.id });
+  await host.admin.call("x.bookings.classCoachRemove", { id: also.id });
   const kept = await get(host.admin, "bookings.booking", walked.bookingId);
   expect(kept.values).toMatchObject({ state: "attended", group: "Left side" });
   await settings({ coachPlaces: null, staffPlaces: null, staffPlacesMinutes: null });
@@ -85,9 +89,7 @@ async function onTheDay(host: ProductHost, classType: string): Promise<void> {
     timezone: ZONE,
     places: 6,
   });
-  expect(await outside.call("x.bookings.book", { classId: openId })).toMatchObject({
-    result: "refused",
-  });
+  expect(await books("daylast", openId)).toMatchObject({ result: "refused" });
 }
 
 /**

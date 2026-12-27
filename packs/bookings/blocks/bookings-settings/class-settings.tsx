@@ -53,8 +53,8 @@ import {
 } from "./cancel-rules.tsx";
 import {
   CheckInLine,
-  CoachPlacesLine,
   GiveAwayLine,
+  PerCoachLine,
   SmallClassLine,
   StaffPlacesLine,
 } from "./on-the-day.tsx";
@@ -771,9 +771,7 @@ function OnTheDay({ values, save, at }: SectionProps) {
           }}
         />
       )}
-      {has("coachPlaces") && (
-        <CoachPlacesLine at={at} rules={{ coachPlaces: rule("coachPlaces") }} />
-      )}
+      {has("coachPlaces") && <PerCoachLine at={at} rules={{ coachPlaces: rule("coachPlaces") }} />}
       {has("staffPlaces") && (
         <StaffPlacesLine
           at={at}

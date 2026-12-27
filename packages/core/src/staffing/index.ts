@@ -367,6 +367,12 @@ export async function doubleBooked(
 
 // --- Who may say who works (the review of PR #284, ADR 0626) ---------------------------------------
 
+/** What a refusal calls a shift: the record its times follow (a class), else the object itself. */
+function shiftNoun(object: ObjectDefinition): string {
+  const follows = object.staffed?.timesFromObject;
+  return (getObject(follows ?? object.name) ?? object).label.toLowerCase();
+}
+
 /**
  * The fields of `object` that say who works shifts: a staffed object's person; a series' field that
  * is some staffed object's pattern (its regular person); and a holder's account (a coach profile's
@@ -459,7 +465,7 @@ export async function assertRosterWrite(
         : Object.hasOwn(after, f) && !sameJson(before[f], after[f]),
     );
   if (changes(rosterFields(object, before === null)).length) {
-    await assertMayRoster(ctx, `say who works a ${object.label.toLowerCase()}`);
+    await assertMayRoster(ctx, `say who works a ${shiftNoun(object)}`);
   }
   // A booked shift's provider is booked, not rostered (ADR 0764), only while it is still to come:
   // who worked one that has started, or a past one made now, is counted for pay, a rosterer's.
@@ -505,10 +511,7 @@ export async function assertRosterWrite(
     }
   }
   if (movesStartedShift(object, before, after, ctx.now)) {
-    await assertMayRoster(
-      ctx,
-      `change the times of a ${object.label.toLowerCase()} that has started`,
-    );
+    await assertMayRoster(ctx, `change the times of a ${shiftNoun(object)} that has started`);
   }
 }
 
@@ -522,7 +525,7 @@ export async function assertRosterRestore(
   id: string,
 ): Promise<void> {
   if (await namesSomeoneById(ctx.db as AnyDb, object, id)) {
-    await assertMayRoster(ctx, `restore a ${object.label.toLowerCase()} with someone on it`);
+    await assertMayRoster(ctx, `restore a ${shiftNoun(object)} with someone on it`);
   }
 }
 
