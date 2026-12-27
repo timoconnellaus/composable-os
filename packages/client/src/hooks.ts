@@ -46,6 +46,15 @@ export interface PackClient<T extends OperationTypes> {
     mutationKey: readonly unknown[];
     mutationFn: (input: T[N]["input"]) => Promise<T[N]["output"]>;
   };
+  /**
+   * One call, for a write that must be told from another across tries of its own: the same
+   * `idempotencyKey` again is answered as the first was (ADR 0416).
+   */
+  call<N extends keyof T & string>(
+    name: N,
+    input: T[N]["input"],
+    options?: { idempotencyKey?: string },
+  ): Promise<T[N]["output"]>;
 }
 
 /** The app's `useQuery` (TanStack Query's), as far as a pack's hooks use it. */
