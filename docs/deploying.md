@@ -874,18 +874,10 @@ data is an export into a new install, which no command does.
 
 ## The one side menu
 
-A product may have one side menu for its staff app in place of the slices across the top
-([ADR 2700](adr/2700-one-side-menu-behind-a-switch.md)). It is off for every client until it is
-turned on for that client, and a fleet's own environment does not turn it on:
-
-```sh
-cos client setting set gyma COS_SIDE_MENU on --env live    # its staff have the side menu
-cos client setting unset gyma COS_SIDE_MENU --env live     # they have the menu they had before
-```
-
-The host uses the new value within 10 seconds, and a page already open within five minutes or when
-it is loaded again. Off, everything is as it was. For a single-client install or local development,
-set `COS_SIDE_MENU=on` in the host's environment.
+A product may have one side menu for its staff app
+([ADR 2700](adr/2700-one-side-menu-behind-a-switch.md)), and every client of it has that menu: there
+is nothing to turn on. The `COS_SIDE_MENU` setting that did is ignored, and a client that still has
+it upgrades as before.
 
 ## In-app AI
 

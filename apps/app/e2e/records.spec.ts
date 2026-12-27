@@ -228,7 +228,7 @@ test("Cmd-K finds a person by email", async ({ page }) => {
   await createPerson(page, { given: "Katherine", family: `G${token}`, email });
   await open(page, "/");
 
-  const palette = page.getByRole("dialog", { name: "Command palette" });
+  const palette = page.getByRole("dialog", { name: "Search" });
   await pressUntil(page, "ControlOrMeta+k", palette);
   await page.keyboard.type(email);
   const hit = palette.getByRole("option", { name: new RegExp(`Katherine G${token}`) });

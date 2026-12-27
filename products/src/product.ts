@@ -113,8 +113,8 @@ export interface Menu {
   across?: string[];
   /**
    * The one side menu (ADR 2700): what this menu's places hold, arranged into areas and their
-   * pages, for a business whose switch is on (`COS_SIDE_MENU`). It opens nothing the places do
-   * not. Left out: the business keeps the menu above whatever its switch says.
+   * pages, for every business of the product. It opens nothing the places do
+   * not. Left out: its businesses keep the menu above.
    */
   sideMenu?: SideMenu;
   /**

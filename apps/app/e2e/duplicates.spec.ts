@@ -1,14 +1,7 @@
 // Duplicates (stage 16, ADR 0247): a warning while creating a person, a scan from Settings, and
 // the Duplicates page: reasons, name-only groups left unselected, "Not duplicates" and bulk merge.
 import { expect, type Page, test } from "@playwright/test";
-import {
-  createPerson,
-  expectNoHorizontalScroll,
-  isPhone,
-  open,
-  pressUntil,
-  unique,
-} from "./helpers.ts";
+import { createPerson, expectNoHorizontalScroll, open, pressUntil, unique } from "./helpers.ts";
 
 async function scanNow(page: Page) {
   await open(page, "/settings/duplicates");
@@ -56,8 +49,6 @@ test("a scan lists duplicates with reasons; they are dismissed or merged in bulk
 
   await scanNow(page);
   await open(page, "/duplicates");
-  // The sidebar's count (on a phone the sidebar is closed).
-  if (!isPhone(page)) await expect(page.getByTestId("duplicates-count")).toBeVisible();
 
   const likely = page.getByTestId("duplicate-group").filter({ hasText: likelyFamily });
   await expect(likely).toContainText(`Same name and same email domain: ${domain}`);
