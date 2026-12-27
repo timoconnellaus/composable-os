@@ -129,7 +129,7 @@ function HealthToRead() {
 /** The changes waiting for a person's say-so, approved or rejected here. */
 function Waiting({ isAdmin }: { isAdmin: boolean }) {
   const list = useAwaitingReview();
-  // Changes, as the tile and the sidebar count them: each is approved or rejected on its own.
+  // Changes, as the tile and the menu count them: each is approved or rejected on its own.
   const waiting = list.data?.pendingCount;
   return (
     <TodaySection

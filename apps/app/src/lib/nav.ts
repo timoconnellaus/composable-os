@@ -1,4 +1,4 @@
-// The app's sections, shared by the sidebar and the command palette.
+// The app's sections, for its search and the names of its pages.
 import {
   ActivityIcon,
   ActivitySquareIcon,
@@ -77,7 +77,7 @@ export interface NavItem {
     | "/status";
   label: string;
   icon: LucideIcon;
-  /** Extra words the palette matches on. */
+  /** Extra words search matches on. */
   keywords?: string[];
   adminOnly?: boolean;
   /**
@@ -302,8 +302,7 @@ export const SETTINGS_NAV: NavItem[] = [
 ];
 
 /**
- * In no menu since the sidebar became places (stage 79 step 6, U14), and found by search until
- * step 11 puts it in Settings → Platform.
+ * In no menu (stage 79 step 6, U14): found by search.
  */
 export const STATUS_NAV: NavItem = {
   to: "/status",
@@ -312,7 +311,7 @@ export const STATUS_NAV: NavItem = {
   keywords: ["health", "uptime", "version", "platform"],
 };
 
-/** Not in the sidebar (the header bell opens it), but in the command palette. */
+/** Not in the menu (the header bell opens it), but found by search. */
 export const NOTIFICATIONS_NAV: NavItem = {
   to: "/notifications",
   label: "Notifications",

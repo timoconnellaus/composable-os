@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 /**
  * After a page change, moves focus to the new page's title when focus would otherwise be lost
  * (the clicked link unmounted, or nothing had focus), so keyboard and screen-reader users land
- * on the page they opened. Focus that is still somewhere sensible (a dialog, the palette) stays.
+ * on the page they opened. Focus that is still somewhere sensible (a dialog, search) stays.
  */
 export function useFocusOnNavigate() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
