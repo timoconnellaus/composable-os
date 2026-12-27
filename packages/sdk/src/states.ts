@@ -83,7 +83,7 @@ export interface TimedMove {
   minutesAfter?: number;
   /**
    * Minutes before `at` it is due instead (stage 173, ADR 2330), worked out for each record: a class
-   * type's own number, else the business's setting. While it is empty the move is never made. At
+   * type's own number, else the business's setting. While it is empty, or 0, the move is never made. At
    * most `TIMED_MOVE_AHEAD_MINUTES`. Needs `lateBy`.
    */
   minutesBefore?: WindowNumberFrom;

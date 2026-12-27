@@ -232,13 +232,32 @@ export const creditGiven = (values: Values): number | null =>
     ? numberOf(values.missCredit) || null
     : null;
 
+/** The states of a kind of miss, its visit given back or not. */
+export const statesOf = (rule: CancelRule, kind: MissKind): string[] =>
+  (kind === "late"
+    ? [rule.late, rule.back.late]
+    : [rule.missed, rule.back.missed, rule.gone?.state, rule.gone?.back]
+  ).filter((s): s is string => s !== undefined);
+
+/** The states of a no-show whose visit has not come back: turned up late or not, or place gone. */
+export const missedStates = (rule: CancelRule): string[] =>
+  [rule.missed, rule.gone?.state].filter((s): s is string => s !== undefined);
+
+/** Where a miss in `state` goes when its visit comes back; null when it has, or is no miss. */
+export const backFrom = (rule: CancelRule, state: string | null): string | null => {
+  if (state === null) return null;
+  if (state === rule.late) return rule.back.late;
+  if (state === rule.gone?.state) return rule.gone.back;
+  return state === rule.missed ? (rule.back.missed ?? null) : null;
+};
+
 /** Whether a state is a late cancel's or a no-show's, its visit given back or not. */
 export const kindOf = (rule: CancelRule, state: string | null): MissKind | null =>
   state === null
     ? null
-    : state === rule.late || state === rule.back.late
+    : statesOf(rule, "late").includes(state)
       ? "late"
-      : state === rule.missed || state === rule.back.missed
+      : statesOf(rule, "missed").includes(state)
         ? "missed"
         : null;
 

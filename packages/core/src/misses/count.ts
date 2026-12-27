@@ -11,7 +11,7 @@ import type { HandlerContext } from "../operation.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { localDateStart, localDaysBefore, localParts } from "../time/local.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
-import type { CancelRule, MissKind, MissSettings } from "./rule.ts";
+import { type CancelRule, type MissKind, type MissSettings, missedStates, statesOf } from "./rule.ts";
 
 type DbContext = Pick<HandlerContext, "db">;
 
@@ -22,11 +22,6 @@ export function columnOf(object: ObjectDefinition, name: string): string {
   if (!column) throw new Error(`${object.name}.${name} has no column`);
   return column;
 }
-
-const statesOf = (rule: CancelRule, kind: MissKind) =>
-  (kind === "late" ? [rule.late, rule.back.late] : [rule.missed, rule.back.missed]).filter(
-    (s): s is string => s !== undefined,
-  );
 
 /** The outcomes that count towards too many: a free one was still missed. */
 const COUNTED = ["used", "fee", "free"] as const;
@@ -63,7 +58,7 @@ export async function countMisses(
   const waived = object.allowance?.kind === "spender" ? object.allowance.waived : undefined;
   const due = query.due
     ? sql`OR (${col("missOutcome")} IS NULL AND ${col("missWhy")} IS NULL
-        AND ${state} IN (${sql.join([rule.late, rule.missed].filter((s) => s !== undefined))})
+        AND ${state} IN (${sql.join([rule.late, ...missedStates(rule)])})
         ${query.due.before ? sql`AND CAST(${col("missedAt")} AS timestamptz) < CAST(${query.due.before} AS timestamptz)` : sql``}
         ${query.kind && order ? sql`AND ${col(order)} IS NULL` : sql``}
         ${query.kind && waived ? sql`AND ${col(waived)} IS NOT TRUE` : sql``})`

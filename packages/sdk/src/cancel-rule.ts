@@ -68,6 +68,8 @@ export interface CancelStep {
  * - `late`, `missed`: the states of a late cancel and of a no-show; `cancelled`: a free cancel.
  * - `back`: the state each goes to when the visit comes back (a free one, or staff letting them
  *   off). The host moves it; the object's `allowance` gives the use back there.
+ * - `gone`: a no-show whose place the host gave to someone else before the start (ADR 2331), and the
+ *   state it goes to when the visit comes back. It costs what a no-show does; its place is not held.
  * - `starts`, `ends`, `title`: of what was booked, on the record or one relation away.
  * - `steps`: one to four, earliest first.
  * - `missedFee`: a no-show's amount.
@@ -86,6 +88,7 @@ export interface CancelRuleSpec {
   late: string;
   missed?: string;
   back: { late: string; missed?: string };
+  gone?: { state: string; back: string };
   starts: string;
   ends: string;
   zone?: string;
@@ -109,6 +112,7 @@ export const cancelRuleManifestSchema = z
     late: state,
     missed: state.optional(),
     back: z.object({ late: state, missed: state.optional() }).strict(),
+    gone: z.object({ state, back: state }).strict().optional(),
     starts: path,
     ends: path,
     zone: path.optional(),
@@ -272,6 +276,7 @@ export function checkObjectCancelRule(
     known("cancelled", rule.cancelled);
     known("late", rule.late);
     known("missed", rule.missed);
+    known("gone.state", rule.gone?.state);
     const hostMoves = (key: string, from: string, to: string) => {
       const moves = states.moves.some(
         (move) =>
@@ -287,6 +292,10 @@ export function checkObjectCancelRule(
       contract(`${at}.back.missed`, "missed and back.missed are given together");
     } else if (rule.missed !== undefined && rule.back.missed !== undefined) {
       hostMoves("back.missed", rule.missed, rule.back.missed);
+    }
+    if (rule.gone) {
+      if (rule.missed === undefined) contract(`${at}.gone`, "gone is a kind of missed: name both");
+      hostMoves("gone.back", rule.gone.state, rule.gone.back);
     }
   }
   // One query finds what is due, so these are on the record or on one it names.

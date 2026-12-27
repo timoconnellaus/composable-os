@@ -20,6 +20,7 @@ import {
   instantOf,
   kindOf,
   major,
+  missedStates,
   neverCounts,
   numberOf,
   readBooked,
@@ -137,7 +138,7 @@ export async function enforceCancelRule(
   const was = kindOf(rule, from);
   // What it came to is undone, or kept, as it was read here: not one settled in between.
   if (was && before.missedAt) queueOutcomeStill(ctx, object, id, before.missOutcome);
-  const kind = to === rule.late ? "late" : to === rule.missed ? "missed" : null;
+  const kind = to === rule.late ? "late" : missedStates(rule).includes(to) ? "missed" : null;
   if (kind) {
     const booked = await readBooked(ctx, object, after);
     if (!booked) return kept;

@@ -23,6 +23,7 @@ import {
   type Booked,
   costOf,
   freeUntil,
+  missedStates,
   missSettings,
   neverCounts,
   readBooked,
@@ -351,7 +352,7 @@ async function dueMisses(
     WHERE ${missedAt} IS NOT NULL AND ${col("missOutcome")} IS NULL
       AND ${time(rule.starts)} > CAST(${oldest} AS timestamptz)
       AND ((${state} = ${rule.late} AND (${time(rule.starts)} <= ${at} OR ${col("missWhy")} IS NOT NULL))
-        ${rule.missed ? sql`OR (${state} = ${rule.missed} AND ${time(rule.ends)} <= CAST(${ended} AS timestamptz))` : sql``})
+        ${rule.missed ? sql`OR (${state} IN (${sql.join(missedStates(rule))}) AND ${time(rule.ends)} <= CAST(${ended} AS timestamptz))` : sql``})
       ${options.id ? sql`AND r.id = ${options.id}` : sql``}
       ${options.after ? sql`AND (${missedAt}, r.id) > (CAST(${options.after.at} AS timestamptz), ${options.after.id})` : sql``}
     ORDER BY ${missedAt}, r.id LIMIT ${options.limit}`.execute(db);

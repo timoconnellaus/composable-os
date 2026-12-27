@@ -14,6 +14,7 @@ import type { MissOutcome, MissReason } from "@composable-os/sdk";
 import { type Kysely, sql } from "kysely";
 import { firstNameOf } from "../agreements/copy.ts";
 import { rowValues } from "../allowance/records.ts";
+import { keptBack } from "../capacity/keeps.ts";
 import { ConflictError, NotFoundError } from "../errors.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import { newId } from "../ids.ts";
@@ -41,6 +42,7 @@ import {
 } from "./count.ts";
 import {
   anyFee,
+  backFrom,
   type Booked,
   creditGiven,
   kindOf,
@@ -112,7 +114,9 @@ export async function placeTaken(
         String(a.values.missedAt).localeCompare(String(b.values.missedAt)) ||
         a.id.localeCompare(b.id),
     );
-  const gone = Number(counter.held) + Number(counter.taken) + late.length - counter.places;
+  const given = Number(counter.held) + Number(counter.taken);
+  // Places kept back are nobody's: they stand on the counter, but nobody took them (ADR 2333).
+  const gone = given - (await keptBack(ctx.db, claims.object, on)) + late.length - counter.places;
   const mine = late.findIndex((b) => b.id === id);
   return mine >= 0 && mine < gone ? "taken" : null;
 }
@@ -145,7 +149,7 @@ export async function settleMiss(
     ctx.write(unsettledGuard(ctx, object, id, personId, settled));
     queueStillInState(ctx, object, id, state);
   }
-  const back = kind === "late" ? rule.back.late : (rule.back.missed as string);
+  const back = backFrom(rule, state) as string;
   const save = (set: Values, returns: boolean) =>
     updateRecord(ctx, object, id, returns ? { ...set, [stateField]: back } : set, {
       by: "host",
@@ -309,7 +313,7 @@ export async function letOffMiss(
   const stateField = object.states?.field as string;
   const state = textOf(values[stateField]);
   const kind = booked ? kindOf(booked.rule, state) : null;
-  const given = state === booked?.rule.back.late || state === booked?.rule.back.missed;
+  const given = kind !== null && booked !== null && backFrom(booked.rule, state) === null;
   // A visit staff gave back before it was missed (`returnUse`) was never a miss.
   if (!booked || !kind || values.missOutcome === "let_off" || (given && !values.missedAt)) {
     throw new ConflictError("There is nothing to let them off", { rule: "miss_not_there" });
@@ -336,8 +340,8 @@ export async function letOffMiss(
       why: `Let off: ${reason}`,
     });
   }
-  const back = kind === "late" ? rule.back.late : (rule.back.missed as string);
-  const visit = !part && (state === rule.late || state === rule.missed);
+  const back = backFrom(rule, state);
+  const visit = !part && back !== null;
   await updateRecord(
     ctx,
     object,

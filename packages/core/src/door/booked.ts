@@ -11,7 +11,7 @@ import type { HandlerContext } from "../operation.ts";
 import { titleOf } from "../operations/record-defaults.ts";
 import { bookedThing } from "../person-stops/enforce.ts";
 import { viewColumnOf } from "../records/columns.ts";
-import { boundMoment, pathReader, windowRefusal } from "../records/windows.ts";
+import { boundMoment, pathReader, windowNumber, windowRefusal } from "../records/windows.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
 
 export interface BookedNow {
@@ -95,8 +95,13 @@ async function closedSince(
     const at = await boundMoment(org, reader, one.until);
     if (at === null || at > now) continue;
     if (one.madeBefore) {
+      // 0 before is never, as it is for the timed move that gives the place away (ADR 2330).
+      const before = typeof one.until === "string" ? undefined : one.until.minutesBefore;
+      if (before !== undefined && ((await windowNumber(reader, before, Math.max)) ?? 0) <= 0) {
+        continue;
+      }
       since ??= await enteredAt(ctx, object, id);
-      if (since > at) continue;
+      if (since >= at) continue;
     }
     if (soonest === null || at < soonest) soonest = at;
   }

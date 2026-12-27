@@ -109,6 +109,19 @@ import {
   repeats,
   repeatsFor,
 } from "./repeats.ts";
+import {
+  callOff,
+  checkInCloses,
+  classCoach,
+  classKeeps,
+  classTypeDayFields,
+  daySettings,
+  GIVEN_AWAY,
+  GIVEN_AWAY_STATES,
+  giveAwayMoves,
+  listOpens,
+  NO_SHOW_GIVEN,
+} from "./on-the-day.ts";
 import { ROOM_READ, roomBookingFields, roomObjects } from "./room-objects.ts";
 import { memberRoomTools } from "./rooms.ts";
 import { roomSetupTools } from "./rooms-setup.ts";
@@ -177,7 +190,7 @@ import {
  * Who a class type is for, which whoever may book it reads: its ages (ADR 2041), what it needs
  * first (ADR 2170) and whether a place is asked for (ADR 2172).
  */
-const WHO_READS = [AGES.from, AGES.to, AGES.in, NEEDS.field, "askFirst"];
+const WHO_READS = [AGES.from, AGES.to, AGES.in, NEEDS.field, "askFirst", "turnUp"];
 
 /** Weekday values a series' `weekdays` uses (ADR 0500). */
 const WEEKDAYS = [
@@ -205,16 +218,29 @@ const BOOKING_STATES = [
   { value: "cancelled_by_us", label: "Cancelled by the {term:business}" },
   { value: "moved", label: "Moved" },
   { value: "expired", label: "Expired" },
+  ...GIVEN_AWAY_STATES,
 ];
 
 /** Cancelled with a class the gym cancels: each booking holding a place or a use, or waiting. */
-const FOLLOW_CANCEL = ["booked", "waiting", "pending", "attended", "no_show", "late_cancelled"];
+const FOLLOW_CANCEL = [
+  "booked",
+  "waiting",
+  "pending",
+  "attended",
+  "no_show",
+  "late_cancelled",
+  NO_SHOW_GIVEN,
+];
 
 /** A booking that holds or waits for a place, and so counts as the Person's one for its class. */
 const ACTIVE = ["pending", "booked", "waiting", "attended", "no_show"];
 
 /** While either is on, customers do not book its classes themselves (stage 157, ADR 2172). */
-const NOT_THEIRS_TO_BOOK = ["class.classType.staffOnly", "class.classType.askFirst"];
+const NOT_THEIRS_TO_BOOK = [
+  "class.classType.staffOnly",
+  "class.classType.askFirst",
+  "class.classType.turnUp",
+];
 
 /** When a customer may book, and when a cancel is late, from the class type or the org. */
 const opens = {
@@ -248,8 +274,6 @@ const asksClose = {
   at: "class.startsAt",
   minutesBefore: { field: "class.classType.closesMinutes", setting: "closesMinutes" },
 };
-/** A class's list opens for ticking an hour before it starts (guess: people arrive early). */
-const listOpens = { at: "class.startsAt", minutesBefore: 60 };
 
 /** An appointment's states (stage 49, "Appointment states"). */
 const APPOINTMENT_STATES = [
@@ -662,6 +686,8 @@ export default defineExtension({
             "books first. Empty: the organisation's setting.",
         ),
         ...waitlistTypeFields,
+        // What happens on the day of its classes (stage 173).
+        ...classTypeDayFields,
         reminderMinutes: {
           ...minutes(
             "Reminder (minutes before)",
@@ -1169,6 +1195,12 @@ export default defineExtension({
             "Shown on the timetable and in the email when the class is cancelled: Mia is away today.",
         },
         // A class that is not scheduled cannot be booked by a member (the booking's create rule).
+        keepOn: {
+          type: "boolean",
+          label: "On whoever comes",
+          description: "Staff said to run it though few are booked: it is never called off for that.",
+          personApproves: true,
+        },
         closed: {
           type: "formula",
           label: "Closed to {term:customers}",
@@ -1195,6 +1227,8 @@ export default defineExtension({
           },
           { from: "scheduled", to: "done", by: ["staff", "host"], final: true },
         ],
+        // Fewer people than it needs, so long before it starts (stage 173, ADR 2332).
+        after: [callOff],
       },
       located: { field: "location" },
       agree: [{ a: "location", b: "room.location" }],
@@ -1212,6 +1246,8 @@ export default defineExtension({
           until: "endsAt",
           when: { field: "state", in: ["scheduled"] },
         },
+        // So many for each coach on it, and places kept for staff (stage 173, ADR 2333).
+        keeps: classKeeps,
       },
       // A class is a shift its coach works (stage 45, ADR 0621): the host refuses one staff
       // account on two overlapping shifts (two classes, a class and a duty), for every writer, and
@@ -1286,9 +1322,11 @@ export default defineExtension({
         "changed",
         "membersReason",
         "cancelledReason",
+        "keepOn",
         "closed",
       ],
     }),
+    classcoach: classCoach,
     closure: {
       label: "Closure",
       plural: "Closures",
@@ -1450,6 +1488,12 @@ export default defineExtension({
           description: "The weekly booking that made this one. Empty when it was booked by hand.",
         },
         note: { type: "longText", label: "Staff note" },
+        // Who does what in the room, for this class only (stage 173, ADR 2334): a lane, a station.
+        group: {
+          type: "text",
+          label: "Group",
+          description: "The group or lane staff put them in, for this class only.",
+        },
         // "Book anyway" (stage 144, ADR 2041): what staff let them past, written by the desk's tools.
         ...anywayFields(),
         // Who ticked the name (or marked a no-show), and when (step 7): the coach who was first.
@@ -1582,6 +1626,18 @@ export default defineExtension({
           // One that costs nothing, or that staff let them off: the class comes back (ADR 2242).
           { from: "late_cancelled", to: "excused", by: ["host"], final: true },
           { from: "no_show", to: "no_show_excused", by: ["host"], final: true },
+          // Not come by the business's time before the start: the place goes to someone else
+          // (stage 173, ADR 2331). Staff let them back in while there is a place.
+          { from: "booked", to: GIVEN_AWAY, by: ["host"] },
+          { from: "booked", to: NO_SHOW_GIVEN, by: ["host"] },
+          { from: NO_SHOW_GIVEN, to: GIVEN_AWAY, by: ["host"] },
+          {
+            from: [GIVEN_AWAY, NO_SHOW_GIVEN],
+            to: "booked",
+            by: ["staff"],
+            window: { from: listOpens, until: "class.endsAt" },
+            bindsStaff: true,
+          },
           { from: FOLLOW_CANCEL, to: "cancelled_by_us", by: ["host"], final: true },
           // A move to another class: made only by making the new booking (`movedFrom`), in its
           // batch (ADR 0551), and only before the class starts; after it, giving the use back is a
@@ -1609,6 +1665,7 @@ export default defineExtension({
             minutesAfter: 30,
             ifAnyIn: ["attended", "no_show"],
           },
+          ...giveAwayMoves,
         ],
       },
       // A class's bookings are the list its coach reads (stage 44, ADR 0643): the host may mark a
@@ -1649,7 +1706,7 @@ export default defineExtension({
         cancel: "cancelled_by_us",
         anyway: "anywayRules",
         // Ticked in, they came: a visit (stage 169, ADR 2290). The check-in tablet ticks them.
-        came: { state: "attended", ends: "class.endsAt", at: "markedAt" },
+        came: { state: "attended", ends: "class.endsAt", at: "markedAt", closes: checkInCloses },
       },
       // A place on the class while held, booked, attended or a no-show (ADR 0501).
       // Its waitlist (ADR 0520): a place given back before the class type's "waitlist stops"
@@ -1712,7 +1769,7 @@ export default defineExtension({
           held: "pending",
           paid: "booked",
           expired: "expired",
-          refund: ["cancelled", "excused", "no_show_excused", "cancelled_by_us"],
+          refund: ["cancelled", "excused", "no_show_excused", "cancelled_by_us", GIVEN_AWAY],
           price: { field: "class.classType.dropInPrice", setting: "dropInPrice" },
           title: "class.title",
           order: "dropInOrder",
@@ -1740,7 +1797,14 @@ export default defineExtension({
           person: "person",
           holder: "holder",
           spendIn: ["booked"],
-          returnIn: ["cancelled", "excused", "no_show_excused", "cancelled_by_us", "moved"],
+          returnIn: [
+            "cancelled",
+            "excused",
+            "no_show_excused",
+            "cancelled_by_us",
+            "moved",
+            GIVEN_AWAY,
+          ],
           at: "class.startsAt",
           copy: { classType: "class.classType", location: "class.location" },
           local: { weekday: "weekday", minute: "minute", zone: "class.timezone" },
@@ -1809,6 +1873,8 @@ export default defineExtension({
           attended: "came",
           no_show: "missed",
           no_show_excused: "missed",
+          [GIVEN_AWAY]: "missed",
+          [NO_SHOW_GIVEN]: "missed",
           cancelled: "cancelled",
           late_cancelled: "cancelled",
           excused: "cancelled",
@@ -3302,6 +3368,8 @@ export default defineExtension({
     },
     // What the waitlist does with a place, and when (stage 165, ADR 2250).
     ...waitlistSettings,
+    // The day of a class (stage 173).
+    ...daySettings,
     dropInPrice: {
       type: "number",
       label: "Drop-in price",
@@ -3882,6 +3950,7 @@ export default defineExtension({
           "dropInPrice",
           "staffOnly",
           "askFirst",
+          ...Object.keys(classTypeDayFields),
           ...Object.values(AGES),
           NEEDS.field,
         ],

@@ -248,7 +248,8 @@ async function aheadDue(
     }
     const reader = pathReader(org, object, values, cache);
     const minutes = await windowNumber(reader, minutesBefore, Math.max);
-    if (minutes === null) continue;
+    // Empty, or 0: a class type that never does it where the business does.
+    if (minutes === null || minutes <= 0) continue;
     const moment = Date.parse(String(row._moment)) - minutes * 60_000;
     if (moment > now || moment <= now - lateBy * 60_000) continue;
     if (!(await conditionsHold(rule, reader))) continue;
@@ -264,7 +265,7 @@ async function aheadDue(
       .where("left_at", "is", null)
       .execute();
     const entered = new Map(since.map((h) => [h.record_id, Date.parse(h.entered_at)]));
-    left = left.filter((d) => (entered.get(d.id) ?? 0) <= d.moment);
+    left = left.filter((d) => (entered.get(d.id) ?? 0) < d.moment);
   }
   if (rule.ifFewer && left.length) {
     const counted = await countedOn(
