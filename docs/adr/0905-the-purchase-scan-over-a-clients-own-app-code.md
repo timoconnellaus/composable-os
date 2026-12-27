@@ -40,3 +40,10 @@ block a client has edited, were held to nothing.
 `packages/create-composable-os/test/app.test.ts` (`scanPurchases`, and `cos app check` refusing an
 operation and a hook with the file and line, passing the template's own app);
 `scripts/check-blocks.test.mjs` unchanged and passing on the shared rules.
+
+## Amended 2026-12-25 (stage 171, [ADR 2310](2310-the-app-sells-what-is-used-in-person.md))
+The app now takes a card for what is used in person (a room, a class, a pass), on the payment provider's
+own page. The scan still refuses the website's buying operations and every billing one. The app's own
+(`order.startInApp`, `order.payInApp`, `order.chargeSavedCard`, `subscription.startInApp`) pass it: the
+host refuses anything used online by each of them. A `noPurchase` block may not name them or the pay step.
+`purchases: "none"` means that nothing goes through the stores' payment, and is still the only value.

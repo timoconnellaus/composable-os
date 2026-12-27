@@ -44,3 +44,8 @@ a tab without editing the file every other piece edits.
   `book` and `calendar`.
 - `BookingsScreen` takes `seeClasses` in place of `onSeeClasses`.
 - Book holds three things at most, the most the switch fits on a 320 phone.
+
+## Note (2026-12-25, stage 168, ADR 2286): locations
+
+`memberTabs` takes `locations`: the picker on Book, a location's page and "Your location" in Account,
+drawn only when there is more than one location.

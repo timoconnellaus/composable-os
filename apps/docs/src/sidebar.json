@@ -908,6 +908,30 @@
         ]
       },
       {
+        "label": "Health answers that hold",
+        "collapsed": true,
+        "items": [
+          {
+            "slug": "capabilities/health-holds"
+          },
+          {
+            "slug": "capabilities/health-holds/operations"
+          },
+          {
+            "slug": "capabilities/health-holds/permissions"
+          },
+          {
+            "slug": "capabilities/health-holds/behaviours"
+          },
+          {
+            "slug": "capabilities/health-holds/screens"
+          },
+          {
+            "slug": "capabilities/health-holds/decisions"
+          }
+        ]
+      },
+      {
         "label": "Invoices",
         "collapsed": true,
         "items": [
@@ -1146,6 +1170,30 @@
             "slug": "capabilities/today/decisions"
           }
         ]
+      },
+      {
+        "label": "Who can have it",
+        "collapsed": true,
+        "items": [
+          {
+            "slug": "capabilities/who-can-have-it"
+          },
+          {
+            "slug": "capabilities/who-can-have-it/operations"
+          },
+          {
+            "slug": "capabilities/who-can-have-it/permissions"
+          },
+          {
+            "slug": "capabilities/who-can-have-it/behaviours"
+          },
+          {
+            "slug": "capabilities/who-can-have-it/screens"
+          },
+          {
+            "slug": "capabilities/who-can-have-it/decisions"
+          }
+        ]
       }
     ]
   },
@@ -1222,6 +1270,9 @@
           },
           {
             "slug": "reference/operations/automation"
+          },
+          {
+            "slug": "reference/operations/bring"
           },
           {
             "slug": "reference/operations/build"
@@ -1317,6 +1368,9 @@
             "slug": "reference/operations/extensionsettings"
           },
           {
+            "slug": "reference/operations/family"
+          },
+          {
             "slug": "reference/operations/fieldoptions"
           },
           {
@@ -1333,6 +1387,9 @@
           },
           {
             "slug": "reference/operations/handover"
+          },
+          {
+            "slug": "reference/operations/health"
           },
           {
             "slug": "reference/operations/import"
@@ -1383,6 +1440,9 @@
             "slug": "reference/operations/my"
           },
           {
+            "slug": "reference/operations/needs"
+          },
+          {
             "slug": "reference/operations/note"
           },
           {
@@ -1416,6 +1476,9 @@
             "slug": "reference/operations/personcode"
           },
           {
+            "slug": "reference/operations/phone"
+          },
+          {
             "slug": "reference/operations/photo"
           },
           {
@@ -1431,6 +1494,9 @@
             "slug": "reference/operations/practitioner"
           },
           {
+            "slug": "reference/operations/proof"
+          },
+          {
             "slug": "reference/operations/public"
           },
           {
@@ -1444,6 +1510,9 @@
           },
           {
             "slug": "reference/operations/recurring"
+          },
+          {
+            "slug": "reference/operations/repeat"
           },
           {
             "slug": "reference/operations/residency"
@@ -1480,6 +1549,9 @@
           },
           {
             "slug": "reference/operations/setup"
+          },
+          {
+            "slug": "reference/operations/signing"
           },
           {
             "slug": "reference/operations/staffing"
@@ -1546,6 +1618,9 @@
           },
           {
             "slug": "reference/operations/widget"
+          },
+          {
+            "slug": "reference/operations/wording"
           }
         ]
       },

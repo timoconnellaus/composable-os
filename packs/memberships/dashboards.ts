@@ -9,8 +9,14 @@ import type { DashboardDeclaration } from "@composable-os/sdk";
 
 const PLAN = "'memberships.plan'";
 const IN = (column: string) => `${column} >= :dates_from AND ${column} < :dates_to`;
+/** People whose home is the location picked; every one while none is (stage 168). */
+const HOME = (person: string) =>
+  `(:location IS NULL OR ${person} IN (SELECT h.person_id FROM rec_person_location h WHERE h.location = :location))`;
+/** Orders are where they were placed: a member's payment, at the home they had then. */
+const PLACED = "(:location IS NULL OR o.location = :location)";
 const MEMBERS = (states: string) =>
-  `SELECT count(*) AS value FROM rec_x_memberships_membership m WHERE m.status IN (${states})`;
+  `SELECT count(*) AS value FROM rec_x_memberships_membership m WHERE m.status IN (${states})
+AND ${HOME("m.person")}`;
 // A plan counts rooms apart from its classes (stage 158): a sauna is not a class taken.
 const CLASSES = "u.spender_type <> 'bookings.roombooking'";
 const statusIs = (values: string[]) => ({
@@ -23,7 +29,10 @@ export const memberships: DashboardDeclaration = {
   description:
     "Members now (active, on trial, paused, failing), trials that became paid, cancellations by " +
     "month and reason, recurring revenue by month net of tax, and classes taken per week.",
-  filters: [{ type: "dateRange", id: "dates", label: "Dates", default: "this_quarter" }],
+  filters: [
+    { type: "dateRange", id: "dates", label: "Dates", default: "this_quarter" },
+    { type: "location", id: "location", label: "Home location" },
+  ],
   widgets: [
     {
       id: "active",
@@ -77,7 +86,7 @@ export const memberships: DashboardDeclaration = {
       description: "Membership trials that ended in the period.",
       sql: `SELECT count(*) AS value FROM rec_subscription s
 WHERE s.plan_object = ${PLAN} AND s.trial_end IS NOT NULL AND s.trial_end <= :now
-AND ${IN("s.trial_end")}`,
+AND ${IN("s.trial_end")} AND ${HOME("s.holder_person_id")}`,
       mapping: { value: "value" },
       options: { compare: true },
       layout: { w: 3, h: 1 },
@@ -90,7 +99,7 @@ AND ${IN("s.trial_end")}`,
         "Of the trials that ended in the period, those with a paid period after the trial.",
       sql: `SELECT count(*) AS value FROM rec_subscription s
 WHERE s.plan_object = ${PLAN} AND s.trial_end IS NOT NULL AND s.trial_end <= :now
-AND ${IN("s.trial_end")} AND EXISTS (
+AND ${IN("s.trial_end")} AND ${HOME("s.holder_person_id")} AND EXISTS (
   SELECT 1 FROM rec_order o WHERE o.subscription_id = s.id
   AND o.state IN ('paid', 'part_paid', 'refunded') AND o.period_start >= s.trial_end)`,
       mapping: { value: "value" },
@@ -105,7 +114,8 @@ AND ${IN("s.trial_end")} AND EXISTS (
         "What membership periods paid in the period brought in, less refunds and the tax inside it.",
       sql: `SELECT coalesce(sum(o.net), 0) / 100.0 AS value FROM rec_order o
 JOIN rec_subscription s ON s.id = o.subscription_id
-WHERE s.plan_object = ${PLAN} AND o.state IN ('paid', 'part_paid', 'refunded') AND ${IN("o.paid_at")}`,
+WHERE s.plan_object = ${PLAN} AND o.state IN ('paid', 'part_paid', 'refunded') AND ${IN("o.paid_at")}
+AND ${PLACED}`,
       mapping: { value: "value" },
       options: { compare: true, format: "currency" },
       layout: { w: 3, h: 1 },
@@ -118,7 +128,7 @@ WHERE s.plan_object = ${PLAN} AND o.state IN ('paid', 'part_paid', 'refunded') A
         "Uses of memberships and passes for classes in the period, not given back. Room bookings are not counted.",
       sql: `SELECT count(*) AS value FROM rec_allowance_use u
 WHERE u.object_type IN ('memberships.membership', 'memberships.pass') AND u.returned_at IS NULL
-AND ${CLASSES} AND ${IN("u.at")}`,
+AND ${CLASSES} AND ${IN("u.at")} AND ${HOME("u.person_id")}`,
       mapping: { value: "value" },
       options: { compare: true },
       layout: { w: 3, h: 1 },
@@ -131,7 +141,7 @@ AND ${CLASSES} AND ${IN("u.at")}`,
       sql: `SELECT to_char(timezone(:zone, o.paid_at), 'YYYY-MM') AS month, sum(o.net) / 100.0 AS revenue
 FROM rec_order o JOIN rec_subscription s ON s.id = o.subscription_id
 WHERE s.plan_object = 'memberships.plan' AND o.state IN ('paid', 'part_paid', 'refunded')
-  AND o.paid_at >= :dates_from AND o.paid_at < :dates_to
+  AND o.paid_at >= :dates_from AND o.paid_at < :dates_to AND ${PLACED}
 GROUP BY month ORDER BY month`,
       mapping: { x: "month", y: ["revenue"] },
       layout: { w: 6, h: 2 },
@@ -148,7 +158,8 @@ GROUP BY month ORDER BY month`,
     WHEN 'cancellation_requested' THEN 'Asked for' ELSE 'Other' END AS reason,
   count(*) AS cancelled
 FROM rec_subscription s WHERE s.plan_object = 'memberships.plan' AND s.canceled_at IS NOT NULL
-AND s.canceled_at >= :dates_from AND s.canceled_at < :dates_to GROUP BY month, reason ORDER BY month, reason`,
+AND s.canceled_at >= :dates_from AND s.canceled_at < :dates_to AND ${HOME("s.holder_person_id")}
+GROUP BY month, reason ORDER BY month, reason`,
       mapping: { x: "month", y: ["cancelled"], series: "reason" },
       layout: { w: 6, h: 2 },
     },
@@ -161,7 +172,8 @@ AND s.canceled_at >= :dates_from AND s.canceled_at < :dates_to GROUP BY month, r
       sql: `SELECT to_char(date_trunc('week', u.at_date), 'YYYY-MM-DD') AS week, count(*) AS uses
 FROM rec_allowance_use u
 WHERE u.object_type IN ('memberships.membership', 'memberships.pass') AND u.returned_at IS NULL
-AND ${CLASSES} AND u.at >= :dates_from AND u.at < :dates_to GROUP BY week ORDER BY week`,
+AND ${CLASSES} AND u.at >= :dates_from AND u.at < :dates_to AND ${HOME("u.person_id")}
+GROUP BY week ORDER BY week`,
       mapping: { x: "week", y: ["uses"] },
       layout: { w: 6, h: 2 },
     },
@@ -173,7 +185,7 @@ AND ${CLASSES} AND u.at >= :dates_from AND u.at < :dates_to GROUP BY week ORDER 
       sql: `SELECT m.id AS id, p.display_name AS member, m.title AS plan, m.status AS status,
   m.until AS until
 FROM rec_x_memberships_membership m JOIN rec_person p ON p.id = m.person
-WHERE m.status IN ('past_due', 'unpaid') ORDER BY m.until, member LIMIT 50`,
+WHERE m.status IN ('past_due', 'unpaid') AND ${HOME("m.person")} ORDER BY m.until, member LIMIT 50`,
       mapping: { columns: ["member", "plan", "status", "until"] },
       clickThrough: {
         object: "memberships.membership",

@@ -10,7 +10,7 @@
 //
 // Drawn from the mock-up .kim/mockups/gym/plan-prices/member.html, "Cancel membership". The photo,
 // the box for why and the line on cooling off are not in it.
-import { accountErrorWords, formatDay } from "@composable-os/client";
+import { askErrorWords, formatDay } from "@composable-os/client";
 import {
   type CancelChoice,
   type CoolingOffStatus,
@@ -103,7 +103,9 @@ export function CancelMembershipScreen({
       onDone();
     } catch (e) {
       setProblem(
-        figuresChanged(e) ? t("gym.memberships.leaving.figuresChanged") : accountErrorWords(e),
+        figuresChanged(e)
+          ? t("gym.memberships.leaving.figuresChanged")
+          : askErrorWords("cancel", e),
       );
       if (figuresChanged(e)) void leaving.refetch?.();
     }

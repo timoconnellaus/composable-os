@@ -22,6 +22,7 @@ import { named } from "@composable-os/ui/lib/cos-name";
 import { cn } from "@composable-os/ui/lib/utils";
 import { type LinkProps, useRouter } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useWayBack } from "#/lib/back-trail";
 import { initials } from "#/lib/format";
 import { pointAt } from "#/lib/point";
 import { useScrollMemory } from "#/lib/scroll-memory";
@@ -118,6 +119,10 @@ export function RecordLayout({
     : "href" in back
       ? back.href
       : router.buildLocation({ to: back.to, params: back.params } as never).href;
+  // With the one side menu, where the person came from (ADR 2700).
+  const wayBack = useWayBack(() =>
+    back && backHref ? { href: backHref, label: back.label } : null,
+  );
   // A picture that does not load gives way to the initials.
   const [pictureFailed, setPictureFailed] = useState(false);
   const picture = avatarUrl && !pictureFailed ? avatarUrl : null;
@@ -160,9 +165,9 @@ export function RecordLayout({
                 initials(title)
               )
             }
-            back={Boolean(back)}
-            backHref={backHref}
-            backLabel={back?.label ?? ""}
+            back={Boolean(wayBack ?? back)}
+            backHref={wayBack?.href ?? backHref}
+            backLabel={wayBack?.label ?? back?.label ?? ""}
             link={HrefLink}
             title={title}
             titleProps={{

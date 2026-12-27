@@ -105,6 +105,18 @@ the release's (it lacks the export the section now names) is left out of the wir
 still compiles, and named with `cos diff <block>`; the upgrade also lists every copied block that
 changed upstream.
 
+## Paying by card in the app
+
+The app sells what is used in person: a room, a one to one, a class, a pass, a plan with no online courses
+([ADR 2310](../adr/2310-the-app-sells-what-is-used-in-person.md)). `cos add native-pay` copies `PayStep`,
+the last step of a check page: the ways to pay, the card the customer already has with the business, and
+what to do when the card is declined, the signal goes or the time runs out. Give it
+`createPayInAppHooks` from `@composable-os/client` and the template's `src/pay-sheet.ts`, which opens the
+payment provider's page in the phone's browser sheet. The screens of Bookings and Memberships take the same
+`pay` and leave the step out without it. The app never decides that something is paid: it asks the host.
+An object of your own is sold in the app only when its `sellable.usedIn` says it is used in person, and
+`cos app check` still refuses the website's buying operations in the app's code.
+
 ## The customer's calendar
 
 `createCalendarHooks` (`@composable-os/client`) reads everything booked for a customer and the children
@@ -130,6 +142,25 @@ news and offers need a yes and never go to a child. The template web app's `/sto
 (`stopRoute` in `src/host.ts`) is where a stoppable email's one-tap stop and its List-Unsubscribe
 header point: it shows one button and posts the host's token to the public `contact.stop`, which
 can only turn that one kind off ([ADR 0675](../adr/0675-consent-to-be-contacted.md)).
+
+## Alerts on the phone
+
+The template mobile app takes the business's alerts when `product.ts` has `mobile.app.alerts`
+([ADR 2080](../adr/2080-alerts-to-the-businesss-own-app.md)). `src/alerts.ts` holds the rules and
+`src/phone.ts` the phone's own parts (`expo-notifications`):
+
+- The phone's question comes after its person first books or joins a waiting list, never as the app
+  opens. A booking operation answers `result: "booked"` or `"waiting"`, which is what the app looks for.
+- The phone remembers a no. Contact preferences then says that notifications are off on this phone, with
+  a button to the phone's settings (`native-account-contact`'s `alerts`).
+- Pressing an alert opens the record it is about, also when the app was closed. `TAB_OF` in
+  `src/alerts.ts` names the tab for each kind of record: add your own packs' there. The calendar opens a class booking,
+  a one to one and a booked room.
+- Signing out stops them on that phone.
+
+An app made before this copies `src/alerts.ts`, `src/phone.ts` and their use in `App.tsx`,
+`src/link.ts` and `src/account.tsx` from the template, adds `expo-notifications`, and needs a new build.
+What a business sends, and when, is in Settings, Messages.
 
 ## Staff screens
 

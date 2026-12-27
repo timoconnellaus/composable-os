@@ -3,7 +3,11 @@
 // sent; staff say yes, or say no and why. Nobody waits unseen: the longest is first, above the rest
 // of the queue. Not in a mock-up: drawn from the queue's own parts.
 import { accountErrorWords, formatDay, formatMinor } from "@composable-os/client";
-import type { LeavingRequest, MembershipsHooks } from "@composable-os/pack-memberships/client";
+import type {
+  AskedOfProvider,
+  LeavingRequest,
+  MembershipsHooks,
+} from "@composable-os/pack-memberships/client";
 import { t } from "@composable-os/pack-memberships/messages";
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
@@ -35,10 +39,18 @@ export function LeaveRequests({
   onAnswered: () => void;
 }) {
   const [open, setOpen] = useState<string | null>(null);
+  // After a yes the payment provider did not confirm: the request is gone from the list by then.
+  const [said, setSaid] = useState<string | null>(null);
   const opened = requests.find((r) => r.id === open);
-  if (!requests.length) return null;
+  const says = said ? (
+    <p role="status" className="self-stretch text-sm">
+      {said}
+    </p>
+  ) : null;
+  if (!requests.length) return says;
   return (
     <>
+      {says}
       <QueueGroup
         className="self-stretch"
         tone="attention"
@@ -82,7 +94,17 @@ export function LeaveRequests({
           memberships={memberships}
           request={opened}
           onClose={() => setOpen(null)}
-          onAnswered={onAnswered}
+          onAnswered={(asked) => {
+            const name = opened.personName ?? opened.planTitle;
+            setSaid(
+              asked === "pending"
+                ? t("gym.memberships.requests.allowedPending", { name })
+                : asked === "unknown" || asked === "refused"
+                  ? t("gym.memberships.requests.allowedUnconfirmed", { name })
+                  : null,
+            );
+            onAnswered();
+          }}
         />
       ) : null}
     </>
@@ -98,7 +120,7 @@ function Answer({
   memberships: AnswerHooks;
   request: LeavingRequest;
   onClose: () => void;
-  onAnswered: () => void;
+  onAnswered: (asked: AskedOfProvider) => void;
 }) {
   const answer = memberships.useLeavingAnswer();
   const proofs = memberships.useProofs(request.proof ? [request.proof] : []);
@@ -114,9 +136,13 @@ function Answer({
     }
     setProblem(null);
     try {
-      await answer.mutateAsync({ id: request.id, allow, ...(told ? { answer: told } : {}) });
+      const out = await answer.mutateAsync({
+        id: request.id,
+        allow,
+        ...(told ? { answer: told } : {}),
+      });
       onClose();
-      onAnswered();
+      onAnswered(out.asked);
     } catch (e) {
       setProblem(accountErrorWords(e));
     }

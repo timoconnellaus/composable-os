@@ -3,4 +3,6 @@
 import "./uses.ts";
 
 export * from "./deal.ts";
+export * from "./on-sale.ts";
+export * from "./plan-deal.ts";
 export * from "./uses.ts";

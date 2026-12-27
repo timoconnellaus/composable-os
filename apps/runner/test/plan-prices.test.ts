@@ -4,11 +4,16 @@
 // What each price comes to, who may buy it and the payment day are tested in
 // packages/core/test/plan-prices.test.ts; here, that the two ends agree about them.
 
-import { paymentsTarget, runOwingDue, stepPretendSubscription } from "@composable-os/core";
+import {
+  type CustomerPrincipal,
+  paymentsTarget,
+  runOwingDue,
+  stepPretendSubscription,
+} from "@composable-os/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
-import { db, newCustomer, run, unique } from "./helpers.ts";
+import { db, newCustomer, refusal, run, unique } from "./helpers.ts";
 import { waitDelivered } from "./jobs.ts";
 import {
   DAY,
@@ -208,5 +213,95 @@ describe("a plan with several prices, through the fake provider", () => {
     await step("recover");
     await waitDelivered(async () => expect(await owed()).toEqual([]), WAIT);
     expect((await orders(id)).map((o) => o.total)).toEqual([6400, 6400]);
+  }, 120_000);
+});
+
+// Stage 170 (ADRs 2300 to 2303), through both packs' own tools and the fake provider.
+describe("an offer on a plan, through the fake provider", () => {
+  const offer = (values: Record<string, unknown>) =>
+    run<{ id: string; state: string }>(
+      "x.offers.saveOffer",
+      { appliesTo: [PLAN], live: true, ...values },
+      staff(),
+    );
+  const quote = (member: CustomerPrincipal, planId: string, priceId: string) =>
+    run<{ today: number; payments: { amount: number }[]; offer: { title: string } | null }>(
+      "subscription.quote",
+      { plan: { object: PLAN, id: planId }, priceId },
+      outside(member),
+    );
+
+  it("takes the better of two off the first two payments, then charges the usual one", async () => {
+    const { planId, priceIds } = await savePlan("Unlimited ", [
+      { amount: 50, unit: "week", count: 1 },
+    ]);
+    const priceId = priceIds[0] as string;
+    const half = await offer({
+      name: unique("Half price start "),
+      kind: "percent",
+      percent: 50,
+      payments: 2,
+      plans: [planId],
+      whoCan: ["new"],
+    });
+    await offer({
+      name: unique("A dollar off "),
+      kind: "amount",
+      amount: 1,
+      payments: 3,
+      plans: [planId],
+    });
+
+    const { member, id } = await join("offer", planId, priceId);
+    await renew(id, 3);
+    const all = await orders(id);
+    expect(all.map((o) => [o.total, o.period_flag])).toEqual([
+      [2500, null],
+      [2500, null],
+      [5000, null],
+      [5000, null],
+    ]);
+    const used = await rawSql.all<{ source_id: string }>(
+      "SELECT DISTINCT a.source_id FROM core_order_adjustment a JOIN core_order o ON o.id = a.order_id WHERE o.subscription_id = ?",
+      id,
+    );
+    expect(used).toEqual([{ source_id: half.id }]);
+    // No longer new: the offer for anyone is what is left for them.
+    const again = await quote(member, planId, priceId);
+    expect(again).toMatchObject({ today: 4900 });
+  }, 120_000);
+
+  it("refuses an intro plan to a past member, and to them under a second address", async () => {
+    const { planId, priceIds } = await run<{ planId: string; priceIds: string[] }>(
+      "x.memberships.savePlan",
+      {
+        title: unique("Intro "),
+        status: "on_sale",
+        whoCan: ["new"],
+        prices: [{ amount: 30, unit: "week", count: 1 }],
+      },
+      staff(),
+    );
+    const priceId = priceIds[0] as string;
+    const { member } = await join("intro", planId, priceId);
+    const start = (who: CustomerPrincipal) =>
+      run(
+        "subscription.start",
+        { plan: { object: PLAN, id: planId }, priceId, returnUrl: RETURN },
+        outside(who),
+      );
+    expect(await refusal(start(member))).toMatchObject({ details: { rule: "who_can" } });
+
+    const second = (await newCustomer(staff(), "second")).principal;
+    const born = "1994-03-02";
+    for (const who of [member, second]) {
+      await rawSql.run(
+        "UPDATE core_person SET name_key = ? WHERE id = ?",
+        `same-${member.personId}`,
+        who.personId,
+      );
+      await run("person.birthDate.set", { personId: who.personId, birthDate: born }, staff());
+    }
+    expect(await refusal(start(second))).toMatchObject({ details: { rule: "who_can" } });
   }, 120_000);
 });

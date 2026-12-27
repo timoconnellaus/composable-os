@@ -15,6 +15,7 @@ import { listObjects } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import { customerScope } from "./customer.ts";
 import type { Reader } from "./index.ts";
+import { everyLiveRow, keepsPrivate } from "./private.ts";
 
 const OBJECTS_PER_STATEMENT = 40;
 
@@ -41,6 +42,10 @@ export interface OwnOpenRecords {
   count: number;
 }
 
+/** The object's live rows, the caller's private ones included (ADR 2030): the count is theirs. */
+const liveRows = (object: ObjectDefinition) =>
+  keepsPrivate(object) ? sql.raw(everyLiveRow(object)) : sql.table(object.source);
+
 /**
  * The caller's own open records of every object that declares a customer, by object, leaving out
  * the Person itself and objects with none. Empty for anyone but a customer.
@@ -66,9 +71,7 @@ export async function countOwnOpenRecords(ctx: Reader): Promise<OwnOpenRecords[]
         : sql``;
     parts.push({
       object,
-      query: sql`SELECT count(*) FROM ${sql.table(
-        object.source,
-      )} WHERE ${sql.ref(scope.column)} = ${principal.personId} ${open} AND id NOT IN (SELECT g.record_id FROM core_subscription_grant g JOIN core_subscription s ON s.id = g.subscription_id WHERE g.object_type = ${sql.lit(object.name)} AND s.payer_person_id = ${principal.personId})`,
+      query: sql`SELECT count(*) FROM ${liveRows(object)} WHERE ${sql.ref(scope.column)} = ${principal.personId} ${open} AND id NOT IN (SELECT g.record_id FROM core_subscription_grant g JOIN core_subscription s ON s.id = g.subscription_id WHERE g.object_type = ${sql.lit(object.name)} AND s.payer_person_id = ${principal.personId})`,
     });
   }
   const out: OwnOpenRecords[] = [];

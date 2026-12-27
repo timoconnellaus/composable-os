@@ -26,8 +26,13 @@ import { addPendingCharge, removePendingCharge } from "../owing/charges.ts";
 import { attachProof } from "../photos/store.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { localParts, parseLocalDate } from "../time/local.ts";
-import { type CallOutcome, changeOutcome, isOpen, openChange, pauseToEnd } from "./changes.ts";
-import { bookingsPaidBy, coolOffOpen, releaseBookingsAhead } from "./cooling-off.ts";
+import { type CallOutcome, callOutcomeOf, isOpen, openChange, pauseToEnd } from "./changes.ts";
+import {
+  bookingsPaidBy,
+  coolOffOpen,
+  endedAtProvider,
+  releaseBookingsAhead,
+} from "./cooling-off.ts";
 import { loadSubscriptionRow, type SubscriptionRow } from "./events.ts";
 import { queueSubscriptionMail } from "./leaving-mail.ts";
 import {
@@ -45,6 +50,7 @@ import {
   storedLeaveTerms,
   totalOf,
 } from "./leaving-terms.ts";
+import { askToEndOrKeep } from "./subscriptions.ts";
 import { addPeriods } from "./terms.ts";
 
 export type LeavingRow = Selectable<CoreSubscriptionLeavingTable>;
@@ -374,6 +380,11 @@ export interface Leaving {
   lastDay: string | null;
   endsAt: string | null;
   fee: number;
+  /**
+   * What came of asking the provider: null when nothing was asked (staff answer first, or they
+   * stayed meanwhile). A refusal or a lost answer is asked again by the sweep every hour.
+   */
+  asked: CallOutcome | null;
   requested: true;
 }
 
@@ -563,6 +574,7 @@ export async function leave(
     lastDay: asks ? null : option.lastDay,
     endsAt: asks ? null : option.endsAt,
     fee,
+    asked: null,
     requested: true,
   };
   if (asks) {
@@ -577,11 +589,29 @@ export async function leave(
     );
     return afterCommit(async () => out);
   }
+  // Nothing agreed about leaving, so it ends as any subscription does: asked first, and a refusal
+  // changes nothing. With notice or a contract the day counts from now, so it is kept, and asked for
+  // until the provider takes it.
+  const { notice, early } = picture.terms ?? {};
+  if (!notice && !early && how === "notice" && RUNNING.has(row.state)) {
+    const { open: change } = await openChange(ctx.db, row.id, ctx.now);
+    if (change?.kind !== "pause") {
+      const asked = await askToEndOrKeep(ctx, row, "cancelSubscription", {
+        ...endWhen(ctx, row, option.endsAt),
+        reason: (input.why ?? "Cancelled by the payer").slice(0, 500),
+      });
+      ctx.write(
+        ctx.db
+          .updateTable("core_subscription_leaving")
+          .set({ call_outcome: asked, called_at: ctx.now })
+          .where("id", "=", id),
+      );
+      await settleIn(ctx, row, values);
+      return afterCommit(async () => ({ ...out, asked }));
+    }
+  }
   const ask = await begin(ctx, row, values);
-  return afterCommit(async () => {
-    await ask();
-    return out;
-  });
+  return afterCommit(async () => ({ ...out, asked: await ask() }));
 }
 
 /** What starts with the last day known: bookings after it go, they are told, the provider asked. */
@@ -590,6 +620,16 @@ async function begin(
   row: SubscriptionRow,
   leaving: LeavingRow,
 ): Promise<() => Promise<CallOutcome | null>> {
+  await settleIn(ctx, row, leaving);
+  return prepareAsk(ctx, row, leaving, leaving.why ?? "Cancelled");
+}
+
+/** As `begin`, all but the asking. */
+async function settleIn(
+  ctx: HandlerContext,
+  row: SubscriptionRow,
+  leaving: LeavingRow,
+): Promise<void> {
   if (leaving.ends_at) await releaseBookingsAhead(ctx, row, LEAVING_BOOKINGS, leaving.ends_at);
   await queueSubscriptionMail(ctx, row, "leaving", leaving.id);
   // The next payment is the last, or there is none: the fee goes with it now.
@@ -597,7 +637,21 @@ async function begin(
   if (row.state !== "paused" && leaving.ends_at && nextIsLast(standing.schedule, leaving.ends_at)) {
     await chargeFee(ctx, row, leaving);
   }
-  return prepareAsk(ctx, row, leaving, leaving.why ?? "Cancelled");
+}
+
+type EndWhen = { when: "now" | "period_end" | "at"; at?: string };
+
+/** How `endsAt` is asked for. */
+function endWhen(ctx: HandlerContext, row: SubscriptionRow, endsAt: string): EndWhen {
+  const end = row.state === "trialing" ? row.trial_end : row.current_period_end;
+  const paused = row.state === "paused";
+  const past = at(endsAt) <= at(ctx.now);
+  // Its end is the paid period's. One that has just passed is still asked for as that: the next
+  // period may be on its way, and the provider, not the clock here, says whether it began.
+  const withPeriod =
+    end !== null && at(endsAt) <= at(end) + HOUR && (!past || at(end) - at(endsAt) <= HOUR);
+  if (paused || row.state === "unpaid" || (past && !withPeriod)) return { when: "now" };
+  return withPeriod ? { when: "period_end" } : { when: "at", at: endsAt };
 }
 
 /**
@@ -665,15 +719,9 @@ async function prepareAsk(
   reason: string,
 ): Promise<() => Promise<CallOutcome | null>> {
   const endsAt = leaving.ends_at as string;
-  const end = row.state === "trialing" ? row.trial_end : row.current_period_end;
   const { open } = await openChange(ctx.db, row.id, ctx.now);
   const paused = row.state === "paused";
-  const past = at(endsAt) <= at(ctx.now);
-  // Its end is the paid period's. One that has just passed is still asked for as that: the next
-  // period may be on its way, and the provider, not the clock here, says whether it began.
-  const withPeriod =
-    end !== null && at(endsAt) <= at(end) + HOUR && (!past || at(end) - at(endsAt) <= HOUR);
-  const atOnce = row.state === "unpaid" || (past && (paused || !withPeriod));
+  const atOnce = !paused || at(endsAt) <= at(ctx.now);
   // The pause ends first; the last day is asked for once it is running again (the sweep).
   if (paused && !atOnce) {
     const resume = await pauseToEnd(ctx, row).catch(() => null);
@@ -689,12 +737,7 @@ async function prepareAsk(
     }
   }
   const scheduled = open?.kind === "pause" ? await pauseToEnd(ctx, row).catch(() => null) : null;
-  const when =
-    atOnce || paused
-      ? { when: "now" as const }
-      : withPeriod
-        ? { when: "period_end" as const }
-        : { when: "at" as const, at: endsAt };
+  const when = endWhen(ctx, row, endsAt);
   return async () => {
     // A pause that has not begun is taken back first: the provider refuses an end beside one.
     if (scheduled && (await stillLeaving(ctx, leaving))) {
@@ -724,7 +767,7 @@ async function askEnd(
   ctx: HandlerContext,
   row: SubscriptionRow,
   leaving: LeavingRow,
-  when: { when: "now" | "period_end" | "at"; at?: string },
+  when: EndWhen,
   reason: string,
 ): Promise<CallOutcome | null> {
   if (!(await stillLeaving(ctx, leaving))) return null;
@@ -735,7 +778,7 @@ async function askEnd(
     error = `This subscription is with ${row.provider}, and payments now use ${target.provider}`;
   } else {
     try {
-      ({ outcome, error } = changeOutcome(
+      ({ outcome, error } = callOutcomeOf(
         await callSubscriptionGatekeeper(ctx.integrations, target, "cancelSubscription", {
           subscriptionId: row.id,
           subscriptionRef: row.provider_ref,
@@ -743,6 +786,11 @@ async function askEnd(
           reason: reason.slice(0, 500),
         }),
       ));
+      // Refused because it is over there already, its event late or lost: that is done.
+      if (outcome === "refused" && (await endedAtProvider(ctx, row)) === true) {
+        outcome = "sent";
+        error = null;
+      }
     } catch (thrown) {
       outcome = "unknown";
       error = thrown instanceof Error ? thrown.message.slice(0, 500) : String(thrown);
@@ -814,7 +862,14 @@ function postLeaving(
 export async function answerLeaving(
   ctx: HandlerContext,
   input: { id: string; allow: boolean; endsOn?: string | undefined; answer?: string | undefined },
-): Promise<AfterCommit<{ id: string; state: "leaving" | "declined"; lastDay: string | null }>> {
+): Promise<
+  AfterCommit<{
+    id: string;
+    state: "leaving" | "declined";
+    lastDay: string | null;
+    asked: CallOutcome | null;
+  }>
+> {
   const asked = await ctx.db
     .selectFrom("core_subscription_leaving")
     .selectAll()
@@ -840,7 +895,12 @@ export async function answerLeaving(
     set({ state: "declined", closed_at: ctx.now });
     postLeaving(ctx, row, "declined");
     await queueSubscriptionMail(ctx, row, "declined", asked.id);
-    return afterCommit(async () => ({ id: asked.id, state: "declined" as const, lastDay: null }));
+    return afterCommit(async () => ({
+      id: asked.id,
+      state: "declined" as const,
+      lastDay: null,
+      asked: null,
+    }));
   }
   await requireLeavable(ctx, row);
   // The notice counts from the day they asked, not the day staff got to it.
@@ -861,10 +921,12 @@ export async function answerLeaving(
   const lastDay = localParts(endsAt, zone).date;
   postLeaving(ctx, row, "leaving", lastDay);
   const ask = await begin(ctx, row, leaving);
-  return afterCommit(async () => {
-    await ask();
-    return { id: asked.id, state: "leaving" as const, lastDay };
-  });
+  return afterCommit(async () => ({
+    id: asked.id,
+    state: "leaving" as const,
+    lastDay,
+    asked: await ask(),
+  }));
 }
 
 /**
@@ -923,7 +985,8 @@ export async function stay(
 }
 
 /** Whether the provider has been seen to hold the end. */
-const showsEnd = (row: SubscriptionRow) => flag(row.cancel_at_period_end) || row.cancel_at !== null;
+export const showsEnd = (row: SubscriptionRow) =>
+  flag(row.cancel_at_period_end) || row.cancel_at !== null;
 
 /**
  * In the batch of a verified event that shows a subscription over (events.ts): whoever was leaving

@@ -10,10 +10,10 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@composable-os/ui/components/dropdown-menu";
-import { ListToolbar } from "@composable-os/ui/components/page-layout";
+import { ListToolbar, PageFrameContext } from "@composable-os/ui/components/page-layout";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { BoxIcon, DownloadIcon, EllipsisIcon, PlusIcon, UploadIcon } from "lucide-react";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useContext, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useManualAutomations } from "#/components/automations/hooks";
 import { AutomationBulkActions } from "#/components/automations/record-automations";
@@ -43,6 +43,7 @@ import {
   type ViewDefaults,
   type ViewSearch,
 } from "#/components/views/view-state";
+import { useAddAsked } from "#/lib/back-trail";
 import { countQueryOptions, useRecordCount } from "#/lib/count";
 import { callOp } from "#/lib/operations";
 import { errorMessage, readCached } from "#/lib/query";
@@ -146,6 +147,8 @@ function ObjectList({ info }: { info: ObjectInfo }) {
   );
   const view = useViewState({ object: definition, defaults, search, setSearch });
   const [creating, setCreating] = useState(false);
+  // Add in the one side menu opens the list with its form open (ADR 2700).
+  useAddAsked(() => setCreating(Boolean(info.byHand)));
   const [importing, setImporting] = useState(false);
   const [exporting, setExporting] = useState(false);
   // Selection (and bulk actions) only when the object has an owner to assign by rules, or a bulk
@@ -194,11 +197,13 @@ function ObjectList({ info }: { info: ObjectInfo }) {
   }, [info, titleField]);
 
   const plural = info.plural ?? info.label;
+  // A list the menu names goes by that name.
+  const { name: named } = useContext(PageFrameContext);
   const count = useRecordCount(info.name, view.state.filter);
   const type = view.state.type;
   return (
     <PageLayout
-      title={plural}
+      title={named?.label ?? plural}
       scroll={scrollFor(type)}
       count={
         <PageCount

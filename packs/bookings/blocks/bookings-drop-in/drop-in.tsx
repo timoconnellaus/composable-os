@@ -22,6 +22,10 @@ import {
   type PayingOrder,
   purchaseErrorWords,
   type RefusedDocument,
+  type SigningHooks,
+  type SigningRefusal,
+  signingHooksOf,
+  signingRefusal,
   withAgreements,
 } from "@composable-os/client";
 import type { BookingsHooks, TimetableClass } from "@composable-os/pack-bookings/client";
@@ -34,8 +38,10 @@ import {
   opensLabel,
   placesLabel,
   refusalMessage,
+  useBring,
 } from "@composable-os/pack-bookings/client";
 import { type FormEvent, useState } from "react";
+import { WhatToBring } from "../bookings-one-to-one-parts/what-to-bring.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
@@ -43,14 +49,15 @@ import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
 import { GuestAgreementStep, MemberAgreementStep } from "../web-agree/agreement-step.tsx";
 import { BirthDateStep } from "../web-birth-date/birth-date-step.tsx";
+import { SignStep } from "../web-family/sign-step.tsx";
 import { type PayHooks, PayOrder } from "../web-pay/pay.tsx";
 
 /** The agreements hooks the inline step uses: a member's (due, accept) and a visitor's (words). */
 export type DropInAgreements = Pick<AgreementsHooks, "useDue" | "useAccept" | "useGuestVersions">;
 
 /** `useGiveBirthDate` is a signed-in member's: a visitor signs in for a class with ages. */
-type Hooks = Pick<BookingsHooks, "useTimetable" | "useBuy"> &
-  Partial<Pick<BookingsHooks, "useGiveBirthDate">>;
+type Hooks = Pick<BookingsHooks, "useTimetable" | "useBuy" | "useWhatToBring" | "useChangeGear"> &
+  Partial<Pick<BookingsHooks, "useGiveBirthDate"> & SigningHooks>;
 
 /** What the buyer is shown before they leave for the provider's page. */
 export interface StartedDropIn {
@@ -173,6 +180,8 @@ function PayForm({
   onBack: () => void;
 }) {
   const buy = bookings.useBuy();
+  // What it needs, priced by the host with the class in one payment.
+  const bring = useBring({ useState }, bookings, { classId: klass.id });
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -183,6 +192,9 @@ function PayForm({
   const [minor, setMinor] = useState<string | null>(null);
   // A class for some ages, and no date of birth held: asked for here, once (stage 144).
   const [needs, setNeeds] = useState<(AgeRefusal & { personId: string }) | null>(null);
+  // A parent or guardian signs first (ADR 2232).
+  const [signs, setSigns] = useState<SigningRefusal | null>(null);
+  const signing = signingHooksOf(bookings);
   // A visitor's agreements for this attempt: in this component's state only (never the app's
   // cache), kept if the payment cannot start so nothing is typed twice, forgotten once it starts,
   // when they go back, and when they leave the page.
@@ -202,6 +214,7 @@ function PayForm({
       const outcome = await withAgreements((previous) =>
         forgetAfter(buy.start, {
           classId: klass.id,
+          ...bring.gear,
           ...(signedIn ? {} : { email }),
           // A version replaced meanwhile: ask again with none, and the host names what is due now.
           ...(!signedIn && given && previous?.kind !== "read_again" ? { agreements: given } : {}),
@@ -247,6 +260,11 @@ function PayForm({
       });
       window.location.assign(page.url);
     } catch (error) {
+      const sign = signingRefusal(error);
+      if (sign && signing) {
+        setSigns(sign);
+        return;
+      }
       const refusal = agreementRefusal(error);
       if (refusal?.kind === "read_again" || refusal?.kind === "changed") setAgreed(null);
       setProblem(purchaseErrorWords(error) ?? "We could not start the payment. Try again soon.");
@@ -257,7 +275,7 @@ function PayForm({
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    await pay();
+    if (bring.ready()) await pay();
   }
 
   if (paying && credit) {
@@ -289,6 +307,19 @@ function PayForm({
         onCancel={() => setNeeds(null)}
         onGiven={() => {
           setNeeds(null);
+          void pay();
+        }}
+      />
+    );
+  }
+  if (signs && signing) {
+    return (
+      <SignStep
+        asked={signs}
+        hooks={signing}
+        onCancel={() => setSigns(null)}
+        onSigned={() => {
+          setSigns(null);
           void pay();
         }}
       />
@@ -328,6 +359,7 @@ function PayForm({
         <strong>{name}</strong>
         <span>{classTime(klass)}</span>
       </div>
+      <WhatToBring bring={bring} />
       {signedIn ? null : (
         <Field need="required" missing="Add your email" className="gap-1">
           <FieldLabel htmlFor="drop-in-email">Your email</FieldLabel>
@@ -348,6 +380,9 @@ function PayForm({
       ) : null}
       {message ? <p role="status">{message}</p> : null}
       {problem ? <FieldError>{problem}</FieldError> : null}
+      {(bring.missing ?? bring.added) ? (
+        <p className="text-muted-foreground text-sm">{bring.missing ?? bring.added}</p>
+      ) : null}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={busy}>
           {busy ? "Opening the payment page…" : "Pay"}

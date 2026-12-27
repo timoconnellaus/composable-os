@@ -35,6 +35,29 @@ export function useLeavingOf(id: string, over: boolean) {
   return { ...answer, item: answer.data?.items.find((i) => i.id === id) };
 }
 
+type Asked = CoreOutput<"subscription.cancel">["asked"];
+
+/** What is to know while the payment provider does not have the last day; null when it does. */
+function unconfirmed(asked: Asked): string | null {
+  switch (asked) {
+    case "pending":
+      return "Waits for approval at the payments gatekeeper. Until then it carries on";
+    case "unknown":
+      return "No clear answer from the payment provider. It is asked again every hour";
+    case "refused":
+      return "The payment provider refused to end it. It is asked again every hour. If it still refuses, end it there";
+    default:
+      return null;
+  }
+}
+
+/** What came of asking to end it, over the page; `sent`: what to say when it went through. */
+function askedToast(asked: Asked, sent: string) {
+  const waits = unconfirmed(asked);
+  if (waits) toast.warning(`${sent}. ${waits}.`);
+  else toast.success(sent);
+}
+
 const day = (value: string | null) => formatDay(value, { weekday: "short" });
 
 function noticeWords({ notice }: NonNullable<LeavingData["terms"]>): string {
@@ -107,6 +130,9 @@ export function LeavingCard({ subscription: s }: { subscription: SubscriptionDat
           {leaving?.state === "leaving" && (
             <>
               <Line label="Last day">{day(leaving.lastDay)}</Line>
+              {unconfirmed(leaving.asked) && (
+                <Line label="Not confirmed">{unconfirmed(leaving.asked)}</Line>
+              )}
               <Line label="Still to pay">
                 {costWords(leaving.payments, leaving.fee, s.currency)}
               </Line>
@@ -184,10 +210,11 @@ function LeavingAnswer({
         allow,
         ...(words.trim() ? { answer: words.trim() } : {}),
       });
-      toast.success(
+      askedToast(
+        out.asked,
         out.state === "leaving"
-          ? `Their last day is ${day(out.lastDay)}. We emailed them.`
-          : "It carries on. We emailed them.",
+          ? `Their last day is ${day(out.lastDay)}. We emailed them`
+          : "It carries on. We emailed them",
       );
     } catch (err) {
       setError(errorMessage(err));
@@ -282,7 +309,8 @@ function EndForm({
             }),
         ...(mayCost && leaveOutFee ? { leaveOutFee: true } : {}),
       });
-      toast.success(
+      askedToast(
+        out.asked,
         [
           out.lastDay
             ? `The last day is ${day(out.lastDay)}`

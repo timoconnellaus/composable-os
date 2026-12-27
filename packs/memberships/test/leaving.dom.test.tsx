@@ -8,11 +8,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CancelMembership } from "../blocks/memberships-mine/cancel-membership.tsx";
 import { Plans } from "../blocks/memberships-plans/plans.tsx";
 import { LeaveRequests } from "../blocks/memberships-queue/leave-requests.tsx";
-import type {
-  LeavingRequest,
-  MembershipSubscription,
-  MembershipsHooks,
-  SubscriptionLeaving,
+import {
+  type AskedOfProvider,
+  type LeavingRequest,
+  leavingNow,
+  type MembershipSubscription,
+  type MembershipsHooks,
+  type SubscriptionLeaving,
 } from "../client/index.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -195,8 +197,8 @@ describe("staff answer somebody who asked", () => {
     lastDay: "2027-06-03",
     fee: 20_000,
   };
-  async function open() {
-    const mutateAsync = vi.fn(async () => ({}));
+  async function open(answer: { asked?: string } = {}) {
+    const mutateAsync = vi.fn(async () => answer);
     const onAnswered = vi.fn();
     const hooks = {
       useLeavingAnswer: () => ({ mutateAsync, isPending: false }),
@@ -219,6 +221,19 @@ describe("staff answer somebody who asked", () => {
     expect(onAnswered).toHaveBeenCalled();
   });
 
+  it("a yes the payment provider did not confirm is said", async () => {
+    for (const [asked, words] of [
+      ["refused", "hasn't confirmed the last day"],
+      ["pending", "once the request to the payment provider is approved"],
+    ] as const) {
+      await open({ asked });
+      await press("Let them leave");
+      says(words);
+      act(() => root?.unmount());
+      document.body.innerHTML = "";
+    }
+  });
+
   it("no needs a sentence the member will read", async () => {
     const { mutateAsync } = await open();
     await press("Say no");
@@ -234,12 +249,49 @@ describe("staff answer somebody who asked", () => {
   });
 });
 
+describe("once they are leaving", () => {
+  const now = (asked: AskedOfProvider) =>
+    leavingNow(
+      leaving({
+        leaving: {
+          id: "sbl_1",
+          state: "leaving",
+          how: "notice",
+          askedAt: "2027-04-01T00:00:00.000Z",
+          lastDay: "2027-06-03",
+          fee: 0,
+          freeReason: null,
+          payments: [],
+          stayingCosts: 0,
+          why: null,
+          proof: null,
+          asked,
+        },
+      }),
+      "AUD",
+    );
+
+  it("is told it ends only when the payment provider has the day", () => {
+    expect(now("sent")).toMatchObject({
+      title: "Your membership ends Thu 3 Jun 2027",
+      says: "Nothing more is taken.",
+    });
+    for (const asked of ["unknown", "refused"] as const) {
+      expect(now(asked)?.title).toBe("You asked to cancel");
+      expect(now(asked)?.says).toContain("hasn't confirmed it yet");
+    }
+    expect(now("pending")?.says).toContain("once we approve it");
+  });
+});
+
 describe("before joining", () => {
   const plan = {
     id: "p_full",
     title: "Full Gym",
     summary: "Every class",
     covers: ["classes"],
+    who: { words: null, fits: true, needs: null, proofs: [] },
+    needs: null,
     showAs: "never",
     prices: [
       {
@@ -251,6 +303,8 @@ describe("before joining", () => {
         length: 12,
         contract: true,
         next: null,
+        offer: null,
+        who: { words: null, fits: true, needs: null, proofs: [] },
       },
     ],
     classTypes: [],
@@ -293,8 +347,8 @@ describe("before joining", () => {
           for: { personId: "per_me", name: "Sam", self: true, age: 30 },
           plans: [plan],
         }),
-      useQuote: (_id: string, _price: unknown, startsOn?: string | null) =>
-        answered(quote(startsOn)),
+      useQuote: (_id: string, _price: unknown, more?: { startsOn?: string | null }) =>
+        answered(quote(more?.startsOn)),
       useBuyPlan: () => ({ start: { isPending: false }, checkout: {} }),
       useSubscribe: () => ({ mutateAsync: subscribe, isPending: false }),
       useFamily: () => answered({ self: { personId: "per_me", name: "Sam" }, dependants: [] }),

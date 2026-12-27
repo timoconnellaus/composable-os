@@ -3,7 +3,7 @@
 The core schema, on Postgres, the only database since stage 67's switch (step 14, ADR 1101). It was
 made from the SQLite migrations, which the switch deleted with D1: what this file says about
 SQLite is the record of how each part was ported. A change now is a migration in `migrations/`
-(`../README.md`), never an edit of `baseline.sql`.
+(`../README.md`).
 
 | File | What it is | Made by |
 | --- | --- | --- |
@@ -14,13 +14,11 @@ SQLite is the record of how each part was ported. A change now is a migration in
 | `views.sql` | The 36 views in their final form, in the map's types | A person |
 | `triggers/<area>.sql` | The triggers, ported by hand, one file per area (records, audit, capacity, subscriptions, rostering, checklists, agreements, commerce, finance, content), each table's triggers together | A person, by the conventions below |
 | `registry.sql` | The registry's own tables, checks and triggers, the `registry` schema of a fleet's database (stage 67 step 10), equal to `registry-migrations/` up to 1738 | A person, by the conventions below |
-| `../src/schema-postgres.ts` | The Kysely table types for Postgres, beside the SQLite-shaped ones in `schema.ts` that the handle still uses | The generator, from the map |
 
 ## Running the generator (retired at the switch)
 
 The generator was deleted with the SQLite migrations at the switch; `baseline.sql` and `seeds.sql`
-are not changed again, and a migration after them updates `types.tsv`,
-`../src/schema.ts` and `../src/schema-postgres.ts` by hand. How it worked:
+are not changed again. How it worked:
 
 ```sh
 node packages/db/scripts/postgres-baseline/generate.ts          # rewrite the map, baseline and types
@@ -337,145 +335,37 @@ each pack's `dashboards.ts` at the switch (step 14):
 - shop: all 6 as written.
 - ticketing: `by-day` (`substr` of an instant → `to_char(x, 'YYYY-MM-DD')`); 5 others as written.
 
-## Core during the overlap (stage 67 step 5, until the switch)
+## How core reads and writes a column
 
-The record of how core ran on both databases until the switch; since step 14 core runs only on
-Postgres and the SQLite forms are gone.
+Kysely's table types are still SQLite's (`../src/schema.ts`), so a value goes through a helper
+(`../src/postgres-forms.ts`):
 
-**A decision for the coordinator to confirm.** The spec says core's SQL is written once, as
-Postgres SQL, with no dialect module and no second form, and that the switch is one merge
-(decisions 9 and 10). It does not say how core keeps passing on D1 while step 5's areas move it
-piece by piece on the `postgres` branch, where both runs are in CI until the switch. Step 5's
-foundation settles it so:
+- a flag is read with `flag(row.live)`, and written `true` or `false` in SQL;
+- a JSON column is read with `jsonColumn(row.x)`, or `jsonColumnOf(db, row.value)` where it can hold
+  a bare string (`core_settings.value`), and written with `JSON.stringify(value)`;
+- a list is one parameter: `IN ${jsonList(ids)}`;
+- text is matched whatever its case with `lower(x) LIKE lower(?)`: a plain `LIKE` heeds case, and
+  nothing fails;
+- a value whose type Postgres cannot work out is given one: `typed(db, value, "timestamptz")`, or a
+  `CAST` in SQL;
+- a raw statement's `?` is a parameter, so jsonb's own `?` is written `jsonb_exists(…)`, and one
+  statement has `?` or `$N`, never both.
 
-**One code path, run by both databases; the Postgres form wherever the two differ; the SQLite form
-kept beside it only where no form runs on both, behind a marker the switch deletes.** Kysely's
-table types stay SQLite's (`schema.ts`, `CoreDatabase`) until every area is moved; then one
-change makes `CoreDatabase` the Postgres types (`schema-postgres.ts`) and fixes what the compiler
-finds. Not chosen: swapping the types now (core's typecheck fails everywhere at once, for days),
-and making the D1 handle return Postgres's shapes (every place that reads a flag or JSON today
-changes behaviour at once, on D1 too).
+`pnpm lint` refuses the forms only SQLite has (`scripts/check-postgres-forms.mjs`; `--files` lists
+them by file).
 
-The helpers, all in `@composable-os/db` (`src/overlap.ts`, `src/catalogue.ts`), and the rules:
+In core's tests (`packages/core/test/`):
 
-| Where | Write | Not |
-| --- | --- | --- |
-| A flag in SQL | `WHERE live`, `NOT live`, `live = true`, `count(*) FILTER (WHERE live)` (SQLite takes all four); but where D1 has a partial index written `WHERE live = 1`, see below | `live = 1`, `sum(live)` |
-| A flag read in code | `flag(row.live)` | `row.live === 1`, `=== true` |
-| A flag written | a JavaScript boolean, or `true`/`false` in the SQL | `1`/`0` written in the SQL text (a bound `1` happens to work) |
-| A JSON column read | `jsonColumn(row.x)`; `jsonColumnOf(db, row.value)` where the column can hold a bare string (`core_settings.value`) | `JSON.parse(row.x)` |
-| A JSON column written | `JSON.stringify(value)` (Postgres reads the text into `jsonb`; D1 takes no object) | an object |
-| A key of JSON in SQL | `x ->> 'key'`, `x -> 'a' ->> 'b'` (both; on Postgres the column must be `jsonb`, and `->>` gives text: `CAST(x ->> 'n' AS bigint)`) | `json_extract(x, '$.key')` |
-| A list as one parameter | `IN ${jsonList(ids)}`, as core writes it already (SQLite's form; the Postgres handle's one overlap plugin rewrites exactly it, to the array's elements as `text`, or `bigint` for numbers) | `IN (SELECT value FROM json_each(?))` written out |
-| A raw statement | Kysely's `sql` tag, or `CompiledQuery.raw` with `?` as core writes it: the Postgres handle numbers a raw statement's `?` (`overlapStatement`; text with a `$N` or a `$` body is left alone, so Postgres's `jsonb ?` operator is written `jsonb_exists(…)`) | a raw statement mixing `?` and `$N` |
-| A type Postgres cannot infer | `CAST(? AS text)`, `CAST(? AS bigint)` (both). A cast to `timestamptz`, `date`, `jsonb` or `boolean` is Postgres's alone: SQLite gives such a name NUMERIC affinity and turns `'2026-12-08T…'` into `2026`, so it goes in a `dialectSql` or `dialectValue` | `?::text` (SQLite has no `::`) |
-| Upserts | `ON CONFLICT (cols) DO UPDATE SET … = excluded.…`, `ON CONFLICT DO NOTHING` (both; SQLite needs `WHERE true` after an `INSERT … SELECT`); Kysely's `.orIgnore()` (the overlap plugin writes it `ON CONFLICT DO NOTHING` on Postgres, which ignores a unique key's conflict only) | `INSERT OR REPLACE`, `INSERT OR IGNORE` written as text |
-| Null and text | `coalesce`, `lower(x) LIKE lower(?)`, `IS NOT DISTINCT FROM` (both) | `ifnull`, case-blind `LIKE`, `COLLATE NOCASE`, `a IS b` on Postgres |
-| Times and dates | compare a typed column with an ISO string parameter (both); work dates out in TypeScript and bind them | `substr(at, 1, 10)`, `at >= date('now')` |
-| What the schema holds | `catalogue(db, kinds)`, `tableColumns(db, table)` | `sqlite_master`, `PRAGMA`, `pragma_table_info` |
-| No form runs on both | `dialectSql(db, { postgres, sqlite })`, each arm a function returning Kysely's `sql`; `dialectValue`; `onPostgres(db)` | two code paths without the marker |
+- `meterDatabase()` counts what a call costs: `statements`, `roundTrips` (a read is one, a `batch`
+  of n is n statements in one), `largestRoundTrip`, `log`, `bound` and `schemaScans` (reads of the
+  catalogue; a cold call may make one). A test asserts `toBe(n)` for a fixed path,
+  `toBeLessThanOrEqual(n)` for a ceiling, or the same count at two sizes of input for a path that
+  must not grow with it.
+- `secondDatabase(name)` is a second client's schema beside the file's own, built by `ready()`.
+- `racingDatabase(db, race)` runs a write of the test's just before a call's first batch, or just
+  after a read that matches, so a guard is shown to refuse a batch planned from a stale read.
 
-**A bare flag misses D1's partial indexes.** SQLite uses a partial index only when the query
-repeats its predicate literally, and many of D1's partial indexes say `WHERE x = 1`. A read
-written `WHERE enabled` (the common form) is right on both but scans the table on D1 where it
-scanned the index. Where the read sits on such an index (look for the index in the SQLite
-migrations), keep D1's literal form in a fork:
-``dialectSql(db, { postgres: () => sql`a.enabled`, sqlite: () => sql`a.enabled = 1` })``
-(`automations/registry.ts` does). The Postgres baseline's
-partial indexes say `WHERE (x)`, which Postgres's planner matches with `WHERE x`.
-
-What has no common form and is forked with `dialectSql`: `json_each`/`json_group_array`/
-`json_object` (Postgres's `jsonb_array_elements`, `jsonb_agg`, `jsonb_build_object`), `strftime`,
-`julianday`, `date()`/`datetime()` arithmetic that cannot move into TypeScript, `instr`/`strpos`,
-scalar `min`/`max` and `least`/`greatest`, `printf`/`format`, `GLOB`, `rowid`, `changes()`
-(Postgres: a data-modifying `WITH … RETURNING`, README above). Keep each fork as small as the
-difference: a fragment, not the whole statement, where that reads clearly.
-
-**At the switch** (step 14), mechanically: every `dialectSql`/`dialectValue` keeps its
-`postgres` arm; `onPostgres(db)` is `true`; `flag(x)` and `jsonColumn(x)` become `x`;
-the raw statements' `?` are numbered `$N` in the source once (`numberPlaceholders`), and `overlapStatement` and the overlap plugin go; the
-catalogue helper loses its SQLite half; `JSON.stringify` before a `jsonb` write may go. `pnpm lint`
-then refuses the helpers.
-
-**Tests** follow the same rules: `rawSql` (`test/database.ts`) runs the same SQL on both, so a
-fixture writes `true` for a flag and `JSON.stringify` for JSON, and a check reads with `flag` and
-`jsonColumn`. One `test/helpers.ts` serves both runs.
-
-**What a call costs, on both runs** (`meterDatabase()`, `test/database.ts`; `test/database-meter.ts`).
-A test that reads `env.DB` does not load on Postgres, which has no binding: the cost tests' metered
-bindings (`meterRowsRead`, a `new Proxy(env.DB, …)`) are the most of the 56 such files. The meter
-counts what both handles count alike: **statements**, and **round trips** (a read is one statement
-in one; a `batch` of n is n in one, a D1 batch or one Postgres unit). Creating a person is 16
-statements in 9 round trips on both. D1's `rows_read` has no Postgres twin, so a cost test holds a
-path to a number of statements, or drops its rows case with the reason (the spec's decision).
-
-| `meterDatabase()` gives | |
-| --- | --- |
-| `db` | the handle to give the code: `context(user, { db: meter.db })` |
-| `reset()` | zeroes the counts before the call measured |
-| `statements`, `roundTrips` | since the reset: what a test asserts, the same number on both runs |
-| `largestRoundTrip` | the most statements one round trip ran (the largest batch) |
-| `log`, `bound` | each statement's SQL and bound values (D1's 100 a statement) |
-| `schemaScans` | statements reading the catalogue (`sqlite_master`, `pg_catalog`); a cold call may read it once |
-| `rowsRead` | D1's `rows_read` without the catalogue's scans; `null` on Postgres; goes at the switch |
-
-A test asserts `statements` (`toBe(n)` for a fixed path, `toBeLessThanOrEqual(n)` for a ceiling,
-or the same count at two sizes of input for a path that must not grow with it), `roundTrips` where
-it is about batching, and `schemaScans` as before. A file converts so:
-
-```ts
-// Before: D1 only.
-import { env } from "cloudflare:workers";
-import { meterRowsRead } from "./rows-read-meter.ts";
-const meter = meterRowsRead(env.DB);
-const db = createCrmDb(meter.db);
-//   …
-expect(meter.rows).toBeLessThan(500);
-
-// After: both runs.
-import { meterDatabase } from "./database.ts";
-const meter = meterDatabase();
-//   … meter.reset(); await invokeByName("person.list", { limit: 50 }, context(member, { db: meter.db }));
-expect(meter.statements).toBe(3); // what the path runs today, measured once on either run
-expect(meter.schemaScans).toBeLessThanOrEqual(1);
-// Kept for the overlap only where the rows budget is the point, and dropped at the switch:
-if (meter.rowsRead !== null) expect(meter.rowsRead).toBeLessThan(500);
-```
-
-A hand-written `new Proxy(env.DB, …)` counting statements or `rows_read` becomes the same.
-`meterStatements()` (`test/statement-meter.ts`) is now a view of the meter, so its four files need
-no change; `test/rows-read-meter.ts` went with its last user (`rows-read.test.ts`, step 9).
-
-**A second client's database** (`secondDatabase(name)`, `test/database.ts`;
-`test/second-database.ts`): `"other-client"` is `DB_OTHER_CLIENT` on D1 and a second schema beside
-the file's own on Postgres; `"draft-copy"` is `DRAFT_COPY` and a third. It gives `db`, `rawSql`,
-`database` (what a `ClientScope` names: `databaseOf(db)`) and `ready()`, which migrates the D1
-database or builds the baseline in the schema (a few seconds), once per file; the schema is dropped
-with the file's. `{ empty: true }` leaves it with no tables (a copy's target).
-
-```ts
-import { secondDatabase } from "./database.ts";
-const other = secondDatabase("other-client");
-export const OTHER_CLIENT: ClientScope = { database: other.database, client: "other-client" };
-beforeAll(() => other.ready());          // was applyMigrations(env.DB_OTHER_CLIENT, …)
-await other.rawSql.run("UPDATE core_user SET role = 'admin' WHERE id = ?", id); // was .prepare(…)
-await invoke("person.create", input, context(admin, { db: other.db }));
-```
-
-**A race landed where it would land** (`racingDatabase(db, race)`, `test/racing-database.ts`):
-the test file's handle with a write of the test's run once just before the call's first batch
-(`beforeBatch`), or just after the first read whose SQL matches (`afterRead: { matches, run }`),
-on either run; `fired` says it ran. A guard's test proves with it that a batch planned from a
-stale read is refused. It wraps the handle, not D1's binding: a `new Proxy(env.DB, …)` that
-runs a write in `batch` or after a `prepare` becomes it.
-
-Filling the builder's copy from the live database (`fillCopy`, `emptyDatabase`) works on D1
-bindings and is step 11's.
-
-**What is left, by area** (`node scripts/check-postgres-forms.mjs`, in `pnpm lint`, reporting only):
-the SQLite-only forms in core's source and the apps, by form and area (`--files`: every file with
-its lines). A form in SQLite's half of a fork (`dialectSql`, `dialectValue`, the other branch of
-`if (onPostgres(db))`) is counted apart. Step 14 runs it with `--fail`.
+How core ran on both databases until the switch is in this file's history before 2026-12-26.
 
 ## Ported, and left (schema version 1870)
 

@@ -8,14 +8,25 @@ import {
   type ExtensionContext,
   LEAVING_EARLY,
   LEAVING_NOTICE_UNITS,
+  needsIn,
+  needsSchema,
+  needsStored,
   OpsCallError,
+  offerOut,
+  offersOn,
   type PaidEvery,
   priceWords,
+  promoCode,
+  WHO_AWAY_MAX,
+  WHO_CAN,
+  whoFor,
+  whoOut,
   z,
 } from "@composable-os/sdk";
 import {
   agesFor,
   agesOut,
+  atLocation,
   currency,
   forPersonInput,
   forWhom,
@@ -24,11 +35,15 @@ import {
   limitsOf,
   limitsOut,
   list,
+  locationNames,
+  namedOut,
   num,
+  oneOf,
   onSale,
   PLAN,
   type RecordShape,
   text,
+  worksAt,
 } from "./tools.ts";
 
 const PRICE = "memberships.price";
@@ -73,10 +88,9 @@ const priceOut = priceTerms.extend({
   next: priceTerms
     .nullable()
     .describe("The price it moves to by itself after its length; null: it keeps going at this one"),
+  who: whoOut.describe("Who this price is for, beside who the plan is for"),
+  offer: offerOut,
 });
-
-const oneOf = <T extends string>(value: unknown, of: readonly T[], or: T): T =>
-  of.includes(value as T) ? (value as T) : or;
 
 const termsOf = (p: RecordShape): PriceTerms => ({
   amount: num(p.values.amount) ?? 0,
@@ -156,7 +170,8 @@ export const plans = defineTool({
     "it is paid, how long its contract is and the price it moves to after), classes per week or " +
     "month (null: unlimited), the class types, days and times it allows, and the days of its free " +
     "trial. Each says who it is for by age, and whether it is for the signed-in customer, or the " +
-    "child of theirs named by personId. A plan with no price here has one only the business can give: say to contact them. " +
+    "child of theirs named by personId; a plan and each price say who else they are for (`who`: " +
+    "new people, people with proof), and a price the offer on it. A plan with no price here has one only the business can give: say to contact them. " +
     "What a price comes to for one person, today and after, is subscription.quote's; whether they " +
     "get the trial is the host's, when they subscribe (subscription.start). Read-only.",
   input: forPersonInput,
@@ -172,9 +187,14 @@ export const plans = defineTool({
         uses: z.number().nullable().describe("Classes per period; null: unlimited"),
         per: z.enum(["week", "month"]).nullable(),
         trialDays: z.number().nullable(),
+        includesOnline: z
+          .boolean()
+          .describe("Gives the online courses too, so it is bought on the website, not in the app"),
         showAs: showAs.describe("When to show a price as a week's worth"),
         prices: z.array(priceOut).describe("Empty: contact the business for the price"),
         ...agesOut,
+        ...namedOut,
+        who: whoOut,
       }),
     ),
     for: forWhom,
@@ -187,7 +207,22 @@ export const plans = defineTool({
       ctx.ops.call<ListShape>("public.list", { object: PLAN, limit: PLANS_MAX }),
       byPlan(ctx, PRICE, "public.list"),
     ]);
-    const ages = await agesFor(ctx, PLAN, page.items, input.personId);
+    const ids = page.items.map((p) => p.id);
+    const priceIds = ids.flatMap((of) => (prices.get(of) ?? []).map((p) => p.id));
+    const [who, whoPrice, offer] = await Promise.all([
+      whoFor(ctx, PLAN, ids, input.personId),
+      whoFor(ctx, PRICE, priceIds, input.personId),
+      offersOn(ctx, PLAN, ids, input.personId, input.location),
+    ]);
+    const [here, priced] = await Promise.all([
+      atLocation(ctx, PLAN, page.items, input),
+      atLocation(ctx, PRICE, [...prices.values()].flat(), input),
+    ]);
+    const at = new Map(priced.items.map((p) => [p.id, p]));
+    const [ages, named] = await Promise.all([
+      agesFor(ctx, PLAN, here.items, input.personId),
+      locationNames(ctx),
+    ]);
     const now = Date.now();
     // Outside its dates a price is not shown; the host refuses it too.
     const onNow = (p: RecordShape) => {
@@ -196,8 +231,8 @@ export const plans = defineTool({
       return !(from && Date.parse(from) > now) && !(to && Date.parse(to) < now);
     };
     return {
-      plans: inOrder(page.items).map((plan) => {
-        const all = prices.get(plan.id) ?? [];
+      plans: inOrder(here.items).map((plan) => {
+        const all = (prices.get(plan.id) ?? []).map((p) => at.get(p.id) ?? p);
         const byId = new Map(all.map((p) => [p.id, p]));
         const moves = (p: RecordShape) => text(p.values.next);
         return {
@@ -206,6 +241,7 @@ export const plans = defineTool({
           covers: list(plan.values.covers),
           per: perOf(plan.values.per),
           trialDays: num(plan.values.trialDays),
+          includesOnline: plan.values.includesOnline === true,
           showAs: oneOf(plan.values.showAs, showAs.options, "weeks"),
           prices: all
             // One that moves to a price members cannot see is left out: they see both or neither.
@@ -217,9 +253,13 @@ export const plans = defineTool({
                 ...termsOf(p),
                 ...endsOf(p),
                 next: next ? termsOf(next) : null,
+                who: whoPrice(p.id),
+                offer: offer(p.id),
               };
             }),
           ...ages.of(plan),
+          ...named(plan.values),
+          who: who(plan.id),
         };
       }),
       for: ages.person,
@@ -239,7 +279,11 @@ export const buyPlan = defineTool({
   input: z.object({
     planId: id,
     priceId: id,
+    code: promoCode,
     email: z.string().trim().max(320).optional().describe("A guest's email address"),
+    forPersonId: id
+      .optional()
+      .describe("The child it is for, linked to the signed-in parent buying it: the parent pays"),
     agreements: z
       .array(z.record(z.string(), z.unknown()))
       .max(20)
@@ -247,6 +291,9 @@ export const buyPlan = defineTool({
       .describe(
         "A guest only: their acceptances of what is due, passed on to the host as they are",
       ),
+    location: id
+      .optional()
+      .describe("The home location of a buyer who has none yet: whose price they pay"),
   }),
   output: z.object({
     id: z.string(),
@@ -267,8 +314,11 @@ export const buyPlan = defineTool({
     }>("order.start", {
       lines: [{ object: PLAN, id: input.planId, quantity: 1, priceId: input.priceId }],
       pay: "full",
+      ...(input.code === undefined ? {} : { code: input.code }),
       ...(input.email === undefined ? {} : { email: input.email }),
+      ...(input.forPersonId === undefined ? {} : { forPersonId: input.forPersonId }),
       ...(input.agreements === undefined ? {} : { agreements: input.agreements }),
+      ...(input.location === undefined ? {} : { location: input.location }),
     });
     return {
       id: order.id,
@@ -288,6 +338,45 @@ const payFirst = z.enum(["days", "full"]);
 
 const age = z.number().int().min(0).max(120);
 const agesIn = z.enum(["years", "months"]);
+const needsOut = z.object({
+  match: z.enum(["all", "any"]),
+  under: z.number().nullable(),
+  items: z.array(z.object({ of: z.string(), id: z.string(), upTo: z.string().optional() })),
+});
+const tooOld = z.enum(["move", "end", "ask"]);
+
+/** Who can have a plan or a price, as the editor saves it (ADR 2300). */
+const whoTerms = {
+  whoCan: z
+    .array(z.enum(WHO_CAN))
+    .max(WHO_CAN.length)
+    .default([])
+    .describe(
+      "Who can have it, more than one: new (never a plan, a pass or a class), returning (away " +
+        "whoAway months), locals (whoPostcodes), proof (whoProofs), families, members (whoPlans). " +
+        "Empty: anyone",
+    ),
+  whoAway: z.number().int().min(1).max(WHO_AWAY_MAX).nullable().default(null),
+  whoPostcodes: z.string().trim().max(2000).nullable().default(null),
+  whoProofs: z.array(id).max(50).default([]).describe("The kinds of proof taken; empty: any"),
+  whoPlans: z.array(id).max(50).default([]).describe("On these plans; empty: any"),
+};
+const whoRead = {
+  whoCan: z.array(z.enum(WHO_CAN)),
+  whoAway: z.number().nullable(),
+  whoPostcodes: z.string().nullable(),
+  whoProofs: z.array(z.string()),
+  whoPlans: z.array(z.string()),
+};
+const whoOf = (v: Record<string, unknown>) => ({
+  whoCan: list(v.whoCan).filter((w): w is (typeof WHO_CAN)[number] =>
+    (WHO_CAN as readonly string[]).includes(w),
+  ),
+  whoAway: num(v.whoAway),
+  whoPostcodes: text(v.whoPostcodes),
+  whoProofs: list(v.whoProofs),
+  whoPlans: list(v.whoPlans),
+});
 
 const noticeUnit = z.enum(LEAVING_NOTICE_UNITS);
 const leaveEarly = z.enum(LEAVING_EARLY);
@@ -399,22 +488,91 @@ const planFields = {
   agesTo: age.nullable().default(null).describe("The oldest it is for, included; null: no oldest"),
   agesIn: agesIn.default("years").describe("What both ages are in; months for little ones"),
   ...leavingFields,
+  worksAt: worksAt
+    .optional()
+    .describe("Where it works; left out, as it is (a new plan: every location)"),
+  locations: z.array(id).max(100).optional().describe("With `chosen`: the locations it works at"),
+  ...whoTerms,
+  tooOld: tooOld
+    .nullable()
+    .default(null)
+    .describe(
+      "On the birthday that makes someone too old for it: move them to tooOldPlan at " +
+        "tooOldPrice, end it, or ask the family; null: as Settings, Ages and families, says",
+    ),
+  tooOldPlan: id.nullable().default(null).describe("With move: the plan they move to"),
+  tooOldPrice: id.nullable().default(null).describe("With move: that plan's price"),
+  needs: needsSchema
+    .nullable()
+    .optional()
+    .describe("A level or a skill somebody has first; null: nothing. Left out, it stays"),
 };
+
+/** A price's own amount at one location, in place of the usual one (stage 168). */
+const amountAt = z.object({
+  location: id,
+  amount: z.number().min(0).max(1_000_000).describe("In the major unit"),
+});
 
 const staffPrice = priceTerms.extend({
   id: z.string(),
+  at: z.array(amountAt).describe("The locations where it is not the usual amount"),
   nextId: z.string().nullable().describe("The plan's price it moves to after its length"),
   ...endTerms,
   leaveAmount: z.number().nullable().describe("Its own leaving fee; null: the plan's"),
   shown: z.boolean().describe("Members see it; false: only staff"),
+  ...whoRead,
+  whoAfterId: z
+    .string()
+    .nullable()
+    .describe("The plan's price they move to once it is not theirs; null: the usual one"),
   saleFrom: z.string().nullable(),
   saleTo: z.string().nullable(),
 });
+
+interface AmountsAt {
+  items: {
+    of: { object?: string; id?: string };
+    field: string;
+    location: string;
+    value: unknown;
+  }[];
+}
+/** Each price's and joining fee's own amounts at locations, by its id. */
+async function amountsAt(ctx: ExtensionContext): Promise<Map<string, z.infer<typeof amountAt>[]>> {
+  const { items } = await ctx.ops.call<AmountsAt>("location.values.list", {});
+  const by = new Map<string, z.infer<typeof amountAt>[]>();
+  for (const v of items) {
+    const amount = num(v.value);
+    if (v.of.object !== PRICE && v.of.object !== FEE) continue;
+    if (!v.of.id || v.field !== "amount" || amount === null) continue;
+    by.set(v.of.id, [...(by.get(v.of.id) ?? []), { location: v.location, amount }]);
+  }
+  return by;
+}
+
+/** Keeps the amounts something has at locations; nothing given, they stay as they are. */
+async function saveAt(
+  ctx: ExtensionContext,
+  of: { object: string; id: string },
+  wanted: z.infer<typeof amountAt>[] | undefined,
+  held: Map<string, z.infer<typeof amountAt>[]>,
+): Promise<void> {
+  if (!wanted) return;
+  const was = new Map((held.get(of.id) ?? []).map((a) => [a.location, a.amount]));
+  const now = new Map(wanted.map((a) => [a.location, a.amount]));
+  for (const location of new Set([...was.keys(), ...now.keys()])) {
+    const amount = now.get(location) ?? null;
+    if (amount === (was.get(location) ?? null)) continue;
+    await ctx.ops.call("location.values.set", { of, field: "amount", location, value: amount });
+  }
+}
 
 const staffFee = z.object({
   id: z.string(),
   name: z.string(),
   amount: z.number().describe("In the major unit of `currency`"),
+  at: z.array(amountAt).describe("The locations where it is not the usual amount"),
   priceId: z.string().nullable().describe("The one price it is charged with; null: every price"),
   kept: z.boolean().describe("Not given back when a member leaves in the cooling-off days"),
 });
@@ -457,10 +615,20 @@ export const staffPlans = defineTool({
         leaveAmount: z.number().nullable(),
         leaveShare: z.number().nullable(),
         leaveReasons: z.array(z.string()),
+        worksAt,
+        locations: z.array(z.string()),
+        ...whoRead,
+        tooOld: tooOld.nullable(),
+        tooOldPlan: z.string().nullable(),
+        tooOldPrice: z.string().nullable(),
+        needs: needsOut.nullable().describe("A level or a skill somebody has first; null: nothing"),
         prices: z.array(staffPrice),
         fees: z.array(staffFee).describe("Taken once, with the first payment"),
       }),
     ),
+    locations: z
+      .array(z.object({ id: z.string(), name: z.string() }))
+      .describe("Where a plan can work; empty while the business has one location"),
     currency,
     leaving: z.object({
       on: z.boolean().describe("Notice and leaving fees are switched on in the settings"),
@@ -469,7 +637,7 @@ export const staffPlans = defineTool({
   }),
   risk: "read",
   async handler(_input, ctx) {
-    const [page, prices, fees, groups, settings, leaving] = await Promise.all([
+    const [page, prices, fees, groups, settings, shown, own, leaving] = await Promise.all([
       ctx.ops.call<ListShape>("record.list", { object: PLAN, limit: PLANS_MAX }),
       byPlan(ctx, PRICE, "record.list"),
       byPlan(ctx, FEE, "record.list"),
@@ -479,6 +647,8 @@ export const staffPlans = defineTool({
         filter: { field: "status", op: "in", value: LIVE },
       }),
       ctx.ops.call<{ currency: string | null }>("order.settings.get", {}),
+      ctx.ops.call<{ items: { id: string; name: string }[] }>("location.shown", {}),
+      amountsAt(ctx),
       leavingSettings(ctx),
     ]);
     const members = new Map(groups.groups.map((g) => [g.value, g.count]));
@@ -497,6 +667,8 @@ export const staffPlans = defineTool({
           uses: num(v.uses),
           per: perOf(v.per) ?? "week",
           classTypes: limitsOf(v).classTypes,
+          worksAt: limitsOf(v).worksAt,
+          locations: limitsOf(v).locations,
           services: list(v.services),
           includesOnline: v.includesOnline === true,
           trialDays: num(v.trialDays),
@@ -514,13 +686,21 @@ export const staffPlans = defineTool({
           leaveAmount: num(v.leaveAmount),
           leaveShare: num(v.leaveShare),
           leaveReasons: reasonsIn(v.leaveReasons),
+          ...whoOf(v),
+          tooOld: tooOld.nullable().catch(null).parse(text(v.tooOld)),
+          tooOldPlan: text(v.tooOldPlan),
+          tooOldPrice: text(v.tooOldPrice),
+          needs: needsIn(v.needs),
           prices: (prices.get(plan.id) ?? []).map((p) => ({
             id: p.id,
             ...termsOf(p),
+            at: own.get(p.id) ?? [],
             nextId: text(p.values.next),
             ...endsOf(p),
             leaveAmount: num(p.values.leaveAmount),
             shown: p.values.shown !== "hidden",
+            ...whoOf(p.values),
+            whoAfterId: text(p.values.whoAfter),
             saleFrom: text(p.values.saleFrom),
             saleTo: text(p.values.saleTo),
           })),
@@ -528,11 +708,13 @@ export const staffPlans = defineTool({
             id: f.id,
             name: text(f.values.name) ?? "",
             amount: num(f.values.amount) ?? 0,
+            at: own.get(f.id) ?? [],
             priceId: text(f.values.price),
             kept: f.values.kept === true,
           })),
         };
       }),
+      locations: shown.items.length > 1 ? shown.items.map((l) => ({ id: l.id, name: l.name })) : [],
       currency: settings.currency,
       leaving,
     };
@@ -599,6 +781,25 @@ export const savePlan = defineTool({
             .default(null)
             .describe("Its own leaving fee, with leaveEarly amount; null: the plan's"),
           shown: z.boolean().default(true),
+          at: z
+            .array(amountAt)
+            .max(100)
+            .optional()
+            .describe(
+              "The locations where it is another amount; left out, those stay as they are. " +
+                "People pay the price of their home location",
+            ),
+          ...whoTerms,
+          whoAfter: z
+            .number()
+            .int()
+            .min(0)
+            .nullable()
+            .default(null)
+            .describe(
+              "The place in this list of the price they move to once this one is not theirs; " +
+                "null: the plan's usual one",
+            ),
         }),
       )
       .max(PRICES_MAX),
@@ -608,6 +809,11 @@ export const savePlan = defineTool({
           id: id.optional().describe("One of the plan's fees to change; left out, a new fee"),
           name: z.string().trim().min(1).max(60).describe("What members see: Joining fee, Key"),
           amount: z.number().positive().max(100_000).describe("In the major unit"),
+          at: z
+            .array(amountAt.extend({ amount: z.number().positive().max(100_000) }))
+            .max(100)
+            .optional()
+            .describe("Every location with an amount of its own; left out, they stay as they are"),
           price: z
             .number()
             .int()
@@ -634,7 +840,23 @@ export const savePlan = defineTool({
   async handler(input, ctx) {
     const { planId, status: wanted, prices, fees, ...fields } = input;
     // What the editor shows beside the price; the host holds the same when someone joins.
+    const nobody = (who: { whoCan: string[]; whoPostcodes: string | null }, more: object) => {
+      if (who.whoCan.includes("locals") && !who.whoPostcodes) {
+        refuse("Say which postcodes are local", { rule: "postcodes", ...more });
+      }
+    };
+    nobody(fields, { field: "whoPostcodes" });
     prices.forEach((price, at) => {
+      nobody(price, { price: at });
+      if (price.whoAfter !== null) {
+        const after = prices[price.whoAfter];
+        if (!after || price.whoAfter === at || after.whoCan.length || after.unit === "once") {
+          refuse("They move to one of the plan's prices that is for anyone and goes on", {
+            rule: "who_after",
+            price: at,
+          });
+        }
+      }
       if (price.lengthUnit !== "none" && !price.length) {
         refuse("Say how long this price lasts", { rule: "length", price: at });
       }
@@ -683,6 +905,12 @@ export const savePlan = defineTool({
     if (fields.agesFrom !== null && fields.agesTo !== null && fields.agesFrom > fields.agesTo) {
       refuse("The oldest age can't be under the youngest", { rule: "ages", field: "agesTo" });
     }
+    if (fields.worksAt === "chosen" && !fields.locations?.length) {
+      refuse("Choose where the plan works", { rule: "locations", field: "locations" });
+    }
+    if (fields.tooOld === "move" && (!fields.tooOldPlan || fields.tooOldPlan === planId)) {
+      refuse("Choose the plan they move to", { rule: "too_old_plan", field: "tooOldPlan" });
+    }
     if (wanted === "on_sale" && prices.length === 0) {
       refuse("Add a price first", { rule: "no_price" });
     }
@@ -730,6 +958,7 @@ export const savePlan = defineTool({
         refuse("That price is not one of this plan's", { rule: "not_its_price", price: at });
       }
     });
+    const ownAt = [...prices, ...fees].some((one) => one.at) ? await amountsAt(ctx) : new Map();
     const ownFees = new Set(heldFees.items.map((f) => f.id));
     fees.forEach((fee, at) => {
       if (fee.id && !ownFees.has(fee.id)) {
@@ -737,14 +966,19 @@ export const savePlan = defineTool({
       }
     });
     // Off sale first, on sale last: nobody can join a plan whose prices are half saved.
+    const { needs, ...terms } = fields;
     const values = {
-      ...fields,
+      ...terms,
       noticeUnit: fields.noticeCount ? (fields.noticeUnit ?? "days") : null,
       noticeCount: fields.noticeCount || null,
       leaveAmount: fields.leaveEarly === "amount" ? fields.leaveAmount : null,
       leaveShare: fields.leaveEarly === "share" ? fields.leaveShare : null,
       leaveReasons: fields.leaveReasons.join(", ") || null,
+      ...(needs === undefined ? {} : { needs: needsStored(needs) }),
+      // Only a chosen list has locations: an old one never comes back with it.
+      ...(fields.worksAt && fields.worksAt !== "chosen" ? { locations: null } : {}),
       ...(fields.payDay === "shared" ? {} : { payWeekday: null, payDate: null, payFirst: null }),
+      ...(fields.tooOld === "move" ? {} : { tooOldPlan: null, tooOldPrice: null }),
     };
     const nowOnSale = before?.values.status === "on_sale";
     let savedId = planId;
@@ -761,11 +995,12 @@ export const savePlan = defineTool({
       });
       savedId = made.id;
     }
-    // A price another moves to is saved before the one that moves to it.
+    // A price another moves to is saved before the one that moves to it: first those that move to
+    // none, then those for anyone, then those only for some people.
     const priceIds: string[] = prices.map(() => "");
-    const order = prices
-      .map((_, at) => at)
-      .sort((a, b) => Number(prices[a]?.next !== null) - Number(prices[b]?.next !== null));
+    const turn = (at: number) =>
+      Number((prices[at]?.whoCan.length ?? 0) > 0) * 2 + Number(prices[at]?.next !== null);
+    const order = prices.map((_, at) => at).sort((a, b) => turn(a) - turn(b));
     for (const at of order) {
       const price = prices[at];
       if (!price) continue;
@@ -785,6 +1020,12 @@ export const savePlan = defineTool({
         leaveAmount: price.leaveAmount,
         position: at,
         shown: price.shown ? "shown" : "hidden",
+        whoCan: price.whoCan,
+        whoAway: price.whoAway,
+        whoPostcodes: price.whoPostcodes,
+        whoProofs: price.whoProofs,
+        whoPlans: price.whoPlans,
+        whoAfter: price.whoAfter === null ? null : priceIds[price.whoAfter],
       };
       if (price.id) {
         await ctx.ops.call("record.update", { object: PRICE, id: price.id, values: row });
@@ -796,6 +1037,7 @@ export const savePlan = defineTool({
         });
         priceIds[at] = made.id;
       }
+      await saveAt(ctx, { object: PRICE, id: priceIds[at] ?? "" }, price.at, ownAt);
     }
     const feeIds: string[] = [];
     for (const [at, fee] of fees.entries()) {
@@ -816,6 +1058,7 @@ export const savePlan = defineTool({
         });
         feeIds.push(made.id);
       }
+      await saveAt(ctx, { object: FEE, id: feeIds[at] ?? "" }, fee.at, ownAt);
     }
     for (const gone of heldFees.items) {
       if (!feeIds.includes(gone.id)) {

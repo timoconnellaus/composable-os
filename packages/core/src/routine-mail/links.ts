@@ -11,7 +11,7 @@ export const PERSONAL_LINK_PLACEHOLDER = "[[cos:personal-link]]";
 
 /** Why an email with a personal link is not sent while the pack's routine email is off. */
 export const LINK_NEEDS_ROUTINE =
-  "a personal link goes only in an email the host sends on its own: turn routine email on for this pack (Settings → Routine email)";
+  "a personal link goes only in an email the host sends on its own: turn routine email on for this pack (Settings → Messages)";
 
 /** What a form-link slot's link is made for when its email is sent: kept on the row, no token. */
 export interface FormLinkPlan {
@@ -65,7 +65,7 @@ export async function planLink(
   const site = siteOriginOf(p.settings.siteOrigin);
   if (!site) {
     return {
-      failed: "a personal link is on the business's site: set it in Settings → Routine email",
+      failed: "a personal link is on the business's site: set it in Settings → Messages",
     };
   }
   const slug = text(p.packSettings[slot.setting]);

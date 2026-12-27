@@ -13,7 +13,7 @@
 // never on MCP, never a customer's. Nothing a person, an assistant or a pack sends reaches them
 // with another record than one the cron read as waiting.
 import type { CrmDb } from "@composable-os/db";
-import { AGE_RULES } from "@composable-os/sdk";
+import { AGE_RULES, NEEDS_RULE } from "@composable-os/sdk";
 import { z } from "zod";
 import type { EventSink } from "../automations/types.ts";
 import {
@@ -399,8 +399,8 @@ export async function runWaitlistDue(
           await passOver(id, r.rule === HELD_RULE ? "on_hold" : "limited");
           continue;
         }
-        if (AGE_RULES.some((rule) => rule === r.rule)) {
-          // Their age was asked when they joined the list; a date or a rule changed since.
+        if ([...AGE_RULES, NEEDS_RULE].some((rule) => rule === r.rule)) {
+          // Their age, level or skill was asked when they joined the list; something changed since.
           await passOver(id, r.rule ?? "ages");
           continue;
         }

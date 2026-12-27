@@ -87,6 +87,7 @@ describe("core registry", () => {
           expect([
             "photos:check",
             "people:hold",
+            "proof:check",
             "practitioners:manage",
             "screens:upload",
             "screens:control",

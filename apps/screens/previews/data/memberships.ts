@@ -10,7 +10,22 @@ import { at, dayAfter, TODAY } from "../../src/fake.ts";
 type Out<K extends keyof MembershipsOperations> = MembershipsOperations[K]["output"];
 type Holding = Out<"x.memberships.mine">["holdings"][number];
 
-const anyDay = { classTypes: [], weekdays: [], fromMinute: null, untilMinute: null };
+/** For anyone, with no offer on it. */
+export const forAnyone = {
+  who: { words: null, fits: true, needs: null, proofs: [] },
+  offer: null,
+};
+const nobody = { whoCan: [], whoAway: null, whoPostcodes: null, whoProofs: [], whoPlans: [] };
+
+const anyDay = {
+  classTypes: [],
+  weekdays: [],
+  fromMinute: null,
+  untilMinute: null,
+  worksAt: "every" as const,
+  locations: [],
+  locationNames: null,
+};
 
 export const plans: Out<"x.memberships.plans"> = {
   currency: "GBP",
@@ -23,6 +38,7 @@ export const plans: Out<"x.memberships.plans"> = {
       description: "For flexible days: any class that starts between ten and four on a weekday.",
       group: null,
       covers: ["classes"],
+      includesOnline: false,
       showAs: "weeks",
       prices: [
         {
@@ -35,17 +51,23 @@ export const plans: Out<"x.memberships.plans"> = {
           contract: false,
           stops: false,
           next: null,
+          ...forAnyone,
         },
       ],
       uses: 8,
       ages: null,
       fits: true,
+      who: forAnyone.who,
+      needs: null,
       per: "month",
       trialDays: null,
       classTypes: [],
       weekdays: ["1", "2", "3", "4", "5"],
       fromMinute: 600,
       untilMinute: 960,
+      worksAt: "every",
+      locations: [],
+      locationNames: null,
     },
     {
       id: "plan_three",
@@ -54,6 +76,7 @@ export const plans: Out<"x.memberships.plans"> = {
       description: "Three classes every week, any time, any class on the timetable.",
       group: null,
       covers: ["classes"],
+      includesOnline: false,
       showAs: "weeks",
       prices: [
         {
@@ -66,11 +89,15 @@ export const plans: Out<"x.memberships.plans"> = {
           contract: false,
           stops: false,
           next: null,
+          ...forAnyone,
+          offer: { title: "New here", usual: 5900, amount: 1475, payments: 2, gift: null },
         },
       ],
       uses: 3,
       ages: null,
       fits: true,
+      who: forAnyone.who,
+      needs: null,
       per: "week",
       trialDays: 7,
       ...anyDay,
@@ -82,6 +109,7 @@ export const plans: Out<"x.memberships.plans"> = {
       description: "Book as many classes as you like, plus a free guest pass each month.",
       group: null,
       covers: ["classes"],
+      includesOnline: false,
       showAs: "weeks",
       prices: [
         {
@@ -94,6 +122,7 @@ export const plans: Out<"x.memberships.plans"> = {
           contract: false,
           stops: false,
           next: null,
+          ...forAnyone,
         },
         {
           id: "pr_year",
@@ -105,6 +134,25 @@ export const plans: Out<"x.memberships.plans"> = {
           contract: true,
           stops: false,
           next: null,
+          ...forAnyone,
+        },
+        {
+          id: "pr_student",
+          amount: 48,
+          unit: "week",
+          count: 2,
+          lengthUnit: "none",
+          length: null,
+          contract: false,
+          stops: false,
+          next: null,
+          offer: null,
+          who: {
+            words: "people with proof (Student)",
+            fits: false,
+            needs: "proof",
+            proofs: [{ id: "pk_student", name: "Student" }],
+          },
         },
         {
           id: "pr_upfront",
@@ -116,11 +164,14 @@ export const plans: Out<"x.memberships.plans"> = {
           contract: false,
           stops: false,
           next: null,
+          ...forAnyone,
         },
       ],
       uses: null,
       ages: null,
       fits: true,
+      who: forAnyone.who,
+      needs: null,
       per: null,
       trialDays: 7,
       ...anyDay,
@@ -136,7 +187,9 @@ export function quoteFor(input: { priceId?: string }): Out<"subscription.quote">
   const price = plan?.prices.find((x) => x.id === input.priceId);
   if (!plan || !price) throw new Error("No such price");
   const every = price.unit === "once" ? null : { interval: price.unit, count: price.count };
-  const amount = price.amount * 100;
+  const usual = price.amount * 100;
+  const { offer } = price;
+  const amount = offer?.amount ?? usual;
   const free = every && plan.trialDays ? plan.trialDays : null;
   const fees =
     every && !price.length ? [{ id: "fee_join", name: "Joining fee", amount: 7500 }] : [];
@@ -152,7 +205,12 @@ export function quoteFor(input: { priceId?: string }): Out<"subscription.quote">
     fees,
     trialDays: free,
     freeUntil: free ? day(free) : null,
-    payments: [{ amount, from: day(free ?? 0), every, times: every ? null : 1 }],
+    payments: offer
+      ? [
+          { amount, from: day(free ?? 0), every, times: offer.payments },
+          { amount: usual, from: day(60), every, times: null },
+        ]
+      : [{ amount, from: day(free ?? 0), every, times: every ? null : 1 }],
     committedUntil: every && price.length ? day(365 + (free ?? 0)) : null,
     movesAt: null,
     endsAt: every ? null : day(184),
@@ -167,6 +225,8 @@ export function quoteFor(input: { priceId?: string }): Out<"subscription.quote">
     startChoice: every ? { from: dayAfter(2, TODAY), to: dayAfter(30, TODAY) } : null,
     startsOn: null,
     stopsAt: null,
+    offer: offer ? { title: offer.title, usual, gift: null, standing: null } : null,
+    code: null,
   };
 }
 
@@ -198,6 +258,12 @@ const staffPlan = (
   agesFrom: null,
   agesTo: null,
   agesIn: "years",
+  worksAt: "every",
+  locations: [],
+  ...nobody,
+  tooOld: null,
+  tooOldPlan: null,
+  tooOldPrice: null,
   fees: [],
   noticeUnit: "weeks",
   noticeCount: 2,
@@ -205,6 +271,7 @@ const staffPlan = (
   leaveAmount: null,
   leaveShare: null,
   leaveReasons: [],
+  needs: null,
   ...more,
 });
 const staffPrice = (
@@ -225,6 +292,9 @@ const staffPrice = (
   shown: true,
   saleFrom: null,
   saleTo: null,
+  at: [],
+  ...nobody,
+  whoAfterId: null,
   ...more,
 });
 
@@ -232,6 +302,7 @@ const staffPrice = (
 export const staffPlans: Out<"x.memberships.staffPlans"> = {
   currency: "AUD",
   leaving: { on: true, coolingOffDays: 10 },
+  locations: [],
   plans: [
     staffPlan("plan_full", "Full Gym", {
       members: 184,
@@ -240,8 +311,8 @@ export const staffPlans: Out<"x.memberships.staffPlans"> = {
       leaveAmount: 200,
       leaveReasons: ["Injury or illness", "Moving away"],
       fees: [
-        { id: "fee_join", name: "Joining fee", amount: 75, priceId: "pr_full", kept: true },
-        { id: "fee_key", name: "Key", amount: 20, priceId: null, kept: false },
+        { id: "fee_join", name: "Joining fee", amount: 75, at: [], priceId: "pr_full", kept: true },
+        { id: "fee_key", name: "Key", amount: 20, at: [], priceId: null, kept: false },
       ],
       prices: [
         staffPrice("pr_full", 64),
@@ -299,8 +370,10 @@ export const passTypes: Out<"x.memberships.passTypes"> = {
       uses: null,
       ages: null,
       fits: true,
+      needs: null,
       validDays: 7,
       onePerPerson: true,
+      ...forAnyone,
       ...anyDay,
     },
     {
@@ -312,8 +385,10 @@ export const passTypes: Out<"x.memberships.passTypes"> = {
       uses: 1,
       ages: null,
       fits: true,
+      needs: null,
       validDays: 30,
       onePerPerson: false,
+      ...forAnyone,
       ...anyDay,
     },
     {
@@ -325,8 +400,10 @@ export const passTypes: Out<"x.memberships.passTypes"> = {
       uses: 10,
       ages: null,
       fits: true,
+      needs: null,
       validDays: 90,
       onePerPerson: false,
+      ...forAnyone,
       ...anyDay,
     },
   ],
@@ -603,4 +680,12 @@ export const queuePeople: Out<"person.list"> = {
     { id: "p_25", displayName: "Omar Haddon" },
   ],
   nextCursor: null,
+};
+
+/** The kinds of proof the business takes. */
+export const proofKinds: Out<"proof.kinds"> = {
+  items: [
+    { id: "pk_senior", name: "Senior" },
+    { id: "pk_student", name: "Student" },
+  ],
 };

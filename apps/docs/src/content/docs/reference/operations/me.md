@@ -710,7 +710,7 @@ Changes your contact preferences, as a signed-in customer, or those of a child y
 
 ## me.deleteAccount
 
-Delete your customer account and ask for your personal data to be erased, signed in within the last 15 minutes (else sign_in_again, for the preview too). Without `confirm` it changes nothing and says what will happen: each subscription you pay ends when the period already paid for ends (nothing refunded, nothing more charged), or with a cooling off you asked for; one that cannot be ended that way (an end date set later, or waiting for payment, unpaid or paused) is left for staff and may charge until they end it. Your unpaid orders are cancelled, and your bookings, tickets and other records stay for staff to decide when they erase your data. With `confirm: true` and the preview's `expect` it does that: you are signed out everywhere at once and can no longer sign in, and staff erase your data, or tell you by email why some of it must be kept, by the due date returned. A preview that changed meanwhile is a conflict: ask for it again.
+Delete your customer account and ask for your personal data to be erased, signed in within the last 15 minutes (else sign_in_again, for the preview too). Without `confirm` it changes nothing and says what will happen: each subscription you pay ends when the period already paid for ends (nothing refunded, nothing more charged), or with a cooling off you asked for (while the provider has not confirmed that one, preview and confirm are refused: cooling_off_unconfirmed); one that cannot be ended that way (an end date set later, or waiting for payment, unpaid or paused) is left for staff and may charge until they end it. Your unpaid orders are cancelled, and your bookings, tickets and other records stay for staff to decide when they erase your data. With `confirm: true` and the preview's `expect` it does that: you are signed out everywhere at once and can no longer sign in, and staff erase your data, or tell you by email why some of it must be kept, by the due date returned. A preview that changed meanwhile is a conflict: ask for it again.
 
 |  |  |
 | --- | --- |
@@ -891,6 +891,331 @@ No fields.
 | `guardians[].personId` | string | yes |   |   |
 | `guardians[].name` | string | yes |   |   |
 
+## me.family.add
+
+Add your child to your account, as a signed-in customer: their first and last name, their date of birth and anything the business should know, which only staff read. You can then join them to a plan, book for them and pay. When someone with that name and birthday is here already, staff check first and link them (state: checking). Only where the business lets parents add children, and only for a child under 18.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `givenName` | string | yes | min length 1, max length 80 | Their first name |
+| `familyName` | string | yes | min length 1, max length 80 | Their last name |
+| `birthDate` | string | yes |   | A date of birth, YYYY-MM-DD |
+| `note` | string |   | max length 1000 | Anything we should know. Staff only |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `state` | `"added"`, `"checking"` | yes |   |   |
+| `personId` | string or null | yes |   |   |
+| `says` | string | yes |   | What to tell the parent |
+
+## me.family.askToSign
+
+When a parent or guardian has to sign before you join: give their name and email, and they are sent a link to read and sign. It works for two weeks, and a new one replaces it. You are emailed once they have signed. At most three a day.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `name` | string | yes | min length 1, max length 120 | The parent's or guardian's name; never with a web address in it |
+| `email` | string | yes | min length 3, max length 320 | Their own address: the link to sign goes to it |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `state` | `"none"`, `"needed"`, `"waiting"`, `"signed"` | yes |   | none: nobody has to; needed: a parent has to; waiting: their link is not used yet |
+| `by` | string or null | yes |   | Who is waited for, or who signed |
+
+## me.family.keepParent
+
+When you turn 18, or in the weeks before: say whether a parent or guardian may go on seeing and booking for you. Without a yes their access ends on your birthday. You can change it at any time. It changes nothing about who pays.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `guardianId` | string | yes | min length 1, max length 64 | The parent or guardian (per_…) |
+| `keep` | boolean | yes |   |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `kept` | boolean | yes |   |   |
+
+## me.family.remove
+
+Take a child off your account, as a signed-in customer. You stop seeing and booking for them at once, unless they have a plan: then staff are asked, and nothing changes until they answer (state: asked). Bookings already made stay.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes | min length 1, max length 64 | The child (per_…), linked to you |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `state` | `"removed"`, `"asked"` | yes |   |   |
+
+## me.family.sign
+
+Sign, as a parent or guardian signed in to your own account, that your child may join: type your name and say what you are to them. Kept with the sentence you were shown. The business's own documents are agreed to apart, with me.agreements.accept.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes | min length 1, max length 64 | The child (per_…), linked to you |
+| `typedName` | string | yes | min length 1, max length 200 | The name the person typed beside the box: personal data, never shown to an AI |
+| `relationship` | string | yes | min length 1, max length 60 | What they are to the child, in their own words: mother, father, legal guardian |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `state` | `"none"`, `"needed"`, `"waiting"`, `"signed"` | yes |   | none: nobody has to; needed: a parent has to; waiting: their link is not used yet |
+| `by` | string or null | yes |   | Who is waited for, or who signed |
+
+## me.family.signIn
+
+Give your child an email address to sign in with, as a signed-in customer, from the age the business sets. They see their own bookings and plans only, never yours or a brother's or sister's. When the address is on another record, staff check first (state: asked).
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes | min length 1, max length 64 | The child (per_…), linked to you |
+| `email` | string | yes | min length 3, max length 320 |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `state` | `"added"`, `"asked"` | yes |   |   |
+
+## me.family.statement
+
+The sentence you sign for your child with me.family.sign. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes | min length 1, max length 64 | The child (per_…), linked to you |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `statement` | string | yes |   |   |
+
+## me.family.tooOldAnswer
+
+Choose what happens to a plan on a birthday that makes its holder too old for it, as whoever pays: move to another plan at its price, or end. Nothing is charged now; it happens on happensOn. You can change it until then.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 | The birthday's id (ags_…) |
+| `what` | `"move"`, `"end"` | yes |   |   |
+| `planId` | string |   | min length 1, max length 64 | For move: one of the plans offered |
+| `priceId` | string |   | min length 1, max length 64 | For move: its price, when it has several |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `what` | `"move"`, `"end"`, `"keep"` | yes |   |   |
+
+## me.family.tooOldOptions
+
+The plans and prices someone may move to on a birthday that makes them too old for theirs: those on sale to you that fit the age they turn. Only for whoever pays. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 | The birthday's id (ags_…) |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `options` | array of object | yes |   |   |
+| `options[].planId` | string | yes |   |   |
+| `options[].planTitle` | string | yes |   |   |
+| `options[].priceId` | string or null | yes |   |   |
+| `options[].amount` | number | yes |   | In minor units |
+| `options[].interval` | `"week"`, `"month"`, `"year"` | yes |   |   |
+| `options[].intervalCount` | number | yes |   |   |
+| `currency` | string | yes |   |   |
+
+## me.family.view
+
+Your family, as a signed-in customer: each child linked to you with their age, what they hold, their next booking, whether you still have to sign for them and whether they may have a sign-in of their own; children you added that staff are checking; birthdays near that make someone too old for a plan, with what happens and at what price; and, for yourself, whether a parent has to sign for you and who keeps their access when you turn 18. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `mayAdd` | boolean | yes |   | You may add a child here; false: ask the business |
+| `children` | array of object | yes |   |   |
+| `children[].personId` | string | yes |   |   |
+| `children[].firstName` | string | yes |   |   |
+| `children[].name` | string | yes |   |   |
+| `children[].age` | integer or null | yes |   | Today, in whole years; null with no date of birth |
+| `children[].plans` | array of object | yes |   | What they hold now |
+| `children[].plans[].title` | string | yes |   |   |
+| `children[].plans[].subscriptionId` | string or null | yes |   | Null: paid once, upfront |
+| `children[].plans[].state` | `"on"`, `"trial"`, `"paused"`, `"owing"` | yes |   |   |
+| `children[].plans[].endsAt` | string or null | yes |   | When it ends by itself or by being cancelled |
+| `children[].plans[].yours` | boolean | yes |   | You pay for it |
+| `children[].plans[].price` | object or null | yes |   | Only for whoever pays |
+| `children[].plans[].price.amount` | number | yes |   |   |
+| `children[].plans[].price.currency` | string | yes |   |   |
+| `children[].plans[].price.interval` | `"week"`, `"month"`, `"year"` | yes |   |   |
+| `children[].plans[].price.intervalCount` | number | yes |   |   |
+| `children[].plans[].price.nextAt` | string or null | yes |   | The next payment |
+| `children[].next` | object or null | yes |   | Their next booking, in the 30 days ahead |
+| `children[].next.title` | string | yes |   |   |
+| `children[].next.startsAt` | string | yes |   |   |
+| `children[].next.timeZone` | string | yes |   |   |
+| `children[].signing` | object | yes |   | Whether a parent or guardian has to sign before they join or book |
+| `children[].signing.state` | `"none"`, `"needed"`, `"waiting"`, `"signed"` | yes |   | none: nobody has to; needed: a parent has to; waiting: their link is not used yet |
+| `children[].signing.by` | string or null | yes |   | Who is waited for, or who signed |
+| `children[].turns18On` | string or null | yes |   | Set in the weeks before their 18th birthday, when your access ends: YYYY-MM-DD |
+| `children[].kept` | boolean | yes |   | They are grown and said you may keep your access |
+| `children[].signIn` | object | yes |   |   |
+| `children[].signIn.may` | boolean | yes |   | Old enough for a sign-in of their own, and they have none |
+| `children[].signIn.has` | boolean | yes |   |   |
+| `children[].signIn.email` | string or null | yes |   | The address you gave them, until they sign in with it |
+| `children[].signIn.from` | number | yes |   | The age it starts at |
+| `children[].waiting` | array of `"remove"`, `"sign_in"` | yes |   | What you asked and staff are checking |
+| `checking` | array of object | yes |   | Children you added that staff are checking against the people on file |
+| `checking[].id` | string | yes |   |   |
+| `checking[].firstName` | string | yes |   |   |
+| `tooOld` | array of object | yes |   | A birthday near, too old for a plan |
+| `tooOld[].id` | string | yes |   |   |
+| `tooOld[].subscriptionId` | string | yes |   |   |
+| `tooOld[].personId` | string | yes |   |   |
+| `tooOld[].firstName` | string | yes |   |   |
+| `tooOld[].planTitle` | string | yes |   |   |
+| `tooOld[].age` | number | yes |   | The age they turn that day |
+| `tooOld[].birthday` | string | yes |   | YYYY-MM-DD |
+| `tooOld[].what` | `"move"`, `"end"`, `"ask"` | yes |   | What happens then; ask: whoever pays chooses |
+| `tooOld[].happensOn` | string | yes |   | YYYY-MM-DD: the birthday, or when what is paid by then runs out |
+| `tooOld[].toPlanTitle` | string or null | yes |   |   |
+| `tooOld[].price` | object or null | yes |   | What it costs then; only for whoever pays, and staff |
+| `tooOld[].price.amount` | number | yes |   |   |
+| `tooOld[].price.currency` | string | yes |   |   |
+| `tooOld[].price.interval` | `"week"`, `"month"`, `"year"` | yes |   |   |
+| `tooOld[].price.intervalCount` | number | yes |   |   |
+| `tooOld[].yours` | boolean | yes |   | You pay, so you choose |
+| `tooOld[].answered` | boolean | yes |   |   |
+| `tooOld[].says` | string | yes |   | It in words: "Leo turns 13 on 4 May. Junior ends then." |
+| `self` | object | yes |   |   |
+| `self.signing` | object | yes |   | Whether a parent or guardian has to sign before they join or book |
+| `self.signing.state` | `"none"`, `"needed"`, `"waiting"`, `"signed"` | yes |   | none: nobody has to; needed: a parent has to; waiting: their link is not used yet |
+| `self.signing.by` | string or null | yes |   | Who is waited for, or who signed |
+| `self.turns18On` | string or null | yes |   |   |
+| `self.parents` | array of object | yes |   | Your parents or guardians here, and whether they see and book for you |
+| `self.parents[].personId` | string | yes |   |   |
+| `self.parents[].name` | string | yes |   |   |
+| `self.parents[].access` | `"now"`, `"ended"` | yes |   | ended: it ended when you turned 18 |
+| `self.parents[].kept` | boolean | yes |   |   |
+| `self.mayChoose` | boolean | yes |   | You are 18 or nearly: you say who keeps their access |
+
 ## me.get
 
 Your own Person, as a signed-in customer: your name, primary email and primary phone, and your account's sign-in address (signInEmail, the one the emailed code verified, with signInEmailVerified). Link records kept elsewhere to a customer by signInEmail only: primaryEmail is a contact address staff can change. Read-only.
@@ -934,7 +1259,7 @@ Whether you, a signed-in customer, may come in right now, and if not the first r
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
-| `location` | string |   | min length 1, max length 64 | The location (loc_…); left out, the main one |
+| `location` | string |   | min length 1, max length 64 | The location (loc_…); left out, the person's home one |
 
 ### Output
 
@@ -948,9 +1273,9 @@ Whether you, a signed-in customer, may come in right now, and if not the first r
 | `button` | boolean | yes |   |   |
 | `comeIn` | boolean | yes |   |   |
 | `reason` | object or null | yes |   |   |
-| `reason.code` | `"on_hold"`, `"paused"`, `"no_plan"`, `"not_here"`, `"closed"`, `"plan_hours"`, `"bookings_only"`, `"staffed_only"`, `"birth_date_needed"`, `"too_young"`, `"sign_alone"`, `"sign"`, `"owing"` | yes |   |   |
+| `reason.code` | `"on_hold"`, `"paused"`, `"no_plan"`, `"not_here"`, `"closed"`, `"plan_hours"`, `"bookings_only"`, `"staffed_only"`, `"needs"`, `"birth_date_needed"`, `"too_young"`, `"sign_alone"`, `"sign"`, `"owing"` | yes |   |   |
 | `reason.words` | string | yes |   |   |
-| `reason.step` | `"message"`, `"pay"`, `"sign"`, `"birth_date"`, `"book"`, `"plans"`, `"wait"` | yes |   |   |
+| `reason.step` | `"message"`, `"pay"`, `"sign"`, `"birth_date"`, `"book"`, `"plans"`, `"wait"`, `"health"` | yes |   |   |
 | `reason.from` | string or null | yes |   |   |
 | `reason.documentIds` | array of string | yes |   | For sign: what to sign, by document |
 | `at` | string | yes |   |   |
@@ -979,7 +1304,7 @@ The door code, as a signed-in customer who may come in right now; otherwise the 
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
-| `location` | string |   | min length 1, max length 64 | The location (loc_…); left out, the main one |
+| `location` | string |   | min length 1, max length 64 | The location (loc_…); left out, the person's home one |
 
 ### Output
 
@@ -989,11 +1314,190 @@ The door code, as a signed-in customer who may come in right now; otherwise the 
 | `showFor` | number or null | yes |   | Seconds |
 | `warning` | string or null | yes |   |   |
 | `reason` | object or null | yes |   |   |
-| `reason.code` | `"on_hold"`, `"paused"`, `"no_plan"`, `"not_here"`, `"closed"`, `"plan_hours"`, `"bookings_only"`, `"staffed_only"`, `"birth_date_needed"`, `"too_young"`, `"sign_alone"`, `"sign"`, `"owing"` | yes |   |   |
+| `reason.code` | `"on_hold"`, `"paused"`, `"no_plan"`, `"not_here"`, `"closed"`, `"plan_hours"`, `"bookings_only"`, `"staffed_only"`, `"needs"`, `"birth_date_needed"`, `"too_young"`, `"sign_alone"`, `"sign"`, `"owing"` | yes |   |   |
 | `reason.words` | string | yes |   |   |
-| `reason.step` | `"message"`, `"pay"`, `"sign"`, `"birth_date"`, `"book"`, `"plans"`, `"wait"` | yes |   |   |
+| `reason.step` | `"message"`, `"pay"`, `"sign"`, `"birth_date"`, `"book"`, `"plans"`, `"wait"`, `"health"` | yes |   |   |
 | `reason.from` | string or null | yes |   |   |
 | `reason.documentIds` | array of string | yes |   | For sign: what to sign, by document |
+
+## me.health
+
+Your health, as a signed-in customer, and each child's linked to you: what staff need before they can train (a doctor's letter, how they are now, or only time), what was sent, who reads it, and once it is read, until when they are OK to train and the one line other staff see. Also whether a first payment waits until they can train. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `on` | boolean | yes |   |   |
+| `readers` | array of string | yes |   | First names of the staff who read answers and letters |
+| `letterWords` | string | yes |   | What a doctor's letter should say |
+| `people` | array of object | yes |   |   |
+| `people[].personId` | string | yes |   |   |
+| `people[].firstName` | string or null | yes |   | A child's; null for yourself |
+| `people[].parentAnswers` | boolean | yes |   | Yours, and a parent or guardian answers for you |
+| `people[].paymentWaits` | boolean | yes |   | The first payment starts when they can train |
+| `people[].checks` | array of object | yes |   |   |
+| `people[].checks[].id` | string | yes |   |   |
+| `people[].checks[].source` | `"form"`, `"hurt"` | yes |   | Their health form, or something that happened here |
+| `people[].checks[].wants` | `"letter"`, `"words"`, `"staff"`, `"days"` or null | yes |   | letter: a doctor's letter; words: how they are now; staff: wait, we are reading it; days: time off; null: nothing, they are OK to train |
+| `people[].checks[].held` | boolean | yes |   | They can't book what it holds now |
+| `people[].checks[].things` | array of string | yes |   | What it holds, by name; empty: everything |
+| `people[].checks[].asked` | string or null | yes |   | What staff asked for, in their words |
+| `people[].checks[].sentAt` | string or null | yes |   | When the last thing was sent that staff have not read |
+| `people[].checks[].until` | string or null | yes |   | Time off: when it is over |
+| `people[].checks[].goodUntil` | string or null | yes |   | OK to train until then; we remind you before |
+| `people[].checks[].coachLine` | string or null | yes |   | What other staff are told, and only that |
+| `people[].checks[].canSend` | boolean | yes |   |   |
+| `people[].checks[].sent` | array of object | yes |   | What you sent, the newest first |
+| `people[].checks[].sent[].id` | string | yes |   |   |
+| `people[].checks[].sent[].fileId` | string or null | yes |   |   |
+| `people[].checks[].sent[].type` | `"image/jpeg"`, `"application/pdf"` or null | yes |   |   |
+| `people[].checks[].sent[].words` | string or null | yes |   |   |
+| `people[].checks[].sent[].sentAt` | string | yes |   |   |
+
+## me.health.letterForm
+
+What to take to the doctor: a page with your name (or your child's), the business's, what the letter should say, and boxes for the doctor to fill in. It says nothing of what was answered. The host draws it as a PDF (`/api/v1/health/letter-form/<check>.pdf`). Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `checkId` | string | yes | min length 1, max length 64 |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `filename` | string | yes |   |   |
+| `form` | object | yes |   |   |
+| `form.business` | string | yes |   |   |
+| `form.name` | string | yes |   |   |
+| `form.says` | string | yes |   |   |
+
+## me.health.send
+
+Send what staff need before you, or a child linked to you, can train: a doctor's letter (the id of a private file just added with photo.upload, a photo or a PDF), or how you are now in your own words. Only the staff who read health answers see it. Once sent, a letter stays. Bookings open when they have read it.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `checkId` | string | yes | min length 1, max length 64 | Which one, from me.health (hck_…) |
+| `file` | string (starts_with) |   | max length 64, pattern `^mfl_.*` | The letter (mfl_…) |
+| `words` | string |   | min length 1, max length 1000 |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `sentAt` | string | yes |   |   |
+
+## me.location.get
+
+Your home location, or that of someone you act for, as a signed-in customer: which it is, whether you may change it yourself and from when, and, with `to`, what you would pay there. What someone else pays is never said: where it would change, `canChange` is false. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string |   | min length 1, max length 64 | Someone you act for; leave out for yourself |
+| `to` | string |   | min length 1, max length 64 | Also say what moving here would change |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `location` | string or null | yes |   | The home location; the main one until they choose |
+| `chosen` | boolean | yes |   | Whether anyone has said it for them, or it is only the main one |
+| `prices` | array of object | yes |   | What they pay that changes with it; empty: nothing does |
+| `prices[].subscriptionId` | string | yes |   |   |
+| `prices[].title` | string | yes |   | The plan |
+| `prices[].was` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | One payment now, in minor units |
+| `prices[].amount` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | One payment there, in minor units |
+| `prices[].currency` | string | yes |   |   |
+| `prices[].every` | object | yes |   |   |
+| `prices[].every.interval` | `"week"`, `"month"`, `"year"` | yes |   |   |
+| `prices[].every.count` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `prices[].from` | string | yes |   | The first payment at the new price |
+| `canChange` | boolean | yes |   |   |
+| `from` | string or null | yes |   | The first day it can be changed (YYYY-MM-DD) |
+
+## me.location.set
+
+Change your home location, or that of someone you act for, as a signed-in customer. What you pay moves to the new location's price when the business says; pass `prices` as me.location.get showed them, or it is refused with rule home_prices. Refused while the business does not let customers change it, or too soon after the last time.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `location` | string | yes | min length 1, max length 64 | A location's id (loc_…) |
+| `personId` | string |   | min length 1, max length 64 | Someone you act for; leave out for yourself |
+| `prices` | array of object |   | at most 20, default `[]` | The new prices you were shown |
+| `prices[].subscriptionId` | string | yes | max length 64 |   |
+| `prices[].amount` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `location` | string or null | yes |   | The home location; the main one until they choose |
+| `chosen` | boolean | yes |   | Whether anyone has said it for them, or it is only the main one |
+| `prices` | array of object | yes |   | What they pay that changes with it; empty: nothing does |
+| `prices[].subscriptionId` | string | yes |   |   |
+| `prices[].title` | string | yes |   | The plan |
+| `prices[].was` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | One payment now, in minor units |
+| `prices[].amount` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | One payment there, in minor units |
+| `prices[].currency` | string | yes |   |   |
+| `prices[].every` | object | yes |   |   |
+| `prices[].every.interval` | `"week"`, `"month"`, `"year"` | yes |   |   |
+| `prices[].every.count` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `prices[].from` | string | yes |   | The first payment at the new price |
 
 ## me.may
 
@@ -1023,8 +1527,31 @@ Whether you may book and come in right now, as a signed-in customer, or a child 
 | `limited` | boolean | yes |   | They can book only some things, or only at some hours |
 | `message` | string or null | yes |   | What stops them from booking, in a sentence; null when nothing does |
 | `doorMessage` | string or null | yes |   | What stops them from coming in, in a sentence |
-| `steps` | array of `"message"`, `"pay"` | yes |   | What to do about it |
+| `steps` | array of `"message"`, `"pay"`, `"letter"`, `"tell"`, `"read"`, `"rest"` | yes |   | What to do about it |
 | `limitMessage` | string or null | yes |   | Said of what a limit keeps from them |
+| `someMessage` | string or null | yes |   | Said of what a health answer keeps from them, when it is only some things |
+
+## me.phone.alerts
+
+Whether the business sends alerts to its app, and whether they can reach the phone this call was made from, as a signed-in customer. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `customer` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `available` | boolean | yes |   | The business has set up alerts on its app |
+| `registered` | boolean | yes |   | Alerts can reach the phone this call was made from |
 
 ## me.phone.check
 
@@ -1049,6 +1576,52 @@ Checks the code a text sent to one of your own numbers (me.phone.startCheck). A 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `checked` | boolean | yes |   |   |
+
+## me.phone.register
+
+Turns on the business's alerts for the phone the app is on, as a signed-in customer. Called by the app itself, once the phone's owner has allowed alerts, and again when the phone platform gives it a new token. Signing out turns them off for that phone.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `platform` | `"ios"`, `"android"` | yes |   |   |
+| `token` | string | yes | min length 20, max length 4096, pattern `^[A-Za-z0-9_:-]+$` | The token the phone platform gave the app |
+| `appVersion` | string |   | min length 1, max length 40 |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `registered` | `true` | yes |   |   |
+
+## me.phone.remove
+
+Turns off the business's alerts for the phone the app is on, as a signed-in customer. Your other phones keep theirs.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `removed` | boolean | yes |   |   |
 
 ## me.phone.startCheck
 
@@ -1150,6 +1723,112 @@ No fields.
 | `sections[].native.block` | string | yes |   |   |
 | `sections[].native.export` | string | yes |   |   |
 | `paysSubscription` | boolean | yes |   | Whether you pay a subscription that has not ended |
+
+## me.postcode.get
+
+The postcode the business has for you, or for someone you act for, as a signed-in customer. Null when none is held. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string |   | min length 1, max length 64 | Someone you act for (per_…); leave out for yourself |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `postcode` | string or null | yes |   |   |
+
+## me.postcode.set
+
+Give the postcode you live in, or that of someone you act for, as a signed-in customer, for prices that are for locals. Given once: the business changes it after that.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `postcode` | string | yes | min length 2, max length 12, pattern `^[A-Za-z0-9][A-Za-z0-9 -]*$` |   |
+| `personId` | string |   | min length 1, max length 64 | Someone you act for (per_…); leave out for yourself |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `postcode` | string or null | yes |   |   |
+
+## me.proof.list
+
+The kinds of proof this business takes for its prices, and where yours is with each, or that of someone you act for, as a signed-in customer. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string |   | min length 1, max length 64 | Someone you act for (per_…); leave out for yourself |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `items` | array of object | yes |   | Each kind of proof the business takes, with yours |
+| `items[].kindId` | string | yes |   |   |
+| `items[].name` | string | yes |   |   |
+| `items[].ask` | string or null | yes |   | What to show |
+| `items[].state` | `"none"`, `"waiting"`, `"approved"`, `"refused"`, `"ended"` | yes |   | Where theirs is: none sent yet, being checked, good, not accepted, or over |
+| `items[].goodUntil` | string or null | yes |   |   |
+| `items[].words` | string or null | yes |   | Why it was not accepted |
+| `items[].checking` | boolean | yes |   | A newer one is being checked while this one still counts |
+
+## me.proof.send
+
+Ask for a price that needs proof, for yourself or someone you act for, as a signed-in customer: with a private photo of your card, or none when you will show it at the desk. The business is told to check it, and the photo is deleted once they have. The price is yours once they say yes. One at a time for each kind.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `kindId` | string | yes | min length 1, max length 64 |   |
+| `personId` | string |   | min length 1, max length 64 | Someone you act for (per_…); leave out for yourself |
+| `photoId` | string (starts_with) |   | max length 64, pattern `^mfl_.*` | A photo of the card, sent first as a private file of whoever it is for |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
 
 ## me.sessions.list
 

@@ -26,7 +26,8 @@ exactly that. The provider runs the schedule and the host charges no card (ADR 0
    until then and the last one for the days used. The host works out the same amounts to show them.
 4. **`core_subscription_leaving` is written before the provider is asked.** One row can be open for a
    subscription. An ask that was lost or refused is made again by the sweep each hour, and staff are told
-   when it was refused.
+   when it was refused. A plan with no notice and no contract has no day to keep, so there a refusal
+   changes nothing, as ADR 0713 has it.
 5. **What was shown is confirmed.** The app sends the last day and the total it showed. If they are no
    longer right, the cancel is refused with `figures_changed` and nothing happens. A paused plan starts
    again as they confirm, so its last part-payment shrinks while they read: an hour's worth of
@@ -55,6 +56,17 @@ exactly that. The provider runs the schedule and the host charges no card (ADR 0
 - Deleting an account doesn't get round notice or a contract: `me.deleteAccount` leaves such a plan and
   says to cancel it first.
 - A plan with no notice and no contract cancels exactly as before.
+
+**Amended 2026-12-27**, when this met ADR 0713's rules on the provider's answers:
+
+- `subscription.cancel`, `subscription.leaving` and `subscription.leavingAnswer` answer `asked`: `sent`,
+  `pending` (waiting for approval), `unknown`, `refused`, or null when nothing was asked yet. The member's
+  page, the Subscriptions page and the answer to a request say so, and nobody is told their plan ends
+  before the provider has it.
+- Deleting an account is refused with `leaving_unconfirmed` while the provider doesn't have the end of a
+  plan the person pays for and is leaving.
+- A plan that waits for health answers (ADR 2373) has taken no payment. Leaving it is free and at once,
+  whatever its terms, and it is never started afterwards.
 
 ## Not done
 

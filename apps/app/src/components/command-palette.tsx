@@ -37,14 +37,8 @@ import {
 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { useAiOn } from "#/lib/ai";
-import {
-  MAIN_NAV,
-  type NavItem,
-  NOTIFICATIONS_NAV,
-  navItemShown,
-  SETTINGS_NAV,
-  STATUS_NAV,
-} from "#/lib/nav";
+import type { NavItem } from "#/lib/nav";
+import { olderNames, unplacedNav } from "#/lib/nav-unplaced";
 import { placeCommands, placeIcon, splitRoute, useMyPlaces } from "#/lib/places";
 import {
   type HighlightSegment,
@@ -228,31 +222,6 @@ export function CommandPalette({
   const mine = useMyPlaces();
   const aiOn = useAiOn();
   const placed = placeCommands(mine.data ?? { places: [], settings: [] });
-  const placedRoutes = new Set<string>([
-    ...(mine.data?.places ?? []).flatMap((p) =>
-      p.tabs.flatMap((t) => t.parts.map((part) => splitRoute(part.route).path)),
-    ),
-    ...placed.map((c) => splitRoute(c.route).path),
-  ]);
-  // The host's own pages the product leaves out are not offered here either: a Platform page it
-  // does not show in Settings (ADR 1430) and a page its kind of business does not have (ADR 1440).
-  // The AI pages are known from the session too, before `places.mine` answers (ADR 1800).
-  const leftOut = new Set<string>([
-    ...(mine.data?.leftOut ?? []),
-    ...(aiOn ? [] : ["/assistant", "/settings/ai"]),
-  ]);
-  /**
-   * A core page's older words (`MAIN_NAV`'s keywords: "contacts" for People), and a settings
-   * page's older name and words (`SETTINGS_NAV`: "Notes" for Kinds of note, step 11), so each is
-   * still found by the name it had before.
-   */
-  const olderWords = new Map<string, string[]>([
-    ...MAIN_NAV.map((item): [string, string[]] => [item.to as string, item.keywords ?? []]),
-    ...SETTINGS_NAV.map((item): [string, string[]] => [
-      item.to as string,
-      [item.label, ...(item.keywords ?? [])],
-    ]),
-  ]);
   const nav = [
     ...placed.map(
       (command): PaletteCommand => ({
@@ -263,21 +232,12 @@ export function CommandPalette({
         keywords: [
           command.label,
           ...command.keywords,
-          ...(olderWords.get(splitRoute(command.route).path) ?? []),
+          ...olderNames(splitRoute(command.route).path),
         ],
         run: close(() => navigate({ href: command.route })),
       }),
     ),
-    ...[
-      ...MAIN_NAV.filter(
-        (item) => navItemShown(item, navPermissions) && !placedRoutes.has(item.to),
-      ),
-      NOTIFICATIONS_NAV,
-      ...SETTINGS_NAV.filter((item) => (isAdmin || !item.adminOnly) && !placedRoutes.has(item.to)),
-      STATUS_NAV,
-    ]
-      .filter((item) => !leftOut.has(item.to))
-      .map(go),
+    ...unplacedNav(mine.data, { isAdmin, navPermissions, aiOn }).map(go),
   ];
   const themeCommand = (theme: Theme, label: string, icon: LucideIcon): PaletteCommand => ({
     id: `theme:${theme}`,

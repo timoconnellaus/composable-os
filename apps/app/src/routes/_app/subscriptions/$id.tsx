@@ -51,7 +51,10 @@ import {
   LeavingCard,
   useLeavingOf,
 } from "#/components/subscriptions/leaving";
-import { SubscriptionStateBadge } from "#/components/subscriptions/subscription-state-badge";
+import {
+  notStarted,
+  SubscriptionStateBadge,
+} from "#/components/subscriptions/subscription-state-badge";
 import { formatDate, formatDateTime } from "#/lib/format";
 import { formatMoney, paidEvery } from "#/lib/money";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
@@ -92,7 +95,7 @@ function SubscriptionPage() {
   return (
     <PageLayout
       title={s.planTitle}
-      titleAddon={<SubscriptionStateBadge state={s.state} testId="subscription-state" />}
+      titleAddon={<SubscriptionStateBadge subscription={s} testId="subscription-state" />}
       back={back}
       actions={<SubscriptionActions subscription={s} />}
     >
@@ -121,9 +124,15 @@ function SubscriptionPage() {
                 <PersonLink id={s.holderPersonId} fallback="" />
               </Detail>
               {s.trialEnd && <Detail label="Trial ends">{formatDateTime(s.trialEnd)}</Detail>}
-              <Detail label="Period">
-                {`${formatDate(s.currentPeriodStart)} to ${formatDate(s.currentPeriodEnd)}`}
-              </Detail>
+              {notStarted(s) ? (
+                <Detail label="First payment">
+                  No day yet. It starts once their hold is lifted.
+                </Detail>
+              ) : (
+                <Detail label="Period">
+                  {`${formatDate(s.currentPeriodStart)} to ${formatDate(s.currentPeriodEnd)}`}
+                </Detail>
+              )}
               {s.cancelAtPeriodEnd && (
                 <Detail label="Ends">
                   {`When this period does (${formatDateTime(s.currentPeriodEnd)})`}
@@ -415,8 +424,27 @@ function SubscriptionActions({ subscription: s }: { subscription: SubscriptionDa
   async function onUnpause() {
     setError(null);
     try {
-      await unpause.mutateAsync({ id: s.id, reason: "Ended early by staff" });
-      toast.success("Asked the payment provider to end the pause");
+      const out = await unpause.mutateAsync({ id: s.id, reason: "Ended early by staff" });
+      const paused = s.state === "paused";
+      if (out.asked === "unknown") {
+        toast.warning(
+          paused
+            ? "Asked the payment provider to end the pause; its answer was lost. Ask again if it stays paused"
+            : "Asked the payment provider to withdraw the pause; its answer was lost. Ask again if it still shows here",
+        );
+      } else if (out.asked === "pending") {
+        toast.success(
+          paused
+            ? "Ending the pause waits for approval at the payments gatekeeper"
+            : "Withdrawing the pause waits for approval at the payments gatekeeper",
+        );
+      } else {
+        toast.success(
+          paused
+            ? "Asked the payment provider to end the pause"
+            : "Asked the payment provider to withdraw the pause",
+        );
+      }
     } catch (err) {
       setError(errorMessage(err));
     }
@@ -425,8 +453,16 @@ function SubscriptionActions({ subscription: s }: { subscription: SubscriptionDa
   async function onResume() {
     setError(null);
     try {
-      await resume.mutateAsync({ id: s.id });
-      toast.success("Asked the payment provider to keep it going");
+      const out = await resume.mutateAsync({ id: s.id });
+      if (out.asked === "unknown") {
+        toast.warning(
+          "Asked the payment provider to keep it going; its answer was lost. Ask again if it still says it ends",
+        );
+      } else if (out.asked === "pending") {
+        toast.success("Keeping it going waits for approval at the payments gatekeeper");
+      } else {
+        toast.success("Asked the payment provider to keep it going");
+      }
     } catch (err) {
       setError(errorMessage(err));
     }
@@ -463,9 +499,13 @@ function SubscriptionActions({ subscription: s }: { subscription: SubscriptionDa
               .then((out) =>
                 out.asked === "sent" || out.asked === "not_needed"
                   ? toast.success("The change is withdrawn")
-                  : toast.warning(
-                      "Asked the payment provider to undo it; its answer was lost. It shows here until it is undone: try again",
-                    ),
+                  : out.asked === "pending"
+                    ? toast.success(
+                        "Withdrawing the change waits for approval at the payments gatekeeper",
+                      )
+                    : toast.warning(
+                        "Asked the payment provider to undo it; its answer was lost. It shows here until it is undone: try again",
+                      ),
               )
               .catch((err: unknown) => setError(errorMessage(err)));
           }}
@@ -507,8 +547,16 @@ function SubscriptionActions({ subscription: s }: { subscription: SubscriptionDa
         onDone={() => setAsking(null)}
         pending={cancel.isPending}
         onCancel={async (reason) => {
-          await cancel.mutateAsync({ id: s.id, reason, now: true });
-          toast.success("Asked the payment provider to end it now");
+          const out = await cancel.mutateAsync({ id: s.id, reason, now: true });
+          if (out.asked === "pending") {
+            toast.success("Ending it waits for approval at the payments gatekeeper");
+          } else if (out.asked === "unknown") {
+            toast.warning(
+              "Asked the payment provider to end it; its answer was lost. Ask again if it does not end",
+            );
+          } else {
+            toast.success("Asked the payment provider to end it now");
+          }
         }}
       />
     </>

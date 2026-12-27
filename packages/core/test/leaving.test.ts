@@ -24,6 +24,7 @@ import {
   runPlanPriceSweep,
   sendSubscriptionMail,
 } from "../src/index.ts";
+import { publishAgreement } from "./agreement-fixtures.ts";
 import { rawSql } from "./database.ts";
 import { extId, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
@@ -40,6 +41,7 @@ import { paymentsDouble } from "./payments-double.ts";
 import { planPricesFixture } from "./plan-prices-fixture.ts";
 
 const GYM = extId("leaving");
+const POINT = `lv${Date.now().toString(36)}`;
 const PLAN = `${GYM}.plan`;
 const RETURN = "https://gym.example.com/account";
 const DAY = 86_400_000;
@@ -285,6 +287,7 @@ interface Leaving {
     fee: number;
     payments: { amount: number }[];
     stayingCosts: number;
+    asked: string | null;
   } | null;
   answered: { answer: string | null } | null;
 }
@@ -292,7 +295,7 @@ const read = async (buyer: Buyer, id: string) =>
   (await run<{ items: Leaving[] }>("subscription.leaving", { ids: [id] }, as(buyer)))
     .items[0] as Leaving;
 const cancel = (buyer: Buyer, id: string, more = {}) =>
-  run<{ state: string; lastDay: string | null; fee: number }>(
+  run<{ state: string; lastDay: string | null; fee: number; asked: string | null }>(
     "subscription.cancel",
     { id, ...more },
     as(buyer),
@@ -318,7 +321,7 @@ async function proof(buyer: Buyer): Promise<string> {
 
 beforeAll(async () => {
   admin = await createUser("admin");
-  const m = planPricesFixture(GYM, { fees: true, leaving: true });
+  const m = planPricesFixture(GYM, { fees: true, leaving: true, point: POINT });
   expect(validateManifest(m).issues).toEqual([]);
   await reconcile(m);
   const at = new Date().toISOString();
@@ -588,7 +591,8 @@ describe("staying after all", () => {
     const { id, schedule } = await join(priya, await newPlan(TWO_AND_200));
     now = plusDays(now, 1);
     gw.nextCancel = "throw";
-    expect((await cancel(priya, id)).state).toBe("leaving");
+    expect(await cancel(priya, id)).toMatchObject({ state: "leaving", asked: "unknown" });
+    expect((await read(priya, id)).leaving?.asked).toBe("unknown");
     const asks = () =>
       gw.changes.filter((c) => c.method === "cancelSubscription" && c.request.subscriptionId === id)
         .length;
@@ -596,9 +600,39 @@ describe("staying after all", () => {
     now = plusDays(now, 1);
     await sweep();
     expect(asks()).toBe(2);
+    expect((await read(priya, id)).leaving?.asked).toBe("sent");
     await schedule.hear();
     await sweep();
     expect(asks()).toBe(2);
+  });
+
+  it("one the provider refused keeps its last day, says so, and is asked for again", async () => {
+    const { id } = await join(priya, await newPlan(TWO_AND_200));
+    now = plusDays(now, 1);
+    gw.nextCancel = "refused";
+    const out = await cancel(priya, id);
+    expect(out).toMatchObject({ state: "leaving", asked: "refused" });
+    expect((await read(priya, id)).leaving).toMatchObject({
+      asked: "refused",
+      lastDay: out.lastDay,
+    });
+    now = plusDays(now, 1);
+    await sweep();
+    expect((await read(priya, id)).leaving).toMatchObject({ asked: "sent", lastDay: out.lastDay });
+  });
+
+  it("one that waits for approval says so", async () => {
+    const { id } = await join(priya, await newPlan(TWO_AND_200));
+    gw.nextCancel = "pending";
+    expect(await cancel(priya, id)).toMatchObject({ state: "leaving", asked: "pending" });
+    expect((await read(priya, id)).leaving?.asked).toBe("pending");
+  });
+
+  it("with nothing agreed about leaving, a refused end changes nothing", async () => {
+    const { id } = await join(priya, await newPlan({}, { contract: false, lengthUnit: "none" }));
+    gw.nextCancel = "refused";
+    expect((await refusal(cancel(priya, id))).details?.rule).toBe("provider_refused");
+    expect((await read(priya, id)).leaving).toBeNull();
   });
 });
 
@@ -978,7 +1012,71 @@ describe("the cooling-off days", () => {
   });
 });
 
+describe("a plan for a child", () => {
+  it("a leaving fee is the payer's, not the child's", async () => {
+    const child = await createBuyer(admin, unique("leo"));
+    const bought = await newPlan({ ...TWO_AND_200, noticeCount: null, noticeUnit: null });
+    const { subscriptionId: id } = await run<{ subscriptionId: string }>(
+      "subscription.start",
+      {
+        plan: { object: PLAN, id: bought.plan },
+        priceId: bought.price,
+        returnUrl: RETURN,
+        personId: priya.principal.personId,
+        email: priya.email,
+        holderPersonId: child.principal.personId,
+      },
+      staff(),
+    );
+    const schedule = await new Schedule(id).paid();
+    // Only the payer can end it, and reads what it costs.
+    expect((await refusal(cancel(child, id))).code).toBe("not_found");
+    expect(option(await read(priya, id)).fee).toBe(20000);
+    await cancel(priya, id);
+    expect(await schedule.renew()).toBe(false);
+    await run(
+      "charge.sweep",
+      {},
+      { ...staff(), actor: "automation", origin: { surface: "system", automationId: "owing" } },
+    );
+    const owed = await rawSql.all<{ person_id: string; total: number }>(
+      "SELECT o.person_id, o.total FROM core_order o JOIN core_pending_charge c ON c.order_id = o.id JOIN core_subscription_leaving l ON l.fee_charge_id = c.id WHERE l.subscription_id = ?",
+      id,
+    );
+    expect(owed).toEqual([{ person_id: priya.principal.personId, total: 20000 }]);
+  });
+});
+
 describe("deleting the account", () => {
+  const deleting = async () => {
+    const { origin } = await signedInJustNow(priya);
+    await rawSql.run(
+      "UPDATE core_customer_session SET created_at = ? WHERE id = ?",
+      now,
+      origin.sessionId,
+    );
+    return <T = { expect: string; subscriptions: { id: string }[] }>(input = {}) =>
+      run<T>("me.deleteAccount", input, { ...as(priya), origin });
+  };
+
+  it("waits until the provider has the end of one they are leaving", async () => {
+    const { id, schedule } = await join(priya, await newPlan(TWO_AND_200));
+    const ask = await deleting();
+    for (const how of ["refused", "throw", "pending"] as const) {
+      gw.nextCancel = how;
+      await cancel(priya, id);
+      expect((await refusal(ask())).details?.rule, how).toBe("leaving_unconfirmed");
+      // The confirm too, whatever it says it was shown.
+      expect((await refusal(ask({ confirm: true, expect: "0".repeat(32) }))).code).toBe("conflict");
+      await run("subscription.resume", { id }, as(priya)).catch(() => undefined);
+    }
+    await cancel(priya, id);
+    await schedule.hear();
+    const preview = await ask();
+    expect(preview.subscriptions).toMatchObject([{ id }]);
+    await ask({ confirm: true, expect: preview.expect });
+  });
+
   it("does not get round notice or a contract, and ends a plan with neither", async () => {
     const { id, schedule } = await join(priya, await newPlan(TWO_AND_200));
     const { origin } = await signedInJustNow(priya);
@@ -1003,5 +1101,53 @@ describe("deleting the account", () => {
       subscriptions: [{ id }],
       leftForStaff: { subscriptions: [] },
     });
+  });
+});
+
+// Last here: the document it publishes is asked of everybody who joins after it.
+describe("a plan that waits for health answers", () => {
+  it("has taken nothing, so leaving is free and at once, whatever its terms", async () => {
+    const form = await publishAgreement((name, input) => run(name, input, staff()), "health", {
+      points: [POINT],
+      questions: [{ key: "heart", text: "Fixture: your heart?", noteOnYes: false }],
+    });
+    await run("health.settings.set", { on: true }, staff());
+    await run(
+      "health.questions.set",
+      { documentId: form.id, key: "heart", does: "letter" },
+      staff(),
+    );
+    await run(
+      "me.agreements.accept",
+      {
+        versionId: form.versionId,
+        typedName: "Fixture Name",
+        answers: [{ key: "heart", yes: true }],
+      },
+      as(priya),
+    );
+    const { id, schedule } = await join(priya, await newPlan(TWO_AND_200));
+    expect(schedule.taken).toEqual([]);
+    now = plusDays(now, 3);
+    const seen = await read(priya, id);
+    expect(option(seen)).toMatchObject({
+      lastDay: now.slice(0, 10),
+      payments: [],
+      fee: 0,
+      total: 0,
+      needsStaff: false,
+    });
+    const { lastDay, total } = option(seen);
+    expect(await cancel(priya, id, { how: "notice", seen: { lastDay, total } })).toMatchObject({
+      fee: 0,
+      asked: "sent",
+    });
+    expect(await schedule.hear()).toMatchObject([{ when: "now" }]);
+    expect((await row(id))?.state).toBe("ended");
+    // Nor does the host's own step start it later.
+    now = plusDays(now, 1);
+    await sweep();
+    expect(await schedule.hear()).toEqual([]);
+    expect(schedule.taken).toEqual([]);
   });
 });

@@ -153,6 +153,8 @@ function effectiveValue(filter: DashboardFilter, values: FilterValues): FilterVa
       return filter.default;
     case "user":
       return filter.default === "me" ? "me" : null;
+    case "location":
+      return null;
     default:
       return filter.default ?? null;
   }

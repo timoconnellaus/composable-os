@@ -16,6 +16,7 @@ import {
   type ProgramsHooks,
   pastSessionsHook,
   type Session,
+  sessionFrom,
   sessionSets,
 } from "@composable-os/pack-programs/client";
 import { useState } from "react";
@@ -65,7 +66,7 @@ export function SessionHistory({
               <span className="grid min-w-0">
                 <span className="font-medium">{s.name ?? "Session"}</span>
                 <span className="text-xs opacity-80">
-                  {[formatDay(s.date), s.programTitle, s.state === "skipped" ? "skipped" : null]
+                  {[formatDay(s.date), sessionFrom(s), s.state === "skipped" ? "skipped" : null]
                     .filter(Boolean)
                     .join(" · ")}
                 </span>
@@ -125,7 +126,7 @@ function PastSession({
       <CardHeader>
         <CardTitle>{session.name}</CardTitle>
         <CardDescription>
-          {[session.programTitle, formatDay(session.date), session.focus]
+          {[sessionFrom(session), formatDay(session.date), session.focus]
             .filter(Boolean)
             .join(" · ")}
         </CardDescription>
@@ -154,6 +155,8 @@ function PastSession({
                 <LoggedRow
                   programs={programs}
                   set={s.logged}
+                  // A member's own workout is read by their coach and changed by them alone.
+                  readOnly={session.own === true && personId !== undefined}
                   timed={
                     s.target
                       ? s.target.kind === "time" || s.target.kind === "hold"
@@ -177,11 +180,13 @@ function LoggedRow({
   programs,
   set,
   timed,
+  readOnly,
   onCorrected,
 }: {
   programs: Pick<ProgramsHooks, "useUpdateSet">;
   set: LoggedSet;
   timed: boolean;
+  readOnly: boolean;
   onCorrected: () => void;
 }) {
   const update = programs.useUpdateSet();
@@ -207,9 +212,11 @@ function LoggedRow({
           <span className="text-xs text-muted-foreground">by {set.recordedByName}</span>
         ) : null}
         {set.note ? <span className="text-xs italic">{set.note}</span> : null}
-        <Button size="sm" variant="ghost" onClick={start}>
-          Correct
-        </Button>
+        {readOnly ? null : (
+          <Button size="sm" variant="ghost" onClick={start}>
+            Correct
+          </Button>
+        )}
       </div>
     );
   return (

@@ -141,7 +141,7 @@ another Person has since taken (#302): erasing the first deleted the second's ac
   code keeps working meanwhile.
 - An address change ends the member's other sessions, including their other devices.
 - The notice and the provider update can fail after the change committed; both are logged, not
-  retried. A failed provider update leaves the provider's receipts going to the old address until
+  retried. A refusal in the gatekeeper's answer is a failure too (it does not throw). A failed provider update leaves the provider's receipts going to the old address until
   staff change it at the provider. Not yet tried against a live provider account or a real mailbox.
 - Erase redacts less: an address another Person holds now stays in the erased Person's old
   history, as the other Person's.

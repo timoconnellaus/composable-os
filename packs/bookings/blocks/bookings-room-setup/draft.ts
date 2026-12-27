@@ -1,7 +1,12 @@
 // What the Rooms set-up screen holds while a room is being changed: every number as typed, so a
 // half-written one is never lost, and turned into what the host saves when it is.
 import type { HoursStretch } from "@composable-os/client";
-import type { RoomSave, RoomSetupRoom } from "@composable-os/pack-bookings/client";
+import {
+  type Needs,
+  needsIn,
+  type RoomSave,
+  type RoomSetupRoom,
+} from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import type { PickedAges } from "../ui-ages-pick/ages-pick.tsx";
 
@@ -53,10 +58,14 @@ type Settings = Pick<
 
 export interface Draft extends Settings {
   roomId: string | null;
+  /** Where it is; null while the business has one location. */
+  location: string | null;
   name: string;
   about: string;
   photo: string | null;
   ages: PickedAges;
+  /** A level or a skill somebody has first; null: nothing. */
+  needs: Needs | null;
   lengths: DraftLength[];
   times: DraftTime[];
   own: DraftHours[];
@@ -89,8 +98,9 @@ export const newLength = (minutes: number): DraftLength => ({
 });
 
 /** A new one: nobody books it until someone turns that on. */
-export const blankDraft = (): Draft => ({
+export const blankDraft = (location: string | null = null): Draft => ({
   roomId: null,
+  location,
   name: "",
   about: "",
   photo: null,
@@ -107,6 +117,7 @@ export const blankDraft = (): Draft => ({
   changeMinutes: 240,
   payThere: true,
   ages: null,
+  needs: null,
   lengths: [newLength(30), newLength(60)],
   times: [],
   own: blankHours(),
@@ -119,6 +130,7 @@ export const draftOf = (
   plans: Draft["plans"],
 ): Draft => ({
   roomId: room.id,
+  location: room.location,
   name: room.name,
   about: room.about ?? "",
   photo: room.photo?.media ?? null,
@@ -138,6 +150,7 @@ export const draftOf = (
     room.agesFrom === null && room.agesTo === null
       ? null
       : { from: room.agesFrom, to: room.agesTo, in: room.agesIn },
+  needs: needsIn(room.needs),
   lengths: room.lengths.map((l) => ({
     id: l.id,
     minutes: l.minutes,
@@ -215,6 +228,7 @@ export function problemsOf(draft: Draft): Problems {
 /** What the host is asked to save. Only for a draft `problemsOf` finds nothing in. */
 export const saveOf = (draft: Draft): RoomSave => ({
   ...(draft.roomId ? { roomId: draft.roomId } : {}),
+  location: draft.location,
   name: draft.name.trim(),
   about: draft.about.trim() || null,
   bookable: draft.bookable,
@@ -232,6 +246,7 @@ export const saveOf = (draft: Draft): RoomSave => ({
   agesFrom: draft.ages?.from ?? null,
   agesTo: draft.ages?.to ?? null,
   agesIn: draft.ages?.in ?? "years",
+  needs: draft.needs,
   lengths: draft.lengths.map((l) => ({
     id: l.id,
     minutes: l.minutes,

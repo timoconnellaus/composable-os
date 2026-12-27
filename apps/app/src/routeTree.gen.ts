@@ -26,6 +26,7 @@ import { Route as AppDuplicatesRouteImport } from './routes/_app/duplicates'
 import { Route as AppImportRouteImport } from './routes/_app/import'
 import { Route as AppNotificationsRouteImport } from './routes/_app/notifications'
 import { Route as AppOwingRouteImport } from './routes/_app/owing'
+import { Route as AppProofsRouteImport } from './routes/_app/proofs'
 import { Route as AppSetupRouteImport } from './routes/_app/setup'
 import { Route as AppStatusRouteImport } from './routes/_app/status'
 import { Route as AppSuggestedContactsRouteImport } from './routes/_app/suggested-contacts'
@@ -37,11 +38,13 @@ import { Route as GatekeeperSplatRouteImport } from './routes/gatekeeper/$'
 import { Route as InvoiceIdRouteImport } from './routes/invoice.$id'
 import { Route as OrderIdRouteImport } from './routes/order.$id'
 import { Route as QuoteIdRouteImport } from './routes/quote.$id'
+import { Route as SignIdRouteImport } from './routes/sign.$id'
 import { Route as AppAssistantCardsRouteImport } from './routes/_app/assistant_.cards'
 import { Route as AppAutomationsIndexRouteImport } from './routes/_app/automations/index'
 import { Route as AppAutomationsIdRouteImport } from './routes/_app/automations/$id'
 import { Route as AppDashboardsIndexRouteImport } from './routes/_app/dashboards/index'
 import { Route as AppDashboardsIdRouteImport } from './routes/_app/dashboards/$id'
+import { Route as AppHealthIdRouteImport } from './routes/_app/health.$id'
 import { Route as AppInboxIndexRouteImport } from './routes/_app/inbox/index'
 import { Route as AppInboxIdRouteImport } from './routes/_app/inbox/$id'
 import { Route as AppInboxSavedMessagesRouteImport } from './routes/_app/inbox/saved-messages'
@@ -52,6 +55,7 @@ import { Route as AppOrdersIdRouteImport } from './routes/_app/orders/$id'
 import { Route as AppOrdersCreditRouteImport } from './routes/_app/orders/credit'
 import { Route as AppOrganisationsIndexRouteImport } from './routes/_app/organisations/index'
 import { Route as AppOrganisationsIdRouteImport } from './routes/_app/organisations/$id'
+import { Route as AppPagePageRouteImport } from './routes/_app/page/$page'
 import { Route as AppPeopleIndexRouteImport } from './routes/_app/people/index'
 import { Route as AppPeopleIdRouteImport } from './routes/_app/people/$id'
 import { Route as AppSettingsIndexRouteImport } from './routes/_app/settings/index'
@@ -72,6 +76,7 @@ import { Route as AppSettingsDuplicatesRouteImport } from './routes/_app/setting
 import { Route as AppSettingsExtensionsRouteImport } from './routes/_app/settings/extensions'
 import { Route as AppSettingsGeneralRouteImport } from './routes/_app/settings/general'
 import { Route as AppSettingsGettingInRouteImport } from './routes/_app/settings/getting-in'
+import { Route as AppSettingsHealthRouteImport } from './routes/_app/settings/health'
 import { Route as AppSettingsInboxRouteImport } from './routes/_app/settings/inbox'
 import { Route as AppSettingsIntegrationsRouteImport } from './routes/_app/settings/integrations'
 import { Route as AppSettingsNotesRouteImport } from './routes/_app/settings/notes'
@@ -80,6 +85,7 @@ import { Route as AppSettingsNotificationRoutesRouteImport } from './routes/_app
 import { Route as AppSettingsNotificationsRouteImport } from './routes/_app/settings/notifications'
 import { Route as AppSettingsOrdersRouteImport } from './routes/_app/settings/orders'
 import { Route as AppSettingsPlanRouteImport } from './routes/_app/settings/plan'
+import { Route as AppSettingsProofRouteImport } from './routes/_app/settings/proof'
 import { Route as AppSettingsRoutineEmailRouteImport } from './routes/_app/settings/routine-email'
 import { Route as AppSettingsStorageRouteImport } from './routes/_app/settings/storage'
 import { Route as AppSettingsSupportAccessRouteImport } from './routes/_app/settings/support-access'
@@ -94,6 +100,7 @@ import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiBuildChatRouteImport } from './routes/api/build/chat'
 import { Route as ApiBuildTurnRouteImport } from './routes/api/build/turn'
 import { Route as AppPeopleIdHoldRouteImport } from './routes/_app/people/$id_.hold'
+import { Route as AppPeopleIdHurtRouteImport } from './routes/_app/people/$id_.hurt'
 import { Route as AppSPackScreenRouteImport } from './routes/_app/s.$pack.$screen'
 import { Route as AppSettingsAgreementsIndexRouteImport } from './routes/_app/settings/agreements.index'
 import { Route as AppSettingsAgreementsIdRouteImport } from './routes/_app/settings/agreements.$id'
@@ -101,6 +108,8 @@ import { Route as AppSettingsAgreementsAcceptancesRouteImport } from './routes/_
 import { Route as AppSettingsAgreementsHealthRouteImport } from './routes/_app/settings/agreements.health'
 import { Route as AppSettingsAgreementsKeptRouteImport } from './routes/_app/settings/agreements.kept'
 import { Route as AppSettingsBusinessPlaceRouteImport } from './routes/_app/settings/business.$place'
+import { Route as AppSettingsLocationsIndexRouteImport } from './routes/_app/settings/locations.index'
+import { Route as AppSettingsLocationsNewRouteImport } from './routes/_app/settings/locations.new'
 import { Route as AppSettingsOpeningHoursIndexRouteImport } from './routes/_app/settings/opening-hours.index'
 import { Route as AppSettingsOpeningHoursDateRouteImport } from './routes/_app/settings/opening-hours.$date'
 import { Route as AppXObjectIndexRouteImport } from './routes/_app/x/$object/index'
@@ -109,6 +118,8 @@ import { Route as ApiAssistantThreadStopRouteImport } from './routes/api/assista
 import { Route as ApiAssistantThreadStreamRouteImport } from './routes/api/assistant/thread.stream'
 import { Route as ApiBuildChatStopRouteImport } from './routes/api/build/chat.stop'
 import { Route as ApiBuildChatStreamRouteImport } from './routes/api/build/chat.stream'
+import { Route as AppSettingsLocationsIdIndexRouteImport } from './routes/_app/settings/locations.$id.index'
+import { Route as AppSettingsLocationsIdPricesRouteImport } from './routes/_app/settings/locations.$id.prices'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -194,6 +205,11 @@ const AppOwingRoute = AppOwingRouteImport.update({
   path: '/owing',
   getParentRoute: () => AppRoute,
 } as any)
+const AppProofsRoute = AppProofsRouteImport.update({
+  id: '/proofs',
+  path: '/proofs',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSetupRoute = AppSetupRouteImport.update({
   id: '/setup',
   path: '/setup',
@@ -249,6 +265,11 @@ const QuoteIdRoute = QuoteIdRouteImport.update({
   path: '/quote/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SignIdRoute = SignIdRouteImport.update({
+  id: '/sign/$id',
+  path: '/sign/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppAssistantCardsRoute = AppAssistantCardsRouteImport.update({
   id: '/assistant_/cards',
   path: '/assistant/cards',
@@ -272,6 +293,11 @@ const AppDashboardsIndexRoute = AppDashboardsIndexRouteImport.update({
 const AppDashboardsIdRoute = AppDashboardsIdRouteImport.update({
   id: '/dashboards/$id',
   path: '/dashboards/$id',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppHealthIdRoute = AppHealthIdRouteImport.update({
+  id: '/health/$id',
+  path: '/health/$id',
   getParentRoute: () => AppRoute,
 } as any)
 const AppInboxIndexRoute = AppInboxIndexRouteImport.update({
@@ -322,6 +348,11 @@ const AppOrganisationsIndexRoute = AppOrganisationsIndexRouteImport.update({
 const AppOrganisationsIdRoute = AppOrganisationsIdRouteImport.update({
   id: '/organisations/$id',
   path: '/organisations/$id',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPagePageRoute = AppPagePageRouteImport.update({
+  id: '/page/$page',
+  path: '/page/$page',
   getParentRoute: () => AppRoute,
 } as any)
 const AppPeopleIndexRoute = AppPeopleIndexRouteImport.update({
@@ -429,6 +460,11 @@ const AppSettingsGettingInRoute = AppSettingsGettingInRouteImport.update({
   path: '/settings/getting-in',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSettingsHealthRoute = AppSettingsHealthRouteImport.update({
+  id: '/settings/health',
+  path: '/settings/health',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSettingsInboxRoute = AppSettingsInboxRouteImport.update({
   id: '/settings/inbox',
   path: '/settings/inbox',
@@ -470,6 +506,11 @@ const AppSettingsOrdersRoute = AppSettingsOrdersRouteImport.update({
 const AppSettingsPlanRoute = AppSettingsPlanRouteImport.update({
   id: '/settings/plan',
   path: '/settings/plan',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsProofRoute = AppSettingsProofRouteImport.update({
+  id: '/settings/proof',
+  path: '/settings/proof',
   getParentRoute: () => AppRoute,
 } as any)
 const AppSettingsRoutineEmailRoute = AppSettingsRoutineEmailRouteImport.update({
@@ -543,6 +584,11 @@ const AppPeopleIdHoldRoute = AppPeopleIdHoldRouteImport.update({
   path: '/people/$id/hold',
   getParentRoute: () => AppRoute,
 } as any)
+const AppPeopleIdHurtRoute = AppPeopleIdHurtRouteImport.update({
+  id: '/people/$id_/hurt',
+  path: '/people/$id/hurt',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSPackScreenRoute = AppSPackScreenRouteImport.update({
   id: '/s/$pack/$screen',
   path: '/s/$pack/$screen',
@@ -583,6 +629,17 @@ const AppSettingsBusinessPlaceRoute =
     path: '/settings/business/$place',
     getParentRoute: () => AppRoute,
   } as any)
+const AppSettingsLocationsIndexRoute =
+  AppSettingsLocationsIndexRouteImport.update({
+    id: '/settings/locations/',
+    path: '/settings/locations/',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppSettingsLocationsNewRoute = AppSettingsLocationsNewRouteImport.update({
+  id: '/settings/locations/new',
+  path: '/settings/locations/new',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSettingsOpeningHoursIndexRoute =
   AppSettingsOpeningHoursIndexRouteImport.update({
     id: '/settings/opening-hours/',
@@ -626,6 +683,18 @@ const ApiBuildChatStreamRoute = ApiBuildChatStreamRouteImport.update({
   path: '/stream',
   getParentRoute: () => ApiBuildChatRoute,
 } as any)
+const AppSettingsLocationsIdIndexRoute =
+  AppSettingsLocationsIdIndexRouteImport.update({
+    id: '/settings/locations/$id/',
+    path: '/settings/locations/$id/',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppSettingsLocationsIdPricesRoute =
+  AppSettingsLocationsIdPricesRouteImport.update({
+    id: '/settings/locations/$id/prices',
+    path: '/settings/locations/$id/prices',
+    getParentRoute: () => AppRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -644,6 +713,7 @@ export interface FileRoutesByFullPath {
   '/import': typeof AppImportRoute
   '/notifications': typeof AppNotificationsRoute
   '/owing': typeof AppOwingRoute
+  '/proofs': typeof AppProofsRoute
   '/setup': typeof AppSetupRoute
   '/status': typeof AppStatusRoute
   '/suggested-contacts': typeof AppSuggestedContactsRoute
@@ -655,9 +725,11 @@ export interface FileRoutesByFullPath {
   '/invoice/$id': typeof InvoiceIdRoute
   '/order/$id': typeof OrderIdRoute
   '/quote/$id': typeof QuoteIdRoute
+  '/sign/$id': typeof SignIdRoute
   '/assistant/cards': typeof AppAssistantCardsRoute
   '/automations/$id': typeof AppAutomationsIdRoute
   '/dashboards/$id': typeof AppDashboardsIdRoute
+  '/health/$id': typeof AppHealthIdRoute
   '/inbox/$id': typeof AppInboxIdRoute
   '/inbox/saved-messages': typeof AppInboxSavedMessagesRoute
   '/inbox/saved-replies': typeof AppInboxSavedRepliesRoute
@@ -665,6 +737,7 @@ export interface FileRoutesByFullPath {
   '/orders/$id': typeof AppOrdersIdRoute
   '/orders/credit': typeof AppOrdersCreditRoute
   '/organisations/$id': typeof AppOrganisationsIdRoute
+  '/page/$page': typeof AppPagePageRoute
   '/people/$id': typeof AppPeopleIdRoute
   '/settings/adjudicator': typeof AppSettingsAdjudicatorRoute
   '/settings/agents': typeof AppSettingsAgentsRoute
@@ -683,6 +756,7 @@ export interface FileRoutesByFullPath {
   '/settings/extensions': typeof AppSettingsExtensionsRoute
   '/settings/general': typeof AppSettingsGeneralRoute
   '/settings/getting-in': typeof AppSettingsGettingInRoute
+  '/settings/health': typeof AppSettingsHealthRoute
   '/settings/inbox': typeof AppSettingsInboxRoute
   '/settings/integrations': typeof AppSettingsIntegrationsRoute
   '/settings/notes': typeof AppSettingsNotesRoute
@@ -691,6 +765,7 @@ export interface FileRoutesByFullPath {
   '/settings/notifications': typeof AppSettingsNotificationsRoute
   '/settings/orders': typeof AppSettingsOrdersRoute
   '/settings/plan': typeof AppSettingsPlanRoute
+  '/settings/proof': typeof AppSettingsProofRoute
   '/settings/routine-email': typeof AppSettingsRoutineEmailRoute
   '/settings/storage': typeof AppSettingsStorageRoute
   '/settings/support-access': typeof AppSettingsSupportAccessRoute
@@ -712,12 +787,14 @@ export interface FileRoutesByFullPath {
   '/settings/': typeof AppSettingsIndexRoute
   '/subscriptions/': typeof AppSubscriptionsIndexRoute
   '/people/$id/hold': typeof AppPeopleIdHoldRoute
+  '/people/$id/hurt': typeof AppPeopleIdHurtRoute
   '/s/$pack/$screen': typeof AppSPackScreenRoute
   '/settings/agreements/$id': typeof AppSettingsAgreementsIdRoute
   '/settings/agreements/acceptances': typeof AppSettingsAgreementsAcceptancesRoute
   '/settings/agreements/health': typeof AppSettingsAgreementsHealthRoute
   '/settings/agreements/kept': typeof AppSettingsAgreementsKeptRoute
   '/settings/business/$place': typeof AppSettingsBusinessPlaceRoute
+  '/settings/locations/new': typeof AppSettingsLocationsNewRoute
   '/settings/opening-hours/$date': typeof AppSettingsOpeningHoursDateRoute
   '/x/$object/$id': typeof AppXObjectIdRoute
   '/api/assistant/thread/stop': typeof ApiAssistantThreadStopRoute
@@ -725,8 +802,11 @@ export interface FileRoutesByFullPath {
   '/api/build/chat/stop': typeof ApiBuildChatStopRoute
   '/api/build/chat/stream': typeof ApiBuildChatStreamRoute
   '/settings/agreements/': typeof AppSettingsAgreementsIndexRoute
+  '/settings/locations/': typeof AppSettingsLocationsIndexRoute
   '/settings/opening-hours/': typeof AppSettingsOpeningHoursIndexRoute
   '/x/$object/': typeof AppXObjectIndexRoute
+  '/settings/locations/$id/prices': typeof AppSettingsLocationsIdPricesRoute
+  '/settings/locations/$id/': typeof AppSettingsLocationsIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/accept': typeof AcceptRoute
@@ -744,6 +824,7 @@ export interface FileRoutesByTo {
   '/import': typeof AppImportRoute
   '/notifications': typeof AppNotificationsRoute
   '/owing': typeof AppOwingRoute
+  '/proofs': typeof AppProofsRoute
   '/setup': typeof AppSetupRoute
   '/status': typeof AppStatusRoute
   '/suggested-contacts': typeof AppSuggestedContactsRoute
@@ -755,10 +836,12 @@ export interface FileRoutesByTo {
   '/invoice/$id': typeof InvoiceIdRoute
   '/order/$id': typeof OrderIdRoute
   '/quote/$id': typeof QuoteIdRoute
+  '/sign/$id': typeof SignIdRoute
   '/': typeof AppIndexRoute
   '/assistant/cards': typeof AppAssistantCardsRoute
   '/automations/$id': typeof AppAutomationsIdRoute
   '/dashboards/$id': typeof AppDashboardsIdRoute
+  '/health/$id': typeof AppHealthIdRoute
   '/inbox/$id': typeof AppInboxIdRoute
   '/inbox/saved-messages': typeof AppInboxSavedMessagesRoute
   '/inbox/saved-replies': typeof AppInboxSavedRepliesRoute
@@ -766,6 +849,7 @@ export interface FileRoutesByTo {
   '/orders/$id': typeof AppOrdersIdRoute
   '/orders/credit': typeof AppOrdersCreditRoute
   '/organisations/$id': typeof AppOrganisationsIdRoute
+  '/page/$page': typeof AppPagePageRoute
   '/people/$id': typeof AppPeopleIdRoute
   '/settings/adjudicator': typeof AppSettingsAdjudicatorRoute
   '/settings/agents': typeof AppSettingsAgentsRoute
@@ -784,6 +868,7 @@ export interface FileRoutesByTo {
   '/settings/extensions': typeof AppSettingsExtensionsRoute
   '/settings/general': typeof AppSettingsGeneralRoute
   '/settings/getting-in': typeof AppSettingsGettingInRoute
+  '/settings/health': typeof AppSettingsHealthRoute
   '/settings/inbox': typeof AppSettingsInboxRoute
   '/settings/integrations': typeof AppSettingsIntegrationsRoute
   '/settings/notes': typeof AppSettingsNotesRoute
@@ -792,6 +877,7 @@ export interface FileRoutesByTo {
   '/settings/notifications': typeof AppSettingsNotificationsRoute
   '/settings/orders': typeof AppSettingsOrdersRoute
   '/settings/plan': typeof AppSettingsPlanRoute
+  '/settings/proof': typeof AppSettingsProofRoute
   '/settings/routine-email': typeof AppSettingsRoutineEmailRoute
   '/settings/storage': typeof AppSettingsStorageRoute
   '/settings/support-access': typeof AppSettingsSupportAccessRoute
@@ -813,12 +899,14 @@ export interface FileRoutesByTo {
   '/settings': typeof AppSettingsIndexRoute
   '/subscriptions': typeof AppSubscriptionsIndexRoute
   '/people/$id/hold': typeof AppPeopleIdHoldRoute
+  '/people/$id/hurt': typeof AppPeopleIdHurtRoute
   '/s/$pack/$screen': typeof AppSPackScreenRoute
   '/settings/agreements/$id': typeof AppSettingsAgreementsIdRoute
   '/settings/agreements/acceptances': typeof AppSettingsAgreementsAcceptancesRoute
   '/settings/agreements/health': typeof AppSettingsAgreementsHealthRoute
   '/settings/agreements/kept': typeof AppSettingsAgreementsKeptRoute
   '/settings/business/$place': typeof AppSettingsBusinessPlaceRoute
+  '/settings/locations/new': typeof AppSettingsLocationsNewRoute
   '/settings/opening-hours/$date': typeof AppSettingsOpeningHoursDateRoute
   '/x/$object/$id': typeof AppXObjectIdRoute
   '/api/assistant/thread/stop': typeof ApiAssistantThreadStopRoute
@@ -826,8 +914,11 @@ export interface FileRoutesByTo {
   '/api/build/chat/stop': typeof ApiBuildChatStopRoute
   '/api/build/chat/stream': typeof ApiBuildChatStreamRoute
   '/settings/agreements': typeof AppSettingsAgreementsIndexRoute
+  '/settings/locations': typeof AppSettingsLocationsIndexRoute
   '/settings/opening-hours': typeof AppSettingsOpeningHoursIndexRoute
   '/x/$object': typeof AppXObjectIndexRoute
+  '/settings/locations/$id/prices': typeof AppSettingsLocationsIdPricesRoute
+  '/settings/locations/$id': typeof AppSettingsLocationsIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -847,6 +938,7 @@ export interface FileRoutesById {
   '/_app/import': typeof AppImportRoute
   '/_app/notifications': typeof AppNotificationsRoute
   '/_app/owing': typeof AppOwingRoute
+  '/_app/proofs': typeof AppProofsRoute
   '/_app/setup': typeof AppSetupRoute
   '/_app/status': typeof AppStatusRoute
   '/_app/suggested-contacts': typeof AppSuggestedContactsRoute
@@ -858,10 +950,12 @@ export interface FileRoutesById {
   '/invoice/$id': typeof InvoiceIdRoute
   '/order/$id': typeof OrderIdRoute
   '/quote/$id': typeof QuoteIdRoute
+  '/sign/$id': typeof SignIdRoute
   '/_app/': typeof AppIndexRoute
   '/_app/assistant_/cards': typeof AppAssistantCardsRoute
   '/_app/automations/$id': typeof AppAutomationsIdRoute
   '/_app/dashboards/$id': typeof AppDashboardsIdRoute
+  '/_app/health/$id': typeof AppHealthIdRoute
   '/_app/inbox/$id': typeof AppInboxIdRoute
   '/_app/inbox/saved-messages': typeof AppInboxSavedMessagesRoute
   '/_app/inbox/saved-replies': typeof AppInboxSavedRepliesRoute
@@ -869,6 +963,7 @@ export interface FileRoutesById {
   '/_app/orders/$id': typeof AppOrdersIdRoute
   '/_app/orders/credit': typeof AppOrdersCreditRoute
   '/_app/organisations/$id': typeof AppOrganisationsIdRoute
+  '/_app/page/$page': typeof AppPagePageRoute
   '/_app/people/$id': typeof AppPeopleIdRoute
   '/_app/settings/adjudicator': typeof AppSettingsAdjudicatorRoute
   '/_app/settings/agents': typeof AppSettingsAgentsRoute
@@ -887,6 +982,7 @@ export interface FileRoutesById {
   '/_app/settings/extensions': typeof AppSettingsExtensionsRoute
   '/_app/settings/general': typeof AppSettingsGeneralRoute
   '/_app/settings/getting-in': typeof AppSettingsGettingInRoute
+  '/_app/settings/health': typeof AppSettingsHealthRoute
   '/_app/settings/inbox': typeof AppSettingsInboxRoute
   '/_app/settings/integrations': typeof AppSettingsIntegrationsRoute
   '/_app/settings/notes': typeof AppSettingsNotesRoute
@@ -895,6 +991,7 @@ export interface FileRoutesById {
   '/_app/settings/notifications': typeof AppSettingsNotificationsRoute
   '/_app/settings/orders': typeof AppSettingsOrdersRoute
   '/_app/settings/plan': typeof AppSettingsPlanRoute
+  '/_app/settings/proof': typeof AppSettingsProofRoute
   '/_app/settings/routine-email': typeof AppSettingsRoutineEmailRoute
   '/_app/settings/storage': typeof AppSettingsStorageRoute
   '/_app/settings/support-access': typeof AppSettingsSupportAccessRoute
@@ -916,12 +1013,14 @@ export interface FileRoutesById {
   '/_app/settings/': typeof AppSettingsIndexRoute
   '/_app/subscriptions/': typeof AppSubscriptionsIndexRoute
   '/_app/people/$id_/hold': typeof AppPeopleIdHoldRoute
+  '/_app/people/$id_/hurt': typeof AppPeopleIdHurtRoute
   '/_app/s/$pack/$screen': typeof AppSPackScreenRoute
   '/_app/settings/agreements/$id': typeof AppSettingsAgreementsIdRoute
   '/_app/settings/agreements/acceptances': typeof AppSettingsAgreementsAcceptancesRoute
   '/_app/settings/agreements/health': typeof AppSettingsAgreementsHealthRoute
   '/_app/settings/agreements/kept': typeof AppSettingsAgreementsKeptRoute
   '/_app/settings/business/$place': typeof AppSettingsBusinessPlaceRoute
+  '/_app/settings/locations/new': typeof AppSettingsLocationsNewRoute
   '/_app/settings/opening-hours/$date': typeof AppSettingsOpeningHoursDateRoute
   '/_app/x/$object/$id': typeof AppXObjectIdRoute
   '/api/assistant/thread/stop': typeof ApiAssistantThreadStopRoute
@@ -929,8 +1028,11 @@ export interface FileRoutesById {
   '/api/build/chat/stop': typeof ApiBuildChatStopRoute
   '/api/build/chat/stream': typeof ApiBuildChatStreamRoute
   '/_app/settings/agreements/': typeof AppSettingsAgreementsIndexRoute
+  '/_app/settings/locations/': typeof AppSettingsLocationsIndexRoute
   '/_app/settings/opening-hours/': typeof AppSettingsOpeningHoursIndexRoute
   '/_app/x/$object/': typeof AppXObjectIndexRoute
+  '/_app/settings/locations/$id/prices': typeof AppSettingsLocationsIdPricesRoute
+  '/_app/settings/locations/$id/': typeof AppSettingsLocationsIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -951,6 +1053,7 @@ export interface FileRouteTypes {
     | '/import'
     | '/notifications'
     | '/owing'
+    | '/proofs'
     | '/setup'
     | '/status'
     | '/suggested-contacts'
@@ -962,9 +1065,11 @@ export interface FileRouteTypes {
     | '/invoice/$id'
     | '/order/$id'
     | '/quote/$id'
+    | '/sign/$id'
     | '/assistant/cards'
     | '/automations/$id'
     | '/dashboards/$id'
+    | '/health/$id'
     | '/inbox/$id'
     | '/inbox/saved-messages'
     | '/inbox/saved-replies'
@@ -972,6 +1077,7 @@ export interface FileRouteTypes {
     | '/orders/$id'
     | '/orders/credit'
     | '/organisations/$id'
+    | '/page/$page'
     | '/people/$id'
     | '/settings/adjudicator'
     | '/settings/agents'
@@ -990,6 +1096,7 @@ export interface FileRouteTypes {
     | '/settings/extensions'
     | '/settings/general'
     | '/settings/getting-in'
+    | '/settings/health'
     | '/settings/inbox'
     | '/settings/integrations'
     | '/settings/notes'
@@ -998,6 +1105,7 @@ export interface FileRouteTypes {
     | '/settings/notifications'
     | '/settings/orders'
     | '/settings/plan'
+    | '/settings/proof'
     | '/settings/routine-email'
     | '/settings/storage'
     | '/settings/support-access'
@@ -1019,12 +1127,14 @@ export interface FileRouteTypes {
     | '/settings/'
     | '/subscriptions/'
     | '/people/$id/hold'
+    | '/people/$id/hurt'
     | '/s/$pack/$screen'
     | '/settings/agreements/$id'
     | '/settings/agreements/acceptances'
     | '/settings/agreements/health'
     | '/settings/agreements/kept'
     | '/settings/business/$place'
+    | '/settings/locations/new'
     | '/settings/opening-hours/$date'
     | '/x/$object/$id'
     | '/api/assistant/thread/stop'
@@ -1032,8 +1142,11 @@ export interface FileRouteTypes {
     | '/api/build/chat/stop'
     | '/api/build/chat/stream'
     | '/settings/agreements/'
+    | '/settings/locations/'
     | '/settings/opening-hours/'
     | '/x/$object/'
+    | '/settings/locations/$id/prices'
+    | '/settings/locations/$id/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/accept'
@@ -1051,6 +1164,7 @@ export interface FileRouteTypes {
     | '/import'
     | '/notifications'
     | '/owing'
+    | '/proofs'
     | '/setup'
     | '/status'
     | '/suggested-contacts'
@@ -1062,10 +1176,12 @@ export interface FileRouteTypes {
     | '/invoice/$id'
     | '/order/$id'
     | '/quote/$id'
+    | '/sign/$id'
     | '/'
     | '/assistant/cards'
     | '/automations/$id'
     | '/dashboards/$id'
+    | '/health/$id'
     | '/inbox/$id'
     | '/inbox/saved-messages'
     | '/inbox/saved-replies'
@@ -1073,6 +1189,7 @@ export interface FileRouteTypes {
     | '/orders/$id'
     | '/orders/credit'
     | '/organisations/$id'
+    | '/page/$page'
     | '/people/$id'
     | '/settings/adjudicator'
     | '/settings/agents'
@@ -1091,6 +1208,7 @@ export interface FileRouteTypes {
     | '/settings/extensions'
     | '/settings/general'
     | '/settings/getting-in'
+    | '/settings/health'
     | '/settings/inbox'
     | '/settings/integrations'
     | '/settings/notes'
@@ -1099,6 +1217,7 @@ export interface FileRouteTypes {
     | '/settings/notifications'
     | '/settings/orders'
     | '/settings/plan'
+    | '/settings/proof'
     | '/settings/routine-email'
     | '/settings/storage'
     | '/settings/support-access'
@@ -1120,12 +1239,14 @@ export interface FileRouteTypes {
     | '/settings'
     | '/subscriptions'
     | '/people/$id/hold'
+    | '/people/$id/hurt'
     | '/s/$pack/$screen'
     | '/settings/agreements/$id'
     | '/settings/agreements/acceptances'
     | '/settings/agreements/health'
     | '/settings/agreements/kept'
     | '/settings/business/$place'
+    | '/settings/locations/new'
     | '/settings/opening-hours/$date'
     | '/x/$object/$id'
     | '/api/assistant/thread/stop'
@@ -1133,8 +1254,11 @@ export interface FileRouteTypes {
     | '/api/build/chat/stop'
     | '/api/build/chat/stream'
     | '/settings/agreements'
+    | '/settings/locations'
     | '/settings/opening-hours'
     | '/x/$object'
+    | '/settings/locations/$id/prices'
+    | '/settings/locations/$id'
   id:
     | '__root__'
     | '/_app'
@@ -1153,6 +1277,7 @@ export interface FileRouteTypes {
     | '/_app/import'
     | '/_app/notifications'
     | '/_app/owing'
+    | '/_app/proofs'
     | '/_app/setup'
     | '/_app/status'
     | '/_app/suggested-contacts'
@@ -1164,10 +1289,12 @@ export interface FileRouteTypes {
     | '/invoice/$id'
     | '/order/$id'
     | '/quote/$id'
+    | '/sign/$id'
     | '/_app/'
     | '/_app/assistant_/cards'
     | '/_app/automations/$id'
     | '/_app/dashboards/$id'
+    | '/_app/health/$id'
     | '/_app/inbox/$id'
     | '/_app/inbox/saved-messages'
     | '/_app/inbox/saved-replies'
@@ -1175,6 +1302,7 @@ export interface FileRouteTypes {
     | '/_app/orders/$id'
     | '/_app/orders/credit'
     | '/_app/organisations/$id'
+    | '/_app/page/$page'
     | '/_app/people/$id'
     | '/_app/settings/adjudicator'
     | '/_app/settings/agents'
@@ -1193,6 +1321,7 @@ export interface FileRouteTypes {
     | '/_app/settings/extensions'
     | '/_app/settings/general'
     | '/_app/settings/getting-in'
+    | '/_app/settings/health'
     | '/_app/settings/inbox'
     | '/_app/settings/integrations'
     | '/_app/settings/notes'
@@ -1201,6 +1330,7 @@ export interface FileRouteTypes {
     | '/_app/settings/notifications'
     | '/_app/settings/orders'
     | '/_app/settings/plan'
+    | '/_app/settings/proof'
     | '/_app/settings/routine-email'
     | '/_app/settings/storage'
     | '/_app/settings/support-access'
@@ -1222,12 +1352,14 @@ export interface FileRouteTypes {
     | '/_app/settings/'
     | '/_app/subscriptions/'
     | '/_app/people/$id_/hold'
+    | '/_app/people/$id_/hurt'
     | '/_app/s/$pack/$screen'
     | '/_app/settings/agreements/$id'
     | '/_app/settings/agreements/acceptances'
     | '/_app/settings/agreements/health'
     | '/_app/settings/agreements/kept'
     | '/_app/settings/business/$place'
+    | '/_app/settings/locations/new'
     | '/_app/settings/opening-hours/$date'
     | '/_app/x/$object/$id'
     | '/api/assistant/thread/stop'
@@ -1235,8 +1367,11 @@ export interface FileRouteTypes {
     | '/api/build/chat/stop'
     | '/api/build/chat/stream'
     | '/_app/settings/agreements/'
+    | '/_app/settings/locations/'
     | '/_app/settings/opening-hours/'
     | '/_app/x/$object/'
+    | '/_app/settings/locations/$id/prices'
+    | '/_app/settings/locations/$id/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1255,6 +1390,7 @@ export interface RootRouteChildren {
   InvoiceIdRoute: typeof InvoiceIdRoute
   OrderIdRoute: typeof OrderIdRoute
   QuoteIdRoute: typeof QuoteIdRoute
+  SignIdRoute: typeof SignIdRoute
   ApiAssistantThreadRoute: typeof ApiAssistantThreadRouteWithChildren
   ApiAssistantTurnRoute: typeof ApiAssistantTurnRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
@@ -1383,6 +1519,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppOwingRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/proofs': {
+      id: '/_app/proofs'
+      path: '/proofs'
+      fullPath: '/proofs'
+      preLoaderRoute: typeof AppProofsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/setup': {
       id: '/_app/setup'
       path: '/setup'
@@ -1460,6 +1603,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof QuoteIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sign/$id': {
+      id: '/sign/$id'
+      path: '/sign/$id'
+      fullPath: '/sign/$id'
+      preLoaderRoute: typeof SignIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_app/assistant_/cards': {
       id: '/_app/assistant_/cards'
       path: '/assistant/cards'
@@ -1493,6 +1643,13 @@ declare module '@tanstack/react-router' {
       path: '/dashboards/$id'
       fullPath: '/dashboards/$id'
       preLoaderRoute: typeof AppDashboardsIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/health/$id': {
+      id: '/_app/health/$id'
+      path: '/health/$id'
+      fullPath: '/health/$id'
+      preLoaderRoute: typeof AppHealthIdRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/inbox/': {
@@ -1563,6 +1720,13 @@ declare module '@tanstack/react-router' {
       path: '/organisations/$id'
       fullPath: '/organisations/$id'
       preLoaderRoute: typeof AppOrganisationsIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/page/$page': {
+      id: '/_app/page/$page'
+      path: '/page/$page'
+      fullPath: '/page/$page'
+      preLoaderRoute: typeof AppPagePageRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/people/': {
@@ -1705,6 +1869,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsGettingInRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/settings/health': {
+      id: '/_app/settings/health'
+      path: '/settings/health'
+      fullPath: '/settings/health'
+      preLoaderRoute: typeof AppSettingsHealthRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/settings/inbox': {
       id: '/_app/settings/inbox'
       path: '/settings/inbox'
@@ -1759,6 +1930,13 @@ declare module '@tanstack/react-router' {
       path: '/settings/plan'
       fullPath: '/settings/plan'
       preLoaderRoute: typeof AppSettingsPlanRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings/proof': {
+      id: '/_app/settings/proof'
+      path: '/settings/proof'
+      fullPath: '/settings/proof'
+      preLoaderRoute: typeof AppSettingsProofRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/settings/routine-email': {
@@ -1859,6 +2037,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPeopleIdHoldRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/people/$id_/hurt': {
+      id: '/_app/people/$id_/hurt'
+      path: '/people/$id/hurt'
+      fullPath: '/people/$id/hurt'
+      preLoaderRoute: typeof AppPeopleIdHurtRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/s/$pack/$screen': {
       id: '/_app/s/$pack/$screen'
       path: '/s/$pack/$screen'
@@ -1906,6 +2091,20 @@ declare module '@tanstack/react-router' {
       path: '/settings/business/$place'
       fullPath: '/settings/business/$place'
       preLoaderRoute: typeof AppSettingsBusinessPlaceRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings/locations/': {
+      id: '/_app/settings/locations/'
+      path: '/settings/locations'
+      fullPath: '/settings/locations/'
+      preLoaderRoute: typeof AppSettingsLocationsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings/locations/new': {
+      id: '/_app/settings/locations/new'
+      path: '/settings/locations/new'
+      fullPath: '/settings/locations/new'
+      preLoaderRoute: typeof AppSettingsLocationsNewRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/settings/opening-hours/': {
@@ -1964,6 +2163,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiBuildChatStreamRouteImport
       parentRoute: typeof ApiBuildChatRoute
     }
+    '/_app/settings/locations/$id/': {
+      id: '/_app/settings/locations/$id/'
+      path: '/settings/locations/$id'
+      fullPath: '/settings/locations/$id/'
+      preLoaderRoute: typeof AppSettingsLocationsIdIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings/locations/$id/prices': {
+      id: '/_app/settings/locations/$id/prices'
+      path: '/settings/locations/$id/prices'
+      fullPath: '/settings/locations/$id/prices'
+      preLoaderRoute: typeof AppSettingsLocationsIdPricesRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
@@ -1975,6 +2188,7 @@ interface AppRouteChildren {
   AppImportRoute: typeof AppImportRoute
   AppNotificationsRoute: typeof AppNotificationsRoute
   AppOwingRoute: typeof AppOwingRoute
+  AppProofsRoute: typeof AppProofsRoute
   AppSetupRoute: typeof AppSetupRoute
   AppStatusRoute: typeof AppStatusRoute
   AppSuggestedContactsRoute: typeof AppSuggestedContactsRoute
@@ -1984,6 +2198,7 @@ interface AppRouteChildren {
   AppAssistantCardsRoute: typeof AppAssistantCardsRoute
   AppAutomationsIdRoute: typeof AppAutomationsIdRoute
   AppDashboardsIdRoute: typeof AppDashboardsIdRoute
+  AppHealthIdRoute: typeof AppHealthIdRoute
   AppInboxIdRoute: typeof AppInboxIdRoute
   AppInboxSavedMessagesRoute: typeof AppInboxSavedMessagesRoute
   AppInboxSavedRepliesRoute: typeof AppInboxSavedRepliesRoute
@@ -1991,6 +2206,7 @@ interface AppRouteChildren {
   AppOrdersIdRoute: typeof AppOrdersIdRoute
   AppOrdersCreditRoute: typeof AppOrdersCreditRoute
   AppOrganisationsIdRoute: typeof AppOrganisationsIdRoute
+  AppPagePageRoute: typeof AppPagePageRoute
   AppPeopleIdRoute: typeof AppPeopleIdRoute
   AppSettingsAdjudicatorRoute: typeof AppSettingsAdjudicatorRoute
   AppSettingsAgentsRoute: typeof AppSettingsAgentsRoute
@@ -2009,6 +2225,7 @@ interface AppRouteChildren {
   AppSettingsExtensionsRoute: typeof AppSettingsExtensionsRoute
   AppSettingsGeneralRoute: typeof AppSettingsGeneralRoute
   AppSettingsGettingInRoute: typeof AppSettingsGettingInRoute
+  AppSettingsHealthRoute: typeof AppSettingsHealthRoute
   AppSettingsInboxRoute: typeof AppSettingsInboxRoute
   AppSettingsIntegrationsRoute: typeof AppSettingsIntegrationsRoute
   AppSettingsNotesRoute: typeof AppSettingsNotesRoute
@@ -2017,6 +2234,7 @@ interface AppRouteChildren {
   AppSettingsNotificationsRoute: typeof AppSettingsNotificationsRoute
   AppSettingsOrdersRoute: typeof AppSettingsOrdersRoute
   AppSettingsPlanRoute: typeof AppSettingsPlanRoute
+  AppSettingsProofRoute: typeof AppSettingsProofRoute
   AppSettingsRoutineEmailRoute: typeof AppSettingsRoutineEmailRoute
   AppSettingsStorageRoute: typeof AppSettingsStorageRoute
   AppSettingsSupportAccessRoute: typeof AppSettingsSupportAccessRoute
@@ -2033,17 +2251,22 @@ interface AppRouteChildren {
   AppSettingsIndexRoute: typeof AppSettingsIndexRoute
   AppSubscriptionsIndexRoute: typeof AppSubscriptionsIndexRoute
   AppPeopleIdHoldRoute: typeof AppPeopleIdHoldRoute
+  AppPeopleIdHurtRoute: typeof AppPeopleIdHurtRoute
   AppSPackScreenRoute: typeof AppSPackScreenRoute
   AppSettingsAgreementsIdRoute: typeof AppSettingsAgreementsIdRoute
   AppSettingsAgreementsAcceptancesRoute: typeof AppSettingsAgreementsAcceptancesRoute
   AppSettingsAgreementsHealthRoute: typeof AppSettingsAgreementsHealthRoute
   AppSettingsAgreementsKeptRoute: typeof AppSettingsAgreementsKeptRoute
   AppSettingsBusinessPlaceRoute: typeof AppSettingsBusinessPlaceRoute
+  AppSettingsLocationsNewRoute: typeof AppSettingsLocationsNewRoute
   AppSettingsOpeningHoursDateRoute: typeof AppSettingsOpeningHoursDateRoute
   AppXObjectIdRoute: typeof AppXObjectIdRoute
   AppSettingsAgreementsIndexRoute: typeof AppSettingsAgreementsIndexRoute
+  AppSettingsLocationsIndexRoute: typeof AppSettingsLocationsIndexRoute
   AppSettingsOpeningHoursIndexRoute: typeof AppSettingsOpeningHoursIndexRoute
   AppXObjectIndexRoute: typeof AppXObjectIndexRoute
+  AppSettingsLocationsIdPricesRoute: typeof AppSettingsLocationsIdPricesRoute
+  AppSettingsLocationsIdIndexRoute: typeof AppSettingsLocationsIdIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -2054,6 +2277,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppImportRoute: AppImportRoute,
   AppNotificationsRoute: AppNotificationsRoute,
   AppOwingRoute: AppOwingRoute,
+  AppProofsRoute: AppProofsRoute,
   AppSetupRoute: AppSetupRoute,
   AppStatusRoute: AppStatusRoute,
   AppSuggestedContactsRoute: AppSuggestedContactsRoute,
@@ -2063,6 +2287,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAssistantCardsRoute: AppAssistantCardsRoute,
   AppAutomationsIdRoute: AppAutomationsIdRoute,
   AppDashboardsIdRoute: AppDashboardsIdRoute,
+  AppHealthIdRoute: AppHealthIdRoute,
   AppInboxIdRoute: AppInboxIdRoute,
   AppInboxSavedMessagesRoute: AppInboxSavedMessagesRoute,
   AppInboxSavedRepliesRoute: AppInboxSavedRepliesRoute,
@@ -2070,6 +2295,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppOrdersIdRoute: AppOrdersIdRoute,
   AppOrdersCreditRoute: AppOrdersCreditRoute,
   AppOrganisationsIdRoute: AppOrganisationsIdRoute,
+  AppPagePageRoute: AppPagePageRoute,
   AppPeopleIdRoute: AppPeopleIdRoute,
   AppSettingsAdjudicatorRoute: AppSettingsAdjudicatorRoute,
   AppSettingsAgentsRoute: AppSettingsAgentsRoute,
@@ -2088,6 +2314,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSettingsExtensionsRoute: AppSettingsExtensionsRoute,
   AppSettingsGeneralRoute: AppSettingsGeneralRoute,
   AppSettingsGettingInRoute: AppSettingsGettingInRoute,
+  AppSettingsHealthRoute: AppSettingsHealthRoute,
   AppSettingsInboxRoute: AppSettingsInboxRoute,
   AppSettingsIntegrationsRoute: AppSettingsIntegrationsRoute,
   AppSettingsNotesRoute: AppSettingsNotesRoute,
@@ -2096,6 +2323,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSettingsNotificationsRoute: AppSettingsNotificationsRoute,
   AppSettingsOrdersRoute: AppSettingsOrdersRoute,
   AppSettingsPlanRoute: AppSettingsPlanRoute,
+  AppSettingsProofRoute: AppSettingsProofRoute,
   AppSettingsRoutineEmailRoute: AppSettingsRoutineEmailRoute,
   AppSettingsStorageRoute: AppSettingsStorageRoute,
   AppSettingsSupportAccessRoute: AppSettingsSupportAccessRoute,
@@ -2112,17 +2340,22 @@ const AppRouteChildren: AppRouteChildren = {
   AppSettingsIndexRoute: AppSettingsIndexRoute,
   AppSubscriptionsIndexRoute: AppSubscriptionsIndexRoute,
   AppPeopleIdHoldRoute: AppPeopleIdHoldRoute,
+  AppPeopleIdHurtRoute: AppPeopleIdHurtRoute,
   AppSPackScreenRoute: AppSPackScreenRoute,
   AppSettingsAgreementsIdRoute: AppSettingsAgreementsIdRoute,
   AppSettingsAgreementsAcceptancesRoute: AppSettingsAgreementsAcceptancesRoute,
   AppSettingsAgreementsHealthRoute: AppSettingsAgreementsHealthRoute,
   AppSettingsAgreementsKeptRoute: AppSettingsAgreementsKeptRoute,
   AppSettingsBusinessPlaceRoute: AppSettingsBusinessPlaceRoute,
+  AppSettingsLocationsNewRoute: AppSettingsLocationsNewRoute,
   AppSettingsOpeningHoursDateRoute: AppSettingsOpeningHoursDateRoute,
   AppXObjectIdRoute: AppXObjectIdRoute,
   AppSettingsAgreementsIndexRoute: AppSettingsAgreementsIndexRoute,
+  AppSettingsLocationsIndexRoute: AppSettingsLocationsIndexRoute,
   AppSettingsOpeningHoursIndexRoute: AppSettingsOpeningHoursIndexRoute,
   AppXObjectIndexRoute: AppXObjectIndexRoute,
+  AppSettingsLocationsIdPricesRoute: AppSettingsLocationsIdPricesRoute,
+  AppSettingsLocationsIdIndexRoute: AppSettingsLocationsIdIndexRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
@@ -2170,6 +2403,7 @@ const rootRouteChildren: RootRouteChildren = {
   InvoiceIdRoute: InvoiceIdRoute,
   OrderIdRoute: OrderIdRoute,
   QuoteIdRoute: QuoteIdRoute,
+  SignIdRoute: SignIdRoute,
   ApiAssistantThreadRoute: ApiAssistantThreadRouteWithChildren,
   ApiAssistantTurnRoute: ApiAssistantTurnRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,

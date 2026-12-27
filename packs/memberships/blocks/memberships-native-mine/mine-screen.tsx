@@ -31,6 +31,7 @@ import {
   localDay,
   noticeSays,
   subscriptionStatus,
+  worksWhere,
 } from "@composable-os/pack-memberships/client";
 import { t } from "@composable-os/pack-memberships/messages";
 import { useState } from "react";
@@ -213,7 +214,14 @@ function holdingRows(holdings: readonly Holding[]) {
     <Row
       key={h.id}
       title={h.title ?? ""}
-      detail={`${leftWords(h)} · ${allowsWords(h)}${h.until ? ` · until ${day(h.until)}` : ""}`}
+      detail={[
+        leftWords(h),
+        allowsWords(h),
+        worksWhere(h),
+        h.until ? `until ${day(h.until)}` : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")}
     />
   ));
 }

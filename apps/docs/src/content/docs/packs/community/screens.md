@@ -24,7 +24,7 @@ Each drawn with dummy data.
 
 Web. To check (stage 149): what was reported in Community, for those who hold `community:check`. [The block](/reference/blocks/community-check/).
 
-<img class="cos-screen" src="/screens/community-check.png" alt="community-check, drawn with dummy data" width="1024" height="408" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/community-check.png" alt="community-check, drawn with dummy data" width="1024" height="486" loading="lazy" decoding="async" />
 
 ### community-native-feed
 
@@ -36,4 +36,4 @@ Native. The community in the app (stage 149): reads the feed and makes what a pe
 
 Web. Community's settings (stage 149), over core's extensionSettings: a switch or a choice is saved as it is picked, words in a box with Save. [The block](/reference/blocks/community-settings/).
 
-<img class="cos-screen" src="/screens/community-settings.png" alt="community-settings, drawn with dummy data" width="768" height="859" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/community-settings.png" alt="community-settings, drawn with dummy data" width="768" height="1017" loading="lazy" decoding="async" />

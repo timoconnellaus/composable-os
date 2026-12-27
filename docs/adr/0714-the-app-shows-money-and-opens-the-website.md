@@ -38,3 +38,7 @@ change plan or update their card.
 - The app stores' rules on linking out for paid memberships are for the business to check; the
   link opens the business's own page, never the payment provider's.
 - Not yet tried on real phones.
+
+## Amended 2026-12-25 (stage 171, [ADR 2310](2310-the-app-sells-what-is-used-in-person.md))
+The app takes money for what is used in person, by card on the payment provider's page. Cancelling,
+changing a plan and updating a card are still on the website, and so is paying an order made there.

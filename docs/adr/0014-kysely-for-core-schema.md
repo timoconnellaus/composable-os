@@ -41,3 +41,14 @@ deleted. `createPostgresCrmDb` (`@composable-os/db/postgres`) gives the same `Cr
 still one batch, now one Postgres transaction holding the client's lock. The handle's table types
 are still `src/schema.ts`, in SQLite's shapes (flags read through `flag()`, JSON through
 `jsonColumn()`); `src/schema-postgres.ts` holds the Postgres types, not yet swapped in. Better Auth gets its Kysely adapter over the handle's own Kysely.
+
+## Amended 2026-12-25 (ADR 2601): one open transaction
+
+The handle still refuses interactive transactions. The host alone may hold one open, with
+`openUnit` (`@composable-os/db/open-unit`), for the operations a pack saves as one unit: it holds the
+client's lock, so it is held to a number of calls and to seconds, by the host and by Postgres.
+
+## Amended 2026-12-26: the unused Postgres types are deleted
+
+`src/schema-postgres.ts` was never swapped in and nothing imported it, so it is deleted.
+`src/schema.ts` is the one set of table types a migration updates.

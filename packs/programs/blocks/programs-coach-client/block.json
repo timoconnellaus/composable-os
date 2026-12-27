@@ -15,6 +15,7 @@
     "programs-progress",
     "ui-button",
     "ui-empty-state",
+    "ui-field",
     "programs-parts",
     "ui-at-width",
     "ui-page-layout",

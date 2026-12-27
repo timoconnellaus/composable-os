@@ -91,8 +91,8 @@ A lawyer has not looked at notice, contract lengths or leaving fees. They are bu
 
 ## Not tested
 
-Nothing here has run against a real Stripe account. No business turns it on until part 11 of the runbook
-([`docs/subscriptions-stripe-runbook.md`](../subscriptions-stripe-runbook.md)) has been run in test mode.
+Nothing here has run against a real Stripe account. No business turns it on until part 11 of the subscriptions
+runbook ([`docs/subscriptions-stripe-runbook.md`](../subscriptions-stripe-runbook.md)) has been run in test mode.
 
 ## Status
 
@@ -110,4 +110,9 @@ What the build settled or left:
 - **A leaving fee** goes on the last payment. When there is no payment left it is an order to pay.
 - A person who asked to leave for a free reason is counted from the day they asked, not the day staff
   answered.
+- **When the payment provider refuses an end, waits for approval or gives no clear answer**, the last day
+  is kept and asked for again each hour. The member's page and staff's page say it isn't confirmed. An
+  account can't be deleted until it is.
+- **A plan still waiting on health answers** has paid nothing, so leaving it is free and at once.
+- **A leaving fee for a child's plan** is owed by the parent who pays for it.
 - Draft pull request 1021 built notice as one setting in weeks. This replaces it.

@@ -193,6 +193,12 @@ Hyperdrive; the decision stands. D1's own limits no longer bind; the bounds set 
 the code as they are. Costs once measured on D1 are held as statements and round trips
 (`meterDatabase()`); D1's rows-read counts are gone.
 
+## Note (2026-12-25, stage 168, ADR 2283): the price where it belongs
+
+A price field may have its own amount at a location (`byLocation`). A line is priced at the location
+of what is bought (a class, an appointment), else at the home location of who will hold it. The
+order keeps that location.
+
 ## Amended 2026-12-25: a price that is not sold (stage 152, [ADR 2122](2122-what-pays-is-told-before-booking.md))
 
 A read of an object that shows the caller a price answers the currency too, though the object is not

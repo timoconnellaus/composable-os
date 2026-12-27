@@ -8,7 +8,7 @@ Since stage 73 step 8 (ADR 1310 decisions 17, 29 and 36) it is a module of the c
 (`apps/runner/src/connections/modules/calendar.ts`), not a Worker. The vendored Microsoft 365
 gatekeeper (`cos-gatekeeper-microsoft`: Outlook mail, SharePoint and OneDrive, and its calendar) is
 deleted with its Durable Objects, configuration and Workers tests; this package is our own small
-calendar gatekeeper's provider code, with no Worker imports.
+calendar gatekeeper's provider code.
 
 - **Tokens are the connection's, sealed.** The account's tokens are sealed in
   `core_connection_secret` with the connections process's key and opened only there.

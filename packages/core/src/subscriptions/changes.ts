@@ -30,13 +30,14 @@
 // `end_outcome`), written with an audit row: only a refusal closes a change; an unknown outcome
 // leaves it open for verified reads to decide, until it expires.
 import { type CoreDatabase, type CoreSubscriptionChangeTable, flag } from "@composable-os/db";
-import { AGE_RULES, type Anyway } from "@composable-os/sdk";
+import { AGE_RULES, type Anyway, NEEDS_RULE } from "@composable-os/sdk";
 import { formatDay } from "@composable-os/sdk/display";
 import type { Kysely, Selectable } from "kysely";
 import { enforceAgesPurchase } from "../ages/enforce.ts";
 import { ConflictError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import { newId } from "../ids.ts";
+import { enforceNeedsPurchase } from "../needs/enforce.ts";
 import { type AfterCommit, afterCommit, type HandlerContext } from "../operation.ts";
 import type { ProviderInvoice, ProviderSubscription } from "../orders/gateway.ts";
 import { callSubscriptionGatekeeper, paymentsTarget } from "../orders/gateway.ts";
@@ -45,12 +46,15 @@ import { formatMoney, priceLines } from "../orders/orders.ts";
 import { letPast } from "../records/anyway.ts";
 import { callerOf } from "../records/transitions.ts";
 import { loadGeneralSettings } from "../settings.ts";
+import { enforceWhoPurchase, WHO_RULES } from "../who-can/enforce.ts";
+import { changedDeal, writeNextDeal } from "./deals.ts";
 import { refuseWithoutBoth } from "./erase.ts";
 import type { SubscriptionRow } from "./events.ts";
 import { expectedLeaving } from "./leaving-parts.ts";
 import { type LeaveTerms, storedLeaveTerms } from "./leaving-terms.ts";
 import type { ExpectedPart } from "./periods.ts";
 import type { PriceInterval } from "./prices.ts";
+import { priceItem } from "./prices.ts";
 import { addLocalLength } from "./terms.ts";
 
 export type ChangeRow = Selectable<CoreSubscriptionChangeTable>;
@@ -113,6 +117,8 @@ function toTerms(row: SubscriptionRow, change: ChangeRow): PriceTerms | null {
 /** Nothing agreed for later: a subscription whose price does not move, or has. */
 export const NO_MOVE = {
   moves_at: null,
+  then_plan_id: null,
+  then_plan_title: null,
   then_price_id: null,
   then_amount: null,
   then_interval: null,
@@ -324,8 +330,8 @@ async function requireActive(
 }
 
 /** One read of the subscription at the provider, through the gatekeeper (an observation), or null. */
-async function readFromProvider(
-  ctx: HandlerContext,
+export async function readFromProvider(
+  ctx: Pick<HandlerContext, "db" | "integrations">,
   row: SubscriptionRow,
 ): Promise<ProviderSubscription | null> {
   try {
@@ -394,7 +400,7 @@ export async function requestPlanChange(
     row.currency,
     ctx.now,
     callerOf(ctx),
-    { plans: "change" },
+    { plans: "change", holder: row.holder_person_id },
   );
   if (!plan?.recurring) throw new ValidationError("This is not a plan", { rule: "not_for_sale" });
   if (plan.unitPrice <= 0 && !plan.price) {
@@ -410,10 +416,25 @@ export async function requestPlanChange(
     row.holder_person_id,
     letPast(ctx, input.anyway, AGE_RULES),
   );
+  await enforceWhoPurchase(
+    ctx,
+    [{ object: plan.object, id: plan.recordId }, ...priceItem(plan.object, plan.price?.id)],
+    row.holder_person_id,
+    letPast(ctx, input.anyway, WHO_RULES),
+  );
+  await enforceNeedsPurchase(
+    ctx,
+    [{ object: plan.object, id: plan.recordId }],
+    row.holder_person_id,
+    letPast(ctx, input.anyway, [...AGE_RULES, NEEDS_RULE]),
+  );
+  // An offer on every payment goes with them when it is for the plan they change to; one on the
+  // first payments ends (stage 170, ADR 2302).
+  const deal = await changedDeal(ctx, row, plan);
   await claimChangeSlot(ctx, row);
   const from = termsOf(row);
   const to: PriceTerms = {
-    amount: plan.unitPrice,
+    amount: deal.joined.price.amount,
     interval: plan.recurring.interval,
     count: plan.recurring.count,
   };
@@ -480,6 +501,7 @@ export async function requestPlanChange(
       updated_at: ctx.now,
     }),
   );
+  writeNextDeal(ctx, row, plan.recordId, deal, effectiveAt ?? ctx.now);
   const out = (asked: RequestedChange["asked"]): RequestedChange => ({
     id: row.id,
     changeId: id,
@@ -831,17 +853,24 @@ export async function pauseToEnd(
   };
 }
 
+/** Said when this host's own policy denied a call, so it was never sent. */
+export const POLICY_DENIED =
+  "This was not sent to the payment provider: the approval policy blocks it, so nothing changed";
+
 /**
  * What came of an at-once action, from the integration host's answer: applied (`sent`), waiting for
  * approval (`pending`), refused by the gatekeeper with nothing changed (`refused`), or anything else
- * (`unknown`: it may have reached the provider).
+ * (`unknown`: it may have reached the provider). `denied`: refused by this host's own policy, never
+ * sent, so the provider refused nothing.
  */
-export function changeOutcome(result: {
+export function callOutcomeOf(result: {
   pending: unknown[];
   applied: unknown[];
   failed?: { outcome: "refused" | "unknown" | "retryable"; message: string }[];
-}): { outcome: CallOutcome; error: string | null } {
+  denied?: number[];
+}): { outcome: CallOutcome; error: string | null; denied?: true } {
   if (result.applied.length) return { outcome: "sent", error: null };
+  if (result.denied?.length) return { outcome: "refused", error: POLICY_DENIED, denied: true };
   if (result.pending.length) return { outcome: "pending", error: null };
   const failed = result.failed?.[0];
   // The gatekeeper's typed outcome (`integrations/outcome.ts`), never its wording. A retryable
@@ -857,8 +886,12 @@ export function changeOutcome(result: {
   };
 }
 
-/** What asking the provider and keeping its answer need: a handler's context, or the cron's. */
-export type AskContext = Pick<HandlerContext, "db" | "integrations" | "operation">;
+/**
+ * What asking the provider and keeping its answer need. Without a principal the provider's own
+ * words are left out of a refusal.
+ */
+export type AskContext = Pick<HandlerContext, "db" | "integrations" | "operation"> &
+  Partial<Pick<HandlerContext, "principal">>;
 
 /**
  * Writes what came of a call on the change, with an audit row of the host's (review of 32b).
@@ -955,10 +988,19 @@ export async function askProvider(
     await record("unknown", error instanceof Error ? error.message.slice(0, 500) : String(error));
     return "unknown";
   }
-  const { outcome, error } = changeOutcome(result);
+  const { outcome, error, denied } = callOutcomeOf(result);
   await record(outcome, error);
+  if (denied) {
+    throw new ConflictError(POLICY_DENIED, {
+      subscription: row.id,
+      change: changeId,
+      rule: "policy_denied",
+    });
+  }
   if (outcome === "refused") {
-    throw new ConflictError(`The payment provider refused it, so nothing changed: ${error}`, {
+    const refused = "The payment provider refused it, so nothing changed";
+    // The provider's own words are for staff; the change keeps them (`call_error`, `end_error`).
+    throw new ConflictError(ctx.principal?.kind === "staff" ? `${refused}: ${error}` : refused, {
       subscription: row.id,
       change: changeId,
       rule: "provider_refused",
@@ -1047,8 +1089,12 @@ export function followChange(
     }
     set({ state: "applied", applied_at: ctx.now });
     postChange(ctx, row, change);
-    // The same plan: what it grants does not change.
-    return { row: toPlan(), planChanged: false };
+    // Usually the same plan, and what it grants does not change; someone too old for theirs moves to
+    // another (ADR 2233), whose grants they then have.
+    return {
+      row: toPlan(),
+      planChanged: change.to_plan_id !== null && change.to_plan_id !== row.plan_id,
+    };
   }
   if (change.kind === "upgrade") {
     if (change.state !== "requested" || !shown) return { row, planChanged: false };
@@ -1136,7 +1182,7 @@ function postChange(ctx: HandlerContext, row: SubscriptionRow, change: ChangeRow
   const money = (amount: number) => formatMoney(amount, row.currency);
   ctx.postActivity({
     subject:
-      change.kind === "move" && to
+      change.kind === "move" && to && change.to_plan_id === change.from_plan_id
         ? `Price changed as agreed: ${row.plan_title}, ${money(row.amount)} to ${money(to.amount)} every ${everyWords(to.interval, to.count)}`
         : `Plan changed: ${change.from_plan_title} to ${change.to_plan_title}`,
     payload: {

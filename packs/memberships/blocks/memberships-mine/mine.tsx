@@ -41,6 +41,7 @@ import {
   lengthWords,
   noticeSays,
   subscriptionStatus,
+  worksWhere,
 } from "@composable-os/pack-memberships/client";
 import { t } from "@composable-os/pack-memberships/messages";
 import { useState } from "react";
@@ -377,7 +378,9 @@ function Holdings({ holdings }: { holdings: readonly Holding[] }) {
     <Card key={h.id} data-kind={h.kind}>
       <CardHeader>
         <CardTitle>{h.title}</CardTitle>
-        <CardDescription>{allowsWords(h)}</CardDescription>
+        <CardDescription>
+          {[allowsWords(h), worksWhere(h)].filter(Boolean).join(" · ")}
+        </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-1">
         <p data-testid="holding-left">{leftWords(h)}</p>

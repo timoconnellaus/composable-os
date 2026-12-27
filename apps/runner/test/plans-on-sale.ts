@@ -25,6 +25,7 @@ import { filesByName, packFiles } from "./pack-files.ts";
 
 const files: Record<string, Record<string, string>> = {
   memberships: packFiles("memberships"),
+  offers: packFiles("offers"),
   bookings: filesByName(
     import.meta.glob<string>("../../../packs/memberships/test/fixtures/bookings/*.ts", {
       query: "?raw",
@@ -40,6 +41,7 @@ const shippedHost: ExtensionHost = {
   shipped: async () => [
     ...(await host.shipped()).filter((s) => !OURS.has(s.id)),
     { id: "memberships", version: "0.1.0" },
+    { id: "offers", version: "0.1.0" },
     { id: "bookings", version: "0.0.1" },
   ],
   commitShipped: (id) =>
@@ -170,7 +172,7 @@ export async function openBusiness() {
   admin = await createAdmin();
   await setPreset("balanced");
   await refreshSchemaRegistry(db.query);
-  for (const id of ["bookings", "memberships"]) {
+  for (const id of ["bookings", "memberships", "offers"]) {
     await run("extension.install", { id, shipped: true }, staff());
   }
   await refreshSchemaRegistry(db.query);

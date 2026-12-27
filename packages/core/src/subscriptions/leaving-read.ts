@@ -1,6 +1,5 @@
 // What `subscription.leaving` and `subscription.leavingRequests` answer (stage 161, ADR 2212).
 import type { CoreDatabase } from "@composable-os/db";
-import { flag } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import type { HandlerContext } from "../operation.ts";
 import { titleOf } from "../operations/record-defaults.ts";
@@ -9,7 +8,14 @@ import { holdsPermission } from "../principals.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { localParts } from "../time/local.ts";
 import { loadSubscriptionRow, type SubscriptionRow } from "./events.ts";
-import { bookingsAfter, leavingPicture, openLeaving, pictureFor, stayingCosts } from "./leaving.ts";
+import {
+  bookingsAfter,
+  leavingPicture,
+  openLeaving,
+  pictureFor,
+  showsEnd,
+  stayingCosts,
+} from "./leaving.ts";
 import type { ComingPayment, LeaveTerms } from "./leaving-terms.ts";
 
 const OVER = new Set(["ended", "expired", "incomplete"]);
@@ -50,7 +56,7 @@ export async function leavingAnswer(
   const zone = (await loadGeneralSettings(db)).timezone || "UTC";
   const picture = await leavingPicture(ctx, row);
   const open = await openLeaving(db, row.id);
-  const ending = open?.state === "leaving" || flag(row.cancel_at_period_end) || !!row.cancel_at;
+  const ending = open?.state === "leaving" || showsEnd(row);
   const options =
     OVER.has(row.state) || ending || open
       ? []
@@ -104,6 +110,8 @@ export async function leavingAnswer(
           stayingCosts: stayingCosts(row),
           why: words ? open.why : null,
           proof: words ? open.proof_file : null,
+          // Shown by the provider: heard, whatever its answer was.
+          asked: ending && showsEnd(row) ? ("sent" as const) : open.call_outcome,
         }
       : null,
     answered:

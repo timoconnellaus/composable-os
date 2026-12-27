@@ -43,6 +43,7 @@ export {
 export { routineOrderRecipient } from "./recipients.ts";
 export {
   claimRoutineMail,
+  phoneMessagesDue,
   purgeRoutineMail,
   type RoutineMailRow,
   releaseWaitingRoutineMessages,

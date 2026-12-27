@@ -5,6 +5,7 @@ import type { ScreenLinks } from "@composable-os/client";
 import {
   type CommunityHooks,
   type ExtensionSettings,
+  type PhotoSettings,
   refusalOf,
   type SettingValue,
 } from "@composable-os/pack-community/client";
@@ -32,11 +33,21 @@ export function CommunitySettings({
   community,
   links,
 }: {
-  community: Pick<CommunityHooks, "useSettings" | "useSaveSettings" | "useStarterWords">;
+  community: Pick<
+    CommunityHooks,
+    | "useSettings"
+    | "useSaveSettings"
+    | "useStarterWords"
+    | "usePhotoSettings"
+    | "useSavePhotoSettings"
+  >;
   links?: ScreenLinks;
 }) {
   const settings = community.useSettings();
   const save = community.useSaveSettings();
+  const photos = community.usePhotoSettings();
+  const savePhotos = community.useSavePhotoSettings();
+  const [savedPhotos, setSavedPhotos] = useState<PhotoSettings | null>(null);
   const [box, setBox] = useState<"on" | EditName | null>(null);
   const [texts, setTexts] = useState<Partial<Record<TextName, string>>>({});
   const [showStarter, setShowStarter] = useState(false);
@@ -72,6 +83,7 @@ export function CommunitySettings({
       setRefused(refusalOf(error).message);
     }
   }
+  const childPhotos = savedPhotos ?? photos.data;
   const boxProps = { busy: save.isPending, refused, onClose: close };
   return (
     <CommunitySettingsView
@@ -84,6 +96,15 @@ export function CommunitySettings({
       hideAfter={typeof v.hideAfter === "number" ? v.hideAfter : 2}
       added={listed(text("blockedWords"))}
       contact={text("contact")}
+      childPhotos={
+        childPhotos ? { on: childPhotos.childrenMayShare, warning: childPhotos.warning } : null
+      }
+      onChildPhotos={(on) => {
+        setRefused(null);
+        savePhotos.mutateAsync({ childrenMayShare: on }).then(setSavedPhotos, (error: unknown) => {
+          setRefused(refusalOf(error).message);
+        });
+      }}
       refused={box ? null : refused}
       onOn={(on) => (on ? setBox("on") : void keep({ on: false }))}
       onSwitch={(name, on) => void keep({ [name]: on })}

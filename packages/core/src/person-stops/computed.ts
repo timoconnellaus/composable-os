@@ -7,7 +7,7 @@
 // A location's own rule at the door (stage 169) asks the same of the same debts, with its own days.
 import type { CoreDatabase } from "@composable-os/db";
 import { formatMinor } from "@composable-os/sdk/display";
-import type { Kysely } from "kysely";
+import { type Kysely, sql } from "kysely";
 import { loadOwingHold } from "../owing/hold-settings.ts";
 import { debts, totals } from "../owing/owed.ts";
 import { jsonList } from "../records/common.ts";
@@ -38,6 +38,10 @@ export async function overdueOf(
       .where("dependant_id", "in", asked)
       .where("kind", "=", GUARDIAN_LINK)
       .where("ended_at", "is", null)
+      // A grown child is not held for a parent's debt (stage 163, ADR 2234).
+      .where(
+        sql<boolean>`core_person_link_open(dependant_id, kept_at, CAST(${now} AS timestamptz))`,
+      )
       .execute(),
     db
       .selectFrom("core_subscription")

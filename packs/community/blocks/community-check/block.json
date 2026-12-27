@@ -7,12 +7,16 @@
     "x.community.checkItem",
     "x.community.removeIt",
     "x.community.putBack",
-    "x.community.removeAndPause"
+    "x.community.removeAndPause",
+    "photo.toCheck",
+    "photo.putBack",
+    "photo.remove"
   ],
   "files": ["check-screen.tsx", "check-view.tsx", "LICENSE"],
   "dependsOn": [
     "ui-avatar",
     "ui-button",
+    "ui-dialog",
     "ui-empty-state",
     "ui-field",
     "ui-item",

@@ -286,6 +286,25 @@ describe("the app's identity from product.ts (criteria 1 and 10)", () => {
       android: { package: "com.example.gym" },
       extra: { hostUrl: "https://admin.gym.example" },
     });
+    // Alerts on the phone only for an app that asks for them (ADR 2080), whose build needs Apple's
+    // ability and Google's file.
+    expect(JSON.stringify(live)).not.toContain("expo-notifications");
+    expect(live.extra).toMatchObject({ alerts: false });
+    const before = read("product.ts");
+    const asked = before.replace(
+      'purchases: "none"',
+      'purchases: "none", alerts: { firebase: "apps/mobile/google-services.json" }',
+    );
+    expect(asked).not.toBe(before);
+    write("product.ts", asked);
+    // One more variable, so the config is read again.
+    const alerting = await appConfig({ COS_ENV: "live", COS_APP_BUILD: "8" });
+    write("product.ts", before);
+    expect(JSON.stringify(alerting.plugins)).toContain("expo-notifications");
+    expect(alerting).toMatchObject({
+      extra: { alerts: true },
+      android: { googleServicesFile: expect.stringMatching(/google-services\.json$/) },
+    });
     await expect(appConfig({ COS_ENV: "" })).rejects.toThrow(/name the app's environment/);
     // No host address is written in the app's own files: only product.ts holds it.
     const files: string[] = [];
@@ -365,7 +384,8 @@ describe("a product's staff theme on the phone (ADR 1041 as amended 2026-12-11)"
 /** What the made app's own type check says, with the platform's packages read from source. */
 function typeErrors(): string[] {
   const source = (path: string) => [join(root, path)];
-  // What the app's own install brings; the copied blocks' icons come with the blocks here.
+  // What the app's own install brings; what only the copied blocks need (`packages` in their
+  // block.json: the icons, and the phone's camera and files) comes with the blocks here.
   const installed = join(dir, "apps/mobile/node_modules");
   if (!existsSync(installed)) {
     symlinkSync(join(root, "templates/client/apps/mobile/node_modules"), installed);
@@ -383,6 +403,11 @@ function typeErrors(): string[] {
       "@composable-os/pack-*/messages": source("packs/*/messages/en.ts"),
       "lucide-react-native": source("blocks/node_modules/lucide-react-native"),
       "react-native-svg": source("blocks/node_modules/react-native-svg"),
+      // The camera, the pickers and the share sheet, which `cos add` puts in the app's package.json.
+      "expo-document-picker": source("blocks/node_modules/expo-document-picker"),
+      "expo-image-picker": source("blocks/node_modules/expo-image-picker"),
+      "expo-media-library": source("blocks/node_modules/expo-media-library"),
+      "expo-sharing": source("blocks/node_modules/expo-sharing"),
     },
   });
   return ts
@@ -416,9 +441,11 @@ describe("the app's tabs (stage 141)", () => {
     list("bookings");
     const early = await cos(["add", "bookings-native-member-app"]);
     expect(early.code, early.output).toBe(0);
-    expect(early.output).toContain("product.ts does not list programs, content, levels");
+    expect(early.output).toContain(
+      "product.ts does not list programs, content, levels, memberships",
+    );
     expect(read(TABS)).toContain('["home", "account"]');
-    list("bookings", "programs", "content", "levels");
+    list("bookings", "memberships", "programs", "content", "levels");
     const added = await cos(["add", "bookings-native-member-app"]);
     expect(added.code, added.output).toBe(0);
     expect(added.output).toContain(`${TABS} now has the app's tabs`);
@@ -428,13 +455,18 @@ describe("the app's tabs (stage 141)", () => {
     expect(read("blocks.lock.json")).toContain('"levels-native-mine"');
     expect(read("blocks.lock.json")).toContain('"bookings-native-one-to-ones"');
     expect(read("blocks.lock.json")).toContain('"bookings-native-rooms"');
+    // A doctor's letter, from the phone's camera or files (stage 177), with the words it asks by.
+    expect(read("apps/mobile/package.json")).toContain('"expo-image-picker"');
+    // Paying by card in the app (stage 171).
+    expect(read("blocks.lock.json")).toContain('"native-pay"');
+    expect(read("blocks.lock.json")).toContain('"memberships-native-plans"');
     expect((await cos(["client", "generate"])).code).toBe(0);
     expect(typeErrors()).toEqual([]);
   }, 120_000);
 
   it("tabs the client has changed are never written over", async () => {
     await gym();
-    list("bookings", "programs", "content", "levels");
+    list("bookings", "memberships", "programs", "content", "levels");
     write(TABS, `${read(TABS)}\n// ours\n`);
     const added = await cos(["add", "bookings-native-member-app"]);
     expect(added.code, added.output).toBe(0);
@@ -504,7 +536,7 @@ describe("cos app check (criterion 2)", () => {
           buys,
           'export const buy = (api: { call(n: string, i: object): unknown }) => api.call("x.courses.buy", {});\n',
         ),
-      /buy.ts:1 names x.courses.buy: nothing is bought in the app/,
+      /buy.ts:1 names x.courses.buy: the app sells only what is used in person/,
       () => rmSync(join(dir, buys)),
     );
     await refused(

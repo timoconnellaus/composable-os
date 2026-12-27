@@ -1,6 +1,7 @@
-// What nothing in the app may do: buy, or change what a subscription charges (ADRs 0478, 0490; stage
-// 63, ADR 0905). Leaving one, and staying after all, is neither: a person cancels in the app as they
-// do on the website (stage 161, ADR 2212). One set of rules for two checks: the block lint over the platform's blocks
+// What nothing in the app may do: buy as the website does, or change what a subscription charges (ADRs
+// 0478, 0490; stage 63, ADR 0905). Paying by card for what is used in person is apart (ADR 2310).
+// Leaving one, and staying after all, is neither: a person cancels in the app as they do on the
+// website (stage 161, ADR 2212). One set of rules for two checks: the block lint over the platform's blocks
 // (scripts/check-blocks.mjs, which imports this file) and `cos app check` over a client's own app
 // code. A product rule, not a security boundary: the host still decides every call.
 
@@ -60,6 +61,18 @@ export const BILLING_HOOK = /\b(?:useSubscribe|useBillingPortal|useCoolOff|useCh
 /** The hooks that buy or change billing, as code (not in a comment or a string). */
 const BUY_HOOK =
   /\b(?:useBuy\w*|useCheckout\w*|useOrderStart|useSubscribe|useBillingPortal|useCoolOff)\b/;
+
+/**
+ * Paying by card in the app (stage 171, ADR 2310): for what is used in person only, and the host
+ * refuses the rest by every path. A block that shows what is used online (`noPurchase`) may not name
+ * it, so nobody is offered a button that can only be refused.
+ */
+export const IN_APP_OPERATION =
+  /^(?:order\.(?:startInApp|payInApp|chargeSavedCard)|subscription\.startInApp)$/;
+
+/** The hooks that pay in the app, and the shared screen that does it, as code. */
+export const IN_APP_HOOK =
+  /\b(?:usePayFor|useStartInApp|useJoinInApp|PayStep|createPayInAppHooks)\b/;
 
 /** An operation's name as a string: `"order.start"`, `'x.courses.buy'`. */
 const OPERATION_STRING = /["'`]((?:order|subscription|x\.[a-z0-9]+)\.[a-zA-Z]+)["'`]/g;

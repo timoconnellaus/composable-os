@@ -16,10 +16,11 @@ export default defineConfig({
   },
   resolve: {
     alias: [
+      // The phone's screens are drawn in Node (stage 171): the shared shims in blocks/test.
       { find: /^react-native$/, replacement: join(blocks, "test/react-native-shim.tsx") },
       { find: /^lucide-react-native$/, replacement: join(blocks, "test/lucide-shim.tsx") },
       { find: /^react-native-svg$/, replacement: join(blocks, "test/svg-shim.tsx") },
-      { find: /^\.\.\/((?:ui|native|web)-[a-z-]+)\//, replacement: `${blocks}/$1/` },
+      { find: /^\.\.\/((?:ui|web|native)-[a-z-]+)\//, replacement: `${blocks}/$1/` },
     ],
   },
 });

@@ -23,7 +23,7 @@ import { Button } from "../native-base/button.tsx";
 import { DatePickerField } from "../native-base/date-picker.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
-import { TrainingView, type TrainingViewProps } from "./training-view.tsx";
+import { TrainingView, type TrainingViewOwn, type TrainingViewProps } from "./training-view.tsx";
 
 type Hooks = Pick<
   ProgramsHooks,
@@ -44,12 +44,15 @@ export function trainingProps(
     today,
     week,
     progress,
+    own,
   }: {
     day: string;
     today: TodayOut | undefined;
     /** The member's sessions up to the week's end, newest first. */
     week: readonly PastSession[] | undefined;
     progress: ProgressOut | undefined;
+    /** Their own workouts, where the app has them. */
+    own?: TrainingViewOwn | undefined;
   },
   {
     onOpen,
@@ -66,9 +69,13 @@ export function trainingProps(
   const main: PlannedSession | undefined = sessions.find((s) => !statusOf(s.state));
   // An online program's session can be today's before its suggested day: listed once, under today.
   const coming = (week ?? [])
-    .filter((s) => s.date !== null && s.date > day && !sessions.some((o) => o.id === s.id))
+    // One of their own set for a day is drawn with their own workouts.
+    .filter(
+      (s) => !s.own && s.date !== null && s.date > day && !sessions.some((o) => o.id === s.id),
+    )
     .sort((a, b) => String(a.date).localeCompare(String(b.date)));
-  const done = (progress?.assignments ?? []).reduce((sum, a) => sum + a.done, 0);
+  const done =
+    (progress?.assignments ?? []).reduce((sum, a) => sum + a.done, 0) + (progress?.own ?? 0);
   const tally = progress?.tally;
   // The three exercises done most lately, each with its best: the heaviest, else the longest
   // hold, else the most reps.
@@ -81,11 +88,14 @@ export function trainingProps(
           ? `${e.best.seconds} s`
           : e.best.reps
             ? plural(e.best.reps, "rep")
-            : null;
+            : e.best.metres
+              ? `${e.best.metres} m`
+              : null;
       return value && e.name ? [{ id: e.id, exerciseName: e.name, value }] : [];
     })
     .slice(0, 3);
   return {
+    own,
     // A week whose sessions are behind them still has their numbers and history.
     empty:
       sessions.length === 0 && !(week ?? []).some((s) => s.date !== null && s.date >= weekOf(day)),
@@ -163,6 +173,8 @@ export function TodayScreen({
   onOpen,
   onHistory,
   onProgress,
+  own,
+  fallbackDay,
 }: {
   programs: Hooks;
   /** The day shown (YYYY-MM-DD). Default today, the gym's day. */
@@ -170,9 +182,13 @@ export function TodayScreen({
   onOpen: (session: { id: string }) => void;
   onHistory?: () => void;
   onProgress?: () => void;
+  /** Their own workouts (`TrainingTab` gives them): drawn with no signal too. */
+  own?: TrainingViewOwn | undefined;
+  /** The day to go by while the gym's can't be read. */
+  fallbackDay?: string | null | undefined;
 }) {
   const gymToday = programs.useGymToday();
-  const day = date ?? gymToday;
+  const day = date ?? gymToday ?? fallbackDay;
   // No day is shown until the gym's is read: the member's sessions are counted on it.
   if (!day) return <Loading />;
   return (
@@ -182,6 +198,7 @@ export function TodayScreen({
       onOpen={onOpen}
       onHistory={onHistory}
       onProgress={onProgress}
+      own={own}
     />
   );
 }
@@ -202,12 +219,14 @@ function TrainingFor({
   onOpen,
   onHistory,
   onProgress,
+  own,
 }: {
   programs: Hooks;
   day: string;
   onOpen: (session: { id: string }) => void;
   onHistory?: (() => void) | undefined;
   onProgress?: (() => void) | undefined;
+  own: TrainingViewOwn | undefined;
 }) {
   const today = programs.useToday({ date: day });
   const week = programs.usePastSessions({ until: addDays(weekOf(day), 6) });
@@ -218,16 +237,25 @@ function TrainingFor({
     return () => sub.remove();
   }, [flush]);
   if (today.isPending) return <Loading />;
+  // Their own workouts are on the phone: they are there when the rest can't be read.
   if (today.error || !today.data)
-    return (
-      <Screen title="Training">
-        <Text tone="danger" accessibilityRole="alert">
-          We could not load today's sessions. Check the connection and try again.
-        </Text>
-      </Screen>
-    );
+    if (!own)
+      return (
+        <Screen title="Training">
+          <Text tone="danger" accessibilityRole="alert">
+            {t("gym.training.todayNotLoaded")}
+          </Text>
+        </Screen>
+      );
+  const failed = today.error && own && !own.notes.length;
+  const shown = failed
+    ? {
+        ...own,
+        notes: [{ id: "today", attention: true, message: t("gym.training.todayNotLoaded") }],
+      }
+    : own;
   const props = trainingProps(
-    { day, today: today.data, week: week.data?.sessions, progress: progress.data },
+    { day, today: today.data, week: week.data?.sessions, progress: progress.data, own: shown },
     { onOpen, onHistory, onProgress },
   );
   const training = <TrainingView {...props} />;

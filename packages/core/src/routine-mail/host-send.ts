@@ -1,7 +1,7 @@
 // A host kind's send from host code (ADR 0670): prepare its rows, then hand each email to the
 // integration host, through the org email connection an admin picked in Settings → Notification
 // delivery (the one the host's own mail uses, ADR 0429), and each text to the text connection
-// (ADR 0672). Pushes are their gatekeeper's (a later step); here they are only prepared and logged.
+// (ADR 0672), after each push to the push connection (ADR 2080).
 import type { CoreDatabase } from "@composable-os/db";
 import type { RoutineSendResult } from "@composable-os/sdk";
 import type { Kysely } from "kysely";
@@ -9,7 +9,33 @@ import type { IntegrationRuntime } from "../integrations/runtime.ts";
 import { resolveChannelTarget } from "../notifications/channels.ts";
 import { loadDeliverySettings } from "../notifications/preferences.ts";
 import { type PrepareHostRoutineMailInput, prepareHostRoutineMail } from "./index.ts";
+import type { PreparedRoutineMail } from "./prepare.ts";
+import { sendReadyPushes } from "./pushes.ts";
 import { sendReadyTexts } from "./texts.ts";
+
+/**
+ * Sends a message's pushes, then its texts: those ready now, held ones to put to a person, and
+ * those that waited to hear whether the push was taken. Never throws: a row that did not go waits
+ * for the minute cron.
+ */
+export async function sendPreparedPhone(
+  deps: { db: Kysely<CoreDatabase>; integrations: IntegrationRuntime | undefined },
+  phone: PreparedRoutineMail["phone"],
+): Promise<{ sent: number; held: number }> {
+  const ids = (channel: "push" | "text", statuses: readonly string[]) =>
+    phone.filter((p) => p.channel === channel && statuses.includes(p.status)).map((p) => p.id);
+  const out = { sent: 0, held: 0 };
+  try {
+    const pushes = await sendReadyPushes(deps, { ids: ids("push", ["ready"]) });
+    out.sent += pushes.sent;
+    const texts = await sendReadyTexts(deps, { ids: ids("text", ["ready", "held", "waiting"]) });
+    out.sent += texts.sent;
+    out.held += texts.waiting;
+  } catch (error) {
+    console.warn(`routine pushes and texts: ${error instanceof Error ? error.message : error}`);
+  }
+  return out;
+}
 
 /**
  * Sends a host kind's message about one record. Never throws for a send that cannot go (no email
@@ -60,18 +86,8 @@ export async function sendHostRoutineMessage(
       );
     }
   }
-  // Its texts (ADR 0672): those ready now, and held ones to put to a person. Never throws: a row
-  // that did not go waits for the minute cron.
-  try {
-    const texts = await sendReadyTexts(deps, {
-      ids: prepared.phone
-        .filter((p) => p.channel === "text" && (p.status === "ready" || p.status === "held"))
-        .map((p) => p.id),
-    });
-    sent += texts.sent;
-    held += texts.waiting;
-  } catch (error) {
-    console.warn(`host routine texts: ${error instanceof Error ? error.message : error}`);
-  }
+  const phone = await sendPreparedPhone(deps, prepared.phone);
+  sent += phone.sent;
+  held += phone.held;
   return { sent, held, off, none: prepared.none };
 }

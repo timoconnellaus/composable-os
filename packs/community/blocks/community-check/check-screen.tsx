@@ -7,6 +7,7 @@ import {
   type CommunityHooks,
   firstName,
   type Kind,
+  type PhotoToCheck,
   reasonLabel,
   refusalOf,
   whenSaid,
@@ -19,6 +20,7 @@ import { TodaySection } from "../ui-today/today.tsx";
 import {
   CheckItemView,
   CheckListView,
+  CheckPhotoView,
   type CheckRow,
   CheckRows,
   type Said,
@@ -26,7 +28,14 @@ import {
 
 export type CheckHooks = Pick<
   CommunityHooks,
-  "useToCheck" | "useCheckItem" | "useRemoveIt" | "usePutBack" | "useRemoveAndPause"
+  | "useToCheck"
+  | "useCheckItem"
+  | "useRemoveIt"
+  | "usePutBack"
+  | "useRemoveAndPause"
+  | "usePhotosToCheck"
+  | "usePutPhotoBack"
+  | "useRemovePhoto"
 >;
 
 /** The most Today lists; the rest are on the page. */
@@ -38,6 +47,37 @@ function itemOf(key: string | null | undefined): { kind: Kind; id: string } | nu
   const [, kind, id] = /^(post|comment)-(.+)$/.exec(key ?? "") ?? [];
   return kind && id ? { kind: kind as Kind, id } : null;
 }
+
+/** Who added a photo, in words: null for one the team did. */
+const addedName = (photo: PhotoToCheck) =>
+  photo.addedBy ? (photo.addedBy.name ?? t("community.check.someone")) : null;
+
+/** A photo in an address. */
+const photoOf = (key: string | null | undefined) => /^photo-(.+)$/.exec(key ?? "")?.[1] ?? null;
+
+export function photoRowOf(photo: PhotoToCheck): CheckRow {
+  const name = addedName(photo) ?? t("community.check.yourPhoto");
+  return {
+    key: `photo-${photo.id}`,
+    name,
+    why: t("community.check.inPhoto"),
+    line: [name, whenSaid(photo.askedAt)].join(" · "),
+  };
+}
+
+/** Everything that waits, in one list: the newest first, as the host gives each. */
+function rowsOf(items: readonly CheckItem[], photos: readonly PhotoToCheck[]): CheckRow[] {
+  return [
+    ...items.map((item) => ({ at: item.since ?? "", row: rowOf(item) })),
+    ...photos.map((photo) => ({ at: photo.askedAt, row: photoRowOf(photo) })),
+  ]
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .map(({ row }) => row);
+}
+
+/** Someone may look at posts and not at photos (`photos:check`): for them, none wait. */
+const photosFailed = (error: unknown) =>
+  error && refusalOf(error).kind !== "forbidden" ? refusalOf(error).message : null;
 
 export function rowOf(item: CheckItem): CheckRow {
   const [first] = item.reports;
@@ -62,21 +102,23 @@ export function ToCheckToday({
   community,
   links,
 }: {
-  community: Pick<CheckHooks, "useToCheck">;
+  community: Pick<CheckHooks, "useToCheck" | "usePhotosToCheck">;
   links?: ScreenLinks;
 }) {
   const waiting = community.useToCheck();
-  if (waiting.isPending) return null;
+  const photos = community.usePhotosToCheck();
+  if (waiting.isPending || photos.isPending) return null;
   if (waiting.error || !waiting.data) {
     return <FieldError>{refusalOf(waiting.error).message}</FieldError>;
   }
-  const { items, more } = waiting.data;
-  if (!items.length) return null;
+  const failed = photosFailed(photos.error);
+  const rows = rowsOf(waiting.data.items, photos.data?.items ?? []);
+  if (!rows.length) return failed ? <FieldError>{failed}</FieldError> : null;
   return (
     <TodaySection
       title={t("community.check.title")}
-      countLabel={`${items.length}${more ? "+" : ""}`}
-      hasAction={items.length > ON_TODAY && links !== undefined}
+      countLabel={`${rows.length}${waiting.data.more ? "+" : ""}`}
+      hasAction={rows.length > ON_TODAY && links !== undefined}
       action={
         <Button variant="ghost" size="touch" onClick={() => links?.go(links.screen("check"))}>
           {t("community.check.all")}
@@ -84,7 +126,7 @@ export function ToCheckToday({
       }
       content={
         <CheckRows
-          rows={items.slice(0, ON_TODAY).map(rowOf)}
+          rows={rows.slice(0, ON_TODAY)}
           onOpen={(key) => links?.go(links.screen("check", key))}
         />
       }
@@ -99,11 +141,13 @@ export function ToCheckScreen({
 }: {
   community: CheckHooks;
   links?: ScreenLinks;
-  /** The one the address opens: "post-…" or "comment-…". */
+  /** The one the address opens: "post-…", "comment-…" or "photo-…". */
   recordId?: string;
 }) {
   const waiting = community.useToCheck();
+  const photos = community.usePhotosToCheck();
   const [open, setOpen] = useState(() => itemOf(recordId));
+  const [photoId, setPhotoId] = useState(() => photoOf(recordId));
   const item = community.useCheckItem(open);
   const removeIt = community.useRemoveIt();
   const putBack = community.usePutBack();
@@ -115,6 +159,7 @@ export function ToCheckScreen({
     setSaid(null);
     setRefused(null);
     setOpen(itemOf(key));
+    setPhotoId(photoOf(key));
   };
   async function answer(call: () => Promise<unknown>, then: Said): Promise<void> {
     setRefused(null);
@@ -128,14 +173,37 @@ export function ToCheckScreen({
     }
   }
 
+  const photo = photos.data?.items.find((one) => one.id === photoId);
+  if (photo) {
+    return (
+      <PhotoToCheckScreen
+        key={photo.id}
+        community={community}
+        photo={photo}
+        links={links}
+        onBack={() => setPhotoId(null)}
+        onReload={() => photos.refetch?.()}
+        onDone={(message) => {
+          setPhotoId(null);
+          setSaid({ message });
+          void photos.refetch?.();
+        }}
+      />
+    );
+  }
+
   if (!open || !item.data) {
     const problem = open ? item.error : waiting.error;
+    const ready = waiting.data && !photos.isPending ? waiting.data : null;
     return (
       <CheckListView
-        rows={!open && waiting.data ? waiting.data.items.map(rowOf) : null}
+        rows={!open && ready ? rowsOf(ready.items, photos.data?.items ?? []) : null}
         more={!open && waiting.data?.more === true}
         said={said}
-        refused={refused ?? (problem ? refusalOf(problem).message : null)}
+        refused={
+          refused ??
+          (problem ? refusalOf(problem).message : open ? null : photosFailed(photos.error))
+        }
         onOpen={openOne}
       />
     );
@@ -220,6 +288,78 @@ export function ToCheckScreen({
           message: t("community.check.pausedNow", { name: first }),
           onPutBack: back,
         })
+      }
+    />
+  );
+}
+
+function PhotoToCheckScreen({
+  community,
+  photo,
+  links,
+  onBack,
+  onReload,
+  onDone,
+}: {
+  community: Pick<CheckHooks, "usePutPhotoBack" | "useRemovePhoto">;
+  photo: PhotoToCheck;
+  links?: ScreenLinks | undefined;
+  onBack: () => void;
+  /** Asks for the photos again: an address lapses in a few minutes. */
+  onReload: () => void;
+  onDone: (message: string) => void;
+}) {
+  const remove = community.useRemovePhoto();
+  const putBack = community.usePutPhotoBack();
+  const [asking, setAsking] = useState(false);
+  /** The address that did not load: a new one is tried by itself. */
+  const [broken, setBroken] = useState<string | null>(null);
+  const [refused, setRefused] = useState<string | null>(null);
+  async function answer(call: () => Promise<unknown>, message: string): Promise<void> {
+    setRefused(null);
+    try {
+      await call();
+      onDone(message);
+    } catch (error) {
+      setRefused(refusalOf(error).message);
+    }
+  }
+  const { addedBy } = photo;
+  const name = addedName(photo);
+  const when = whenSaid(photo.askedAt);
+  return (
+    <CheckPhotoView
+      onBack={onBack}
+      picture={photo.url}
+      broken={broken === photo.url}
+      onBroken={() => setBroken(photo.url)}
+      onReload={() => {
+        setBroken(null);
+        onReload();
+      }}
+      why={[
+        photo.askedByName
+          ? t("community.check.photoAsked", { name: photo.askedByName, when })
+          : t("community.check.photoAskedGone", { when }),
+        t(photo.hidden ? "community.check.photoHidden" : "community.check.photoShown"),
+      ]}
+      addedBy={name ? { name, first: firstName(name) } : null}
+      onPerson={
+        addedBy?.name && links ? () => links.go(links.record("person", addedBy.id)) : undefined
+      }
+      onWhere={links ? () => links.go(links.record(photo.object, photo.record)) : undefined}
+      asking={asking}
+      onAsk={(open) => {
+        setRefused(null);
+        setAsking(open);
+      }}
+      busy={remove.isPending ? "remove" : putBack.isPending ? "back" : null}
+      refused={refused}
+      onRemove={() =>
+        void answer(() => remove.mutateAsync({ id: photo.id }), t("community.check.photoRemoved"))
+      }
+      onPutBack={() =>
+        void answer(() => putBack.mutateAsync({ id: photo.id }), t("community.check.photoKept"))
       }
     />
   );

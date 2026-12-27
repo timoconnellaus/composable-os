@@ -13,6 +13,7 @@ import { defineOperation, type HandlerContext } from "../operation.ts";
 import { parseGrants } from "../pack-roles.ts";
 import { ROLES } from "../principals.ts";
 import { checkGrants, checkPackRole } from "./user.ts";
+import { checkLocations, managerGrants } from "./user-places.ts";
 
 const inviteSchema = z.object({
   id: z.string(),
@@ -22,6 +23,10 @@ const inviteSchema = z.object({
   packRole: z.string().nullable(),
   /** Permissions granted one by one (ADR 0449). */
   permissions: z.array(z.string()),
+  /** They will be a manager (ADR 2461). */
+  manager: z.boolean(),
+  /** The locations they will work at; empty: everywhere. */
+  locations: z.array(z.string()),
   invitedBy: z.string(),
   createdAt: z.string(),
   expiresAt: z.string(),
@@ -37,6 +42,8 @@ const toInvite = (row: InviteRow, now: string): z.infer<typeof inviteSchema> => 
   role: row.role,
   packRole: row.pack_role,
   permissions: parseGrants(row.granted_permissions),
+  manager: row.manager,
+  locations: parseGrants(row.locations),
   invitedBy: row.invited_by,
   createdAt: row.created_at,
   expiresAt: row.expires_at,
@@ -56,22 +63,49 @@ const accessInput = {
     .max(20)
     .default([])
     .describe("Permissions granted one by one (user.grantablePermissions lists them)"),
+  manager: z
+    .boolean()
+    .default(false)
+    .describe("Make them a manager (user.setManager): a member with a manager's permissions"),
+  locations: z
+    .array(z.string().min(1).max(64))
+    .max(100)
+    .default([])
+    .describe("The locations they work at (user.setLocations); empty: everywhere"),
 };
 
 /** What an invite will give, checked as user.setPackRole and user.setPermissions check it. */
 async function checkAccess(
   ctx: HandlerContext,
-  input: { role: (typeof ROLES)[number]; packRole: string | null; permissions: string[] },
+  input: {
+    role: (typeof ROLES)[number];
+    packRole: string | null;
+    permissions: string[];
+    manager: boolean;
+    locations: string[];
+  },
 ) {
+  if (input.manager && (input.packRole !== null || input.role !== "member")) {
+    throw new ValidationError("A manager is a member, with no fixed role", { field: "manager" });
+  }
+  const locations = await checkLocations(ctx, input.locations, "locations");
+  if (locations.length && input.role === "admin") {
+    throw new ValidationError("An admin works everywhere", { field: "locations" });
+  }
   const packRole =
     input.packRole === null
       ? null
       : await checkPackRole(ctx, input.packRole, input.role, "packRole");
-  const permissions = await checkGrants(ctx, input.permissions, "permissions", packRole);
+  const asked = await checkGrants(ctx, input.permissions, "permissions", packRole);
+  const permissions = input.manager
+    ? [...new Set([...asked, ...(await managerGrants(ctx.db))])].sort()
+    : asked;
   return {
     role: packRole !== null ? ("viewer" as const) : input.role,
     pack_role: packRole,
     granted_permissions: permissions.length ? JSON.stringify(permissions) : null,
+    manager: input.manager,
+    locations: locations.length ? JSON.stringify(locations) : null,
   };
 }
 
@@ -87,11 +121,18 @@ async function pendingInvite(db: Kysely<CoreDatabase>, id: string) {
   return row;
 }
 
-const audited = (row: Pick<InviteRow, "email" | "role" | "pack_role" | "granted_permissions">) => ({
+const audited = (
+  row: Pick<
+    InviteRow,
+    "email" | "role" | "pack_role" | "granted_permissions" | "manager" | "locations"
+  >,
+) => ({
   email: row.email,
   role: row.role,
   packRole: row.pack_role,
   permissions: parseGrants(row.granted_permissions),
+  ...(row.manager ? { manager: true } : {}),
+  ...(row.locations ? { locations: parseGrants(row.locations) } : {}),
 });
 
 export const userInvites = defineOperation({

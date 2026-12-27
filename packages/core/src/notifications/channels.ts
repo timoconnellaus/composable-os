@@ -11,8 +11,8 @@ import { host } from "@composable-os/hosts/active";
 import { productName } from "@composable-os/product";
 import type { Kysely } from "kysely";
 import type {
+  ConnectionChannelId,
   DeliveryOutcome,
-  ExternalChannelId,
   NotificationChannel,
   NotificationDeliveryContext,
   NotificationRecord,
@@ -33,13 +33,13 @@ export interface ChannelTarget {
  * Slack is dormant since stage 73 step 9 deleted its gatekeepers and the fake's Slack workspace
  * (ADR 1310 decision 29): no connection can serve it, so nothing is posted. Kept for a later port.
  */
-export const CHANNEL_RESOURCE_PATTERNS: Record<ExternalChannelId, readonly string[]> = {
+export const CHANNEL_RESOURCE_PATTERNS: Record<ConnectionChannelId, readonly string[]> = {
   email: ["email-send://sender/:address", "fake://outbox/:address"],
   slack: ["slack-post://workspace/:teamId", "fake://slack/:address"],
 };
 
 /** Connection vendors an admin may pick per channel. */
-export const CHANNEL_VENDORS: Record<ExternalChannelId, readonly string[]> = {
+export const CHANNEL_VENDORS: Record<ConnectionChannelId, readonly string[]> = {
   email: ["email-send", "fake"],
   slack: ["slack", "slack-post", "fake"],
 };
@@ -47,7 +47,7 @@ export const CHANNEL_VENDORS: Record<ExternalChannelId, readonly string[]> = {
 /** The bound resource of `connectionId` a channel sends through, or why there is none. */
 export async function resolveChannelTarget(
   db: Kysely<CoreDatabase>,
-  channel: ExternalChannelId,
+  channel: ConnectionChannelId,
   connectionId: string,
 ): Promise<{ target: ChannelTarget } | { problem: string }> {
   const row = await db

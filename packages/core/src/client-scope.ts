@@ -40,6 +40,11 @@ export interface ClientScope {
    * set by the entry with the scope; absent or null, none (`currentProduct`, product.ts).
    */
   readonly product?: string | null;
+  /**
+   * Whether the client's staff have the one side menu (its environment's `COS_SIDE_MENU`, ADR
+   * 2700), set by the entry with the scope; absent, they do not (`sideMenuOn`, product.ts).
+   */
+  readonly sideMenu?: boolean;
 }
 
 /** The part of `AsyncLocalStorage` this uses (workerd's, under nodejs_compat). */

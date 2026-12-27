@@ -22,7 +22,9 @@
 import {
   addDays,
   type ClientHolding,
+  createFileUpload,
   dateIn,
+  type FileToUpload,
   forgetAfter,
   formatClock,
   formatClockValue,
@@ -36,6 +38,17 @@ import {
   weekOf,
 } from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
+import type {
+  certificateCheck,
+  certificateDrop,
+  certificateHold,
+  certificateRemove,
+  certificateSave,
+  certificateShow,
+  certificatesAsked,
+  certificatesPerson,
+  certificatesTeam,
+} from "../certificate-tools.ts";
 import type {
   addException,
   hoursWeek,
@@ -216,6 +229,15 @@ export type RosteringOperations = {
   "x.rostering.checklistDone": { kind: "mutation" } & Io<typeof checklistDone>;
   "x.rostering.checklistRuns": { kind: "query" } & Io<typeof checklistRuns>;
   "x.rostering.checklistCorrect": { kind: "mutation" } & Io<typeof checklistCorrect>;
+  "x.rostering.certificatesAsked": { kind: "query" } & Io<typeof certificatesAsked>;
+  "x.rostering.certificateSave": { kind: "mutation" } & Io<typeof certificateSave>;
+  "x.rostering.certificateRemove": { kind: "mutation" } & Io<typeof certificateRemove>;
+  "x.rostering.certificatesTeam": { kind: "query" } & Io<typeof certificatesTeam>;
+  "x.rostering.certificatesPerson": { kind: "query" } & Io<typeof certificatesPerson>;
+  "x.rostering.certificateHold": { kind: "mutation" } & Io<typeof certificateHold>;
+  "x.rostering.certificateCheck": { kind: "mutation" } & Io<typeof certificateCheck>;
+  "x.rostering.certificateShow": { kind: "mutation" } & Io<typeof certificateShow>;
+  "x.rostering.certificateDrop": { kind: "mutation" } & Io<typeof certificateDrop>;
 };
 
 type Name = keyof RosteringOperations & string;
@@ -365,6 +387,7 @@ export function warningLabel(code: StaffWarning["code"]): string {
   if (code === "not_qualified") return "Not qualified";
   if (code === "outside_hours") return "Outside open hours";
   if (code === "client_busy") return "Client already booked";
+  if (code === "certificate") return "Certificate missing";
   return "Nobody on it";
 }
 
@@ -377,6 +400,7 @@ export function canGoPast(code: StaffWarning["code"]): boolean {
 export function warningSetIn(code: StaffWarning["code"]): string | null {
   if (code === "unavailable") return "Set in “Time off”.";
   if (code === "not_qualified") return "Set in “Who may do what”.";
+  if (code === "certificate") return "Set in “Certificates”.";
   return null;
 }
 
@@ -523,6 +547,7 @@ const HOST_RULES = [
   "checklist_incomplete",
   "checklist_open",
   "human_only",
+  "certificate",
 ] as const;
 
 /**
@@ -728,6 +753,16 @@ export const ROSTERING_HOOKS_CALL = {
   useDuties: ["record.list"],
   useDutySeries: ["record.list"],
   useChecklists: ["checklist.list"],
+  useCertificatesAsked: ["x.rostering.certificatesAsked"],
+  useCertificateSave: ["x.rostering.certificateSave"],
+  useCertificateRemove: ["x.rostering.certificateRemove"],
+  useCertificatesTeam: ["x.rostering.certificatesTeam"],
+  useCertificatesPerson: ["x.rostering.certificatesPerson"],
+  useCertificateHold: ["x.rostering.certificateHold"],
+  useCertificateFile: ["x.rostering.certificateHold"],
+  useCertificateCheck: ["x.rostering.certificateCheck"],
+  useCertificateShow: ["x.rostering.certificateShow"],
+  useCertificateDrop: ["x.rostering.certificateDrop"],
 } as const;
 
 /**
@@ -1036,6 +1071,53 @@ function allRosteringHooks(
     useChecklists() {
       return useQuery(api.query("checklist.list", {}));
     },
+    /** What the business asks its staff for; for a rosterer, the work and roles to choose from. */
+    useCertificatesAsked(enabled = true) {
+      return useQuery({ ...api.query("x.rostering.certificatesAsked", {}), enabled });
+    },
+    /** A rosterer: ask for a certificate, or change one asked for. */
+    useCertificateSave() {
+      return useMutation(api.mutation("x.rostering.certificateSave"));
+    },
+    /** A rosterer: stop asking for one. */
+    useCertificateRemove() {
+      return useMutation(api.mutation("x.rostering.certificateRemove"));
+    },
+    /** A rosterer: how everyone stands, kept no longer than it is on screen. */
+    useCertificatesTeam(enabled = true) {
+      return useQuery({ ...api.query("x.rostering.certificatesTeam", {}), enabled, gcTime: 0 });
+    },
+    /** One person's certificates (your own when nobody is named), kept only while on screen. */
+    useCertificatesPerson(account?: string) {
+      return useQuery({
+        ...api.query("x.rostering.certificatesPerson", account ? { account } : {}),
+        gcTime: 0,
+      });
+    },
+    /** Add a certificate somebody holds. Its number and dates are forgotten once the call is over. */
+    useCertificateHold() {
+      return useMutation({ ...api.mutation("x.rostering.certificateHold"), gcTime: 0 });
+    },
+    /** Send a photo or file of one to the host (ADR 0834); its id is what `useCertificateHold` takes. */
+    useCertificateFile() {
+      return useMutation({
+        mutationKey: ["x.rostering.certificateFile"],
+        mutationFn: (file: FileToUpload) => createFileUpload({ baseUrl: api.baseUrl ?? "" })(file),
+        gcTime: 0,
+      });
+    },
+    /** A rosterer: say one has been checked, or no longer is. */
+    useCertificateCheck() {
+      return useMutation(api.mutation("x.rostering.certificateCheck"));
+    },
+    /** Whether one of yours is named on your page. */
+    useCertificateShow() {
+      return useMutation(api.mutation("x.rostering.certificateShow"));
+    },
+    /** Delete one somebody holds, with its file. */
+    useCertificateDrop() {
+      return useMutation(api.mutation("x.rostering.certificateDrop"));
+    },
   };
 }
 
@@ -1121,4 +1203,5 @@ export type HoursWeek = Out<"x.rostering.hoursWeek">;
 export type HoursPerson = HoursWeek["people"][number];
 export type HoursDay = HoursPerson["days"][number];
 export type HoursException = Out<"x.rostering.addException">;
+export * from "./certificates.ts";
 export * from "./hours.ts";

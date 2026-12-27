@@ -15,6 +15,16 @@
     "me.contact.choices",
     "me.contact.setChoices",
     "me.family",
+    "me.family.view",
+    "me.family.add",
+    "me.family.remove",
+    "me.family.signIn",
+    "me.family.statement",
+    "me.family.sign",
+    "me.family.askToSign",
+    "me.family.keepParent",
+    "me.family.tooOldOptions",
+    "me.family.tooOldAnswer",
     "my.list",
     "subscription.list",
     "me.agreements.due",
@@ -24,6 +34,8 @@
     "me.calendarFeed.status",
     "me.calendarFeed.rotate",
     "me.calendarFeed.revoke",
+    "me.health",
+    "me.health.send",
     "credit.mine",
     "giftCard.add"
   ],
@@ -40,6 +52,7 @@
     "native-account-orders",
     "native-account-payment",
     "native-base",
+    "native-health",
     "native-my-agreements"
   ],
   "packages": {

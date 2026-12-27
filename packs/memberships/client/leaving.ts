@@ -39,6 +39,12 @@ export interface LeavingOption {
   bookings?: { title: string; startsAt: string }[] | undefined;
 }
 
+/**
+ * Whether the payment provider has the last day. `pending`: it waits for approval; `unknown` and
+ * `refused`: the host keeps asking for it; null: nothing was asked of it.
+ */
+export type AskedOfProvider = "sent" | "pending" | "unknown" | "refused" | null;
+
 /** What `subscription.leaving` answers for one subscription. */
 export interface SubscriptionLeaving {
   id: string;
@@ -62,6 +68,7 @@ export interface SubscriptionLeaving {
     stayingCosts: number;
     why: string | null;
     proof: string | null;
+    asked: AskedOfProvider;
   } | null;
   answered: { at: string; answer: string | null } | null;
 }
@@ -100,6 +107,7 @@ export interface Cancelled {
   state?: "asked" | "leaving" | "ended" | undefined;
   lastDay?: string | null | undefined;
   fee?: number | undefined;
+  asked: AskedOfProvider;
 }
 
 /** "Mon 1 Mar 2027": a last day is said with its weekday. */
@@ -440,9 +448,19 @@ export function leavingNow(
     };
   }
   const money = (minor: number) => formatMinor(minor, currency);
+  const day = lastDayWords(leaving.lastDay);
+  // Until the provider has it, they are not told that it ends.
+  const waits =
+    leaving.asked === "pending"
+      ? t("gym.memberships.leaving.notApproved", { day })
+      : leaving.asked === "unknown" || leaving.asked === "refused"
+        ? t("gym.memberships.leaving.notConfirmed", { day })
+        : null;
   return {
-    title: t("gym.memberships.leaving.endsTitle", { day: lastDayWords(leaving.lastDay) }),
-    says: leaving.payments.length ? null : t("gym.memberships.leaving.noMorePayments"),
+    title: waits
+      ? t("gym.memberships.leaving.askedTitle")
+      : t("gym.memberships.leaving.endsTitle", { day }),
+    says: waits ?? (leaving.payments.length ? null : t("gym.memberships.leaving.noMorePayments")),
     lines: [
       ...paymentLines(leaving.payments, leaving.lastDay, money),
       ...(leaving.fee > 0

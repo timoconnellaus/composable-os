@@ -133,7 +133,26 @@ export interface SellableSpec {
    * `recurring`, `moves`, `onePerPerson` or `maxPerOrder` (one per order), nor beside `stock`.
    */
   delivery?: DeliverySpec;
+  /** Whether what is sold is used in person or online (stage 171, ADR 2310), see UsedInSpec. */
+  usedIn?: UsedInSpec;
 }
+
+/**
+ * Where what is bought is used (stage 171, ADR 2310). The phone app sells only what is used in
+ * person, by card on the payment provider's page: the app stores let goods and services used
+ * outside an app be paid for that way, and want anything used inside one sold through them.
+ *
+ * - `in_person`: every record is (a room, a class pass, a shirt).
+ * - `online`: none is (a course, a video).
+ * - `{ online: [...] }`: in person, but for a record one of these is true of: the first of the
+ *   `first` paths with a value (a field, or through up to two relations) is among `in`.
+ *
+ * Left out: `online`, so nothing is sold in the app until its pack says it may be.
+ */
+export type UsedInSpec =
+  | "in_person"
+  | "online"
+  | { online: readonly { first: readonly string[]; in: readonly (string | boolean)[] }[] };
 
 /** Where goods are sold (stage 37 decision 3, ADR 0682): a select field holds one of these. */
 export const SOLD_IN = ["online", "in_person", "both"] as const;
@@ -252,6 +271,13 @@ export function sellableFinance(finance: FinanceSpec | undefined): {
  *   buyer nothing about who has that address), and is given its Person when the payment is
  *   verified, by the rule a guest's order uses. The customer field must not be `required`; the
  *   host keeps it set in every state but `held`. Without it, a guest cannot buy the object.
+ * - `hold`: a number setting of the extension: the minutes the record is held while it is paid for
+ *   (stage 171). Left out or empty: as long as any unpaid order lasts (Settings, Orders).
+ * - `paidAt`: a read-only datetime field the host writes the moment of the payment into.
+ * - `tool`: what the extension's own tool may send `order.startHeld` for a customer besides the
+ *   fields they write (stage 171): `price`, the price of one, which the tool works out where no
+ *   path says it (a room's price by length and time), and `sets`, fields of the record that a
+ *   customer reads and only a tool sets. Nobody else's call may send either.
  * - `holdCap`: a number setting of the extension: the percent of the claimed record's places that
  *   unpaid guest holds may take at once (at least one). Over it a guest is told to try again soon.
  */
@@ -265,6 +291,9 @@ export interface MovesSpec {
   order?: string;
   guest?: boolean;
   holdCap?: { setting: string };
+  hold?: { setting: string };
+  paidAt?: string;
+  tool?: { price?: boolean; sets?: readonly string[] };
 }
 
 /**
@@ -332,6 +361,11 @@ export interface RecurringSpec {
    * and, optionally, the plan's own fields that take their place. See PlanPayDaySpec.
    */
   payDay?: PlanPayDaySpec;
+  /**
+   * What happens to a subscription when its holder gets too old for the plan (stage 163, ADR 2233).
+   * See PlanTooOldSpec. The plan declares `ages`.
+   */
+  tooOld?: PlanTooOldSpec;
   /**
    * What someone pays once, on joining (stage 160, ADR 2200): another object of this extension,
    * each record one fee of one plan. The host adds them to the first payment, each as its own
@@ -421,6 +455,8 @@ export const PLAN_PRICE_MAX_COUNT: Readonly<Record<"week" | "month" | "year", nu
  * - `lengthUnit`: a select of exactly PLAN_PRICE_LENGTHS (empty: none), and `length`, a number: how
  *   long the price lasts. A price paid `once` needs one, in weeks or months.
  * - `next`: optional, a relation to the price it moves to when its length is over.
+ * - `after`: optional, a relation to the price somebody moves to when they stop being who this one is
+ *   for (`whoCan`, stage 170): empty, the plan's usual one.
  * - `shown`: optional, a select with the value `shown`: any other is a price only staff see and sell.
  *   The object's own `public` must leave the others out: a customer buys only what they may read.
  * - `order`: optional, a number: the order prices are listed in.
@@ -439,6 +475,7 @@ export interface PlanPricesSpec {
   lengthUnit: string;
   length: string;
   next?: string;
+  after?: string;
   shown?: string;
   order?: string;
   saleWindow?: { from?: string; until?: string };
@@ -465,6 +502,21 @@ export interface PlanPayDayFields {
   date: string;
   first: string;
 }
+
+/**
+ * What happens on the birthday someone gets too old for a plan (ADR 2233), by the plan's own fields:
+ * `what`, a select of exactly `PLAN_TOO_OLD` (empty: as Settings, Ages and families, says);
+ * `plan`, a relation to the plan object, the plan they move to; `price`, a relation to its prices'
+ * object, the price they pay from then (empty: that plan's only one). The host tells the family
+ * before, with the day and the price, and does it.
+ */
+export interface PlanTooOldSpec {
+  what: string;
+  plan: string;
+  price?: string;
+}
+/** Move them to a plan, end the plan, or ask the family. */
+export const PLAN_TOO_OLD = ["move", "end", "ask"] as const;
 
 /** The longest cooling-off period the host keeps (days); a longer setting reads as this. */
 export const MAX_COOLING_OFF_DAYS = 90;
@@ -586,6 +638,29 @@ export const sellableManifestSchema = z
       .strict()
       .optional(),
     onePerPerson: fieldName.optional(),
+    usedIn: z
+      .union([
+        z.enum(["in_person", "online"]),
+        z
+          .object({
+            online: z
+              .array(
+                z
+                  .object({
+                    first: z.array(z.string().min(1).max(130)).min(1).max(4),
+                    in: z
+                      .array(z.union([z.string().max(100), z.boolean()]))
+                      .min(1)
+                      .max(20),
+                  })
+                  .strict(),
+              )
+              .min(1)
+              .max(6),
+          })
+          .strict(),
+      ])
+      .optional(),
     moves: z
       .object({
         held: z.string().min(1).max(100),
@@ -600,6 +675,12 @@ export const sellableManifestSchema = z
         order: fieldName.optional(),
         guest: z.boolean().optional(),
         holdCap: z.object({ setting: fieldName }).strict().optional(),
+        hold: z.object({ setting: fieldName }).strict().optional(),
+        paidAt: fieldName.optional(),
+        tool: z
+          .object({ price: z.boolean().optional(), sets: z.array(fieldName).max(20).optional() })
+          .strict()
+          .optional(),
       })
       .strict()
       .optional(),
@@ -639,6 +720,7 @@ export const sellableManifestSchema = z
             lengthUnit: fieldName,
             length: fieldName,
             next: fieldName.optional(),
+            after: fieldName.optional(),
             shown: fieldName.optional(),
             order: fieldName.optional(),
             saleWindow: z
@@ -683,6 +765,10 @@ export const sellableManifestSchema = z
           .optional(),
         payDay: z
           .object({ settings: payDayFields, plan: payDayFields.optional() })
+          .strict()
+          .optional(),
+        tooOld: z
+          .object({ what: fieldName, plan: fieldName, price: fieldName.optional() })
           .strict()
           .optional(),
         grants: z
@@ -867,6 +953,9 @@ export function checkObjectSellable(
     if (sellable.recurring.payDay) {
       checkPayDay(m, object, name, sellable.recurring.payDay, `${path}.recurring.payDay`, contract);
     }
+    if (sellable.recurring.tooOld) {
+      checkTooOld(m, object, name, sellable.recurring, `${path}.recurring.tooOld`, contract);
+    }
     if (sellable.recurring.grants) {
       checkRecurringGrants(
         m,
@@ -910,6 +999,18 @@ export function checkObjectSellable(
   }
   if (sellable.grants) checkGrants(m, name, object, sellable.grants, `${path}.grants`, contract);
   if (sellable.moves) checkMoves(m, name, object, sellable.moves, `${path}.moves`, contract);
+  if (typeof sellable.usedIn === "object") {
+    for (const [i, clause] of sellable.usedIn.online.entries()) {
+      for (const at of clause.first) {
+        if (!resolveFieldPath(m, object, at)) {
+          contract(
+            `${path}.usedIn.online.${i}`,
+            `"${at}" must be a field of ${name}, or <relation>.<field> through up to two relations`,
+          );
+        }
+      }
+    }
+  }
   if (sellable.goods || sellable.delivery) checkGoods(m, name, object, path, contract);
   if (sellable.finance) {
     checkFinance(m, name, object, sellable.finance, `${path}.finance`, contract);
@@ -1151,6 +1252,35 @@ function checkMoves(
     const order = field(moves.order);
     if (order?.type !== "text" || order.many || !order.readOnly) {
       contract(`${path}.order`, `"${moves.order}" must be a readOnly text field of ${name}`);
+    }
+  }
+  if (moves.paidAt !== undefined) {
+    const paidAt = field(moves.paidAt);
+    if (paidAt?.type !== "datetime" || paidAt.many || !paidAt.readOnly) {
+      contract(`${path}.paidAt`, `"${moves.paidAt}" must be a readOnly datetime field of ${name}`);
+    }
+  }
+  if (moves.hold) {
+    const settings = m.settings ?? {};
+    const setting = Object.hasOwn(settings, moves.hold.setting)
+      ? settings[moves.hold.setting]
+      : undefined;
+    if (setting?.type !== "number") {
+      contract(
+        `${path}.hold.setting`,
+        `"${moves.hold.setting}" must be a number setting of ${m.id}`,
+      );
+    }
+  }
+  if (moves.tool?.price && moves.price) {
+    contract(`${path}.tool.price`, "The price is a path or a setting, or the tool's: not both");
+  }
+  for (const [i, local] of (moves.tool?.sets ?? []).entries()) {
+    const kept = [moves.order, moves.paidAt, sellable.price, object.states?.field];
+    if (!field(local) || kept.includes(local) || local === object.customer?.field) {
+      contract(`${path}.tool.sets.${i}`, `"${local}" must be a field of ${name} a tool may set`);
+    } else if (!object.customer?.read.includes(local)) {
+      contract(`${path}.tool.sets.${i}`, `"${local}" must be one its customer reads`);
     }
   }
   if (moves.price) {
@@ -1742,6 +1872,15 @@ function checkPlanPrices(
       );
     }
   }
+  if (prices.after !== undefined) {
+    const f = field(prices.after);
+    if (f?.type !== "relation" || f.many || f.to !== `${m.id}.${local}`) {
+      contract(
+        `${path}.after`,
+        `"${prices.after}" must be a relation (one record) to ${m.id}.${local}`,
+      );
+    }
+  }
   for (const key of ["contract", "stops"] as const) {
     const named = prices[key];
     if (named === undefined) continue;
@@ -1846,6 +1985,42 @@ function checkPayDay(
         `"${named.date}" must be a number ${what} from 1 to at most 28: every month has the day`,
       );
     }
+  }
+}
+
+/** `recurring.tooOld` against the plan's own fields it names (ADR 2233). */
+function checkTooOld(
+  m: ExtensionManifest,
+  plan: ObjectManifest,
+  name: string,
+  recurring: NonNullable<SellableManifest["recurring"]>,
+  path: string,
+  contract: (path: string, message: string) => void,
+): void {
+  const { tooOld, prices } = recurring;
+  if (!tooOld) return;
+  if (!plan.ages) contract(path, `${name} needs ages: without them nobody is too old for it`);
+  const find = (key: string) =>
+    Object.hasOwn(plan.fields, key) ? (plan.fields[key] as FieldSpecLike) : undefined;
+  if (!offersExactly(find(tooOld.what), PLAN_TOO_OLD)) {
+    contract(
+      `${path}.what`,
+      `"${tooOld.what}" must be a select field of ${name} offering ${PLAN_TOO_OLD.join(", ")}`,
+    );
+  }
+  const own = (object: string) => (object.includes(".") ? object : `${m.id}.${object}`);
+  const names = (key: string, to: string) => {
+    const field = plan.fields[key];
+    return field?.type === "relation" && !field.many && field.to === own(to);
+  };
+  if (!names(tooOld.plan, name)) {
+    contract(`${path}.plan`, `"${tooOld.plan}" must be a relation of ${name} to one ${own(name)}`);
+  }
+  if (tooOld.price && (!prices || !names(tooOld.price, prices.object))) {
+    contract(
+      `${path}.price`,
+      `"${tooOld.price}" must be a relation of ${name} to one of its prices (recurring.prices)`,
+    );
   }
 }
 

@@ -12,7 +12,8 @@
 // Web only: the app shows a subscription and opens the website for the rest (ADR 0714).
 import {
   type AccountSubscription,
-  accountErrorWords,
+  askErrorWords,
+  askedWords,
   canCancel,
   canResume,
   isLive,
@@ -88,15 +89,18 @@ export function MySubscriptions<S extends AccountSubscription>({
     return empty === null ? null : <p className="text-muted-foreground text-sm">{empty}</p>;
   }
 
-  async function act(run: () => Promise<unknown>, done: string) {
+  async function act(what: "cancel" | "resume", run: () => Promise<unknown>, done?: string) {
     setProblem(null);
     setSaid(null);
     try {
-      await run();
-      setSaid(done);
+      const answer = await run();
+      // A pack's own words are for one that went through; the others say what happens now.
+      const { asked } = (answer ?? {}) as { asked?: unknown };
+      const through = !asked || asked === "sent";
+      setSaid(through && done ? done : askedWords(what, answer));
       subscriptions.refetch?.();
     } catch (e) {
-      setProblem(accountErrorWords(e));
+      setProblem(askErrorWords(what, e));
     }
   }
 
@@ -124,11 +128,7 @@ export function MySubscriptions<S extends AccountSubscription>({
                 <Button
                   disabled={busy}
                   onClick={() =>
-                    void act(
-                      () => resume.mutateAsync({ id: sub.id }),
-                      words.resumed ??
-                        "Asked to keep it going. It shows here once the payment provider confirms.",
-                    )
+                    void act("resume", () => resume.mutateAsync({ id: sub.id }), words.resumed)
                   }
                 >
                   {words.resume ?? "Keep it going"}
@@ -150,13 +150,11 @@ export function MySubscriptions<S extends AccountSubscription>({
                     ) {
                       return;
                     }
-                    void act(
-                      () =>
-                        cancel.mutateAsync({
-                          id: sub.id,
-                          reason: say("Cancelled by the {term:customer}"),
-                        }),
-                      "Asked to cancel. It ends when the period does; it shows here once the payment provider confirms.",
+                    void act("cancel", () =>
+                      cancel.mutateAsync({
+                        id: sub.id,
+                        reason: say("Cancelled by the {term:customer}"),
+                      }),
                     );
                   }}
                 >

@@ -4,7 +4,7 @@
 // (approvals/queue.ts), and the records they would create or change join an in-memory overlay
 // that the run's later reads see (approvals/simulation.ts). No statement, audit row or event
 // leaves the pipeline.
-import { Overlay } from "../approvals/simulation.ts";
+import { LayeredOverlay, Overlay } from "../approvals/simulation.ts";
 import type { RecordChange } from "../operation.ts";
 import type { RunOperationRecord, TestNotification } from "./types.ts";
 
@@ -46,6 +46,23 @@ export interface TestSimulation {
    * a call that reaches another runtime). Each would run for real; the step got a placeholder.
    */
   notRun?: { operation: string; note: string }[];
+}
+
+/**
+ * A unit in test mode (ADR 2601): from here, what is simulated is seen by the calls after it, and
+ * `undo` takes it back, so a test shows no write the real run would have undone.
+ */
+export function testUnit(sim: TestSimulation): { undo(): void } {
+  const { overlay } = sim;
+  const lists = [sim.gates, sim.writes, sim.notifications] as { length: number }[];
+  const lengths = lists.map((list) => list.length);
+  sim.overlay = new LayeredOverlay(overlay);
+  return {
+    undo() {
+      sim.overlay = overlay;
+      for (const [i, list] of lists.entries()) list.length = lengths[i] as number;
+    },
+  };
 }
 
 export function createTestSimulation(): TestSimulation {
