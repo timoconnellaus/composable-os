@@ -24,7 +24,7 @@ import { dispatch, runWorkflows, setPreset, withEvents } from "./automation-fixt
 import { rawSql } from "./database.ts";
 import { executionContext } from "./execution-context.ts";
 import { createAdmin, db, newCustomer, refusal, run, unique } from "./helpers.ts";
-import { waitDelivered } from "./jobs.ts";
+import { drainJobs, waitDelivered } from "./jobs.ts";
 import { hostWith } from "./pack-files.ts";
 
 const integrations = integrationRuntime(env);
@@ -354,6 +354,8 @@ describe("who may join, and what it costs", () => {
     const again = await join(mei, paid, { payNow: true, price: 60 });
     expect(again.orderId).not.toBe(first.orderId);
     expect((await page(mei, paid)).challenge.state).toBe("paying");
+    // What earlier tests left to run is run first, so the wait below is for this payment alone.
+    await drainJobs();
     await onThePage(mei, again.orderId);
     await waitDelivered(async () => expect((await page(mei, paid)).challenge.state).toBe("in"), {
       timeout: 15_000,
