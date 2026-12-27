@@ -14,6 +14,7 @@ import { bringManifestSchema, bringOfManifestSchema, gearManifestSchema } from "
 import { worksAtManifestSchema } from "../by-location.ts";
 import { calendarEntryManifestSchema } from "../calendar-entry.ts";
 import { capacityManifestSchema, claimsManifestSchema } from "../capacity.ts";
+import { certificateManifestSchema } from "../certificate.ts";
 import { checklistsManifestSchema } from "../checklists.ts";
 import { circleManifestSchema } from "../circle.ts";
 import { STAGE_TYPES } from "../contract.ts";
@@ -201,6 +202,7 @@ export const objectManifestSchema = z.object({
   bringOf: bringOfManifestSchema.optional(),
   whoCan: whoCanManifestSchema.optional(),
   joined: joinedManifestSchema.optional(),
+  certificate: certificateManifestSchema.optional(),
   needs: needsManifestSchema.optional(),
   needed: neededManifestSchema.optional(),
   healthNotes: healthNotesManifestSchema.optional(),

@@ -22,6 +22,7 @@ export * from "./by-hand.ts";
 export * from "./by-location.ts";
 export * from "./calendar-entry.ts";
 export * from "./capacity.ts";
+export * from "./certificate.ts";
 export * from "./checklists.ts";
 export * from "./circle.ts";
 export * from "./contract.ts";

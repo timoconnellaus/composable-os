@@ -12,6 +12,7 @@ import type { BringOfSpec, BringSpec, GearSpec } from "./bring.ts";
 import type { WorksAtSpec } from "./by-location.ts";
 import type { CalendarEntrySpec } from "./calendar-entry.ts";
 import type { CapacitySpec, ClaimsSpec } from "./capacity.ts";
+import type { CertificateSpec } from "./certificate.ts";
 import type { ChecklistsSpec } from "./checklists.ts";
 import type { CircleSpec } from "./circle.ts";
 import type { DiscountSpec } from "./discount.ts";
@@ -492,6 +493,11 @@ export interface ObjectSpec {
    * 2170): a level, a skill. Names the records that say who has it.
    */
   needed?: NeededSpec;
+  /**
+   * A record of it is a certificate its customer can open and save (see CertificateSpec, ADR
+   * 2351): a level reached. Drawn from the record each time, and never stored.
+   */
+  certificate?: CertificateSpec;
   /**
    * A health-note list (see HealthNotesSpec, ADR 0643): this object's records make a list staff
    * read (a class's bookings), on which the host may mark a yes on someone's health form.

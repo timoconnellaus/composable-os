@@ -1,0 +1,30 @@
+{
+  "name": "levels-grading",
+  "pack": "levels",
+  "skin": "web",
+  "operations": [
+    "x.levels.grading",
+    "x.levels.setGrading",
+    "x.levels.invite",
+    "x.levels.uninvite",
+    "x.levels.grade",
+    "x.levels.undoGrade",
+    "x.levels.find"
+  ],
+  "files": ["for-form.tsx", "grading-day.tsx", "note-form.tsx", "LICENSE"],
+  "dependsOn": [
+    "levels-parts",
+    "ui-badge",
+    "ui-button",
+    "ui-dialog",
+    "ui-empty-state",
+    "ui-field",
+    "ui-select",
+    "ui-setting-sentence",
+    "ui-textarea",
+    "ui-toggle-group"
+  ],
+  "packages": {
+    "@composable-os/pack-levels": "*"
+  }
+}

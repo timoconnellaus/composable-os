@@ -20,9 +20,14 @@ import { NEEDS_MAX_ITEMS, NEEDS_MAX_UNDER } from "./needs-words.ts";
 /** The rule the host refuses with: they do not have what it needs. */
 export const NEEDS_RULE = "needs";
 
-/** What an object with `needs` needs: its document field. `needsField` gives it. */
+/**
+ * What an object with `needs` needs: its document field. `needsField` gives it. `via` (ADR 2350)
+ * is its relation to one record of an object of the same extension that has `needs` too: what an
+ * event needs is asked of whoever buys any of its ticket types, beside what the ticket type needs.
+ */
 export interface NeedsSpec {
   field: string;
+  via?: string;
 }
 
 /**
@@ -37,6 +42,8 @@ export interface NeedsSpec {
  *   as this one. Left out: only itself counts.
  * - `from`: this object's relation fields, in any part, to where a person gets it (a class type, a
  *   one to one). All empty: they ask.
+ * - `called` (ADR 2350): what a person is said to need, in place of a record's own name ("an
+ *   invitation"). Its records are the pack's to ask for: they are no choice in `needs.choices`.
  */
 export interface NeededSpec {
   by: string;
@@ -47,11 +54,14 @@ export interface NeededSpec {
   in?: string;
   order?: string;
   from?: readonly string[];
+  called?: string;
 }
 
 const fieldName = z.string().min(1).max(40);
 
-export const needsManifestSchema = z.object({ field: fieldName }).strict();
+export const needsManifestSchema = z
+  .object({ field: fieldName, via: fieldName.optional() })
+  .strict();
 export type NeedsManifest = z.infer<typeof needsManifestSchema>;
 
 export const neededManifestSchema = z
@@ -64,6 +74,7 @@ export const neededManifestSchema = z
     in: fieldName.optional(),
     order: fieldName.optional(),
     from: z.array(fieldName).min(1).max(5).optional(),
+    called: z.string().min(1).max(60).optional(),
   })
   .strict();
 export type NeededManifest = z.infer<typeof neededManifestSchema>;
@@ -174,6 +185,19 @@ export function checkObjectNeeds(
       `objects.${name}.needs.field`,
       `"${object.needs.field}" must be the document field needsField() gives`,
     );
+  }
+  if (object.needs?.via !== undefined) {
+    const via = own(object, object.needs.via);
+    const to = via?.to?.startsWith(`${m.id}.`)
+      ? m.objects[via.to.slice(m.id.length + 1)]
+      : undefined;
+    if (via?.type !== "relation" || via.many || !to?.needs || to.needs.via !== undefined) {
+      contract(
+        `objects.${name}.needs.via`,
+        `"${object.needs.via}" must be a relation (one record) to an object of this extension ` +
+          "that has `needs` with no `via`",
+      );
+    }
   }
   const spec = object.needed;
   if (!spec) return;

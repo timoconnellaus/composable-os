@@ -5,6 +5,7 @@
 export type Unit = "weeks" | "months";
 export type MovedBy = "coach" | "grading" | "itself";
 export type Style = "belt" | "mark";
+export type InviteWhen = "staff" | "itself";
 
 /** A calendar date, `YYYY-MM-DD`, in the business's own zone. */
 export type Day = string;
@@ -55,6 +56,10 @@ export interface LevelSet {
   style: Style;
   order: number;
   parentsSee: boolean;
+  /** Who invites people to a grading once they are ready: staff, or the pack by itself. */
+  inviteWhen: InviteWhen;
+  /** A level reached is a certificate its person can open and save (ADR 2351). */
+  certificate: boolean;
   /** The class types it is for. Empty: any. */
   classTypes: readonly string[];
   /** In order, lowest first. */
@@ -62,12 +67,18 @@ export interface LevelSet {
   skills: readonly Skill[];
 }
 
+/** How a level was reached: a staff member, before they came, by itself, or passed at a grading. */
+export type Reached = "here" | "elsewhere" | "itself" | "grading";
+
 /** That a person reached a level (a live, given record). */
 export interface Standing {
   id: string;
   personId: string;
   levelId: string;
   since: Day;
+  how?: Reached;
+  /** Who gave it, by name. */
+  by?: string | null;
 }
 
 /** That a person has a skill (a live, done record). */
@@ -127,6 +138,10 @@ export function levelOf(
   }
   return null;
 }
+
+/** Whether a level reached is a certificate: the business gives them, and it was reached here. */
+export const isCertificate = (set: Pick<LevelSet, "certificate">, standing: Standing) =>
+  set.certificate && standing.how !== undefined && standing.how !== "elsewhere";
 
 /** Classes of `types` (any, when empty) attended on a later day than `after`. */
 export function attended(
@@ -294,4 +309,22 @@ export function holdsSkill(
   const state = skillState(skill, records, personId, today);
   if (state.done) return { holds: true, reason: "ok" };
   return { holds: false, reason: state.doneId ? "ran_out" : "not_done" };
+}
+
+/** The most classes and skills somebody "nearly ready" still lacks. */
+const NEARLY = { classes: 3, skills: 1 };
+
+/**
+ * Whether somebody who is not ready may well be by `day` (a grading's): at most one skill and
+ * three classes left, and any time at their level up by then.
+ */
+export function isNearly(next: NextLevel, day: Day): boolean {
+  const asks = next.skills.length > 0 || next.classes !== null || next.time !== null;
+  return (
+    asks &&
+    !next.ready &&
+    next.skills.filter((skill) => !skill.done).length <= NEARLY.skills &&
+    (!next.classes || next.classes.needed - next.classes.attended <= NEARLY.classes) &&
+    (!next.time || next.time.on <= day)
+  );
 }

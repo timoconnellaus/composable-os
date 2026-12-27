@@ -44,6 +44,9 @@ export function hostOf(
     classes?: Row[];
     bookings?: Row[];
     withoutBookings?: boolean;
+    /** With Ticketing: these events, with these tickets. */
+    events?: Row[];
+    tickets?: Row[];
     operations?: Fakes;
     people?: typeof PEOPLE;
   } = {},
@@ -51,18 +54,26 @@ export function hostOf(
   const everyone = given.people ?? PEOPLE;
   const absent = given.withoutBookings === true;
   return createTestHost(ext, {
-    ...(absent ? { parts: [] } : {}),
-    records: absent
-      ? {}
-      : {
-          "bookings.classtype": [
-            { id: "ct_juniors", name: "Juniors" },
-            { id: "ct_open", name: "Open mat" },
-          ],
-          "bookings.service": [{ id: "svc_intro", title: "Intro session" }],
-          "bookings.class": given.classes ?? [],
-          "bookings.booking": given.bookings ?? [],
-        },
+    parts: [
+      ...(absent ? [] : ["classes"]),
+      ...(given.events ? ["gradings", ...(absent ? [] : ["gradingClasses"])] : []),
+    ],
+    records: {
+      ...(given.events
+        ? { "ticketing.event": given.events, "ticketing.ticket": given.tickets ?? [] }
+        : {}),
+      ...(absent
+        ? {}
+        : {
+            "bookings.classtype": [
+              { id: "ct_juniors", name: "Juniors" },
+              { id: "ct_open", name: "Open mat" },
+            ],
+            "bookings.service": [{ id: "svc_intro", title: "Intro session" }],
+            "bookings.class": given.classes ?? [],
+            "bookings.booking": given.bookings ?? [],
+          }),
+    },
     operations: {
       "settings.timezone": () => ({ timezone: "Australia/Sydney" }),
       "record.usedBy": () => ({ usedBy: [] }),

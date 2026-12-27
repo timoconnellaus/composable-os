@@ -7,7 +7,7 @@ import type { Kysely } from "kysely";
 import { ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
-import { type NeededRecord, neededRecords } from "./facts.ts";
+import { type NeededRecord, neededRecords, needsOfRecords } from "./facts.ts";
 
 /** Refuses a need for something that is not here, or a range that runs backwards or across groups. */
 export async function assertNeeds(
@@ -60,3 +60,39 @@ export async function assertNeedsHere(
 export const needsName = (doc: unknown, object: string, id: string): boolean =>
   needsIn(doc)?.items.some((item) => item.of === object && (item.id === id || item.upTo === id)) ??
   false;
+
+const isValues = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/**
+ * Whether a change to a record only says that something of `extensionId`'s own is needed for it, or
+ * no longer is (ADR 2350): a grading day makes its event need the grading's invitation. Nothing else
+ * may be written with it, and what the record needs of anybody else is there as it was and no easier
+ * to meet. Such a change, made by a person's own tool, is that person's act (pipeline.ts).
+ */
+export async function onlyOwnNeeds(
+  db: Kysely<CoreDatabase>,
+  extensionId: string,
+  input: unknown,
+): Promise<boolean> {
+  if (!isValues(input) || typeof input.object !== "string" || typeof input.id !== "string") {
+    return false;
+  }
+  const object = getObject(input.object);
+  const field = object?.needs?.field;
+  if (!object || !field || !isValues(input.values)) return false;
+  const named = Object.keys(input.values);
+  if (named.length !== 1 || named[0] !== field) return false;
+  const found = (await needsOfRecords(db, object, [input.id])).get(input.id);
+  if (!found) return false;
+  const before = found.needs;
+  const after = needsIn(input.values[field]);
+  const others = (needs: Needs | null) =>
+    (needs?.items ?? []).filter((item) => getObject(item.of)?.extension !== extensionId);
+  const kept = others(before);
+  if (JSON.stringify(others(after)) !== JSON.stringify(kept)) return false;
+  // Beside "any of these" an own item would be one more way in for everybody.
+  return (
+    !after || (after.match === "all" && (after.under === null || after.under === before?.under))
+  );
+}

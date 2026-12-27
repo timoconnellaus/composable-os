@@ -13,6 +13,7 @@ import {
   type BringOfManifest,
   type CalendarEntryManifest,
   type CapacityManifest,
+  type CertificateManifest,
   type ChecklistsManifest,
   type CircleManifest,
   type ClaimsManifest,
@@ -150,6 +151,8 @@ export interface ObjectDefinitionJson {
   /** What someone must have first, and what can be needed (stage 157, ADR 2170). */
   needs?: NeedsManifest;
   needed?: NeededManifest;
+  /** A certificate its customer keeps (stage 175, ADR 2351), as declared. */
+  certificate?: CertificateManifest;
   /** A health-note list (stage 44, ADR 0643), as declared. */
   healthNotes?: { list: string; person: string };
   /** Records that book a Person (stage 146, ADR 2060), as declared. */
@@ -1914,6 +1917,7 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
       ...(object.definition.whoCan ? { whoCan: object.definition.whoCan } : {}),
       ...(object.definition.joined ? { joined: object.definition.joined } : {}),
       ...(object.definition.needs ? { needs: object.definition.needs } : {}),
+      ...(object.definition.certificate ? { certificate: object.definition.certificate } : {}),
       ...(object.definition.needed ? { needed: object.definition.needed } : {}),
       ...(object.definition.healthNotes ? { healthNotes: object.definition.healthNotes } : {}),
       ...(object.definition.personRules ? { personRules: object.definition.personRules } : {}),

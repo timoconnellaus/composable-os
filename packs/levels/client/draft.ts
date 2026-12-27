@@ -38,6 +38,8 @@ export interface SetForm {
   kind: "levels" | "skill";
   style: "belt" | "mark";
   parentsSee: boolean;
+  inviteWhen: "staff" | "itself";
+  certificate: boolean;
   classTypes: string[];
   levels: LevelForm[];
   skill: SkillForm;
@@ -85,6 +87,8 @@ export const formFrom = (template: Template): SetForm => ({
   kind: template.kind,
   style: template.style,
   parentsSee: true,
+  inviteWhen: "staff",
+  certificate: false,
   classTypes: [],
   levels: template.levels.map((level) => newLevel(level.name, level.color)),
   skill: newSkill(),
@@ -110,6 +114,8 @@ export const formOf = (set: OneSet): SetForm => ({
   kind: set.kind,
   style: set.style,
   parentsSee: set.parentsSee,
+  inviteWhen: set.inviteWhen,
+  certificate: set.certificate,
   classTypes: [...set.classTypes],
   levels: set.levels.map((level) => ({
     key: level.id,
@@ -225,6 +231,9 @@ export function inputOf(form: SetForm): { input: SaveInput } | { problem: Proble
       kind: form.kind,
       style: form.style,
       parentsSee: form.parentsSee,
+      ...(form.kind === "skill"
+        ? {}
+        : { inviteWhen: form.inviteWhen, certificate: form.certificate }),
       classTypes: form.classTypes,
       levels,
       skill,

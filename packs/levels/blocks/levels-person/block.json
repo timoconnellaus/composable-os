@@ -7,7 +7,13 @@
     "x.levels.tickSkill",
     "x.levels.untick",
     "x.levels.move",
-    "x.levels.undoMove"
+    "x.levels.undoMove",
+    "x.levels.grade",
+    "x.levels.undoGrade",
+    "x.levels.nextGradings",
+    "x.levels.invite",
+    "x.levels.uninvite",
+    "record.certificate"
   ],
   "files": ["person-levels.tsx", "LICENSE"],
   "dependsOn": ["levels-parts"],

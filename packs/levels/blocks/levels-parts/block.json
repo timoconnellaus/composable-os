@@ -7,14 +7,30 @@
     "x.levels.tickSkill",
     "x.levels.untick",
     "x.levels.move",
-    "x.levels.undoMove"
+    "x.levels.undoMove",
+    "x.levels.grade",
+    "x.levels.undoGrade",
+    "x.levels.nextGradings",
+    "x.levels.invite",
+    "x.levels.uninvite",
+    "record.certificate",
+    "x.levels.find"
   ],
-  "files": ["groups.tsx", "parts.tsx", "person-view.tsx", "LICENSE"],
+  "files": [
+    "certificate.tsx",
+    "find-person.tsx",
+    "groups.tsx",
+    "parts.tsx",
+    "person-view.tsx",
+    "LICENSE"
+  ],
   "dependsOn": [
     "ui-badge",
     "ui-button",
     "ui-checkbox",
+    "ui-dialog",
     "ui-field",
+    "ui-input",
     "ui-item",
     "ui-select",
     "ui-setting-sentence",

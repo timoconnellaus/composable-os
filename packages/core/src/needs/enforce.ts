@@ -36,7 +36,7 @@ import {
   type NeedFacts,
   type NeedFrom,
   needFacts,
-  needsOfRecords,
+  needsAskedOf,
   whereFrom,
 } from "./facts.ts";
 
@@ -206,15 +206,14 @@ export async function enforceNeedsEntry(
   const id = await pathReader(ctx, object, after).read(spec.of);
   const targetId = id === UNREADABLE ? null : idIn(id);
   if (!targetId) return;
-  const found = (await needsOfRecords(ctx.db, target, [targetId])).get(targetId);
-  if (!found?.needs) return;
-  await judge(ctx, {
-    title: found.title,
-    needs: found.needs,
-    personId: idIn(after[spec.person]),
-    past,
-    day: () => dayOfEntry(ctx, object, after),
-  });
+  for (const found of (await needsAskedOf(ctx.db, target, [targetId])).get(targetId) ?? []) {
+    await judge(ctx, {
+      ...found,
+      personId: idIn(after[spec.person]),
+      past,
+      day: () => dayOfEntry(ctx, object, after),
+    });
+  }
 }
 
 /** Checks what is being bought, for the person who will hold it: a plan started, a pass bought. */
@@ -228,11 +227,15 @@ export async function enforceNeedsPurchase(
     const object = getObject(name);
     if (!object?.needs) continue;
     const ids = items.filter((item) => item.object === name).map((item) => item.id);
-    for (const { title, needs } of (await needsOfRecords(ctx.db, object, ids)).values()) {
-      if (!needs) continue;
+    // What two ticket types of one event both ask is asked once.
+    const asked = new Map(
+      [...(await needsAskedOf(ctx.db, object, ids)).values()]
+        .flat()
+        .map((one) => [JSON.stringify(one), one]),
+    );
+    for (const one of asked.values()) {
       await judge(ctx, {
-        title,
-        needs,
+        ...one,
         personId: participantId,
         past: new Set(past),
         day: () => businessDayAt(ctx.db, ctx.now),

@@ -15,6 +15,7 @@ import { checkObjectByHand } from "../by-hand.ts";
 import { checkObjectByLocation } from "../by-location.ts";
 import { checkObjectCalendarEntry } from "../calendar-entry.ts";
 import { checkObjectCapacity, checkObjectClaims } from "../capacity.ts";
+import { checkObjectCertificate } from "../certificate.ts";
 import { checkObjectChecklists } from "../checklists.ts";
 import { checkObjectCircle } from "../circle.ts";
 import { type HostModuleName, SUPPORTED_CONTRACT_VERSIONS } from "../contract.ts";
@@ -632,6 +633,7 @@ function validateWhole(
     checkObjectBring(m, name, object, contract);
     checkObjectWhoCan(m, name, object, contract);
     checkObjectNeeds(m, name, object, contract);
+    checkObjectCertificate(m, name, object, contract);
     checkObjectHealthNotes(m, name, object, contract);
     checkObjectPersonRules(m, name, object, contract);
     checkObjectStates(m, name, object, contract);

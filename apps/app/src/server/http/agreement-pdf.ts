@@ -10,6 +10,9 @@
 //   GET /api/agreements/versions/<agv_…>.pdf          staff: agreement.version.pdf (a blank form)
 //   GET /api/v1/agreements/versions/<agv_…>.pdf
 //
+//   GET /api/certificates/<object>/<id>.pdf           a record's certificate (stage 175, ADR 2351):
+//   GET /api/v1/certificates/<object>/<id>.pdf        record.certificate, for staff or a customer
+//
 // The public gets the answer any unknown acceptance gets: not found.
 
 import {
@@ -20,14 +23,22 @@ import {
   ForbiddenError,
   OperationError,
 } from "@composable-os/core";
-import { type AgreementPdf, agreementPdf } from "@composable-os/pdf";
+import {
+  type AgreementPdf,
+  agreementPdf,
+  type CertificatePdf,
+  certificatePdf,
+  readPicture,
+} from "@composable-os/pdf";
 
 const ACCEPTANCE = /^\/api(?:\/v1)?\/agreements\/acceptances\/(aga_[A-Za-z0-9_-]{1,60})\.pdf$/;
 const VERSION = /^\/api(?:\/v1)?\/agreements\/versions\/(agv_[A-Za-z0-9_-]{1,60})\.pdf$/;
+const CERTIFICATE =
+  /^\/api(?:\/v1)?\/certificates\/([a-z][A-Za-z0-9_.-]{1,80})\/([A-Za-z0-9_-]{1,64})\.pdf$/;
 
 /** Whether `pathname` is one of the download routes' (either prefix). */
 export function isAgreementPdfPath(pathname: string): boolean {
-  return /^\/api(?:\/v1)?\/agreements\//.test(pathname);
+  return /^\/api(?:\/v1)?\/(?:agreements|certificates)\//.test(pathname);
 }
 
 function failure(error: unknown): Response {
@@ -76,7 +87,8 @@ async function serve(request: Request, options: PdfOptions): Promise<Response> {
   const { pathname } = new URL(request.url);
   const acceptance = ACCEPTANCE.exec(pathname)?.[1];
   const version = VERSION.exec(pathname)?.[1];
-  if (!acceptance && !version) return notFound();
+  const [, object, record] = CERTIFICATE.exec(pathname) ?? [];
+  if (!acceptance && !version && !(object && record)) return notFound();
   if (request.method !== "GET") {
     return new Response(JSON.stringify({ error: { code: "invalid_input", message: "Use GET" } }), {
       status: 405,
@@ -88,7 +100,11 @@ async function serve(request: Request, options: PdfOptions): Promise<Response> {
     const staff = ctx.principal === undefined;
     let name: string;
     let input: Record<string, string>;
-    if (version) {
+    if (object && record) {
+      if (!staff && ctx.principal?.kind !== "customer") return notFound();
+      name = "record.certificate";
+      input = { object, id: record };
+    } else if (version) {
       // A blank form is staff's; anyone else is told nothing exists.
       if (!staff) return notFound();
       name = "agreement.version.pdf";
@@ -105,8 +121,12 @@ async function serve(request: Request, options: PdfOptions): Promise<Response> {
     const result = (await coreInvoker.invokeByName(name, input, ctx)) as {
       filename: string;
       document: AgreementPdf;
+      certificate?: CertificatePdf;
+      logo?: string | null;
     };
-    const bytes = agreementPdf(result.document);
+    const bytes = result.certificate
+      ? certificatePdf(result.certificate, result.logo ? await readPicture(result.logo) : null)
+      : agreementPdf(result.document);
     const filename = result.filename.replace(/[^A-Za-z0-9._-]/g, "-");
     return new Response(bytes, {
       status: 200,

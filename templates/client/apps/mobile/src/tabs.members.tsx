@@ -37,7 +37,7 @@ import { PlansScreen } from "./blocks/memberships-native-plans/plans-screen.tsx"
 import type { AppTab } from "./blocks/native-app/app-shell.tsx";
 import { TrainingTab } from "./blocks/programs-native-training/training-tab.tsx";
 import { eventOpener } from "./blocks/ticketing-native-events/calendar-opener.tsx";
-import { eventsPart } from "./blocks/ticketing-native-events/events-part.tsx";
+import { eventsPart, openEvent } from "./blocks/ticketing-native-events/events-part.tsx";
 import { addToPhone } from "./calendar.ts";
 import { lastLocation } from "./last-location.ts";
 import { messageUs } from "./message-us.ts";
@@ -132,8 +132,9 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
           pay: hooks.pay,
         }),
         training: <TrainingTab programs={hooks.programs} />,
-        // Their level and what is left for the next, and a parent's children's.
-        trainingParts: [levelsPart(hooks.levels)],
+        // Their level and what is left for the next, a parent's children's, and a grading any of them
+        // is invited to, which opens the event to book it.
+        trainingParts: [levelsPart(hooks.levels, { event: openEvent(events) })],
         bookings: hooks.bookings,
         hours: hooks.hours,
         // Shown once the business has more than one location.

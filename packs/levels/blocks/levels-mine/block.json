@@ -2,9 +2,15 @@
   "name": "levels-mine",
   "pack": "levels",
   "skin": "web",
-  "operations": ["x.levels.mine"],
+  "operations": [
+    "x.levels.mine",
+    "x.levels.myGradings",
+    "x.levels.answerInvitation",
+    "x.levels.nextClasses",
+    "record.certificate"
+  ],
   "files": ["my-levels.tsx", "LICENSE"],
-  "dependsOn": ["levels-parts", "ui-badge", "ui-card", "ui-field"],
+  "dependsOn": ["levels-parts", "ui-badge", "ui-button", "ui-card", "ui-dialog", "ui-field"],
   "packages": {
     "@composable-os/pack-levels": "*",
     "lucide-react": "1.67.0"
