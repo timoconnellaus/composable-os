@@ -1,11 +1,10 @@
-// Whether there is a one side menu (ADR 2700), read by every page's heading: with none, the hook answers
-// null and asks the host for nothing. So too on a page the shell refuses, which is drawn before
-// the shell's context is made (no person in it).
+// Where a page reads the side menu from (ADR 2700): the host's answer, null until it is read. On a page
+// the shell refuses, drawn before the shell's context is made (no person in it), it asks for nothing.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-let context: { user?: { id: string }; sideMenu?: boolean } = {};
+let context: { user?: { id: string } } = {};
 vi.mock("@tanstack/react-router", async (original) => ({
   ...(await original<typeof import("@tanstack/react-router")>()),
   useRouteContext: () => context,
@@ -27,7 +26,7 @@ function answer(): string {
   );
 }
 
-describe("whether there is a side menu", () => {
+describe("the side menu a page reads", () => {
   beforeEach(() => {
     client = new QueryClient();
   });
@@ -38,15 +37,9 @@ describe("whether there is a side menu", () => {
     expect(client.getQueryCache().findAll({ type: "active" })).toEqual([]);
   });
 
-  it("is none for a product without one, whatever answer is kept", () => {
-    context = { user: { id: "u1" }, sideMenu: false };
-    client.setQueryData(myPlacesQuery("u1").queryKey, { side } as never);
+  it("is the host's answer, null until it is read", () => {
+    context = { user: { id: "u1" } };
     expect(answer()).toBe("null");
-  });
-
-  it("is the host's answer where there is one, and waits for it", () => {
-    context = { user: { id: "u1" }, sideMenu: true };
-    expect(answer()).toBe("&quot;loading&quot;");
     client.setQueryData(myPlacesQuery("u1").queryKey, { side } as never);
     expect(answer()).toContain("&quot;areas&quot;");
   });

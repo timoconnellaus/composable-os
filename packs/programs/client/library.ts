@@ -11,7 +11,7 @@ import {
   withoutLoads,
 } from "../library.ts";
 import { t } from "../messages/en.ts";
-import { cardSummary } from "./class-builder.ts";
+import { cardSummary, MAX_SESSION_BLOCKS } from "./class-builder.ts";
 
 export {
   alreadyIn,
@@ -32,8 +32,7 @@ export {
   writtenMark,
 } from "../library.ts";
 
-/** The most blocks a session holds (the layout's limit). */
-export const MAX_SESSION_BLOCKS = 10;
+export { MAX_SESSION_BLOCKS };
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 

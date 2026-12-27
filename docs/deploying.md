@@ -871,14 +871,6 @@ to where data already is: a bucket cannot be moved by a setting. Given a differe
 `--location` (or a `product.ts` location added later), they say so and carry on. Moving a host's
 data is an export into a new install, which no command does.
 
-
-## The one side menu
-
-A product may have one side menu for its staff app
-([ADR 2700](adr/2700-one-side-menu-behind-a-switch.md)), and every client of it has that menu: there
-is nothing to turn on. The `COS_SIDE_MENU` setting that did is ignored, and a client that still has
-it upgrades as before.
-
 ## In-app AI
 
 Model roles (ADR 0009, ADR 0150), summaries (ADR 0153) and search by meaning (ADR 0154, ADR 0155).
@@ -1158,7 +1150,6 @@ cos client remove gym-a $P --env staging
 - **A running client's settings** (`cos client setting list|set|unset <id> [NAME] [value]`, and
   `cos client add --setting NAME=VALUE`): only `COS_PRODUCT` (at add; later by `cos client
   product set`), `COS_ADDITIONS`, `COS_CLIENT_NAME`, `COS_BUILD_MONTHLY_USD`, `COS_AI`,
-  `COS_SIDE_MENU`,
   `API_ALLOWED_ORIGINS`, `NATIVE_REDIRECT_URIS` and `APPROVAL_EXPIRY_DAYS`, each value checked
   before it is written; replacing or removing one asks for the client's id (or `--yes`). Every other
   setting is refused, at `add` too, with the reason: the deployment's value applies

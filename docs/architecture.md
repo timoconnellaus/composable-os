@@ -709,14 +709,13 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   key maps onto its places (`absorbs`), and the order and labels of record-page tab keys
   (`recordTabs`). It may name the host's own pages its kind of business does not have
   (`without`, [ADR 1440](adr/1440-a-product-leaves-out-a-host-page.md): the gym's Suggested
-  contacts), which the menu puts in no place and the command palette does not offer;
+  contacts), which the menu puts in no place and search does not offer;
   `places.mine` returns their addresses in `leftOut`. A menu may group its places into slices (`slices`, `landing`, `across`; stage 86,
-  ADR 1080), which `places.mine` gives each person and the staff app's frame shows as links across
-  the top (`apps/app/src/components/frame/slice-frame.tsx`). A menu may also have one side menu
-  (`sideMenu`: areas, each with pages; [ADR 2700](adr/2700-one-side-menu-behind-a-switch.md)), which
-  `places.mine` adds as `side` for every client of that product
-  (`packages/core/src/side-menu.ts`); it rearranges the places and opens nothing more, and the app draws
-  it in place of the slices (`apps/app/src/components/frame/side-frame.tsx`, chosen in `useSide`). A
+  ADR 1080), which `places.mine` gives each person: they group Settings and name the app's pages. The
+  menu staff see is the side menu (`sideMenu`: areas, each with pages; [ADR 2700](adr/2700-one-side-menu-behind-a-switch.md)), which
+  `places.mine` gives as `side` (`packages/core/src/side-menu.ts`), a plain one for a product that
+  wrote none; it rearranges the places and opens nothing more, and the app draws it
+  (`apps/app/src/components/frame/side-frame.tsx`). A
   page may join several lists in one, which the app reads and draws at `/page/<page>`
   (`apps/app/src/components/places/mixed-list.tsx`). `gym` (an owner's 19 places in eight
   slices, a coach's 6) and `crm` (no slices) ship; [the products
@@ -815,7 +814,7 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   counted by the dry run first: Deals' participants moved this way. Jobs declares agency, property
   manager, landlord and tenant.
 - **`places.mine`** (stage 79 step 5; `packages/core/src/operations/places.ts`, the arranging in
-  `packages/core/src/places.ts`): the caller's menu, the one answer the sidebar, a place's tab
+  `packages/core/src/places.ts`): the caller's menu, the one answer the side menu, a place's tab
   strip, search, Settings → Your business and the fixed-role shell render. Places in the preset's
   order for the caller's role (`menus[role key]`; a pack role the preset gives no menu gets every
   place holding something it passes), each with tabs of parts (`screen`, `list`, `core`) carrying
@@ -4759,11 +4758,10 @@ reached by links and search only, and a pack's settings name the place they are 
 (`settingsPlace`). The contract check refuses what this replaced (`nav` on a screen,
 `navigation: "main"` and `navigationOrder` on an object) by name. `screens.mine` and
 `schema.objects` carry the suggestion (`place`), and a screen's placement is not part of its gate
-fingerprint. The admin's sidebar renders `places.mine` (step 6, `components/app-sidebar.tsx`):
-one entry per place in the order of the role's menu (a shipped preset's follows its places'), a place of several tabs showing them as a strip over
+fingerprint. The side menu renders `places.mine` (`components/frame/side-frame.tsx`, ADR 2700): a place of several tabs shows them as a strip over
 the page (`components/places/place-tabs.tsx`, links to today's routes, so URLs do not change; a
-list opened on a saved view by `?view=` applies that view), the approvals count on the place
-holding Approvals and the duplicates count on the place holding Duplicates, and no entry for the
+list opened on a saved view by `?view=` applies that view), the approvals count is on the page
+holding Approvals and the duplicates count on the page holding Duplicates (`components/places/place-badges.ts`), and no entry for the
 machinery (Assistant: the header's Ask AI; Automations, Trash, System status: their addresses and
 search; Installed features: Settings, all in Settings → Platform). Settings → Platform is the
 product's too ([ADR 1430](adr/1430-settings-platform-pages-from-the-product.md)): its 13 pages are
@@ -4771,16 +4769,16 @@ written once (`PLATFORM_PAGES` in `products/src/platform-pages.ts`), a menu name
 (`menu.platform`; left out, all of them), `places.mine` gives them to an admin (`platform`) with
 the addresses a product leaves out (`leftOut`, which search does not offer; one list with the pages of ADR 1440), and the
 settings page draws that answer. A page left out is hidden, never forbidden. The fixed-role shell draws the
-same places (`PlacesSidebar`, step 12): a coach's are the preset's coach menu, each holding only
+same menu (`components/screens/fixed-role-shell.tsx`, step 12): a coach's are the preset's coach menu, each holding only
 what the role may open and no record list, and the route guard opens only the routes its places
 give.
 
-**Search over places** (stage 79 step 7): the command palette's Navigate group is built from
+**Search over places** (stage 79 step 7): the menu's search (`components/frame/side-search.tsx`) lists the side menu's pages and, from
 `places.mine` (`placeCommands`, `apps/app/src/lib/places.ts`): every place, every tab of a place
 of more than one (with its place beside it) and every pack settings page and set-up list
 Settings → Your business files by place, each found by its label and by the names its parts had
 before (the tabs' `keywords`, and the older words of a core page). Only what the host gave the
-person, so a role's palette offers only its places. Pages no place holds stay in the palette from
+person, so a role finds only its places. Pages no place holds are found too, from
 the app's own list: the machinery (Assistant, Automations, Trash, System status), Notifications
 and Settings' pages. A tab of several parts shows them one under another on its first part's page,
 under the tab's name (`components/places/later-parts.tsx`): the "To review" tab is Suggested

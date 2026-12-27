@@ -1,4 +1,4 @@
-// Global search for the command palette: `search.global` (FTS5 over people, organisations,
+// Global search for the menu's search: `search.global` (FTS5 over people, organisations,
 // activities and tasks, prefix match as you type), with each hit's route, and `search.hybrid`
 // for hits related by meaning once typing pauses.
 import type { HighlightSegment } from "@composable-os/core";
@@ -56,5 +56,5 @@ export const globalSearch: SearchAdapter = {
   },
 };
 
-/** The adapter the palette uses. */
+/** The adapter search uses. */
 export const searchAdapter: SearchAdapter = globalSearch;
