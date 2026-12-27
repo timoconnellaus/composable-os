@@ -21,6 +21,7 @@ const bookings = createBookingsHooks(
   react,
   fakeClient<BookingsOperations>(BOOKINGS_HOOKS_CALL, {
     "x.bookings.mine": familyBookings,
+    "x.bookings.going": { going: null },
     "x.bookings.whatToBring": socksToBorrow,
     "x.bookings.repeats": familyRepeats,
   }),

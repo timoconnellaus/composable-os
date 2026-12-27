@@ -42,6 +42,7 @@ import { useBookingCancel } from "../bookings-native-timetable/cancel-booking.ts
 import { useClassLink, useClock, withLink } from "../bookings-native-timetable/class-link.tsx";
 import type { ClassViewAction } from "../bookings-native-timetable/class-view.tsx";
 import { StopSheet } from "../bookings-native-timetable/repeat-parts.tsx";
+import { type FaceHooks, WhosGoing } from "../bookings-native-timetable/whos-going.tsx";
 import { type OpenedEntry, useAddToPhone } from "../native-calendar/calendar-screen.tsx";
 import { type EntryFact, EntryPage } from "../native-calendar/entry-page.tsx";
 import { PayStep, usePayOffer } from "../native-pay/pay-step.tsx";
@@ -59,6 +60,7 @@ export type BookingPageHooks = Pick<
   | "useChange"
   | "useWhatToBring"
   | "useChangeGear"
+  | "useGoing"
 > &
   RepeatHooks;
 
@@ -111,7 +113,12 @@ export function BookingPage({
   say,
   refresh,
   addToPhone,
-}: OpenedEntry & { bookings: BookingPageHooks; pay?: PayInApp | undefined }) {
+  photos,
+}: OpenedEntry & {
+  bookings: BookingPageHooks;
+  pay?: PayInApp | undefined;
+  photos?: FaceHooks | undefined;
+}) {
   const child = entry && !entry.person.self ? entry.person.id : null;
   const mine = bookings.useMyBookings(child ? { personId: child } : {});
   const book = bookings.useBook();
@@ -284,6 +291,14 @@ export function BookingPage({
         }
         {...(booking && !cancelledClass ? withLink(footOf(booking), link) : {})}
       >
+        {booking ? (
+          <WhosGoing
+            bookings={bookings}
+            photos={photos}
+            klass={{ id: booking.classId, state: booking.classState, endsAt: booking.endsAt }}
+            now={now}
+          />
+        ) : null}
         <WhatToBring bring={bring} />
       </EntryPage>
       <StopSheet steps={steps} />

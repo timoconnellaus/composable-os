@@ -29,33 +29,31 @@ export function packFiles(id: string): Record<string, string> {
   return files;
 }
 
-const GYM: Record<string, Record<string, string>> = {
-  programs: packFiles("programs"),
-  bookings: packFiles("bookings"),
-  memberships: packFiles("memberships"),
-};
-
-/** The extension host of a deployment whose product lists Bookings, Memberships and Programs. */
-export const gymHost: ExtensionHost = hostOf(GYM);
-
-/** The same with Levels, for a gym that asks for a level or a skill first (stage 157). */
-export const levelsHost: ExtensionHost = hostOf({ ...GYM, levels: packFiles("levels") });
-
-function hostOf(packs: Record<string, Record<string, string>>): ExtensionHost {
+/** The extension host of a deployment whose product lists these packs beside the fixture's own. */
+export function hostWith(...ids: string[]): ExtensionHost {
+  const files = new Map(ids.map((id) => [id, packFiles(id)]));
   return {
     ...host,
     shipped: async () => [
-      ...(await host.shipped()).filter((s) => !(s.id in packs)),
-      ...Object.keys(packs).map((id) => ({ id, version: "0.1.0" })),
+      ...(await host.shipped()).filter((s) => !files.has(s.id)),
+      ...ids.map((id) => ({ id, version: "0.1.0" })),
     ],
-    commitShipped: (id) =>
-      packs[id]
+    commitShipped: (id) => {
+      const own = files.get(id);
+      return own
         ? host.commit({
             id,
-            files: packs[id],
+            files: own,
             message: `Shipped ${id} 0.1.0`,
             author: { name: "Composable OS", email: "release@composableos.dev" },
           })
-        : host.commitShipped(id),
+        : host.commitShipped(id);
+    },
   };
 }
+
+/** The extension host of a deployment whose product lists Bookings, Memberships and Programs. */
+export const gymHost: ExtensionHost = hostWith("bookings", "memberships", "programs");
+
+/** The same with Levels, for a gym that asks for a level or a skill first (stage 157). */
+export const levelsHost: ExtensionHost = hostWith("bookings", "memberships", "programs", "levels");

@@ -75,6 +75,9 @@ out on purpose), and the Home feed that puts posts beside what's on (16).
 1. The scope (ADR 2090).
 2. The pack, its screens and the gym.
 
+**Since stage 156 (2026-12-25)** the feed is on Home with news and photos, others see the writer's
+picture beside a post, and staff post from Your posts in Community.
+
 ## Status
 
 - **Step 1** — built — PR #1321 — The scope: the `circle`
