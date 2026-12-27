@@ -409,8 +409,9 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // Whether a Person already had something sold once each, moved out of orders/once.ts (stage 187).
   "orders/had-once.ts": [1, WHY.host],
   // The free class (ADR 2470): how many places of a class went free, and whether this Person, or
-  // somebody who is the same, had theirs. The answer to a visitor never says which.
-  "free-first/index.ts": [4, WHY.host],
+  // somebody who is the same, had theirs, by record and by what they gave: a signed-in customer's own
+  // addresses, numbers and name are read for that. The answer to a visitor never says which.
+  "free-first/index.ts": [7, WHY.host],
   "orders/guests.ts": [1, WHY.host],
   "orders/holds.ts": [1, WHY.host],
   // A paid order's `sold` movements (stage 37, ADR 0680): the order's own lines, joined to its
