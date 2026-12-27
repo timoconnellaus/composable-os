@@ -12,7 +12,9 @@ import {
   type WindowNumber,
   windowBoundSchema,
   windowChecks,
+  type WindowNumberFrom,
   windowNumber,
+  windowNumberFrom,
 } from "./states.ts";
 
 /**
@@ -67,6 +69,34 @@ export interface CapacitySpec {
   showSetting?: string;
   going?: GoingSpec;
   releaseOnRefund?: boolean;
+  keeps?: CapacityKeepsSpec;
+}
+
+/**
+ * Places a record has that are not given out for now (stage 173, ADR 2333), kept by the host as a
+ * hold on its counter, so that every count of what is left already leaves them out. The object has
+ * no pool, and one object claims its places.
+ *
+ * - `each`: so many places for each person giving it: `first`, a relation to one record on the
+ *   record itself, and each record of `also.object` that points here through `also.on` in one of
+ *   `also.in`. Its places are then `number` times how many there are, never more than its own
+ *   `places`. While `number` is empty (or 0), its own places alone count. Taking a person off never
+ *   removes anyone who has a place: nobody new gets in until there is room.
+ *   `young` gives those under an age a number of their own: somebody uses up a part of one person
+ *   giving it (one of 4, or one of 10), and the parts may not come to more than there are. Their
+ *   age is on the day the claimant's `agesOf.on` names; somebody whose age is not known counts as
+ *   young.
+ * - `staff`: so many places only staff can give out, let go at `until`. A place staff gave somebody
+ *   (`made`, the claimant's field that says who on the staff made it, has a value) is one of them.
+ */
+export interface CapacityKeepsSpec {
+  each?: {
+    number: WindowNumberFrom;
+    first: string;
+    also?: { object: string; on: string; in: readonly string[] };
+    young?: { under: WindowNumberFrom; number: WindowNumberFrom };
+  };
+  staff?: { number: WindowNumberFrom; until: WindowBound; made: string };
 }
 
 const fieldName = z.string().max(40);
@@ -89,9 +119,96 @@ export const capacityManifestSchema = z
       .strict()
       .optional(),
     releaseOnRefund: z.boolean().optional(),
+    keeps: z
+      .object({
+        each: z
+          .object({
+            number: windowNumberFrom,
+            first: fieldName,
+            also: z
+              .object({
+                object: z.string().min(1).max(81),
+                on: fieldName,
+                in: z.array(z.string().min(1).max(100)).min(1).max(10),
+              })
+              .strict()
+              .optional(),
+            young: z.object({ under: windowNumberFrom, number: windowNumberFrom }).strict().optional(),
+          })
+          .strict()
+          .optional(),
+        staff: z
+          .object({ number: windowNumberFrom, until: windowBoundSchema, made: fieldName })
+          .strict()
+          .optional(),
+      })
+      .strict()
+      .refine((k) => k.each !== undefined || k.staff !== undefined, "Name each or staff")
+      .optional(),
   })
   .strict();
 export type CapacityManifest = z.infer<typeof capacityManifestSchema>;
+
+/** Reports problems with `objects.<name>.capacity.keeps` through `contract`. */
+function checkKeeps(
+  m: ExtensionManifest,
+  name: string,
+  object: ObjectManifest,
+  keeps: NonNullable<CapacityManifest["keeps"]>,
+  path: string,
+  contract: (path: string, message: string) => void,
+): void {
+  const { checkNumber, checkBound } = windowChecks(m, object, name, contract);
+  const localOf = (ref: string | undefined) =>
+    ref?.startsWith(`${m.id}.`) ? ref.slice(m.id.length + 1) : ref;
+  const oneTo = (on: ObjectManifest | undefined, field: string) => {
+    const spec = on && Object.hasOwn(on.fields, field) ? on.fields[field] : undefined;
+    return spec?.type === "relation" && !spec.many ? localOf(spec.to) : undefined;
+  };
+  if (object.capacity?.pool !== undefined) {
+    contract(path, "Places drawn from a pool cannot be kept back: the pool counts them too");
+  }
+  const claimants = Object.values(m.objects).filter(
+    (o) => o.claims && oneTo(o, o.claims.on) === name,
+  );
+  const claimant = claimants[0];
+  if (claimants.length !== 1 || !claimant) {
+    contract(path, `One object of this extension must claim the places of ${name}`);
+  }
+  if (keeps.each) {
+    const { each } = keeps;
+    checkNumber(each.number, `${path}.each.number`);
+    if (oneTo(object, each.first) === undefined) {
+      contract(`${path}.each.first`, `"${each.first}" must be a relation (one record) of ${name}`);
+    }
+    if (each.also) {
+      const other = m.objects[localOf(each.also.object) as string];
+      const values = (other?.states ? (other.fields[other.states.field]?.options ?? []) : []).map(
+        (o) => o.value,
+      );
+      if (oneTo(other, each.also.on) !== name || !each.also.in.every((s) => values.includes(s))) {
+        contract(
+          `${path}.each.also`,
+          `"${each.also.object}" must be an object of this extension with these states whose "${each.also.on}" points to ${name}`,
+        );
+      }
+    }
+    if (each.young) {
+      checkNumber(each.young.under, `${path}.each.young.under`);
+      checkNumber(each.young.number, `${path}.each.young.number`);
+      if (claimant && !claimant.agesOf?.on) {
+        contract(`${path}.each.young`, "What claims the places must say whose age counts (agesOf)");
+      }
+    }
+  }
+  if (keeps.staff) {
+    checkNumber(keeps.staff.number, `${path}.staff.number`);
+    checkBound(keeps.staff.until, `${path}.staff.until`);
+    if (claimant && !Object.hasOwn(claimant.fields, keeps.staff.made)) {
+      contract(`${path}.staff.made`, `"${keeps.staff.made}" is not a field of what claims them`);
+    }
+  }
+}
 
 /** Reports problems with `objects.<name>.capacity` through `contract`. */
 export function checkObjectCapacity(
@@ -159,6 +276,7 @@ export function checkObjectCapacity(
       contract(`${path}.lowAt`, 'A setting that may be "low" needs lowAt');
     }
   }
+  if (capacity.keeps) checkKeeps(m, name, object, capacity.keeps, `${path}.keeps`, contract);
   if (capacity.going) {
     const { setting, until, when } = capacity.going;
     const settings = m.settings ?? {};

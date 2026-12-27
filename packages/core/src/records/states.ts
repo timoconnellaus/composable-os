@@ -419,7 +419,7 @@ function ruleSources(rules: RuleSet): string[] {
       continue;
     }
     paths.push(bound.at);
-    for (const part of [bound.daysBefore, bound.minutesBefore, bound.zone]) {
+    for (const part of [bound.daysBefore, bound.minutesBefore, bound.minutesAfter, bound.zone]) {
       if (typeof part === "string") paths.push(part);
       else if (typeof part === "object" && part.field) paths.push(part.field);
     }

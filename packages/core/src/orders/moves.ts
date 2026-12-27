@@ -23,6 +23,7 @@
 import { listWords } from "@composable-os/sdk";
 import { type GuestAcceptance, guestMinorNotice } from "../agreements/enforce.ts";
 import { gearForHeld } from "../bring/enforce.ts";
+import { keptBack } from "../capacity/keeps.ts";
 import { normaliseCustomerEmail, sameEmailPeople } from "../customers/accounts.ts";
 import type { Deal } from "../discounts/deal.ts";
 import {
@@ -463,7 +464,9 @@ export async function startHeld(ctx: HandlerContext, input: StartHeldInput): Pro
       const raw = await reader.setting(moves.holdCap.setting);
       const percent =
         typeof raw === "number" && Number.isFinite(raw) && raw >= 0 ? raw : DEFAULT_HOLD_PERCENT;
-      const places = Number(capacity?.places ?? 0);
+      // Places kept back are not given out, and their own hold is nobody's (ADR 2333).
+      const kept = await keptBack(ctx.db, target, on);
+      const places = Number(capacity?.places ?? 0) - kept;
       const cap = Math.max(1, Math.ceil((places * percent) / 100));
       // Signed-in members' own unpaid holds are not the guests': the trigger counts every unpaid
       // hold, so they are added to what it may count (read now; a member's hold made at the same
@@ -491,7 +494,7 @@ export async function startHeld(ctx: HandlerContext, input: StartHeldInput): Pro
           .executeTakeFirst()) as { n?: number } | undefined;
         members = Number(counted?.n ?? 0);
       }
-      ctx.write(guardStatement("held_cap", target, on, cap + members));
+      ctx.write(guardStatement("held_cap", target, on, cap + members + (kept ? 1 : 0)));
     }
   }
   // A guardian's purchase for a child holds to the live link at commit (ADR 0540).

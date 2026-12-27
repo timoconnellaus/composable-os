@@ -548,7 +548,7 @@ export function buildViews(state: SchemaState): ViewBuild {
     columns.push(...foreign.columns);
     const joins = [...foreign.joins];
     if (object.definition.capacity) {
-      const capacity = capacityView(object.name);
+      const capacity = capacityView(object.name, object.definition.capacity.keeps !== undefined);
       columns.push(...capacity.columns);
       joins.push(...capacity.joins);
     }
@@ -636,7 +636,7 @@ function liveViewSql(object: ObjectState, own: FieldState[]): string {
     `JOIN core_publish_version pub ON pub.object_type = ${sqlString(object.name)} AND pub.record_id = t.id AND ${currentVersion()}`,
   ];
   if (object.definition.capacity) {
-    const view = capacityView(object.name);
+    const view = capacityView(object.name, object.definition.capacity.keeps !== undefined);
     columns.push(...view.columns);
     joins.push(...view.joins);
   }
@@ -743,7 +743,7 @@ function documentPathType(
  * counter, joined by primary key. `available` is the fewer of the record's and the pool's places
  * left, null when both are unlimited.
  */
-function capacityView(object: string): { joins: string[]; columns: string[] } {
+function capacityView(object: string, keeps: boolean): { joins: string[]; columns: string[] } {
   const name = `'${object.replaceAll("'", "''")}'`;
   // SQLite's scalar max and min are Postgres's greatest and least (no argument here is null).
   const [max, min] = ["greatest", "least"];
@@ -754,7 +754,10 @@ function capacityView(object: string): { joins: string[]; columns: string[] } {
       "LEFT JOIN core_capacity capp ON capp.object_type = cap.pool_object_type AND capp.record_id = cap.pool_record_id",
     ],
     columns: [
-      `coalesce(cap.held, 0) AS ${CAPACITY_COLUMNS.held}`,
+      // What is kept back (ADR 2333) is held on the counter too, for nobody.
+      keeps
+        ? `coalesce(cap.held, 0) - coalesce((SELECT kept.quantity FROM core_capacity_claim kept WHERE kept.id = 'kept:' || ${name} || ':' || t.id AND kept.state = 'held'), 0) AS ${CAPACITY_COLUMNS.held}`
+        : `coalesce(cap.held, 0) AS ${CAPACITY_COLUMNS.held}`,
       `coalesce(cap.taken, 0) AS ${CAPACITY_COLUMNS.taken}`,
       `CASE WHEN cap.places IS NULL AND capp.places IS NULL THEN NULL WHEN capp.places IS NULL THEN ${left("cap")} WHEN cap.places IS NULL THEN ${left("capp")} ELSE ${min}(${left("cap")}, ${left("capp")}) END AS ${CAPACITY_COLUMNS.available}`,
     ],
@@ -1104,6 +1107,7 @@ function capacityDefinition(object: ObjectState, own: FieldState[]): ObjectDefin
         }
       : {}),
     releaseOnRefund: declared.releaseOnRefund ?? true,
+    ...(declared.keeps ? { keeps: declared.keeps } : {}),
   };
 }
 

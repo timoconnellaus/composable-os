@@ -34,6 +34,7 @@ import {
 } from "@composable-os/sdk";
 import { sameJson } from "../ai/sorted-json.ts";
 import { addDaysToDate } from "../automations/cron.ts";
+import { keptBack } from "../capacity/keeps.ts";
 import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import type { ObjectDefinition, RecurringDefinition } from "../fields/types.ts";
@@ -1387,7 +1388,8 @@ export async function seriesChanged(
   for (const plan of plans) {
     // Booked meanwhile, or given back: the plan no longer holds and the change is tried again.
     if (generated.capacity) {
-      ctx.write(guardStatement("claimed", generated.name, plan.id, plan.claimed));
+      const kept = await keptBack(ctx.db, generated.name, plan.id);
+      ctx.write(guardStatement("claimed", generated.name, plan.id, plan.claimed + kept));
     }
     if (plan.action === "update") {
       await records().update(ctx, generated, plan.id, plan.values, {
@@ -1440,7 +1442,7 @@ export async function seriesChanged(
   }
 }
 
-/** Places held and taken on a record (0 when its object has no capacity). */
+/** Places people hold and have taken on a record (0 when its object has no capacity). */
 export async function claimedOn(ctx: HandlerContext, object: ObjectDefinition, id: string) {
   if (!object.capacity) return 0;
   const row = await ctx.db
@@ -1449,7 +1451,7 @@ export async function claimedOn(ctx: HandlerContext, object: ObjectDefinition, i
     .where("object_type", "=", object.name)
     .where("record_id", "=", id)
     .executeTakeFirst();
-  return row ? row.held + row.taken : 0;
+  return row ? row.held + row.taken - (await keptBack(ctx.db, object.name, id)) : 0;
 }
 
 /** A closure's valid range, or null. */
@@ -1603,8 +1605,10 @@ export async function closureWritten(
     "recurring.close",
   );
   for (const t of targets) {
-    if (t.generated.capacity)
-      ctx.write(guardStatement("claimed", t.generated.name, t.id, t.claimed));
+    if (t.generated.capacity) {
+      const kept = await keptBack(ctx.db, t.generated.name, t.id);
+      ctx.write(guardStatement("claimed", t.generated.name, t.id, t.claimed + kept));
+    }
     const values = { ...t.told, [t.stateField]: t.cancel };
     await records().update(ctx, t.generated, t.id, values, { by: "host" });
   }

@@ -15,6 +15,7 @@
 // declares requests (a booking's cancel), until when each enters its first state (in time).
 import { moveOrigins, type WaitlistWay } from "@composable-os/sdk";
 import type { Kysely } from "kysely";
+import { keptBack } from "../capacity/keeps.ts";
 import { waitlistOf } from "../capacity/waitlist.ts";
 import { waitlistWay } from "../capacity/waitlist-offers.ts";
 import { NotFoundError } from "../errors.ts";
@@ -336,7 +337,7 @@ export async function readCapacity(
     status: capacityStatus(withCapacity.capacity, available),
     available,
     places: row?.places ?? null,
-    held: row?.held ?? 0,
+    held: (row?.held ?? 0) - (await keptBack(reader.db, name, id)),
     taken: row?.taken ?? 0,
     show: withCapacity.capacity.show,
     lowAt: object.capacity.lowAt ?? null,

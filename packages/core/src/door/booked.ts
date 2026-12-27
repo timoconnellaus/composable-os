@@ -11,7 +11,7 @@ import type { HandlerContext } from "../operation.ts";
 import { titleOf } from "../operations/record-defaults.ts";
 import { bookedThing } from "../person-stops/enforce.ts";
 import { viewColumnOf } from "../records/columns.ts";
-import { pathReader, windowRefusal } from "../records/windows.ts";
+import { boundMoment, pathReader, windowRefusal } from "../records/windows.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
 
 export interface BookedNow {
@@ -28,6 +28,11 @@ export interface BookedNow {
   marked: boolean;
   /** Whether checking in now may tick it: the move's own window is open. */
   opens: boolean;
+  /**
+   * When checking oneself in for it closed, once it has (ADR 2331): it opens no door, and only
+   * staff tick them. Null while they still may, and once they have come.
+   */
+  closed: string | null;
   /** There is money to pay for it and it has not been paid: it does not open the door by itself. */
   unpaid: boolean;
 }
@@ -66,6 +71,52 @@ async function mayTick(
   if (!move) return false;
   const reader = pathReader(orgReader(ctx.db), object, values);
   return !(await windowRefusal(ctx, reader, move.window, object.label));
+}
+
+/**
+ * The soonest of the moments checking in closes that has passed by `now` (ADR 2331), or null. One
+ * whose number is empty closes nothing; one that is only for those in their state by then
+ * (`madeBefore`) never binds somebody booked later.
+ */
+async function closedSince(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  id: string,
+  values: Record<string, unknown>,
+): Promise<string | null> {
+  const closes = object.personRules?.came?.closes;
+  if (!closes?.length) return null;
+  const org = orgReader(ctx.db);
+  const reader = pathReader(org, object, values);
+  const now = Date.parse(ctx.now);
+  let since: number | undefined;
+  let soonest: number | null = null;
+  for (const one of closes) {
+    const at = await boundMoment(org, reader, one.until);
+    if (at === null || at > now) continue;
+    if (one.madeBefore) {
+      since ??= await enteredAt(ctx, object, id);
+      if (since > at) continue;
+    }
+    if (soonest === null || at < soonest) soonest = at;
+  }
+  return soonest === null ? null : new Date(soonest).toISOString();
+}
+
+/** When a record entered the state it is in (0 when it is not known: as long ago as can be). */
+async function enteredAt(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  id: string,
+): Promise<number> {
+  const row = await ctx.db
+    .selectFrom("core_transition_history")
+    .select("entered_at")
+    .where("object_type", "=", object.name)
+    .where("record_id", "=", id)
+    .where("left_at", "is", null)
+    .executeTakeFirst();
+  return row ? Date.parse(row.entered_at) : 0;
 }
 
 /**
@@ -134,6 +185,7 @@ export async function bookedBetween(
         came,
         marked: came && (!rules.came.at || Boolean(values[rules.came.at])),
         opens: !came && (await mayTick(ctx, object, values)),
+        closed: came ? null : await closedSince(ctx, object, String(row.id), values),
         unpaid: unpaidBy(rules.came.paid, values),
       });
     }

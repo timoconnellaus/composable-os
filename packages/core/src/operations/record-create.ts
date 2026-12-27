@@ -2,6 +2,7 @@ import { CompiledQuery } from "kysely";
 import { sortedJson } from "../ai/sorted-json.ts";
 import { assertHolderCreatable, holderWrite, spenderWrite } from "../allowance/records.ts";
 import { assignOwner, recordAssignment } from "../assignment/index.ts";
+import { settleOnWrite } from "../capacity/keeps.ts";
 import { counterWrite } from "../capacity/records.ts";
 import { foldCodeWords } from "../discounts/words.ts";
 import { objectTableOf } from "../extensions/schema.ts";
@@ -207,6 +208,8 @@ export async function createRecord(
   // The record's capacity counter (ADR 0431), after the record it belongs to.
   const counter = await counterWrite(ctx, object, id, valuesOf(prepared), "create");
   if (counter) ctx.write(counter);
+  const keeps = await settleOnWrite(ctx, object, id, valuesOf(prepared), "create");
+  ctx.write(...keeps.after);
   // A stock record's counter, with nothing on hand: stock comes only by movements (ADR 0680).
   if (object.stock) ctx.write(stockCounterInsert(object.name, id, ctx.now));
   // A holder's terms, and a spender's use (ADR 0493).

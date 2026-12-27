@@ -431,6 +431,7 @@ const REASON_LABELS: Record<DoorReasonCode, string> = {
   closed: "Closed now",
   plan_hours: "Outside their plan's times",
   bookings_only: "Nothing booked now",
+  checkin_closed: "Check-in had closed",
   staffed_only: "Only while staff are here",
   needs: "Something they need first",
   birth_date_needed: "No date of birth",
@@ -605,8 +606,13 @@ async function cameFor(
   person: string,
   location: string,
 ): Promise<BookedNow[]> {
-  const until = new Date(Date.parse(ctx.now) + CAME_BEFORE_MS).toISOString();
-  return bookedBetween(ctx, person, ctx.now, until, location);
+  const ahead = (ms: number) => new Date(Date.parse(ctx.now) + ms).toISOString();
+  // Further ahead only where the business opens its check-in earlier still.
+  const near = ahead(CAME_BEFORE_MS);
+  const until = ahead(VISIT_HOURS * 3_600_000);
+  return (await bookedBetween(ctx, person, ctx.now, until, location)).filter(
+    (b) => b.startsAt < near || b.opens,
+  );
 }
 
 /** Ticks a booking as here, as the host does: the move's own hook writes the visit. */
@@ -648,7 +654,8 @@ export const visitCheckIn = defineOperation({
   name: "visit.checkIn",
   description:
     "Check a person in: they came, with or without something booked. What they are booked into in " +
-    "the next hour, or are in now, is ticked once its own list is open. Someone the door would stop is refused with what " +
+    "the next hour, or are in now, is ticked once its own list is open, even after checking in by " +
+    "themselves has closed. Someone the door would stop is refused with what " +
     "stops them; a person on the staff may let them in anyway, with a reason that is kept. Two " +
     "check-ins within three hours are one visit. Only a person on the staff can do this.",
   input: z.object({ personId, location: locationId, anyway: visitAnyway.optional() }),
@@ -941,7 +948,7 @@ export const meGetIn = defineOperation({
     const asked = way === "code" ? "code" : "desk";
     const alone = nobodyOn(here, asked);
     const reason = way
-      ? (await mayComeIn(ctx, me, here, { asked, why: await hearsOf(ctx, me) })).reason
+      ? (await mayComeIn(ctx, me, here, { asked, self: true, why: await hearsOf(ctx, me) })).reason
       : null;
     return {
       location: placeOf(here),
@@ -1016,6 +1023,7 @@ export const meGetInCode = defineOperation({
     }
     const { reason } = await mayComeIn(ctx, me, here, {
       asked: "code",
+      self: true,
       why: await hearsOf(ctx, me),
     });
     if (reason) {
@@ -1099,7 +1107,11 @@ export const visitArrive = defineOperation({
     if (found.outcome === "locked") return answer("locked", { locked: found.entry });
     if (found.outcome === "not_found") return answer("not_found");
     const { personId } = found;
-    const { reason } = await mayComeIn(ctx, personId, here, { asked: "desk", why: { why: false } });
+    const { reason } = await mayComeIn(ctx, personId, here, {
+      asked: "desk",
+      self: true,
+      why: { why: false },
+    });
     if (reason) {
       await queueDoorEvent(ctx, {
         location,
@@ -1111,7 +1123,7 @@ export const visitArrive = defineOperation({
       return answer("desk");
     }
     const bookings = await cameFor(ctx, personId, location);
-    const next = bookings.find((b) => !b.came);
+    const next = bookings.find((b) => !b.came && !b.closed);
     queueVisit(ctx, {
       personId,
       location,

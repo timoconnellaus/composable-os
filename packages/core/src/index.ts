@@ -363,6 +363,11 @@ export * from "./operations/summary.ts";
 export * from "./operations/support.ts";
 export * from "./operations/task.ts";
 export {
+  type KeepsDueOptions,
+  type KeepsDueResult,
+  runKeepsDue,
+} from "./operations/capacity-keeps.ts";
+export {
   runTimedMovesDue,
   TIMED_MOVE_LOOKBACK_DAYS,
   type TimedMovesDueOptions,

@@ -1,6 +1,7 @@
 import { CompiledQuery } from "kysely";
 import { sortedJson } from "../ai/sorted-json.ts";
 import { followSpenders, holderWrite, spenderWrite } from "../allowance/records.ts";
+import { settleOnWrite } from "../capacity/keeps.ts";
 import { counterWrite } from "../capacity/records.ts";
 import { takenPlaceValues, WAITLIST_FOR } from "../capacity/waitlist.ts";
 import { checklistRecordWritten } from "../checklists/writes.ts";
@@ -366,14 +367,11 @@ export async function updateRecord(
   };
   // Places or pool changed: the counter follows, and the database refuses places below what is
   // held and taken, with the numbers (ADR 0431).
-  const counter = await counterWrite(
-    ctx,
-    object,
-    id,
-    after,
-    prepared.map((p) => p.field.name),
-  );
-  if (counter) ctx.write(counter);
+  const names = prepared.map((p) => p.field.name);
+  const counter = await counterWrite(ctx, object, id, after, names);
+  // What it keeps back is settled again around it (ADR 2333).
+  const keeps = await settleOnWrite(ctx, object, id, after, names);
+  ctx.write(...keeps.before, ...(counter ? [counter] : []), ...keeps.after);
   // A holder's terms follow its record; a spender's move spends or gives back a use (ADR 0493).
   ctx.write(...(await holderWrite(ctx, object, id, before.values, after)));
   ctx.write(...spent.statements);

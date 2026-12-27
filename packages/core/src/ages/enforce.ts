@@ -36,7 +36,7 @@ import { entryAsked, idIn, textIn } from "../records/entry-asked.ts";
 import { callerOf, type Mover } from "../records/transitions.ts";
 import { pathReader, UNREADABLE } from "../records/windows.ts";
 import { isTimezone, loadGeneralSettings } from "../settings.ts";
-import { orgReader, visibleSource } from "../visibility/index.ts";
+import { orgReader, type Reader, visibleSource } from "../visibility/index.ts";
 import { ageInWords, ageOn } from "./dates.ts";
 import { loadAgeSettings } from "./settings.ts";
 import { birthDateOf, businessDayAt } from "./store.ts";
@@ -229,7 +229,7 @@ export async function enforceAgesEntry(
 
 /** The day a record that declares `agesOf` asks an age on: the class's, in the class's own zone. */
 export async function dayOfEntry(
-  ctx: HandlerContext,
+  ctx: Reader & Pick<HandlerContext, "now">,
   object: ObjectDefinition,
   after: Record<string, unknown>,
 ): Promise<string> {

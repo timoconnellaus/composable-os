@@ -9,10 +9,15 @@
 // A booking with money still to pay opens nothing by itself (`personRules.came.paid`): where nothing
 // else lets them in, paying for it is what they are asked to do.
 //
+// Somebody checking themselves in (`self`: the tablet, their own phone) is late once their class's
+// check-in has closed (stage 173, ADR 2331): what they booked then opens nothing, and the tablet
+// sends them to the desk whatever else they hold. A plan that gets them in anyway still opens the
+// door from their own phone. Staff are never bound by it.
+//
 // What a business has not said stops nobody, with one exception: a code opens an empty building, so
 // for the code a location that has not said when staff are on is taken to have nobody on.
 import { flag } from "@composable-os/db";
-import { formatMinor } from "@composable-os/sdk/display";
+import { formatClock, formatMinor } from "@composable-os/sdk/display";
 import type { Kysely } from "kysely";
 import { savedName } from "../ages/enforce.ts";
 import { businessDayAt, personAgeOn } from "../ages/store.ts";
@@ -57,6 +62,7 @@ export const DOOR_REASONS = [
   "closed",
   "plan_hours",
   "bookings_only",
+  "checkin_closed",
   "staffed_only",
   "needs",
   "birth_date_needed",
@@ -241,14 +247,19 @@ const says = (
 /**
  * Whether `personId` may come in at `here` now. `asked: "code"` is the code on their own phone, for
  * a door nobody watches; `"desk"` the tablet or staff, where someone looks. `why`: what the
- * reader may be told of a hold. `past`: reasons staff were shown and let them past; any
+ * reader may be told of a hold. `self`: they check themselves in, with nobody deciding. `past`: reasons staff were shown and let them past; any
  * other still stops them.
  */
 export async function mayComeIn(
   ctx: HandlerContext,
   personId: string,
   here: PlaceNow,
-  options: { asked: "code" | "desk"; why: Hears; past?: readonly DoorReasonCode[] },
+  options: {
+    asked: "code" | "desk";
+    why: Hears;
+    self?: boolean;
+    past?: readonly DoorReasonCode[];
+  },
 ): Promise<MayComeIn> {
   const upcoming = await bookedBetween(
     ctx,
@@ -258,9 +269,15 @@ export async function mayComeIn(
     here.place.id,
   );
   const opens = later(ctx.now, here.door.opensBefore * 60_000);
-  const booked = upcoming.filter((b) => b.startsAt <= opens);
+  const around = upcoming.filter((b) => b.startsAt <= opens);
+  const booked = options.self ? around.filter((b) => !b.closed) : around;
+  const late = booked.length ? undefined : around.find((b) => b.closed);
   const passed: DoorReasonCode[] = [];
-  for await (const reason of reasonsFor(ctx, personId, here, options, upcoming, booked)) {
+  for await (const reason of reasonsFor(ctx, personId, here, options, {
+    upcoming,
+    booked,
+    late,
+  })) {
     if (reason.final || !options.past?.includes(reason.code)) return { reason, passed, booked };
     passed.push(reason.code);
   }
@@ -274,10 +291,15 @@ async function* reasonsFor(
   ctx: HandlerContext,
   personId: string,
   here: PlaceNow,
-  options: { asked: "code" | "desk"; why: Hears },
-  upcoming: readonly BookedNow[],
-  booked: readonly BookedNow[],
+  options: { asked: "code" | "desk"; why: Hears; self?: boolean },
+  theirs: {
+    upcoming: readonly BookedNow[];
+    booked: readonly BookedNow[];
+    /** What they are too late to check themselves in for, with nothing else on around now. */
+    late: BookedNow | undefined;
+  },
 ): AsyncGenerator<DoorReason> {
+  const { upcoming, booked, late } = theirs;
   const now = ctx.now;
   const zone = here.place.timezone;
   const from = (at: string) => fromWords(at, now, zone);
@@ -299,6 +321,14 @@ async function* reasonsFor(
     );
   }
 
+  const closedAt = late?.closed ?? null;
+  const tooLate =
+    options.self && closedAt
+      ? says("checkin_closed", "message", `Check-in closed at ${formatClock(closedAt, zone)}.`)
+      : null;
+  // At the tablet they stop here: staff at the desk say whether they may still join in.
+  if (tooLate && options.asked === "desk") yield tooLate;
+
   const alone = nobodyOn(here, options.asked);
   const staffFrom = here.staffed.now ? null : here.staffed.changesAt;
   const staffLine = staffFrom ? ` Staff are here ${from(staffFrom)}.` : "";
@@ -309,6 +339,10 @@ async function* reasonsFor(
     for await (const reason of planReasons()) {
       onPlan = false;
       if (!toPay) {
+        if (tooLate && options.asked === "code") {
+          yield tooLate;
+          break;
+        }
         yield reason;
         continue;
       }
