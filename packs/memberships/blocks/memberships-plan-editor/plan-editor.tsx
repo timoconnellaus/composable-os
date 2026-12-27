@@ -16,6 +16,8 @@ import {
   type MembershipsHooks,
   moveChoices,
   newPrice,
+  PLAN_CHOICE_NAME,
+  type PlanChoiceOf,
   type PlanForm,
   type PlanProblems,
   problemsOf,
@@ -123,9 +125,12 @@ const usesChoices = (form: PlanForm): Choice[] => {
 };
 
 /** Names of an object's records, to choose from. */
-function useChoices(memberships: Hooks, of: "bookings.classtype" | "bookings.service"): Choice[] {
+function useChoices(memberships: Hooks, of: PlanChoiceOf): Choice[] {
   const { data } = memberships.usePlanChoices(of);
-  return (data?.items ?? []).map((r) => ({ value: r.id, label: String(r.values.name ?? "") }));
+  return (data?.items ?? []).map((r) => ({
+    value: r.id,
+    label: String(r.values[PLAN_CHOICE_NAME[of]] ?? ""),
+  }));
 }
 
 /** What happens on the birthday that makes someone too old for the plan (ADR 2233). */

@@ -81,7 +81,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "264227472b446f96"
+    "fingerprint": "eb22fd4b787dcc64"
   },
   "bookings-native-one-to-ones": {
     "skin": "native",
@@ -141,7 +141,7 @@
     "skin": "web",
     "width": 1180,
     "height": 446,
-    "fingerprint": "595c46c2e80f90fa"
+    "fingerprint": "c9ff2bfdaa5771b0"
   },
   "bookings-rooms": {
     "skin": "web",
@@ -489,67 +489,67 @@
     "skin": "web",
     "width": 720,
     "height": 868,
-    "fingerprint": "59bba183ce9596e0"
+    "fingerprint": "036046b355e246a8"
   },
   "memberships-native-mine": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "35f936ace348ec10"
+    "fingerprint": "49aa6ec7d64adcd1"
   },
   "memberships-native-plans": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "585801c5c2e32fee"
+    "fingerprint": "3e70510632f20339"
   },
   "memberships-passes": {
     "skin": "web",
     "width": 720,
     "height": 819,
-    "fingerprint": "f4538029c871a7e9"
+    "fingerprint": "cc1d955d360cd276"
   },
   "memberships-plan-editor": {
     "skin": "web",
     "width": 1280,
     "height": 1935,
-    "fingerprint": "f6f37a5474ebbc9a"
+    "fingerprint": "4a0e46502bcc4463"
   },
   "memberships-plans": {
     "skin": "web",
     "width": 720,
     "height": 1189,
-    "fingerprint": "13abc2bfd5d3bdd3"
+    "fingerprint": "eef5b90caea78d46"
   },
   "memberships-queue": {
     "skin": "web",
     "width": 1024,
     "height": 817,
-    "fingerprint": "9fa70dbe92947911"
+    "fingerprint": "42bb5a92e3c66532"
   },
   "memberships-staff-holdings": {
     "skin": "web",
     "width": 720,
     "height": 1224,
-    "fingerprint": "ed2e7e23dedc55a2"
+    "fingerprint": "098d5d0ca52f6028"
   },
   "native-account": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "aceaa224ee324977"
+    "fingerprint": "008b480aa679540a"
   },
   "native-account-attention": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "8a37fe620494c319"
+    "fingerprint": "06f34d9722d1d7aa"
   },
   "native-account-contact": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "191c9c2487da8af5"
+    "fingerprint": "d17236b4c4cbaed3"
   },
   "native-account-credit": {
     "skin": "native",
@@ -561,49 +561,49 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "f89dd30f95caafa9"
+    "fingerprint": "2de3ac0aca344934"
   },
   "native-account-details": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "b4357f31c2a45800"
+    "fingerprint": "e52522530b0b1bc2"
   },
   "native-account-devices": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "1ccb2512447854fc"
+    "fingerprint": "aefb6d9ad98fa680"
   },
   "native-account-email": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "8a74ba8bbd1d0bc4"
+    "fingerprint": "efffa6211efe683f"
   },
   "native-account-family": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "47c18a0e85425a7e"
+    "fingerprint": "27f5355a2606aae5"
   },
   "native-account-orders": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "516f8ac0c7d619a7"
+    "fingerprint": "bd9f58a03eb5df69"
   },
   "native-account-payment": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "496a8aa65cd5e046"
+    "fingerprint": "ab3307a601dd296b"
   },
   "native-account-subscriptions": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "26cc8d0355f673c6"
+    "fingerprint": "9386e09b9130e029"
   },
   "native-agree": {
     "skin": "native",
@@ -645,7 +645,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "9b70aee6db34bfdc"
+    "fingerprint": "1c927f811ee17f63"
   },
   "native-get-in": {
     "skin": "native",
@@ -1587,19 +1587,19 @@
     "skin": "web",
     "width": 1024,
     "height": 8569,
-    "fingerprint": "f88dafbd198c49f7"
+    "fingerprint": "9eb814fa2f158d13"
   },
   "web-account-attention": {
     "skin": "web",
     "width": 720,
     "height": 450,
-    "fingerprint": "e4639b49ac198321"
+    "fingerprint": "1eff61554313eb55"
   },
   "web-account-contact": {
     "skin": "web",
     "width": 720,
     "height": 1050,
-    "fingerprint": "b6130eccf00597e9"
+    "fingerprint": "7e1805779f83ad8e"
   },
   "web-account-credit": {
     "skin": "web",
@@ -1611,49 +1611,49 @@
     "skin": "web",
     "width": 720,
     "height": 447,
-    "fingerprint": "d4a322fa0d58171a"
+    "fingerprint": "4718b38244aab3a9"
   },
   "web-account-details": {
     "skin": "web",
     "width": 720,
     "height": 609,
-    "fingerprint": "d5e9b78c80949f3c"
+    "fingerprint": "b8129c7db74b2e78"
   },
   "web-account-devices": {
     "skin": "web",
     "width": 720,
     "height": 368,
-    "fingerprint": "536923b46ff8afa3"
+    "fingerprint": "996efa30975b7d56"
   },
   "web-account-email": {
     "skin": "web",
     "width": 720,
     "height": 179,
-    "fingerprint": "f0a8d83eb8de3673"
+    "fingerprint": "f7dba508e32529d6"
   },
   "web-account-family": {
     "skin": "web",
     "width": 720,
     "height": 666,
-    "fingerprint": "ad0197fbdc78bc6e"
+    "fingerprint": "2297e49ad8c8d4bf"
   },
   "web-account-orders": {
     "skin": "web",
     "width": 720,
     "height": 1070,
-    "fingerprint": "30d5a961c7e0c46b"
+    "fingerprint": "ddca1f19534a1e1b"
   },
   "web-account-payment": {
     "skin": "web",
     "width": 720,
     "height": 152,
-    "fingerprint": "5346be4b20f3d44c"
+    "fingerprint": "57c4ae9b8afbfb4d"
   },
   "web-account-subscriptions": {
     "skin": "web",
     "width": 720,
     "height": 844,
-    "fingerprint": "89ff53bfd83ce234"
+    "fingerprint": "be24b05984fe4831"
   },
   "web-agree": {
     "skin": "web",
@@ -1689,7 +1689,7 @@
     "skin": "web",
     "width": 720,
     "height": 439,
-    "fingerprint": "c2f6930eff38e8a8"
+    "fingerprint": "d7395ab547bbbead"
   },
   "web-gift-card": {
     "skin": "web",

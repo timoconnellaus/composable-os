@@ -5,7 +5,7 @@
 // provider's subscriptions and Stripe's requests) is packages/gatekeeper-payments.
 import { flag } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { membershipsQueueFilter } from "../../../packs/memberships/client/queue-filter.ts";
+import { membershipsQueueRequest } from "../../../packs/memberships/client/queue-filter.ts";
 import {
   type ActingUser,
   loadSubscriptionRow,
@@ -333,14 +333,10 @@ describe("the subscription record, moved only by verified events", () => {
 
   it("is in the memberships queue when it is set to end on a date at the provider", async () => {
     // The provider reports an end date set in its dashboard as `cancelAt`, without the
-    // period-end flag: the queue's filter asks for both.
+    // period-end flag: the queue asks for both. This is the request its screen sends.
     const { id, sub } = await trialing();
     const queue = () =>
-      run<{ items: { id: string }[] }>(
-        "subscription.list",
-        { filter: membershipsQueueFilter(PLAN), limit: 100 },
-        staff(),
-      );
+      run<{ items: { id: string }[] }>("subscription.list", membershipsQueueRequest(PLAN), staff());
     expect((await queue()).items.map((s) => s.id)).not.toContain(id);
     const ends = new Date(Date.now() + 3 * DAY).toISOString();
     await deliver(

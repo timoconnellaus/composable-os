@@ -37,7 +37,9 @@ export function productTest(id: string | Product, options: { demo?: boolean } = 
       expect(host.setup.again.every((r) => r.outcome === "unchanged")).toBe(true);
       const ledger = Object.fromEntries((await host.ledger()).map((r) => [r.key, r.state]));
       for (const key of first) expect(ledger[key], key).toBe("applied");
-    }, 1_800_000);
+      // The limit only catches a hang. The gym's setup and demo took 14 to 30 minutes on CI in late
+      // December 2026, depending on the machine, so a 30 minute limit failed on a slow one.
+    }, 2_700_000);
 
     it.runIf(hasDemo)("loads its demo on top of setup, with the business's edits", () => {
       expect(host.demo).toMatchObject({ state: "loaded" });
