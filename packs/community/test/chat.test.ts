@@ -56,11 +56,14 @@ function gym(over: Record<string, Row[]> = {}, settings: Values = {}) {
         return { told: 1 };
       },
       "circle.whoJoins": (input) => ({
-        people: (input.people as string[]).map((person) =>
-          person.startsWith("kid_")
-            ? { person, child: true, join: ["per_priya"] }
-            : { person, child: false, join: [person] },
-        ),
+        // The host leaves out somebody in the Trash.
+        people: (input.people as string[])
+          .filter((person) => !person.startsWith("trash_"))
+          .map((person) =>
+            person.startsWith("kid_")
+              ? { person, child: true, join: ["per_priya"] }
+              : { person, child: false, join: [person] },
+          ),
       }),
     },
   });
@@ -482,4 +485,80 @@ it("an event's group is whoever has a ticket, until they give it up or it is ove
   expect(people(later.rows)).toEqual([["per_priya", "in", ["kid_leo"]]]);
   await later.host.runAutomation("closeEventGroups", {} as never);
   expect(later.rows(GROUP).map((row) => row.state)).toEqual(["archived", "active", "active"]);
+});
+
+it("a ticket given up takes out nobody else who is going", async () => {
+  const ticket = (id: string, holder: string, order = "ord_1") => ({
+    id,
+    holder,
+    state: "valid",
+    event: "evt_1",
+    order,
+  });
+  const day = (tickets: Row[], members: Row[] = []) => {
+    const { host, rows } = gym({
+      [GROUP]: [{ id: "grp_day", event: "evt_1", state: "active", people: "rule" }],
+      "ticketing.ticket": tickets,
+      [MEMBER]: members,
+    });
+    return {
+      people: () => rows(MEMBER).map((row) => [row.person, row.state, row.forChild ?? null]),
+      async change(id: string, state = "valid") {
+        (host.records.get("ticketing.ticket")?.get(id) as Row).state = state;
+        const record = { object: "ticketing.ticket", id };
+        await host.runAutomation("eventGoing", { record } as never);
+      },
+    };
+  };
+  // The child's ticket was handled before their parent's own: the parent still goes.
+  const first = day([ticket("tkt_1", "kid_leo"), ticket("tkt_2", "per_priya")]);
+  await first.change("tkt_1");
+  await first.change("tkt_2");
+  expect(first.people()).toEqual([["per_priya", "in", ["kid_leo"]]]);
+  await first.change("tkt_1", "void");
+  expect(first.people()).toEqual([["per_priya", "in", null]]);
+  await first.change("tkt_2", "void");
+  expect(first.people()).toEqual([["per_priya", "gone", null]]);
+
+  // The parent on one order and the child on another.
+  const two = day([ticket("tkt_1", "per_priya"), ticket("tkt_2", "kid_leo", "ord_2")]);
+  await two.change("tkt_1");
+  await two.change("tkt_2");
+  await two.change("tkt_1", "void");
+  expect(two.people()).toEqual([["per_priya", "in", ["kid_leo"]]]);
+  await two.change("tkt_2", "void");
+  expect(two.people()).toEqual([["per_priya", "gone", null]]);
+
+  // One of two tickets of their own.
+  const both = day([ticket("tkt_1", "per_tom"), ticket("tkt_2", "per_tom", "ord_2")]);
+  await both.change("tkt_1");
+  await both.change("tkt_1", "void");
+  expect(both.people()).toEqual([["per_tom", "in", null]]);
+
+  // Whoever gave it up is in the Trash: the others on the order stay.
+  const trash = day(
+    [ticket("tkt_1", "trash_ana"), ticket("tkt_2", "per_tom")],
+    [{ id: "mem_1", group: "grp_day", person: "per_tom", state: "in" }],
+  );
+  await trash.change("tkt_1", "void");
+  expect(trash.people()).toEqual([["per_tom", "in", null]]);
+});
+
+it("closes every event's group that is over, past one it can't read", async () => {
+  const many = Array.from({ length: 101 }, (_, i) => `evt_${i}`);
+  const { host, rows } = gym({
+    [GROUP]: ["evt_trash", ...many, "evt_over"].map((event) => ({
+      id: `grp_${event}`,
+      event,
+      state: "active",
+      people: "rule",
+    })),
+    "ticketing.event": [
+      ...many.map((id) => ({ id, startsAt: "2999-01-01T09:00:00.000Z" })),
+      { id: "evt_over", startsAt: "2020-01-01T09:00:00.000Z" },
+    ],
+  });
+  await host.runAutomation("closeEventGroups", {} as never);
+  const closed = rows(GROUP).filter((row) => row.state === "archived");
+  expect(closed.map((row) => row.event)).toEqual(["evt_over"]);
 });

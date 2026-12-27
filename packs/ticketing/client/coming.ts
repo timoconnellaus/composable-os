@@ -297,8 +297,13 @@ export function usePullingOut<P extends PullingOut>(
     setBusy(true);
     setProblem(null);
     const done: PlaceQuote[] = [];
+    // The children's first: the host keeps an adult's place while a young child still has theirs.
+    const inTurn = [
+      ...going.filter((one) => one.place.kind === "child"),
+      ...going.filter((one) => one.place.kind !== "child"),
+    ];
     try {
-      for (const one of going) {
+      for (const one of inTurn) {
         await pullOut(one.place.record?.id ?? "", one.quote);
         done.push(one.quote);
       }
