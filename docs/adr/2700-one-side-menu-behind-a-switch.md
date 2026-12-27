@@ -1,10 +1,11 @@
-# ADR 2700: One side menu, behind a switch
+# ADR 2700: One side menu
 
 Status: accepted, 2026-12-26 (the owner's agreement of the same day to a clickable mock-up of the
 whole menu: "Yes, build it"). Issue #1369. Replaces decision 8 of
 [ADR 1000](1000-places-and-presets-how-a-business-sees-the-admin.md), decisions 2 and 6 of
 [ADR 1080](1080-slices-object-roles-and-words-in-files.md) and part C of stage 86, and rewrites U25 and U29 of
-[`ui-rules.md`](../ui-rules.md), for a business whose switch is on.
+[`ui-rules.md`](../ui-rules.md). Built behind a switch, which the owner had taken out on
+2026-12-27 (points 16 to 18).
 
 ## Context
 
@@ -21,8 +22,7 @@ its staff must see no change until the business chooses it.
    has at most twelve areas with Settings, an area six pages, and the foot of a phone five entries.
    Each role lists the areas it sees and what is along the foot.
 2. **It takes nothing from the menu it rearranges.** `menu.places`, `menu.slices` and `menu.menus`
-   stay as they are. They are the whole menu while the switch is off, and they still decide what a
-   pack role may open. The product check refuses a side menu that leaves out something a place
+   stay as they are, and still decide what a pack role may open. The product check refuses a side menu that leaves out something a place
    holds, holds it twice, or uses one name for two things a role sees. It refuses
    one the host could not read, by the host's own rule (`products/src/side-shape.ts`).
 3. **It opens nothing.** `places.mine` answers as it always did and adds `side`
@@ -35,18 +35,8 @@ its staff must see no change until the business chooses it.
 5. **Settings is one entry with a menu of its own.** Its groups are the product's; settings no line
    names (Settings → Your business) are listed in one of them. It opens on today's Settings page,
    which lists every setting, the Platform pages and People and access pages no line names too.
-6. **`COS_SIDE_MENU` is the switch, for one business at a time.** It is the operator's client
-   setting, as `COS_AI` is ([ADR 1800](1800-a-switch-that-turns-ai-off.md)): `on` turns it on, and
-   anything else, or nothing, is off. A client with none does not take its deployment's. No operation
-   changes it. A product with no side menu has none whatever the switch says.
-
-   ```sh
-   cos client setting set <id> COS_SIDE_MENU on --env live
-   cos client setting unset <id> COS_SIDE_MENU --env live
-   ```
-
-   The host uses the new value within 10 seconds, and a page already open within five minutes or
-   when it is loaded again. Nothing is stored, so turning it off leaves nothing behind.
+6. *Replaced by point 16: a client setting, `COS_SIDE_MENU`, turned the menu on for one business at
+   a time.*
 7. **The frame draws the host's answer and decides nothing**
    (`apps/app/src/components/frame/side-frame.tsx`, over the shared parts in
    `packages/ui/src/components/side-shell.tsx`). The area you are in is always open. The others open
@@ -62,7 +52,7 @@ its staff must see no change until the business chooses it.
 10. **Search finds a page by its name, its area, the lists on it and its old names,** and a setting
    by its own name although the menu has one line for several (`under` in the answer).
 
-**Amended 2026-12-27** (#1383, #1378), with the switch on only:
+**Amended 2026-12-27** (#1383, #1378):
 
 11. **A page is called what the menu calls it.** The frame gives the open page its name
     (`PageFrameContext`, `name`), and `PageHeader` shows it where the title is one of the page's
@@ -87,8 +77,7 @@ its staff must see no change until the business chooses it.
     says the columns, and for each list what a line is called and which field fills each column. The
     app reads each list as the person signed in and joins them
     (`apps/app/src/components/places/mixed-list.tsx`), so a list they may not read adds no line. A
-    pack's role is given none: its menu holds only what its places hold. With the switch off the
-    address says the page isn't there.
+    pack's role is given none: its menu holds only what its places hold.
     Two of the app's own pages may be in such a list, for what no list of records holds: who owes
     money, and the Inbox's conversations with its texts (`SIDE_ROW_PAGES`,
     `products/src/side-menu.ts`). Their columns are the kind, what a line is about, the amount and
@@ -96,20 +85,26 @@ its staff must see no change until the business chooses it.
     pages. Lines are newest first, or oldest first for a page of things that wait (`oldest`), by
     the date each list says (`at`). A column that no list the person may read fills isn't drawn.
 
-**Amended 2026-12-27: there is no switch.** The owner: "Push the side menu not as a switch. I don't
-know why it was a feature toggle to begin with."
+**Amended 2026-12-27: there is no switch** (#1402). The owner: "Push the side menu not as a switch. I
+don't know why it was a feature toggle to begin with."
 
-16. **Every business whose product has a side menu has it.** `COS_SIDE_MENU` is ignored, whatever it
-    holds; the setting is still accepted, so a client with it stored upgrades as before. This
-    replaces point 6 and what the points above and below say of the switch being off. The frame it
-    replaces is still drawn for a product with no side menu.
+16. **Every business has the side menu.** `COS_SIDE_MENU` is no longer a setting. A client that has
+    it stored upgrades as before: the value is passed over without a word (`RETIRED_SETTINGS`,
+    `packages/db/src/registry.ts`) and changes nothing.
+17. **The menu it replaces is gone:** the slices across the top, the sidebar that changed with them,
+    and the command palette, whose work the menu's search does. `menu.slices` stays for what
+    else reads it: the groups of Settings and the names of the app's pages (ADR 1331).
+18. **A product that wrote no side menu gets a plain one** (`PLAIN_SIDE_MENU`,
+    `packages/core/src/side-menu.ts`), as does a host with no product: an area for each place the
+    person has, Settings at the foot, and Add with a person, an organisation and a task for those who
+    may make them. `crm` has this one.
 
 ## Consequences
 
-- With the switch off the answer has no `side` and is otherwise the same, which a test holds for
-  every role of the fixture and the gym (`packages/core/test/side-menu.test.ts`).
-- Until a business is moved, a product with a side menu keeps two menus. A new screen goes in a
-  place and on a page; the product check says when one is missing.
+- `places.mine` always answers with `side` for staff, and a test holds that each role of a product
+  with no side menu of its own finds every place it has there, and nothing else
+  (`packages/core/test/side-menu.test.ts`).
+- A new screen goes in a place and on a page; the product check says when one is missing.
 - A manager (ADR 2461) is a member with more granted, so `menu.menus` has no role of theirs. The side
   menu may give them a list of their own, `roles.manager`; without one they see the member's.
-- With the switch off, the lists a page with views joins stay the separate pages they are today.
+- Going back for one business is no longer possible. A fault in the menu is fixed for everyone.
