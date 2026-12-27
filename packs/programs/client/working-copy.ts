@@ -8,11 +8,14 @@
 // - A change is saved `SAVE_AFTER_MS` after the last, and at once when the screen is left or the
 //   page is going. One save at a time; a change made during one is saved after it.
 // - A save that did not reach the host is tried again, and when the connection is back.
+// - A save without an answer may have landed. It is sent again with its own key before anything
+//   else goes: the host then answers as it did, saves it now, or says the program moved on
+//   without it (ADR 0416). So which copy both sides started from is known, not guessed.
 // - A save says which copy it was made from (`record.update`'s `unchangedSince`, ADR 0865). When the
 //   program was saved somewhere else since, the two are put together (merge.ts); where both changed
 //   the same thing nothing is saved until the coach says whose to keep (`settle`).
 // - A set-up change (`beside`) is a value of its own: saved first, and never part of a clash.
-import { isRetryable } from "@composable-os/client";
+import { defaultRandomKey, isRetryable } from "@composable-os/client";
 import type { Layout } from "../layout.ts";
 import { t } from "../messages/en.ts";
 import { faultsOf } from "./faults.ts";
@@ -61,7 +64,12 @@ export interface WorkingCopyOptions {
   /** The program's id. */
   key: string;
   read(): Promise<WorkingRecord>;
-  send(values: Record<string, unknown>, unchangedSince: string | undefined): Promise<WorkingRecord>;
+  /** Saves. The same `idempotencyKey` again is the same save: its answer, not a second one. */
+  send(
+    values: Record<string, unknown>,
+    unchangedSince: string | undefined,
+    idempotencyKey: string,
+  ): Promise<WorkingRecord>;
   /** The tab's own storage (`sessionStorage`), which a refresh keeps. */
   storage?:
     | {
@@ -99,6 +107,15 @@ const baseOf = (record: WorkingRecord): Base => ({
   stamp: record.updatedAt,
 });
 
+/** A save of the program that is out, or whose answer was lost: what it says, to say it again. */
+interface Sent {
+  key: string;
+  doc: WorkingDoc;
+  since: string | undefined;
+  /** When it first went (ms): the host remembers a key for a day. */
+  at: number;
+}
+
 /** What the tab's storage keeps of a change not saved yet. */
 interface Stash {
   /** Which store wrote it. */
@@ -106,8 +123,8 @@ interface Stash {
   base: Base;
   doc: WorkingDoc;
   setup: Record<string, unknown> | null;
-  /** Programs sent without an answer: the host may have any of them. */
-  sent: WorkingDoc[];
+  /** A save without an answer: the host may have it. */
+  sent: Sent | null;
 }
 
 const later = (fn: () => void, ms: number): unknown =>
@@ -121,6 +138,10 @@ const isStale = (error: unknown) => {
   const reason = e?.details?.reason;
   return e?.code === "conflict" && (reason === "changed_meanwhile" || reason === "moved_meanwhile");
 };
+/** The save landed, and the host did not keep its answer. */
+const isAnswerLost = (error: unknown) =>
+  (error as { details?: { reason?: string } } | null)?.details?.reason ===
+  "idempotency_response_lost";
 const isOffline = (error: unknown) =>
   error instanceof Error && (error.name === "NetworkError" || error.name === "TypeError");
 /** The host did not answer, or not about this program: the same save may do later. */
@@ -131,8 +152,8 @@ const mayPass = (error: unknown) =>
     (error as { code?: string } | null)?.code ?? "",
   );
 const retryAfter = (tries: number) => Math.min(30_000, 2000 * 2 ** (tries - 1));
-/** How many unanswered saves are remembered. */
-const SENT = 3;
+/** How long a key surely still names its save: less than the host keeps it (24 hours). */
+const KEY_KNOWN_MS = 23 * 3600 * 1000;
 /** How often one save is put together with another's before it waits its turn. */
 const ROUNDS = 5;
 
@@ -156,7 +177,7 @@ export function createWorkingCopy({ key, read, send, storage, page }: WorkingCop
   let saved = 0;
   /** Set-up values the host does not have yet. */
   let setup: Record<string, unknown> | null = null;
-  let sent: WorkingDoc[] = [];
+  let sent: Sent | null = null;
   /** A save, or a version being put back: one at a time. */
   let running: Promise<boolean> | null = null;
   let timer: unknown = null;
@@ -239,7 +260,7 @@ export function createWorkingCopy({ key, read, send, storage, page }: WorkingCop
     unplan();
     saved = made;
     setup = null;
-    sent = [];
+    sent = null;
     theirs = null;
     written = null;
     whenSaved = [];
@@ -266,8 +287,8 @@ export function createWorkingCopy({ key, read, send, storage, page }: WorkingCop
     if (!found?.base?.doc?.layout || !found.doc?.layout) return;
     base = found.base;
     setup = found.setup ?? null;
-    sent = found.sent ?? [];
-    if (setup === null || !equal(found.doc, base.doc)) made++;
+    sent = found.sent?.key ? found.sent : null;
+    if (setup === null || sent || !equal(found.doc, base.doc)) made++;
     state = { ...state, doc: found.doc, setup: { ...setup } };
     keep();
     plan(SAVE_AFTER_MS);
@@ -280,7 +301,7 @@ export function createWorkingCopy({ key, read, send, storage, page }: WorkingCop
     saved = made;
     tries = 0;
     theirs = null;
-    sent = [];
+    sent = null;
     keep();
     set({
       state: pending() ? "unsaved" : "saved",
@@ -323,7 +344,7 @@ export function createWorkingCopy({ key, read, send, storage, page }: WorkingCop
     let refusal: unknown = null;
     let out: WorkingRecord | null = null;
     try {
-      out = await send(values, undefined);
+      out = await send(values, undefined, defaultRandomKey());
     } catch (error) {
       if (mayPass(error)) throw error;
       refusal = error;
@@ -351,21 +372,31 @@ export function createWorkingCopy({ key, read, send, storage, page }: WorkingCop
     return refusal;
   };
   /**
-   * What this copy and the host's last had in common. A save of its own whose answer was lost may be
-   * in the host's, with another's on top: what came after it is new, even a number put back.
+   * Sends the program, or first the save that has no answer yet. Answers the host's copy and what
+   * this one had in common with it (`from`). Throws when it was refused, or has no answer.
    */
-  const commonWith = (from: WorkingDoc, mine: WorkingDoc, now: WorkingDoc): WorkingDoc => {
-    const exact = sent.find((d) => equal(d, now));
-    if (exact) return exact;
-    const others = sent.filter((d) => !equal(d, from)).reverse();
-    const landed = others.find((d) => {
-      const both = mergePrograms(from, d, now);
-      return !both.clash && equal(both.value, now);
-    });
-    if (landed) return landed;
-    // The other wrote where this copy had, and the coach has put that back since: theirs to decide.
-    if (mergePrograms(from, mine, now).clash) return from;
-    return others.find((d) => mergePrograms(from, d, now).clash) ?? from;
+  const exchange = async (since: Base, doc: WorkingDoc): Promise<{ from: Base; now: Base }> => {
+    sent ??= { key: defaultRandomKey(), doc, since: since.stamp, at: Date.now() };
+    const out = sent;
+    // Kept before it goes: a page closed now does not hear whether it landed.
+    keep();
+    const landed = { doc: out.doc, stamp: out.since };
+    try {
+      const { layout, title, guidance } = out.doc;
+      const now = await send({ layout, title, guidance: guidance || null }, out.since, out.key);
+      // The host reads its answer after it saves: another's save may be in it already.
+      return { from: landed, now: baseOf(now) };
+    } catch (error) {
+      if (isAnswerLost(error)) return { from: landed, now: baseOf(await read()) };
+      const broke = (error as { code?: string } | null)?.code === "internal";
+      if (!isStale(error) && !broke) throw error;
+      const now = baseOf(await read());
+      // The host broke before it saved: the same save again does.
+      if (broke && now.stamp === out.since) throw error;
+      // A host that broke, or that has forgotten the key, does not say whether this save landed.
+      const unsure = broke || Date.now() - out.at > KEY_KNOWN_MS;
+      return { from: unsure && equal(now.doc, out.doc) ? landed : since, now };
+    }
   };
   const save = async (): Promise<boolean> => {
     // A clash that waits stays on the screen while a set-up change is saved beside it.
@@ -390,64 +421,35 @@ export function createWorkingCopy({ key, read, send, storage, page }: WorkingCop
       }
       if (theirs) break;
       const doc = state.doc;
-      const upTo = made;
+      const going = sent?.doc ?? doc;
       try {
-        let now: Base | null = null;
-        // Whether an unanswered save landed is asked before another goes: at most a few can be open.
-        if (sent.length) {
-          now = baseOf(await read());
-          if (!owned()) continue;
-          if (now.stamp && now.stamp === base.stamp) now = null;
-        }
-        if (!now) {
-          const again = sent.some((d) => equal(d, doc));
-          try {
-            // Said before it goes: a page closed now does not hear whether it landed.
-            if (!again) sent = [...sent, doc].slice(-SENT);
-            keep();
-            const out = baseOf(
-              await send(
-                { layout: doc.layout, title: doc.title, guidance: doc.guidance || null },
-                base.stamp,
-              ),
-            );
-            if (!owned()) continue;
-            saved = upTo;
-            sent = [];
-            if (equal(out.doc, doc)) {
-              base = out;
-              keep();
-              continue;
-            }
-            // The host reads its answer after it saves: another's save may be in it already.
-            base = { doc, stamp: base.stamp };
-            now = out;
-          } catch (error) {
-            if (!owned()) continue;
-            if (!mayPass(error) && !again) sent = sent.filter((d) => d !== doc);
-            if (!isStale(error) || ++rounds > ROUNDS) throw error;
-            now = baseOf(await read());
-            if (!owned()) continue;
-          }
-        }
-        const from = commonWith(base.doc, state.doc, now.doc);
-        const both = mergePrograms(from, state.doc, now.doc);
+        const { from, now } = await exchange(base, doc);
+        if (!owned()) continue;
+        sent = null;
+        const both = mergePrograms(from.doc, state.doc, now.doc);
         if (both.clash) {
           theirs = now;
-          base = { doc: from, stamp: base.stamp };
+          base = from;
           keep();
           break;
         }
         base = now;
-        sent = [];
         if (equal(both.value, now.doc)) saved = made;
         if (!equal(both.value, state.doc)) set({ doc: both.value });
         keep();
+        if (pending() && ++rounds > ROUNDS) {
+          // Saved elsewhere again and again: let it rest.
+          plan(retryAfter(++tries));
+          set({ state: "unsaved" });
+          return false;
+        }
       } catch (error) {
-        // Changed while it was out (the number put right): that has not been refused.
-        if (!mayPass(error) && made !== upTo) {
+        if (!owned()) continue;
+        if (!mayPass(error)) {
+          sent = null;
           keep();
-          continue;
+          // Changed since it was written (the number put right): that has not been refused.
+          if (!equal(going, state.doc)) continue;
         }
         refuse(error);
         return false;
@@ -536,6 +538,10 @@ export function createWorkingCopy({ key, read, send, storage, page }: WorkingCop
      */
     settle(whose: "mine" | "theirs"): { doc: WorkingDoc; mine: WorkingDoc } | null {
       if (!theirs || !base || !state.doc) return null;
+      if (!owned()) {
+        retire();
+        return null;
+      }
       const now = theirs;
       const mine = mergePrograms(base.doc, state.doc, now.doc).value;
       base = now;
@@ -545,7 +551,6 @@ export function createWorkingCopy({ key, read, send, storage, page }: WorkingCop
         return { doc: now.doc, mine };
       }
       theirs = null;
-      sent = [];
       made++;
       set({ doc: mine, clash: false, message: null });
       keep();

@@ -63,7 +63,7 @@ interface Hunk {
 function hunksOf(base: unknown[], side: unknown[]): Hunk[] {
   if (base.length === side.length)
     return side.flatMap((v, i) => (equal(v, base[i]) ? [] : [{ from: i, to: i + 1, items: [v] }]));
-  // Items added or taken out: everything between what is the same at each end.
+  // Items added or taken out: what both hold in the same order stays, the rest is what changed.
   let from = 0;
   while (from < base.length && from < side.length && equal(base[from], side[from])) from++;
   let end = 0;
@@ -73,7 +73,64 @@ function hunksOf(base: unknown[], side: unknown[]): Hunk[] {
     equal(base[base.length - 1 - end], side[side.length - 1 - end])
   )
     end++;
-  return [{ from, to: base.length - end, items: side.slice(from, side.length - end) }];
+  const was = base.slice(from, base.length - end);
+  const now = side.slice(from, side.length - end);
+  const same = was.map((a) => now.map((b) => equal(a, b)));
+  /** The most items `was` from `i` and `now` from `j` have in common, in order. */
+  const common = Array.from({ length: was.length + 1 }, () => Array(now.length + 1).fill(0));
+  const most = (i: number, j: number): number => common[i]?.[j] ?? 0;
+  for (let i = was.length - 1; i >= 0; i--)
+    for (let j = now.length - 1; j >= 0; j--)
+      (common[i] as number[])[j] = same[i]?.[j]
+        ? most(i + 1, j + 1) + 1
+        : Math.max(most(i + 1, j), most(i, j + 1));
+  const hunks: Hunk[] = [];
+  let open: Hunk | null = null;
+  for (let i = 0, j = 0; i < was.length || j < now.length; ) {
+    if (same[i]?.[j]) {
+      open = null;
+      i++;
+      j++;
+      continue;
+    }
+    if (!open) {
+      open = { from: from + i, to: from + i, items: [] };
+      hunks.push(open);
+    }
+    if (j >= now.length || (i < was.length && most(i + 1, j) >= most(i, j + 1))) {
+      i++;
+      open.to++;
+    } else open.items.push(now[j++]);
+  }
+  return hunks.flatMap((h) => paired(base, h));
+}
+
+/**
+ * A run with items added or taken out, cut where an item was changed in its place: one that is the
+ * same thing as only one of what is there now, and that as it. The others stay a run.
+ */
+function paired(base: unknown[], hunk: Hunk): Hunk[] {
+  const was = base.slice(hunk.from, hunk.to);
+  if (!was.length || was.length === hunk.items.length) return [hunk];
+  const like = (a: unknown, b: unknown) =>
+    exercisesOf(a).length > 0 && exercisesOf(b).length > 0 && sameThing(a, b);
+  const out: Hunk[] = [];
+  let [i, j] = [0, 0];
+  const upTo = (toI: number, toJ: number) => {
+    const items = hunk.items.slice(j, toJ);
+    if (toI > i || items.length) out.push({ from: hunk.from + i, to: hunk.from + toI, items });
+  };
+  was.forEach((a, at) => {
+    const found = hunk.items.flatMap((b, k) => (like(a, b) ? [k] : []));
+    const k = found[0];
+    if (k === undefined || found.length > 1 || k < j) return;
+    if (was.filter((other) => like(other, hunk.items[k])).length > 1) return;
+    upTo(at, k);
+    out.push({ from: hunk.from + at, to: hunk.from + at + 1, items: [hunk.items[k]] });
+    [i, j] = [at + 1, k + 1];
+  });
+  upTo(was.length, hunk.items.length);
+  return out;
 }
 
 /** One item moved here from elsewhere in the list: not a change of the item that was here. */
@@ -126,6 +183,7 @@ function mergeLists(base: unknown[], mine: unknown[], theirs: unknown[]): Merged
   const value: unknown[] = [];
   let clash = false;
   let at = 0;
+  const adds = (h: Hunk) => h.items.length > h.to - h.from;
   for (let i = 0; i < all.length; i++) {
     const hunk = all[i] as (typeof all)[number];
     const next = all[i + 1];
@@ -134,24 +192,34 @@ function mergeLists(base: unknown[], mine: unknown[], theirs: unknown[]): Merged
     const meets =
       next &&
       next.side !== hunk.side &&
-      (next.from < hunk.to || (next.from === hunk.from && next.to === hunk.to));
+      (next.from < hunk.to ||
+        (next.from === hunk.from && next.to === hunk.to) ||
+        // Both added items where the two touch: which goes first, or whether it is one, is not said.
+        (next.from === hunk.to && adds(hunk) && adds(next)));
     if (!meets) {
       value.push(...hunk.items);
+      continue;
+    }
+    // Both put in, or took out, the same: once.
+    if (next.from === hunk.from && next.to === hunk.to && equal(next.items, hunk.items)) {
+      value.push(...hunk.items);
+      i++;
       continue;
     }
     // Both changed one item in place: what each changed inside it. Anything else (one took out or
     // added items where the other wrote) cannot be told apart.
     const single = (h: Hunk) => h.to - h.from === 1 && h.items.length === 1;
     const [a, b] = hunk.side === 0 ? [hunk, next] : [next, hunk];
-    const kept = single(a) && single(b) && base.length === mine.length;
-    if (!kept || base.length !== theirs.length) {
+    if (!single(a) || !single(b)) {
       // Something moved about besides: which item is where cannot be told.
       if (all.some((h) => h.items.some((now) => moved(base, h.from, now))))
         return { value: mine, clash: true };
       // Mine for as far as the two reach into each other; what was changed elsewhere stays.
       const tangled = [hunk];
       let end = hunk.to;
-      for (let n = all[i + 1]; n && (n.from < end || n === next); n = all[i + 1]) {
+      const beside = (n: (typeof all)[number]) =>
+        n.from === end && adds(n) && tangled.some((h) => h.side !== n.side && adds(h));
+      for (let n = all[i + 1]; n && (n.from < end || n === next || beside(n)); n = all[i + 1]) {
         tangled.push(n);
         end = Math.max(end, n.to);
         i++;
@@ -200,6 +268,8 @@ export function mergePrograms<T extends { layout: Layout }>(
     );
   const apart =
     (counts(mine) && (counts(theirs) || phases(theirs))) || (counts(theirs) && phases(mine));
-  if (apart && !equal(mine, theirs)) return { value: mine, clash: true };
-  return merge(base, mine, theirs);
+  if (!apart || equal(mine, theirs)) return merge(base, mine, theirs);
+  // My weeks, and what each changed beside them (the title).
+  const beside = (doc: T) => ({ ...doc, layout: mine.layout });
+  return { value: merge(beside(base), beside(mine), beside(theirs)).value, clash: true };
 }
