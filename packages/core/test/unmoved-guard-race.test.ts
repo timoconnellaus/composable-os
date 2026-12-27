@@ -240,3 +240,100 @@ describe("a move that commits between a rule's read of the state and its guard's
     expect(live.items).toEqual([]);
   });
 });
+
+describe("`unchangedSince`: a write made from a copy someone read (ADR 0865, amended)", () => {
+  type Stamped = { values: Record<string, unknown>; updatedAt: string };
+  const read = (id: string) =>
+    invoke("record.get", { object: ITEM, id }, context(admin)) as Promise<Stamped>;
+  const note = (id: string, text: string, unchangedSince?: string) =>
+    invoke(
+      "record.update",
+      { object: ITEM, id, values: { note: text }, ...(unchangedSince ? { unchangedSince } : {}) },
+      context(admin),
+    ) as Promise<Stamped>;
+
+  it("is made on the record as it was read, and answers the stamp of the next", async () => {
+    const id = await create(ITEM, { name: unique("Item") });
+    const first = await note(id, "one", (await read(id)).updatedAt);
+    const second = await note(id, "two", first.updatedAt);
+    expect(second.values.note).toBe("two");
+  });
+
+  it("is refused, writing nothing, once someone else has changed the record", async () => {
+    const id = await create(ITEM, { name: unique("Item") });
+    const { updatedAt } = await read(id);
+    await new Promise((done) => setTimeout(done, 5));
+    await note(id, "theirs");
+    const out = await refusal(note(id, "mine", updatedAt));
+    expect(out).toMatchObject({ code: "conflict", details: { reason: "changed_meanwhile" } });
+    expect((await read(id)).values.note).toBe("theirs");
+  });
+
+  it("is refused at commit when the other change lands after the read", async () => {
+    const id = await create(ITEM, { name: unique("Item") });
+    const { updatedAt } = await read(id);
+    await new Promise((done) => setTimeout(done, 5));
+    const race = racing(() => note(id, "theirs"));
+    // `while` holds (the other write leaves the state), and its count is where the race lands.
+    const out = await refusal(
+      invoke(
+        "record.update",
+        { object: ITEM, id, values: { note: "mine" }, while: "open", unchangedSince: updatedAt },
+        race.ctx,
+      ),
+    );
+    expect(race.ran()).toBe(true);
+    expect(out).toMatchObject({ code: "conflict", details: { reason: "changed_meanwhile" } });
+    expect((await read(id)).values.note).toBe("theirs");
+  });
+
+  it("is refused when the record is put in the Trash meanwhile, and after it is restored", async () => {
+    const id = await create(ITEM, { name: unique("Item") });
+    const { updatedAt } = await read(id);
+    const race = racing(() => invoke("record.delete", { object: ITEM, id }, context(admin)));
+    const values = { note: "mine" };
+    const out = await refusal(
+      invoke(
+        "record.update",
+        { object: ITEM, id, values, while: "open", unchangedSince: updatedAt },
+        race.ctx,
+      ),
+    );
+    expect(race.ran()).toBe(true);
+    expect(out.code).toBe("not_found");
+    await invoke("record.restore", { object: ITEM, id }, context(admin));
+    const later = await refusal(note(id, "mine", updatedAt));
+    expect(later).toMatchObject({ code: "conflict", details: { reason: "changed_meanwhile" } });
+  });
+
+  it("lets one of two writes made at once through, never both", async () => {
+    for (let round = 0; round < 10; round++) {
+      const id = await create(ITEM, { name: unique("Item") });
+      const { updatedAt } = await read(id);
+      await new Promise((done) => setTimeout(done, 5));
+      const both = await Promise.allSettled([note(id, "a", updatedAt), note(id, "b", updatedAt)]);
+      const made = both.filter((r) => r.status === "fulfilled");
+      expect(made).toHaveLength(1);
+      expect((await read(id)).values.note).toBe(
+        (made[0] as PromiseFulfilledResult<Stamped>).value.values.note,
+      );
+    }
+  });
+
+  it("is for an extension's records: a core record's stamp does not say what changed", async () => {
+    const person = await invoke("person.create", { displayName: unique("P") }, context(admin));
+    const out = await refusal(
+      invoke(
+        "record.update",
+        {
+          object: "person",
+          id: (person as { id: string }).id,
+          values: {},
+          unchangedSince: "2026-01-01T00:00:00.000Z",
+        },
+        context(admin),
+      ),
+    );
+    expect(out).toMatchObject({ code: "invalid_input", details: { field: "unchangedSince" } });
+  });
+});
