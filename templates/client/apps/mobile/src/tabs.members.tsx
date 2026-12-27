@@ -126,7 +126,8 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
     mediaUrl,
     pay: hooks.pay,
   });
-  // The picture or PDF kept with a body scan: private, a PDF opened with the phone's share sheet.
+  // The picture or PDF kept with a body scan, and the photo in an update their coach asked for:
+  // private, a PDF opened with the phone's share sheet.
   const files = useMemo(() => ({ ...hooks.photos, onOpenFile: openFile }), [hooks]);
   // A doctor's letter, sent from the phone's camera or files to the staff who may read it.
   const health = useMemo(

@@ -190,6 +190,8 @@ const TAB_OF: Readonly<Record<string, { tab: string; at: (id: string) => string 
   "bookings.appointment": { tab: "calendar", at: (id) => `bookings.appointment:${id}` },
   // The bell a member has on a full class: Book opens the class it is on.
   "bookings.placebell": { tab: "book", at: (id) => id },
+  // The update a coach asks for is at the top of Training.
+  "programs.updatedue": { tab: "training", at: (id) => id },
   "bookings.roombooking": { tab: "calendar", at: (id) => `bookings.roombooking:${id}` },
   "community.group": { tab: "home", at: (id) => `group:${id}` },
   conversation: { tab: "home", at: (id) => `chat:${id}` },

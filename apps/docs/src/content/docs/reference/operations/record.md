@@ -8,7 +8,7 @@ editUrl: false
 
 ## record.adultMayKeep
 
-From a tool of the extension that owns it: whether private records of an object kept for adults may be made for a person: the caller, for a customer; for a member of staff, someone they look after now. Never an age or a date. Read-only.
+From a tool of the extension that owns it: whether private records of an object kept for adults may be made for a person: the caller, for a customer; for a member of staff, someone they look after now; for a shipped pack's automation, anyone (ADR 2360). Never an age or a date. Read-only.
 
 |  |  |
 | --- | --- |

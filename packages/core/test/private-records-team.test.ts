@@ -18,6 +18,7 @@ import { context, createUser, unique } from "./helpers.ts";
 const EXT = extId("gym");
 const CARE = `${EXT}.care`;
 const SCAN = `${EXT}.scan`;
+const SENT = `${EXT}.sent`;
 const WORD = unique("Zebra");
 const PDF = new TextEncoder().encode(
   "%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< >>\n%%EOF\n",
@@ -39,8 +40,8 @@ const definition = manifest(EXT, {
       label: "Guide",
       description: "Looks after their own people.",
       permissions: [],
-      read: [CARE, SCAN],
-      looksAfter: { [CARE]: "person", [SCAN]: "person" },
+      read: [CARE, SCAN, SENT],
+      looksAfter: { [CARE]: "person", [SCAN]: "person", [SENT]: "person" },
     },
   },
   objects: {
@@ -88,6 +89,25 @@ const definition = manifest(EXT, {
         private: true,
         teamWrites: true,
         adults: true,
+      },
+    },
+    // Sent to one of the people who look after them (ADR 2360).
+    sent: {
+      label: "Update",
+      plural: "Updates",
+      titleField: "name",
+      fields: {
+        name: { type: "text", label: "Name", required: true },
+        person: { type: "relation", label: "Person", to: "person", required: true },
+        coach: { type: "user", label: "Sent to" },
+        photo: { type: "file", label: "Photo", members: "private" },
+      },
+      customer: {
+        field: "person",
+        read: ["name", "coach", "photo"],
+        write: ["name", "coach", "photo"],
+        private: true,
+        carers: { named: ["coach"] },
       },
     },
   },
@@ -306,6 +326,19 @@ describe("its file", () => {
     const mine = await upload(guide, a.personId);
     // Waiting for its record, it opens for nobody.
     expect(await code("photo.open", { ids: [mine] }, guide)).toBe("not_found");
+  });
+
+  it("on a record sent to one of them, is opened by that one alone, a limited role's too", async () => {
+    for (const [to, not] of [
+      [guide, coach],
+      [coach, guide],
+    ] as const) {
+      const photo = await upload(a, a.personId);
+      const values = { name: "This week", coach: to.id, photo };
+      await ok("fixture.myCreate", { object: SENT, values }, a);
+      expect(await opens(to, photo)).toBe(true);
+      for (const who of [not, other, admin]) expect(await opens(who, photo)).toBe(false);
+    }
   });
 
   it("goes at once when the record is removed", async () => {

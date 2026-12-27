@@ -1777,6 +1777,15 @@ export interface CustomerSpec {
    * host's one answer (`isMinor`): marked by staff, by date of birth, or somebody's dependant.
    */
   adults?: boolean;
+  /**
+   * What the staff who look after the customer may do with a private record (ADR 2360): a weekly
+   * update sent to a coach, who answers it. `named`: user fields of the object; only an account one
+   * of them names reads the record, and only while it looks after the customer too, so a new coach
+   * does not read what was sent to the last one. `write`: the fields such a person may change
+   * (`reply`); they make and delete none. Only beside `private: true` or `{ field, in }`; a `write`
+   * field is not one the customer writes.
+   */
+  carers?: { named?: readonly string[]; write?: readonly string[] };
 }
 
 /** A tool shown as a button on a record page. */

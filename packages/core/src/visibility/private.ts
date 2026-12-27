@@ -12,9 +12,11 @@
 //     admin has no other way in, and only a person reads them: no assistant, MCP client or
 //     automation, whoever it works for;
 //   - the host while it writes for that customer (`orgReaderFor`), and for nobody else's rows.
-// `orgReader` reads none of them. Their customer changes one, and where the object declares
-// `teamWrites` (ADR 2320) a person who looks after that customer now (`assertPrivateWriter`); what
-// the pipeline does with the change is in pipeline/private-changes.ts.
+// Where an object says who a record was sent to (`carers.named`, ADR 2360), only the account it
+// names. `orgReader` reads none of them. Their customer changes one, and where the object declares
+// `teamWrites` (ADR 2320) a person who looks after that customer now (`assertPrivateWriter`), or
+// where it declares `carers.write` (ADR 2360) one who reads it, in those fields alone
+// (`writesAsCarer`); what the pipeline does with the change is in pipeline/private-changes.ts.
 import { type RawBuilder, sql } from "kysely";
 import { ForbiddenError } from "../errors.ts";
 import { fieldStorage, privateViewOf } from "../extensions/schema.ts";
@@ -84,7 +86,21 @@ function readerWhere(
   const account = readingPerson(principal, object);
   if (!account) return null;
   const people = looksAfterPeople({ userId: account, teams: teamsOf(object) });
-  return people ? sql`${owner} IN (${people})` : null;
+  if (!people) return null;
+  // Sent to somebody (ADR 2360): theirs to read only while they are named on it too.
+  const { named } = object.customer?.carers ?? {};
+  if (!named) return sql`${owner} IN (${people})`;
+  const columns = named.map((name) => {
+    const field = object.fields.find((f) => f.name === name);
+    return field ? viewColumnOf(field) : null;
+  });
+  // A field that is not there names nobody (fail closed).
+  if (columns.some((column) => !column)) return null;
+  const isNamed = sql.join(
+    (columns as string[]).map((column) => sql`${sql.ref(`pr.${column}`)} = ${account}`),
+    sql` OR `,
+  );
+  return sql`(${owner} IN (${people}) AND (${isNamed}))`;
 }
 
 const ownerColumnOf = (object: ObjectDefinition): string | null => {
@@ -165,9 +181,27 @@ export async function looksAfterOwner(
 }
 
 /**
+ * Whether a staff caller who reads this private record may change these of its fields (ADR 2360):
+ * a coach answering an update sent to them. The caller has read it through the seam, which says
+ * they look after its customer and, where it is declared, that it was sent to them.
+ */
+export function writesAsCarer(
+  ctx: Pick<HandlerContext, "principal">,
+  object: ObjectDefinition,
+  fields: readonly string[],
+): boolean {
+  const { principal } = ctx;
+  const may = object.customer?.carers?.write;
+  if (principal.kind !== "staff" || !principal.person || principal.privateOf !== undefined) {
+    return false;
+  }
+  return may !== undefined && fields.length > 0 && fields.every((name) => may.includes(name));
+}
+
+/**
  * Refuses a staff caller's write of a private record: it is its customer's, and a coach who
- * reads it does not change it, unless the object lets who looks after them (`teamWrites`). The
- * host writing for that customer passes.
+ * reads it does not change it, unless the object lets who looks after them (`teamWrites`), or lets
+ * them answer in some fields (`writesAsCarer`). The host writing for that customer passes.
  */
 export async function assertPrivateWriter(
   ctx: Pick<HandlerContext, "principal" | "db">,

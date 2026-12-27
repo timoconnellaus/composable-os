@@ -499,3 +499,9 @@ Until when a place is kept for somebody asked, and until when they may cancel fo
 out by the host from lengths of time only a person can set (the contract check refuses others). Read
 from the waiting record itself, they stand in routine mail. Any other value the host wrote is held
 as before.
+
+## Amended 2026-12-26: a coach's name and a setting's words (stage 176, [ADR 2363](2363-a-staff-members-name-and-a-settings-words-in-routine-mail.md))
+
+A slot may be `{ staff: "<user field>" }`, the name of the account the field holds, or
+`{ setting: "<text setting>" }`, one of the pack's own settings that says `personApproves`. Both are read by
+the host and pass every check the other values do.

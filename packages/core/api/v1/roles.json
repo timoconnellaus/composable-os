@@ -188,7 +188,7 @@
       "name": "programs.staffmember",
       "pack": "programs",
       "label": "{Term:staffmember}",
-      "description": "Clients: sees the clients they coach (an active program naming them their coach), their sessions, sets, history and progress, and logs sets and marks sessions for them; sets and moves their levels on progressions; adds their test results, body scans and goals; builds and changes client programs (shared templates) and assigns them to their clients, and adds to the exercise bank and the progressions; no other clients, and no class programs.",
+      "description": "Clients: sees the clients they coach (an active program naming them their coach), their sessions, sets, history and progress, and logs sets and marks sessions for them; asks them for updates and answers them; sets and moves their levels on progressions; adds their test results, body scans and goals; builds and changes client programs (shared templates) and assigns them to their clients, and adds to the exercise bank and the progressions; no other clients, and no class programs.",
       "read": [
         "programs.assignment",
         "programs.bodynumber",
@@ -197,6 +197,8 @@
         "programs.progression",
         "programs.session",
         "programs.test",
+        "programs.update",
+        "programs.updatedue",
         "programs.warmup"
       ],
       "operations": [
@@ -259,6 +261,13 @@
         "x.programs.targets",
         "x.programs.tests",
         "x.programs.today",
+        "x.programs.updateExcuse",
+        "x.programs.updateHistory",
+        "x.programs.updateMessage",
+        "x.programs.updateReply",
+        "x.programs.updateSave",
+        "x.programs.updateSetUps",
+        "x.programs.updates",
         "x.programs.workoutResult",
         "x.stockkeeping.countMine",
         "x.stockkeeping.myPlaces",
@@ -985,6 +994,12 @@
     "offers": {
       "memberships": {
         "label": "Offers on memberships and passes",
+        "needs": ["memberships"]
+      }
+    },
+    "programs": {
+      "planUpdates": {
+        "label": "Updates for a whole plan",
         "needs": ["memberships"]
       }
     }

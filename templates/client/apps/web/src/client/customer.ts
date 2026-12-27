@@ -1037,6 +1037,14 @@ export type Operations = {
     output: { may: boolean; why: (("nobody") | ("plans")) | (null) };
   };
   /**
+   * The free crisis line for the country the business is in: its name, number, website and the country's emergency number; a directory of every country's lines when there is none here or no country is set. For a screen to show to somebody who may not be OK. Read-only.
+   */
+  "settings.helpLine": {
+    kind: "query";
+    input: Record<string, never>;
+    output: { country: (string) | (null); name: string; phone: (string) | (null); dial: (string) | (null); emergency: (string) | (null); url: string };
+  };
+  /**
    * Get whether the phone app the business's customers use is light or dark. mode is null when nobody chose, and the app then keeps the look it was built with. offered says whether this kind of business has such an app. Nothing else from the settings. Read-only.
    */
   "settings.memberApp": {
@@ -1353,6 +1361,7 @@ export const operations = {
   "quote.decline": { kind: "mutation", invalidates: ["quote.view"] },
   "quote.view": { kind: "query", invalidates: [] },
   "repeat.may": { kind: "query", invalidates: [] },
+  "settings.helpLine": { kind: "query", invalidates: [] },
   "settings.memberApp": { kind: "query", invalidates: [] },
   "settings.timezone": { kind: "query", invalidates: [] },
   "signing.sign": { kind: "mutation", invalidates: ["signing.view"] },

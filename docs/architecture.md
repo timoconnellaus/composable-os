@@ -2988,7 +2988,14 @@ Only their customer writes them, through the pack's tools; with `teamWrites`
 held for approval, and with `adults` none is made for a child. A private file on an object whose every
 record is private is opened by the record's readers alone and deleted with it. The audit log keeps their changes with no
 values and shows them to no staff. Erasing the person deletes them. Merging two people moves them;
-where a uniqueness rule allows one, the survivor's stays (`records/relations.ts`).
+where a uniqueness rule allows one, the survivor's stays (`records/relations.ts`). With `customer.carers`
+([ADR 2360](adr/2360-a-private-record-sent-to-someone-who-may-answer.md)) a record is sent to somebody:
+`named` user fields narrow its staff reader to the account they name, and `write` lists what that person may
+change (a reply). Their change is audited with no values and raises nothing else (`pipeline.ts`). A private
+file on a record that is always private is opened by whoever reads the record (`photos/store.ts`). With
+`customer.adults` none is made for someone under 18, by the host's one answer to who is a child; a pack's
+tool, or a shipped pack's automation, asks `record.adultMayKeep` before it offers one
+(`operations/record-private.ts`).
 
 **Through their own records** ([ADR 0439](adr/0439-what-a-customer-reads-through-their-own-records.md),
 `packages/core/src/visibility/via.ts`). `customerVia: { from, field, read }` on an object: a
@@ -3694,6 +3701,17 @@ A result is an ordinary record, one number for a test's day or a session's whole
 again by the work in it. A scan (`programs.scan`) and a goal (`programs.target`) are private records
 the coach may write. Whether a goal is reached, a best and the kilos of a percentage are worked out when
 read, by one function for the member and the coach.
+
+**Weekly updates** (stage 176, [ADR 2364](adr/2364-weekly-updates.md)): a coach's few questions, due on a day.
+`programs.update` is what is asked of a client or of a membership plan, `programs.updatedue` one asked for on
+a day (waiting, sent, missed, excused; no answer on it), and `programs.updateanswer` the answers and the
+reply, private to the client and the coach it was sent to. `updates-automations.ts` makes the next ones each
+night, tells the client, marks the missed ones and tells the coach once; it asks the host who is on leave with
+`staffing.now` ([ADR 2361](adr/2361-a-packs-automation-asks-who-is-away.md)) and reads no answer. Nobody under 18 is asked,
+and an update goes to the coach its client has when they send it.
+`updates-tools.ts` holds what the client and the coach call; `updates-plans.ts` a whole plan's. The crisis line
+under the last question is the host's, by country: `settings.helpLine`
+([ADR 2362](adr/2362-a-crisis-line-for-the-businesss-country.md)).
 
 **Bookings** (`packs/bookings`, stage 31a, step 3 the spine, steps 4 and 5 spending and the
 waitlist; [ADRs 0504](adr/0504-the-bookings-pack.md) and [0520](adr/0520-a-waitlist-on-a-claimant.md)):
