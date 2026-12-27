@@ -43,7 +43,7 @@ import {
   type Prescription,
   type ProgramsHooks,
   pickerKey,
-  readAmount,
+  readSetText,
   relettered,
   replacement,
   restText,
@@ -95,6 +95,7 @@ import {
   type ReactNode,
   useContext,
   useEffect,
+  useId,
   useRef,
   useState,
 } from "react";
@@ -1800,6 +1801,7 @@ function OpenCard({
         label={t("gym.programs.builder.note")}
         value={p.note ?? ""}
         onCommit={(text) => setNote("note", text)}
+        maxLength={300}
       />
       {/* The target in the coach's own words, shown on the gym's TV in place of the sets. */}
       <NoteLine
@@ -1815,6 +1817,7 @@ function OpenCard({
           label={t("gym.programs.builder.coachNote")}
           value={p.coachNote?.text ?? ""}
           onCommit={(text) => setNote("coachNote", text)}
+          maxLength={600}
           autoFocus={coachNote && !p.coachNote}
         />
       ) : null}
@@ -1855,6 +1858,13 @@ function SetTable({
   const has = (k: Extra) =>
     list.some((s) => (s as unknown as Record<string, unknown>)[k] !== undefined);
   const extras = EXTRAS.filter((k) => has(k) || added.includes(k));
+  /** What was typed in a set's cell, taken; or why it cannot be. */
+  const take = (column: Counted | Extra, set: number, text: string) => {
+    const typed = readSetText(column, text);
+    if ("why" in typed) return typed.why;
+    onSets(fillDown(list, set, typed.change));
+    return null;
+  };
   const offer = columnsToOffer(list, extras, loads);
   // What is counted and two more columns (a person's reps, weight and tempo) are closer on a
   // phone, so the row stays inside the page; a fourth scrolls sideways, as any table does.
@@ -1938,11 +1948,7 @@ function SetTable({
                     counted: countedWord(counted),
                   })}
                   value={amountText(set)}
-                  onCommit={(text) => {
-                    const change = readAmount(counted, text);
-                    if (change) onSets(fillDown(list, i, change));
-                    return Boolean(change);
-                  }}
+                  onCommit={(text) => take(counted, i, text)}
                 />
               </TableCell>
               {extras.map((k) => (
@@ -1954,24 +1960,7 @@ function SetTable({
                       column: columnWord(k),
                     })}
                     value={String((set as unknown as Record<string, unknown>)[k] ?? "")}
-                    onCommit={(text) => {
-                      const words = text.trim();
-                      if (k === "tempo") {
-                        if (words && !/^[0-9X]{4}$/i.test(words)) return false;
-                        onSets(
-                          fillDown(list, i, {
-                            tempo: words.toUpperCase() || undefined,
-                          } as Partial<SetTarget>),
-                        );
-                        return true;
-                      }
-                      const n = Number(words);
-                      if (words && (!Number.isFinite(n) || n <= 0)) return false;
-                      onSets(
-                        fillDown(list, i, { [k]: words ? n : undefined } as Partial<SetTarget>),
-                      );
-                      return true;
-                    }}
+                    onCommit={(text) => take(k, i, text)}
                   />
                 </TableCell>
               ))}
@@ -2008,7 +1997,7 @@ function amountText(set: SetTarget): string {
   }
 }
 
-/** A cell typed in: kept as typed until it leaves, then read, and put back when it cannot be. */
+/** A cell typed in: read when it is left. What cannot be read stays as typed, with why under it. */
 function TypedCell({
   label,
   value,
@@ -2017,32 +2006,60 @@ function TypedCell({
 }: {
   label: string;
   value: string;
-  onCommit: (text: string) => boolean;
+  /** Takes what was typed, or answers why it cannot. */
+  onCommit: (text: string) => string | null;
   /** Narrower on a phone: its table has more columns than fit there at full width. */
   tight?: boolean;
 }) {
   const [text, setText] = useState(value);
-  useEffect(() => setText(value), [value]);
+  const [why, setWhy] = useState<string | null>(null);
+  const whyId = useId();
+  const reset = () => {
+    setText(value);
+    setWhy(null);
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only another value puts it back
+  useEffect(reset, [value]);
   const commit = () => {
-    if (text === value) return;
-    if (!onCommit(text)) setText(value);
+    if (text === value) return setWhy(null);
+    const refused = onCommit(text);
+    setWhy(refused);
+    // Read as what is there already (`8 reps` for 8): shown as that.
+    if (!refused) setText(value);
   };
   return (
-    <Input
-      className={cn(
-        "h-9 w-24 bg-background font-semibold tabular-nums phone:h-11",
-        tight && "phone:w-16 phone:px-2",
-      )}
-      {...KEPT_AS_LEFT}
-      aria-label={label}
-      value={text}
-      onChange={(e) => setText(e.target.value)}
-      onBlur={commit}
-      onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
-        if (e.key === "Enter") e.currentTarget.blur();
-        if (e.key === "Escape") setText(value);
-      }}
-    />
+    <>
+      <Input
+        className={cn(
+          "h-9 w-24 bg-background font-semibold tabular-nums phone:h-11",
+          tight && "phone:w-16 phone:px-2",
+        )}
+        {...KEPT_AS_LEFT}
+        aria-label={label}
+        aria-invalid={why ? true : undefined}
+        aria-describedby={why ? whyId : undefined}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onFocus={(e) => e.currentTarget.select()}
+        // A press into it selects the number, as Tab does; left to the browser it would put the
+        // caret between two digits. Pressed again, the caret goes where it is pressed.
+        onMouseDown={(e) => {
+          if (e.button !== 0 || document.activeElement === e.currentTarget) return;
+          e.preventDefault();
+          e.currentTarget.focus();
+        }}
+        onBlur={commit}
+        onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
+          if (e.key === "Enter") e.currentTarget.blur();
+          if (e.key === "Escape") reset();
+        }}
+      />
+      {why ? (
+        <p id={whyId} role="alert" className="mt-1 w-32 whitespace-normal text-xs text-destructive">
+          {why}
+        </p>
+      ) : null}
+    </>
   );
 }
 
@@ -2170,6 +2187,7 @@ function WarmupCard({
             icon={<EyeIcon className="size-4" aria-hidden />}
             label={t("gym.programs.builder.note")}
             value={warmup.text ?? ""}
+            maxLength={1200}
             onCommit={(text) => {
               const { text: _was, ...rest } = warmup;
               changed(text.trim() ? { ...rest, text: text.trim() } : rest);
@@ -2295,7 +2313,8 @@ function ExerciseSearch({
   const [query, setQuery] = useState(start.query ?? "");
   const add = programs.useAddToBank();
   const q = query.trim().toLowerCase();
-  const exercises = useFound(programs, query).slice(0, 8);
+  const bank = programs.useBank(query);
+  const exercises = (bank.data?.items ?? []).map(exerciseInfo).slice(0, 8);
   // Nothing matches: the closest by a word of what was typed ("Ring muscle-up" finds Ring dip).
   const words = q.split(/\s+/).filter((w) => w.length >= 3);
   const none = Boolean(q) && exercises.length === 0 && words.length > 1;
@@ -2315,6 +2334,17 @@ function ExerciseSearch({
     const made = await add.mutateAsync(query);
     onPick({ id: made.id, name: made.name, facts: "", type: null, measure: null });
   };
+  // Enter pressed before the bank has answered adds the best of what it finds once it has. It
+  // makes nothing: whether the exercise is new was not on the screen yet.
+  const [early, setEarly] = useState(false);
+  const first = exercises[0];
+  const pick = useRef(onPick);
+  pick.current = onPick;
+  useEffect(() => {
+    if (!early || !bank.data) return;
+    setEarly(false);
+    if (first) pick.current(first);
+  }, [early, bank.data, first]);
   const box = useRef<HTMLDivElement>(null);
   return (
     <div className="flex flex-col gap-2 self-stretch" data-testid="exercise-search" ref={box}>
@@ -2324,7 +2354,10 @@ function ExerciseSearch({
         aria-label={t("gym.programs.builder.searchExercises")}
         placeholder={t("gym.programs.builder.searchExercises")}
         value={query}
-        onChange={(e) => setQuery(e.target.value)}
+        onChange={(e) => {
+          setQuery(e.target.value);
+          setEarly(false);
+        }}
         // Left with nothing typed (a tap elsewhere), the search goes, as Esc does.
         onBlur={(e) => {
           const to = e.relatedTarget as Node | null;
@@ -2333,9 +2366,9 @@ function ExerciseSearch({
         onKeyDown={(e) => {
           if (e.key === "Escape") onClose();
           if (e.key === "Enter") {
-            const first = exercises[0];
             if (first) onPick(first);
-            else if (q) void create();
+            else if (q && !bank.data) setEarly(true);
+            else if (q && !add.isPending) void create();
           }
         }}
       />

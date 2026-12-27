@@ -715,33 +715,74 @@ export function countAs(set: SetTarget, counted: Counted): SetTarget {
   return { ...noPercent, kind: "distance", metres: 100 };
 }
 
+/** What was typed in a set table's cell: the change it makes, or why it makes none. */
+export type TypedSet = { change: Partial<SetTarget> } | { why: string };
+
+/** A number as a person writes it (`80`, `80.5`, `80,5`), its unit already off; NaN if it is not. */
+const numberOf = (text: string) => {
+  const m = /^(\d+)(?:[.,](\d{1,2}))?$/.exec(text);
+  return m ? Number(`${m[1]}.${m[2] ?? 0}`) : Number.NaN;
+};
+const within = (n: number, min: number, max: number, step: number) =>
+  n >= min && n <= max && Number.isInteger(n / step);
+
 /**
- * What was typed in a card's counted column, read: `8`, `8–12` or `8-12`, `max` for reps; `20`,
- * `0:20` or `max` for time; `30` metres (or `30 m`) for distance. Null when it cannot be read.
+ * What was typed in a card's counted column, read: `8`, `8–12`, `8-12` or `max` for reps; `20`,
+ * `0:20`, `20 s`, `2 min` or `max` for time; `30` or `30 m` for distance. Null when it cannot be
+ * read, or the host would refuse it (the limits are the layout's own).
  */
 export function readAmount(counted: Counted, text: string): Partial<SetTarget> | null {
   const said = text.trim().toLowerCase().replace(/\s+/g, "");
   if (said === "max") return counted === "distance" ? null : { kind: "max", of: counted };
   if (counted === "reps") {
-    const range = /^(\d+)[–-](\d+)$/.exec(said);
-    if (range) {
-      const a = Number(range[1]);
-      const b = Number(range[2]);
-      return a >= 1 && b > a ? { kind: "reps", reps: a, repsMax: b } : null;
-    }
-    return /^\d+$/.test(said) && Number(said) >= 1 ? { kind: "reps", reps: Number(said) } : null;
+    const m = /^(\d+)(?:(?:[–-]|to)(\d+))?(?:reps?)?$/.exec(said);
+    if (!m || !within(Number(m[1]), 1, 999, 1)) return null;
+    const reps = Number(m[1]);
+    if (m[2] === undefined) return { kind: "reps", reps };
+    const repsMax = Number(m[2]);
+    return repsMax > reps && repsMax <= 999 ? { kind: "reps", reps, repsMax } : null;
   }
   if (counted === "time") {
-    const clock = /^(\d+):(\d{2})$/.exec(said);
-    const s = clock
+    const clock = /^(\d+):([0-5]\d)$/.exec(said);
+    const m = /^(\d+)(s|secs?|seconds?|mins?|minutes?)?$/.exec(said);
+    const seconds = clock
       ? Number(clock[1]) * 60 + Number(clock[2])
-      : /^\d+$/.test(said)
-        ? Number(said)
-        : NaN;
-    return s >= 1 && s <= 7200 ? { kind: "time", seconds: s } : null;
+      : m
+        ? Number(m[1]) * (m[2]?.startsWith("m") ? 60 : 1)
+        : Number.NaN;
+    return within(seconds, 1, 7200, 1) ? { kind: "time", seconds } : null;
   }
   const m = /^(\d+)m?$/.exec(said);
-  return m && Number(m[1]) >= 1 ? { kind: "distance", metres: Number(m[1]) } : null;
+  return m && within(Number(m[1]), 1, 100_000, 1)
+    ? { kind: "distance", metres: Number(m[1]) }
+    : null;
+}
+
+/**
+ * What was typed in any cell of a set table, read. What the host would refuse is refused here, in
+ * words, so that one number never holds up the saving of the rest. An empty cell beside the counted
+ * column takes its value off.
+ */
+export function readSetText(column: Counted | TableColumn, text: string): TypedSet {
+  const why = { why: t(`gym.programs.builder.use.${column}`) };
+  if (column === "reps" || column === "time" || column === "distance") {
+    const change = readAmount(column, text);
+    return change ? { change } : why;
+  }
+  const said = text.trim().toLowerCase().replace(/\s+/g, "");
+  if (!said) return { change: { [column]: undefined } as Partial<SetTarget> };
+  if (column === "tempo") {
+    const tempo = said.replace(/[-–/.]/g, "").toUpperCase();
+    return /^[0-9X]{4}$/.test(tempo) ? { change: { tempo } as Partial<SetTarget> } : why;
+  }
+  const [bare, min, max, step] =
+    column === "load"
+      ? ([said.replace(/kgs?$/, ""), 0.25, 1000, 0.25] as const)
+      : column === "percent"
+        ? ([said.replace(/%$/, ""), 30, 110, 0.5] as const)
+        : ([said.replace(/^(rpe|@)/, ""), 1, 10, 0.5] as const);
+  const n = numberOf(bare);
+  return within(n, min, max, step) ? { change: { [column]: n } as Partial<SetTarget> } : why;
 }
 
 /** A set with a change applied, dropping what its new kind cannot hold. */
