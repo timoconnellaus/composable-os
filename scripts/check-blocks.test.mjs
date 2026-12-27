@@ -98,10 +98,13 @@ test("a billing operation named as a string, in a subfolder, and unlisted is cau
   );
   // And the block's code names an operation its block.json does not list.
   assert.ok(
-    problems.some((p) => /lib\/call\.ts:3: unlisted-operation: .*subscription\.pause/.test(p)),
+    problems.some((p) => /lib\/call\.ts:3: unlisted-operation: .*subscription\.change/.test(p)),
   );
   assert.equal(lintBillingNames('api.mutation("subscription.portal")')[0]?.rule, "native-billing");
   assert.deepEqual(lintBillingNames('api.query("subscription.list", {})'), []);
+  // Pausing buys nothing, so a member may do it in the app (stage 162, ADR 2221).
+  assert.deepEqual(lintBillingNames('api.mutation("subscription.pause")'), []);
+  assert.deepEqual(lintNoPurchase("const pause = memberships.usePauseSubscription();"), []);
   // Cooling off (stage 44 step 7) ends a subscription: web only. Asking whether it is offered is
   // a read the app may make.
   assert.equal(lintBillingNames('api.mutation("subscription.coolOff")')[0]?.rule, "native-billing");

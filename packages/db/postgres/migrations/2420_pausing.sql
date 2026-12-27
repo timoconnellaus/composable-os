@@ -77,10 +77,11 @@ CREATE INDEX core_subscription_pause_ask_subscription ON core_subscription_pause
 CREATE INDEX core_subscription_pause_ask_asked ON core_subscription_pause_ask (asked_at) WHERE state = 'asked';
 CREATE INDEX core_subscription_pause_ask_person ON core_subscription_pause_ask (person_id);
 
--- Staff's answer is emailed, as their answer about leaving is.
+-- Staff's answer is emailed, as their answer about leaving is: two more kinds of email. The kinds
+-- are held by the host's own type from here (SubscriptionMailKind), so that the next one needs no
+-- migration. The version before this one finds nothing to say for a kind it does not know, and
+-- sends nothing.
 ALTER TABLE core_subscription_mail DROP CONSTRAINT core_subscription_mail_what_check;
-ALTER TABLE core_subscription_mail ADD CONSTRAINT core_subscription_mail_what_check
-  CHECK (what IN ('joined', 'contract_ends', 'leaving', 'declined', 'pause_agreed', 'pause_declined'));
 
 -- The sweep's read (subscriptions/pausing.ts): pauses that are running.
 CREATE INDEX core_subscription_change_paused

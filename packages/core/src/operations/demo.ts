@@ -306,6 +306,8 @@ async function runStep(
     throw error;
   }
   if (step.op === FAIL_CHARGE_STEP) return failCharge(ctx, input as { subscriptionId: string });
+  // A pause of a subscription whose payment's events are still arriving waits for them.
+  if (step.op === "subscription.pause") await started(ctx, input as { id: string });
   const at = step.at;
   const nested: NestedInvocation =
     step.actor === "host"
@@ -468,18 +470,19 @@ async function waited(ctx: HandlerContext, dataset: string, key: string): Promis
  * step waits.
  */
 async function failCharge(ctx: HandlerContext, input: { subscriptionId: string }): Promise<void> {
+  const ref = await started(ctx, { id: input.subscriptionId });
+  await stepPretendSubscription(ctx.integrations, await paymentsTarget(ctx.db), ref, "fail");
+}
+
+/** The provider's name for a subscription, once the events of its first payment have arrived. */
+async function started(ctx: HandlerContext, { id }: { id: string }): Promise<string> {
   const row = await ctx.db
     .selectFrom("core_subscription")
     .select("provider_ref")
-    .where("id", "=", input.subscriptionId)
+    .where("id", "=", id)
     .executeTakeFirst();
   if (!row?.provider_ref) throw new NotYet();
-  await stepPretendSubscription(
-    ctx.integrations,
-    await paymentsTarget(ctx.db),
-    row.provider_ref,
-    "fail",
-  );
+  return row.provider_ref;
 }
 
 const jobOut = z.object({

@@ -808,7 +808,7 @@ export default defineExtension({
               adds: "pauseAdds",
             },
             reasons: {
-              object: "pauseReason",
+              object: "pausereason",
               name: "name",
               longest: "longest",
               unit: "unit",
@@ -1029,7 +1029,7 @@ export default defineExtension({
       indexes: [["plan"]],
     },
     // Why staff pause somebody outside the plan's limits (stage 162, ADR 2224): members ask for one.
-    pauseReason: {
+    pausereason: {
       label: "Special reason to pause",
       plural: "Special reasons to pause",
       icon: "circle-pause",

@@ -92778,7 +92778,11 @@
                     "type": "object",
                     "properties": {
                       "id": {
-                        "type": "string"
+                        "description": "Null: a pause's fee, worked out on the day they are back (subscription.pausing)",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
                       },
                       "title": {
                         "type": "string"
@@ -124884,6 +124888,8 @@
         "subscription.list",
         "subscription.offer.export",
         "subscription.offer.list",
+        "subscription.pauseAsks",
+        "subscription.pausing",
         "subscription.payments",
         "subscription.quote"
       ]
@@ -125046,6 +125052,8 @@
         "subscription.list",
         "subscription.offer.export",
         "subscription.offer.list",
+        "subscription.pauseAsks",
+        "subscription.pausing",
         "subscription.payments",
         "subscription.quote"
       ]
@@ -125113,6 +125121,8 @@
         "subscription.list",
         "subscription.offer.export",
         "subscription.offer.list",
+        "subscription.pauseAsks",
+        "subscription.pausing",
         "subscription.payments",
         "subscription.quote"
       ]
@@ -125195,6 +125205,8 @@
         "subscription.list",
         "subscription.offer.export",
         "subscription.offer.list",
+        "subscription.pauseAsks",
+        "subscription.pausing",
         "subscription.payments",
         "subscription.quote"
       ]
@@ -125245,6 +125257,8 @@
         "subscription.list",
         "subscription.offer.export",
         "subscription.offer.list",
+        "subscription.pauseAsks",
+        "subscription.pausing",
         "subscription.payments",
         "subscription.quote"
       ]
@@ -125301,6 +125315,8 @@
         "subscription.list",
         "subscription.offer.export",
         "subscription.offer.list",
+        "subscription.pauseAsks",
+        "subscription.pausing",
         "subscription.payments",
         "subscription.quote"
       ]
@@ -125625,6 +125641,8 @@
         "subscription.list",
         "subscription.offer.export",
         "subscription.offer.list",
+        "subscription.pauseAsks",
+        "subscription.pausing",
         "subscription.payments",
         "subscription.quote"
       ]
@@ -126595,6 +126613,8 @@
         "subscription.list",
         "subscription.offer.export",
         "subscription.offer.list",
+        "subscription.pauseAsks",
+        "subscription.pausing",
         "subscription.payments",
         "subscription.quote"
       ]
@@ -126749,6 +126769,8 @@
         "subscription.list",
         "subscription.offer.export",
         "subscription.offer.list",
+        "subscription.pauseAsks",
+        "subscription.pausing",
         "subscription.payments",
         "subscription.quote"
       ]
@@ -127300,6 +127322,8 @@
         "subscription.list",
         "subscription.offer.export",
         "subscription.offer.list",
+        "subscription.pauseAsks",
+        "subscription.pausing",
         "subscription.payments",
         "subscription.quote"
       ]
@@ -127523,6 +127547,8 @@
         "subscription.list",
         "subscription.offer.export",
         "subscription.offer.list",
+        "subscription.pauseAsks",
+        "subscription.pausing",
         "subscription.payments",
         "subscription.quote"
       ]
@@ -127831,13 +127857,15 @@
         "subscription.list",
         "subscription.offer.export",
         "subscription.offer.list",
+        "subscription.pauseAsks",
+        "subscription.pausing",
         "subscription.payments",
         "subscription.quote"
       ]
     },
     {
       "name": "subscription.pause",
-      "description": "Pause a subscription for a set time (a membership frozen for an injury or travel): from now or a later moment until a moment, within the plan's shortest and longest pause. While it is paused the payment provider charges nothing, and what the subscription gives stops (no classes, no access); on the end date the provider resumes it and charges a new period, less the unused time of the period it was paused in. Only an active subscription not set to end, past its first shared payment day when it has one, on a plan that allows pauses, with no other change waiting. Staff only, with subscriptions:manage; a customer asks staff. Asked of the payment provider: the subscription shows it paused once the provider confirms. A person decides, not an AI assistant.",
+      "description": "Pause a subscription for a set time (a membership, for travel or an injury), by its rules (subscription.pausing says them, and what it comes to): from `startsOn` (today when left out) until `backOn`. While it is paused the payment provider charges nothing of the price, and what the subscription gives stops (no classes, no access); on the day they are back the provider charges a new period, less the unused time of the one it was paused in. A fee, when the rules have one, goes on that payment, or at each usual payment date in a longer pause. Bookings inside it are cancelled. A signed-in customer pauses their own, where its rules let members; staff any, with subscriptions:manage, and may give a special reason, no set end for one that allows it, no fee, an exact moment, or go past a rule (`anyway`). Asked of the payment provider: the subscription shows it paused once the provider confirms. A person decides, not an AI assistant.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -127852,28 +127880,112 @@
             "maxLength": 64,
             "description": "Subscription id (sbs_…)"
           },
+          "startsOn": {
+            "description": "The day it starts; left out: now",
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "backOn": {
+            "description": "The day they are back, and charged again",
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "seen": {
+            "description": "What the person was shown before confirming (minor units). Refused, `figures_changed`, when it is no longer what it comes to",
+            "type": "object",
+            "properties": {
+              "backOn": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "fee": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "nextPayment": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "fee",
+              "nextPayment"
+            ]
+          },
           "from": {
-            "description": "When the pause starts (ISO 8601, later than now); left out: now",
+            "description": "Instead of startsOn, an exact moment later than now (ISO 8601)",
             "type": "string",
             "maxLength": 40
           },
           "until": {
+            "description": "Instead of backOn, an exact moment",
             "type": "string",
             "minLength": 1,
-            "maxLength": 40,
-            "description": "When it ends and charging starts again (ISO 8601)"
+            "maxLength": 40
           },
           "reason": {
+            "default": "Paused by the member",
+            "description": "Why",
             "type": "string",
             "minLength": 1,
-            "maxLength": 500,
-            "description": "Why (an injury, travel)"
+            "maxLength": 500
+          },
+          "special": {
+            "description": "One of the special reasons (its id)",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "noEnd": {
+            "description": "No set end, for a special reason that has none",
+            "type": "boolean"
+          },
+          "free": {
+            "description": "No fee",
+            "type": "boolean"
+          },
+          "anyway": {
+            "type": "object",
+            "properties": {
+              "rules": {
+                "minItems": 1,
+                "maxItems": 9,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "no_pause",
+                    "pause_special",
+                    "pause_owes",
+                    "pause_first",
+                    "pause_notice",
+                    "pause_day",
+                    "pause_length",
+                    "pause_times",
+                    "pause_limit"
+                  ]
+                },
+                "description": "The rules you were shown: each refusal's code. Any other rule still refuses"
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300,
+                "description": "Why, in your words"
+              }
+            },
+            "required": [
+              "rules",
+              "reason"
+            ],
+            "additionalProperties": false,
+            "description": "Pause although the plan's rules say no: too long, too often, too soon, without enough notice, or while money is owed. Only a person on the staff, after being shown the rule; kept with the reason."
           }
         },
         "required": [
-          "id",
-          "until",
-          "reason"
+          "id"
         ]
       },
       "output": {
@@ -127900,7 +128012,8 @@
               "sent",
               "pending",
               "unknown"
-            ]
+            ],
+            "description": "Whether the payment provider was asked: sent; pending: it waits for approval; unknown: it may or may not have been (its next event decides)"
           },
           "requested": {
             "type": "boolean",
@@ -127925,9 +128038,1876 @@
         "subscription.list",
         "subscription.offer.export",
         "subscription.offer.list",
+        "subscription.pauseAsks",
+        "subscription.pausing",
         "subscription.payments",
         "subscription.quote"
       ]
+    },
+    {
+      "name": "subscription.pauseAnswer",
+      "description": "Say yes or no to somebody who asked to pause (subscription.pauseAsks). Yes: it is paused for the days they asked for, or the ones you choose. No: it carries on, and they read your `answer`. They are emailed either way. A person decides, not an AI assistant.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The ask (sbk_…)"
+          },
+          "allow": {
+            "type": "boolean"
+          },
+          "startsOn": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "backOn": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "noEnd": {
+            "description": "No set end, for a special reason that has none",
+            "type": "boolean"
+          },
+          "free": {
+            "description": "No fee",
+            "type": "boolean"
+          },
+          "answer": {
+            "description": "What they are told",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "anyway": {
+            "type": "object",
+            "properties": {
+              "rules": {
+                "minItems": 1,
+                "maxItems": 9,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "no_pause",
+                    "pause_special",
+                    "pause_owes",
+                    "pause_first",
+                    "pause_notice",
+                    "pause_day",
+                    "pause_length",
+                    "pause_times",
+                    "pause_limit"
+                  ]
+                },
+                "description": "The rules you were shown: each refusal's code. Any other rule still refuses"
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300,
+                "description": "Why, in your words"
+              }
+            },
+            "required": [
+              "rules",
+              "reason"
+            ],
+            "additionalProperties": false,
+            "description": "Pause although the plan's rules say no: too long, too often, too soon, without enough notice, or while money is owed. Only a person on the staff, after being shown the rule; kept with the reason."
+          }
+        },
+        "required": [
+          "id",
+          "allow"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "agreed",
+              "declined"
+            ]
+          },
+          "startsOn": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "backOn": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "asked": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "sent",
+                  "pending",
+                  "unknown"
+                ],
+                "description": "Whether the payment provider was asked: sent; pending: it waits for approval; unknown: it may or may not have been (its next event decides)"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "startsOn",
+          "backOn",
+          "asked"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "subscription.coolingOff",
+        "subscription.get",
+        "subscription.leaving",
+        "subscription.leavingRequests",
+        "subscription.list",
+        "subscription.offer.export",
+        "subscription.offer.list",
+        "subscription.pauseAsks",
+        "subscription.pausing",
+        "subscription.payments",
+        "subscription.quote"
+      ]
+    },
+    {
+      "name": "subscription.pauseAsks",
+      "description": "The people waiting for an answer about pausing: the plan, the special reason they gave and its proof, and the days they would like. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "The ask, for subscription.pauseAnswer"
+                },
+                "subscriptionId": {
+                  "type": "string"
+                },
+                "personId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "personName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "planTitle": {
+                  "type": "string"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "askedAt": {
+                  "type": "string"
+                },
+                "special": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "why": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "proof": {
+                  "description": "The private file; open it with photo.open",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "startsOn": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "backOn": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "longer": {
+                  "type": "boolean",
+                  "description": "It is paused already, and they ask for longer"
+                }
+              },
+              "required": [
+                "id",
+                "subscriptionId",
+                "personId",
+                "personName",
+                "planTitle",
+                "currency",
+                "askedAt",
+                "special",
+                "why",
+                "proof",
+                "startsOn",
+                "backOn",
+                "longer"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "subscription.pauseSweep",
+      "description": "The host's step for subscriptions that are paused: charges what a pause has cost at each usual payment date, puts the rest on the payment that starts it again, and keeps a pause with no set end going at the payment provider. Bounded; nothing when nothing is due. The host's own cron only.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "fees": {
+            "type": "number"
+          },
+          "charged": {
+            "type": "number"
+          },
+          "renewed": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "fees",
+          "charged",
+          "renewed"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "subscription.coolingOff",
+        "subscription.get",
+        "subscription.leaving",
+        "subscription.leavingRequests",
+        "subscription.list",
+        "subscription.offer.export",
+        "subscription.offer.list",
+        "subscription.pauseAsks",
+        "subscription.pausing",
+        "subscription.payments",
+        "subscription.quote"
+      ]
+    },
+    {
+      "name": "subscription.pauseUntil",
+      "description": "Give the pause a subscription is in another end: longer, or shorter and still ahead (to end it today, subscription.unpause). It is judged by the same rules as one pause of its whole length, and nothing is charged for it now. Bookings inside the longer pause are cancelled. A signed-in customer changes their own, but for a pause staff gave for a special reason; staff any, with subscriptions:manage, past a rule with `anyway`. A person decides, not an AI assistant.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Subscription id (sbs_…)"
+          },
+          "backOn": {
+            "description": "The day they are back",
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "seen": {
+            "description": "What the person was shown before confirming (minor units). Refused, `figures_changed`, when it is no longer what it comes to",
+            "type": "object",
+            "properties": {
+              "backOn": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "fee": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "nextPayment": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "fee",
+              "nextPayment"
+            ]
+          },
+          "until": {
+            "description": "Instead of backOn, an exact moment",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "noEnd": {
+            "description": "No set end, for a special reason that has none",
+            "type": "boolean"
+          },
+          "anyway": {
+            "type": "object",
+            "properties": {
+              "rules": {
+                "minItems": 1,
+                "maxItems": 9,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "no_pause",
+                    "pause_special",
+                    "pause_owes",
+                    "pause_first",
+                    "pause_notice",
+                    "pause_day",
+                    "pause_length",
+                    "pause_times",
+                    "pause_limit"
+                  ]
+                },
+                "description": "The rules you were shown: each refusal's code. Any other rule still refuses"
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300,
+                "description": "Why, in your words"
+              }
+            },
+            "required": [
+              "rules",
+              "reason"
+            ],
+            "additionalProperties": false,
+            "description": "Pause although the plan's rules say no: too long, too often, too soon, without enough notice, or while money is owed. Only a person on the staff, after being shown the rule; kept with the reason."
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "changeId": {
+            "type": "string"
+          },
+          "backOn": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "asked": {
+            "type": "string",
+            "enum": [
+              "sent",
+              "pending",
+              "unknown"
+            ],
+            "description": "Whether the payment provider was asked: sent; pending: it waits for approval; unknown: it may or may not have been (its next event decides)"
+          },
+          "requested": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "id",
+          "changeId",
+          "backOn",
+          "asked",
+          "requested"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "subscription.coolingOff",
+        "subscription.get",
+        "subscription.leaving",
+        "subscription.leavingRequests",
+        "subscription.list",
+        "subscription.offer.export",
+        "subscription.offer.list",
+        "subscription.pauseAsks",
+        "subscription.pausing",
+        "subscription.payments",
+        "subscription.quote"
+      ]
+    },
+    {
+      "name": "subscription.pausing",
+      "description": "What pausing a subscription takes, before anybody asks: whether it can be paused, the rule that stops it and the day that lifts, every length allowed from a day with its fee, the day they are back, the next payment, what is left of the yearly limit, the contract's new end and the bookings that would be cancelled; and for one that is paused, what coming back now or later comes to. A signed-in customer reads their own. The special reason, why and the proof are for the person and staff with subscriptions:manage. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "minItems": 1,
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Subscription id (sbs_…)"
+            }
+          },
+          "startsOn": {
+            "description": "The day it would start; left out: the soonest allowed",
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "backOn": {
+            "description": "A day to be back, whatever the rules allow: answered in chosen. While paused, a new end",
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "special": {
+            "description": "Judged for this special reason",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "free": {
+            "description": "Worked out with no fee",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ids"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "terms": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "who": {
+                          "type": "string",
+                          "enum": [
+                            "members",
+                            "ask",
+                            "special",
+                            "staff"
+                          ]
+                        },
+                        "allowed": {
+                          "type": "boolean",
+                          "description": "False: its price has no pausing"
+                        },
+                        "unit": {
+                          "type": "string",
+                          "enum": [
+                            "weeks",
+                            "months",
+                            "days"
+                          ]
+                        },
+                        "min": {
+                          "type": "number"
+                        },
+                        "max": {
+                          "type": "number"
+                        },
+                        "step": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "most": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "in": {
+                                  "type": "string",
+                                  "enum": [
+                                    "year",
+                                    "rolling"
+                                  ]
+                                },
+                                "length": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "times": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "in",
+                                "length",
+                                "times"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "noticeDays": {
+                          "type": "number"
+                        },
+                        "fee": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "how": {
+                                  "type": "string",
+                                  "enum": [
+                                    "free",
+                                    "once",
+                                    "week",
+                                    "month",
+                                    "share"
+                                  ]
+                                },
+                                "amount": {
+                                  "description": "Minor units",
+                                  "type": "number"
+                                },
+                                "percent": {
+                                  "description": "Of the price",
+                                  "type": "number"
+                                },
+                                "unit": {
+                                  "type": "string",
+                                  "enum": [
+                                    "weeks",
+                                    "months"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "how"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "starts": {
+                          "type": "string",
+                          "enum": [
+                            "any",
+                            "payment"
+                          ]
+                        },
+                        "notFirst": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "unit": {
+                                  "type": "string",
+                                  "enum": [
+                                    "weeks",
+                                    "months",
+                                    "contract"
+                                  ]
+                                },
+                                "count": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "unit"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "adds": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "who",
+                        "allowed",
+                        "unit",
+                        "min",
+                        "max",
+                        "step",
+                        "most",
+                        "noticeDays",
+                        "fee",
+                        "starts",
+                        "notFirst",
+                        "adds"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The rules they agreed to when they joined; null: a plan nobody pauses"
+                },
+                "can": {
+                  "type": "boolean",
+                  "description": "Whether the caller can pause it now, on `startsOn`"
+                },
+                "refusal": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "rule": {
+                          "type": "string",
+                          "enum": [
+                            "no_pause",
+                            "pause_special",
+                            "pause_owes",
+                            "pause_first",
+                            "pause_notice",
+                            "pause_day",
+                            "pause_length",
+                            "pause_times",
+                            "pause_limit",
+                            "pause_staff",
+                            "pause_not_started",
+                            "ending",
+                            "change_open",
+                            "paused_already",
+                            "over"
+                          ]
+                        },
+                        "message": {
+                          "type": "string",
+                          "description": "The rule, said to the person"
+                        },
+                        "liftsOn": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "The first day the same pause could start"
+                        },
+                        "owed": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "amount": {
+                                  "type": "number"
+                                },
+                                "currency": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "amount",
+                                "currency"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "rule",
+                        "message",
+                        "liftsOn",
+                        "owed"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "What stops them, and when it lifts"
+                },
+                "reasons": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "longest": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "unit": {
+                                "type": "string",
+                                "enum": [
+                                  "weeks",
+                                  "months"
+                                ]
+                              },
+                              "count": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "unit",
+                              "count"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "free": {
+                        "type": "boolean"
+                      },
+                      "proof": {
+                        "type": "boolean",
+                        "description": "A photo of the proof is needed to ask"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "longest",
+                      "free",
+                      "proof"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "The special reasons, given by staff"
+                },
+                "canAsk": {
+                  "type": "boolean",
+                  "description": "Whether the person can ask staff: subscription.pauseAsk"
+                },
+                "soonest": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                  "description": "The first day a pause may start"
+                },
+                "soonestWhy": {
+                  "description": "The rule that makes it later than today, in words",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "latest": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                  "description": "The last day one may be planned for"
+                },
+                "paymentDays": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  "description": "Days a payment is taken: where the rules are payment days only"
+                },
+                "startsOn": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                  "description": "The day the lengths below start"
+                },
+                "lengths": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "backOn": {
+                        "type": "string",
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                      },
+                      "until": {
+                        "type": "string"
+                      },
+                      "length": {
+                        "type": "number",
+                        "description": "In the rules' unit: 1.43 for 10 days counted in weeks"
+                      },
+                      "fee": {
+                        "type": "number",
+                        "description": "All of its fee, minor units; part weeks count as whole ones"
+                      },
+                      "feeAt": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "string"
+                            },
+                            "amount": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "amount"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "description": "What of the fee is taken at usual payment dates inside it, on the card on file"
+                      },
+                      "nextPayment": {
+                        "type": "object",
+                        "properties": {
+                          "at": {
+                            "type": "string"
+                          },
+                          "amount": {
+                            "type": "number"
+                          },
+                          "fee": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "at",
+                          "amount",
+                          "fee"
+                        ],
+                        "additionalProperties": false,
+                        "description": "The payment that starts them again: the price less what was paid for and not used, with the rest of the fee"
+                      },
+                      "contractEndsOn": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The contract's end with it added; null: not moved"
+                      },
+                      "left": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "length": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "times": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "length",
+                              "times"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Whole weeks or months, and pauses, left of the most allowed; null: there is no limit"
+                      },
+                      "count": {
+                        "description": "Whole weeks, months or days; null: a part of one",
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "backOn",
+                      "until",
+                      "length",
+                      "fee",
+                      "feeAt",
+                      "nextPayment",
+                      "contractEndsOn",
+                      "left",
+                      "count"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "Every length allowed from that day, shortest first"
+                },
+                "chosen": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "backOn": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        "until": {
+                          "type": "string"
+                        },
+                        "length": {
+                          "type": "number",
+                          "description": "In the rules' unit: 1.43 for 10 days counted in weeks"
+                        },
+                        "fee": {
+                          "type": "number",
+                          "description": "All of its fee, minor units; part weeks count as whole ones"
+                        },
+                        "feeAt": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "at": {
+                                "type": "string"
+                              },
+                              "amount": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "at",
+                              "amount"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "description": "What of the fee is taken at usual payment dates inside it, on the card on file"
+                        },
+                        "nextPayment": {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "string"
+                            },
+                            "amount": {
+                              "type": "number"
+                            },
+                            "fee": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "amount",
+                            "fee"
+                          ],
+                          "additionalProperties": false,
+                          "description": "The payment that starts them again: the price less what was paid for and not used, with the rest of the fee"
+                        },
+                        "contractEndsOn": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "The contract's end with it added; null: not moved"
+                        },
+                        "left": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "length": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "times": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "length",
+                                "times"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Whole weeks or months, and pauses, left of the most allowed; null: there is no limit"
+                        },
+                        "refusals": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "rule": {
+                                "type": "string",
+                                "enum": [
+                                  "no_pause",
+                                  "pause_special",
+                                  "pause_owes",
+                                  "pause_first",
+                                  "pause_notice",
+                                  "pause_day",
+                                  "pause_length",
+                                  "pause_times",
+                                  "pause_limit",
+                                  "pause_staff",
+                                  "pause_not_started",
+                                  "ending",
+                                  "change_open",
+                                  "paused_already",
+                                  "over"
+                                ]
+                              },
+                              "message": {
+                                "type": "string",
+                                "description": "The rule, said to the person"
+                              },
+                              "liftsOn": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The first day the same pause could start"
+                              },
+                              "owed": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "amount": {
+                                        "type": "number"
+                                      },
+                                      "currency": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "amount",
+                                      "currency"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "rule",
+                              "message",
+                              "liftsOn",
+                              "owed"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "description": "Every rule these days break"
+                        }
+                      },
+                      "required": [
+                        "backOn",
+                        "until",
+                        "length",
+                        "fee",
+                        "feeAt",
+                        "nextPayment",
+                        "contractEndsOn",
+                        "left",
+                        "refusals"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "What `backOn` comes to, whether the rules allow it or not"
+                },
+                "left": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "length": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "times": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "length",
+                        "times"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Whole weeks or months, and pauses, left of the most allowed; null: there is no limit"
+                },
+                "bookings": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "title": {
+                        "type": "string"
+                      },
+                      "startsAt": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "title",
+                      "startsAt"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "Bookings up to the end of the longest: those before the day they are back are cancelled. While paused, those after it. Only when one id is asked"
+                },
+                "pause": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "changeId": {
+                          "type": "string"
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "planned",
+                            "paused"
+                          ]
+                        },
+                        "startsOn": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        "backOn": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Null: no set end"
+                        },
+                        "special": {
+                          "description": "The special reason, for the person and staff with subscriptions:manage",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "pastRules": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "rules": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "reason": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "rules",
+                                "reason"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "What staff went past for it, and why"
+                        },
+                        "asked": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "sent",
+                                "pending",
+                                "unknown",
+                                "refused"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "What came of the last thing asked of the payment provider about it"
+                        },
+                        "atEnd": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "backOn": {
+                                  "type": "string",
+                                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                                },
+                                "until": {
+                                  "type": "string"
+                                },
+                                "length": {
+                                  "type": "number",
+                                  "description": "In the rules' unit: 1.43 for 10 days counted in weeks"
+                                },
+                                "fee": {
+                                  "type": "number",
+                                  "description": "All of its fee, minor units; part weeks count as whole ones"
+                                },
+                                "feeAt": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "at": {
+                                        "type": "string"
+                                      },
+                                      "amount": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "at",
+                                      "amount"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "description": "What of the fee is taken at usual payment dates inside it, on the card on file"
+                                },
+                                "nextPayment": {
+                                  "type": "object",
+                                  "properties": {
+                                    "at": {
+                                      "type": "string"
+                                    },
+                                    "amount": {
+                                      "type": "number"
+                                    },
+                                    "fee": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "at",
+                                    "amount",
+                                    "fee"
+                                  ],
+                                  "additionalProperties": false,
+                                  "description": "The payment that starts them again: the price less what was paid for and not used, with the rest of the fee"
+                                },
+                                "contractEndsOn": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "The contract's end with it added; null: not moved"
+                                },
+                                "left": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "length": {
+                                          "type": [
+                                            "number",
+                                            "null"
+                                          ]
+                                        },
+                                        "times": {
+                                          "type": [
+                                            "number",
+                                            "null"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "length",
+                                        "times"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "Whole weeks or months, and pauses, left of the most allowed; null: there is no limit"
+                                }
+                              },
+                              "required": [
+                                "backOn",
+                                "until",
+                                "length",
+                                "fee",
+                                "feeAt",
+                                "nextPayment",
+                                "contractEndsOn",
+                                "left"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "What it comes to on the day they are back, while paused"
+                        },
+                        "endNow": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "backOn": {
+                                  "type": "string",
+                                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                                },
+                                "until": {
+                                  "type": "string"
+                                },
+                                "length": {
+                                  "type": "number",
+                                  "description": "In the rules' unit: 1.43 for 10 days counted in weeks"
+                                },
+                                "fee": {
+                                  "type": "number",
+                                  "description": "All of its fee, minor units; part weeks count as whole ones"
+                                },
+                                "feeAt": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "at": {
+                                        "type": "string"
+                                      },
+                                      "amount": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "at",
+                                      "amount"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "description": "What of the fee is taken at usual payment dates inside it, on the card on file"
+                                },
+                                "nextPayment": {
+                                  "type": "object",
+                                  "properties": {
+                                    "at": {
+                                      "type": "string"
+                                    },
+                                    "amount": {
+                                      "type": "number"
+                                    },
+                                    "fee": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "at",
+                                    "amount",
+                                    "fee"
+                                  ],
+                                  "additionalProperties": false,
+                                  "description": "The payment that starts them again: the price less what was paid for and not used, with the rest of the fee"
+                                },
+                                "contractEndsOn": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "The contract's end with it added; null: not moved"
+                                },
+                                "left": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "length": {
+                                          "type": [
+                                            "number",
+                                            "null"
+                                          ]
+                                        },
+                                        "times": {
+                                          "type": [
+                                            "number",
+                                            "null"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "length",
+                                        "times"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "Whole weeks or months, and pauses, left of the most allowed; null: there is no limit"
+                                }
+                              },
+                              "required": [
+                                "backOn",
+                                "until",
+                                "length",
+                                "fee",
+                                "feeAt",
+                                "nextPayment",
+                                "contractEndsOn",
+                                "left"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Coming back today, before anybody confirms it"
+                        },
+                        "canEnd": {
+                          "type": "boolean",
+                          "description": "Whether the caller may end it, or take it back"
+                        },
+                        "longer": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "backOn": {
+                                "type": "string",
+                                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                              },
+                              "until": {
+                                "type": "string"
+                              },
+                              "length": {
+                                "type": "number",
+                                "description": "In the rules' unit: 1.43 for 10 days counted in weeks"
+                              },
+                              "fee": {
+                                "type": "number",
+                                "description": "All of its fee, minor units; part weeks count as whole ones"
+                              },
+                              "feeAt": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "at": {
+                                      "type": "string"
+                                    },
+                                    "amount": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "at",
+                                    "amount"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "description": "What of the fee is taken at usual payment dates inside it, on the card on file"
+                              },
+                              "nextPayment": {
+                                "type": "object",
+                                "properties": {
+                                  "at": {
+                                    "type": "string"
+                                  },
+                                  "amount": {
+                                    "type": "number"
+                                  },
+                                  "fee": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "at",
+                                  "amount",
+                                  "fee"
+                                ],
+                                "additionalProperties": false,
+                                "description": "The payment that starts them again: the price less what was paid for and not used, with the rest of the fee"
+                              },
+                              "contractEndsOn": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The contract's end with it added; null: not moved"
+                              },
+                              "left": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "length": {
+                                        "type": [
+                                          "number",
+                                          "null"
+                                        ]
+                                      },
+                                      "times": {
+                                        "type": [
+                                          "number",
+                                          "null"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "length",
+                                      "times"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Whole weeks or months, and pauses, left of the most allowed; null: there is no limit"
+                              },
+                              "count": {
+                                "description": "Whole weeks, months or days; null: a part of one",
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "backOn",
+                              "until",
+                              "length",
+                              "fee",
+                              "feeAt",
+                              "nextPayment",
+                              "contractEndsOn",
+                              "left",
+                              "count"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "description": "Every later end the rules allow"
+                        }
+                      },
+                      "required": [
+                        "changeId",
+                        "state",
+                        "startsOn",
+                        "backOn",
+                        "special",
+                        "pastRules",
+                        "asked",
+                        "atEnd",
+                        "endNow",
+                        "canEnd",
+                        "longer"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "ask": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "askedAt": {
+                          "type": "string"
+                        },
+                        "special": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "why": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "proof": {
+                          "description": "The private file; open it with photo.open",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "startsOn": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "backOn": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "askedAt",
+                        "special",
+                        "why",
+                        "proof",
+                        "startsOn",
+                        "backOn"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Waiting for staff's answer"
+                },
+                "answered": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "at": {
+                          "type": "string"
+                        },
+                        "answer": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "at",
+                        "answer"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The last ask staff said no to, while nothing has been asked since"
+                }
+              },
+              "required": [
+                "id",
+                "terms",
+                "can",
+                "refusal",
+                "reasons",
+                "canAsk",
+                "soonest",
+                "soonestWhy",
+                "latest",
+                "paymentDays",
+                "startsOn",
+                "lengths",
+                "chosen",
+                "left",
+                "bookings",
+                "pause",
+                "ask",
+                "answered"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
     },
     {
       "name": "subscription.payments",
@@ -128632,6 +130612,8 @@
         "subscription.list",
         "subscription.offer.export",
         "subscription.offer.list",
+        "subscription.pauseAsks",
+        "subscription.pausing",
         "subscription.payments",
         "subscription.quote"
       ]
@@ -129014,13 +130996,15 @@
         "subscription.list",
         "subscription.offer.export",
         "subscription.offer.list",
+        "subscription.pauseAsks",
+        "subscription.pausing",
         "subscription.payments",
         "subscription.quote"
       ]
     },
     {
       "name": "subscription.unpause",
-      "description": "End a subscription's pause now, before its date: the payment provider resumes it and charges a new period from today, and what it gives starts again once the provider confirms. Or withdraw a pause asked for later that has not started. Staff only, with subscriptions:manage. A person decides, not an AI assistant.",
+      "description": "End a subscription's pause now, before its date: the payment provider resumes it and charges a new period from today, less what was paid for and not used, with the fee for the days it was paused; what it gives starts again once the provider confirms. Or withdraw a pause that has not started. A signed-in customer ends their own; staff any, with subscriptions:manage. A person decides, not an AI assistant.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -129034,6 +131018,30 @@
             "minLength": 1,
             "maxLength": 64,
             "description": "Subscription id (sbs_…)"
+          },
+          "seen": {
+            "description": "What the person was shown before confirming (minor units). Refused, `figures_changed`, when it is no longer what it comes to",
+            "type": "object",
+            "properties": {
+              "backOn": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "fee": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "nextPayment": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "fee",
+              "nextPayment"
+            ]
           },
           "reason": {
             "default": "Back early",
@@ -129060,7 +131068,7 @@
               "pending",
               "unknown"
             ],
-            "description": "unknown: it may or may not have reached the provider; ask again if it stays paused"
+            "description": "Whether the payment provider was asked: sent; pending: it waits for approval; unknown: it may or may not have been (its next event decides)"
           },
           "requested": {
             "type": "boolean",
@@ -129082,6 +131090,8 @@
         "subscription.list",
         "subscription.offer.export",
         "subscription.offer.list",
+        "subscription.pauseAsks",
+        "subscription.pausing",
         "subscription.payments",
         "subscription.quote"
       ]
@@ -182127,7 +184137,7 @@
     },
     {
       "name": "x.memberships.savePlan",
-      "description": "For staff: save a membership plan with all of its prices and joining fees, a new one or one there is. Give the whole plan: a field left out is emptied, and a price or a fee left out is removed. A joining fee is taken once, with the first payment, and never from someone moving between plans; one with `price` goes with that price only. Changing or removing a price changes nothing for people who joined at it: they keep what they agreed to. Each price says how much, how often (every 2 weeks: week and 2; once: paid upfront for its length), its contract (12 months; none), and, by its place in the list, the price it moves to by itself after. `status` on_sale puts the plan on sale, last, once every price is saved; draft keeps it to staff; retired stops selling it. A price that is not shown is sold by staff only, and a plan showing none says to contact the business. Notice and what leaving during a contract costs are asked only of people who join while the business has them switched on; then a plan with a contract needs `leaveEarly` to go on sale. For a person with the memberships:plans permission; anyone else's waits for a person to approve. Returns the plan's id. (Extension tool from Memberships 0.1.0.)",
+      "description": "For staff: save a membership plan with all of its prices and joining fees, a new one or one there is. Give the whole plan: a field left out is emptied, and a price or a fee left out is removed. A joining fee is taken once, with the first payment, and never from someone moving between plans; one with `price` goes with that price only. Changing or removing a price changes nothing for people who joined at it: they keep what they agreed to. Each price says how much, how often (every 2 weeks: week and 2; once: paid upfront for its length), its contract (12 months; none), and, by its place in the list, the price it moves to by itself after. `status` on_sale puts the plan on sale, last, once every price is saved; draft keeps it to staff; retired stops selling it. A price that is not shown is sold by staff only, and a plan showing none says to contact the business. Notice and what leaving during a contract costs are asked only of people who join while the business has them switched on; then a plan with a contract needs `leaveEarly` to go on sale. `pausing` says who pauses a membership and what it takes, for people who join from now on. For a person with the memberships:plans permission; anyone else's waits for a person to approve. Returns the plan's id. (Extension tool from Memberships 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -182463,6 +184473,198 @@
               "pattern": "^[^,\\n]+$"
             }
           },
+          "pausing": {
+            "default": null,
+            "description": "What pausing takes, for people who join from now on. Null: only staff pause it",
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "who": {
+                    "type": "string",
+                    "enum": [
+                      "members",
+                      "ask",
+                      "special"
+                    ],
+                    "description": "Who starts one: members in the app, ask: staff once a member asks, special: only for one of the business's special reasons"
+                  },
+                  "unit": {
+                    "default": "weeks",
+                    "description": "What every length here is counted in",
+                    "type": "string",
+                    "enum": [
+                      "weeks",
+                      "months"
+                    ]
+                  },
+                  "min": {
+                    "default": 1,
+                    "description": "The shortest",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 52
+                  },
+                  "max": {
+                    "default": 8,
+                    "description": "The longest",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 52
+                  },
+                  "step": {
+                    "default": null,
+                    "description": "2 with min 2: 2, 4, 6. Null: any length",
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 52
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "mostIn": {
+                    "default": "year",
+                    "description": "A calendar year, or any 12 months",
+                    "type": "string",
+                    "enum": [
+                      "year",
+                      "rolling"
+                    ]
+                  },
+                  "most": {
+                    "default": null,
+                    "description": "The longest in one of them; null: no limit",
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 52
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "times": {
+                    "default": null,
+                    "description": "How many in one of them; null: no limit",
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 52
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "notice": {
+                    "default": 0,
+                    "description": "Days",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 90
+                  },
+                  "fee": {
+                    "default": "free",
+                    "description": "once, or for each week or month it touches",
+                    "type": "string",
+                    "enum": [
+                      "free",
+                      "once",
+                      "week",
+                      "month",
+                      "share"
+                    ]
+                  },
+                  "feeAmount": {
+                    "default": null,
+                    "description": "In the major unit",
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 100000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "feeShare": {
+                    "default": null,
+                    "description": "With share: percent of the price",
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 100
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "starts": {
+                    "default": "any",
+                    "description": "payment: on payment days only",
+                    "type": "string",
+                    "enum": [
+                      "any",
+                      "payment"
+                    ]
+                  },
+                  "firstUnit": {
+                    "default": null,
+                    "description": "No pause in the first weeks or months, or while a contract runs",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "weeks",
+                          "months",
+                          "contract"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "first": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 104
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "adds": {
+                    "default": false,
+                    "description": "The days paused are added to the contract",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "who"
+                ],
+                "additionalProperties": {}
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "worksAt": {
             "type": "string",
             "enum": [
@@ -182765,6 +184967,65 @@
                       "type": "null"
                     }
                   ]
+                },
+                "pausing": {
+                  "type": "object",
+                  "properties": {
+                    "rule": {
+                      "default": "same",
+                      "description": "As the plan says, its own, or no pausing",
+                      "type": "string",
+                      "enum": [
+                        "same",
+                        "own",
+                        "none"
+                      ]
+                    },
+                    "max": {
+                      "default": null,
+                      "description": "With own: the longest; null: the plan's",
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 52
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "most": {
+                      "default": null,
+                      "description": "With own: the most a year; null: the plan's",
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 52
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "feeAmount": {
+                      "default": null,
+                      "description": "With own: its fee, 0 for free; null: the plan's",
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 100000
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "additionalProperties": {},
+                  "description": "Left out: as the plan says"
                 },
                 "shown": {
                   "default": true,
@@ -183222,6 +185483,212 @@
                     "type": "string"
                   }
                 },
+                "pausing": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "who": {
+                          "type": "string",
+                          "enum": [
+                            "members",
+                            "ask",
+                            "special"
+                          ],
+                          "description": "Who starts one: members in the app, ask: staff once a member asks, special: only for one of the business's special reasons"
+                        },
+                        "unit": {
+                          "default": "weeks",
+                          "description": "What every length here is counted in",
+                          "type": "string",
+                          "enum": [
+                            "weeks",
+                            "months"
+                          ]
+                        },
+                        "min": {
+                          "default": 1,
+                          "description": "The shortest",
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 52
+                        },
+                        "max": {
+                          "default": 8,
+                          "description": "The longest",
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 52
+                        },
+                        "step": {
+                          "default": null,
+                          "description": "2 with min 2: 2, 4, 6. Null: any length",
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 52
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "mostIn": {
+                          "default": "year",
+                          "description": "A calendar year, or any 12 months",
+                          "type": "string",
+                          "enum": [
+                            "year",
+                            "rolling"
+                          ]
+                        },
+                        "most": {
+                          "default": null,
+                          "description": "The longest in one of them; null: no limit",
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 52
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "times": {
+                          "default": null,
+                          "description": "How many in one of them; null: no limit",
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 52
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "notice": {
+                          "default": 0,
+                          "description": "Days",
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 90
+                        },
+                        "fee": {
+                          "default": "free",
+                          "description": "once, or for each week or month it touches",
+                          "type": "string",
+                          "enum": [
+                            "free",
+                            "once",
+                            "week",
+                            "month",
+                            "share"
+                          ]
+                        },
+                        "feeAmount": {
+                          "default": null,
+                          "description": "In the major unit",
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 100000
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "feeShare": {
+                          "default": null,
+                          "description": "With share: percent of the price",
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 100
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "starts": {
+                          "default": "any",
+                          "description": "payment: on payment days only",
+                          "type": "string",
+                          "enum": [
+                            "any",
+                            "payment"
+                          ]
+                        },
+                        "firstUnit": {
+                          "default": null,
+                          "description": "No pause in the first weeks or months, or while a contract runs",
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "weeks",
+                                "months",
+                                "contract"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "first": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 104
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "adds": {
+                          "default": false,
+                          "description": "The days paused are added to the contract",
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "who",
+                        "unit",
+                        "min",
+                        "max",
+                        "step",
+                        "mostIn",
+                        "most",
+                        "times",
+                        "notice",
+                        "fee",
+                        "feeAmount",
+                        "feeShare",
+                        "starts",
+                        "firstUnit",
+                        "first",
+                        "adds"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "What pausing takes; null: only staff pause it"
+                },
                 "worksAt": {
                   "type": "string",
                   "enum": [
@@ -183445,6 +185912,70 @@
                           "null"
                         ]
                       },
+                      "pausing": {
+                        "type": "object",
+                        "properties": {
+                          "rule": {
+                            "default": "same",
+                            "description": "As the plan says, its own, or no pausing",
+                            "type": "string",
+                            "enum": [
+                              "same",
+                              "own",
+                              "none"
+                            ]
+                          },
+                          "max": {
+                            "default": null,
+                            "description": "With own: the longest; null: the plan's",
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 52
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "most": {
+                            "default": null,
+                            "description": "With own: the most a year; null: the plan's",
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 52
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "feeAmount": {
+                            "default": null,
+                            "description": "With own: its fee, 0 for free; null: the plan's",
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 100000
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "rule",
+                          "max",
+                          "most",
+                          "feeAmount"
+                        ],
+                        "additionalProperties": false
+                      },
                       "shown": {
                         "type": "boolean",
                         "description": "Members see it; false: only staff"
@@ -183519,6 +186050,7 @@
                       "contract",
                       "stops",
                       "leaveAmount",
+                      "pausing",
                       "shown",
                       "whoCan",
                       "whoAway",
@@ -183626,6 +186158,7 @@
                 "leaveAmount",
                 "leaveShare",
                 "leaveReasons",
+                "pausing",
                 "worksAt",
                 "locations",
                 "whoCan",
@@ -183686,13 +186219,21 @@
               "coolingOffDays"
             ],
             "additionalProperties": false
+          },
+          "pauseReasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The special reasons to pause for, outside any plan's limits"
           }
         },
         "required": [
           "plans",
           "locations",
           "currency",
-          "leaving"
+          "leaving",
+          "pauseReasons"
         ],
         "additionalProperties": false
       },

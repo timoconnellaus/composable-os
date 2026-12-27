@@ -8,8 +8,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Button } from "../../../blocks/native-base/button.tsx";
 import { MyMemberships } from "../blocks/memberships-mine/mine.tsx";
 import { MyMembershipsScreen } from "../blocks/memberships-native-mine/mine-screen.tsx";
+import { PauseRequests } from "../blocks/memberships-queue/pause-requests.tsx";
+import { PersonHoldings } from "../blocks/memberships-staff-holdings/holdings.tsx";
 import {
   type MembershipsHooks,
+  type PauseAsk,
   pauseErrorWords,
   pauseLeft,
   pauseLines,
@@ -293,6 +296,157 @@ it("waits for the photo of the proof a reason needs", async () => {
     special: "rec_ill",
     proof: "phf_1",
   });
+});
+
+async function type(selector: string, value: string) {
+  const input = document.body.querySelector<HTMLInputElement | HTMLTextAreaElement>(selector);
+  if (!input) throw new Error(`no ${selector}`);
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), "value")?.set?.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+}
+
+describe("staff answer who asked", () => {
+  const LEOS: PauseAsk = {
+    id: "spa_1",
+    subscriptionId: "sbs_1",
+    personId: "per_1",
+    personName: "Priya Nair",
+    planTitle: "Full Gym",
+    currency: "AUD",
+    askedAt: "2027-02-10T03:00:00.000Z",
+    special: "Illness or injury",
+    why: "A broken wrist",
+    proof: "phf_1",
+    startsOn: START,
+    backOn: "2027-03-04",
+    longer: false,
+  };
+  const list = (
+    ask: Partial<PauseAsk> = {},
+    item: SubscriptionPausing = pausing({ reasons: [ILLNESS], chosen: figures(3, { fee: 0 }) }),
+  ) =>
+    mount(
+      <PauseRequests
+        memberships={
+          {
+            usePauseAnswer: does("answer"),
+            useProofs: () =>
+              answered({ items: [{ id: "phf_1", url: "/p", type: "image/jpeg", smallUrl: null }] }),
+            usePausing: () => answered({ items: [item] }),
+          } as unknown as MembershipsHooks
+        }
+        requests={[{ ...LEOS, ...ask }]}
+        onAnswered={() => {}}
+      />,
+    );
+
+  it("shows what they sent, and yes pauses it for the days they asked for", async () => {
+    sent.mockResolvedValue({ asked: "sent" });
+    await list();
+    says("Priya Nair");
+    await press("Answer");
+    says("Priya Nair asked to pause");
+    says("A broken wrist");
+    expect(document.body.querySelector("img")?.getAttribute("src")).toBe("/p");
+    await press("Pause it");
+    expect(sent).toHaveBeenCalledWith({
+      what: "answer",
+      id: "spa_1",
+      allow: true,
+      startsOn: START,
+      backOn: "2027-03-04",
+    });
+  });
+
+  it("no needs why, and a yes the provider has not confirmed says so", async () => {
+    await list();
+    await press("Answer");
+    await press("Say no");
+    says("Say why not. They read it.");
+    expect(sent).not.toHaveBeenCalled();
+    await type("textarea", "The photo is of last year.");
+    await press("Say no");
+    expect(sent).toHaveBeenCalledWith({
+      what: "answer",
+      id: "spa_1",
+      allow: false,
+      answer: "The photo is of last year.",
+    });
+    sent.mockResolvedValue({ asked: "unknown" });
+    await press("Answer");
+    await press("Pause it");
+    says("You said yes to Priya Nair, but the payment provider hasn't confirmed the pause yet.");
+  });
+
+  it("a rule in the way is shown, and yes goes past just that rule", async () => {
+    sent.mockResolvedValue({ asked: "sent" });
+    const refusals = [{ rule: "pause_length", message: "A pause is 3 months at most." }];
+    await list({}, pausing({ reasons: [ILLNESS], chosen: { ...figures(16), refusals } as never }));
+    await press("Answer");
+    says("A pause is 3 months at most.");
+    await press("Pause it anyway");
+    expect(sent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        allow: true,
+        anyway: { rules: ["pause_length"], reason: "Agreed when they asked" },
+      }),
+    );
+  });
+
+  it("a reason with no longest can be given no set end", async () => {
+    sent.mockResolvedValue({ asked: "sent" });
+    await list({ backOn: null }, pausing({ reasons: [{ ...ILLNESS, longest: null }] }));
+    await press("Answer");
+    await press("Pause it");
+    says("Choose the day they're back");
+    await act(async () => document.body.querySelector<HTMLElement>("[role=switch]")?.click());
+    await press("Pause it");
+    expect(sent).toHaveBeenCalledWith({
+      what: "answer",
+      id: "spa_1",
+      allow: true,
+      startsOn: START,
+      noEnd: true,
+    });
+  });
+});
+
+it("staff on a person's page are told the plan's rule, and go past it with why", async () => {
+  await mount(
+    <PersonHoldings
+      memberships={
+        {
+          ...hooks(pausing()),
+          useHoldings: () => answered({ holdings: [] }),
+          useSubscriptionsOf: () => answered({ items: [PRIYAS] }),
+          useGivePass: does("give"),
+          useVoidPass: does("void"),
+          useAddBirthDate: does("birthDate"),
+        } as unknown as MembershipsHooks
+      }
+      personId="per_1"
+      passTypes={[]}
+    />,
+  );
+  await type(`#pause-until-${PRIYAS.id}`, "2027-05-20");
+  await type("#give-pass-reason", "Working away");
+  sent.mockRejectedValueOnce(
+    Object.assign(new Error("A pause is 8 weeks at most."), {
+      code: "conflict",
+      details: { rule: "pause_length" },
+    }),
+  );
+  await press("Pause");
+  expect(sent).toHaveBeenLastCalledWith({
+    what: "pause",
+    id: "sbs_1",
+    backOn: "2027-05-20",
+    reason: "Working away",
+  });
+  says("A pause is 8 weeks at most.");
 });
 
 describe("the lines", () => {

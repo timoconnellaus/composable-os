@@ -71,7 +71,7 @@ function steps(o: DemoOptions): DemoStep[] {
     ...needSteps(o, people),
     ...duplicateSteps(o),
     ...waitingSteps(),
-    ...paymentSteps(random(o.seed + 1), people),
+    ...paymentSteps(o, random(o.seed + 1), people),
     ...offerSteps(o),
   ];
 }

@@ -98,6 +98,7 @@ const MADE_BY_HAND: Record<string, string | { none: string }> = {
   "memberships.membership": { none: "made by buying a plan" },
   "memberships.pass": { none: "made by buying a pass type, or Give a pass on a person's holdings" },
   "memberships.passtype": "New pass type | title, price, uses, validDays",
+  "memberships.pausereason": "New reason | name, longest, unit, free, proof",
   "memberships.plan": { none: "made in the plan editor (savePlan), with its prices" },
   "memberships.price": {
     none: "saved with its plan (savePlan), or from a plan made before prices",

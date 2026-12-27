@@ -57,7 +57,7 @@ import {
 
 const PRICE = "memberships.price";
 const FEE = "memberships.fee";
-const PAUSE_REASON = "memberships.pauseReason";
+const PAUSE_REASON = "memberships.pausereason";
 const MEMBERSHIP = "memberships.membership";
 const LIVE = ["trialing", "active", "past_due", "unpaid", "paused"];
 

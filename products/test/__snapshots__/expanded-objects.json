@@ -15697,7 +15697,7 @@
         "type": "boolean"
       },
       "pauseMinDays": {
-        "description": "Staff pause a membership for at least this long. Empty: 1 day.",
+        "description": "Where the plan says nothing of who pauses, staff do, for at least this long. Empty: 1 day.",
         "label": "Shortest pause (days)",
         "max": 366,
         "min": 1,
@@ -15711,6 +15711,197 @@
         "min": 1,
         "step": 1,
         "type": "number"
+      },
+      "pauseWho": {
+        "description": "Empty: only staff.",
+        "label": "Who starts a pause",
+        "options": [
+          {
+            "label": "Members, in the app",
+            "value": "members"
+          },
+          {
+            "label": "Staff, when a member asks",
+            "value": "ask"
+          },
+          {
+            "label": "Only for a special reason",
+            "value": "special"
+          }
+        ],
+        "personApproves": true,
+        "type": "select"
+      },
+      "pauseUnit": {
+        "label": "Pauses are counted in",
+        "options": [
+          {
+            "label": "Weeks",
+            "value": "weeks"
+          },
+          {
+            "label": "Months",
+            "value": "months"
+          }
+        ],
+        "personApproves": true,
+        "type": "select"
+      },
+      "pauseMin": {
+        "description": "In weeks or months, as counted.",
+        "label": "Shortest pause",
+        "max": 52,
+        "min": 1,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "pauseMax": {
+        "label": "Longest pause",
+        "max": 52,
+        "min": 1,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "pauseStep": {
+        "description": "Empty: any length between the two.",
+        "label": "In steps of",
+        "max": 52,
+        "min": 1,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "pauseMostIn": {
+        "label": "The most in",
+        "options": [
+          {
+            "label": "A calendar year",
+            "value": "year"
+          },
+          {
+            "label": "Any 12 months",
+            "value": "rolling"
+          }
+        ],
+        "personApproves": true,
+        "type": "select"
+      },
+      "pauseMost": {
+        "description": "Empty: no limit.",
+        "label": "The most in all",
+        "max": 52,
+        "min": 1,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "pauseTimes": {
+        "description": "Empty: any number.",
+        "label": "How many pauses",
+        "max": 52,
+        "min": 1,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "pauseNotice": {
+        "label": "Notice for a pause (days)",
+        "max": 90,
+        "min": 0,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "pauseFee": {
+        "label": "A pause costs",
+        "options": [
+          {
+            "label": "Nothing",
+            "value": "free"
+          },
+          {
+            "label": "One fee",
+            "value": "once"
+          },
+          {
+            "label": "A fee for each week",
+            "value": "week"
+          },
+          {
+            "label": "A fee for each month",
+            "value": "month"
+          },
+          {
+            "label": "A share of the price",
+            "value": "share"
+          }
+        ],
+        "personApproves": true,
+        "type": "select"
+      },
+      "pauseFeeAmount": {
+        "description": "A price can have its own.",
+        "label": "Pause fee",
+        "min": 0,
+        "personApproves": true,
+        "type": "currency"
+      },
+      "pauseFeeShare": {
+        "label": "Share of the price (%)",
+        "max": 100,
+        "min": 1,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "pauseStarts": {
+        "label": "Pauses start and end on",
+        "options": [
+          {
+            "label": "Any day",
+            "value": "any"
+          },
+          {
+            "label": "Payment days only",
+            "value": "payment"
+          }
+        ],
+        "personApproves": true,
+        "type": "select"
+      },
+      "pauseFirstUnit": {
+        "label": "No pause during",
+        "options": [
+          {
+            "label": "The first weeks",
+            "value": "weeks"
+          },
+          {
+            "label": "The first months",
+            "value": "months"
+          },
+          {
+            "label": "The contract",
+            "value": "contract"
+          }
+        ],
+        "personApproves": true,
+        "type": "select"
+      },
+      "pauseFirst": {
+        "label": "For how many",
+        "max": 104,
+        "min": 1,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "pauseAdds": {
+        "label": "Added to the end of the contract",
+        "personApproves": true,
+        "type": "boolean"
       },
       "payDay": {
         "description": "Empty: as the Memberships settings say.",
@@ -16044,6 +16235,35 @@
           "maxDays": "pauseMaxDays",
           "minDays": "pauseMinDays"
         },
+        "pausing": {
+          "plan": {
+            "adds": "pauseAdds",
+            "amount": "pauseFeeAmount",
+            "fee": "pauseFee",
+            "first": "pauseFirst",
+            "firstUnit": "pauseFirstUnit",
+            "max": "pauseMax",
+            "min": "pauseMin",
+            "most": "pauseMost",
+            "mostIn": "pauseMostIn",
+            "notice": "pauseNotice",
+            "share": "pauseFeeShare",
+            "starts": "pauseStarts",
+            "step": "pauseStep",
+            "times": "pauseTimes",
+            "unit": "pauseUnit",
+            "who": "pauseWho"
+          },
+          "reasons": {
+            "free": "free",
+            "longest": "longest",
+            "name": "name",
+            "object": "pausereason",
+            "order": "position",
+            "proof": "proof",
+            "unit": "unit"
+          }
+        },
         "payDay": {
           "plan": {
             "date": "payDate",
@@ -16069,6 +16289,12 @@
           "next": "next",
           "object": "price",
           "order": "position",
+          "pause": {
+            "amount": "pauseFeeAmount",
+            "max": "pauseMax",
+            "most": "pauseMost",
+            "rule": "pauseRule"
+          },
           "plan": "plan",
           "saleWindow": {
             "from": "saleFrom",
@@ -16219,6 +16445,50 @@
       "leaveAmount": {
         "description": "Empty: the plan's.",
         "label": "Its own leaving fee",
+        "min": 0,
+        "personApproves": true,
+        "type": "currency"
+      },
+      "pauseRule": {
+        "label": "Pausing",
+        "options": [
+          {
+            "label": "As the plan says",
+            "value": "same"
+          },
+          {
+            "label": "Its own",
+            "value": "own"
+          },
+          {
+            "label": "No pausing",
+            "value": "none"
+          }
+        ],
+        "personApproves": true,
+        "type": "select"
+      },
+      "pauseMax": {
+        "description": "Empty: the plan's.",
+        "label": "Its own longest pause",
+        "max": 52,
+        "min": 1,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "pauseMost": {
+        "description": "Empty: the plan's.",
+        "label": "Its own most in all",
+        "max": 52,
+        "min": 1,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "pauseFeeAmount": {
+        "description": "Empty: the plan's. 0: free.",
+        "label": "Its own pause fee",
         "min": 0,
         "personApproves": true,
         "type": "currency"
@@ -16418,6 +16688,89 @@
     "label": "Joining fee",
     "navigation": "none",
     "plural": "Joining fees",
+    "titleField": "name"
+  },
+  "memberships.pausereason": {
+    "byHand": {
+      "fields": [
+        "name",
+        "longest",
+        "unit",
+        "free",
+        "proof"
+      ],
+      "label": "New reason"
+    },
+    "description": "Reasons {term:customers} can ask to pause for that are outside the yearly limit: an illness, a pregnancy. Staff say yes or no.",
+    "fields": {
+      "name": {
+        "description": "{term:Customers} choose it by this name: Illness or injury.",
+        "label": "Reason",
+        "personApproves": true,
+        "required": true,
+        "type": "text"
+      },
+      "longest": {
+        "description": "Empty: until staff or the {term:customer} end it.",
+        "label": "Longest",
+        "max": 52,
+        "min": 1,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "unit": {
+        "default": "months",
+        "label": "Counted in",
+        "options": [
+          {
+            "label": "Weeks",
+            "value": "weeks"
+          },
+          {
+            "label": "Months",
+            "value": "months"
+          }
+        ],
+        "personApproves": true,
+        "type": "select"
+      },
+      "free": {
+        "default": true,
+        "label": "No fee",
+        "personApproves": true,
+        "type": "boolean"
+      },
+      "proof": {
+        "default": false,
+        "label": "Ask for a photo of proof",
+        "personApproves": true,
+        "type": "boolean"
+      },
+      "position": {
+        "label": "Order",
+        "max": 1000,
+        "min": 0,
+        "step": 1,
+        "type": "number"
+      }
+    },
+    "icon": "circle-pause",
+    "label": "Special reason to pause",
+    "navigation": "settings",
+    "place": {
+      "key": "people"
+    },
+    "plural": "Special reasons to pause",
+    "seed": {
+      "illness": {
+        "free": true,
+        "longest": 3,
+        "name": "Illness or injury",
+        "proof": true,
+        "unit": "months"
+      }
+    },
     "titleField": "name"
   },
   "memberships.membership": {
@@ -28672,197 +29025,5 @@
       "proofs": "whoProofs",
       "who": "whoCan"
     }
-  },
-  "ticketing.ticket": {
-    "agreements": {
-      "enter": [
-        "valid"
-      ],
-      "inlineStep": true,
-      "keeps": [
-        "valid",
-        "used"
-      ],
-      "label": "Buying a ticket",
-      "person": "holder",
-      "point": "event",
-      "suggests": [
-        "waiver"
-      ]
-    },
-    "byHand": {
-      "fields": [
-        "event",
-        "tickettype",
-        "holder"
-      ],
-      "help": "A complimentary ticket, given by hand. Its holder is asked to agree to the event's terms, as a buyer is.",
-      "label": "Give a ticket",
-      "narrow": {
-        "tickettype": {
-          "event": "event"
-        }
-      }
-    },
-    "calendarEntry": {
-      "ends": "event.endsAt",
-      "live": [
-        "valid",
-        "used"
-      ],
-      "place": "event.venue",
-      "says": {
-        "used": "came",
-        "void": "called_off"
-      },
-      "starts": "event.startsAt",
-      "title": "event.name",
-      "zone": "event.timezone"
-    },
-    "customer": {
-      "field": "holder",
-      "read": [
-        "event",
-        "tickettype",
-        "code",
-        "state"
-      ],
-      "write": []
-    },
-    "description": "One person's ticket, granted by the host when its order was paid, with a code that is checked at the door.",
-    "fields": {
-      "name": {
-        "label": "Name",
-        "required": true,
-        "type": "text"
-      },
-      "code": {
-        "description": "Made by the host when the ticket is granted. The QR code carries only this.",
-        "label": "Code",
-        "readOnly": true,
-        "type": "text"
-      },
-      "tickettype": {
-        "label": "Ticket type",
-        "required": true,
-        "to": "ticketing.tickettype",
-        "type": "relation"
-      },
-      "event": {
-        "label": "Event",
-        "required": true,
-        "to": "ticketing.event",
-        "type": "relation"
-      },
-      "holder": {
-        "label": "Holder",
-        "to": "person",
-        "type": "relation"
-      },
-      "order": {
-        "description": "The order that granted this ticket, set by the host.",
-        "format": "order",
-        "label": "Order",
-        "readOnly": true,
-        "type": "text"
-      },
-      "state": {
-        "label": "State",
-        "options": [
-          {
-            "label": "Valid",
-            "value": "valid"
-          },
-          {
-            "label": "Used",
-            "value": "used"
-          },
-          {
-            "label": "Void",
-            "value": "void"
-          }
-        ],
-        "track": "timeline",
-        "type": "select"
-      },
-      "usedAt": {
-        "label": "Checked in at",
-        "type": "datetime"
-      },
-      "usedBy": {
-        "label": "Checked in by",
-        "type": "user"
-      },
-      "usedByName": {
-        "description": "The name of whoever checked the ticket in, as it was then.",
-        "label": "Checked in by",
-        "snapshotOf": "usedBy",
-        "type": "text"
-      }
-    },
-    "icon": "ticket-check",
-    "indexes": [
-      [
-        "code"
-      ],
-      [
-        "event",
-        "state"
-      ],
-      [
-        "holder"
-      ],
-      [
-        "order"
-      ]
-    ],
-    "label": "Ticket",
-    "place": {
-      "key": "events",
-      "order": 11
-    },
-    "plural": "Tickets",
-    "states": {
-      "field": "state",
-      "initial": "valid",
-      "moves": [
-        {
-          "by": [
-            "staff"
-          ],
-          "from": "valid",
-          "to": "used"
-        },
-        {
-          "by": [
-            "staff"
-          ],
-          "from": "used",
-          "to": "valid"
-        },
-        {
-          "by": [
-            "staff",
-            "host"
-          ],
-          "final": true,
-          "from": [
-            "valid",
-            "used"
-          ],
-          "to": "void"
-        }
-      ]
-    },
-    "timelineLinks": [
-      "holder"
-    ],
-    "titleDefault": {
-      "from": [
-        "holder",
-        "tickettype"
-      ]
-    },
-    "titleField": "name"
   }
 }
