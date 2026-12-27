@@ -172,6 +172,14 @@ describe("bookings pack (test host)", () => {
       "servicelength",
       "serviceextra",
       "appointment",
+      // Stage 174: the same time every week and the weeks left out, a free one from the business,
+      // whose coach is whose and what was asked, and regular reviews.
+      "weeklytime",
+      "weeklymiss",
+      "freesession",
+      "clientcoach",
+      "coachask",
+      "review",
     ]);
     // The class type's own rules; empty means the organisation's setting.
     expect(Object.keys(h.manifest.objects.classtype?.fields ?? {})).toEqual([
@@ -373,6 +381,8 @@ describe("bookings pack (test host)", () => {
       "person.may",
       "staffing.free",
       "staffing.week",
+      // Whose one to ones are left to cover (stage 174).
+      "staffing.awayList",
       // One to ones (stage 152): what would pay, and who gives one, on its set-up screen.
       "allowance.options",
       "staffing.qualify",
@@ -401,6 +411,8 @@ describe("bookings pack (test host)", () => {
       "rooms.week",
       "rooms.check",
       "misses.preview",
+      // What cancelling a one to one would cost, before it is booked (stage 174).
+      "misses.terms",
       "misses.mine",
       "misses.letOff",
       "order.settings.get",
@@ -470,6 +482,12 @@ describe("bookings pack (test host)", () => {
       ["myOneToOnes", ["customer"], "read"],
       ["cancelOneToOne", ["customer"], "write"],
       ["moveOneToOne", ["customer"], "write"],
+      // The same time every week, and whose coach is whose (stage 174).
+      ["myWeeklyTimes", ["customer"], "read"],
+      ["stopWeeklyTime", ["customer"], "write"],
+      ["myCoach", ["customer"], "read"],
+      ["askAboutCoach", ["customer"], "write"],
+      ["takeBackCoachAsk", ["customer"], "write"],
       // Coaches and a coach's page (stage 186).
       ["coaches", ["customer", "public"], "read"],
       ["coachPage", ["customer", "public"], "read"],

@@ -5,7 +5,7 @@ import type { OneToOneBooking } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { useId, useState } from "react";
 import { Tiles } from "../bookings-one-to-one-parts/parts.tsx";
-import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { Field, FieldDescription, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { Switch } from "../ui-switch/switch.tsx";
 
@@ -64,20 +64,22 @@ export function ForTwo({ two }: { two: NonNullable<OneToOneBooking["two"]> }) {
           ) : null}
           {two.problem ? <FieldError>{two.problem}</FieldError> : null}
           {two.split === null ? null : (
-            <div className="flex min-h-11 items-center gap-3">
+            <Field orientation="horizontal" className="min-h-11 items-center gap-3">
               <Switch
                 id={splitId}
                 aria-describedby={`${splitId}-line`}
                 checked={two.split}
                 onCheckedChange={two.payHalf}
               />
-              <label htmlFor={splitId} className="grid text-sm">
-                {t("gym.oneToOne.eachPays")}
-                <span id={`${splitId}-line`} className="text-muted-foreground">
+              <div className="grid gap-0.5">
+                <FieldLabel htmlFor={splitId} className="font-normal">
+                  {t("gym.oneToOne.eachPays")}
+                </FieldLabel>
+                <FieldDescription id={`${splitId}-line`}>
                   {t("gym.oneToOne.eachPaysLine")}
-                </span>
-              </label>
-            </div>
+                </FieldDescription>
+              </div>
+            </Field>
           )}
         </div>
       ) : null}

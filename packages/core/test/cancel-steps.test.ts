@@ -165,7 +165,7 @@ const NOW = "2027-01-31T22:00:00.000Z";
 /** Tuesday 2 February 2027, 5:00 pm in Sydney. */
 const STARTS = "2027-02-02T06:00:00.000Z";
 const plus = (iso: string, ms: number) => new Date(Date.parse(iso) + ms).toISOString();
-const before = (ms: number, startsAt = STARTS) => plus(startsAt, -ms);
+const ahead = (ms: number, startsAt = STARTS) => plus(startsAt, -ms);
 const at = (now: string, extra = {}) => context(admin, { clock: () => new Date(now), ...extra });
 
 const write = z.record(z.string(), z.unknown());
@@ -323,17 +323,17 @@ describe("three steps, each to the minute", () => {
     const [free, half, halfLast, whole] = ids as [string, string, string, string];
     expect(await used(who)).toBe(4);
 
-    const limit = before(24 * HOUR);
-    expect(await preview(free, before(24 * HOUR + MINUTE))).toMatchObject({
+    const limit = ahead(24 * HOUR);
+    expect(await preview(free, ahead(24 * HOUR + MINUTE))).toMatchObject({
       cost: "free",
       freeUntil: limit,
       steps: [
         { from: null, cost: "free", charge: null },
         { from: limit, cost: "share", charge: 4500 },
-        { from: before(4 * HOUR), cost: "uses", charge: null },
+        { from: ahead(4 * HOUR), cost: "uses", charge: null },
       ],
     });
-    await cancel(free, before(24 * HOUR + MINUTE));
+    await cancel(free, ahead(24 * HOUR + MINUTE));
     expect((await values(free)).state).toBe("cancelled");
 
     expect(await preview(half, limit)).toMatchObject({
@@ -343,14 +343,14 @@ describe("three steps, each to the minute", () => {
     });
     await cancel(half, limit);
     expect(await values(half)).toMatchObject({ state: "late", missFee: 45, missBack: true });
-    await cancel(halfLast, before(4 * HOUR + MINUTE));
-    expect(await preview(whole, before(4 * HOUR))).toMatchObject({ cost: "used", charge: null });
-    await cancel(whole, before(4 * HOUR));
+    await cancel(halfLast, ahead(4 * HOUR + MINUTE));
+    expect(await preview(whole, ahead(4 * HOUR))).toMatchObject({ cost: "used", charge: null });
+    await cancel(whole, ahead(4 * HOUR));
     expect(await values(whole)).toMatchObject({ state: "late", missFee: null });
 
     // Nobody else could have taken it: settled on the next minute, not once it starts, and once.
-    await sweep(before(4 * HOUR - MINUTE));
-    await sweep(before(4 * HOUR - 2 * MINUTE));
+    await sweep(ahead(4 * HOUR - MINUTE));
+    await sweep(ahead(4 * HOUR - 2 * MINUTE));
     expect(await values(half)).toMatchObject({ state: "late_back", missOutcome: "fee" });
     expect(await values(whole)).toMatchObject({ state: "late", missOutcome: "used" });
     expect(await charges(who)).toEqual([
@@ -366,16 +366,16 @@ describe("three steps, each to the minute", () => {
     const kind = await service({ minutes1: 1440, costs1: "amount", amount1: 60 });
     const cheap = await service({ price: 40, minutes1: 1440, costs1: "amount", amount1: 60 });
     const [one, two] = [await book(kind, who), await book(cheap, who)];
-    expect(await preview(one, before(HOUR))).toMatchObject({ cost: "part", charge: 6000 });
+    expect(await preview(one, ahead(HOUR))).toMatchObject({ cost: "part", charge: 6000 });
     // As much as the price is the session itself.
-    expect(await preview(two, before(HOUR))).toMatchObject({ cost: "used" });
-    await cancel(one, before(HOUR));
-    await sweep(before(HOUR));
+    expect(await preview(two, ahead(HOUR))).toMatchObject({ cost: "used" });
+    await cancel(one, ahead(HOUR));
+    await sweep(ahead(HOUR));
     expect(await charges(who)).toEqual([{ amount: 6000, state: "ordered" }]);
     await invoke(
       "misses.letOff",
       { object: SESSION, id: one, reason: "Unwell" },
-      tool(before(MINUTE)),
+      tool(ahead(MINUTE)),
     );
     const order = await rawSql.first<{ state: string }>(
       "SELECT o.state FROM core_order o JOIN core_pending_charge c ON c.order_id = o.id WHERE c.person_id = ?",
@@ -389,19 +389,19 @@ describe("three steps, each to the minute", () => {
     const who = await person();
     const kind = await service({ ...THREE, costs1: "no", share1: null });
     const id = await book(kind, who);
-    expect(await preview(id, before(5 * HOUR))).toMatchObject({
+    expect(await preview(id, ahead(5 * HOUR))).toMatchObject({
       steps: [{ cost: "free" }, { cost: "no" }, { cost: "uses" }],
     });
-    const refused = await refusal(cancel(id, before(5 * HOUR)));
+    const refused = await refusal(cancel(id, ahead(5 * HOUR)));
     expect(refused.details).toMatchObject({ rule: "state_window_closed", cancelRule: true });
-    await cancel(id, before(5 * HOUR), "staff");
+    await cancel(id, ahead(5 * HOUR), "staff");
     expect((await values(id)).state).toBe("late");
   });
 
   it("a share with no price to take it of costs the session, as it says", async () => {
     const who = await person();
     const id = await book(await service({ ...THREE, price: null }), who);
-    expect(await preview(id, before(5 * HOUR))).toMatchObject({ cost: "used" });
+    expect(await preview(id, ahead(5 * HOUR))).toMatchObject({ cost: "used" });
   });
 });
 
@@ -442,7 +442,7 @@ describe("a clock time", () => {
     )) as { currency: string; steps: unknown[] };
     expect(terms.currency).toBe("AUD");
     expect(terms.steps).toHaveLength(3);
-    expect(terms.steps[1]).toEqual({ from: before(24 * HOUR), cost: "share", charge: 4500 });
+    expect(terms.steps[1]).toEqual({ from: ahead(24 * HOUR), cost: "share", charge: 4500 });
   });
 });
 

@@ -2825,6 +2825,11 @@ visit, a fee, part of the price back, or that it can't be cancelled (`cancelRule
 works it out, shows it before anyone confirms, and settles it once.
 _Avoid_: cancellation policy, penalty
 
+**Step** (of a cancel rule, stage 174, ADR 2340)
+From a moment on, what cancelling costs: the visit, a **share** of the price, a **set amount**, or that it can
+only be moved. A share or a set amount takes the place of the visit, which goes back.
+_Avoid_: band, tier
+
 **Free one** (stage 164)
 A late cancel or no-show that costs nothing because the business gives so many a year. The visit comes
 back. It still counts towards too many.
@@ -3407,6 +3412,29 @@ Booked now and paid on the day: it spends nothing and keeps the host's price as 
 only where the business says that service may be (**pay at the gym**, off until it is turned on).
 Unlike **paid another way**, a customer may ask for it.
 _Avoid_: unpaid, on account, invoice
+
+**Weekly time** (a one to one's, stage 174, ADR 2341)
+A day and time a coach keeps for one client every week (`bookings.weeklytime`): nobody else can book it, and
+each week is booked as its booking opens. A week that can't be is **left out**, and the client is told.
+_Avoid_: standing appointment, recurring booking, a **weekly booking** (a member's place in a class)
+
+**Free session** (stage 174, ADR 2342)
+One session a client has because the business cancelled theirs late (`bookings.freesession`).
+_Avoid_: credit, make-up, **free one** (a late cancel that costs nothing)
+
+**Your coach** (stage 174, ADR 2344)
+Who somebody mostly sees, set by staff (`bookings.clientcoach`). It shows the coach nothing more. A person may
+ask for one, or for a different one, which the coach asked about is never shown (`bookings.coachask`).
+_Avoid_: owner, assigned trainer, account manager
+
+**Stand-in** (for a one to one, stage 174, ADR 2346)
+Somebody free then who gives that service and takes a booking for a coach who is away. The client may say no
+for free. For a class it is Rostering's **cover**.
+_Avoid_: substitute, replacement
+
+**Review** (a one to one's, stage 174, ADR 2347)
+A one to one due every so many weeks for people on chosen plans.
+_Avoid_: check-in (at the door, or a coach's weekly questions), the **Reviews** pack's (what customers write)
 
 **Offer** and **Take** (stage 45, built in step 3: ADR 0623)
 A shift's person **offers** it (or a rosterer offers an uncovered one), to everyone eligible or to

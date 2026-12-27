@@ -222,6 +222,8 @@ describe("the generic writes are for tools only", () => {
       // What a cancel costs, and a member's own count (stage 164): a pack's tool says them.
       "misses.mine",
       "misses.preview",
+      // What cancelling a one to one would cost, before it is booked (stage 174).
+      "misses.terms",
       "my.create",
       // Stage 41 (ADR 0414, amended): a customer's own record to the Trash, where its object says.
       "my.delete",

@@ -49,3 +49,9 @@ see must be the number they pay.
 ## Not done
 
 A rule that differs by the plan somebody holds, and stops counted apart for classes and rooms.
+
+## Amended 2026-12-27: a part of the price in place of the visit (stage 174, [ADR 2340](2340-what-cancelling-a-one-to-one-costs.md))
+
+A step may cost a `share` of the price or a set `amount`. The visit goes back and the charge takes its place. A
+value may come from a field alone, with no setting behind it. Something booked by one person alone is
+settled on the next minute, not when it would have started.

@@ -29,6 +29,14 @@ const MADE_BY_HAND: Record<string, string | { none: string }> = {
   "bookings.staffmember": "New {term:staffmember} | name, user",
   "bookings.repeat": { none: "set from a class: by the member, or the desk on its page" },
   "bookings.room": "New room | name, location, places, exclusive, hours",
+  "bookings.clientcoach": {
+    none: "set on a person's page or by answering what they asked (stage 174)",
+  },
+  "bookings.coachask": { none: "asked by the member, answered on Today" },
+  "bookings.freesession": { none: "given when the business cancels one to one late" },
+  "bookings.review": { none: "worked out each morning from the service's regular review" },
+  "bookings.weeklytime": { none: "held by a coach from the last one to one (coachHoldWeekly)" },
+  "bookings.weeklymiss": { none: "written for a week that could not be booked" },
   "bookings.gear": { none: "set up on House rules and gear (gearSave), with its price" },
   "bookings.houserule": { none: "written on House rules and gear (houseRulesSave)" },
   "bookings.series":

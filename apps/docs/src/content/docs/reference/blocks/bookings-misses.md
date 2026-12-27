@@ -1,10 +1,10 @@
 ---
 title: "bookings-misses"
-description: "Bookings to sort (stage 164; the mock-up .kim/mockups/gym/classes, `sort` and `sort-off`): the late cancels and no-shows of the last days with what each cost, and \"Let off\"."
+description: "Missed and late (stage 164; the mock-up .kim/mockups/gym/classes, `sort` and `sort-off`): the late cancels and no-shows of the last days with what each cost, and \"Let off\"."
 editUrl: false
 ---
 
-Bookings to sort (stage 164; the mock-up .kim/mockups/gym/classes, `sort` and `sort-off`): the late cancels and no-shows of the last days with what each cost, and "Let off". A day's-work screen. The drawing's Waitlists beside it belongs to the waitlist's own piece.
+Missed and late (stage 164; the mock-up .kim/mockups/gym/classes, `sort` and `sort-off`): the late cancels and no-shows of the last days with what each cost, and "Let off". A day's-work screen. The drawing's Waitlists beside it belongs to the waitlist's own piece.
 
 <img class="cos-screen" src="/screens/bookings-misses.png" alt="bookings-misses, drawn with dummy data" width="1100" height="487" loading="lazy" decoding="async" />
 

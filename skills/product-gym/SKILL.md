@@ -114,9 +114,10 @@ which group Settings and which staff do not see as a menu. The owner's places (t
   a day or more and opened again, one location is shown alone, and a phone has a strip of the
   week's days over one day's hours; a change that touches booked classes says how many bookings
   move or are cancelled first), One to ones (a coach's own day, `bookings/oneToOnes`: mark one done
-  or a no-show, then book the same client's next), Rooms (`bookings/roomDay`, stage 158: a day of the
+  or a no-show, then book the same client's next or keep them the same time every week, and see who is due
+  a review), Rooms (`bookings/roomDay`, stage 158: a day of the
   rooms side by side, book someone in, move, cancel, mark paid, keep a time for something else; the
-  desk's, not a coach's), Bookings, Room bookings (with what is still to pay), Appointments (everyone's, with what is
+  desk's, not a coach's), Bookings, Room bookings (with what is still to pay), One to ones (everyone's, with what is
   still to pay at the desk), Weekly
   classes ("New weekly class" takes a row for each time, each with its own days), Equipment (the
   register and faults); Class settings (Settings → Your business → Classes): the gym's usual rules as
@@ -132,7 +133,9 @@ which group Settings and which staff do not see as a menu. The owner's places (t
   **One to ones** (`bookings/oneToOneSetup`, stage 152) is a page of the same settings and sets each one up beside a
   member's phone: lengths and prices, who gives it, cancelling, what pays. A service is no longer a
   list there; its photo is on its own page, linked from the screen. A gym already running keeps its
-  services for the desk until it opens one.
+  services for the desk until it opens one. Since stage 174 it also says, as sentences, up to three cancel
+  steps, when moving stops being free, a free one when the gym cancels late, for two, weekly times, a
+  regular review and by video.
   **Rooms** (`bookings/roomSetup`, stage 158, ADRs 2180 to 2183) is the next page there: each room opened
   for members to book, whole or by the place, its hours, lengths, prices (members, others, an extra
   person, chosen days and times), limits, when it is free to change, ages and the plans that include it,
@@ -311,6 +314,16 @@ again. With nobody linked it asks the gym to link one. The parent agrees in Acco
 words that name the child ("Does Mia have an injury that is still healing?"), which the gym writes
 beside each health question; only that parent and staff who read health forms see the answers (ADR
 1900).
+
+**One to one extras** (stage 174, ADRs 2340 to 2347): what a cancel costs is up to three steps on each one to
+one (the session, a share, a set amount, or only moving). A coach keeps a client the same time every
+week; it is booked as booking opens, and a week the coach is away is left out and told. **Cover a coach**
+(a tab of Team, Time off, and on Today) hands a coach's one to ones to somebody free who gives them; the
+client may say no for free. Classes keep Rostering's cover. A person's page says who their coach is; what
+members ask about a coach is on Today for a manager, never for that coach. A coach's profile may say
+clients pay them directly. A video link is in the booking from 15 minutes before and never in an email. In
+the demo, personal training has a price for two and two cancel steps, and the assessment is a review
+every 5 weeks for the Unlimited plan.
 
 **Paying in the app** (stage 171, ADRs 2310 to 2312): a room, a one to one, a class, a pass and a plan are
 paid for by card on the gym's own payment page, opened over the app, or with one press on the card the

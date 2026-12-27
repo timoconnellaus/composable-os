@@ -8,6 +8,7 @@ import {
   defineTool,
   type ExtensionContext,
   type ObjectSpec,
+  OpsCallError,
   z,
 } from "@composable-os/sdk";
 import { CLIENT_COACH } from "./one-to-one-objects.ts";
@@ -177,6 +178,23 @@ async function refresh(ctx: Ctx, service: Reviewed, people: string[]): Promise<n
   ]);
   const of = (list: ListShape, person: string) =>
     list.items.find((r) => text(r.values.person) === person);
+  // A full page may have left out somebody whose last was long ago: they are asked for by name.
+  const missed = came.items.length < 200 ? [] : people.filter((p) => !of(came, p));
+  for (const person of missed) {
+    const own = await ctx.ops.call<ListShape>("record.list", {
+      object: APPOINTMENT,
+      filter: {
+        and: [
+          ofService,
+          { field: "person", op: "eq", value: person },
+          { field: "state", op: "eq", value: "attended" },
+        ],
+      },
+      sort: { field: "startsAt", direction: "desc" },
+      limit: 1,
+    });
+    came.items.push(...own.items);
+  }
   let written = 0;
   for (const person of people) {
     const from = since.get(person);
@@ -248,6 +266,7 @@ export const reviewsDue = defineAutomation({
     return step.do("refresh", async () => {
       const services = await reviewedServices(ctx);
       let written = 0;
+      let failed = 0;
       for (const service of services) {
         const lines = new Set<string>();
         let cursor: string | null | undefined;
@@ -270,10 +289,24 @@ export const reviewsDue = defineAutomation({
         } while (cursor);
         const people = [...new Set([...(await onPlans(ctx, service.plans)).keys(), ...lines])];
         for (let i = 0; i < people.length; i += BATCH) {
-          written += await refresh(ctx, service, people.slice(i, i + BATCH));
+          // One person's that can't be written (theirs is being merged, say) leaves the rest.
+          const some = people.slice(i, i + BATCH);
+          try {
+            written += await refresh(ctx, service, some);
+          } catch (error) {
+            if (!(error instanceof OpsCallError)) throw error;
+            for (const one of some) {
+              try {
+                written += await refresh(ctx, service, [one]);
+              } catch (alone) {
+                if (!(alone instanceof OpsCallError)) throw alone;
+                failed++;
+              }
+            }
+          }
         }
       }
-      return { services: services.length, written };
+      return { services: services.length, written, failed };
     });
   },
 });

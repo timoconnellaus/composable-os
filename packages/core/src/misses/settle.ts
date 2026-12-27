@@ -1,8 +1,8 @@
 // Settling a late cancel or a no-show, and taking it back (stage 164, ADRs 2240 and 2242).
 //
 // A late cancel is settled when what was booked starts, because only then is it known whether
-// someone else took the place, or, of something booked by one person alone, on the next minute; a no-show half an hour after it ends, when the list has been put
-// right. One that can never count (enforce.ts says why) is settled on the next minute. Each is
+// someone else took the place, or, of something booked by one person alone, on the next minute; a
+// no-show half an hour after it ends, when the list has been put right. One that can never count (enforce.ts says why) is settled on the next minute. Each is
 // settled once: the fee's occasion is the miss, and the batch fails if it was settled meanwhile.
 //
 // Letting someone off undoes all of it, before the fee was paid or after: the amount comes off

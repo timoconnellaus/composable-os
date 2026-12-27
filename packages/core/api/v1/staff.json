@@ -146269,6 +146269,303 @@
       "invalidates": []
     },
     {
+      "name": "x.bookings.answerCoachAsk",
+      "description": "Staff answer what somebody asked about their {term:staffmember}. Yes to one asked for as theirs, or to a different one with staffMemberId, makes that {term:staffmember} theirs. A booking already made is changed apart, with a stand-in (coverSave), so nobody busy is put on it. Whoever they asked not to have can't answer it. (Extension tool from Bookings 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "askId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "yes": {
+            "type": "boolean"
+          },
+          "staffMemberId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Who it is now; left out, who they asked for"
+          }
+        },
+        "required": [
+          "askId",
+          "yes"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "answered"
+              },
+              "askId": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "result",
+              "askId",
+              "message"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "refused"
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "taken",
+                  "nobody_free",
+                  "not_open",
+                  "closed",
+                  "not_offered",
+                  "nothing_pays",
+                  "price_changed",
+                  "being_paid",
+                  "too_late",
+                  "late_now",
+                  "move_only",
+                  "second_person",
+                  "not_booked",
+                  "same_time",
+                  "not_found",
+                  "not_started",
+                  "not_today",
+                  "changed",
+                  "ages",
+                  "birth_date_needed",
+                  "needs",
+                  "on_hold",
+                  "limited",
+                  "gear",
+                  "other"
+                ],
+                "description": "gear: it needs something they have not said how they have (see whatToBring): ask again with gear. taken: someone else has that time now; `times` are what is left that day. nobody_free: nobody who gives it is free then. not_open, closed: outside when it may be booked. nothing_pays: nothing they hold covers it (detail says why). price_changed: it costs something else now. being_paid: their payment for another is going through. too_late: past when it is free to cancel or move, or started. late_now: a cancel costs something else than they were told. move_only: it can only be moved now. second_person: it is for two people, so say who else is coming. ages: it is for other ages. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. needs: they need a level or a skill first (see needs). on_hold: their bookings are on hold, until when in message. limited: outside what this one person can book. other: another of the business's rules, in `code` and `message` as the host gave them."
+              },
+              "message": {
+                "type": "string",
+                "description": "What to do next, in words the person can be shown"
+              },
+              "code": {
+                "description": "The host's own code for the rule",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "detail": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "times": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "startsAt": {
+                      "type": "string"
+                    },
+                    "endsAt": {
+                      "type": "string"
+                    },
+                    "staffMemberIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Who is free then"
+                    }
+                  },
+                  "required": [
+                    "startsAt",
+                    "endsAt",
+                    "staffMemberIds"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "With taken: the times left that day"
+              },
+              "ages": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Its ages: \"Ages 6 to 12\", \"16 and over\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in, to be asked their date of birth"
+                  }
+                },
+                "required": [
+                  "personId",
+                  "name",
+                  "self",
+                  "title",
+                  "words",
+                  "signIn"
+                ],
+                "additionalProperties": false,
+                "description": "For ages and birth_date_needed: who it is about, and the ages"
+              },
+              "needs": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "What it needs: \"Needs Reformer Intro\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in first"
+                  },
+                  "from": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string",
+                          "description": "bookings.classtype, bookings.service"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id",
+                        "title"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Where they get what they are missing. Empty: they ask"
+                  }
+                },
+                "required": [
+                  "personId",
+                  "name",
+                  "self",
+                  "title",
+                  "words",
+                  "signIn",
+                  "from"
+                ],
+                "additionalProperties": false,
+                "description": "For needs: who it is about, what is needed and where they get it"
+              }
+            },
+            "required": [
+              "result",
+              "reason",
+              "message",
+              "code",
+              "detail",
+              "times"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "invalidates": [
+        "x.bookings.bringSetup",
+        "x.bookings.classList",
+        "x.bookings.coachAsks",
+        "x.bookings.coachOneToOne",
+        "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
+        "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
+        "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
+        "x.bookings.day",
+        "x.bookings.dayLocations",
+        "x.bookings.findPeople",
+        "x.bookings.missed",
+        "x.bookings.myCoachPage",
+        "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
+        "x.bookings.placeAsks",
+        "x.bookings.repeatsFor",
+        "x.bookings.roomDay",
+        "x.bookings.roomSetup",
+        "x.bookings.roomSlots",
+        "x.bookings.roster",
+        "x.bookings.staffMemberDay",
+        "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
+        "x.bookings.whatToBring"
+      ],
+      "pack": "bookings"
+    },
+    {
       "name": "x.bookings.answerPlace",
       "description": "Staff answer somebody who asked for a place: yes books them, as bookFor does and with all that stops it (the places, nothing to pay with, something they need first, rules to confirm), and the ask stays unanswered until it does; no tells them by email. With paidAtDesk it spends no use; with waitlist a full class's waitlist takes them. Audited. (Extension tool from Bookings 0.1.0.)",
       "risk": "write",
@@ -146817,16 +147114,22 @@
       "invalidates": [
         "x.bookings.bringSetup",
         "x.bookings.classList",
+        "x.bookings.coachAsks",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
         "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
         "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
         "x.bookings.placeAsks",
         "x.bookings.repeatsFor",
         "x.bookings.roomDay",
@@ -146835,6 +147138,7 @@
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
         "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
         "x.bookings.whatToBring"
       ],
       "pack": "bookings"
@@ -146911,6 +147215,18 @@
             "type": "string",
             "maxLength": 2000,
             "description": "A staff note, never shown to the client"
+          },
+          "secondPersonId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Who comes with them, where the service is for two"
+          },
+          "secondName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "Or their name alone"
           },
           "anyway": {
             "type": "object",
@@ -147063,13 +147379,14 @@
                   "not_started",
                   "same_time",
                   "changed",
+                  "second_person",
                   "ages",
                   "birth_date_needed",
                   "needs",
                   "on_hold",
                   "limited"
                 ],
-                "description": "needs: they need a level or a skill first (see needs). ages: the service is for other ages (see ages). birth_date_needed: the service has ages and no date of birth is held (see ages): add it to the person. on_hold: the client's bookings are on hold. limited: it is outside what this one client can book. double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
+                "description": "second_person: the service is for two people, so name both. needs: they need a level or a skill first (see needs). ages: the service is for other ages (see ages). birth_date_needed: the service has ages and no date of birth is held (see ages): add it to the person. on_hold: the client's bookings are on hold. limited: it is outside what this one client can book. double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
               },
               "message": {
                 "type": "string"
@@ -147239,16 +147556,22 @@
       "invalidates": [
         "x.bookings.bringSetup",
         "x.bookings.classList",
+        "x.bookings.coachAsks",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
         "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
         "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
         "x.bookings.placeAsks",
         "x.bookings.repeatsFor",
         "x.bookings.roomDay",
@@ -147257,6 +147580,7 @@
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
         "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
         "x.bookings.whatToBring"
       ],
       "pack": "bookings"
@@ -147856,16 +148180,22 @@
       "invalidates": [
         "x.bookings.bringSetup",
         "x.bookings.classList",
+        "x.bookings.coachAsks",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
         "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
         "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
         "x.bookings.placeAsks",
         "x.bookings.repeatsFor",
         "x.bookings.roomDay",
@@ -147874,6 +148204,7 @@
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
         "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
         "x.bookings.whatToBring"
       ],
       "pack": "bookings"
@@ -147918,16 +148249,22 @@
       "invalidates": [
         "x.bookings.bringSetup",
         "x.bookings.classList",
+        "x.bookings.coachAsks",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
         "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
         "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
         "x.bookings.placeAsks",
         "x.bookings.repeatsFor",
         "x.bookings.roomDay",
@@ -147936,6 +148273,7 @@
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
         "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
         "x.bookings.whatToBring"
       ],
       "pack": "bookings"
@@ -148048,16 +148386,22 @@
       "invalidates": [
         "x.bookings.bringSetup",
         "x.bookings.classList",
+        "x.bookings.coachAsks",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
         "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
         "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
         "x.bookings.placeAsks",
         "x.bookings.repeatsFor",
         "x.bookings.roomDay",
@@ -148066,6 +148410,7 @@
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
         "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
         "x.bookings.whatToBring"
       ],
       "pack": "bookings"
@@ -148355,7 +148700,7 @@
     },
     {
       "name": "x.bookings.cancelAppointment",
-      "description": "Staff cancel a booked appointment, in time or late by the host's clock: before the service's late-cancel point (24 hours before unless the service sets its own) it is cancelled and its session given back; from then until it starts it is cancelled late and the session is used, with no fee. With keepUse it is cancelled late whatever the time. After it starts it cannot be cancelled. To give a session back after the late point a person excuses it (excuseAppointment); the business cancelling its own appointment is cancelAppointmentByUs. Without confirm it only says which it would be. (Extension tool from Bookings 0.1.0.)",
+      "description": "Staff cancel a booked appointment, in time or late by the host's clock: before the service's late-cancel point (24 hours before unless the service sets its own) it is cancelled and its session given back; from then until it starts it is cancelled late and costs what the service says: the session, or an amount in place of it. With keepUse it is cancelled late whatever the time. After it starts it cannot be cancelled. To give a session back after the late point a person excuses it (excuseAppointment); the business cancelling its own appointment is cancelAppointmentByUs. Without confirm it only says which it would be, and what it costs. (Extension tool from Bookings 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -148412,14 +148757,19 @@
               },
               "late": {
                 "type": "boolean",
-                "description": "A late cancel keeps the session it spent"
+                "description": "A late cancel costs what the service says"
+              },
+              "message": {
+                "type": "string",
+                "description": "What it costs them, in words"
               }
             },
             "required": [
               "result",
               "appointmentId",
               "state",
-              "late"
+              "late",
+              "message"
             ],
             "additionalProperties": false
           },
@@ -148446,13 +148796,14 @@
                   "not_started",
                   "same_time",
                   "changed",
+                  "second_person",
                   "ages",
                   "birth_date_needed",
                   "needs",
                   "on_hold",
                   "limited"
                 ],
-                "description": "needs: they need a level or a skill first (see needs). ages: the service is for other ages (see ages). birth_date_needed: the service has ages and no date of birth is held (see ages): add it to the person. on_hold: the client's bookings are on hold. limited: it is outside what this one client can book. double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
+                "description": "second_person: the service is for two people, so name both. needs: they need a level or a skill first (see needs). ages: the service is for other ages (see ages). birth_date_needed: the service has ages and no date of birth is held (see ages): add it to the person. on_hold: the client's bookings are on hold. limited: it is outside what this one client can book. double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
               },
               "message": {
                 "type": "string"
@@ -148622,16 +148973,22 @@
       "invalidates": [
         "x.bookings.bringSetup",
         "x.bookings.classList",
+        "x.bookings.coachAsks",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
         "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
         "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
         "x.bookings.placeAsks",
         "x.bookings.repeatsFor",
         "x.bookings.roomDay",
@@ -148640,13 +148997,14 @@
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
         "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
         "x.bookings.whatToBring"
       ],
       "pack": "bookings"
     },
     {
       "name": "x.bookings.cancelAppointmentByUs",
-      "description": "The business cancels an appointment that is booked, held while paying or not paid yet (the staff member is ill, the room is closed): it is cancelled by the business and the session it spent is given back, whatever the time, with the reason kept. A person's act: the assistant, MCP clients and automations may ask, and it waits for a person to approve it. Fails with the reason when it cannot be done, so an approved request shows it did not apply. The client is emailed when the {term:business}'s One to one emails are on. (Extension tool from Bookings 0.1.0.)",
+      "description": "The business cancels an appointment that is booked, held while paying or not paid yet (the staff member is ill, the room is closed): it is cancelled by the business and the session it spent is given back, whatever the time, with the reason kept. Where the service says so, one cancelled once it was too late for the client to cancel it for free gives them a free one too (free says otherwise). A person's act: the assistant, MCP clients and automations may ask, and it waits for a person to approve it. Fails with the reason when it cannot be done, so an approved request shows it did not apply. The client is emailed when the {term:business}'s One to one emails are on. (Extension tool from Bookings 0.1.0.)",
       "risk": "destructive",
       "audiences": [
         "staff"
@@ -148664,6 +149022,10 @@
             "type": "string",
             "minLength": 3,
             "maxLength": 2000
+          },
+          "free": {
+            "type": "boolean",
+            "description": "Give them a free one as well, or not; left out, as the service says"
           }
         },
         "required": [
@@ -148681,27 +149043,41 @@
           },
           "appointmentId": {
             "type": "string"
+          },
+          "freeSessionId": {
+            "description": "The free one they were given; null for none",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
           "result",
-          "appointmentId"
+          "appointmentId",
+          "freeSessionId"
         ],
         "additionalProperties": false
       },
       "invalidates": [
         "x.bookings.bringSetup",
         "x.bookings.classList",
+        "x.bookings.coachAsks",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
         "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
         "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
         "x.bookings.placeAsks",
         "x.bookings.repeatsFor",
         "x.bookings.roomDay",
@@ -148710,6 +149086,7 @@
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
         "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
         "x.bookings.whatToBring"
       ],
       "pack": "bookings"
@@ -148773,16 +149150,22 @@
       "invalidates": [
         "x.bookings.bringSetup",
         "x.bookings.classList",
+        "x.bookings.coachAsks",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
         "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
         "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
         "x.bookings.placeAsks",
         "x.bookings.repeatsFor",
         "x.bookings.roomDay",
@@ -148791,6 +149174,7 @@
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
         "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
         "x.bookings.whatToBring"
       ],
       "pack": "bookings"
@@ -149169,16 +149553,22 @@
       "invalidates": [
         "x.bookings.bringSetup",
         "x.bookings.classList",
+        "x.bookings.coachAsks",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
         "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
         "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
         "x.bookings.placeAsks",
         "x.bookings.repeatsFor",
         "x.bookings.roomDay",
@@ -149187,6 +149577,7 @@
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
         "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
         "x.bookings.whatToBring"
       ],
       "pack": "bookings"
@@ -149327,16 +149718,22 @@
       "invalidates": [
         "x.bookings.bringSetup",
         "x.bookings.classList",
+        "x.bookings.coachAsks",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
         "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
         "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
         "x.bookings.placeAsks",
         "x.bookings.repeatsFor",
         "x.bookings.roomDay",
@@ -149345,6 +149742,7 @@
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
         "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
         "x.bookings.whatToBring"
       ],
       "pack": "bookings"
@@ -149518,16 +149916,22 @@
       "invalidates": [
         "x.bookings.bringSetup",
         "x.bookings.classList",
+        "x.bookings.coachAsks",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
         "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
         "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
         "x.bookings.placeAsks",
         "x.bookings.repeatsFor",
         "x.bookings.roomDay",
@@ -149536,6 +149940,7 @@
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
         "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
         "x.bookings.whatToBring"
       ],
       "pack": "bookings"
@@ -150420,16 +150825,22 @@
       "invalidates": [
         "x.bookings.bringSetup",
         "x.bookings.classList",
+        "x.bookings.coachAsks",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
         "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
         "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
         "x.bookings.placeAsks",
         "x.bookings.repeatsFor",
         "x.bookings.roomDay",
@@ -150438,6 +150849,7 @@
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
         "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
         "x.bookings.whatToBring"
       ],
       "pack": "bookings"
@@ -150555,16 +150967,22 @@
       "invalidates": [
         "x.bookings.bringSetup",
         "x.bookings.classList",
+        "x.bookings.coachAsks",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
         "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
         "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
         "x.bookings.placeAsks",
         "x.bookings.repeatsFor",
         "x.bookings.roomDay",
@@ -150573,6 +150991,7 @@
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
         "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
         "x.bookings.whatToBring"
       ],
       "pack": "bookings"
@@ -150884,16 +151303,22 @@
       "invalidates": [
         "x.bookings.bringSetup",
         "x.bookings.classList",
+        "x.bookings.coachAsks",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
         "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
         "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
         "x.bookings.placeAsks",
         "x.bookings.repeatsFor",
         "x.bookings.roomDay",
@@ -150902,6 +151327,7 @@
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
         "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
         "x.bookings.whatToBring"
       ],
       "pack": "bookings"
@@ -151066,16 +151492,22 @@
       "invalidates": [
         "x.bookings.bringSetup",
         "x.bookings.classList",
+        "x.bookings.coachAsks",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
         "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
         "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
         "x.bookings.placeAsks",
         "x.bookings.repeatsFor",
         "x.bookings.roomDay",
@@ -151084,8 +151516,168 @@
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
         "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
         "x.bookings.whatToBring"
       ],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.coachAsks",
+      "description": "What people have asked about their {term:staffmember} that nobody has answered: a different one, or one to be theirs. One that asks for somebody other than whoever is reading is not shown to them, only counted (hidden). Read-only. (Extension tool from Bookings 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "asks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "different",
+                    "mine"
+                  ]
+                },
+                "staffMember": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Who they would like; null: anyone else"
+                },
+                "person": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "now": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Who they have now: on that booking, else as theirs"
+                },
+                "startsAt": {
+                  "description": "The booking they asked it on",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "timeZone": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "askedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "staffMember",
+                "person",
+                "now",
+                "startsAt",
+                "timeZone",
+                "askedAt"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "hidden": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "asks",
+          "hidden"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
       "pack": "bookings"
     },
     {
@@ -151221,6 +151813,8 @@
                   "being_paid",
                   "too_late",
                   "late_now",
+                  "move_only",
+                  "second_person",
                   "not_booked",
                   "same_time",
                   "not_found",
@@ -151235,7 +151829,7 @@
                   "gear",
                   "other"
                 ],
-                "description": "gear: it needs something they have not said how they have (see whatToBring): ask again with gear. taken: someone else has that time now; `times` are what is left that day. nobody_free: nobody who gives it is free then. not_open, closed: outside when it may be booked. nothing_pays: nothing they hold covers it (detail says why). price_changed: it costs something else now. being_paid: their payment for another is going through. too_late: past when it is free to cancel or move, or started. late_now: a cancel they were told was free is late now. ages: it is for other ages. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. needs: they need a level or a skill first (see needs). on_hold: their bookings are on hold, until when in message. limited: outside what this one person can book. other: another of the business's rules, in `code` and `message` as the host gave them."
+                "description": "gear: it needs something they have not said how they have (see whatToBring): ask again with gear. taken: someone else has that time now; `times` are what is left that day. nobody_free: nobody who gives it is free then. not_open, closed: outside when it may be booked. nothing_pays: nothing they hold covers it (detail says why). price_changed: it costs something else now. being_paid: their payment for another is going through. too_late: past when it is free to cancel or move, or started. late_now: a cancel costs something else than they were told. move_only: it can only be moved now. second_person: it is for two people, so say who else is coming. ages: it is for other ages. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. needs: they need a level or a skill first (see needs). on_hold: their bookings are on hold, until when in message. limited: outside what this one person can book. other: another of the business's rules, in `code` and `message` as the host gave them."
               },
               "message": {
                 "type": "string",
@@ -151412,16 +152006,22 @@
       "invalidates": [
         "x.bookings.bringSetup",
         "x.bookings.classList",
+        "x.bookings.coachAsks",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
         "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
         "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
         "x.bookings.placeAsks",
         "x.bookings.repeatsFor",
         "x.bookings.roomDay",
@@ -151430,6 +152030,354 @@
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
         "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
+        "x.bookings.whatToBring"
+      ],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.coachHoldWeekly",
+      "description": "The signed-in {term:staffmember} keeps a client the same day and time every week, like one of their own one to ones: from a first time (default a week after it), until a date or with no end. Nobody else can book the time. Each week is booked as its booking opens, from the client's pass or membership; a week the {term:staffmember} is away or the {term:business} is closed is left out, and the client is told. Refused when nothing the client holds pays, when the time is somebody else's, or where the business does not let {term:staffmembers} do it. (Extension tool from Bookings 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "appointmentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The one it is like: one of their own"
+          },
+          "startsAt": {
+            "type": "string",
+            "allOf": [
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              }
+            ],
+            "description": "The first one; left out, the same time a week later"
+          },
+          "until": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "The last local date it may be on; left out, no end"
+          },
+          "keepPaused": {
+            "default": false,
+            "description": "Keep the time for them while their membership is paused; off, it stops then",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "appointmentId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "held"
+              },
+              "weeklyId": {
+                "type": "string"
+              },
+              "booked": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Weeks booked now"
+              },
+              "missed": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "date": {
+                      "type": "string",
+                      "description": "The local date"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "away",
+                        "closed",
+                        "busy",
+                        "nothing_pays",
+                        "on_hold",
+                        "other"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "date",
+                    "reason"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Weeks to come that were left out, and why"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "result",
+              "weeklyId",
+              "booked",
+              "missed",
+              "message"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "refused"
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "taken",
+                  "nobody_free",
+                  "not_open",
+                  "closed",
+                  "not_offered",
+                  "nothing_pays",
+                  "price_changed",
+                  "being_paid",
+                  "too_late",
+                  "late_now",
+                  "move_only",
+                  "second_person",
+                  "not_booked",
+                  "same_time",
+                  "not_found",
+                  "not_started",
+                  "not_today",
+                  "changed",
+                  "ages",
+                  "birth_date_needed",
+                  "needs",
+                  "on_hold",
+                  "limited",
+                  "gear",
+                  "other"
+                ],
+                "description": "gear: it needs something they have not said how they have (see whatToBring): ask again with gear. taken: someone else has that time now; `times` are what is left that day. nobody_free: nobody who gives it is free then. not_open, closed: outside when it may be booked. nothing_pays: nothing they hold covers it (detail says why). price_changed: it costs something else now. being_paid: their payment for another is going through. too_late: past when it is free to cancel or move, or started. late_now: a cancel costs something else than they were told. move_only: it can only be moved now. second_person: it is for two people, so say who else is coming. ages: it is for other ages. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. needs: they need a level or a skill first (see needs). on_hold: their bookings are on hold, until when in message. limited: outside what this one person can book. other: another of the business's rules, in `code` and `message` as the host gave them."
+              },
+              "message": {
+                "type": "string",
+                "description": "What to do next, in words the person can be shown"
+              },
+              "code": {
+                "description": "The host's own code for the rule",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "detail": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "times": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "startsAt": {
+                      "type": "string"
+                    },
+                    "endsAt": {
+                      "type": "string"
+                    },
+                    "staffMemberIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Who is free then"
+                    }
+                  },
+                  "required": [
+                    "startsAt",
+                    "endsAt",
+                    "staffMemberIds"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "With taken: the times left that day"
+              },
+              "ages": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Its ages: \"Ages 6 to 12\", \"16 and over\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in, to be asked their date of birth"
+                  }
+                },
+                "required": [
+                  "personId",
+                  "name",
+                  "self",
+                  "title",
+                  "words",
+                  "signIn"
+                ],
+                "additionalProperties": false,
+                "description": "For ages and birth_date_needed: who it is about, and the ages"
+              },
+              "needs": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "What it needs: \"Needs Reformer Intro\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in first"
+                  },
+                  "from": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string",
+                          "description": "bookings.classtype, bookings.service"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id",
+                        "title"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Where they get what they are missing. Empty: they ask"
+                  }
+                },
+                "required": [
+                  "personId",
+                  "name",
+                  "self",
+                  "title",
+                  "words",
+                  "signIn",
+                  "from"
+                ],
+                "additionalProperties": false,
+                "description": "For needs: who it is about, what is needed and where they get it"
+              }
+            },
+            "required": [
+              "result",
+              "reason",
+              "message",
+              "code",
+              "detail",
+              "times"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "invalidates": [
+        "x.bookings.bringSetup",
+        "x.bookings.classList",
+        "x.bookings.coachAsks",
+        "x.bookings.coachOneToOne",
+        "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
+        "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
+        "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
+        "x.bookings.day",
+        "x.bookings.dayLocations",
+        "x.bookings.findPeople",
+        "x.bookings.missed",
+        "x.bookings.myCoachPage",
+        "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
+        "x.bookings.placeAsks",
+        "x.bookings.repeatsFor",
+        "x.bookings.roomDay",
+        "x.bookings.roomSetup",
+        "x.bookings.roomSlots",
+        "x.bookings.roster",
+        "x.bookings.staffMemberDay",
+        "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
         "x.bookings.whatToBring"
       ],
       "pack": "bookings"
@@ -151506,6 +152454,8 @@
                   "being_paid",
                   "too_late",
                   "late_now",
+                  "move_only",
+                  "second_person",
                   "not_booked",
                   "same_time",
                   "not_found",
@@ -151520,7 +152470,7 @@
                   "gear",
                   "other"
                 ],
-                "description": "gear: it needs something they have not said how they have (see whatToBring): ask again with gear. taken: someone else has that time now; `times` are what is left that day. nobody_free: nobody who gives it is free then. not_open, closed: outside when it may be booked. nothing_pays: nothing they hold covers it (detail says why). price_changed: it costs something else now. being_paid: their payment for another is going through. too_late: past when it is free to cancel or move, or started. late_now: a cancel they were told was free is late now. ages: it is for other ages. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. needs: they need a level or a skill first (see needs). on_hold: their bookings are on hold, until when in message. limited: outside what this one person can book. other: another of the business's rules, in `code` and `message` as the host gave them."
+                "description": "gear: it needs something they have not said how they have (see whatToBring): ask again with gear. taken: someone else has that time now; `times` are what is left that day. nobody_free: nobody who gives it is free then. not_open, closed: outside when it may be booked. nothing_pays: nothing they hold covers it (detail says why). price_changed: it costs something else now. being_paid: their payment for another is going through. too_late: past when it is free to cancel or move, or started. late_now: a cancel costs something else than they were told. move_only: it can only be moved now. second_person: it is for two people, so say who else is coming. ages: it is for other ages. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. needs: they need a level or a skill first (see needs). on_hold: their bookings are on hold, until when in message. limited: outside what this one person can book. other: another of the business's rules, in `code` and `message` as the host gave them."
               },
               "message": {
                 "type": "string",
@@ -151697,16 +152647,22 @@
       "invalidates": [
         "x.bookings.bringSetup",
         "x.bookings.classList",
+        "x.bookings.coachAsks",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
         "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
         "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
         "x.bookings.placeAsks",
         "x.bookings.repeatsFor",
         "x.bookings.roomDay",
@@ -151715,6 +152671,7 @@
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
         "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
         "x.bookings.whatToBring"
       ],
       "pack": "bookings"
@@ -151753,6 +152710,17 @@
               "session": {
                 "type": "object",
                 "properties": {
+                  "second": {
+                    "description": "Who comes with them, for two",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "weekly": {
+                    "type": "boolean",
+                    "description": "Booked by a time kept every week"
+                  },
                   "id": {
                     "type": "string"
                   },
@@ -151831,6 +152799,8 @@
                   }
                 },
                 "required": [
+                  "second",
+                  "weekly",
                   "id",
                   "startsAt",
                   "endsAt",
@@ -151886,6 +152856,10 @@
                   "paid": {
                     "type": "boolean",
                     "description": "With there: the desk has taken it"
+                  },
+                  "direct": {
+                    "type": "boolean",
+                    "description": "They pay the {term:staffmember} directly"
                   }
                 },
                 "required": [
@@ -151893,7 +152867,8 @@
                   "left",
                   "until",
                   "there",
-                  "paid"
+                  "paid",
+                  "direct"
                 ],
                 "additionalProperties": false
               },
@@ -151907,6 +152882,10 @@
               "nextWeek": {
                 "type": "string",
                 "description": "The same local time a week later (ISO 8601)"
+              },
+              "mayHold": {
+                "type": "boolean",
+                "description": "They can be kept the same time every week (coachHoldWeekly), and are not yet"
               }
             },
             "required": [
@@ -151916,7 +152895,8 @@
               "note",
               "pays",
               "last",
-              "nextWeek"
+              "nextWeek",
+              "mayHold"
             ],
             "additionalProperties": false
           },
@@ -151940,6 +152920,8 @@
                   "being_paid",
                   "too_late",
                   "late_now",
+                  "move_only",
+                  "second_person",
                   "not_booked",
                   "same_time",
                   "not_found",
@@ -151954,7 +152936,7 @@
                   "gear",
                   "other"
                 ],
-                "description": "gear: it needs something they have not said how they have (see whatToBring): ask again with gear. taken: someone else has that time now; `times` are what is left that day. nobody_free: nobody who gives it is free then. not_open, closed: outside when it may be booked. nothing_pays: nothing they hold covers it (detail says why). price_changed: it costs something else now. being_paid: their payment for another is going through. too_late: past when it is free to cancel or move, or started. late_now: a cancel they were told was free is late now. ages: it is for other ages. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. needs: they need a level or a skill first (see needs). on_hold: their bookings are on hold, until when in message. limited: outside what this one person can book. other: another of the business's rules, in `code` and `message` as the host gave them."
+                "description": "gear: it needs something they have not said how they have (see whatToBring): ask again with gear. taken: someone else has that time now; `times` are what is left that day. nobody_free: nobody who gives it is free then. not_open, closed: outside when it may be booked. nothing_pays: nothing they hold covers it (detail says why). price_changed: it costs something else now. being_paid: their payment for another is going through. too_late: past when it is free to cancel or move, or started. late_now: a cancel costs something else than they were told. move_only: it can only be moved now. second_person: it is for two people, so say who else is coming. ages: it is for other ages. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. needs: they need a level or a skill first (see needs). on_hold: their bookings are on hold, until when in message. limited: outside what this one person can book. other: another of the business's rules, in `code` and `message` as the host gave them."
               },
               "message": {
                 "type": "string",
@@ -152169,6 +153151,17 @@
             "items": {
               "type": "object",
               "properties": {
+                "second": {
+                  "description": "Who comes with them, for two",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "weekly": {
+                  "type": "boolean",
+                  "description": "Booked by a time kept every week"
+                },
                 "id": {
                   "type": "string"
                 },
@@ -152247,6 +153240,8 @@
                 }
               },
               "required": [
+                "second",
+                "weekly",
                 "id",
                 "startsAt",
                 "endsAt",
@@ -152271,6 +153266,368 @@
       },
       "live": true,
       "invalidates": [],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.coachReviews",
+      "description": "Who the signed-in {term:staffmember} should see for a regular review: due within a week or overdue, and not booked. Theirs, else those they gave the last one to. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "reviews": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "person": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "service": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "weekOf": {
+                  "type": "string"
+                },
+                "overdue": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "person",
+                "service",
+                "weekOf",
+                "overdue"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "reviews"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.coachStopWeekly",
+      "description": "Stops a time the signed-in {term:staffmember} keeps every week. Nothing more is booked and others can book the time; what is already booked stays booked. The client is told. (Extension tool from Bookings 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "weeklyId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "weeklyId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "stopped"
+              },
+              "weeklyId": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "result",
+              "weeklyId",
+              "message"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "refused"
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "taken",
+                  "nobody_free",
+                  "not_open",
+                  "closed",
+                  "not_offered",
+                  "nothing_pays",
+                  "price_changed",
+                  "being_paid",
+                  "too_late",
+                  "late_now",
+                  "move_only",
+                  "second_person",
+                  "not_booked",
+                  "same_time",
+                  "not_found",
+                  "not_started",
+                  "not_today",
+                  "changed",
+                  "ages",
+                  "birth_date_needed",
+                  "needs",
+                  "on_hold",
+                  "limited",
+                  "gear",
+                  "other"
+                ],
+                "description": "gear: it needs something they have not said how they have (see whatToBring): ask again with gear. taken: someone else has that time now; `times` are what is left that day. nobody_free: nobody who gives it is free then. not_open, closed: outside when it may be booked. nothing_pays: nothing they hold covers it (detail says why). price_changed: it costs something else now. being_paid: their payment for another is going through. too_late: past when it is free to cancel or move, or started. late_now: a cancel costs something else than they were told. move_only: it can only be moved now. second_person: it is for two people, so say who else is coming. ages: it is for other ages. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. needs: they need a level or a skill first (see needs). on_hold: their bookings are on hold, until when in message. limited: outside what this one person can book. other: another of the business's rules, in `code` and `message` as the host gave them."
+              },
+              "message": {
+                "type": "string",
+                "description": "What to do next, in words the person can be shown"
+              },
+              "code": {
+                "description": "The host's own code for the rule",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "detail": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "times": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "startsAt": {
+                      "type": "string"
+                    },
+                    "endsAt": {
+                      "type": "string"
+                    },
+                    "staffMemberIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Who is free then"
+                    }
+                  },
+                  "required": [
+                    "startsAt",
+                    "endsAt",
+                    "staffMemberIds"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "With taken: the times left that day"
+              },
+              "ages": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Its ages: \"Ages 6 to 12\", \"16 and over\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in, to be asked their date of birth"
+                  }
+                },
+                "required": [
+                  "personId",
+                  "name",
+                  "self",
+                  "title",
+                  "words",
+                  "signIn"
+                ],
+                "additionalProperties": false,
+                "description": "For ages and birth_date_needed: who it is about, and the ages"
+              },
+              "needs": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "What it needs: \"Needs Reformer Intro\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in first"
+                  },
+                  "from": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string",
+                          "description": "bookings.classtype, bookings.service"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id",
+                        "title"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Where they get what they are missing. Empty: they ask"
+                  }
+                },
+                "required": [
+                  "personId",
+                  "name",
+                  "self",
+                  "title",
+                  "words",
+                  "signIn",
+                  "from"
+                ],
+                "additionalProperties": false,
+                "description": "For needs: who it is about, what is needed and where they get it"
+              }
+            },
+            "required": [
+              "result",
+              "reason",
+              "message",
+              "code",
+              "detail",
+              "times"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "invalidates": [
+        "x.bookings.bringSetup",
+        "x.bookings.classList",
+        "x.bookings.coachAsks",
+        "x.bookings.coachOneToOne",
+        "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
+        "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
+        "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
+        "x.bookings.day",
+        "x.bookings.dayLocations",
+        "x.bookings.findPeople",
+        "x.bookings.missed",
+        "x.bookings.myCoachPage",
+        "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
+        "x.bookings.placeAsks",
+        "x.bookings.repeatsFor",
+        "x.bookings.roomDay",
+        "x.bookings.roomSetup",
+        "x.bookings.roomSlots",
+        "x.bookings.roster",
+        "x.bookings.staffMemberDay",
+        "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
+        "x.bookings.whatToBring"
+      ],
       "pack": "bookings"
     },
     {
@@ -152378,6 +153735,8 @@
                   "being_paid",
                   "too_late",
                   "late_now",
+                  "move_only",
+                  "second_person",
                   "not_booked",
                   "same_time",
                   "not_found",
@@ -152392,7 +153751,7 @@
                   "gear",
                   "other"
                 ],
-                "description": "gear: it needs something they have not said how they have (see whatToBring): ask again with gear. taken: someone else has that time now; `times` are what is left that day. nobody_free: nobody who gives it is free then. not_open, closed: outside when it may be booked. nothing_pays: nothing they hold covers it (detail says why). price_changed: it costs something else now. being_paid: their payment for another is going through. too_late: past when it is free to cancel or move, or started. late_now: a cancel they were told was free is late now. ages: it is for other ages. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. needs: they need a level or a skill first (see needs). on_hold: their bookings are on hold, until when in message. limited: outside what this one person can book. other: another of the business's rules, in `code` and `message` as the host gave them."
+                "description": "gear: it needs something they have not said how they have (see whatToBring): ask again with gear. taken: someone else has that time now; `times` are what is left that day. nobody_free: nobody who gives it is free then. not_open, closed: outside when it may be booked. nothing_pays: nothing they hold covers it (detail says why). price_changed: it costs something else now. being_paid: their payment for another is going through. too_late: past when it is free to cancel or move, or started. late_now: a cancel costs something else than they were told. move_only: it can only be moved now. second_person: it is for two people, so say who else is coming. ages: it is for other ages. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. needs: they need a level or a skill first (see needs). on_hold: their bookings are on hold, until when in message. limited: outside what this one person can book. other: another of the business's rules, in `code` and `message` as the host gave them."
               },
               "message": {
                 "type": "string",
@@ -152570,6 +153929,170 @@
       "pack": "bookings"
     },
     {
+      "name": "x.bookings.coachWeeklyTimes",
+      "description": "The times the signed-in {term:staffmember} keeps every week, and for whom, with the weeks to come that were left out and why. Never another's. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "times": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "person": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "service": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "staffMember": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "weekday": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "1 is Monday"
+                },
+                "minute": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Local start time, in minutes after midnight"
+                },
+                "minutes": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "from": {
+                  "type": "string"
+                },
+                "until": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "keepPaused": {
+                  "type": "boolean"
+                },
+                "holding": {
+                  "type": "boolean",
+                  "description": "Nobody else can book it now; false: nothing they hold pays"
+                },
+                "missed": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "date": {
+                        "type": "string",
+                        "description": "The local date"
+                      },
+                      "reason": {
+                        "type": "string",
+                        "enum": [
+                          "away",
+                          "closed",
+                          "busy",
+                          "nothing_pays",
+                          "on_hold",
+                          "other"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "date",
+                      "reason"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "Weeks to come that were left out, and why"
+                }
+              },
+              "required": [
+                "id",
+                "person",
+                "service",
+                "staffMember",
+                "weekday",
+                "minute",
+                "minutes",
+                "from",
+                "until",
+                "keepPaused",
+                "holding",
+                "missed"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "times"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "bookings"
+    },
+    {
       "name": "x.bookings.coachWords",
       "description": "One {term:staffmember}'s page as the business sees it: the words customers read, and any the {term:staffmember} wrote that wait to be checked. Read-only. (Extension tool from Bookings 0.1.0.)",
       "risk": "read",
@@ -152708,16 +154231,22 @@
       "invalidates": [
         "x.bookings.bringSetup",
         "x.bookings.classList",
+        "x.bookings.coachAsks",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
         "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
         "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
         "x.bookings.placeAsks",
         "x.bookings.repeatsFor",
         "x.bookings.roomDay",
@@ -152726,6 +154255,368 @@
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
         "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
+        "x.bookings.whatToBring"
+      ],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.coverBookings",
+      "description": "The one to ones booked with one {term:staffmember} between two local dates, each with who else is free at that time and gives that service. Nobody who is busy, away or does not give it is in the list. Hand them over with coverSave. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "staffMemberId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "from": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "to": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          }
+        },
+        "required": [
+          "staffMemberId",
+          "from",
+          "to"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "staffMember": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "bookings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "startsAt": {
+                  "type": "string"
+                },
+                "endsAt": {
+                  "type": "string"
+                },
+                "timeZone": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "service": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "person": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "free": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "extra": {
+                        "type": "number",
+                        "description": "What they cost on top, to other clients"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "extra"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "Who is free then and gives it"
+                },
+                "asked": {
+                  "type": "boolean",
+                  "description": "They were asked to pick another time"
+                }
+              },
+              "required": [
+                "id",
+                "startsAt",
+                "endsAt",
+                "timeZone",
+                "service",
+                "person",
+                "free",
+                "asked"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "more": {
+            "type": "boolean",
+            "description": "There are more than are listed: hand these over, then look again"
+          }
+        },
+        "required": [
+          "staffMember",
+          "bookings",
+          "more"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.coverNeeded",
+      "description": "Which {term:staffmembers} are away in the next 60 days while people are booked with them for a one to one, with how many bookings nobody has taken yet and the first and last date. Only somebody who may read time off is told who is away: timeOff false, for anyone else, who picks the {term:staffmember} and the dates themselves (coverBookings). Read-only. (Extension tool from Bookings 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "timeOff": {
+            "type": "boolean"
+          },
+          "staffMembers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "bookings": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "from": {
+                  "type": "string",
+                  "description": "The local date of the first"
+                },
+                "to": {
+                  "type": "string",
+                  "description": "The local date of the last"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "bookings",
+                "from",
+                "to"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "timeOff",
+          "staffMembers"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.coverSave",
+      "description": "Hands one to ones to a stand-in, or asks the client to pick another time (staffMemberId null). Each stand-in is checked again as it is handed over: one who is not free then, or does not give that service, is refused and the booking stays as it was. The time and what was paid stay the same. Each client is told once, and each stand-in once, with all of theirs. A client may then cancel for free, whatever the time, and gets the session back. (Extension tool from Bookings 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "bookings": {
+            "minItems": 1,
+            "maxItems": 40,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "appointmentId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "staffMemberId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Who takes it; null: ask the client"
+                }
+              },
+              "required": [
+                "appointmentId",
+                "staffMemberId"
+              ],
+              "additionalProperties": {}
+            }
+          }
+        },
+        "required": [
+          "bookings"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "covered": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "asked": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "left": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "appointmentId": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string",
+                  "description": "Why it was left"
+                }
+              },
+              "required": [
+                "appointmentId",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "covered",
+          "asked",
+          "left",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.bookings.bringSetup",
+        "x.bookings.classList",
+        "x.bookings.coachAsks",
+        "x.bookings.coachOneToOne",
+        "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
+        "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
+        "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
+        "x.bookings.day",
+        "x.bookings.dayLocations",
+        "x.bookings.findPeople",
+        "x.bookings.missed",
+        "x.bookings.myCoachPage",
+        "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
+        "x.bookings.placeAsks",
+        "x.bookings.repeatsFor",
+        "x.bookings.roomDay",
+        "x.bookings.roomSetup",
+        "x.bookings.roomSlots",
+        "x.bookings.roster",
+        "x.bookings.staffMemberDay",
+        "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
         "x.bookings.whatToBring"
       ],
       "pack": "bookings"
@@ -153208,7 +155099,7 @@
     },
     {
       "name": "x.bookings.excuseAppointment",
-      "description": "A person on the staff gives the session back for a late cancel or a no-show (a client who was ill): it becomes excused and the pass or membership gets its session back. A person's own act: the assistant, MCP clients, automations and other code cannot call it. The reason is kept on the appointment and in the audit log. (Extension tool from Bookings 0.1.0.)",
+      "description": "A person on the staff gives the session back for a late cancel or a no-show (a client who was ill): it becomes excused and the pass or membership gets its session back, and an amount a late cancel cost is taken back. A person's own act: the assistant, MCP clients, automations and other code cannot call it. The reason is kept on the appointment and in the audit log. (Extension tool from Bookings 0.1.0.)",
       "risk": "destructive",
       "audiences": [
         "staff"
@@ -153276,13 +155167,14 @@
                   "not_started",
                   "same_time",
                   "changed",
+                  "second_person",
                   "ages",
                   "birth_date_needed",
                   "needs",
                   "on_hold",
                   "limited"
                 ],
-                "description": "needs: they need a level or a skill first (see needs). ages: the service is for other ages (see ages). birth_date_needed: the service has ages and no date of birth is held (see ages): add it to the person. on_hold: the client's bookings are on hold. limited: it is outside what this one client can book. double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
+                "description": "second_person: the service is for two people, so name both. needs: they need a level or a skill first (see needs). ages: the service is for other ages (see ages). birth_date_needed: the service has ages and no date of birth is held (see ages): add it to the person. on_hold: the client's bookings are on hold. limited: it is outside what this one client can book. double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
               },
               "message": {
                 "type": "string"
@@ -153452,16 +155344,22 @@
       "invalidates": [
         "x.bookings.bringSetup",
         "x.bookings.classList",
+        "x.bookings.coachAsks",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
         "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
         "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
         "x.bookings.placeAsks",
         "x.bookings.repeatsFor",
         "x.bookings.roomDay",
@@ -153470,6 +155368,7 @@
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
         "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
         "x.bookings.whatToBring"
       ],
       "pack": "bookings"
@@ -153535,6 +155434,77 @@
         "additionalProperties": false
       },
       "invalidates": [],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.freeSessionTakeOff",
+      "description": "A person on the staff takes back a free session a client has not used. A person's own act: the assistant, MCP clients and automations cannot call it. (Extension tool from Bookings 0.1.0.)",
+      "risk": "destructive",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "freeSessionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "freeSessionId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string",
+            "const": "taken_off"
+          },
+          "freeSessionId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "result",
+          "freeSessionId"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.bookings.bringSetup",
+        "x.bookings.classList",
+        "x.bookings.coachAsks",
+        "x.bookings.coachOneToOne",
+        "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
+        "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
+        "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
+        "x.bookings.day",
+        "x.bookings.dayLocations",
+        "x.bookings.findPeople",
+        "x.bookings.missed",
+        "x.bookings.myCoachPage",
+        "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
+        "x.bookings.placeAsks",
+        "x.bookings.repeatsFor",
+        "x.bookings.roomDay",
+        "x.bookings.roomSetup",
+        "x.bookings.roomSlots",
+        "x.bookings.roster",
+        "x.bookings.staffMemberDay",
+        "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
+        "x.bookings.whatToBring"
+      ],
       "pack": "bookings"
     },
     {
@@ -153644,16 +155614,22 @@
       "invalidates": [
         "x.bookings.bringSetup",
         "x.bookings.classList",
+        "x.bookings.coachAsks",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
         "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
         "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
         "x.bookings.placeAsks",
         "x.bookings.repeatsFor",
         "x.bookings.roomDay",
@@ -153662,6 +155638,7 @@
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
         "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
         "x.bookings.whatToBring"
       ],
       "pack": "bookings"
@@ -153761,16 +155738,22 @@
       "invalidates": [
         "x.bookings.bringSetup",
         "x.bookings.classList",
+        "x.bookings.coachAsks",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
         "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
         "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
         "x.bookings.placeAsks",
         "x.bookings.repeatsFor",
         "x.bookings.roomDay",
@@ -153779,6 +155762,7 @@
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
         "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
         "x.bookings.whatToBring"
       ],
       "pack": "bookings"
@@ -153881,16 +155865,22 @@
       "invalidates": [
         "x.bookings.bringSetup",
         "x.bookings.classList",
+        "x.bookings.coachAsks",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
         "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
         "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
         "x.bookings.placeAsks",
         "x.bookings.repeatsFor",
         "x.bookings.roomDay",
@@ -153899,6 +155889,7 @@
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
         "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
         "x.bookings.whatToBring"
       ],
       "pack": "bookings"
@@ -153990,16 +155981,22 @@
       "invalidates": [
         "x.bookings.bringSetup",
         "x.bookings.classList",
+        "x.bookings.coachAsks",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
         "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
         "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
         "x.bookings.placeAsks",
         "x.bookings.repeatsFor",
         "x.bookings.roomDay",
@@ -154008,6 +156005,7 @@
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
         "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
         "x.bookings.whatToBring"
       ],
       "pack": "bookings"
@@ -154116,16 +156114,22 @@
       "invalidates": [
         "x.bookings.bringSetup",
         "x.bookings.classList",
+        "x.bookings.coachAsks",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
         "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
         "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
         "x.bookings.placeAsks",
         "x.bookings.repeatsFor",
         "x.bookings.roomDay",
@@ -154134,6 +156138,7 @@
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
         "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
         "x.bookings.whatToBring"
       ],
       "pack": "bookings"
@@ -154217,13 +156222,14 @@
                   "not_started",
                   "same_time",
                   "changed",
+                  "second_person",
                   "ages",
                   "birth_date_needed",
                   "needs",
                   "on_hold",
                   "limited"
                 ],
-                "description": "needs: they need a level or a skill first (see needs). ages: the service is for other ages (see ages). birth_date_needed: the service has ages and no date of birth is held (see ages): add it to the person. on_hold: the client's bookings are on hold. limited: it is outside what this one client can book. double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
+                "description": "second_person: the service is for two people, so name both. needs: they need a level or a skill first (see needs). ages: the service is for other ages (see ages). birth_date_needed: the service has ages and no date of birth is held (see ages): add it to the person. on_hold: the client's bookings are on hold. limited: it is outside what this one client can book. double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
               },
               "message": {
                 "type": "string"
@@ -154393,16 +156399,22 @@
       "invalidates": [
         "x.bookings.bringSetup",
         "x.bookings.classList",
+        "x.bookings.coachAsks",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
         "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
         "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
         "x.bookings.placeAsks",
         "x.bookings.repeatsFor",
         "x.bookings.roomDay",
@@ -154411,6 +156423,7 @@
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
         "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
         "x.bookings.whatToBring"
       ],
       "pack": "bookings"
@@ -154556,16 +156569,22 @@
       "invalidates": [
         "x.bookings.bringSetup",
         "x.bookings.classList",
+        "x.bookings.coachAsks",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
         "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
         "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
         "x.bookings.placeAsks",
         "x.bookings.repeatsFor",
         "x.bookings.roomDay",
@@ -154574,6 +156593,7 @@
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
         "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
         "x.bookings.whatToBring"
       ],
       "pack": "bookings"
@@ -154719,16 +156739,22 @@
       "invalidates": [
         "x.bookings.bringSetup",
         "x.bookings.classList",
+        "x.bookings.coachAsks",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
         "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
         "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
         "x.bookings.placeAsks",
         "x.bookings.repeatsFor",
         "x.bookings.roomDay",
@@ -154737,6 +156763,7 @@
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
         "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
         "x.bookings.whatToBring"
       ],
       "pack": "bookings"
@@ -155684,16 +157711,22 @@
       "invalidates": [
         "x.bookings.bringSetup",
         "x.bookings.classList",
+        "x.bookings.coachAsks",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
         "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
         "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
         "x.bookings.placeAsks",
         "x.bookings.repeatsFor",
         "x.bookings.roomDay",
@@ -155702,6 +157735,7 @@
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
         "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
         "x.bookings.whatToBring"
       ],
       "pack": "bookings"
@@ -155898,13 +157932,14 @@
                   "not_started",
                   "same_time",
                   "changed",
+                  "second_person",
                   "ages",
                   "birth_date_needed",
                   "needs",
                   "on_hold",
                   "limited"
                 ],
-                "description": "needs: they need a level or a skill first (see needs). ages: the service is for other ages (see ages). birth_date_needed: the service has ages and no date of birth is held (see ages): add it to the person. on_hold: the client's bookings are on hold. limited: it is outside what this one client can book. double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
+                "description": "second_person: the service is for two people, so name both. needs: they need a level or a skill first (see needs). ages: the service is for other ages (see ages). birth_date_needed: the service has ages and no date of birth is held (see ages): add it to the person. on_hold: the client's bookings are on hold. limited: it is outside what this one client can book. double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
               },
               "message": {
                 "type": "string"
@@ -156074,16 +158109,22 @@
       "invalidates": [
         "x.bookings.bringSetup",
         "x.bookings.classList",
+        "x.bookings.coachAsks",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
         "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
         "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
         "x.bookings.placeAsks",
         "x.bookings.repeatsFor",
         "x.bookings.roomDay",
@@ -156092,6 +158133,7 @@
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
         "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
         "x.bookings.whatToBring"
       ],
       "pack": "bookings"
@@ -156227,16 +158269,22 @@
       "invalidates": [
         "x.bookings.bringSetup",
         "x.bookings.classList",
+        "x.bookings.coachAsks",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
         "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
         "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
         "x.bookings.placeAsks",
         "x.bookings.repeatsFor",
         "x.bookings.roomDay",
@@ -156245,6 +158293,7 @@
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
         "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
         "x.bookings.whatToBring"
       ],
       "pack": "bookings"
@@ -156267,6 +158316,11 @@
           },
           "paid": {
             "default": true,
+            "type": "boolean"
+          },
+          "second": {
+            "default": false,
+            "description": "For two, each paying their own half: the second person's half",
             "type": "boolean"
           }
         },
@@ -156321,6 +158375,8 @@
                   "being_paid",
                   "too_late",
                   "late_now",
+                  "move_only",
+                  "second_person",
                   "not_booked",
                   "same_time",
                   "not_found",
@@ -156335,7 +158391,7 @@
                   "gear",
                   "other"
                 ],
-                "description": "gear: it needs something they have not said how they have (see whatToBring): ask again with gear. taken: someone else has that time now; `times` are what is left that day. nobody_free: nobody who gives it is free then. not_open, closed: outside when it may be booked. nothing_pays: nothing they hold covers it (detail says why). price_changed: it costs something else now. being_paid: their payment for another is going through. too_late: past when it is free to cancel or move, or started. late_now: a cancel they were told was free is late now. ages: it is for other ages. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. needs: they need a level or a skill first (see needs). on_hold: their bookings are on hold, until when in message. limited: outside what this one person can book. other: another of the business's rules, in `code` and `message` as the host gave them."
+                "description": "gear: it needs something they have not said how they have (see whatToBring): ask again with gear. taken: someone else has that time now; `times` are what is left that day. nobody_free: nobody who gives it is free then. not_open, closed: outside when it may be booked. nothing_pays: nothing they hold covers it (detail says why). price_changed: it costs something else now. being_paid: their payment for another is going through. too_late: past when it is free to cancel or move, or started. late_now: a cancel costs something else than they were told. move_only: it can only be moved now. second_person: it is for two people, so say who else is coming. ages: it is for other ages. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. needs: they need a level or a skill first (see needs). on_hold: their bookings are on hold, until when in message. limited: outside what this one person can book. other: another of the business's rules, in `code` and `message` as the host gave them."
               },
               "message": {
                 "type": "string",
@@ -156512,16 +158568,22 @@
       "invalidates": [
         "x.bookings.bringSetup",
         "x.bookings.classList",
+        "x.bookings.coachAsks",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
         "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
         "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
         "x.bookings.placeAsks",
         "x.bookings.repeatsFor",
         "x.bookings.roomDay",
@@ -156530,6 +158592,7 @@
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
         "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
         "x.bookings.whatToBring"
       ],
       "pack": "bookings"
@@ -156610,6 +158673,18 @@
                   "type": "integer",
                   "minimum": 1,
                   "maximum": 20
+                },
+                "each": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "What each of two pays; null: the same as for one. Left out, it stays"
                 }
               },
               "required": [
@@ -156804,6 +158879,225 @@
               }
             ],
             "description": "A level or a skill somebody has first; null: nothing. Left out, it stays"
+          },
+          "cancel": {
+            "type": "object",
+            "properties": {
+              "at": {
+                "default": null,
+                "description": "Free until a clock time (minutes after midnight) in place of lateMinutes",
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1439
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "days": {
+                "default": null,
+                "description": "With at: how many days before; 1 is the day before",
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 7
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "costs": {
+                "type": "string",
+                "enum": [
+                  "uses",
+                  "share",
+                  "amount",
+                  "no"
+                ],
+                "description": "uses the session; a share of the price; a set amount; no: it can only be moved"
+              },
+              "share": {
+                "default": null,
+                "description": "With share: percent",
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "amount": {
+                "default": null,
+                "description": "With amount: what it costs",
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "steps": {
+                "default": [],
+                "description": "Later steps, each closer to the start than the one before",
+                "maxItems": 2,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "minutes": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 10080
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "at": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 1439
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "days": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 7
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "costs": {
+                      "type": "string",
+                      "enum": [
+                        "uses",
+                        "share",
+                        "amount",
+                        "no"
+                      ],
+                      "description": "uses the session; a share of the price; a set amount; no: it can only be moved"
+                    },
+                    "share": {
+                      "default": null,
+                      "description": "With share: percent",
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "amount": {
+                      "default": null,
+                      "description": "With amount: what it costs",
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "costs"
+                  ],
+                  "additionalProperties": {}
+                }
+              },
+              "moveMinutes": {
+                "default": null,
+                "description": "Moving is free until so long before; null: for as long as cancelling is",
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10080
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "costs"
+            ],
+            "additionalProperties": {}
+          },
+          "freeOnUs": {
+            "type": "boolean",
+            "description": "Add a free one when the business cancels late"
+          },
+          "forTwo": {
+            "type": "string",
+            "enum": [
+              "no",
+              "may",
+              "only"
+            ]
+          },
+          "pairSplit": {
+            "type": "boolean",
+            "description": "Each of two can pay their own half"
+          },
+          "coachWeekly": {
+            "type": "boolean",
+            "description": "{Term:staffmembers} can keep a client the same time every week"
+          },
+          "reviewWeeks": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 104
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reviewPlans": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The plans a regular review comes with"
           }
         },
         "required": [
@@ -156848,16 +159142,22 @@
       "invalidates": [
         "x.bookings.bringSetup",
         "x.bookings.classList",
+        "x.bookings.coachAsks",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
         "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
         "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
         "x.bookings.placeAsks",
         "x.bookings.repeatsFor",
         "x.bookings.roomDay",
@@ -156866,6 +159166,7 @@
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
         "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
         "x.bookings.whatToBring"
       ],
       "pack": "bookings"
@@ -156932,13 +159233,21 @@
                       },
                       "uses": {
                         "type": "number"
+                      },
+                      "each": {
+                        "description": "What each of two people pays; null: the same as for one",
+                        "type": [
+                          "number",
+                          "null"
+                        ]
                       }
                     },
                     "required": [
                       "id",
                       "minutes",
                       "price",
-                      "uses"
+                      "uses",
+                      "each"
                     ],
                     "additionalProperties": false
                   },
@@ -157064,6 +159373,236 @@
                     }
                   ],
                   "description": "A level or a skill somebody has first; null: nothing"
+                },
+                "cancel": {
+                  "type": "object",
+                  "properties": {
+                    "at": {
+                      "default": null,
+                      "description": "Free until a clock time (minutes after midnight) in place of lateMinutes",
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 1439
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "days": {
+                      "default": null,
+                      "description": "With at: how many days before; 1 is the day before",
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 7
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "costs": {
+                      "type": "string",
+                      "enum": [
+                        "uses",
+                        "share",
+                        "amount",
+                        "no"
+                      ],
+                      "description": "uses the session; a share of the price; a set amount; no: it can only be moved"
+                    },
+                    "share": {
+                      "default": null,
+                      "description": "With share: percent",
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "amount": {
+                      "default": null,
+                      "description": "With amount: what it costs",
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "steps": {
+                      "default": [],
+                      "description": "Later steps, each closer to the start than the one before",
+                      "maxItems": 2,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "minutes": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 10080
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "at": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 1439
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "days": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 7
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "costs": {
+                            "type": "string",
+                            "enum": [
+                              "uses",
+                              "share",
+                              "amount",
+                              "no"
+                            ],
+                            "description": "uses the session; a share of the price; a set amount; no: it can only be moved"
+                          },
+                          "share": {
+                            "default": null,
+                            "description": "With share: percent",
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 100
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "amount": {
+                            "default": null,
+                            "description": "With amount: what it costs",
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "minutes",
+                          "at",
+                          "days",
+                          "costs",
+                          "share",
+                          "amount"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "moveMinutes": {
+                      "default": null,
+                      "description": "Moving is free until so long before; null: for as long as cancelling is",
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 10080
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "at",
+                    "days",
+                    "costs",
+                    "share",
+                    "amount",
+                    "steps",
+                    "moveMinutes"
+                  ],
+                  "additionalProperties": false
+                },
+                "freeOnUs": {
+                  "type": "boolean",
+                  "description": "Add a free one when the business cancels late"
+                },
+                "forTwo": {
+                  "type": "string",
+                  "enum": [
+                    "no",
+                    "may",
+                    "only"
+                  ]
+                },
+                "pairSplit": {
+                  "type": "boolean",
+                  "description": "Each of two can pay their own half"
+                },
+                "coachWeekly": {
+                  "type": "boolean",
+                  "description": "{Term:staffmembers} can keep a client the same time every week"
+                },
+                "reviewWeeks": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 104
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "reviewPlans": {
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The plans a regular review comes with"
                 }
               },
               "required": [
@@ -157083,7 +159622,14 @@
                 "payThere",
                 "video",
                 "videoLink",
-                "needs"
+                "needs",
+                "cancel",
+                "freeOnUs",
+                "forTwo",
+                "pairSplit",
+                "coachWeekly",
+                "reviewWeeks",
+                "reviewPlans"
               ],
               "additionalProperties": false
             }
@@ -157106,16 +159652,48 @@
                 "hours": {
                   "type": "boolean",
                   "description": "Has hours set that they take one to ones"
+                },
+                "direct": {
+                  "type": "boolean",
+                  "description": "Their clients pay them directly"
                 }
               },
               "required": [
                 "id",
                 "name",
                 "account",
-                "hours"
+                "hours",
+                "direct"
               ],
               "additionalProperties": false
             }
+          },
+          "plans": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Plans a regular review can come with; null: this business sells none"
           },
           "rooms": {
             "type": "array",
@@ -157160,6 +159738,7 @@
         "required": [
           "services",
           "staffMembers",
+          "plans",
           "rooms",
           "defaults"
         ],
@@ -157229,16 +159808,22 @@
       "invalidates": [
         "x.bookings.bringSetup",
         "x.bookings.classList",
+        "x.bookings.coachAsks",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
         "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
         "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
         "x.bookings.placeAsks",
         "x.bookings.repeatsFor",
         "x.bookings.roomDay",
@@ -157247,6 +159832,175 @@
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
         "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
+        "x.bookings.whatToBring"
+      ],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.personCoach",
+      "description": "Who somebody's {term:staffmember} is, as staff set it, and who could be. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "personId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "coach": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "choices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Every {term:staffmember} shown to {term:customers}"
+          }
+        },
+        "required": [
+          "coach",
+          "choices"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.personCoachSave",
+      "description": "Staff say who somebody's {term:staffmember} is, or that nobody is (null). The person sees it as \"Your {term:staffmember}\". It gives the {term:staffmember} nothing more to see. (Extension tool from Bookings 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "staffMemberId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "personId",
+          "staffMemberId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string",
+            "const": "saved"
+          },
+          "personId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "result",
+          "personId"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.bookings.bringSetup",
+        "x.bookings.classList",
+        "x.bookings.coachAsks",
+        "x.bookings.coachOneToOne",
+        "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
+        "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
+        "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
+        "x.bookings.day",
+        "x.bookings.dayLocations",
+        "x.bookings.findPeople",
+        "x.bookings.missed",
+        "x.bookings.myCoachPage",
+        "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
+        "x.bookings.placeAsks",
+        "x.bookings.repeatsFor",
+        "x.bookings.roomDay",
+        "x.bookings.roomSetup",
+        "x.bookings.roomSlots",
+        "x.bookings.roster",
+        "x.bookings.staffMemberDay",
+        "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
         "x.bookings.whatToBring"
       ],
       "pack": "bookings"
@@ -157505,13 +160259,14 @@
                   "not_started",
                   "same_time",
                   "changed",
+                  "second_person",
                   "ages",
                   "birth_date_needed",
                   "needs",
                   "on_hold",
                   "limited"
                 ],
-                "description": "needs: they need a level or a skill first (see needs). ages: the service is for other ages (see ages). birth_date_needed: the service has ages and no date of birth is held (see ages): add it to the person. on_hold: the client's bookings are on hold. limited: it is outside what this one client can book. double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
+                "description": "second_person: the service is for two people, so name both. needs: they need a level or a skill first (see needs). ages: the service is for other ages (see ages). birth_date_needed: the service has ages and no date of birth is held (see ages): add it to the person. on_hold: the client's bookings are on hold. limited: it is outside what this one client can book. double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
               },
               "message": {
                 "type": "string"
@@ -157681,16 +160436,22 @@
       "invalidates": [
         "x.bookings.bringSetup",
         "x.bookings.classList",
+        "x.bookings.coachAsks",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
         "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
         "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
         "x.bookings.placeAsks",
         "x.bookings.repeatsFor",
         "x.bookings.roomDay",
@@ -157699,6 +160460,7 @@
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
         "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
         "x.bookings.whatToBring"
       ],
       "pack": "bookings"
@@ -158087,16 +160849,22 @@
       "invalidates": [
         "x.bookings.bringSetup",
         "x.bookings.classList",
+        "x.bookings.coachAsks",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
         "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
         "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
         "x.bookings.placeAsks",
         "x.bookings.repeatsFor",
         "x.bookings.roomDay",
@@ -158105,6 +160873,7 @@
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
         "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
         "x.bookings.whatToBring"
       ],
       "pack": "bookings"
@@ -158481,16 +161250,22 @@
       "invalidates": [
         "x.bookings.bringSetup",
         "x.bookings.classList",
+        "x.bookings.coachAsks",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
         "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
         "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
         "x.bookings.placeAsks",
         "x.bookings.repeatsFor",
         "x.bookings.roomDay",
@@ -158499,6 +161274,7 @@
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
         "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
         "x.bookings.whatToBring"
       ],
       "pack": "bookings"
@@ -159048,16 +161824,22 @@
       "invalidates": [
         "x.bookings.bringSetup",
         "x.bookings.classList",
+        "x.bookings.coachAsks",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
         "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
         "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
         "x.bookings.placeAsks",
         "x.bookings.repeatsFor",
         "x.bookings.roomDay",
@@ -159066,6 +161848,7 @@
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
         "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
         "x.bookings.whatToBring"
       ],
       "pack": "bookings"
@@ -159457,16 +162240,22 @@
       "invalidates": [
         "x.bookings.bringSetup",
         "x.bookings.classList",
+        "x.bookings.coachAsks",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
         "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
         "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
         "x.bookings.placeAsks",
         "x.bookings.repeatsFor",
         "x.bookings.roomDay",
@@ -159475,6 +162264,7 @@
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
         "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
         "x.bookings.whatToBring"
       ],
       "pack": "bookings"
@@ -159770,16 +162560,22 @@
       "invalidates": [
         "x.bookings.bringSetup",
         "x.bookings.classList",
+        "x.bookings.coachAsks",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
         "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
         "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
         "x.bookings.placeAsks",
         "x.bookings.repeatsFor",
         "x.bookings.roomDay",
@@ -159788,6 +162584,7 @@
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
         "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
         "x.bookings.whatToBring"
       ],
       "pack": "bookings"
@@ -160551,16 +163348,22 @@
       "invalidates": [
         "x.bookings.bringSetup",
         "x.bookings.classList",
+        "x.bookings.coachAsks",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
         "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
         "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
         "x.bookings.placeAsks",
         "x.bookings.repeatsFor",
         "x.bookings.roomDay",
@@ -160569,6 +163372,7 @@
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
         "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
         "x.bookings.whatToBring"
       ],
       "pack": "bookings"
@@ -160975,16 +163779,22 @@
       "invalidates": [
         "x.bookings.bringSetup",
         "x.bookings.classList",
+        "x.bookings.coachAsks",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
         "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
         "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
         "x.bookings.placeAsks",
         "x.bookings.repeatsFor",
         "x.bookings.roomDay",
@@ -160993,6 +163803,7 @@
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
         "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
         "x.bookings.whatToBring"
       ],
       "pack": "bookings"
@@ -161285,16 +164096,22 @@
       "invalidates": [
         "x.bookings.bringSetup",
         "x.bookings.classList",
+        "x.bookings.coachAsks",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
         "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
         "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
         "x.bookings.placeAsks",
         "x.bookings.repeatsFor",
         "x.bookings.roomDay",
@@ -161303,6 +164120,7 @@
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
         "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
         "x.bookings.whatToBring"
       ],
       "pack": "bookings"
@@ -161770,16 +164588,22 @@
       "invalidates": [
         "x.bookings.bringSetup",
         "x.bookings.classList",
+        "x.bookings.coachAsks",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
         "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
         "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
         "x.bookings.placeAsks",
         "x.bookings.repeatsFor",
         "x.bookings.roomDay",
@@ -161788,6 +164612,7 @@
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
         "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
         "x.bookings.whatToBring"
       ],
       "pack": "bookings"
@@ -162457,16 +165282,22 @@
       "invalidates": [
         "x.bookings.bringSetup",
         "x.bookings.classList",
+        "x.bookings.coachAsks",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
         "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
         "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
         "x.bookings.placeAsks",
         "x.bookings.repeatsFor",
         "x.bookings.roomDay",
@@ -162475,6 +165306,7 @@
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
         "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
         "x.bookings.whatToBring"
       ],
       "pack": "bookings"
@@ -163771,16 +166603,22 @@
       "invalidates": [
         "x.bookings.bringSetup",
         "x.bookings.classList",
+        "x.bookings.coachAsks",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
         "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
         "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
         "x.bookings.placeAsks",
         "x.bookings.repeatsFor",
         "x.bookings.roomDay",
@@ -163789,8 +166627,471 @@
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
         "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
         "x.bookings.whatToBring"
       ],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.weeklyTimeStop",
+      "description": "Stops a time any {term:staffmember} keeps every week for a client. Nothing more is booked and others can book the time; what is already booked stays booked. The client is told. (Extension tool from Bookings 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "weeklyId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "weeklyId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "stopped"
+              },
+              "weeklyId": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "result",
+              "weeklyId",
+              "message"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "refused"
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "taken",
+                  "nobody_free",
+                  "not_open",
+                  "closed",
+                  "not_offered",
+                  "nothing_pays",
+                  "price_changed",
+                  "being_paid",
+                  "too_late",
+                  "late_now",
+                  "move_only",
+                  "second_person",
+                  "not_booked",
+                  "same_time",
+                  "not_found",
+                  "not_started",
+                  "not_today",
+                  "changed",
+                  "ages",
+                  "birth_date_needed",
+                  "needs",
+                  "on_hold",
+                  "limited",
+                  "gear",
+                  "other"
+                ],
+                "description": "gear: it needs something they have not said how they have (see whatToBring): ask again with gear. taken: someone else has that time now; `times` are what is left that day. nobody_free: nobody who gives it is free then. not_open, closed: outside when it may be booked. nothing_pays: nothing they hold covers it (detail says why). price_changed: it costs something else now. being_paid: their payment for another is going through. too_late: past when it is free to cancel or move, or started. late_now: a cancel costs something else than they were told. move_only: it can only be moved now. second_person: it is for two people, so say who else is coming. ages: it is for other ages. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. needs: they need a level or a skill first (see needs). on_hold: their bookings are on hold, until when in message. limited: outside what this one person can book. other: another of the business's rules, in `code` and `message` as the host gave them."
+              },
+              "message": {
+                "type": "string",
+                "description": "What to do next, in words the person can be shown"
+              },
+              "code": {
+                "description": "The host's own code for the rule",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "detail": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "times": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "startsAt": {
+                      "type": "string"
+                    },
+                    "endsAt": {
+                      "type": "string"
+                    },
+                    "staffMemberIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Who is free then"
+                    }
+                  },
+                  "required": [
+                    "startsAt",
+                    "endsAt",
+                    "staffMemberIds"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "With taken: the times left that day"
+              },
+              "ages": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Its ages: \"Ages 6 to 12\", \"16 and over\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in, to be asked their date of birth"
+                  }
+                },
+                "required": [
+                  "personId",
+                  "name",
+                  "self",
+                  "title",
+                  "words",
+                  "signIn"
+                ],
+                "additionalProperties": false,
+                "description": "For ages and birth_date_needed: who it is about, and the ages"
+              },
+              "needs": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "What it needs: \"Needs Reformer Intro\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in first"
+                  },
+                  "from": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string",
+                          "description": "bookings.classtype, bookings.service"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id",
+                        "title"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Where they get what they are missing. Empty: they ask"
+                  }
+                },
+                "required": [
+                  "personId",
+                  "name",
+                  "self",
+                  "title",
+                  "words",
+                  "signIn",
+                  "from"
+                ],
+                "additionalProperties": false,
+                "description": "For needs: who it is about, what is needed and where they get it"
+              }
+            },
+            "required": [
+              "result",
+              "reason",
+              "message",
+              "code",
+              "detail",
+              "times"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "invalidates": [
+        "x.bookings.bringSetup",
+        "x.bookings.classList",
+        "x.bookings.coachAsks",
+        "x.bookings.coachOneToOne",
+        "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
+        "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
+        "x.bookings.coachWords",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
+        "x.bookings.day",
+        "x.bookings.dayLocations",
+        "x.bookings.findPeople",
+        "x.bookings.missed",
+        "x.bookings.myCoachPage",
+        "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
+        "x.bookings.placeAsks",
+        "x.bookings.repeatsFor",
+        "x.bookings.roomDay",
+        "x.bookings.roomSetup",
+        "x.bookings.roomSlots",
+        "x.bookings.roster",
+        "x.bookings.staffMemberDay",
+        "x.bookings.streams",
+        "x.bookings.weeklyTimesFor",
+        "x.bookings.whatToBring"
+      ],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.weeklyTimesFor",
+      "description": "The times kept every week for one client (personId) or by one {term:staffmember} (staffMemberId), with the weeks to come that were left out and why. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "staffMemberId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "times": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "person": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "service": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "staffMember": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "weekday": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "1 is Monday"
+                },
+                "minute": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Local start time, in minutes after midnight"
+                },
+                "minutes": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "from": {
+                  "type": "string"
+                },
+                "until": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "keepPaused": {
+                  "type": "boolean"
+                },
+                "holding": {
+                  "type": "boolean",
+                  "description": "Nobody else can book it now; false: nothing they hold pays"
+                },
+                "missed": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "date": {
+                        "type": "string",
+                        "description": "The local date"
+                      },
+                      "reason": {
+                        "type": "string",
+                        "enum": [
+                          "away",
+                          "closed",
+                          "busy",
+                          "nothing_pays",
+                          "on_hold",
+                          "other"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "date",
+                      "reason"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "Weeks to come that were left out, and why"
+                }
+              },
+              "required": [
+                "id",
+                "person",
+                "service",
+                "staffMember",
+                "weekday",
+                "minute",
+                "minutes",
+                "from",
+                "until",
+                "keepPaused",
+                "holding",
+                "missed"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "times"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
       "pack": "bookings"
     },
     {

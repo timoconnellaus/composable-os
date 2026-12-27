@@ -12,17 +12,25 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { twoLocations } from "../../../apps/screens/previews/data/locations.ts";
 import {
   booking,
+  type cancelling,
   check,
+  coachAsks,
+  coachSession,
   comingUp,
   freeTimes,
   offered,
+  oneToOneAnswers,
   oneToOneHooks,
   setup,
 } from "../../../apps/screens/previews/data/one-to-ones.ts";
 import { type Answers, at, dayAfter, NOW } from "../../../apps/screens/src/fake.ts";
 import { wearWords } from "../../../apps/screens/src/words.ts";
 import type { OpenedEntry } from "../../../blocks/native-calendar/calendar-screen.tsx";
+import { PersonCoach } from "../blocks/bookings-coach-asks/person-coach.tsx";
+import { TodayCoachAsks } from "../blocks/bookings-coach-asks/today-coach-asks.tsx";
 import { CoachDay } from "../blocks/bookings-coach-day/coach-day.tsx";
+import { CoverACoach } from "../blocks/bookings-cover/cover.tsx";
+import { TodayCover } from "../blocks/bookings-cover/today-cover.tsx";
 import { oneToOneOpener } from "../blocks/bookings-native-one-to-ones/calendar-opener.tsx";
 import { OneToOnesScreen } from "../blocks/bookings-native-one-to-ones/one-to-ones-part.tsx";
 import { OneToOneSetup } from "../blocks/bookings-one-to-one-setup/setup.tsx";
@@ -175,7 +183,7 @@ const phoneOne = (whose: "mine" | "Leo", answers: Answers<BookingsOperations>) =
 const webOne = async (whose: "mine" | "Leo", answers: Answers<BookingsOperations>) => {
   await web(answers);
   says("Coming up");
-  await press(whose === "mine" ? "with Kai Mercer" : "for Leo");
+  await press(whose === "mine" ? "45 min with Kai Mercer" : "for Leo");
 };
 
 // The phone's and the website's are one run, so what a member is told is held to be the same.
@@ -315,9 +323,19 @@ describe.each([
         return {
           result: input.confirm ? "cancelled" : "preview",
           late: true,
+          now: {
+            cost: "uses",
+            charge: null,
+            back: null,
+            backTo: null,
+            on: null,
+          },
           uses: 1,
+          paid: null,
           owes: null,
           freeUntil: at("07:00"),
+          moveUntil: null,
+          currency: "AUD",
           message: "It uses the session.",
         };
       },
@@ -329,6 +347,79 @@ describe.each([
     expect(sent).toEqual([{ appointmentId: "apt_late" }]);
     await press("Cancel it");
     expect(sent.at(-1)).toEqual({ appointmentId: "apt_late", confirm: true, expect: "late" });
+  });
+
+  it("half back after the free time: says how much, and moves it free while that is allowed", async () => {
+    const sent: In<"x.bookings.cancelOneToOne">[] = [];
+    const answer = oneToOneAnswers["x.bookings.cancelOneToOne"] as typeof cancelling;
+    await openOne("mine", {
+      "x.bookings.cancelOneToOne": (input) => {
+        sent.push(input);
+        return answer(input);
+      },
+    });
+    await press("Cancel booking");
+    says("Cancel tomorrow?");
+    says("You get $35 back, not $70.");
+    says("Move it for free");
+    await press("Cancel, get $35 back");
+    // What they were shown goes back with the press, so a price that moved is refused by the host.
+    expect(sent.at(-1)).toMatchObject({ appointmentId: "apt_late", confirm: true, charge: 35 });
+  });
+
+  it("one for two only: no time is offered until it says who comes too", async () => {
+    const only = {
+      ...offered,
+      services: offered.services.map((s) => ({ ...s, forTwo: "only" as const, split: false })),
+    };
+    const sent: In<"x.bookings.bookOneToOne">[] = [];
+    await open({
+      "x.bookings.oneToOnes": only,
+      "x.bookings.bookOneToOne": (input) => {
+        sent.push(input);
+        return booking(input);
+      },
+    });
+    await press("Personal training30");
+    says("Who is coming with you?");
+    await press("See times");
+    says("Add who is coming with you");
+    saysNo("Pick a time");
+    await press("Ava");
+    await press("See times");
+    await press("6:30");
+    await press("Book");
+    expect(sent).toMatchObject([{ second: { personId: "per_ava" } }]);
+  });
+
+  it("a different coach is asked for from the booking, without saying why", async () => {
+    const asked: In<"x.bookings.askAboutCoach">[] = [];
+    await openOne("Leo", {
+      "x.bookings.askAboutCoach": (input) => {
+        asked.push(input);
+        return { result: "asked", askId: "ask_1", message: "Asked." };
+      },
+    });
+    await press("I'd like a different coach");
+    says("You don't have to say why.");
+    await press("Ask");
+    expect(asked).toMatchObject([{ kind: "different", appointmentId: "apt_leo" }]);
+  });
+
+  it("says who stands in, that a week was left out and why, and stops a weekly time", async () => {
+    const stopped: unknown[] = [];
+    await open({
+      "x.bookings.stopWeeklyTime": (input) => {
+        stopped.push(input);
+        return { result: "stopped", weeklyId: input.weeklyId, message: "Stopped." };
+      },
+    });
+    says("Every Thursday, 6:30 am");
+    says("Kai is away");
+    says("Next review, week of");
+    await press("Every Thursday");
+    await press("Stop it");
+    expect(stopped).toEqual([{ weeklyId: "wkt_priya" }]);
   });
 
   it("while it is still free, moving is offered first, with the same coach", async () => {
@@ -532,7 +623,7 @@ describe("one opened from the phone's calendar", () => {
     expect(saved).toEqual(["apt_late"]);
     says("Added to your phone calendar");
     await press("Cancel booking");
-    await press("Cancel it");
+    await press("Cancel, get $35 back");
     expect(told).toHaveLength(1);
   });
 
@@ -573,7 +664,7 @@ describe("a coach's own day", () => {
       },
     });
     says("3 one to ones, 1 done");
-    await press("Priya Nair");
+    await press("8:30 am · Priya Nair");
     says("10 pack");
     says("Left knee is still sore after Thursday.");
     await press("No-show");
@@ -599,7 +690,7 @@ describe("a coach's own day", () => {
         };
       },
     });
-    await press("Priya Nair");
+    await press("8:30 am · Priya Nair");
     await press("Mark done");
     says("Book Priya's next?");
     await press("Book");
@@ -607,12 +698,40 @@ describe("a coach's own day", () => {
     says("Priya is booked");
   });
 
+  it("keeps the time every week, until a day, and says so", async () => {
+    const held: In<"x.bookings.coachHoldWeekly">[] = [];
+    await day({
+      "x.bookings.coachHoldWeekly": (input) => {
+        held.push(input);
+        return { result: "held", weeklyId: "wkt_1", booked: 4, missed: [], message: "Kept." };
+      },
+    });
+    await press("8:30 am · Priya Nair");
+    await press("Mark done");
+    await press("Every Monday, 8:30 am");
+    says("Holds the time while a pass or plan pays");
+    await press("Book");
+    expect(held).toEqual([
+      { appointmentId: "apt_priya", startsAt: at("08:30", dayAfter(7)), keepPaused: false },
+    ]);
+    says("Priya has every Monday, 8:30 am");
+  });
+
+  it("one that can't be kept every week is not offered it", async () => {
+    await day({
+      "x.bookings.coachOneToOne": (input) => ({ ...coachSession(input), mayHold: false }) as never,
+    });
+    await press("8:30 am · Priya Nair");
+    await press("Mark done");
+    saysNo("Every Monday");
+  });
+
   it("a mark the host refuses keeps the page open with why", async () => {
     await day({
       "x.bookings.coachMark": () =>
         ({ result: "refused", reason: "too_early", message: "It has not started yet." }) as never,
     });
-    await press("June Papadopoulos-Henderson");
+    await press("12:00 pm · June Papadopoulos-Henderson");
     await press("Mark done");
     says("It has not started yet.");
     saysNo("Book June's next?");
@@ -628,6 +747,71 @@ describe("a coach's own day", () => {
       },
     });
     says("You aren't set up to give one to ones");
+  });
+});
+
+describe("covering a coach who is away", () => {
+  it("offers only who the host says is free, leaves the rest, and tells people once", async () => {
+    const saves: In<"x.bookings.coverSave">[] = [];
+    await draw(
+      <CoverACoach
+        recordId="stf_kai"
+        bookings={oneToOneHooks({
+          "x.bookings.coverSave": (input) => {
+            saves.push(input);
+            return {
+              covered: 0,
+              asked: 0,
+              left: [{ appointmentId: "apt_c1", message: "Tess is not free any more." }],
+              message: "Nothing was covered.",
+            };
+          },
+        })}
+      />,
+    );
+    says("Nobody who gives it is free then.");
+    says("asked to pick another time");
+    await press("Cover 1 booking");
+    expect(saves).toEqual([{ bookings: [{ appointmentId: "apt_c1", staffMemberId: "stf_tess" }] }]);
+    says("Nothing was covered.");
+    says("Tess is not free any more.");
+  });
+
+  it("with nobody to cover, Today shows nothing", async () => {
+    await draw(
+      <TodayCover
+        bookings={oneToOneHooks({ "x.bookings.coverNeeded": { timeOff: true, staffMembers: [] } })}
+      />,
+    );
+    expect(el.textContent).toBe("");
+  });
+});
+
+describe("what was asked about a coach", () => {
+  it("is answered on Today, and one asked not to have learns only that there is more", async () => {
+    const answers: In<"x.bookings.answerCoachAsk">[] = [];
+    await draw(
+      <TodayCoachAsks
+        bookings={oneToOneHooks({
+          "x.bookings.coachAsks": { ...coachAsks, asks: coachAsks.asks.slice(1), hidden: 1 },
+          "x.bookings.answerCoachAsk": (input) => {
+            answers.push(input);
+            return { result: "answered", askId: input.askId, message: "Answered." };
+          },
+        })}
+      />,
+    );
+    saysNo("June");
+    says("somebody else");
+    await press("Yes to Tom Whitfield");
+    expect(answers).toEqual([{ askId: "ask_tom", yes: true }]);
+    says("Answered.");
+  });
+
+  it("whose coach somebody has is on their page, with what is kept for them", async () => {
+    await draw(<PersonCoach bookings={oneToOneHooks()} personId="per_priya" />);
+    says("Tess Walker");
+    says("Every Thursday, 6:30 am");
   });
 });
 
@@ -687,6 +871,56 @@ describe("setting one up", () => {
     // Saved again, the new length is the one there is, never a second.
     await press("Save");
     expect(saves[1]?.lengths[2]?.id).toBe("len_90");
+  });
+
+  it("saves what cancelling costs, in steps, and shows it as a member reads it", async () => {
+    const saves: In<"x.bookings.oneToOneSave">[] = [];
+    await setUp({
+      "x.bookings.oneToOneSave": (input) => {
+        saves.push(input);
+        return { result: "saved", serviceId: "svc_pt", online: true, lengthIds: [null, "len_60"] };
+      },
+    });
+    await press("Personal training");
+    says("After that it costs 50%, from 4 hours before it uses the session.");
+    await press("Another step");
+    await press("Save");
+    expect(saves[0]).toMatchObject({
+      forTwo: "may",
+      pairSplit: true,
+      freeOnUs: true,
+      cancel: {
+        costs: "share",
+        share: 50,
+        steps: [
+          { minutes: 240, costs: "uses" },
+          { minutes: 60, costs: "uses" },
+        ],
+      },
+      lengths: [{ each: 45 }, { each: null }],
+    });
+  });
+
+  it("a regular review needs a plan, and is not offered without any", async () => {
+    const saves: unknown[] = [];
+    const save = {
+      "x.bookings.oneToOneSave": (input: unknown) => {
+        saves.push(input);
+        return { result: "saved", serviceId: "svc_pt", online: true, lengthIds: [null, "len_60"] };
+      },
+    } as Answers<BookingsOperations>;
+    await setUp(save);
+    await press("Personal training");
+    await press("Regular review");
+    await press("Save");
+    expect(saves).toEqual([]);
+    await press("Coached");
+    await press("Save");
+    expect(saves).toMatchObject([{ reviewWeeks: 5, reviewPlans: ["pln_coached"] }]);
+    act(() => root.render(null));
+    await setUp({ "x.bookings.oneToOneSetup": { ...setup, plans: null } });
+    await press("Personal training");
+    saysNo("Regular review");
   });
 
   it("a change just saved can be put back", async () => {

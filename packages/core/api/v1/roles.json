@@ -26,10 +26,14 @@
         "x.bookings.bookFor",
         "x.bookings.changeGear",
         "x.bookings.coachBookNext",
+        "x.bookings.coachHoldWeekly",
         "x.bookings.coachMark",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
+        "x.bookings.coachStopWeekly",
         "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
@@ -489,17 +493,27 @@
       "label": "Appointments: book one-to-one sessions for clients, move, cancel and mark them, give a session back, give a session to another {term:staffmember}, and see any {term:staffmember}'s day. For a {term:staffmember} who manages the others' sessions.",
       "restricted": false,
       "operations": [
+        "x.bookings.answerCoachAsk",
         "x.bookings.bookAppointment",
         "x.bookings.cancelAppointment",
         "x.bookings.cancelAppointmentByUs",
+        "x.bookings.coachAsks",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
+        "x.bookings.coverSave",
         "x.bookings.excuseAppointment",
+        "x.bookings.freeSessionTakeOff",
         "x.bookings.markAppointment",
         "x.bookings.moveAppointment",
         "x.bookings.oneToOnePaid",
         "x.bookings.oneToOneSave",
         "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
+        "x.bookings.personCoachSave",
         "x.bookings.reassignAppointment",
-        "x.bookings.staffMemberDay"
+        "x.bookings.staffMemberDay",
+        "x.bookings.weeklyTimeStop",
+        "x.bookings.weeklyTimesFor"
       ]
     },
     {
@@ -526,6 +540,8 @@
         "x.bookings.move",
         "x.bookings.moveAppointment",
         "x.bookings.oneToOnePaid",
+        "x.bookings.personCoach",
+        "x.bookings.personCoachSave",
         "x.bookings.placeAsks",
         "x.bookings.repeatSetFor",
         "x.bookings.repeatStopFor",
@@ -540,6 +556,8 @@
         "x.bookings.roomSlots",
         "x.bookings.roomUnblock",
         "x.bookings.staffMemberDay",
+        "x.bookings.weeklyTimeStop",
+        "x.bookings.weeklyTimesFor",
         "x.bookings.whatToBring"
       ]
     },
@@ -890,6 +908,10 @@
   },
   "parts": {
     "bookings": {
+      "planReviews": {
+        "label": "Regular reviews with a plan",
+        "needs": ["memberships"]
+      },
       "shopGear": {
         "label": "Gear from the shop",
         "needs": ["shop"]

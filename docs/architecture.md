@@ -2591,6 +2591,15 @@ its create would be. Bookings' tools (`packs/bookings/one-to-ones.ts`, `one-to-o
 these for members, a coach's own day and the set-up screen, which a product files under a place's
 settings (`menu.settings.<place>.screens`).
 
+**What a one to one adds** (stage 174, ADRs [2340](adr/2340-what-cancelling-a-one-to-one-costs.md) to
+[2347](adr/2347-a-review-every-few-weeks.md); no migration): a `cancelRule` step may cost a `share` of the
+price or a set `amount`, the visit going back, paid as the booking was (the next payment, the card's
+refund once approved, or what is owed at the business), and `misses.terms` says each step before booking;
+`staffed.open.held` keeps a time every week for one client; `staffing.free` judges one start (`at`) and says
+`why` it isn't free, to people and the pack's automations only; `states.create.requiresOne` refuses a
+session for two that names one. Bookings composes them in `one-to-ones-weekly.ts` (booked hourly by an
+automation), `-cover.ts` (stand-ins), `-asks.ts` (your coach) and `-reviews.ts`.
+
 **A room a customer books** (stage 158, ADRs [2180](adr/2180-a-room-shared-by-the-place.md) to
 [2183](adr/2183-rooms-members-book-in-bookings.md)): `occupies.people` lets a room be shared by the place
 (`core_thing_share`, migration 2380, whose trigger counts who is there at each moment and keeps shares and
@@ -3723,8 +3732,8 @@ tools: `bookAppointment` (any coach through `staffing.free`), `moveAppointment` 
 appointment with `movedFrom`), `cancelAppointment`, `cancelAppointmentByUs`, `markAppointment`,
 `excuseAppointment`, `reassignAppointment` (`personApproves`), `staffMemberDay` (classes and
 appointments from Bookings' records, other shifts from `staffing.week`), under `bookings:desk` or
-the grantable `bookings:appointments`. Nothing of appointments is open to customers or the public
-yet (step 6).
+the grantable `bookings:appointments`. What members do themselves came with stage 152, and weekly
+times, stand-ins and reviews with stage 174.
 
 **Courses** (`packs/courses`, stage 42; [ADR 0478](adr/0478-the-courses-pack.md)): themes,
 courses and bundles (publishable, sellable with a tax code, granting an enrolment), enrolments and

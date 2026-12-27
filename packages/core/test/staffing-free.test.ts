@@ -34,6 +34,7 @@ const COACH = `${ext}.coach`;
 const SERVICE = `${ext}.service`;
 const KLASS = `${ext}.klass`;
 const APPT = `${ext}.appointment`;
+const WEEKLY = `${ext}.weekly`;
 
 const fixture = manifest(ext, {
   objects: {
@@ -131,6 +132,37 @@ const fixture = manifest(ext, {
         only: "exclusive",
       },
     },
+    // A time kept every week for one client (ADR 2341).
+    weekly: {
+      label: "Weekly time",
+      plural: "Weekly times",
+      titleField: "title",
+      fields: {
+        title: { type: "text", label: "Title" },
+        coach: { type: "relation", label: "Coach", to: `${ext}.coach` },
+        person: { type: "relation", label: "Client", to: "person" },
+        weekday: { type: "number", label: "Weekday" },
+        minute: { type: "number", label: "Minute" },
+        minutes: { type: "number", label: "Minutes" },
+        zone: { type: "text", label: "Zone" },
+        from: { type: "date", label: "From" },
+        until: { type: "date", label: "Until" },
+        holding: { type: "boolean", label: "Holding" },
+        state: {
+          type: "select",
+          label: "State",
+          options: [
+            { value: "active", label: "Active" },
+            { value: "stopped", label: "Stopped" },
+          ],
+        },
+      },
+      states: {
+        field: "state",
+        initial: "active",
+        moves: [{ from: "active", to: "stopped", by: ["staff"], final: true }],
+      },
+    },
     appointment: {
       label: "Appointment",
       plural: "Appointments",
@@ -180,6 +212,19 @@ const fixture = manifest(ext, {
           rooms: { field: "service.rooms" },
           client: "person",
           closedBy: { object: "closure", from: "fromDate", until: "untilDate" },
+          held: {
+            object: "weekly",
+            who: "coach",
+            client: "person",
+            weekday: "weekday",
+            minute: "minute",
+            minutes: "minutes",
+            zone: "zone",
+            from: "from",
+            until: "until",
+            live: ["active"],
+            when: "holding",
+          },
           customer: true,
         },
       },
@@ -315,6 +360,7 @@ async function away(account: string, starts: string, ends: string) {
 }
 
 interface Answer {
+  why?: string | null;
   times: { startsAt: string; endsAt: string; providers: string[]; room: string | null }[];
 }
 async function free(
@@ -386,6 +432,19 @@ describe("the declaration", () => {
         rooms: { field: "service.length" },
         client: "coach",
         closedBy: { object: "room", from: "name", until: "exclusive" },
+        held: {
+          object: "weekly",
+          who: "title",
+          client: "person",
+          weekday: "from",
+          minute: "minute",
+          minutes: "minutes",
+          zone: "zone",
+          from: "from",
+          until: "until",
+          live: ["active", "never"],
+          when: "holding",
+        },
       },
     };
     const issues = validateManifest(broken).issues;
@@ -397,6 +456,9 @@ describe("the declaration", () => {
         "objects.appointment.staffed.open.client",
         "objects.appointment.staffed.open.closedBy.from",
         "objects.appointment.staffed.open.closedBy.until",
+        "objects.appointment.staffed.open.held.who",
+        "objects.appointment.staffed.open.held.weekday",
+        "objects.appointment.staffed.open.held.live",
       ]),
     );
     // Rooms need the object to occupy them.
@@ -636,6 +698,90 @@ describe("who is answered what", () => {
         ),
       ).toMatchObject({ ok: false, error: { code: "not_found" } });
     }
+  });
+
+  it("a time kept every week is free for its client alone, on its dates, while it is held", async () => {
+    const n = await coach("N");
+    const s = await service({ step: 60 });
+    await qualify(n.user.id, s);
+    await hours(n.user, {
+      kind: "weekly",
+      weekdays: ["mon"],
+      startTime: "09:00",
+      endTime: "12:00",
+      fromDate: "2031-06-01",
+    });
+    const theirs = await person("weekly");
+    // Mondays at 10:00 for an hour, from 2 June 2031 until the 9th.
+    const { id } = await create(WEEKLY, {
+      title: "Held",
+      coach: n.id,
+      person: theirs,
+      weekday: 1,
+      minute: 600,
+      minutes: 60,
+      zone: "Australia/Sydney",
+      from: "2031-06-02",
+      until: "2031-06-09",
+      holding: true,
+    });
+    const all = [T["09:00"], T["10:00"], T["11:00"]];
+    const without = [T["09:00"], T["11:00"]];
+    expect(starts(await free({ kind: s }))).toEqual(without);
+    expect(starts(await free({ kind: s, client: theirs }))).toEqual(all);
+    // The week after its last date is anybody's.
+    const later = { from: plus(MON, 14 * 1440), to: plus(WED, 14 * 1440) };
+    expect(starts(await free({ kind: s, ...later }))).toHaveLength(3);
+    // Nothing pays for it: let go, and then held again.
+    const holding = (on: boolean) =>
+      invoke("record.update", { object: WEEKLY, id, values: { holding: on } }, staff());
+    await holding(false);
+    expect(starts(await free({ kind: s }))).toEqual(all);
+    await holding(true);
+    expect(starts(await free({ kind: s }))).toEqual(without);
+  });
+
+  it("judges one start, even one that is not offered, and tells a person why it is not free", async () => {
+    const o = await coach("O");
+    const s = await service({ step: 60 });
+    await qualify(o.user.id, s);
+    await hours(o.user, {
+      kind: "extra",
+      startsAt: "2031-06-02T09:00",
+      endsAt: "2031-06-02T16:00",
+    });
+    const at = (time: string, more: Record<string, unknown> = {}, who = tool(admin)) =>
+      free({ kind: s, at: time, ...more }, who);
+    // 10:30 is between the starts that are offered, and free.
+    const between = await at(T["10:30"]);
+    expect(between.times.map((t) => t.providers)).toEqual([[o.id]]);
+    expect(between.why).toBeNull();
+    const { id: booked } = await appointment(
+      { service: s, coach: o.id, person: await person("o") },
+      T["10:00"],
+    );
+    await away(o.user.id, T["14:00"], T["15:00"]);
+    expect(await at(T["10:30"])).toMatchObject({ times: [], why: "busy" });
+    // As if the one being moved were not there.
+    expect((await at(T["10:30"], { moving: booked })).times).toHaveLength(1);
+    expect(await at(T["14:00"])).toMatchObject({ times: [], why: "away" });
+    // Never why to an assistant, and no customer names a start of their own.
+    const base = tool(admin);
+    const assistant = {
+      ...base,
+      extension: {
+        ...base.extension,
+        tool: { ...base.extension?.tool, calledBy: { account: admin.id, actor: "assistant" } },
+      },
+    } as unknown as typeof base;
+    expect((await at(T["14:00"], {}, assistant)).why).toBeNull();
+    expect(
+      await call(
+        "staffing.free",
+        { object: APPT, kind: s, at: T["11:00"] },
+        outsideTool({ kind: "public" }),
+      ),
+    ).toMatchObject({ ok: false, error: { code: "invalid_input" } });
   });
 
   it("only from a pack's tool, at most 31 days and 20 coaches a call", async () => {

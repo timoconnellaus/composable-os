@@ -434,6 +434,8 @@ describe("unavailability", () => {
     expect(otherOwn.items).toEqual([]);
     const everyone = await invoke("staffing.awayList", {}, tool(admin));
     expect(everyone.items.some((i) => i.id === said.id)).toBe(true);
+    // Whether everybody's was read: an empty list of their own is not "nobody is away".
+    expect([everyone.everyone, otherOwn.everyone]).toEqual([true, false]);
     await expect(
       invoke(
         "staffing.away",

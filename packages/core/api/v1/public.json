@@ -8095,9 +8095,17 @@
                 "extra": {
                   "type": "number",
                   "description": "On top of the price with them, in the major unit; 0 for none"
+                },
+                "direct": {
+                  "type": "boolean",
+                  "description": "Clients pay them directly: no pass, and nothing paid to the business"
+                },
+                "yours": {
+                  "type": "boolean",
+                  "description": "The one staff set as this person's own"
                 }
               },
-              "required": ["id", "name", "photo", "extra"],
+              "required": ["id", "name", "photo", "extra", "direct", "yours"],
               "additionalProperties": false
             },
             "description": "Who has a time, by name"
@@ -8239,12 +8247,25 @@
                       "uses": {
                         "type": "number",
                         "description": "How many sessions of a pass or membership it uses"
+                      },
+                      "each": {
+                        "description": "What each of two people pays, where two can come",
+                        "type": ["number", "null"]
                       }
                     },
-                    "required": ["id", "minutes", "price", "uses"],
+                    "required": ["id", "minutes", "price", "uses", "each"],
                     "additionalProperties": false
                   },
                   "description": "Shortest first"
+                },
+                "forTwo": {
+                  "type": "string",
+                  "enum": ["no", "may", "only"],
+                  "description": "may: they can bring a second person. only: it is for two people, both named"
+                },
+                "split": {
+                  "type": "boolean",
+                  "description": "For two: each can pay their own half, the second when they come"
                 },
                 "needs": {
                   "anyOf": [
@@ -8304,6 +8325,8 @@
                 "membersOnly",
                 "payThere",
                 "lengths",
+                "forTwo",
+                "split",
                 "needs"
               ],
               "additionalProperties": false
