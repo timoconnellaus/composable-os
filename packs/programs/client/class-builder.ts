@@ -18,6 +18,7 @@ import {
   type Layout,
   type Level,
   levelExercises,
+  MAX_SESSIONS_PER_WEEK,
   type PhaseRun,
   type Prescription,
   type ProgressionItem,
@@ -859,12 +860,43 @@ export function fillDown(
   });
 }
 
+/** The most blocks a session holds (the layout's limit). */
+export const MAX_SESSION_BLOCKS = 10;
 /** The most sets a card holds, and the most cards a block does. */
 export const MAX_SETS = 12;
 export const MAX_BLOCK_ITEMS = 12;
 /** The most levels a card written here holds, and the most exercises a warm-up does. */
 export const MAX_CARD_LEVELS = 5;
 export const MAX_WARMUP_EXERCISES = 15;
+
+/**
+ * Why the host would refuse a program: more of something than it holds, in words for the coach.
+ * Asked of every change, as a card or a session gets in many ways (added, copied, dragged).
+ */
+export function tooMany(layout: Layout): string | null {
+  for (const week of layout.weeks) {
+    if (week.sessions.length > MAX_SESSIONS_PER_WEEK)
+      return t("gym.programs.builder.most.sessions", { max: MAX_SESSIONS_PER_WEEK });
+    for (const { blocks } of week.sessions) {
+      if (blocks.length > MAX_SESSION_BLOCKS)
+        return t("gym.programs.palette.full", { max: MAX_SESSION_BLOCKS });
+      for (const { items } of blocks) {
+        if (items.length > MAX_BLOCK_ITEMS)
+          return t("gym.programs.builder.most.exercises", { max: MAX_BLOCK_ITEMS });
+        if (items.some((x) => x.kind === "levels" && x.levels.length > MAX_CARD_LEVELS))
+          return t("gym.programs.builder.most.levels", { max: MAX_CARD_LEVELS });
+      }
+    }
+  }
+  return null;
+}
+
+/** The level one added to a card is: above the highest, or the first that is free. */
+export function freeLevel(levels: readonly { level: number }[]): number {
+  const next = Math.max(0, ...levels.map((l) => l.level)) + 1;
+  if (next <= MAX_CARD_LEVELS) return next;
+  for (let n = 1; ; n++) if (!levels.some((l) => l.level === n)) return n;
+}
 
 /** A set added under the last, the same as it. */
 export function addSet(sets: readonly SetTarget[]): SetTarget[] {

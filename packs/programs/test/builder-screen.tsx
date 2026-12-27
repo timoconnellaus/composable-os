@@ -42,6 +42,7 @@ export interface BuilderScreen {
   key: (key: string, held?: { meta?: boolean; shift?: boolean }) => Promise<void>;
   tab: (to: HTMLElement) => Promise<void>;
   text: () => string;
+  wait: (ms: number) => Promise<void>;
   close: () => void;
 }
 
@@ -248,6 +249,7 @@ export async function openBuilder(
     },
     tab: leave,
     text: () => document.body.textContent ?? "",
+    wait: (ms) => act(() => new Promise<void>((done) => void setTimeout(done, ms))),
     close: () => {
       act(() => root.unmount());
       el.remove();

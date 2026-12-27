@@ -29,6 +29,7 @@ import {
   exercisesIn,
   fillDown,
   formatLimits,
+  freeLevel,
   type Item,
   isBodyArea,
   isTrainingType,
@@ -614,11 +615,11 @@ export function SessionBody({
                               levels: [
                                 ...item.levels,
                                 {
-                                  mode: "one",
-                                  level: item.levels.length + 1,
+                                  mode: "one" as const,
+                                  level: freeLevel(item.levels),
                                   exercise: first,
                                 },
-                              ],
+                              ].sort((a, b) => a.level - b.level),
                             }),
                             changeWords.added(exercise.name),
                           );
@@ -627,9 +628,9 @@ export function SessionBody({
                     );
                   })}
                 </div>
-                {isAdding({ block: b }) ? (
+                {block.items.length >= MAX_BLOCK_ITEMS ? null : isAdding({ block: b }) ? (
                   search({ block: b })
-                ) : block.items.length >= MAX_BLOCK_ITEMS ? null : (
+                ) : (
                   <Button
                     variant="ghost"
                     className="self-start text-muted-foreground"
@@ -1853,6 +1854,8 @@ function OpenCard({
         />
       ) : null}
       <SetTable
+        // Another exercise's sets: what was typed over the last one's goes with it.
+        key={p.exercise}
         columnMenu={columnMenu}
         sets={p.sets}
         byRound={Boolean(p.byRound)}
@@ -2605,7 +2608,11 @@ function ExercisePicker({
       : []),
     ...(filter === "progressions" ? [] : listed.slice(usedShown.length).map(rowOf)),
   ];
-  const exact = [...recent, ...exercises].some((e) => e.name.toLowerCase() === typed.toLowerCase());
+  // The one of the very name typed is the first, so it is what Enter adds.
+  const isTyped = (name: string) => name.trim().toLowerCase() === typed.toLowerCase();
+  const named = typed ? rows.findIndex((row) => isTyped(row.name)) : -1;
+  if (named > 0) rows.unshift(...rows.splice(named, 1));
+  const exact = [...recent, ...exercises].some((e) => isTyped(e.name));
   const blank: Choice | null =
     typed && !exact
       ? {
@@ -2640,15 +2647,13 @@ function ExercisePicker({
   // Enter pressed before the results for what is typed were in: it adds the best of them when
   // they are, never a row left from the search before.
   const [early, setEarly] = useState<{ more: boolean } | null>(null);
-  const act = useRef({ rows, query, add, onAdd, onClose });
-  act.current = { rows, query, add, onAdd, onClose };
+  const act = useRef({ rows, add, onAdd, onClose });
+  act.current = { rows, add, onAdd, onClose };
   useEffect(() => {
     if (pending || !early) return;
     setEarly(null);
-    // The one of that very name, else the first. It makes none: that it is new was not shown yet.
-    const { rows, query } = act.current;
-    const name = query.trim().toLowerCase();
-    const first = rows.find((row) => row.name.trim().toLowerCase() === name) ?? rows[0];
+    // It makes none: that it is new was not shown yet.
+    const first = act.current.rows[0];
     if (first) void act.current.add(first, early.more);
   }, [pending, early]);
   // A press anywhere but the box closes it, and so does opening the Add box (⌘K).

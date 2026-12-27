@@ -4,7 +4,14 @@
 // has answered makes nothing in it.
 import { validateDocument } from "@composable-os/sdk";
 import { afterEach, expect, it } from "vitest";
-import { type Counted, fillDown, readSetText, type TableColumn } from "../client/class-builder.ts";
+import {
+  type Counted,
+  fillDown,
+  freeLevel,
+  readSetText,
+  type TableColumn,
+  tooMany,
+} from "../client/class-builder.ts";
 import { LAYOUT_SCHEMA, type Layout, type SetTarget } from "../layout.ts";
 import { type BuilderScreen, cardAt, openBuilder } from "./builder-screen.tsx";
 
@@ -359,3 +366,98 @@ it("a change made while a new exercise is being made is kept", async () => {
   expect(cardAt(s.layout()).sets[0]).toMatchObject({ reps: 5 });
   expect(JSON.stringify(s.layout())).toContain("ex_made_1");
 });
+
+const cards = (n: number, block = "A") =>
+  Array.from({ length: n }, (_, i) => ({
+    kind: "all" as const,
+    label: `${block}${i + 1}`,
+    exercises: [{ exercise: "ex_squat", sets }],
+  }));
+const blocks = (n: number) =>
+  Array.from({ length: n }, (_, i) => ({ label: String.fromCharCode(65 + i), items: cards(1) }));
+
+it("says what a program has too many of, wherever the host would refuse it", () => {
+  const holds = (sessions: unknown[]) => ({ weeks: [{ sessions }] }) as unknown as Layout;
+  const levels = (n: number) => ({
+    kind: "levels",
+    label: "A1",
+    levels: Array.from({ length: n }, (_, i) => ({
+      mode: "one",
+      level: i + 1,
+      exercise: { exercise: "ex_squat", sets },
+    })),
+  });
+  const block = (items: unknown[]) => [{ blocks: [{ label: "A", items }] }];
+  const day = { blocks: [] };
+  for (const [name, most, make] of [
+    ["exercises", 12, (n: number) => holds(block(cards(n)))],
+    ["blocks", 10, (n: number) => holds([{ blocks: blocks(n) }])],
+    ["sessions", 14, (n: number) => holds(Array.from({ length: n }, () => day))],
+    ["levels", 5, (n: number) => holds(block([levels(n)]))],
+  ] as const) {
+    expect(tooMany(make(most)), name).toBeNull();
+    expect(validateDocument(LAYOUT_SCHEMA, make(most)).ok, name).toBe(true);
+    expect(tooMany(make(most + 1)), name).toContain(`${most} ${name}`);
+    expect(validateDocument(LAYOUT_SCHEMA, make(most + 1)).ok, name).toBe(false);
+  }
+});
+
+it("a level added takes a number no other has", () => {
+  const at = (...levels: number[]) => freeLevel(levels.map((level) => ({ level })));
+  expect([at(1, 2), at(1, 3), at(1, 5), at(2, 5)]).toEqual([3, 4, 2, 1]);
+});
+
+it("a search left open adds nothing to a block that has filled since", async () => {
+  const s = await open(withCard({}, { items: cards(11) }));
+  await s.press("Add exercise");
+  await s.type(s.field("Search exercises"), "weighted");
+  const card = s.layout();
+  await s.press("More for A1");
+  await s.press("Duplicate");
+  const items = () => s.layout().weeks[0]?.sessions[0]?.blocks[0]?.items ?? [];
+  expect(s.layout()).not.toBe(card);
+  expect(items().length).toBe(12);
+  expect(() => s.field("Search exercises")).toThrow();
+  expect(s.button("Duplicate")).toBeUndefined();
+});
+
+it("a session more than a week holds is not made, and why is said", async () => {
+  const start = program();
+  const first = start.weeks[0];
+  if (first) first.sessions = Array.from({ length: 14 }, () => ({ blocks: [] }));
+  const s = await open(start);
+  await s.press("Add a session");
+  expect(s.layout().weeks[0]?.sessions.length).toBe(14);
+  expect(s.text()).toContain("A week holds 14 sessions");
+});
+
+it("a refused number goes with its exercise, not to the next one's card", async () => {
+  const [one, two] = cards(2);
+  if (two) two.exercises = [{ exercise: "ex_chin", sets }];
+  const s = await open(withCard({}, { items: [one, two] }));
+  await typedIn(s, "Set 1 Reps", "1200");
+  await s.press("More for A1");
+  await s.press("Remove");
+  expect(s.text()).toContain("Weighted chin-up");
+  expect(s.field("Set 1 Reps").value).toBe("8");
+  expect(document.querySelector("[role=alert]")).toBeNull();
+});
+
+it.each(["once its results are in", "pressed before they are"])(
+  "Browse all: Enter adds the exercise of that exact name, %s",
+  async (when) => {
+    const s = await open(program(), [
+      ...bank(),
+      { id: "ex_plain", name: "Squat", measure: "reps" },
+    ]);
+    await search(s, "squat");
+    await s.press("Browse all");
+    await s.type(s.field("Search exercises"), "squat");
+    /** The box asks the bank once the typing rests. */
+    const rest = () => s.wait(400);
+    if (when !== "pressed before they are") await rest();
+    await s.key("Enter");
+    await rest();
+    expect(JSON.stringify(s.layout())).toContain("ex_plain");
+  },
+);
