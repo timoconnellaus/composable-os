@@ -11,7 +11,13 @@ import type { HandlerContext } from "../operation.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { localDateStart, localDaysBefore, localParts } from "../time/local.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
-import { type CancelRule, type MissKind, type MissSettings, missedStates, statesOf } from "./rule.ts";
+import {
+  type CancelRule,
+  type MissKind,
+  type MissSettings,
+  missedStates,
+  statesOf,
+} from "./rule.ts";
 
 type DbContext = Pick<HandlerContext, "db">;
 

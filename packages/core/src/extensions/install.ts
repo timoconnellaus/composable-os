@@ -523,6 +523,15 @@ function outsideDeclarations(manifest: ExtensionManifest): CheckIssue[] {
         message: `A runtime extension cannot read health notes (${operation}). ${why}`,
       });
     }
+    // Who owes money and whose birthday it is, beside the names on a list (stage 173, ADR 2334).
+    if (operation === "person.listMarks") {
+      issues.push({
+        stage: "contract",
+        code: "outside_audience",
+        path: `permissions.operations.${i}`,
+        message: `A runtime extension cannot read the marks on a list (${operation}). ${why}`,
+      });
+    }
   });
   for (const [name, tool] of Object.entries(manifest.tools)) {
     const open = (tool.audiences ?? []).filter((audience) => audience !== "staff");

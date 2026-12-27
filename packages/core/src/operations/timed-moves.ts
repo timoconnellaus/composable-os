@@ -170,6 +170,19 @@ const NEAR_MAX = 1_000;
 
 type Db = HandlerContext["db"];
 
+/** A record's values by field name, from a row of its view. */
+function valuesFrom(
+  object: ObjectDefinition,
+  row: Record<string, unknown>,
+): Record<string, unknown> {
+  const values: Record<string, unknown> = {};
+  for (const field of object.fields) {
+    const column = viewColumnOf(field);
+    if (column && Object.hasOwn(row, column)) values[field.name] = row[column];
+  }
+  return values;
+}
+
 /** Whether a rule's own conditions hold for a record as it stands. */
 async function conditionsHold(rule: TimedRule, reader: PathReader): Promise<boolean> {
   if (await staffOnlySet(reader, rule.unless)) return false;
@@ -241,12 +254,7 @@ async function aheadDue(
   const cache = readCache();
   const due: { id: string; state: string; moment: number; reader: PathReader }[] = [];
   for (const row of rows) {
-    const values: Record<string, unknown> = {};
-    for (const field of object.fields) {
-      const column = viewColumnOf(field);
-      if (column && Object.hasOwn(row, column)) values[field.name] = row[column];
-    }
-    const reader = pathReader(org, object, values, cache);
+    const reader = pathReader(org, object, valuesFrom(object, row), cache);
     const minutes = await windowNumber(reader, minutesBefore, Math.max);
     // Empty, or 0: a class type that never does it where the business does.
     if (minutes === null || minutes <= 0) continue;
@@ -358,7 +366,79 @@ export const stateAfter = defineOperation({
   },
 });
 
-export const timedMoveOperations = [stateAfter] as const;
+export const stateAhead = defineOperation({
+  name: "state.ahead",
+  description:
+    "Which of these records will be moved by themselves before their moment, or need a person to " +
+    "say, because fewer than they need point at them (a class with too few people booked): when " +
+    "that is looked at, how many it needs, how many it has, and whether the host makes the move " +
+    "itself. A record that needs no number, or was said to go on, is left out. Read-only.",
+  input: z.object({
+    object: z.string().min(1).max(81).describe("The object, such as bookings.class"),
+    ids: z.array(z.string().min(1).max(64)).min(1).max(200),
+  }),
+  output: z.object({
+    items: z.array(
+      z.object({
+        id: z.string(),
+        at: z.string().describe("When it is looked at"),
+        needs: z.number().describe("Fewer than this and it is moved, or asked about"),
+        has: z.number(),
+        byItself: z.boolean().describe("False: nothing happens until a person says"),
+      }),
+    ),
+  }),
+  permission: "records:read",
+  risk: "read",
+  mcp: { idempotent: true },
+  async handler(input, ctx) {
+    const object = getObject(input.object);
+    const plan = (object?.states?.after ?? [])
+      .map((_, i) => planOf(object as ObjectDefinition, i))
+      .find((p) => p?.rule.ifFewer && p.rule.minutesBefore && !p.relationColumn);
+    if (!object || !plan) return { items: [] };
+    const rule = plan.rule;
+    const [fewer, before] = [rule.ifFewer, rule.minutesBefore];
+    if (!fewer || !before || (await largestOf(ctx.db, object, fewer.than)) === null) {
+      return { items: [] };
+    }
+    // biome-ignore lint/suspicious/noExplicitAny: extension views are not in the typed schema.
+    const rows = (await (ctx.db as Kysely<any>)
+      .selectFrom(visibleSource(ctx, object))
+      .selectAll()
+      .where("id", "in", jsonList(input.ids))
+      .where(plan.stateColumn, "in", [...origins(rule)])
+      .execute()) as Record<string, unknown>[];
+    const [org, cache, counted] = [
+      orgReader(ctx.db),
+      readCache(),
+      await countedOn(
+        ctx.db,
+        fewer,
+        rows.map((row) => String(row.id)),
+      ),
+    ];
+    const items = [];
+    for (const row of rows) {
+      const reader = pathReader(org, object, valuesFrom(object, row), cache);
+      const minutes = await windowNumber(reader, before, Math.max);
+      const needs = await windowNumber(reader, fewer.than, Math.max);
+      const moment = Date.parse(String(row[plan.atColumn]));
+      if (!minutes || !needs || Number.isNaN(moment)) continue;
+      if (await staffOnlySet(reader, rule.unless)) continue;
+      items.push({
+        id: String(row.id),
+        at: new Date(moment - minutes * 60_000).toISOString(),
+        needs,
+        has: counted.get(String(row.id)) ?? 0,
+        byItself: await conditionsHold(rule, reader),
+      });
+    }
+    return { items };
+  },
+});
+
+export const timedMoveOperations = [stateAfter, stateAhead] as const;
 
 export interface TimedMovesDueOptions {
   floor?: GateFloor;

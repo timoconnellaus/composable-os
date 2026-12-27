@@ -5,12 +5,7 @@
 import { z } from "zod";
 import { PERSON_RULES } from "./anyway.ts";
 import type { ExtensionManifest, ObjectManifest } from "./manifest.ts";
-import {
-  resolveFieldPath,
-  type WindowBound,
-  windowBoundSchema,
-  windowChecks,
-} from "./states.ts";
+import { resolveFieldPath, type WindowBound, windowBoundSchema, windowChecks } from "./states.ts";
 
 /**
  * A record of this object books its Person. The host asks before one enters a state of `enter`
@@ -82,7 +77,9 @@ export const personRulesManifestSchema = z
         at: local.optional(),
         paid: z.object({ amount: local, at: local }).strict().optional(),
         closes: z
-          .array(z.object({ until: windowBoundSchema, madeBefore: z.boolean().optional() }).strict())
+          .array(
+            z.object({ until: windowBoundSchema, madeBefore: z.boolean().optional() }).strict(),
+          )
           .min(1)
           .max(4)
           .optional(),

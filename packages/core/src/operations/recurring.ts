@@ -3,7 +3,8 @@
 import type { CrmDb } from "@composable-os/db";
 import { z } from "zod";
 import type { EventSink } from "../automations/types.ts";
-import { NotFoundError, ValidationError } from "../errors.ts";
+import { ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
+import { getObject } from "../fields/index.ts";
 import type { GateFloor } from "../gate.ts";
 import { invoke } from "../invoke.ts";
 import { defineOperation } from "../operation.ts";
@@ -11,6 +12,7 @@ import {
   exceptionsOf,
   followSeries,
   generateSeries,
+  joinMade,
   previewRefusal,
   RECURRING_MAX_PER_RUN,
   RECURRING_MAX_PER_TICK,
@@ -35,7 +37,11 @@ export const recurringGenerate = defineOperation({
     id: recordId,
     limit: z.number().int().min(1).max(RECURRING_MAX_PER_RUN).default(RECURRING_MAX_PER_RUN),
   }),
-  output: z.object({ made: z.number().int(), more: z.boolean() }),
+  output: z.object({
+    made: z.number().int(),
+    more: z.boolean(),
+    records: z.array(z.string()).describe("Those made, where others go with each every time"),
+  }),
   permission: "records:write",
   risk: "write",
   actors: ["automation"],
@@ -46,6 +52,26 @@ export const recurringGenerate = defineOperation({
   async handler(input, ctx) {
     const object = requireSeriesObject(input.object);
     return generateSeries(ctx, object, input.id, input.limit);
+  },
+});
+
+export const recurringJoin = defineOperation({
+  name: "recurring.join",
+  description:
+    "Platform use only: give a record a series just made whoever else goes with it every time " +
+    "(who else gives a weekly class), as the host. Returns how many.",
+  input: z.object({ object: objectName, id: recordId }),
+  output: z.object({ joined: z.number().int() }),
+  permission: "records:write",
+  risk: "write",
+  actors: ["automation"],
+  hostStep: true,
+  mcp: { expose: false },
+  async handler(input, ctx) {
+    if (ctx.origin.surface !== "system") {
+      throw new ForbiddenError("recurring.join is the host's own step: only the platform calls it");
+    }
+    return { joined: await joinMade(ctx, requireExtensionObject(input.object), input.id) };
   },
 });
 
@@ -289,6 +315,7 @@ export const recurringFollow = defineOperation({
 
 export const recurringOperations = [
   recurringGenerate,
+  recurringJoin,
   recurringChange,
   recurringSplit,
   recurringClose,
@@ -330,6 +357,15 @@ export async function runRecurringDue(
     .orderBy("next_run_at")
     .limit(maxSeries)
     .execute();
+  const ctx = {
+    actor: "automation" as const,
+    user: SYSTEM_USER,
+    origin: { surface: "system" as const, automationId: "system.recurring" },
+    db,
+    ...(floor ? { floor } : {}),
+    ...(clock ? { clock } : {}),
+    ...(events ? { events } : {}),
+  };
   let made = 0;
   let failed = 0;
   // Oldest due first: a series with more to make is due again "now", behind every series that
@@ -341,17 +377,20 @@ export async function runRecurringDue(
       const result = (await invoke(
         "recurring.generate",
         { object: row.object_type, id: row.record_id, limit },
-        {
-          actor: "automation",
-          user: SYSTEM_USER,
-          origin: { surface: "system", automationId: "system.recurring" },
-          db,
-          ...(floor ? { floor } : {}),
-          ...(clock ? { clock } : {}),
-          ...(events ? { events } : {}),
-        },
-      )) as { made: number };
+        ctx,
+      )) as { made: number; records: string[] };
       made += result.made;
+      const object = getObject(row.object_type)?.recurring?.generates;
+      // Each its own batch: one that cannot be given anybody never holds up the records.
+      for (const id of object ? result.records : []) {
+        await invoke("recurring.join", { object, id }, ctx).catch((error) =>
+          console.error("recurring: nobody else could be put on a record", {
+            object,
+            id,
+            error: error instanceof Error ? error.message : String(error),
+          }),
+        );
+      }
     } catch (error) {
       failed += 1;
       // A conflict (the series changed, or another run made its dates, meanwhile) is tried again

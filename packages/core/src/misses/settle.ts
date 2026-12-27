@@ -42,8 +42,8 @@ import {
 } from "./count.ts";
 import {
   anyFee,
-  backFrom,
   type Booked,
+  backFrom,
   creditGiven,
   kindOf,
   major,

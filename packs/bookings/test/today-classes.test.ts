@@ -31,6 +31,7 @@ const klass = (id: string, start: string, end: string, extra: Record<string, unk
   wetPlace: null,
   labels: [],
   online: { own: null, mode: "in_person" as const, link: null },
+  day: { turnUp: false, limit: null, over: 0, forStaff: 0, also: [], short: null },
   ...extra,
 });
 

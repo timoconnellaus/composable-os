@@ -37,13 +37,14 @@ import { buildPreviewOperations } from "./build-preview.ts";
 import { buildUsageOperations } from "./build-usage.ts";
 import { campaignOperations } from "./campaign.ts";
 import { capacityOperations } from "./capacity.ts";
-import { capacityKeepsOperations } from "./capacity-keeps.ts";
 import { capacityEntryOperations } from "./capacity-entry.ts";
+import { capacityKeepsOperations } from "./capacity-keeps.ts";
 import { carerOperations } from "./carer.ts";
 import { checklistOperations } from "./checklist.ts";
 import { checklistDayOperations } from "./checklist-days.ts";
 import { circleOperations } from "./circle.ts";
 import { codeOperations } from "./code.ts";
+import { comingOperations } from "./coming.ts";
 import { connectedAppOperations } from "./connected-app.ts";
 import { contactOperations } from "./contact.ts";
 import { contentOperations } from "./content.ts";
@@ -306,6 +307,7 @@ export const coreOperations = [
   ...fileOperations,
   ...photoOperations,
   ...carerOperations,
+  ...comingOperations,
   ...personCodeOperations,
   ...orderOperations,
   ...creditOperations,

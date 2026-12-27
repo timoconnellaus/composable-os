@@ -13,12 +13,12 @@ import type { Kysely } from "kysely";
 import { z } from "zod";
 import type { EventSink } from "../automations/types.ts";
 import {
-  type Kept,
   type KeepsTarget,
+  type Kept,
   keepers,
+  keepStatements,
   keepsInUse,
   keepsOf,
-  keepStatements,
   keptNow,
   keptOn,
   keptOnAll,
@@ -120,10 +120,13 @@ export const capacitySettle = defineOperation({
   mcp: { expose: false },
   async handler(input, ctx) {
     if (ctx.origin.surface !== "system") {
-      throw new ForbiddenError("capacity.settle is the host's own step: only the platform calls it", {
-        rule: "capacity_kept",
-        reason: "host_only",
-      });
+      throw new ForbiddenError(
+        "capacity.settle is the host's own step: only the platform calls it",
+        {
+          rule: "capacity_kept",
+          reason: "host_only",
+        },
+      );
     }
     const t = keepsOf(getObject(input.object));
     if (!t) {
@@ -216,12 +219,7 @@ export async function runKeepsDue(
 }
 
 /** The records still to come whose counter holds another number than it should, soonest first. */
-async function outOfDate(
-  db: CrmDb,
-  t: KeepsTarget,
-  at: Date,
-  limit: number,
-): Promise<string[]> {
+async function outOfDate(db: CrmDb, t: KeepsTarget, at: Date, limit: number): Promise<string[]> {
   const starts = t.object.fields.find(
     (f) => f.name === t.claimant.personRules?.at.split(".").at(-1),
   );

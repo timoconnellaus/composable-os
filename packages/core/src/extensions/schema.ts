@@ -1488,6 +1488,7 @@ function recurringDefinition(object: ObjectState): Pick<ObjectDefinition, "recur
       ...(declared.closures
         ? { closures: { ...declared.closures, object: named(declared.closures.object) } }
         : {}),
+      ...(declared.also ? { also: { ...declared.also, object: named(declared.also.object) } } : {}),
       horizonDays: declared.horizonDays ?? RECURRING_HORIZON_DAYS,
       ...(declared.horizonAtLeast
         ? {

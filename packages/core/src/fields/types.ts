@@ -778,9 +778,7 @@ export interface CapacityKeepsDefinition {
         young?: { under: NumberFromDefinition; number: NumberFromDefinition } | undefined;
       }
     | undefined;
-  staff?:
-    | { number: NumberFromDefinition; until: WindowBoundDefinition; made: string }
-    | undefined;
+  staff?: { number: NumberFromDefinition; until: WindowBoundDefinition; made: string } | undefined;
 }
 
 /** The stock behaviour as the host enforces it (the SDK's StockSpec, validated), registry names. */
@@ -1443,6 +1441,8 @@ export interface RecurringDefinition {
         copy?: Readonly<Record<string, string>> | undefined;
       }
     | undefined;
+  /** Whoever else goes with each made record, every time (stage 173, ADR 2334). */
+  also?: { object: string; on: string; every: string } | undefined;
   horizonDays: number;
   /** The horizon is never less than the largest value of this object's number field (days). */
   horizonAtLeast?: { object: string; field: string } | undefined;

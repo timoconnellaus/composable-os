@@ -44,12 +44,17 @@ const OPEN_READS = [
   "record.list",
   "record.create",
   "capacity.entry",
+  "capacity.kept",
+  "state.ahead",
   "bring.options",
 ];
 
 /** How far around now the candidates are read (local today in any zone, and running classes). */
 const BEFORE_MS = 3 * 86_400_000;
 const AFTER_MS = 2 * 86_400_000;
+
+/** The reads that name a list by its own record. */
+const LISTS = new Set(["agreement.listHealthNotes", "person.listMarks"]);
 
 const ident = (name: string) => `"${name.replaceAll('"', '""')}"`;
 
@@ -195,9 +200,10 @@ export async function holdRoleToday(
 ): Promise<unknown> {
   if (!limits) return input;
   const record = (input ?? {}) as Record<string, unknown>;
-  // A health-note list names its list's own record by `value` (stage 44, ADR 0643): held to the
-  // role's limit on that record's object, as a record.get of it would be.
-  if (operation === "agreement.listHealthNotes" && typeof record.records === "string") {
+  // A health-note list names its list's own record by `value` (stage 44, ADR 0643), and so does
+  // what else is marked beside a name on it (stage 173): held to the role's limit on that
+  // record's object, as a record.get of it would be.
+  if (LISTS.has(operation) && typeof record.records === "string") {
     const list = healthListOf(record.records);
     if (!list) return input;
     // A read: a limit holding changes only leaves it open.

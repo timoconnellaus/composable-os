@@ -424,11 +424,7 @@ export async function keptNow(
   const rows = await db
     .selectFrom("core_capacity_claim")
     .select(["record_id", "quantity"])
-    .where(
-      "id",
-      "in",
-      jsonList(records.map((record) => claimId(object, record))),
-    )
+    .where("id", "in", jsonList(records.map((record) => claimId(object, record))))
     .where("state", "=", "held")
     .execute();
   return new Map(rows.map((row) => [row.record_id, Number(row.quantity)]));

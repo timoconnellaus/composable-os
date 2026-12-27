@@ -304,6 +304,11 @@ export * from "./operations/assistant.ts";
 export * from "./operations/audit.ts";
 export * from "./operations/automation.ts";
 export * from "./operations/build-usage.ts";
+export {
+  type KeepsDueOptions,
+  type KeepsDueResult,
+  runKeepsDue,
+} from "./operations/capacity-keeps.ts";
 export { runChecklistDue } from "./operations/checklist.ts";
 export * from "./operations/code.ts";
 export * from "./operations/connected-app.ts";
@@ -362,11 +367,6 @@ export * from "./operations/suggestions.ts";
 export * from "./operations/summary.ts";
 export * from "./operations/support.ts";
 export * from "./operations/task.ts";
-export {
-  type KeepsDueOptions,
-  type KeepsDueResult,
-  runKeepsDue,
-} from "./operations/capacity-keeps.ts";
 export {
   runTimedMovesDue,
   TIMED_MOVE_LOOKBACK_DAYS,

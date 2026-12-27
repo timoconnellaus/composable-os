@@ -11,6 +11,7 @@ import {
   type BookingsHooks,
   choicesOf,
   DROP_FREE_MINUTES,
+  daysWords,
   freeOnesOf,
   minutesWords,
   minuteWords,
@@ -50,6 +51,13 @@ import {
   PerClassLine,
   TooManyLines,
 } from "./cancel-rules.tsx";
+import {
+  CheckInLine,
+  CoachPlacesLine,
+  GiveAwayLine,
+  SmallClassLine,
+  StaffPlacesLine,
+} from "./on-the-day.tsx";
 import { RulePick, WordPick } from "./rule-choice.tsx";
 import {
   AnswerLine,
@@ -708,9 +716,103 @@ function Waitlist({ values, save, at }: SectionProps) {
   );
 }
 
+/** What the day's own rules start at when one is added; each is off until then. */
+const DAY_EXTRAS = [
+  { name: "giveAwayMinutes", label: "gym.classSettings.day.giveAway", start: 5 },
+  { name: "smallClassFewer", label: "gym.classSettings.day.small", start: 3 },
+  { name: "coachPlaces", label: "gym.classSettings.day.coach", start: 10 },
+  { name: "staffPlaces", label: "gym.classSettings.day.staff", start: 2 },
+  { name: "stoppedDays", label: "gym.classSettings.day.stopped", start: 10 },
+] as const;
+
 function OnTheDay({ values, save, at }: SectionProps) {
+  const rule = (name: string) => ({
+    value: numberOf(values[name]),
+    onPick: (value: number | null) => save({ [name]: value }),
+  });
+  const has = (name: string) => (numberOf(values[name]) ?? 0) > 0 || hasAt(at, name);
+  const stopped = numberOf(values.stoppedDays);
   return (
     <Section label={t("gym.classSettings.section.onTheDay")}>
+      <CheckInLine
+        at={at}
+        rules={{
+          checkInOpensMinutes: rule("checkInOpensMinutes"),
+          checkInClosesMinutes: rule("checkInClosesMinutes"),
+        }}
+      />
+      {has("giveAwayMinutes") && (
+        <>
+          <GiveAwayLine at={at} rules={{ giveAwayMinutes: rule("giveAwayMinutes") }} />
+          <SettingLine>
+            <span>{t("gym.classSettings.day.theirClass")}</span>
+            <WordPick
+              label={t("gym.classSettings.day.countsLabel")}
+              value={values.giveAwayCounts === true ? "yes" : "no"}
+              choices={[
+                { value: "no", label: t("gym.classSettings.day.goesBack") },
+                { value: "yes", label: t("gym.classSettings.day.noShow") },
+              ]}
+              onPick={(value) => save({ giveAwayCounts: value === "yes" })}
+            />
+          </SettingLine>
+        </>
+      )}
+      {has("smallClassFewer") && (
+        <SmallClassLine
+          at={at}
+          rules={{
+            smallClassFewer: rule("smallClassFewer"),
+            smallClassMinutes: rule("smallClassMinutes"),
+          }}
+          then={{
+            value: textOf(values.smallClassThen) || "ask",
+            onPick: (value) => save({ smallClassThen: value }),
+          }}
+        />
+      )}
+      {has("coachPlaces") && (
+        <CoachPlacesLine at={at} rules={{ coachPlaces: rule("coachPlaces") }} />
+      )}
+      {has("staffPlaces") && (
+        <StaffPlacesLine
+          at={at}
+          rules={{
+            staffPlaces: rule("staffPlaces"),
+            staffPlacesMinutes: rule("staffPlacesMinutes"),
+          }}
+        />
+      )}
+      {stopped !== null && (
+        <SettingLine>
+          <span>{t("gym.classSettings.day.tellStaff")}</span>
+          <RulePick
+            label={t("gym.classSettings.day.stopped")}
+            value={stopped}
+            choices={choicesOf([7, 10, 14, 21, 30], stopped, daysWords)}
+            none={t("gym.classSettings.day.stoppedNever")}
+            noneLast
+            other={{
+              title: t("gym.classSettings.day.stopped"),
+              unit: "days",
+              min: 1,
+              max: 365,
+            }}
+            onPick={(value) => save({ stoppedDays: value })}
+          />
+        </SettingLine>
+      )}
+      <SettingSentence
+        control="switch"
+        before={t("gym.classSettings.day.walkIns")}
+        hasAfter={false}
+        hasSays
+        says={t("gym.classSettings.day.walkInsSays")}
+        switchProps={{
+          checked: values.walkIns !== false,
+          onCheckedChange: (on: boolean) => save({ walkIns: on }),
+        }}
+      />
       <ReminderLine
         at={at}
         rule={{
@@ -728,6 +830,14 @@ function OnTheDay({ values, save, at }: SectionProps) {
           checked: values.remindWhatToBring !== false,
           onCheckedChange: (on: boolean) => save({ remindWhatToBring: on }),
         }}
+      />
+      <AddRule
+        label={t("gym.classSettings.day.add")}
+        rules={DAY_EXTRAS.filter(({ name }) => !has(name)).map(({ name, label, start }) => ({
+          key: name,
+          label: t(label),
+          onAdd: () => save({ [name]: start }),
+        }))}
       />
     </Section>
   );
@@ -1007,6 +1117,9 @@ function TypedSetting({
     </Form>
   );
 }
+
+/** Whether any location has a rule of its own that is on. */
+const hasAt = (at: AtLocations, name: string) => Object.values(at.own(name)).some((n) => n > 0);
 
 const textOf = (value: unknown) => (typeof value === "string" ? value : "");
 

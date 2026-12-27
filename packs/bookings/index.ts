@@ -92,6 +92,20 @@ import {
 import { coachPageTools } from "./coach-pages.ts";
 import { bookingsDashboards } from "./dashboards.ts";
 import { missTools } from "./misses.ts";
+import {
+  callOff,
+  checkInCloses,
+  classCoach,
+  classKeeps,
+  classTypeDayFields,
+  daySettings,
+  GIVEN_AWAY,
+  GIVEN_AWAY_STATES,
+  giveAwayMoves,
+  listOpens,
+  NO_SHOW_GIVEN,
+} from "./on-the-day.ts";
+import { onTheDayTools, stoppedObject } from "./on-the-day-tools.ts";
 import { memberOneToOneTools } from "./one-to-ones.ts";
 import { coachOneToOneTools } from "./one-to-ones-coach.ts";
 import { oneToOneSetupTools } from "./one-to-ones-setup.ts";
@@ -109,19 +123,6 @@ import {
   repeats,
   repeatsFor,
 } from "./repeats.ts";
-import {
-  callOff,
-  checkInCloses,
-  classCoach,
-  classKeeps,
-  classTypeDayFields,
-  daySettings,
-  GIVEN_AWAY,
-  GIVEN_AWAY_STATES,
-  giveAwayMoves,
-  listOpens,
-  NO_SHOW_GIVEN,
-} from "./on-the-day.ts";
 import { ROOM_READ, roomBookingFields, roomObjects } from "./room-objects.ts";
 import { memberRoomTools } from "./rooms.ts";
 import { roomSetupTools } from "./rooms-setup.ts";
@@ -526,6 +527,12 @@ export default defineExtension({
       "extensionSettings.list",
       "notification.send",
       "agreement.listHealthNotes",
+      // On the day (stage 173): what a class takes with who gives it, whether it has too few
+      // people, what a coach is told beside a name, and who has stopped coming.
+      "capacity.kept",
+      "state.ahead",
+      "person.listMarks",
+      "visit.stopped",
       "person.may",
       "staffing.free",
       "staffing.week",
@@ -1071,6 +1078,8 @@ export default defineExtension({
           usualStaffMember: "staffMember",
           places: "places",
         },
+        // Who else gives it every week (stage 173).
+        also: { object: "classcoach", on: "class", every: "everyWeek" },
         cancel: "cancelled",
         ended: { field: "state", in: ["ended"] },
         closures: {
@@ -1198,7 +1207,8 @@ export default defineExtension({
         keepOn: {
           type: "boolean",
           label: "On whoever comes",
-          description: "Staff said to run it though few are booked: it is never called off for that.",
+          description:
+            "Staff said to run it though few are booked: it is never called off for that.",
           personApproves: true,
         },
         closed: {
@@ -1327,6 +1337,7 @@ export default defineExtension({
       ],
     }),
     classcoach: classCoach,
+    stopped: stoppedObject,
     closure: {
       label: "Closure",
       plural: "Closures",
@@ -3677,6 +3688,8 @@ export default defineExtension({
     undoAttended,
     markNoShow,
     markAll,
+    // The day of a class (stage 173).
+    ...onTheDayTools,
     move,
     cancelClass,
     family,

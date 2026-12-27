@@ -10,9 +10,9 @@ import {
   resolveFieldPath,
   type WindowBound,
   type WindowNumber,
+  type WindowNumberFrom,
   windowBoundSchema,
   windowChecks,
-  type WindowNumberFrom,
   windowNumber,
   windowNumberFrom,
 } from "./states.ts";
@@ -133,7 +133,10 @@ export const capacityManifestSchema = z
               })
               .strict()
               .optional(),
-            young: z.object({ under: windowNumberFrom, number: windowNumberFrom }).strict().optional(),
+            young: z
+              .object({ under: windowNumberFrom, number: windowNumberFrom })
+              .strict()
+              .optional(),
           })
           .strict()
           .optional(),

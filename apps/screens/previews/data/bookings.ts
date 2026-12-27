@@ -41,6 +41,7 @@ function staffClass(c: Partial<StaffClass> & Pick<StaffClass, "id" | "title">): 
     wetPlace: null,
     labels: [],
     online: { own: null, mode: "in_person", link: null },
+    day: { turnUp: false, limit: null, over: 0, forStaff: 0, also: [], short: null },
     ...c,
   };
 }
@@ -136,6 +137,7 @@ export const needsLists: Out<"needs.choices"> = {
 };
 
 const person = (id: string, name: string) => ({ id, name });
+const PLAIN = { firstTime: false, birthday: false, owes: false };
 
 export const hiitRoster: Out<"x.bookings.roster"> = {
   class: monday.classes[0] as StaffClass,
@@ -155,6 +157,8 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       waitlist: null,
       passedOver: null,
       gear: [],
+      marks: PLAIN,
+      group: null,
       missing: false,
     },
     {
@@ -171,6 +175,8 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       waitlist: null,
       passedOver: null,
       gear: [],
+      marks: { ...PLAIN, birthday: true },
+      group: null,
       missing: false,
     },
     {
@@ -187,6 +193,8 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       waitlist: null,
       passedOver: null,
       gear: [{ item: "gear_socks", name: "Grip socks", must: true, way: "borrow" }],
+      marks: { ...PLAIN, owes: true },
+      group: null,
       missing: false,
     },
     {
@@ -203,6 +211,8 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       waitlist: null,
       passedOver: null,
       gear: [{ item: "gear_socks", name: "Grip socks", must: true, way: "buy" }],
+      marks: { ...PLAIN, firstTime: true },
+      group: null,
       missing: true,
     },
     {
@@ -219,6 +229,8 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       waitlist: null,
       passedOver: null,
       gear: [],
+      marks: PLAIN,
+      group: null,
       missing: false,
     },
     {
@@ -235,6 +247,8 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       waitlist: null,
       passedOver: null,
       gear: [],
+      marks: PLAIN,
+      group: null,
       missing: false,
     },
   ],

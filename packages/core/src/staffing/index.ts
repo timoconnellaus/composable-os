@@ -1362,6 +1362,27 @@ export async function patternNotApplied(
   });
 }
 
+/** Tells the rosterers that somebody on a series every time could not be put on one of its dates. */
+export async function alsoNotApplied(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  of: { object: string; id: string; title: string; date: string },
+  values: Record<string, unknown>,
+  clash: Clash | null,
+): Promise<void> {
+  const claim = claimOf(await shiftOf(ctx, object, values));
+  const name = claim ? await nameOf(ctx, claim.account) : "Somebody on it every week";
+  const why = clash
+    ? `is already on ${(await described(ctx, clash)).title} at that time`
+    : "cannot be on it";
+  await queueNotice(ctx, {
+    to: await rosterers(ctx.db),
+    title: `One fewer on ${of.title} on ${of.date}`,
+    body: `${name} is on it every week but ${why}, so ${of.title} on ${of.date} was made without them.`,
+    link: shiftLink(of.object, of.id),
+  });
+}
+
 /**
  * A series change's planned writes to its records (ADR 0621): refused whole when any would put its
  * person on two overlapping shifts, naming every such date, so the rosterer settles those first.
