@@ -100,7 +100,11 @@ export function cardAt(layout: Layout, at: { week?: number; session?: number } =
 export async function openBuilder(
   start: Layout,
   bank: BankExercise[],
-  { loads = true, warmups = [] as { id: string; name: string }[] } = {},
+  {
+    loads = true,
+    warmups = [] as { id: string; name: string }[],
+    progressions = [] as { id: string; values: object }[],
+  } = {},
 ): Promise<BuilderScreen> {
   const program: Program = { now: start, redraw: () => undefined };
   let answers: Answers = true;
@@ -138,7 +142,7 @@ export async function openBuilder(
       ...idle,
       data: { items: warmups.map((w) => ({ id: w.id, values: { name: w.name, content: {} } })) },
     }),
-    useProgressionPage: () => ({ ...idle, data: { items: [] } }),
+    useProgressionPage: () => ({ ...idle, data: { items: progressions } }),
     usePrograms: () => ({ ...idle, data: { items: [] } }),
     useVersions: () => ({ ...idle, data: { items: [] } }),
     usePhases: () => ({ ...idle, data: { items: [] } }),

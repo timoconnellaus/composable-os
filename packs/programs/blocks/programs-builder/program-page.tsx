@@ -1156,7 +1156,7 @@ export function ProgramPage({
           )}
           press={{
             onClick: () => {
-              edit(addWeek(layout), changeWords.weekAdded());
+              if (!edit(addWeek(layout), changeWords.weekAdded())) return;
               setPlace({ week: layout.weeks.length, session: sessionIndex });
             },
             "aria-label": t("gym.programs.builder.addAWeek"),

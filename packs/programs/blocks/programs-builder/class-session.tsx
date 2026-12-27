@@ -2608,9 +2608,12 @@ function ExercisePicker({
       : []),
     ...(filter === "progressions" ? [] : listed.slice(usedShown.length).map(rowOf)),
   ];
-  // The one of the very name typed is the first, so it is what Enter adds.
+  // The one of the very name typed is the first, so it is what Enter adds: an exercise before a
+  // progression.
   const isTyped = (name: string) => name.trim().toLowerCase() === typed.toLowerCase();
-  const named = typed ? rows.findIndex((row) => isTyped(row.name)) : -1;
+  const isNamed = (row: Choice) => typed !== "" && isTyped(row.name);
+  const exercise = rows.findIndex((row) => isNamed(row) && row.add?.kind !== "progression");
+  const named = exercise >= 0 ? exercise : rows.findIndex(isNamed);
   if (named > 0) rows.unshift(...rows.splice(named, 1));
   const exact = [...recent, ...exercises].some((e) => isTyped(e.name));
   const blank: Choice | null =

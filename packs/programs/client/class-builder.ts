@@ -19,6 +19,7 @@ import {
   type Level,
   levelExercises,
   MAX_SESSIONS_PER_WEEK,
+  MAX_WEEKS,
   type PhaseRun,
   type Prescription,
   type ProgressionItem,
@@ -874,6 +875,8 @@ export const MAX_WARMUP_EXERCISES = 15;
  * Asked of every change, as a card or a session gets in many ways (added, copied, dragged).
  */
 export function tooMany(layout: Layout): string | null {
+  if (layout.weeks.length > MAX_WEEKS)
+    return t("gym.programs.builder.most.weeks", { max: MAX_WEEKS });
   for (const week of layout.weeks) {
     if (week.sessions.length > MAX_SESSIONS_PER_WEEK)
       return t("gym.programs.builder.most.sessions", { max: MAX_SESSIONS_PER_WEEK });

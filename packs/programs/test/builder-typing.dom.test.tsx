@@ -49,8 +49,12 @@ afterEach(() => {
   screen?.close();
   screen = undefined;
 });
-const open = async (start = program(), exercises = bank()) => {
-  screen = await openBuilder(start, exercises);
+const open = async (
+  start = program(),
+  exercises = bank(),
+  options: Parameters<typeof openBuilder>[2] = {},
+) => {
+  screen = await openBuilder(start, exercises, options);
   return screen;
 };
 /** The program with something of its first card, or its block, made different. */
@@ -389,11 +393,14 @@ it("says what a program has too many of, wherever the host would refuse it", () 
   });
   const block = (items: unknown[]) => [{ blocks: [{ label: "A", items }] }];
   const day = { blocks: [] };
+  const weeksOf = (n: number) =>
+    ({ weeks: Array.from({ length: n }, () => ({ sessions: [day] })) }) as unknown as Layout;
   for (const [name, most, make] of [
     ["exercises", 12, (n: number) => holds(block(cards(n)))],
     ["blocks", 10, (n: number) => holds([{ blocks: blocks(n) }])],
     ["sessions", 14, (n: number) => holds(Array.from({ length: n }, () => day))],
     ["levels", 5, (n: number) => holds(block([levels(n)]))],
+    ["weeks", 52, weeksOf],
   ] as const) {
     expect(tooMany(make(most)), name).toBeNull();
     expect(validateDocument(LAYOUT_SCHEMA, make(most)).ok, name).toBe(true);
@@ -431,6 +438,17 @@ it("a session more than a week holds is not made, and why is said", async () => 
   expect(s.text()).toContain("A week holds 14 sessions");
 });
 
+it("a week more than a program holds is not made, why is said, and the week open stays", async () => {
+  const start = program();
+  const first = start.weeks[0];
+  if (first) start.weeks = Array.from({ length: 52 }, () => structuredClone(first));
+  const s = await open(start);
+  await s.press("Add a week");
+  expect(s.layout().weeks.length).toBe(52);
+  expect(s.text()).toContain("A program holds 52 weeks");
+  expect(s.field("Set 1 Reps").value).toBe("8");
+});
+
 it("a refused number goes with its exercise, not to the next one's card", async () => {
   const [one, two] = cards(2);
   if (two) two.exercises = [{ exercise: "ex_chin", sets }];
@@ -461,3 +479,17 @@ it.each(["once its results are in", "pressed before they are"])(
     expect(JSON.stringify(s.layout())).toContain("ex_plain");
   },
 );
+
+it("Browse all: Enter adds the exercise of that exact name before a progression of it", async () => {
+  const s = await open(program(), [...bank(), { id: "ex_plain", name: "Squat", measure: "reps" }], {
+    progressions: [
+      { id: "prog_1", values: { name: "Squat", ladder: { levels: [{ exercise: "ex_chin" }] } } },
+    ],
+  });
+  await search(s, "squat");
+  await s.press("Browse all");
+  await s.type(s.field("Search exercises"), "squat");
+  await s.wait(400);
+  await s.key("Enter");
+  expect(JSON.stringify(s.layout())).toContain("ex_plain");
+});

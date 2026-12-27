@@ -1221,6 +1221,7 @@ export const WORDS: Record<string, string> = {
   "gym.programs.palette.moreFor": "More for {name}",
   "gym.programs.palette.kind": "Kind",
   "gym.programs.palette.remove": "Remove",
+  "gym.programs.builder.most.weeks": "A program holds {max} weeks",
   "gym.programs.builder.most.sessions": "A week holds {max} sessions",
   "gym.programs.builder.most.exercises": "A block holds {max} exercises",
   "gym.programs.builder.most.levels": "An exercise holds {max} levels",
