@@ -21,6 +21,7 @@ import { Alert, AlertDescription } from "../ui-alert/alert.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 
 type Hooks = Pick<RosteringHooks, "useMe" | "useOffers" | "useTake">;
 
@@ -32,7 +33,7 @@ export function OffersToMe({ rostering, locale = "en-AU" }: { rostering: Hooks; 
   const [refusal, setRefusal] = useState<{ id: string; refusal: RosterRefusal } | null>(null);
   const [taken, setTaken] = useState<string | null>(null);
   const headingId = useId();
-  if (me.isPending || offers.isPending) return <p aria-busy="true">Loading offers…</p>;
+  if (me.isPending || offers.isPending) return <PageSkeleton shape="list" label="offers" />;
   if (me.error || !me.data) return <FieldError>{rosterRefusal(me.error).message}</FieldError>;
   const zone = me.data.zone;
 

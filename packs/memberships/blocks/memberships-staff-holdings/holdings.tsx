@@ -25,6 +25,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui
 import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { type AnywayCall, type AnywayRule, LetPast, passAlso } from "../ui-let-past/let-past.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import {
   Select,
   SelectContent,
@@ -55,7 +56,7 @@ export function PersonMemberships({
   personId: string;
 }) {
   const types = memberships.useStaffPassTypes();
-  if (types.isPending) return <p aria-busy="true">Loading…</p>;
+  if (types.isPending) return <PageSkeleton inPage shape="list" label="memberships and passes" />;
   const passTypes = (types.data?.items ?? []).map((t) => ({
     id: t.id,
     title: typeof t.values.title === "string" ? t.values.title : "Pass",
@@ -120,7 +121,7 @@ export function PersonHoldings({
     waiting.current = run;
     reasonForm.current?.requestSubmit();
   };
-  if (held.isPending) return <p aria-busy="true">Loading…</p>;
+  if (held.isPending) return <PageSkeleton inPage shape="list" label="memberships and passes" />;
   if (held.error || !held.data)
     return <FieldError>We could not load their memberships.</FieldError>;
 

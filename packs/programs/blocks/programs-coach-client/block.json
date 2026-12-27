@@ -11,14 +11,15 @@
     "LICENSE"
   ],
   "dependsOn": [
-    "programs-session",
+    "programs-parts",
     "programs-progress",
+    "programs-session",
+    "ui-at-width",
     "ui-button",
     "ui-empty-state",
     "ui-field",
-    "programs-parts",
-    "ui-at-width",
     "ui-page-layout",
+    "ui-page-skeleton",
     "ui-queue",
     "ui-record",
     "ui-set-line",

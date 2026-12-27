@@ -68,6 +68,7 @@ import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { PageHeader } from "../ui-page-layout/page-layout.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import {
   Select,
   SelectContent,
@@ -84,7 +85,6 @@ import {
   WeeklyTimes,
   weeklyTimesProblem,
 } from "../ui-weekly-times/weekly-times.tsx";
-
 import { LabelsField, OnlineFields, WebsiteField } from "./class-details.tsx";
 import { OneOffForm } from "./one-off.tsx";
 
@@ -1075,7 +1075,7 @@ export function ClassesSetup({
     const over = setTimeout(() => setUndo(null), 8000);
     return () => clearTimeout(over);
   }, [undo]);
-  if (read.isPending) return <p aria-busy="true">Loading the classes…</p>;
+  if (read.isPending) return <PageSkeleton shape="list" label="the classes" />;
   if (read.error || !read.data) return <FieldError>We could not load the classes.</FieldError>;
   const { streams, unstreamed, rooms, labels } = read.data;
   const classes = [...streams.flatMap((s) => s.classes), ...unstreamed];

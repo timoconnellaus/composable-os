@@ -19,6 +19,7 @@
     "ui-input",
     "ui-item",
     "ui-page-layout",
+    "ui-page-skeleton",
     "ui-select",
     "ui-setting-sentence",
     "ui-toggle-group"

@@ -24,6 +24,7 @@ import { Button } from "../ui-button/button.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { ItemButton } from "../ui-item/item.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import {
   Table,
   TableBody,
@@ -63,7 +64,9 @@ export function MyHours({
         Your own hours and shifts for each pay period, as payroll is given them. Only you see this
         here.
       </p>
-      {hidden || periods.isPending ? <p aria-busy="true">Loading the pay periods…</p> : null}
+      {hidden || periods.isPending ? (
+        <PageSkeleton inPage shape="list" label="the pay periods" />
+      ) : null}
       {!hidden && periods.error ? (
         <PeriodsRefusal error={periods.error} onRetry={() => periods.refetch?.()} />
       ) : null}
@@ -141,7 +144,7 @@ function PeriodHours({
       <h4 id={`${id}-h`} className="font-medium">
         {dayLabel(period.start, locale, true)} to {dayLabel(period.end, locale, true)}
       </h4>
-      {mine.isPending ? <p aria-busy="true">Loading your hours…</p> : null}
+      {mine.isPending ? <PageSkeleton inPage shape="table" label="your hours" /> : null}
       {refusal ? (
         <FieldError data-refusal={refusal.kind}>
           <p>{refusal.message}</p>

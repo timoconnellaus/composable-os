@@ -112776,6 +112776,12 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 64
+          },
+          "unchangedSince": {
+            "description": "Only write if nobody has changed the record since you read it: its updatedAt, exactly as it was returned. For a write that replaces a whole document made from that copy. An extension's records only. Refused as a conflict (reason changed_meanwhile): read the record again, bring your change to it and write that.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
           }
         },
         "required": [

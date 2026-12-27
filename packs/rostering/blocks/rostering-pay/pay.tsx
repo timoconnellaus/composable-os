@@ -29,6 +29,7 @@ import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
 import { ItemButton } from "../ui-item/item.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import {
   Select,
   SelectContent,
@@ -84,7 +85,7 @@ export function Pay({ rostering, locale = "en-AU" }: { rostering: Hooks; locale?
     },
     () => setHidden(false),
   );
-  if (me.isPending) return <p aria-busy="true">Loading…</p>;
+  if (me.isPending) return <PageSkeleton shape="table" label="pay periods" />;
   if (me.error || !me.data) return <FieldError>{rosterRefusal(me.error).message}</FieldError>;
   if (!pays) {
     return (
@@ -93,7 +94,7 @@ export function Pay({ rostering, locale = "en-AU" }: { rostering: Hooks; locale?
       </p>
     );
   }
-  if (hidden) return <p aria-busy="true">Loading…</p>;
+  if (hidden) return <PageSkeleton shape="table" label="pay periods" />;
   const period = periods.data?.periods.find((p) => p.start === chosen) ?? null;
   return (
     <section className="grid gap-4" aria-labelledby={headingId}>
@@ -103,7 +104,7 @@ export function Pay({ rostering, locale = "en-AU" }: { rostering: Hooks; locale?
       <p className="text-sm text-muted-foreground">
         Hours and shifts for payroll. No rates or money are kept here: payroll applies them.
       </p>
-      {periods.isPending ? <p aria-busy="true">Loading the periods…</p> : null}
+      {periods.isPending ? <PageSkeleton inPage shape="table" label="the pay periods" /> : null}
       {periods.error ? <FieldError>{rosterRefusal(periods.error).message}</FieldError> : null}
       {periods.data && !periods.data.set ? (
         <p role="status" data-refusal="pay_period_unset">
@@ -237,7 +238,7 @@ function PeriodView({
           {said}
         </p>
       ) : null}
-      {totals.isPending ? <p aria-busy="true">Loading…</p> : null}
+      {totals.isPending ? <PageSkeleton inPage shape="table" label="the pay period" /> : null}
       {totals.error ? <FieldError>{rosterRefusal(totals.error).message}</FieldError> : null}
       {data ? (
         <>
@@ -449,7 +450,7 @@ function Counted({
       <h3 id={`${id}-h`} className="font-medium">
         Who is counted
       </h3>
-      {bases.isPending ? <p aria-busy="true">Loading…</p> : null}
+      {bases.isPending ? <PageSkeleton inPage shape="list" label="who is counted" /> : null}
       {bases.error ? <FieldError>{rosterRefusal(bases.error).message}</FieldError> : null}
       {refusal ? <FieldError data-refusal={refusal.kind}>{refusal.message}</FieldError> : null}
       <ul className="grid gap-1 text-sm">
