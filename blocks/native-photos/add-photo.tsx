@@ -65,6 +65,7 @@ export function AddPhoto({
   onAdded,
   onRemoved,
   onSending,
+  onEmpty,
 }: {
   use: PhotoUse;
   /** Whose it is, when it is not the person's own: a child linked to them. */
@@ -79,6 +80,8 @@ export function AddPhoto({
   onRemoved?: ((photo: SentPhoto) => void) | undefined;
   /** One is on its way, or no longer: a screen says so when its own button is pressed too soon. */
   onSending?: ((sending: boolean) => void) | undefined;
+  /** The person took off whatever was here, sent or not: a screen with several drops this one. */
+  onEmpty?: (() => void) | undefined;
 }) {
   const [state, setState] = useState<State>({ at: "none" });
   const [asking, setAsking] = useState(false);
@@ -160,6 +163,7 @@ export function AddPhoto({
     if (state.at === "sent") onRemoved?.(state.photo);
     hold(null);
     setState({ at: "none" });
+    onEmpty?.();
   };
 
   const square = use === "profile";

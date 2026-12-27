@@ -19,6 +19,7 @@
     "x.bookings.repeatFollow",
     "x.bookings.bookDates",
     "x.bookings.joinLink",
+    "x.bookings.going",
     "x.bookings.whatToBring",
     "x.bookings.changeGear",
     "me.birthDate.set",
@@ -46,6 +47,7 @@
     "cancel-booking.ts",
     "classes-view.tsx",
     "class-view.tsx",
+    "whos-going.tsx",
     "repeat-parts.tsx",
     "LICENSE"
   ],

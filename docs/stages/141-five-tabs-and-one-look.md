@@ -88,6 +88,9 @@ notifications. No migration.
 2. **Light or dark**: the setting, the operation a member's app reads, the app wearing it.
 3. **The template**: a new client app starts with the shell; a gym's with the five tabs.
 
+**Since stage 156 (2026-12-25)** Home's News is one feed with what the gym and its members post, where
+the app has the Community pack. `content-native-news` stays for an app without it.
+
 ## Status
 
 - **Step 1** — built — PR #1296 — The five tabs and their slots: the shell opens on Home, a pack adds

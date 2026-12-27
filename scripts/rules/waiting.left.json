@@ -27,7 +27,6 @@
   "packs/bookings/blocks/bookings-timetable/timetable-view.tsx": 1,
   "packs/bookings/blocks/bookings-timetable/weekly.tsx": 1,
   "packs/bookings/messages/en.ts": 3,
-  "packs/community/messages/en.ts": 1,
   "packs/content/blocks/content-native-post/post-screen.tsx": 1,
   "packs/content/blocks/content-post-list/post-list.tsx": 1,
   "packs/content/blocks/content-post/post-page.tsx": 2,

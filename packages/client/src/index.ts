@@ -17,6 +17,7 @@ export * from "./files.ts";
 export * from "./health.ts";
 export * from "./hooks.ts";
 export * from "./hours.ts";
+export * from "./keep.ts";
 export * from "./live.ts";
 export * from "./locations.ts";
 export * from "./names.ts";
