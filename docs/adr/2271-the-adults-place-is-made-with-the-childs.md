@@ -38,7 +38,8 @@ then the other can stop half way, and leaves a child alone or an adult paying fo
    the host makes their place: a pass, a paid class, one booked every week, a yes to a place that came
    free. A level is asked of them too; the class's ages are not, since those are the child's. Their gear
    is said with the child's booking (`agesOf.adult.gear`), kept for every week, and priced on their own
-   line of an order. Moved to another time it goes with them, at the price agreed. Staff are never stopped by gear, here as elsewhere. The refusal says it is the
+   line of an order. Moved to another time it goes with them, at the price agreed. Staff are never
+   stopped by gear, here as elsewhere. The refusal says it is the
    adult's, and an adult without what is needed leaves neither booked.
 8. **A late cancel of the two is one late cancel.** The child's has the fee, the free one and the miss.
    The place made for the adult uses their class and nothing more (ADR 2240), whoever cancels, and the
