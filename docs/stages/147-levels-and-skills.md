@@ -115,3 +115,6 @@ Decisions made while building are in the ADRs above.
   view; the desk's side sheet of a class does not show it either; the site names it once the
   member's screen has been tried on a phone; `cos add bookings-native-member-app`
   should leave out a tab's part whose pack is not in `product.ts`, in place of asking for every pack
+
+**2026-12-27, stage 175.** Grading days, certificates and telling a person or a parent are built there. A
+level's "At a grading" now has a grading to be passed at, and still can be passed on any day.

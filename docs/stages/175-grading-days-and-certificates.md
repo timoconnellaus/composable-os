@@ -63,10 +63,23 @@ Judges and scores, and results over a season.
 3. **The screens**: the event's Grading tab, a person's history, Training in the app and on the website, and
    the certificate.
 
+## Changed from the plan
+
+- **Every ticket type of an invited-only grading needs the invitation**, one for spectators too. The gym
+  opens the event to everybody, or staff book the spectator anyway.
+- **A pass is recorded with the day it was**, so one entered a week late has the right date. Nobody is told
+  of a pass over a month old.
+- **A certificate is given for a level reached here.** One "Learned elsewhere" has none.
+
 ## Status
 
-- **Step 1** — in progress — branch `claude/project-thread-6vgoz4` — The host's part
+- **Step 1** — built — PR #9999 — The host's part: `needs.via`, `needed.called` and `certificate`, the PDF
+  and its route. ADRs 2350 and 2351. No migration.
 
-- **Step 2** — in progress — branch `claude/project-thread-6vgoz4` — Gradings
+- **Step 2** — built — PR #9999 — Gradings in the Levels pack: "Grading for", invitations, Pass, Not yet,
+  undo, and the messages. ADR 2352. No migration.
 
-- **Step 3** — in progress — branch `claude/project-thread-6vgoz4` — The screens
+- **Step 3** — built — PR #9999 — The screens: the event's Grading tab (`levels-grading`), a person's
+  history, Training in the app and on the website, and the certificate. Left: Save on the app's certificate
+  is wired once `openFile` is here from main; a real phone. The screens no drawing shows are listed in the
+  pull request for the owner.

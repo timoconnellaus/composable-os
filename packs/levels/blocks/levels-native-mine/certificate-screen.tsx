@@ -6,7 +6,7 @@ import { certificatePath, type LevelsHooks } from "@composable-os/pack-levels/cl
 import { t } from "@composable-os/pack-levels/messages";
 import { Award } from "lucide-react-native";
 import { useState } from "react";
-import { Image, StyleSheet, View, Text as Words } from "react-native";
+import { Image, StyleSheet, View } from "react-native";
 import { BackHeader } from "../native-base/back-header.tsx";
 import { Button } from "../native-base/button.tsx";
 import { Screen } from "../native-base/screen.tsx";
@@ -63,15 +63,15 @@ export function CertificateScreen({
             {drawn(logo) ? (
               <Image source={{ uri: logo }} style={styles.logo} resizeMode="contain" alt="" />
             ) : (
-              <Award size={44} strokeWidth={1.6} color={INK} />
+              <Award size={44} strokeWidth={1.6} color={theme.color.black} />
             )}
-            <Words style={styles.strong}>{says.business}</Words>
-            <Words style={styles.name}>{says.name}</Words>
-            <Words style={styles.words}>{says.says}</Words>
-            <Words style={styles.what}>{says.what}</Words>
+            <Text style={styles.strong}>{says.business}</Text>
+            <Text style={styles.name}>{says.name}</Text>
+            <Text style={styles.words}>{says.says}</Text>
+            <Text style={styles.what}>{says.what}</Text>
             {says.colour ? <Mark paint={says.colour} stripes={0} look={look} wide /> : null}
-            <Words style={styles.on}>{says.on}</Words>
-            {says.by ? <Words style={styles.strong}>{says.by}</Words> : null}
+            <Text style={styles.on}>{says.on}</Text>
+            {says.by ? <Text style={styles.strong}>{says.by}</Text> : null}
           </View>
           {failed ? <Text accessibilityRole="alert">{t("levels.certificateNotSaved")}</Text> : null}
           {saveFile ? (
@@ -83,11 +83,10 @@ export function CertificateScreen({
   );
 }
 
-const INK = "#0b1437";
 const words = {
   fontFamily: theme.font.family,
   fontSize: theme.font.body,
-  color: INK,
+  color: theme.color.black,
   textAlign: "center",
 } as const;
 const styles = StyleSheet.create({
@@ -99,7 +98,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     borderColor: theme.color.border,
-    backgroundColor: "#ffffff",
+    backgroundColor: theme.color.white,
   },
   logo: { width: 160, height: 56 },
   words,

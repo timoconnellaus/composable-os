@@ -177766,7 +177766,7 @@
     },
     {
       "name": "x.levels.grade",
-      "description": "Record that a person passed a level, or not yet. A pass puts them at the level, dated the grading's day, and they or their parents are told. Give `gradingId` on a grading day; leave it out for somebody who missed the day and passes later, in a class. `share` lets the person and their parents read the note. The same result twice changes nothing; the other result replaces it. Take it back with undoGrade. (Extension tool from Levels and skills 0.1.0.)",
+      "description": "Record that a person passed a level, or not yet. A pass puts them at the level, dated the grading's day, and they or their parents are told, unless it was over a month ago. Give `gradingId` on a grading day; leave it out for somebody who missed the day and passes later, in a class. `share` lets the person and their parents read the note. The same result twice changes nothing; the other result replaces it. Take it back with undoGrade. (Extension tool from Levels and skills 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -177800,6 +177800,11 @@
           "note": {
             "type": "string",
             "maxLength": 300
+          },
+          "on": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "The day it was. Left out: the grading's, or today"
           },
           "share": {
             "default": false,

@@ -41,3 +41,9 @@ not require that pack, and the host may not know its names.
   know. So the host checks the ids and guards the delete, which a relation would do by itself.
 - A pack turned off keeps its records, so what needs them still does. A pack left out of the product has
   none, and nothing is asked.
+
+## Note (2026-12-27, stage 175, ADR 2350)
+
+`needs` may name a relation to a record of its own extension that has `needs` too (`via`): an event's
+ticket types ask for what the event does. A pack may ask for something of its own that staff do not choose
+(`needed.called`): a grading's invitation.

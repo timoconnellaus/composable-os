@@ -126,3 +126,8 @@ no role held and nobody could be granted). It stays `humanOnly`, the one person-
 A follower's times can follow too, for a staffed follower: `staffed.timesFrom` copies the parent's
 start, end, zone and kind onto it whenever the parent changes them, in the database, beside the
 state cascade ([ADR 0751](0751-times-that-follow.md)). Jobs' crew places declare both.
+
+## Note (2026-12-27, stage 175, ADR 2350)
+
+`needs` is a field only a person changes. A person's own tool that only adds or takes off its own pack's item
+in it counts as that person's change.

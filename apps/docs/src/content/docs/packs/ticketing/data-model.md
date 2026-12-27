@@ -20,7 +20,7 @@ Something tickets are sold for: a camp, a workshop, a night.
 | Title field | `name` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `events`, position 10 |
-| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`bring`](/reference/behaviours/#bring), [`states`](/reference/behaviours/#states), [`capacity`](/reference/behaviours/#capacity), [`public`](/reference/behaviours/#public), [`customerVia`](/reference/behaviours/#customervia) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`needs`](/reference/behaviours/#needs), [`bring`](/reference/behaviours/#bring), [`states`](/reference/behaviours/#states), [`capacity`](/reference/behaviours/#capacity), [`public`](/reference/behaviours/#public), [`customerVia`](/reference/behaviours/#customervia) |
 | Indexes | `status, startsAt`; `startsAt` |
 
 ### Fields
@@ -55,6 +55,7 @@ Something tickets are sold for: a camp, a workshop, a night.
 | `offReason` | `text` | Why it was called off |   | read-only |   |
 | `offRefunds` | `boolean` | Money goes back |   | read-only | Set by calling the event off: everything paid goes back. |
 | `goodToKnow` | `document` | Good to know |   |   | Short lines people read before they book and in their reminder. A line may have a time: No shaving in the 12 hours before, Arrive 10 minutes early. |
+| `needs` | `document` | Needs |   | a person's to change | What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`). needs.choices lists what can be asked for. Empty: nothing. |
 
 ### Behaviour declarations
 
@@ -72,6 +73,9 @@ Something tickets are sold for: a camp, a workshop, a night.
       "endsAt",
       "venue"
     ]
+  },
+  "needs": {
+    "field": "needs"
   },
   "bring": {
     "know": "goodToKnow"
@@ -237,7 +241,8 @@ One kind of ticket for an event, with its own price and places: a package, a roo
     "in": "agesIn"
   },
   "needs": {
-    "field": "needs"
+    "field": "needs",
+    "via": "event"
   },
   "capacity": {
     "places": "places",
@@ -610,6 +615,7 @@ One person's ticket, granted by the host when its order was paid, with a code th
     "read": [
       "event",
       "tickettype",
+      "holder",
       "code",
       "state"
     ],

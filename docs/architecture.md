@@ -2879,7 +2879,9 @@ after them (`enforceNeedsEntry`, `enforceNeedsPurchase`; `records/entry-asked.ts
 asks about somebody at all), and at the door (`door/needs.ts`, kept in `core_settings` by location, ADR
 [2173](adr/2173-the-door-asks-for-the-same-needs.md)). `needs.choices` lists what can be needed and
 `needs.check` says what some records need and who has it. What is needed is held out of the Trash
-(`records/document-rules.ts`).
+(`records/document-rules.ts`). `needs.via` asks for what a parent record needs too, as a ticket type does of
+its event, and `needed.called` is something a pack asks for itself (ADR
+[2350](adr/2350-what-an-event-needs-its-tickets-need.md)).
 
 `sellable.moves` ([ADR 0560](adr/0560-a-paid-line-moves-a-record-that-exists.md),
 `packages/core/src/orders/moves.ts` and `refund-due.ts`) is a paid line that moves a record that
@@ -3305,7 +3307,16 @@ never rewritten. It requires no pack; its part `classes`, on beside Bookings, co
 live. Its screens use three things the platform gained for it: a screen on another pack's record
 (ADR 2071), a condition on what a guardian reads (`guardians.when`, ADR 2072) and a set-up list that
 opens its own screen (ADR 2073). `x.levels.holds` answers whether a person has a level or skill
-today.
+today. Beside Ticketing its part `gradings` makes an event a grading (stage 175, ADR
+[2352](adr/2352-a-grading-is-an-event-the-levels-pack-knows.md)): `levels.grading` for the event,
+`levels.invitation`, which an invited-only event needs, and `levels.result`, a pass or not yet, whose pass
+gives the level through the one function Move up uses. People are told by routine mail two minutes after, if
+it still stands.
+
+**A certificate** (stage 175, ADR [2351](adr/2351-a-certificate-is-read-from-its-record.md)). An object
+declares `certificate` (`packages/sdk/src/certificate.ts`), and `record.certificate` reads what it says from
+the record and the Person each time, through the visibility seam. The app draws it as a PDF
+(`packages/pdf/src/certificate.ts`, `/api/v1/certificates/<object>/<id>.pdf`). Nothing is stored.
 
 **The Equipment pack** (stage 59 step 3, [ADR 0862](adr/0862-the-equipment-pack.md),
 `packs/equipment`). Items (`equipment.item`: a tag `unique` and folded among items in or out
@@ -4837,7 +4848,7 @@ client's copy of its block exports what the release declares, says which copy is
 | Invoicing | no objects: the Invoices screen and two reads (`x.invoicing.invoices`, `x.invoicing.invoice`) over the host's `invoice.list`, `invoice.get` and `invoice.settings.get`; the screen calls the host's `invoice.issue`, `invoice.send` and `invoice.recordPayment` as the person at it | in progress (stage 35 step 10): To send, Unpaid and Paid, one invoice as its sheet, a payment recorded; the price list, editor, quotes and credit notes not built; requires nothing |
 | Forms | `publishable` with a slug and no public half, `intake` (form and submission), `states` (moves into and out of spam only by `personApproves` tools), a status, dates, cap and address a person approves, an old address that redirects, a setting a person approves, a low-rating automation, routine mail (the receipt) | stage 29: step 3 built (forms and submissions, the inbox's tools, views among them "Asked to hear from us", the hourly cap setting, the low-rating notice, the staff form kind, [ADR 0726](adr/0726-the-forms-pack-forms-submissions-and-who-reads-them.md)); step 5 built (personal links, answered with `link` or `linkId`, and the receipt, ADRs 0723 and 0724); step 4 built (the form page `/f/<slug>` and `/form` on the host and through the binding, the `forms-form` and `forms-native-form` blocks and the headless entry, ADR 0728); Leads as a destination, erase, and the screens and dashboard to come |
 | Shop | `sellable.goods` (sold where its item says) with `stock` and a reorder level told to `shop:stock`, `sellable.delivery` with seeded options and a shipment `grants`, `publishable` items, `public` with a list of conditions and `via` alone, a buyer's `customer` read of their shipments, prices a person approves, supplier fields on Organisation, a pack role (`shop.stockroom`), grantable permissions | stage 37: step 5 built (items, variants, delivery options, shipments, supplier fields, the stockroom role, the country setting, views, the Shop dashboard, the stock and shipment tools, [ADR 0689](adr/0689-the-shop-pack-and-public-reads-through-a-public-record.md)); purchase orders, receipts, counts and write-offs, recorded returns and routine mail, blocks and screens, and the import to come |
-| Levels | `customer` with `guardians.when`, `signedIn` joined by a part's own fields (`readWith`), `unique` over a state (one given standing a level, one done tick a skill), `states`, a pack role and a grantable permission, a record screen on another pack's object, `needed` (what a booking, a plan or a door can need first) | stages 147 and 157 built; grading days to come |
+| Levels | `customer` with `guardians.when`, `signedIn` joined by a part's own fields (`readWith`), `unique` over a state (one given standing a level, one done tick a skill), `states`, a pack role and a grantable permission, a record screen on another pack's object, `needed` (what a booking, a plan or a door can need first), `needed.called` (a grading's invitation), `certificate`, `routineMail` | stages 147, 157 and 175 built |
 | Equipment | `unique` (an item's tag), `states` whose moves only the pack's tools make (out of service by `takeOut` and `reportFault`, `personApproves`; back by `putBack`, `humanOnly`; retired by `retire`; a fault's triage), grantable and restricted permissions (`equipment:report`, `equipment:manage`) | stage 59: step 1 built (the interval rule in `recurring`, [ADR 0860](adr/0860-the-interval-rule-in-recurring.md)); step 3 built (items, faults, the tag, out of service and back, the staff tools, [ADR 0862](adr/0862-the-equipment-pack.md)); step 5 built (the member's report, the listed items members read, My reports, the notice of a member's report); overseers, service plans, maintenance and inspections, the other automations, the dashboard and the blocks to come |
 | Stock (`stockkeeping`) | `stock` kept in several places (`stock: { places }`, a part at each stock place), `stockMoves` with `set`, `through` and `place` (a count line sets its stocktake's place when the stocktake is finished), `unique` over states (one stocktake not finished for a place), `states` moved only by `personApproves` tools, a pack role (`stockkeeping.stockroom`), tools open to every staff account that answer only for a place the caller holds (`anyStaff`), the host read `stock.levels` |
 | Jobs | `stages` with host facts (ADR 0750), `staffed` with `timesFrom` (ADR 0751), `billable` lines (ADR 0757), `quoted` (ADR 1850), `states` whose moves only the pack's tools or the host make (visits, crew places, lines, variations) with `follows`, `checklists`, `unique`, read-only fields only the tools write, a pack role with `mine` (`jobs.crew`, ADR 0755), restricted and grantable `jobs:prices`, a read tool audited on every call | stage 39: steps 1 to 3 built (host facts, times that follow, the mine reach); step 5 built (the pack's spine, [ADR 0756](adr/0756-the-jobs-pack.md)); step 8 built (`billable`, [ADR 0757](adr/0757-billable-lines-taken-once-released-on-void.md)); time, the acceptance of a record, the customer's link and screens to come |

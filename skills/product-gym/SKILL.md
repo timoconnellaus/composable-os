@@ -34,7 +34,7 @@ unchanged) or **domain** (serves one kind of business); see
 | `feedback` | general | Review comments on the running app, for building it: on local development and staging only, never used by a live gym (stage 105) |
 | `forms` | general | Enquiry, sign-up and feedback forms and their answers |
 | `knowledge` | general | Staff procedures read and confirmed, and help pages for members |
-| `levels` | general | Belts, swim levels, beginner to advanced, or one skill such as an induction: what each takes, who is at which, and who is ready to move up (stage 147) |
+| `levels` | general | Belts, swim levels, beginner to advanced, or one skill such as an induction: what each takes, who is at which, who is ready to move up, and grading days with certificates (stages 147 and 175) |
 | `memberships` | general | Membership plans, each with one or more prices (weekly to yearly, or once upfront), and class passes bought once |
 | `offers` | general | Money off or something free, for new people, students, families or anyone, by itself or with a code |
 | `pipelines` | general | Boards of enquiries and members to win back: a card per person, the sources people arrive from, and follow-ups on each step |
@@ -448,8 +448,16 @@ screen. A coach ticks skills and moves people up; "Ready" shows once the classes
 every skill are done. A parent sees their child's unless the set says not. The member app's Training
 tab shows it (`levelsPart` from `levels-native-mine`), and nothing for someone with no level. The
 demo gym's Junior Movers (`products/gym/demo/levels.ts`) have a child who is ready. An exercise's levels
-in the Programs pack are a different thing and stay as they are (ADR 1270). Not built: grading days, certificates and
-telling a parent.
+in the Programs pack are a different thing and stay as they are (ADR 1270). 
+
+**Grading days** (stage 175, ADRs 2350 to 2352): a grading is an event with "Grading for" set on its Grading
+tab, a set of levels and which of them. The tab lists who is ready, who nearly is and what they lack, and who
+is invited; staff invite everybody ready with one press or anyone by name. Only the invited can book, unless
+the gym opens it to everybody. On the day staff press Pass or Not yet, with a note the family reads only when
+shared. A pass moves the level, tells them two minutes later and, where the set gives them, there is a
+certificate to save. "Invite when ready" starts at "by staff" and "Certificate" starts off, both on the set.
+In the demo gym (`demo/grading.ts`) the next grading is on a Saturday two to three weeks out, Leo is invited
+and Noah has a certificate for Green belt.
 
 **Needs** (stage 157, ADRs 2170 to 2173): a class type, a one to one, a plan, a pass type and a
 location's Getting in can each need a level or higher, or a skill, first: all or any, for everyone or for
