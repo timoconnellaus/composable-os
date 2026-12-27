@@ -8,7 +8,7 @@ editUrl: false
 
 ## places.mine
 
-The signed-in person's menu in the admin: the places their role sees, in the business's order and words, each with its tabs (a pack screen, a list or a core page, with its route), how they group into the business's slices (the links across the top: each slice's places, its settings link and its packs; the landing place; the places across every slice), Settings → Your business grouped by the same places, and for an admin the pages of Settings → Platform the product shows, with the addresses of the host's own pages the product leaves out. Only what is installed and the person may open is listed. Empty for anyone but a person. Read-only.
+The signed-in person's menu in the admin: the places their role sees, in the business's order and words, each with its tabs (a pack screen, a list or a core page, with its route), how they group into the business's slices (each slice's places, its settings link and its packs; the landing place; the places across every slice), the side menu made of them, Settings → Your business grouped by the same places, and for an admin the pages of Settings → Platform the product shows, with the addresses of the host's own pages the product leaves out. Only what is installed and the person may open is listed. Empty for anyone but a person. Read-only.
 
 |  |  |
 | --- | --- |
@@ -92,6 +92,7 @@ No fields.
 | `side.areas[].pages[].tabs[].view.shown` | `"always"`, `"any"`, `"search"` | yes |   |   |
 | `side.areas[].pages[].tabs[].view.count` | boolean | yes |   |   |
 | `side.areas[].pages[].tabs[].view.reads` | object or null | yes |   |   |
+| `side.areas[].pages[].tabs[].view.core` | `"owing"`, `"inbox"` or null | yes |   |   |
 | `side.areas[].pages[].tabs[].view.row` | object or null | yes |   |   |
 | `side.areas[].pages[].words` | array of string | yes |   |   |
 | `side.areas[].pages[].views` | boolean | yes |   |   |
@@ -99,6 +100,7 @@ No fields.
 | `side.areas[].pages[].columns.key` | string | yes |   |   |
 | `side.areas[].pages[].columns.label` | string | yes |   |   |
 | `side.areas[].pages[].add` | string or null | yes |   |   |
+| `side.areas[].pages[].oldest` | boolean | yes |   |   |
 | `side.areas[].settings` | object or null | yes |   |   |
 | `side.areas[].settings.label` | string | yes |   |   |
 | `side.areas[].settings.route` | string | yes |   |   |

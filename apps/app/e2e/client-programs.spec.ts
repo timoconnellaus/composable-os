@@ -202,3 +202,64 @@ test("a coach adds a client, writes their program and lines up the next one", as
   const after = await op<Clients>(page.request, "x.programs.clients", {});
   expect(after.clients.find((c) => c.name === name)?.next).toEqual([]);
 });
+
+// Stage 172: a coach has no Person page, so a client's tests, scans and goals open from the list of
+// clients. A lower time is the best.
+test("a coach adds a client's test results from the list of clients", async ({ page }) => {
+  test.setTimeout(120_000);
+  const row = unique("2 km row ");
+  await op(page.request, "record.create", {
+    object: "programs.test",
+    values: { name: row, measure: "time", better: "lower", againEvery: 12 },
+  });
+  const first = unique("Priya");
+  await page.goto(block("programs-builder", "ClientsScreen"));
+  const screen = byName(page, "part:programs.clients");
+  await screen.getByRole("button", { name: "Add client" }).click({ timeout: 30_000 });
+  const dialog = byName(page, "part:programs.clients.add");
+  await dialog.getByLabel(/First name/).fill(first);
+  await dialog.getByRole("button", { name: "Add client" }).click();
+  await expect(dialog).toBeHidden();
+  await byName(page, "part:programs.client.panel")
+    .getByRole("button", { name: `See ${first}’s progress` })
+    .click();
+
+  const progress = byName(page, "part:programs.client.progress");
+  const tests = byName(progress, "part:programs.tests");
+  const line = tests.getByRole("row").filter({ hasText: row });
+  await expect(line).toContainText("No result yet", { timeout: 30_000 });
+  const addResult = async (time: string, day: string) => {
+    await line.getByRole("button", { name: "Add a result" }).click();
+    const form = page.getByRole("dialog");
+    await form.getByLabel("Time").fill(time);
+    await form.getByLabel("Day").fill(day);
+    await form.getByRole("button", { name: "Save" }).click();
+    await expect(form).toBeHidden();
+  };
+  await addResult("8:42", "2026-01-12");
+  await expect(line).toContainText("8:42");
+  await addResult("8:50", "2026-04-13");
+  // The latest is slower: the best stays the faster one.
+  await expect(line.getByRole("cell").nth(1)).toContainText("8:50");
+  await expect(line.getByRole("cell").nth(2)).toHaveText("8:42");
+
+  await line.getByRole("button", { name: `Results, ${row}` }).click();
+  const results = tests.getByRole("region", { name: row });
+  await expect(results.getByRole("listitem")).toHaveCount(2);
+  await results
+    .getByRole("button", { name: /^Change result/ })
+    .first()
+    .click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete result" }).click();
+  // Staff deleting a record waits for a yes, as the gym's approvals start out: it stays until then.
+  await expect(tests.getByRole("status")).toContainText("A manager will look at this");
+  await expect(results.getByRole("listitem")).toHaveCount(2);
+
+  // Body scans are off until a gym turns them on.
+  await expect(progress.getByText("Body scans", { exact: true })).toHaveCount(0);
+  await progress
+    .getByRole("link", { name: "Clients" })
+    .or(progress.getByRole("button", { name: "Clients" }))
+    .click();
+  await expect(screen).toBeVisible();
+});

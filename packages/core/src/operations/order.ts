@@ -40,7 +40,7 @@
 // the order they made or the one the caller proved is theirs (their own Person through the seam,
 // or the order's token), and answer only with what a customer may read of an order.
 
-import { AGE_RULES, anywaySchema, NEEDS_RULE } from "@composable-os/sdk";
+import { ADULT_RULES_PASSED, AGE_RULES, anywaySchema, NEEDS_RULE } from "@composable-os/sdk";
 import { z } from "zod";
 import { isMinor, personFacts } from "../agreements/due.ts";
 import { enforcePurchase, guestAcceptancesSchema, pointsOfObjects } from "../agreements/enforce.ts";
@@ -170,6 +170,7 @@ import {
 } from "../orders/staff-discounts.ts";
 import { taxCodeOf } from "../orders/tax.ts";
 import { endUpfront } from "../orders/upfront.ts";
+import { HELD_RULE } from "../person-stops/enforce.ts";
 import { holdsPermission, placedAs } from "../principals.ts";
 import { letPast } from "../records/anyway.ts";
 import { callerMover } from "../records/lifecycle.ts";
@@ -529,6 +530,14 @@ export const orderStartInput = z.object({
               "`quantity` is not needed. Left out, the first is the buyer's and the rest are " +
               "guests with no name",
           ),
+        firstDay: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .optional()
+          .describe(
+            "The first day of a pass whose buyer picks it (YYYY-MM-DD): from today, up to as " +
+              "many days ahead as the pass allows. Left out: today",
+          ),
       }),
     )
     .min(1)
@@ -669,6 +678,13 @@ async function startOrder(input: z.output<typeof orderStartInput>, ctx: HandlerC
   }
   const forPersonId = await heldBy(ctx, personId, input.forPersonId, "forPersonId");
   const location = await joiningHome(ctx, forPersonId ?? personId, input.location);
+  const heldPast = letPast(ctx, input.anyway, [HELD_RULE]);
+  if (heldPast.length && !input.anyway?.reason) {
+    throw new ValidationError("Say why you are booking them anyway", {
+      field: "anyway.reason",
+      rule: "anyway_reason",
+    });
+  }
   const started = await createOrder(ctx, {
     lines: input.lines,
     location,
@@ -684,6 +700,8 @@ async function startOrder(input: z.output<typeof orderStartInput>, ctx: HandlerC
     leaveOutFees: input.leaveOutFees,
     needsPast: letPast(ctx, input.anyway, [NEEDS_RULE]),
     peoplePast: letPast(ctx, input.anyway, [PEOPLE_RULE]),
+    heldPast,
+    adultPast: letPast(ctx, input.anyway, ADULT_RULES_PASSED),
     delivery: input.delivery,
     code: input.code,
   });

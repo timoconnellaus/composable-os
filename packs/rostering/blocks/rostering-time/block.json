@@ -10,6 +10,7 @@
     "ui-field",
     "ui-item-sheet",
     "ui-page-layout",
+    "ui-page-skeleton",
     "ui-queue",
     "ui-record",
     "ui-timeline",

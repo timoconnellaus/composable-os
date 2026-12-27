@@ -515,12 +515,16 @@ function outsideDeclarations(manifest: ExtensionManifest): CheckIssue[] {
       });
     }
     // A health mark is health information (stage 44, ADR 0643): only reviewed pack code asks.
-    if (operation === "agreement.listHealthNotes") {
+    if (
+      operation === "agreement.listHealthNotes" ||
+      operation === "care.listMarks" ||
+      operation === "person.careOnList"
+    ) {
       issues.push({
         stage: "contract",
         code: "outside_audience",
         path: `permissions.operations.${i}`,
-        message: `A runtime extension cannot read health notes (${operation}). ${why}`,
+        message: `A runtime extension cannot read health notes or care details (${operation}). ${why}`,
       });
     }
   });
@@ -852,6 +856,15 @@ function outsideDeclarations(manifest: ExtensionManifest): CheckIssue[] {
         code: "outside_audience",
         path: `objects.${name}.personRules`,
         message: `A runtime extension cannot say that ${name} books a person. ${why}`,
+      });
+    }
+    // What missing something costs, and who it stops (ADR 2240): a reviewed change.
+    if (object.cancelRule) {
+      issues.push({
+        stage: "contract",
+        code: "outside_audience",
+        path: `objects.${name}.cancelRule`,
+        message: `A runtime extension cannot charge people for missing ${name}. ${why}`,
       });
     }
     // Who works when feeds pay, and claims staff accounts' time (ADR 0621): a reviewed change.

@@ -346,11 +346,12 @@ describe("a pause through the fake provider (decision 10)", () => {
     Object.assign(cat, await subscribed("cat", three));
     const member = cat.member as CustomerPrincipal;
     const until = new Date(Date.now() + 14 * DAY).toISOString();
-    // A member cannot; too long for the plan is refused before the provider is asked.
-    expect(
-      (await refusal(run("subscription.pause", { id: cat.id, until, reason: "x" }, as(member))))
-        .code,
-    ).toBe("unknown_operation");
+    // This plan says nothing of who pauses, so a member cannot (ADR 2220); too long for the plan is
+    // refused before the provider is asked.
+    const own = await refusal(
+      run("subscription.pause", { id: cat.id, backOn: until.slice(0, 10) }, as(member)),
+    );
+    expect(own.details).toMatchObject({ rule: "pause_staff" });
     const long = await refusal(
       run(
         "subscription.pause",
@@ -358,7 +359,8 @@ describe("a pause through the fake provider (decision 10)", () => {
         staff(admin),
       ),
     );
-    expect(long.details).toMatchObject({ rule: "pause_length", max: 60 });
+    expect(long.details).toMatchObject({ rule: "pause_length" });
+    expect(long.message).toContain("60 days");
     await run("subscription.pause", { id: cat.id, until, reason: "Injury" }, staff(admin));
     await waitDelivered(async () => expect((await membershipOf(cat.id))?.status).toBe("paused"), {
       timeout: 20_000,

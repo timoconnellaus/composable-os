@@ -1263,7 +1263,8 @@ answer.
    - (b) No: they wait until a person on the staff marks the form as reviewed.
    **Recommended: (a).** (b) blocks a first booking on staff being quick, and the business decides
    with its insurer what a "yes" needs (a doctor's clearance is a business process, not the app's).
-   **Answer: (a)** (decision 19).
+   **Answer: (a)** (decision 19). *Amended 2026-12-25 (stage 177): (a) is where every question
+   starts. A business can choose that a yes holds instead, question by question.*
 
 6. **A child with their own account (a teenager): who agrees for them?**
    - (a) Only a linked guardian, or paper.
@@ -2331,3 +2332,9 @@ on the staff origin their calls are not found, and the server answers the paths 
 The host may now hold a date of birth. Where it does, the date decides who is a minor, against the
 age the business sets (18, or 16), and a linked child stops being one on the day with nothing to
 clear. Staff's mark still makes anyone a minor.
+
+## Amended 2026-12-26: stage 178
+
+A waiver may last a set time, be asked of some people or at some locations, hold words signed with it,
+be witnessed by staff and be signed by a guest from an emailed link: stage
+[178](178-waivers-photos-emergency-contact.md).

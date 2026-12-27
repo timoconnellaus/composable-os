@@ -68,3 +68,12 @@ lists as proved, and that the deployment names in `COS_IN_HOST_PACKS`, runs in t
 from the code compiled into the release. The permission model is the same for it: the principal,
 the declared permissions and modules, the gate, approvals, run history and quarantine. Every other
 pack, every runtime extension and Code Mode run in the sandbox as before.
+
+## Amended 2026-12-27 (stage 167): how much source one extension may have
+The build refuses an extension whose source, comments included, is over a set size
+(`MAX_SOURCE_BYTES` in `packages/extension-check/src/build.ts`). It was 1,000,000 characters, and
+Bookings passed that when booking an adult with a child joined it, so it is 1,500,000. The limit bounds
+how much text one build reads, for every extension alike, and gives no authority: what code may
+import, call or reach is decided above and has not changed. One written by a business still arrives
+inside the HTTP surface's 1 MB body. The number is not meant to keep going up: a pack that comes near
+it again is split, or its shared parts move to the SDK or the host.

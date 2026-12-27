@@ -48,3 +48,19 @@ one person agreed to the waiver for everybody, and a limit "per person" could no
 
 - A thing that doesn't declare `people` works as it did, and so does an event with no limits set.
 - Erasing or merging a person covers these rows. An erased guest's link stops.
+
+**Amended 2026-12-27**, when this met what had been merged meanwhile:
+
+- **One page for every guest's link.** A place's link and the one staff send (ADR 2381) both open
+  `/waiver/<id>`, ask for the same documents and are signed the same way: one name typed, then each
+  document. The event's name and "I'm 18 or over" are on a place's. A child is refused on both.
+- **Holds and health answers** (ADRs 2371 and 2400) are asked of the buyer and of each child named, each
+  about themselves. Nothing is asked of a guest. Staff may let somebody past a hold with a reason, and
+  never past a health answer.
+- **An emergency contact** (ADR 2383) is asked of the buyer and of each child, as a class asks.
+- **An adult with a young child** (ADR 2270) is a setting on a ticket type, and where it is empty the
+  business's own. It is counted over everybody one buyer has booked in to the event, and a guest counts as
+  an adult. Where the adult just stays, the buyer is that adult without a place. Where they need a place,
+  theirs isn't given up while the child has theirs. Another parent's separate booking isn't counted, so
+  staff let that child past.
+- **"Outside what they can book"** isn't asked of an event: that rule is about times and rooms.

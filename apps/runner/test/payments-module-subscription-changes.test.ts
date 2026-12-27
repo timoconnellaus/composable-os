@@ -217,11 +217,12 @@ describe("a pause at the fake provider", () => {
     const id = unique("sbs");
     const sub = await started(h, id);
     const until = new Date(Date.now() + 21 * DAY).toISOString();
+    const pauseId = unique("sbc");
     const receipt = (await h.call("pauseSubscription", [
       {
         subscriptionId: id,
         subscriptionRef: sub.ref,
-        pauseId: unique("sbc"),
+        pauseId,
         from: null,
         until,
         reason: "Travel",
@@ -233,13 +234,22 @@ describe("a pause at the fake provider", () => {
       trigger: "paused",
       subscription: { status: "paused" },
     });
+    // Its end is moved: still paused, nothing charged, and it ends on the new day (stage 180).
+    const later = new Date(Date.now() + 40 * DAY).toISOString();
+    const moved = (await h.call("unpauseSubscription", [
+      { subscriptionId: id, subscriptionRef: sub.ref, pauseId, until: later, reason: "Longer" },
+    ])) as PaymentsSubscriptionChangeReceipt;
+    await h.apply(moved.id);
+    await vi.waitFor(async () => expect((await ledgerSubscription(id)).resumeAt).toBe(later));
+    expect((await ledgerSubscription(id)).status).toBe("paused");
+    await vi.waitFor(async () => expect(await eventsFor(h, id)).toHaveLength(4));
     // No renewal while paused.
     await expect(advanceFake(sub.ref, "renew")).rejects.toThrow(/paused/);
     await advanceFake(sub.ref, "pause_ends");
-    await vi.waitFor(async () => expect(await eventsFor(h, id)).toHaveLength(5));
-    const [resumed, paid] = (await eventsFor(h, id)).slice(3);
+    await vi.waitFor(async () => expect(await eventsFor(h, id)).toHaveLength(6));
+    const [resumed, paid] = (await eventsFor(h, id)).slice(4);
     expect(resumed?.trigger).toBe("resumed");
-    expect(resumed?.subscription.currentPeriodStart).toBe(until);
+    expect(resumed?.subscription.currentPeriodStart).toBe(later);
     // The new period less the unused time of the one paused in: nearly nothing was used.
     expect(paid?.invoice?.amountPaid).toBeLessThan(200);
   });
@@ -485,9 +495,21 @@ describe("the Stripe provider's plan changes and pauses", () => {
       "pause_schedules[0][key]": "sbc_2",
       "pause_schedules[0][resume][resume_at][type]": "now",
     });
+    // Another end for it: the same entry, its pause left out, and nothing resumed.
+    await provider.unpauseSubscription({ ...unpause, until: "2027-03-02T00:00:00.000Z" });
+    expect(requests[3]?.url).toBe("https://stripe.test/v1/subscription_schedules/sub_sched_1");
+    expect(Object.fromEntries(requests[3]?.form ?? [])).toEqual({
+      "pause_schedules[0][key]": "sbc_2",
+      "pause_schedules[0][resume][resume_at][type]": "timestamp",
+      "pause_schedules[0][resume][resume_at][timestamp]": "1803945600",
+    });
     // A paused one with no schedule resumes directly, anchored now, once paid.
     const bare = stripe((r) => ok(r.method === "GET" ? { ...SUB, status: "paused" } : {}));
     await bare.provider.unpauseSubscription(unpause);
+    await expect(
+      bare.provider.unpauseSubscription({ ...unpause, until: "2027-03-02T00:00:00.000Z" }),
+    ).rejects.toThrow(ActionApplyError);
+    expect(bare.requests).toHaveLength(3);
     expect(bare.requests[1]?.url).toBe("https://stripe.test/v1/subscriptions/sub_1/resume");
     expect(Object.fromEntries(bare.requests[1]?.form ?? [])).toEqual({
       "billing_cycle_anchor[type]": "now",

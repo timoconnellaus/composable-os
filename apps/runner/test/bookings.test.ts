@@ -3,7 +3,7 @@
 // Memberships pack's; here a fixture holder stands in for them (`bkfixture.pass`, a runtime
 // extension, never the real pack's id, so both can share a database), and this file installs a
 // test variant of the pack whose `paidBy` also names the fixture (the shipped declaration names
-// only `memberships.membership` and `memberships.pass`). So the spender's declaration (`paidBy`,
+// only `memberships.membership`, `memberships.pass` and its own `bookings.makeup`). So the spender's declaration (`paidBy`,
 // `at` the class's start, the class type copied, the local weekday and minute) is proved against
 // the host's allowance behaviour on its own; bookings-memberships.test.ts proves it with the real
 // holder. `cos ext test`'s harness does not simulate allowances (ADR 0493), hence this file.
@@ -46,14 +46,14 @@ const files = {
 
 /** The pack as shipped, with the fixture holder added to `paidBy` (tests only). */
 function testVariant(pack: Record<string, string>): Record<string, string> {
-  const shipped = 'paidBy: ["memberships.membership", "memberships.pass"]';
+  const shipped = 'paidBy: ["memberships.membership", "memberships.pass", "bookings.makeup"]';
   const index = pack["index.ts"] ?? "";
   if (!index.includes(shipped)) throw new Error("the Bookings pack's paidBy changed");
   return {
     ...pack,
     "index.ts": index.replace(
       shipped,
-      'paidBy: ["memberships.membership", "memberships.pass", "bkfixture.pass"]',
+      'paidBy: ["memberships.membership", "memberships.pass", "bookings.makeup", "bkfixture.pass"]',
     ),
   };
 }
@@ -202,7 +202,7 @@ beforeAll(async () => {
   await refreshSchemaRegistry(db.query);
   expect(getObject(BOOKING)?.allowance).toMatchObject({
     kind: "spender",
-    paidBy: ["memberships.membership", "memberships.pass", "bkfixture.pass"],
+    paidBy: ["memberships.membership", "memberships.pass", "bookings.makeup", "bkfixture.pass"],
     waived: "paidOtherwise",
   });
   classType = await create(CLASS_TYPE, { name: unique("Strength") });

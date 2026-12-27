@@ -38,7 +38,7 @@ export const payAnswers: Answers<PayInAppOperations> = {
   "order.letGo": (input) => ({ id: input.id }),
   "order.startInApp": { id: "ord_new", total: 2_400, expiresAt: null },
   "subscription.startInApp": { subscriptionId: "sub_new", url: "https://pay.example/plan" },
-  "subscription.inAppState": { state: "paid" },
+  "subscription.inAppState": { state: "paid", waits: false },
 };
 
 /** A payment page nobody sees: closed as soon as it is opened. */

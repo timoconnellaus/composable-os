@@ -34,3 +34,8 @@ kept in old emails and shared with people who have left.
   settings make that quick and the app gives everyone else the new one.
 - A host whose auth secret changes must set the code again.
 - Nothing here opens a door. A door that opens itself is piece 50 of the gym app plan.
+
+## Note (2026-12-26): doors that open by themselves (stage 190)
+
+A location has one way in: staff, the one code, or linked doors. Where it is linked doors the one code
+isn't shown, and a person may have a code of their own ([ADR 2502](2502-cards-fobs-and-codes-of-ones-own.md)).

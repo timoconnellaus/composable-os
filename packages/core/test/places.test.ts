@@ -240,6 +240,7 @@ describe("places.mine with the fixture's menu and packs", () => {
       "bookings.service",
       "bookings.staffmember",
       "bookings.stream",
+      "bookings.term",
     ]);
     expect(bookings?.entries.every((e) => e.mayChange)).toBe(true);
     // Bookings' own settings (the booking window) are edited on Your business → Bookings, never
@@ -250,6 +251,7 @@ describe("places.mine with the fixture's menu and packs", () => {
     expect(answer.settings.find((s) => s.place === "members")?.entries.map((e) => e.ref)).toEqual([
       "memberships",
       "memberships.passtype",
+      "memberships.pausereason",
     ]);
     // Core's own set-up pages are the business's rules, under the place each is about: the
     // business as a whole first (General), orders under Payments, the inbox's categories under
@@ -330,7 +332,7 @@ describe("places.mine with the fixture's menu and packs", () => {
     expect(answer.role).toBe("staffmember");
     // Step 12: the coach's places, and nothing that would refuse them (U3).
     expect(labels(answer)).toEqual(["Today", "People", "Bookings"]);
-    // One slice, Bookings: the coach gets no links across the top (U29).
+    // One slice, Bookings: the coach has the one.
     expect(answer.slices.map((s) => s.key)).toEqual(["bookings"]);
     expect(answer.landing).toBe("today");
     expect(answer.across).toEqual(["people"]);

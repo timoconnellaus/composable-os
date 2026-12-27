@@ -125,3 +125,8 @@ a try failed.
 The one caller of `identifyPerson` is the host's own `visit.arrive`
 ([ADR 2293](2293-the-check-in-tablet-is-the-hosts.md)). The keys made here also encrypt the door code
 ([ADR 2292](2292-one-door-code.md)).
+
+## Note, 2026-12-26: cards and codes for doors are other things (stage 190)
+
+A door's card, fob or code is a key ([ADR 2502](2502-cards-fobs-and-codes-of-ones-own.md)). A check-in card
+opens a door only when it is held up to the tablet beside it.

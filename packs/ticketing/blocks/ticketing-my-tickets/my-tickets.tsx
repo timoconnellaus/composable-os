@@ -7,6 +7,7 @@ import { t } from "@composable-os/pack-ticketing/messages";
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { PullOut } from "./pull-out.tsx";
 
 type Ticket = Mine["items"][number];
@@ -23,7 +24,7 @@ export function MyTickets({
   const [leaving, setLeaving] = useState<Ticket | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const { usePullOut } = ticketing;
-  if (isPending) return <p aria-busy="true">Loading your tickets…</p>;
+  if (isPending) return <PageSkeleton inPage shape="list" label="your tickets" />;
   if (error) return <FieldError>We could not load your tickets.</FieldError>;
   if (!data?.items.length) return <p>You have no tickets yet.</p>;
   return (

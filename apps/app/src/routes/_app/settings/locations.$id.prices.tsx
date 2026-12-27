@@ -22,10 +22,16 @@ import { toast } from "sonner";
 import { EmptyState, ErrorState } from "#/components/empty-state";
 import { useBaseCurrency } from "#/components/fields/field-widgets";
 import { PageLayout, SaveBar } from "#/components/layout/page-layout";
+import { opensWith, read } from "#/lib/page-reads";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/locations/$id/prices")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "table" },
+  loader: (page) =>
+    opensWith(page, [
+      read("location.get", { id: page.params.id }),
+      read("location.prices", { location: page.params.id }),
+    ]),
   component: LocationPricesPage,
 });
 

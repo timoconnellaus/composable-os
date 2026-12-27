@@ -10,6 +10,7 @@ import {
   type OutsideInvocationContext,
   refreshSchemaRegistry,
   runRepeatsDue,
+  runWaitlistDue,
 } from "@composable-os/core";
 import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -262,6 +263,43 @@ describe("with levels", { timeout: 60_000 }, () => {
     expect(await book(who, id)).toMatchObject({ result: "refused", reason: "needs" });
     await atBelt(who.personId, "Green");
     expect(await book(who, id)).toMatchObject({ result: "refused", reason: "gear" });
+  });
+
+  it("yes to a place that came free asks for it again, as it stands then", async () => {
+    await run(
+      "extensionSettings.update",
+      { extension: "bookings", values: { askQuietFrom: 0, askQuietUntil: 0 } },
+      staff(),
+    );
+    const kind = await create("bookings.classtype", {
+      name: "Sparring by asking",
+      waitlistWay: "ask",
+      needs: { items: [{ of: LEVEL, id: belts.Green }] },
+    });
+    const id = await klass(kind, 1);
+    const [holder, waits] = [await member("greenholds"), await member("greenwaits")];
+    await atBelt(holder.personId, "Green");
+    await atBelt(waits.personId, "Green");
+    const held = await book(holder, id);
+    const { bookingId } = await book(waits, id);
+    await run("x.bookings.cancel", { bookingId: held.bookingId, confirm: true }, as(holder));
+    await runWaitlistDue(db);
+    const yes = () => run<Out>("x.bookings.answerFreePlace", { bookingId, yes: true }, as(waits));
+    await atBelt(waits.personId, "Yellow");
+    expect(await yes()).toMatchObject({ result: "refused", reason: "needs" });
+    await atBelt(waits.personId, "Green");
+    // And for somebody to call in an emergency, needed since they joined the list (ADR 2383).
+    await run("care.updateSettings", { emergency: "needed" }, staff());
+    try {
+      await expect(yes()).rejects.toMatchObject({
+        details: { details: { rule: "emergency_contact_needed", self: true } },
+      });
+      const contact = { firstName: "Sam", relation: "Brother", phone: "0400 000 000" };
+      await run("me.care.update", { contact }, as(waits));
+      expect(await yes()).toMatchObject({ result: "booked" });
+    } finally {
+      await run("care.updateSettings", { emergency: "off" }, staff());
+    }
   });
 
   it("a White to Orange class turns a Green belt away politely", async () => {

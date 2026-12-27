@@ -7,6 +7,7 @@ import { SAID_NAME } from "../bring-words.ts";
 import {
   HOST_MODULES,
   PAGE_WIDTHS,
+  SKELETON_SHAPES,
   TODAY_ITEM_COMPARES,
   TOOL_AUDIENCES,
   TOOL_RISKS,
@@ -296,6 +297,8 @@ export const screenManifestSchema = z
     export: z.string().min(1).max(60),
     // Optional here, so a manifest installed before ADR 1316 is still read: the check requires it.
     width: z.enum(PAGE_WIDTHS).optional(),
+    // Optional here for the same reason (ADR 2900): the check requires it.
+    skeleton: z.enum(SKELETON_SHAPES).optional(),
     place: placeManifestSchema.optional(),
     // A part of Today's page (ADR 1410): see `TodayPartSuggestion`.
     onToday: z

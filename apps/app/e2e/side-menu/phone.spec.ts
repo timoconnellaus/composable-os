@@ -1,7 +1,8 @@
-// The one side menu on a phone, switched on (ADR 2700, U29, U46): the bar along the foot, the open
+// The one side menu on a phone (ADR 2700, U29, U46): the bar along the foot, the open
 // area's pages in a row under the bar, and Menu, which holds everything; for each role.
 import { expect, type Page, test } from "@playwright/test";
 import { expectNoHorizontalScroll, open, staffAccount, unique, watchRefusals } from "../helpers.ts";
+import { seedChangeSet } from "../mcp.ts";
 import { byName } from "../names.ts";
 import { expectReadable, made, mine, words } from "./frame.ts";
 
@@ -23,7 +24,12 @@ async function expectBar(page: Page): Promise<void> {
   await expectNoHorizontalScroll(page);
 }
 
-test("an owner has the main places along the foot, and everything in Menu", async ({ page }) => {
+test("an owner has the main places along the foot, and everything in Menu", {
+  tag: "@phone",
+}, async ({ page, baseURL }) => {
+  // Something waits, so Today has its count in Menu.
+  await open(page, "/");
+  await seedChangeSet(page, baseURL ?? "");
   await open(page, "/");
   await expectBar(page);
   const { side } = await mine(page);
@@ -59,6 +65,9 @@ test("an owner has the main places along the foot, and everything in Menu", asyn
       await expect(byName(everything, `part:${name}`), label).toHaveCount(1);
     }
   }
+  await expect(byName(everything, "part:menu-area-today")).toHaveAccessibleName(
+    /^Today, \d+\+? waiting$/,
+  );
   await expectReadable(page, '[data-cos="part:phone-menu"]');
   await expectReadable(page, '[data-cos="part:foot-bar"]');
   await expectNoHorizontalScroll(page);
@@ -93,7 +102,9 @@ test("an owner has the main places along the foot, and everything in Menu", asyn
   await expect(byName(page, "part:page-row")).toHaveAccessibleName("Money");
 });
 
-test("a page's views are a row of buttons a finger presses, under its name", async ({ page }) => {
+test("a page's views are a row of buttons a finger presses, under its name", {
+  tag: "@phone",
+}, async ({ page }) => {
   await open(page, "/page/allBookings");
   await expect(page.locator("main [data-page-title]:visible")).toHaveText("All bookings");
   const views = byName(page, "part:page-views").getByRole("link");
@@ -113,9 +124,9 @@ test("a page's views are a row of buttons a finger presses, under its name", asy
   await expect(page.getByText("This page isn’t here")).toBeVisible();
 });
 
-test("a list of several lists says when more of it could not be read, and keeps what it has", async ({
-  page,
-}) => {
+test("a list of several lists says when more of it could not be read, and keeps what it has", {
+  tag: "@phone",
+}, async ({ page }) => {
   const name = unique("Strength ");
   const type = await made(page, "bookings.classtype", { name });
   const series = () =>
@@ -151,7 +162,7 @@ test("a list of several lists says when more of it could not be read, and keeps 
   await expect(page).toHaveURL(/\/x\/bookings\.series\//);
 });
 
-test("the front desk and a coach have their own bar and menu", async ({
+test("the front desk and a coach have their own bar and menu", { tag: "@phone" }, async ({
   page,
   browser,
   baseURL,

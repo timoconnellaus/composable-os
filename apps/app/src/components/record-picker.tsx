@@ -17,6 +17,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@composable-os/ui/compo
 import { useQuery } from "@tanstack/react-query";
 import { ChevronsUpDownIcon, XIcon } from "lucide-react";
 import { useState } from "react";
+import { Searching } from "#/components/searching";
 import { useBusinessPlace } from "#/lib/business-place";
 import { callOp } from "#/lib/operations";
 import { namingFields, useRecordNames, type When, withRepeatDetails } from "#/lib/record-names";
@@ -202,7 +203,7 @@ export function RecordSearch({
       />
       <CommandList className="max-h-60">
         {results.isFetching && hits.length === 0 ? (
-          <div className="px-3 py-2 text-sm text-muted-foreground">Searching…</div>
+          <Searching />
         ) : (
           <CommandEmpty>No matches.</CommandEmpty>
         )}

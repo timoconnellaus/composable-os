@@ -36,6 +36,7 @@ import { ItemRow } from "../native-base/item-row.tsx";
 import { List } from "../native-base/list.tsx";
 import { Banner, Notice } from "../native-base/notice.tsx";
 import { OptionRow } from "../native-base/option-row.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
 import { useWholeScreen } from "../native-base/whole-screen.ts";
@@ -112,7 +113,7 @@ export function EventPage({
             <Button quiet label={t("event.tryAgain")} onPress={() => void coming.refetch?.()} />
           </>
         ) : (
-          <Text tone="muted">Loading…</Text>
+          <PageSkeleton inPage shape="list" label={t("event.who")} />
         )}
       </Page>
     );

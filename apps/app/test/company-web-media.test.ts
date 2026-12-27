@@ -154,6 +154,26 @@ describe("a company's site shows a post's pictures through the template's media 
   });
 });
 
+// Stage 161: a member adds a photo of their proof on the company's own site.
+describe("a company's site sends a customer's photo to the host", () => {
+  const send = (init: RequestInit = {}, query = "use=private") =>
+    browse(`/api/v1/photos?${query}`, {
+      method: "POST",
+      body: new Uint8Array([1, 2, 3]),
+      ...init,
+      headers: { origin: WEB_ORIGIN, "content-type": "image/png", ...init.headers },
+    });
+  it("only from the site itself, and only for somebody signed in", async () => {
+    expect((await send({ headers: { origin: "https://evil.test" } })).status).toBe(403);
+    expect((await browse("/api/v1/photos", { method: "POST", body: "x" })).status).toBe(403);
+    expect((await browse("/api/v1/photos")).status).toBe(405);
+    // It reaches the host, which takes no visitor's.
+    const visitor = await send();
+    expect(visitor.status).toBeGreaterThanOrEqual(400);
+    expect(await visitor.json()).toMatchObject({ error: { code: expect.any(String) } });
+  });
+});
+
 // Stage 44 step 5: the template's route for a signed agreement's PDF forwards GET only, an
 // acceptance's id only, with the customer's cookie; whose it may be is the host's answer.
 describe("a company's site forwards a signed agreement's PDF to the host", () => {

@@ -12,7 +12,7 @@ import { Card } from "../ui-card/card.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { NeedsPick } from "../ui-needs-pick/needs-pick.tsx";
 
-type Hooks = Pick<MembershipsHooks, "useNeedsChoices" | "usePassType" | "useSavePassType">;
+type Hooks = Pick<MembershipsHooks, "useNeedsChoices" | "usePassType" | "useSavePassTypeRecord">;
 
 export function PassTypeNeeds({
   memberships,
@@ -28,7 +28,7 @@ function Needs({ memberships, passTypeId }: { memberships: Hooks; passTypeId: st
   const id = useId();
   const choices = memberships.useNeedsChoices();
   const passType = memberships.usePassType(passTypeId);
-  const save = memberships.useSavePassType();
+  const save = memberships.useSavePassTypeRecord();
   // What was saved here, until the page reads the record again.
   const [saved, setSaved] = useState<{ needs: unknown } | null>(null);
   if (choices.isPending || passType.isPending) return null;

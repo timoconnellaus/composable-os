@@ -44,7 +44,7 @@ Web. A signed-in customer's tickets, for a site (stage 27). [The block](/referen
 
 ### ticketing-native-events
 
-Native. The events coming up, as cards on a tab of the app (a gym's Home): a wide picture, the name, when it is, and "You're going" once a place is booked. [The block](/reference/blocks/ticketing-native-events/).
+Native. The next event, as a card on Home among the posts (ADR 2160): a wide picture, the name, when it is, and "You're going" once a place is booked. [The block](/reference/blocks/ticketing-native-events/).
 
 <img class="cos-screen cos-screen-native" src="/screens/ticketing-native-events.png" alt="ticketing-native-events, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 

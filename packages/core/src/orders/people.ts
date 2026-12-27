@@ -233,6 +233,13 @@ async function limitsOf(db: Kysely<CoreDatabase>, object: ObjectDefinition, reco
   };
 }
 
+/** What a named place's limits count over: a ticket type's event. */
+export const bookedAt = async (
+  db: Kysely<CoreDatabase>,
+  object: ObjectDefinition,
+  recordId: string,
+) => (await limitsOf(db, object, recordId)).of;
+
 export const bookedBy = (buyer: { personId: string | null; email: string | null }) =>
   buyer.personId ?? `email:${buyer.email ?? ""}`;
 

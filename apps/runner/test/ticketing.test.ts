@@ -512,6 +512,7 @@ function hostClient(
       mutationKey: [name],
       mutationFn: (input: unknown) => run(name, input, ctx),
     })) as TicketingClient["mutation"],
+    call: ((name: string, input: unknown) => run(name, input, ctx)) as TicketingClient["call"],
   };
 }
 

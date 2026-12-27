@@ -13,10 +13,15 @@ import { toast } from "sonner";
 import { EmptyState, ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { formatDateTime } from "#/lib/format";
+import { opensWith, read } from "#/lib/page-reads";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/support-access")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "list" },
+  loader: (page) =>
+    opensWith(page, [
+      page.context.isAdmin && !page.context.support && read("support.grant.list", {}),
+    ]),
   component: SupportAccessPage,
 });
 

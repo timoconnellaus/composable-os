@@ -52,6 +52,8 @@ export interface HolderStorage {
   /** The state column and the live states, or none (always live). */
   live?: { column: string; states: readonly string[] } | undefined;
   emptyIsUnlimited: boolean;
+  /** The column saying when its days begin: `staff` pays for nothing until `from` is written. */
+  waitsForStaff?: string | undefined;
 }
 
 const q = (value: string) => `'${value.replaceAll("'", "''")}'`;
@@ -84,8 +86,19 @@ export function termsSyncStatements(
   const instant = (bound: HolderStorage["from"]) =>
     bound && !bound.date ? t(bound.column) : "NULL";
   const day = (bound: HolderStorage["from"]) => (bound?.date ? t(bound.column) : "NULL");
-  const live = storage.live
-    ? `CASE WHEN ${t(storage.live.column)} IN (${storage.live.states.map(q).join(", ") || "NULL"}) THEN true ELSE false END`
+  const conditions = [
+    ...(storage.live
+      ? [`${t(storage.live.column)} IN (${storage.live.states.map(q).join(", ") || "NULL"})`]
+      : []),
+    // Started by staff alone (ADR 2420): until they do, nothing can be spent, at any door.
+    ...(storage.waitsForStaff && storage.from
+      ? [
+          `(${t(storage.waitsForStaff)} IS DISTINCT FROM 'staff' OR ${t(storage.from.column)} IS NOT NULL)`,
+        ]
+      : []),
+  ];
+  const live = conditions.length
+    ? `CASE WHEN ${conditions.join(" AND ")} THEN true ELSE false END`
     : "true";
   const person = `CASE WHEN ${t(storage.person)} <> '' THEN ${t(storage.person)} END`;
   const where = target === "all" ? "true" : "t.id = ?";

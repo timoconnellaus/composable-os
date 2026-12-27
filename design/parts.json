@@ -5048,6 +5048,117 @@
       ]
     },
     {
+      "name": "LoadMore",
+      "ref": "packages/ui/src/components/load-more.tsx#LoadMore",
+      "variants": [
+        {
+          "values": {
+            "fetching": "false"
+          },
+          "props": {
+            "fetching": false
+          }
+        },
+        {
+          "values": {
+            "fetching": "true"
+          },
+          "props": {
+            "fetching": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "PageSkeleton",
+      "ref": "packages/ui/src/components/page-skeleton.tsx#PageSkeleton",
+      "variants": [
+        {
+          "values": {
+            "shape": "list",
+            "inPage": "true"
+          },
+          "props": {
+            "shape": "list",
+            "label": "Classes today",
+            "inPage": true
+          }
+        },
+        {
+          "values": {
+            "shape": "board"
+          },
+          "props": {
+            "shape": "board",
+            "label": "Pipelines"
+          }
+        },
+        {
+          "values": {
+            "shape": "table"
+          },
+          "props": {
+            "shape": "table",
+            "label": "Pipelines"
+          }
+        },
+        {
+          "values": {
+            "shape": "calendar"
+          },
+          "props": {
+            "shape": "calendar",
+            "label": "Pipelines"
+          }
+        },
+        {
+          "values": {
+            "shape": "form"
+          },
+          "props": {
+            "shape": "form",
+            "label": "Pipelines"
+          }
+        },
+        {
+          "values": {
+            "shape": "record"
+          },
+          "props": {
+            "shape": "record",
+            "label": "Pipelines"
+          }
+        },
+        {
+          "values": {
+            "shape": "cards"
+          },
+          "props": {
+            "shape": "cards",
+            "label": "Pipelines"
+          }
+        },
+        {
+          "values": {
+            "shape": "stack"
+          },
+          "props": {
+            "shape": "stack",
+            "label": "Pipelines"
+          }
+        },
+        {
+          "values": {
+            "shape": "list"
+          },
+          "props": {
+            "shape": "list",
+            "label": "Pipelines"
+          }
+        }
+      ]
+    },
+    {
       "name": "Skeleton",
       "ref": "packages/ui/src/components/skeleton.tsx#Skeleton",
       "variants": [
@@ -7282,6 +7393,85 @@
           "values": {},
           "props": {
             "title": "This class is now full"
+          },
+          "width": 358
+        }
+      ]
+    },
+    {
+      "name": "Native / PageSkeleton",
+      "ref": "blocks/native-base/page-skeleton.tsx#PageSkeleton",
+      "native": true,
+      "variants": [
+        {
+          "values": {
+            "shape": "list"
+          },
+          "props": {
+            "shape": "list",
+            "label": "your bookings"
+          },
+          "width": 358
+        },
+        {
+          "values": {
+            "shape": "feed"
+          },
+          "props": {
+            "shape": "feed",
+            "label": "posts"
+          },
+          "width": 358
+        },
+        {
+          "values": {
+            "shape": "cards"
+          },
+          "props": {
+            "shape": "cards",
+            "label": "courses"
+          },
+          "width": 358
+        },
+        {
+          "values": {
+            "shape": "record"
+          },
+          "props": {
+            "shape": "record",
+            "label": "the coach"
+          },
+          "width": 358
+        },
+        {
+          "values": {
+            "shape": "form"
+          },
+          "props": {
+            "shape": "form",
+            "label": "the form"
+          },
+          "width": 358
+        },
+        {
+          "values": {
+            "shape": "calendar"
+          },
+          "props": {
+            "shape": "calendar",
+            "label": "classes"
+          },
+          "width": 358
+        },
+        {
+          "values": {
+            "shape": "list",
+            "inPage": "true"
+          },
+          "props": {
+            "shape": "list",
+            "label": "your time off",
+            "inPage": true
           },
           "width": 358
         }

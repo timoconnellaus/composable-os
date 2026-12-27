@@ -25,6 +25,9 @@ const on: TimetableHandlers = {
   confirmCancel: none,
   keep: none,
   see: none,
+  answer: none,
+  leave: none,
+  tellMe: none,
   ask: none,
   takeBack: none,
 };

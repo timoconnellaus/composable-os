@@ -67,7 +67,7 @@ describe("the shipped products", () => {
     }
   });
 
-  it("give a gym owner the 20 places (ADR 1000's, Screens, and Classes and People split as the slices need) and a coach the 6, in order", () => {
+  it("give a gym owner the 20 places (ADR 1000's, Screens, and Classes and People split as the slices need) and a coach the 7, in order", () => {
     const label = (key: string) => gym.menu.places.find((p) => p.key === key)?.label;
     expect(gym.menu.menus.admin?.map(label)).toEqual([
       "Today",
@@ -96,6 +96,7 @@ describe("the shipped products", () => {
       "Timetable",
       "Programs",
       "Members",
+      "Community",
       "My shifts",
       "To read",
     ]);
@@ -501,6 +502,7 @@ describe("the product check (stage 81 step 2)", () => {
         "bookings.label",
         "bookings.staffmember",
         "bookings.closure",
+        "bookings.term",
       ].map(
         (list) =>
           `packs.bookings: set-up list ${list} has a place and the product neither holds nor leaves it`,
@@ -838,7 +840,7 @@ describe("a side menu (ADR 2700)", () => {
       ).toContain('two of its views are "posts"');
       expect(
         broken((side) => {
-          const page = area(side, "money").pages[0];
+          const page = area(side, "today").pages[0];
           Object.assign(page?.holds[0] as object, { shown: "any" });
         }).join("\n"),
       ).toContain("on a page without views");
@@ -870,6 +872,43 @@ describe("a side menu (ADR 2700)", () => {
           Object.assign(area(side, "equipment").pages[0] as object, { views: false });
         }).join("\n"),
       ).toContain("equipment.fault");
+    });
+
+    it("lists what is owed and what is written in, saying only what those lines have", () => {
+      const overdue = (change: (page: Side["areas"][0]["pages"][0]) => void) =>
+        broken((side) => {
+          const page = area(side, "money").pages[0];
+          if (page) change(page);
+        }).join("\n");
+      const row = (page: Side["areas"][0]["pages"][0]) =>
+        page.holds.find((tab) => "core" in tab && tab.core === "owing")?.row as object;
+      expect(overdue(() => {})).toBe("");
+      // A payment owed has no fields: its few words are all it can say, and its order is its own.
+      expect(
+        overdue((page) => Object.assign(row(page), { cells: { why: "description" } })),
+      ).toContain('core owing has no "description" to show in a mixed list');
+      expect(overdue((page) => Object.assign(row(page), { name: "person" }))).not.toBe("");
+      expect(overdue((page) => Object.assign(row(page), { at: "since" }))).not.toBe("");
+      // Nor can a list say what only a payment owed has.
+      expect(
+        website((page) =>
+          Object.assign(page.holds[0]?.row as object, { cells: { state: "#amount" } }),
+        ),
+      ).toContain('has no "#amount" to show in a mixed list');
+      expect(
+        website((page) => Object.assign(page.holds[0]?.row as object, { at: "nothing" })),
+      ).toContain('content.post has no field "nothing"');
+      // A line stands by a date. When the record was made is one, and is no field of the pack's.
+      expect(
+        website((page) => Object.assign(page.holds[0]?.row as object, { at: "title" })),
+      ).toContain('stands in the list by "title", which is no date');
+      expect(
+        website((page) => Object.assign(page.holds[0]?.row as object, { at: "createdAt" })),
+      ).toBe("");
+      // A core page with no lines of its own has no place in one.
+      expect(
+        overdue((page) => Object.assign(page.holds[0] as object, { core: "orders" })),
+      ).not.toBe("");
     });
 
     it("counts and lists only what there is", () => {

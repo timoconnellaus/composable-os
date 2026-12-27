@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [shop](/packs/shop/screens/) |
 | Add it | `cos add shop-checkout` |
 | Files | `checkout.tsx`, `LICENSE` |
-| Depends on | [ui-address-field](/reference/blocks/ui-address-field/), [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-hooks](/reference/blocks/ui-hooks/), [ui-input](/reference/blocks/ui-input/), [ui-radio-group](/reference/blocks/ui-radio-group/), [web-agree](/reference/blocks/web-agree/), [web-pay](/reference/blocks/web-pay/), [web-who-can](/reference/blocks/web-who-can/) |
+| Depends on | [ui-address-field](/reference/blocks/ui-address-field/), [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-hooks](/reference/blocks/ui-hooks/), [ui-input](/reference/blocks/ui-input/), [ui-radio-group](/reference/blocks/ui-radio-group/), [web-agree](/reference/blocks/web-agree/), [web-pay](/reference/blocks/web-pay/), [web-who-can](/reference/blocks/web-who-can/), [ui-page-skeleton](/reference/blocks/ui-page-skeleton/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-shop` |
 
 ## Operations it calls

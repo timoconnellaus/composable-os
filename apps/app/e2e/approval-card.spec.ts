@@ -1,8 +1,8 @@
 // COS-13: the approval card in a reviewer's words, on Today (mockup A, a day's-work screen). One
-// count of changes on the tile, the section heading and the sidebar; approving turns the card into
+// count of changes on the tile, the section heading and Today's line in the menu; approving turns the card into
 // its outcome, said once, in place: no buttons, no toast; at 390 its buttons are full width.
 import { expect, type Page, test } from "@playwright/test";
-import { expectNoHorizontalScroll, isPhone, open, sliceLink } from "./helpers.ts";
+import { expectNoHorizontalScroll, isPhone, open, waitingOnToday } from "./helpers.ts";
 import { seedChangeSet } from "./mcp.ts";
 
 /** How many changes wait across the organisation, as the host counts them. */
@@ -14,11 +14,6 @@ async function hostCount(page: Page): Promise<number> {
   const body = (await response.json()) as { data?: { pendingCount: number } };
   expect(response.status(), JSON.stringify(body).slice(0, 300)).toBe(200);
   return body.data?.pendingCount ?? Number.NaN;
-}
-
-/** The count on Today's link across the top (stage 86; on a phone, the row under the bar). */
-async function sidebarCount(page: Page): Promise<string> {
-  return (await sliceLink(page, "today").getAttribute("data-count")) ?? "";
 }
 
 test("the approval card counts changes, and becomes its outcome when approved", {
@@ -39,7 +34,7 @@ test("the approval card counts changes, and becomes its outcome when approved", 
       `${n} change${n === 1 ? "" : "s"}`,
       { timeout: 2_000 },
     );
-    expect(await sidebarCount(page)).toBe(String(n));
+    expect(await waitingOnToday(page)).toBe(n);
   }).toPass({ timeout: 30_000 });
 
   const card = waiting.getByRole("region", { name: new RegExp(first.title) });

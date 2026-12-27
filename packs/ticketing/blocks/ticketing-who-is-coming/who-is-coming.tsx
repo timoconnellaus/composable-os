@@ -18,6 +18,7 @@ import {
   DialogTitle,
 } from "../ui-dialog/dialog.tsx";
 import { Field, FieldDescription, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { Textarea } from "../ui-textarea/textarea.tsx";
 
 /** As many letters as the host sends (events.ts). */
@@ -36,7 +37,7 @@ export function WhoIsComing({ ticketing, eventId }: { ticketing: Hooks; eventId:
   const callOff = ticketing.useCallOff();
   const [asking, setAsking] = useState<"message" | "off" | null>(null);
   const [said, setSaid] = useState<string | null>(null);
-  if (read.isPending) return <p aria-busy="true">Loading…</p>;
+  if (read.isPending) return <PageSkeleton inPage shape="list" label={t("staff.who")} />;
   if (read.error || !read.data) return <FieldError>{t("event.notLoaded")}</FieldError>;
   const { event, people, waiting, more } = read.data;
   const onSale = event.status === "on_sale";

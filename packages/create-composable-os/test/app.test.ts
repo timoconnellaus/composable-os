@@ -305,6 +305,20 @@ describe("the app's identity from product.ts (criteria 1 and 10)", () => {
       extra: { alerts: true },
       android: { googleServicesFile: expect.stringMatching(/google-services\.json$/) },
     });
+    // Where the phone is, only for an app that opens doors (stage 190): the others give up what
+    // Android would ask for.
+    expect(live).toMatchObject({
+      extra: { doors: false },
+      android: { blockedPermissions: expect.arrayContaining([expect.stringMatching(/LOCATION/)]) },
+    });
+    write("product.ts", before.replace('purchases: "none"', 'purchases: "none", doors: true'));
+    const opening = await appConfig({ COS_ENV: "live", COS_APP_BUILD: "9" });
+    write("product.ts", before);
+    expect(opening).toMatchObject({
+      extra: { doors: true },
+      ios: { infoPlist: { NSLocationWhenInUseUsageDescription: expect.stringContaining("door") } },
+    });
+    expect(opening.android).not.toHaveProperty("blockedPermissions");
     await expect(appConfig({ COS_ENV: "" })).rejects.toThrow(/name the app's environment/);
     // No host address is written in the app's own files: only product.ts holds it.
     const files: string[] = [];
@@ -403,9 +417,11 @@ function typeErrors(): string[] {
       "@composable-os/pack-*/messages": source("packs/*/messages/en.ts"),
       "lucide-react-native": source("blocks/node_modules/lucide-react-native"),
       "react-native-svg": source("blocks/node_modules/react-native-svg"),
+      // The camera, the pickers and the share sheet, which `cos add` puts in the app's package.json.
       "expo-document-picker": source("blocks/node_modules/expo-document-picker"),
       "expo-image-picker": source("blocks/node_modules/expo-image-picker"),
       "expo-media-library": source("blocks/node_modules/expo-media-library"),
+      "expo-sharing": source("blocks/node_modules/expo-sharing"),
     },
   });
   return ts
@@ -440,30 +456,40 @@ describe("the app's tabs (stage 141)", () => {
     const early = await cos(["add", "bookings-native-member-app"]);
     expect(early.code, early.output).toBe(0);
     expect(early.output).toContain(
-      "product.ts does not list programs, content, levels, memberships, ticketing",
+      "product.ts does not list programs, community, content, levels, memberships, ticketing",
     );
     expect(read(TABS)).toContain('["home", "account"]');
-    list("bookings", "memberships", "programs", "content", "levels", "ticketing");
+    list("bookings", "memberships", "programs", "content", "levels", "community", "ticketing");
     const added = await cos(["add", "bookings-native-member-app"]);
     expect(added.code, added.output).toBe(0);
     expect(added.output).toContain(`${TABS} now has the app's tabs`);
     expect(read(TABS)).toContain('["home", "book", "calendar", "training", "account"]');
     expect(read("blocks.lock.json")).toContain('"programs-native-training"');
     expect(read("blocks.lock.json")).toContain('"content-native-news"');
+    expect(read("blocks.lock.json")).toContain('"community-native-feed"');
+    expect(read("blocks.lock.json")).toContain('"community-native-seen"');
     expect(read("blocks.lock.json")).toContain('"levels-native-mine"');
     expect(read("blocks.lock.json")).toContain('"bookings-native-one-to-ones"');
     expect(read("blocks.lock.json")).toContain('"bookings-native-rooms"');
     expect(read("blocks.lock.json")).toContain('"ticketing-native-events"');
+    expect(read("blocks.lock.json")).toContain('"community-native-chats"');
+    // A doctor's letter (stage 177) and the file kept with a body scan (stage 172), from the
+    // phone's camera or files, with the words it asks by.
+    expect(read("apps/mobile/package.json")).toContain('"expo-image-picker"');
     // Paying by card in the app (stage 171).
     expect(read("blocks.lock.json")).toContain('"native-pay"');
     expect(read("blocks.lock.json")).toContain('"memberships-native-plans"');
+    // A coach's update may ask for a photo too: the phone is told why.
+    expect(read("blocks.lock.json")).toContain('"native-photos"');
+    const config = await appConfig({ COS_ENV: "live", COS_APP_BUILD: "9" });
+    expect(JSON.stringify(config.plugins)).toContain("To take a photo you want to add.");
     expect((await cos(["client", "generate"])).code).toBe(0);
     expect(typeErrors()).toEqual([]);
   }, 120_000);
 
   it("tabs the client has changed are never written over", async () => {
     await gym();
-    list("bookings", "memberships", "programs", "content", "levels", "ticketing");
+    list("bookings", "memberships", "programs", "content", "levels", "community", "ticketing");
     write(TABS, `${read(TABS)}\n// ours\n`);
     const added = await cos(["add", "bookings-native-member-app"]);
     expect(added.code, added.output).toBe(0);

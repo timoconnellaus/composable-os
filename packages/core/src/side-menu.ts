@@ -1,6 +1,6 @@
 // The one side menu (ADR 2700): the caller's areas, each with its pages, arranged from the places
-// `buildPlaces` already gave it. `places.mine` answers with it only for a business whose switch is
-// on (`sideMenuOn`, product.ts) and whose product has one.
+// `buildPlaces` already gave it. `places.mine` answers with it for every business: by the product's
+// own side menu, or by `PLAIN_SIDE_MENU` for a product that wrote none.
 //
 // It decides no right. What it may show is `held`: for a pack's role, what its places hold and
 // nothing else (the app opens a pack role's addresses from those same places); for the rest, what
@@ -12,11 +12,14 @@
 // the settings menu.
 import {
   ACCESS_PAGES,
+  type AccessPageId,
   type Menu,
   PLATFORM_PAGES,
   type PlaceItem,
+  type PlatformPageId,
   type PlaceTab as ProductTab,
   SIDE_BAR_MAX,
+  SIDE_ROW_PAGES,
   SIDE_SETTINGS_PAGE,
   type SideCreate,
   type SideMenu,
@@ -47,8 +50,10 @@ export interface MySideView {
   count: boolean;
   /** The records it lists: what is counted, and what the page's mixed list reads. Null: a core page's. */
   reads: { object: string; filter: ViewFilter | null } | null;
-  /** Its lines in the page's mixed list; null, none. */
-  row: { kind: string; name: string | null; cells: Record<string, string> } | null;
+  /** The core page the mixed list reads its lines from, where it is one. */
+  core: "owing" | "inbox" | null;
+  /** Its lines in the page's mixed list; null, none. `at`: the field they stand in order of. */
+  row: { kind: string; name: string | null; cells: Record<string, string>; at: string } | null;
 }
 
 export interface MySideTab extends PlaceTab {
@@ -66,6 +71,8 @@ export interface MySidePage extends MyPlace {
   columns: { key: string; label: string }[] | null;
   /** The words of the mixed list's button for making one of them. */
   add: string | null;
+  /** The mixed list is oldest first. */
+  oldest: boolean;
 }
 
 /** The address of a page's mixed list. */
@@ -120,8 +127,43 @@ export interface MySideMenu {
   } | null;
 }
 
+/**
+ * The side menu of a product that wrote none, and of a host with no product: it names no area, so
+ * each of the caller's places is an area of its own, its tabs over its one page.
+ */
+export const PLAIN_SIDE_MENU: SideMenu = {
+  areas: [],
+  add: [
+    { key: "person", label: "Person", icon: "user-plus", create: "person" },
+    { key: "organisation", label: "Organisation", icon: "building-2", create: "organisation" },
+    { key: "task", label: "Task", icon: "check", create: "task" },
+  ],
+  roles: { admin: { areas: [], bar: [], add: ["person", "organisation", "task"] } },
+  settings: {
+    back: "Back",
+    groups: [
+      { label: "Your business", rest: true, items: [] },
+      {
+        label: "People and access",
+        items: (Object.keys(ACCESS_PAGES) as AccessPageId[]).map((access) => ({
+          access,
+          label: ACCESS_PAGES[access].label,
+        })),
+      },
+      {
+        label: "Platform",
+        items: (Object.keys(PLATFORM_PAGES) as PlatformPageId[]).map((platform) => ({
+          platform,
+          label: PLATFORM_PAGES[platform].label,
+        })),
+      },
+    ],
+  },
+};
+
 export interface BuildSideInput {
-  menu: Menu & { sideMenu: SideMenu };
+  /** The product's menu; null with no product. */
+  menu: Menu | null;
   /** As `buildPlaces`. */
   role: string;
   packRole: boolean;
@@ -144,7 +186,7 @@ const settingsRoute = (group: string) => `/settings/business/${group}`;
 
 export function buildSideMenu(input: BuildSideInput): MySideMenu {
   const { menu, role, packRole, offers, places, settings } = input;
-  const side = menu.sideMenu;
+  const side = menu?.sideMenu ?? PLAIN_SIDE_MENU;
 
   /** Today's tabs by the ref of each part: a tab that gained parts (Today's page) keeps them. */
   const tabs = new Map<string, PlaceTab>();
@@ -190,6 +232,10 @@ export function buildSideMenu(input: BuildSideInput): MySideMenu {
             }
           : null;
     const readable = reads !== null || part?.kind === "core";
+    const core =
+      part?.kind === "core" && !packRole && Object.hasOwn(SIDE_ROW_PAGES, part.ref)
+        ? (part.ref as MySideView["core"])
+        : null;
     const { row } = said;
     return {
       ...tab,
@@ -197,8 +243,16 @@ export function buildSideMenu(input: BuildSideInput): MySideMenu {
         shown: said.shown === "any" && !readable ? "always" : (said.shown ?? "always"),
         count: readable && (said.count ?? false),
         reads,
+        core,
         row:
-          row && reads ? { kind: row.kind, name: row.name ?? null, cells: { ...row.cells } } : null,
+          row && (reads || core)
+            ? {
+                kind: row.kind,
+                name: row.name ?? null,
+                cells: { ...row.cells },
+                at: row.at ?? "createdAt",
+              }
+            : null,
       },
     };
   };
@@ -214,11 +268,13 @@ export function buildSideMenu(input: BuildSideInput): MySideMenu {
       label: page.all.label,
       route: mixedRoute(page.key),
     };
-    const view: MySideView = { shown: "always", count: false, reads: null, row: null };
+    const view: MySideView = { shown: "always", count: false, reads: null, core: null, row: null };
     return [{ ...tabOf([part], page.all.label), view }, ...views];
   };
 
-  const inPlaces = new Set(menu.places.flatMap((p) => p.holds.flatMap(tabItems).map(refOf)));
+  const inPlaces = new Set(
+    (menu?.places ?? []).flatMap((p) => p.holds.flatMap(tabItems).map(refOf)),
+  );
   // Everything the side menu names, whoever sees it: never placed again as something extra.
   const named = new Set<string>([SIDE_SETTINGS_PAGE]);
   /** The area each named thing is in. */
@@ -280,6 +336,7 @@ export function buildSideMenu(input: BuildSideInput): MySideMenu {
                 .map((c) => ({ ...c }))
             : null,
         add: mixed ? (page.all?.add ?? null) : null,
+        oldest: mixed && (page.all?.oldest ?? false),
       });
     }
     if (!pages.length) continue;
@@ -325,7 +382,7 @@ export function buildSideMenu(input: BuildSideInput): MySideMenu {
     add,
     bar: more ? order.slice(0, SIDE_BAR_MAX - 1) : order,
     more,
-    settings: hasSettings ? settingsMenu(input, held, named) : null,
+    settings: hasSettings ? settingsMenu(input, side.settings, held, named) : null,
   };
 }
 
@@ -368,6 +425,7 @@ function addExtras(
           views: false,
           columns: null,
           add: null,
+          oldest: false,
         });
       }
       continue;
@@ -391,6 +449,7 @@ function addExtras(
           views: false,
           columns: null,
           add: null,
+          oldest: false,
         },
       ],
       settings: null,
@@ -417,11 +476,11 @@ function packsOf(pages: readonly MySidePage[]): string[] {
  * what the place of Settings gained. The full list of settings stays the page Settings opens on.
  */
 function settingsMenu(
-  { menu, places, settings, platform, isAdmin }: BuildSideInput,
+  { places, settings, platform, isAdmin }: BuildSideInput,
+  side: SideMenu["settings"],
   held: (item: PlaceItem) => PlacePart | null,
   named: ReadonlySet<string>,
 ): NonNullable<MySideMenu["settings"]> {
-  const side = menu.sideMenu.settings;
   const core = new Set(
     settings.flatMap((g) => g.entries.filter((e) => e.kind === "core").map((e) => e.ref)),
   );

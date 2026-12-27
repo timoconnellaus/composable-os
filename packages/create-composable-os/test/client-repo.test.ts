@@ -2118,7 +2118,9 @@ describe("blocks (criterion 10)", () => {
       "ui-button",
       "ui-field",
       "ui-label",
+      "ui-page-skeleton",
       "ui-separator",
+      "ui-skeleton",
       "ui-utils",
     ]);
   });

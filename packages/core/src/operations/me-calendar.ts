@@ -24,6 +24,13 @@ const entry = z.object({
     self: z.boolean().describe("Yours; otherwise a child's you act for"),
     name: z.string().nullable().describe("The child's first name; null for yours"),
   }),
+  with: z
+    .object({
+      self: z.boolean().describe("You"),
+      name: z.string().describe("Their first name"),
+    })
+    .nullable()
+    .describe("Who comes with them, the adult with a child; null when nobody has to"),
   state: z
     .enum(CALENDAR_WORDS)
     .describe(

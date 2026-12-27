@@ -2,7 +2,6 @@
 // refuse them. One shape for every such rule: the call carries `anyway`, with a reason when they
 // give one; it is a person's act, never an AI's or an automation's; and what was let past is kept
 // where the thing itself is kept (a booking's own fields), and in the audit log with the call.
-import type { Anyway } from "@composable-os/sdk";
 import { ForbiddenError } from "../errors.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import type { HandlerContext } from "../operation.ts";
@@ -30,7 +29,7 @@ export function assertPersonLetsPast(ctx: HandlerContext): void {
 /** The rules of `rules` that `anyway` names, for a person on the staff; none when it is not given. */
 export function letPast<R extends string>(
   ctx: Pick<HandlerContext, "principal" | "actor">,
-  anyway: Anyway | undefined,
+  anyway: { rules: readonly string[] } | undefined,
   rules: readonly R[],
 ): readonly R[] {
   if (!anyway) return [];

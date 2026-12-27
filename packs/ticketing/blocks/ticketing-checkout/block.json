@@ -24,7 +24,8 @@
     "ui-radio-group",
     "web-agree",
     "web-pay",
-    "web-who-can"
+    "web-who-can",
+    "ui-page-skeleton"
   ],
   "packages": {
     "@composable-os/client": "*",

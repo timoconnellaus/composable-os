@@ -273,6 +273,14 @@ describe("a client product's environments (ADR 0450)", () => {
         environments: { staging: { live: false, gatekeepers: fakePush }, live: {} },
       }),
     ).toBeTruthy();
+    // And the made-up doors (ADR 2500): a live host opens a real lock, or none.
+    const fakeDoors = { doors: { DOORS_PROVIDER: "fake" } };
+    expect(() =>
+      defineClientProduct({
+        ...gym,
+        environments: { staging: { gatekeepers: fakeDoors }, live: {} },
+      }),
+    ).toThrow(/environment staging is live and turns on the made-up doors/);
     expect(() => defineClientProduct({ ...gym, environments: { live: { live: false } } })).toThrow(
       /cannot be marked live: false/,
     );

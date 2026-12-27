@@ -15,6 +15,11 @@ Amended 2026-12-25 by [ADR 2030](2030-records-only-their-customer-and-their-coac
 own workouts and exercises are read by the coach a live assignment names, and by no other staff
 account, an admin included. A coach reads them and does not change them.
 
+Amended 2026-12-26 by [ADR 2360](2360-a-private-record-sent-to-someone-who-may-answer.md): the coach role
+also calls `photo.open`, answered only for a file a client sent that coach on a private record, and its
+pack's tools read their own pack's settings (`extensionSettings.mine`). A coach answers an update sent to
+them, and changes nothing else on it.
+
 ## Context
 The native coach's client view (`programs-native-coach-client`) and the session screen it opens
 need `record.list` on `programs.session` and logging for a named client (`personId` on the log
@@ -184,3 +189,9 @@ and not on Bookings' tools, which carry Bookings' part's limit to today. See
 Where this ADR says D1, read the client's Postgres schema, which the host reaches through
 Hyperdrive; the decision stands. D1's own limits no longer bind; the bounds set from them stay in
 the code as they are.
+
+## Amended 2026-12-26 (stage 172, [ADR 2320](2320-a-private-record-their-coach-may-write.md))
+
+The role reaches four photo operations (`photo.checkUpload`, `photo.upload`, `photo.open`,
+`photo.serve`) when its limit names an object whose every record is private and that has a private file
+field. An upload must be for somebody the holder looks after, and each file opened must be theirs.

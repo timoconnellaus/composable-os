@@ -25,6 +25,7 @@ import {
   SWEEP,
 } from "../agreements/copy.ts";
 import { type HostMailSettled, tryHostMail } from "../agreements/host-mail.ts";
+import { waiverUrl } from "../agreements/waiver-mail.ts";
 import { newId } from "../ids.ts";
 import type { HandlerContext } from "../operation.ts";
 import { sendHostEmail } from "../orders/gateway.ts";
@@ -76,10 +77,6 @@ export function queueFamilyMail(
 /** The page a parent or guardian signs on, on the host's own address. */
 export const signingUrl = (origin: string, id: string, token: string) =>
   `${origin.replace(/\/+$/, "")}/sign/${encodeURIComponent(id)}?token=${encodeURIComponent(token)}`;
-
-/** The page a guest reads and signs on for themselves, on the host's own address. */
-export const guestUrl = (origin: string, id: string, token: string) =>
-  `${origin.replace(/\/+$/, "")}/guest/${encodeURIComponent(id)}?token=${encodeURIComponent(token)}`;
 
 interface Mail {
   what: What;
@@ -267,7 +264,7 @@ async function guestMessage(
       "",
       "See your place, and read and sign anything we need from you before you come:",
       "",
-      guestUrl(at, place.id, mail.token),
+      waiverUrl(at, place.id, mail.token),
       "",
       "The link is yours alone, so don't pass it on. If you don't know who booked this, ignore this email.",
     ].join("\n"),

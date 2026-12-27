@@ -36,7 +36,7 @@ Native. "Before you go on" (stage 44 step 5), for the mobile app: after sign-in,
 
 Web. My agreements (stage 44 step 5), for the web: what the signed-in member, and each child linked to them, has agreed to (each document, the version, when, how and by whom), what is due (with a notice when a document changed and must be agreed to again), the signed PDF, and a health form's answers to update. [The block](/reference/blocks/web-my-agreements/).
 
-<img class="cos-screen" src="/screens/web-my-agreements.png" alt="web-my-agreements, drawn with dummy data" width="720" height="988" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/web-my-agreements.png" alt="web-my-agreements, drawn with dummy data" width="720" height="1070" loading="lazy" decoding="async" />
 
 ### native-my-agreements
 

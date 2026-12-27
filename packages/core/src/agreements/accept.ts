@@ -10,8 +10,10 @@
 // operations redact them (`redact`), and every message names the rule only.
 import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import { type Compilable, type CompiledQuery, type Kysely, sql } from "kysely";
+import { businessDayAt } from "../ages/store.ts";
 import { sha256Hex } from "../digest.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
+import { loadHealthSettings } from "../health/settings.ts";
 import { newId } from "../ids.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import { inProductWords } from "../product.ts";
@@ -19,6 +21,7 @@ import { isLiveDependant, linkGuardStatement } from "../visibility/guardians.ts"
 import { type Answer, AnswersError, checkAnswers, type Signature } from "./capture.ts";
 import { canonicalJson, type Question, readRev, versionIntact } from "./documents.ts";
 import { agreementsGuard, isMinor, monthsBefore, personFacts } from "./due.ts";
+import { dayAfter, ENDS_SOON_DAYS, endsAfter, loadRules } from "./rules.ts";
 
 type Db = Kysely<CoreDatabase>;
 
@@ -40,6 +43,8 @@ export interface AcceptRequest {
    * this very batch records, which the database checks. They are known by it alone.
    */
   signingId?: string | null;
+  /** A guest who signed from their own link (ADR 2381): the link this very batch marks signed. */
+  linkId?: string | null;
   /** The customer account that agreed (self or guardian), or null. */
   accountId?: string | null;
   email?: string | null;
@@ -94,7 +99,7 @@ export function grantedSql(permission: string) {
 }
 
 /** The staff users who may read health answers: admins, and anyone granted agreements:health. */
-async function healthReaders(db: Db): Promise<string[]> {
+export async function healthReaders(db: Db): Promise<string[]> {
   const { rows } = await sql<{ id: string }>`SELECT id FROM core_user
     WHERE kind = 'human' AND deactivated_at IS NULL AND pack_role IS NULL
       AND (role = 'admin' OR ${grantedSql("agreements:health")})
@@ -122,7 +127,9 @@ export async function healthYesNotice(
       to: readers.map((userId) => ({ userId })),
       type: "system.message",
       title: inProductWords("A {term:customer}'s health form needs a look"),
-      body: "Someone answered yes to a health question. Open Settings, Agreements, Health forms.",
+      body: (await loadHealthSettings(db)).on
+        ? "Someone answered yes to a health question. Open Today to read what waits for you."
+        : "Someone answered yes to a health question. Open Settings, Agreements, Health forms.",
       link: null,
       // Not shown by notification.list; one notice per acceptance.
       dedupeKey: `agreement-health:${acceptanceId}`,
@@ -287,6 +294,14 @@ export async function planAcceptance(
     });
   }
 
+  const { lastsMonths } = (await loadRules(db, [version.document_id]))(version.document_id);
+  // From the day it was signed, in the business's zone; for paper, the day on the form.
+  const today = facts?.today ?? (await businessDayAt(db, now));
+  const endsOn =
+    lastsMonths === null || version.kind === "health"
+      ? null
+      : endsAfter(request.paper?.signedOn ?? today, lastsMonths);
+
   if (request.idempotent && request.personId !== null) {
     // One too old to count is due again: the same answers are then a new acceptance, not a repeat.
     const cutoff = version.ask_again_months ? monthsBefore(now, version.ask_again_months) : null;
@@ -299,6 +314,10 @@ export async function planAcceptance(
       .where("a.by", "=", request.by)
       .where("a.erased_at", "is", null)
       .$if(cutoff !== null, (q) => q.where("a.accepted_at", ">", cutoff as string))
+      // One about to run out, or that has, is signed again for its next months.
+      .where((eb) =>
+        eb.or([eb("a.ends_on", "is", null), eb("a.ends_on", ">", dayAfter(today, ENDS_SOON_DAYS))]),
+      )
       .where((eb) =>
         request.by === "guardian"
           ? eb("a.agent_person_id", "=", request.agentPersonId ?? "")
@@ -340,6 +359,8 @@ export async function planAcceptance(
       by: request.by,
       agent_person_id: request.by === "guardian" ? (request.agentPersonId ?? null) : null,
       signing_id: request.by === "guardian" ? (request.signingId ?? null) : null,
+      link_id: request.by === "self" ? (request.linkId ?? null) : null,
+      ends_on: endsOn,
       account_id: request.accountId ?? null,
       order_id: request.by === "guest" ? (request.guest?.orderId ?? null) : null,
       subscription_checkout:

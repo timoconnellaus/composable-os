@@ -3,6 +3,7 @@
 import type { Gatekeeper } from "./gatekeeper.ts";
 import { accountingFakeGatekeeper } from "./modules/accounting.ts";
 import { googleGatekeeper, microsoftGatekeeper } from "./modules/calendar.ts";
+import { doorsGatekeeper } from "./modules/doors.ts";
 import { emailGatekeeper } from "./modules/email.ts";
 import { emailSendGatekeeper } from "./modules/email-send.ts";
 import { fakeGatekeeper } from "./modules/fake.ts";
@@ -23,6 +24,7 @@ export const GATEKEEPERS: readonly Gatekeeper[] = [
   microsoftGatekeeper,
   paymentsGatekeeper,
   pushGatekeeper,
+  doorsGatekeeper,
   textGatekeeper,
   webhookGatekeeper,
 ];

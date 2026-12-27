@@ -13,7 +13,12 @@
 // - `family_too_old`: what happens to a plan someone is getting too old for; no row: ask the family.
 // - `family_tell_weeks`: how many weeks before they are told; no row: 4.
 // - `family_sign_in_from`: the youngest with a sign-in of their own; no row: 13.
+// - `adult_under`: under this age an adult must be with them (ADR 2270); no row: off.
+// - `adult_most`: how many children one adult can bring; no row: 2.
+// - `adult_place`: whether that adult needs a place of their own; no row: they just stay.
+//   What gives none of its own (a class type, a room) has these three.
 import { type CoreDatabase, jsonColumn } from "@composable-os/db";
+import { ADULT_MOST_MAX, ADULT_PLACES, ADULT_UNDER_MAX, type AdultPlace } from "@composable-os/sdk";
 import type { Kysely } from "kysely";
 import { z } from "zod";
 import type { HandlerContext } from "../operation.ts";
@@ -61,6 +66,28 @@ export const signInFromSchema = z
   .max(18)
   .describe("The youngest who may have a sign-in of their own, in years");
 
+export const ADULT_UNDER_SETTING = "adult_under";
+export const ADULT_MOST_SETTING = "adult_most";
+export const ADULT_PLACE_SETTING = "adult_place";
+export const DEFAULT_ADULT_MOST = 2;
+
+export const adultUnderSchema = z
+  .number()
+  .int()
+  .min(1)
+  .max(ADULT_UNDER_MAX)
+  .nullable()
+  .describe("Under this age an adult must be with them, in years; null for no age");
+export const adultMostSchema = z
+  .number()
+  .int()
+  .min(1)
+  .max(ADULT_MOST_MAX)
+  .describe("How many children one adult can bring");
+export const adultPlaceSchema = z
+  .enum(ADULT_PLACES)
+  .describe("stays: the adult takes no place; place: they need one of their own");
+
 export interface AgeSettings {
   joinFrom: number | null;
   signingAge: 16 | 18;
@@ -69,6 +96,9 @@ export interface AgeSettings {
   tooOld: TooOld;
   tellWeeks: number;
   signInFrom: number;
+  adultUnder: number | null;
+  adultMost: number;
+  adultPlace: AdultPlace;
 }
 
 export const DEFAULT_TELL_WEEKS = 4;
@@ -83,6 +113,9 @@ const KEYS = {
   tooOld: TOO_OLD_SETTING,
   tellWeeks: TELL_WEEKS_SETTING,
   signInFrom: SIGN_IN_FROM_SETTING,
+  adultUnder: ADULT_UNDER_SETTING,
+  adultMost: ADULT_MOST_SETTING,
+  adultPlace: ADULT_PLACE_SETTING,
 } as const satisfies Record<keyof AgeSettings, string>;
 
 export async function loadAgeSettings(db: Kysely<CoreDatabase>): Promise<AgeSettings> {
@@ -108,6 +141,9 @@ export async function loadAgeSettings(db: Kysely<CoreDatabase>): Promise<AgeSett
     tooOld: or(tooOldSchema, TOO_OLD_SETTING, "ask"),
     tellWeeks: or(tellWeeksSchema, TELL_WEEKS_SETTING, DEFAULT_TELL_WEEKS),
     signInFrom: or(signInFromSchema, SIGN_IN_FROM_SETTING, DEFAULT_SIGN_IN_FROM),
+    adultUnder: or(adultUnderSchema, ADULT_UNDER_SETTING, null),
+    adultMost: or(adultMostSchema, ADULT_MOST_SETTING, DEFAULT_ADULT_MOST),
+    adultPlace: or(adultPlaceSchema, ADULT_PLACE_SETTING, "stays"),
   };
 }
 

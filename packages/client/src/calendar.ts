@@ -20,7 +20,6 @@ import {
   plural,
   todayIn,
 } from "./display.ts";
-import { ApiError } from "./errors.ts";
 import {
   type ClientHolding,
   type PackClient,
@@ -28,6 +27,7 @@ import {
   type UseMutation,
   type UseQuery,
 } from "./hooks.ts";
+import { type DeviceKeep, type DeviceStorage, hostRefused } from "./keep.ts";
 
 // --- What the host answers ------------------------------------------------------------------------
 
@@ -56,6 +56,8 @@ export interface CalendarEntry {
   /** Who runs it: a coach's name. */
   who: string | null;
   person: { id: string; self: boolean; name: string | null };
+  /** Who comes with them, the adult with a child: the customer (`self`) or another, by first name. */
+  with?: { self: boolean; name: string } | null;
   state: CalendarState;
   /** The section of My account its pack shows it in (`bookings.mine`), or null. */
   section: string | null;
@@ -258,6 +260,13 @@ export function childrenKey(children: CalendarAnswer["children"]): string | null
   return children.length ? namesInWords(children.map((c) => c.name)) : null;
 }
 
+/** Whose an entry is, on its row: "Ava", or "Ava, with you". Null for the customer's own. */
+export function entryWhose(entry: CalendarEntry): string | null {
+  const { person, with: by } = entry;
+  if (!by) return person.self ? null : person.name;
+  return `${person.name ?? CALENDAR_SAYS.you}, with ${by.self ? "you" : by.name}`;
+}
+
 // --- The list -------------------------------------------------------------------------------------
 
 export interface CalendarDay {
@@ -363,7 +372,6 @@ export const CALENDAR_SAYS = {
   previous: "Previous month",
   next: "Next month",
   nothing: "Nothing booked",
-  loading: "Loading your calendar…",
   failed: "We could not load your calendar.",
   again: "Try again",
   whose: "For",
@@ -441,7 +449,6 @@ export function calendarLinkOpen(url: string): string {
 export const CALENDAR_LINK_SAYS = {
   about:
     "Get a private link for your phone's calendar app. What you and your children have booked then shows there, and stays right when it changes.",
-  loading: "Loading…",
   make: "Get my link",
   open: "Open in my calendar",
   copy: "Copy the link",
@@ -461,22 +468,11 @@ export const CALENDAR_LINK_SAYS = {
 
 // --- Kept on the device ----------------------------------------------------------------------------
 
-/** Somewhere to keep the last answers: AsyncStorage's shape, and localStorage's. */
-export interface CalendarStorage {
-  getItem(key: string): string | null | Promise<string | null>;
-  setItem(key: string, value: string): void | Promise<void>;
-  removeItem(key: string): void | Promise<void>;
-}
+/** Somewhere to keep the last answers. */
+export type CalendarStorage = DeviceStorage;
 
-/** Where an app keeps the last calendar it read, to show it with no signal. */
-export interface CalendarKeep {
-  storage: CalendarStorage;
-  /**
-   * The storage key: one for each signed-in person and host, so nobody is shown another's. The app
-   * calls `forgetCalendar` with it when they sign out.
-   */
-  key: string;
-}
+/** Where an app keeps the last calendar it read. It calls `forgetCalendar` when they sign out. */
+export type CalendarKeep = DeviceKeep;
 
 interface Kept {
   from: string;
@@ -484,10 +480,6 @@ interface Kept {
   at: string;
   answer: CalendarAnswer;
 }
-
-/** The host judged the call and turned it down (signed out, not allowed): nothing kept is shown. */
-const isAnswer = (error: unknown) =>
-  error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 429;
 
 async function readKept(keep: CalendarKeep): Promise<Kept[]> {
   try {
@@ -514,7 +506,7 @@ export async function readCalendar(
   try {
     answer = await read();
   } catch (error) {
-    if (!keep || isAnswer(error)) throw error;
+    if (!keep || hostRefused(error)) throw error;
     const kept = (await readKept(keep)).find((k) => k.from === range.from);
     if (!kept) throw error;
     return { ...kept.answer, keptAt: kept.at };

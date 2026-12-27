@@ -22,6 +22,7 @@ import { Badge } from "../ui-badge/badge.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { ItemSheet } from "../ui-item-sheet/item-sheet.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { DetailItem, DetailList } from "../ui-record/record.tsx";
 import {
   Select,
@@ -297,7 +298,7 @@ export function CardSheet({
         )
       }
     >
-      {detail.isPending && <p aria-busy="true">Loading…</p>}
+      {detail.isPending && <PageSkeleton inPage shape="form" label="the card" />}
       {!detail.isPending && !data && (
         <FieldError>This card could not be loaded. Try again soon.</FieldError>
       )}

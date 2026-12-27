@@ -20,6 +20,7 @@ import { useEffect, useId, useState } from "react";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 
 export type HelpCentreHooks = Pick<
   KnowledgeHooks,
@@ -89,9 +90,11 @@ export function HelpSearch({
           onChange={(e) => setQ(e.target.value)}
         />
       </Field>
+      {settled && found.isPending ? (
+        <PageSkeleton inPage shape="list" label="what matches" />
+      ) : null}
       {settled ? (
         <div aria-live="polite">
-          {found.isPending ? <p aria-busy="true">Searching…</p> : null}
           {found.error ? (
             <FieldError>We could not search just now. Try again in a moment.</FieldError>
           ) : null}
@@ -149,7 +152,7 @@ export function TopicPages({
     sort: { field: "order", direction: "asc" },
     limit: 100,
   });
-  if (pages.isPending) return <p aria-busy="true">Loading…</p>;
+  if (pages.isPending) return <PageSkeleton inPage shape="list" label="the pages" />;
   if (pages.error) return <FieldError>We could not load these pages. Try again soon.</FieldError>;
   const items = (pages.data?.items ?? []).filter((p): p is Published => slugOf(p) !== null);
   if (!items.length) return <EmptyState title="No pages here yet." />;
@@ -191,7 +194,7 @@ export function HelpCentre({
         {title}
       </h1>
       <HelpSearch knowledge={knowledge} hrefOf={hrefOf} />
-      {topics.isPending ? <p aria-busy="true">Loading the topics…</p> : null}
+      {topics.isPending ? <PageSkeleton inPage shape="list" label="the topics" /> : null}
       {topics.error ? (
         <FieldError>We could not load the help topics. Try again in a moment.</FieldError>
       ) : null}
@@ -231,7 +234,7 @@ export function HelpTopicPage({
   hrefOf?: (slug: string) => string;
 }) {
   const topics = knowledge.useHelpTopics();
-  if (topics.isPending) return <p aria-busy="true">Loading…</p>;
+  if (topics.isPending) return <PageSkeleton inPage shape="list" label="the pages" />;
   const topic = topics.data?.topics.find((t) => t.slug === slug);
   if (topics.error || !topic) return <FieldError>This topic is not here.</FieldError>;
   return (

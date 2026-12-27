@@ -248,9 +248,9 @@ function MergeChooser({
       </div>
     );
   }
-  if (records.isError || !survivor || !merged || !choices) {
-    return <FieldError>{records.isError ? errorMessage(records.error) : "Loading…"}</FieldError>;
-  }
+  if (records.isError) return <FieldError>{errorMessage(records.error)}</FieldError>;
+  if (!survivor || !merged || !choices)
+    return <FieldError>One of these two is no longer here. Close this and look again.</FieldError>;
 
   const differing = differingFields(survivor, merged);
   const same = MERGE_FIELDS[object].filter((f) => !differing.includes(f));

@@ -29,6 +29,7 @@ import { SearchIcon, UsersIcon } from "lucide-react";
 import { useContext, useDeferredValue, useState } from "react";
 import { useOp } from "#/lib/query";
 import { EmptyState, ErrorState } from "../empty-state.tsx";
+import { PersonPrivateChats } from "../inbox/private-chats.tsx";
 import { useMyScreens } from "../screens/screens.tsx";
 import { PersonOnHoldLine } from "./person-hold.tsx";
 
@@ -95,6 +96,7 @@ const STATE_WORDS: Record<string, string> = {
   waiting: "Waiting list",
   cancelled: "Cancelled",
   late_cancelled: "Cancelled late",
+  lost: "Cancelled",
   cancelled_by_us: "Class cancelled",
   excused: "Excused",
   moved: "Moved",
@@ -160,6 +162,10 @@ export function CoachPersonBasics({ id }: { id: string }) {
           until={person.onHold.until}
           zone={person.onHold.timezone}
         />
+      ) : null}
+
+      {person.looksAfter ? (
+        <PersonPrivateChats personId={person.id} name={person.name ?? "them"} />
       ) : null}
 
       <section className="grid gap-2" aria-labelledby="basics-holds">

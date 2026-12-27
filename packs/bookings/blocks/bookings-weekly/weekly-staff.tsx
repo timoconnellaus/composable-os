@@ -3,6 +3,9 @@
 // they have every week. No drawing shows these: they are made from the shared parts, as the class
 // list beside them is. Whether each week can be booked is the host's to say, by the person's own rules.
 import {
+  type AdultAnswer,
+  type AdultRefused,
+  adultAsk,
   type BookingsHooks,
   dayAndClock,
   everyDay,
@@ -11,9 +14,11 @@ import {
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { useState } from "react";
+import { AdultStep } from "../bookings-parts/adult-step.tsx";
 import { StopQuestion } from "../bookings-parts/stop-question.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { QueueGroup, RowAction, WorkRow } from "../ui-queue/queue.tsx";
 import { SearchSelect } from "../ui-search-select/search-select.tsx";
 
@@ -130,10 +135,13 @@ export function ClassWeekly({
   const set = bookings.useRepeatSetFor();
   const [query, setQuery] = useState("");
   const [person, setPerson] = useState<{ id: string; name: string } | null>(null);
+  // Which adult comes with a child every week (stage 167): asked for, and what was answered.
+  const [adult, setAdult] = useState<AdultRefused | null>(null);
+  const [comes, setComes] = useState<AdultAnswer>({});
   const [said, setSaid] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const found = bookings.useFindPeople({ query });
-  if (read.isPending) return <p aria-busy="true">{t("gym.repeat.staff.loading")}</p>;
+  if (read.isPending) return <PageSkeleton inPage shape="list" label={t("gym.repeat.everyWeek")} />;
   if (read.error || !read.data) return <FieldError>{t("gym.repeat.staff.notRead")}</FieldError>;
   const { repeats, at } = read.data;
   const people = (found.data?.people ?? []).map((one) => ({
@@ -142,14 +150,20 @@ export function ClassWeekly({
     ...(one.name && one.email ? { detail: one.email } : {}),
   }));
 
-  async function add(who: { id: string; name: string }) {
+  async function add(who: { id: string; name: string }, answered: AdultAnswer = {}) {
+    const given = { ...comes, ...answered };
+    setComes(given);
+    setAdult(null);
     setSaid(null);
     setProblem(null);
     try {
-      const answer = await set.mutateAsync({ classId, personId: who.id });
-      if (answer.result === "refused") setProblem(answer.message);
+      const answer = await set.mutateAsync({ classId, personId: who.id, ...given });
+      const asked = adultAsk(answer);
+      if (asked) setAdult(asked);
+      else if (answer.result === "refused") setProblem(answer.message);
       else {
         setPerson(null);
+        setComes({});
         setSaid(t("gym.repeat.staff.set", { name: who.name, day: weekdayName(answer.weekday) }));
       }
     } catch {
@@ -187,6 +201,8 @@ export function ClassWeekly({
               onValueChange={(id) => {
                 const one = people.find((p) => p.value === id);
                 if (one) setPerson({ id: one.value, name: one.label });
+                setAdult(null);
+                setComes({});
               }}
             />
           </Field>
@@ -198,6 +214,18 @@ export function ClassWeekly({
             {t("gym.repeat.bookEvery", { day: weekdayName(at.weekday) })}
           </Button>
         </div>
+      ) : null}
+      {adult && person ? (
+        <AdultStep
+          key={`${person.id}:${adult.reason}`}
+          asked={adult}
+          busy={set.isPending}
+          {...(at
+            ? { continueLabel: t("gym.repeat.bookEvery", { day: weekdayName(at.weekday) }) }
+            : {})}
+          onAnswer={(answer) => void add(person, answer)}
+          onCancel={() => setAdult(null)}
+        />
       ) : null}
       {problem ? <FieldError>{problem}</FieldError> : null}
       {said ? <p role="status">{said}</p> : null}
@@ -214,7 +242,7 @@ export function ClassWeekly({
 export function PersonWeekly({ bookings, personId }: { bookings: Hooks; personId: string }) {
   const read = bookings.useRepeatsFor({ personId });
   const [said, setSaid] = useState<string | null>(null);
-  if (read.isPending) return <p aria-busy="true">{t("gym.repeat.staff.loading")}</p>;
+  if (read.isPending) return <PageSkeleton inPage shape="list" label={t("gym.repeat.everyWeek")} />;
   if (read.error || !read.data) return <FieldError>{t("gym.repeat.staff.notRead")}</FieldError>;
   const { repeats } = read.data;
   return (

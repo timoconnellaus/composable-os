@@ -15,6 +15,8 @@
 // The tools in tools.ts compose the host's operations and add no rules of their own.
 import {
   AGES,
+  AGES_ADULT,
+  adultFields,
   ageFields,
   defineExtension,
   knowField,
@@ -41,6 +43,9 @@ import {
 
 /** Who can buy a ticket: anyone on a plan, not chosen plans, which are another pack's. */
 const { plans: _plans, ...BUYERS } = WHO_CAN_FIELDS;
+/** Whether a young child needs an adult there. Nothing is ticked: an event has its own words. */
+const { bookingTick: _tick, ...WITH_ADULT } = adultFields();
+const AGES_WITH_ADULT = { ...AGES, adult: AGES_ADULT.adult };
 
 export default defineExtension({
   id: "ticketing",
@@ -379,13 +384,15 @@ export default defineExtension({
         },
         balanceDue: { type: "date", label: "Balance due" },
         ...ageFields(),
+        ...WITH_ADULT,
         ...needsField(),
         ...whoFields(),
       },
       // Who can have one (stage 170, ADR 2300), their ages (2041) and what they need first (2170):
       // asked of everybody booked in that the host knows (ADR 2433). A guest's age is the door's.
       whoCan: BUYERS,
-      ages: AGES,
+      // A young child needs an adult on the same booking (ADR 2270), where the business says so.
+      ages: AGES_WITH_ADULT,
       needs: NEEDS,
       capacity: { places: "places", pool: "event", show: "low", lowAt: 10 },
       // Where agreement may be needed (stage 44, ADR 0641): nothing is attached by default, so a
@@ -702,6 +709,7 @@ export default defineExtension({
       block: "ticketing-who-is-coming",
       export: "WhoIsComing",
       width: "narrow",
+      skeleton: "list",
       opens: ["whoIsComing", "checkIn"],
       record: { object: "ticketing.event", as: "eventId", tab: "going" },
     },

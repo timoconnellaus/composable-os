@@ -18,6 +18,7 @@ import {
   agreeInput,
   dueForRefusal,
   dueReasonWords,
+  endsSoonWords,
   forgetAfter,
   type RefusedDocument,
 } from "@composable-os/client";
@@ -48,7 +49,8 @@ const keyOf = (step: Step) => `${step.person.personId}:${step.item.version.id}`;
 
 /** Why it is asked again, when it is. */
 function lineOf({ item }: Step): string | null {
-  const again = item.reason === "agree_again" || item.reason === "ask_again";
+  if (item.endsOn) return endsSoonWords(item.endsOn);
+  const again = ["agree_again", "ask_again", "ended"].includes(item.reason);
   return again ? dueReasonWords(item.reason) : null;
 }
 
@@ -93,7 +95,7 @@ export function AgreementStep({
    */
   onAgreed: (result: { agreed: boolean; told: boolean }) => Promise<void> | void;
 }) {
-  const due = agreements.useDue();
+  const due = agreements.useDue(documents.map((d) => d.documentId));
   const accept = agreements.useAccept();
   const [drafts, setDrafts] = useState<Record<string, AgreeDraft>>({});
   const empty = useRef(new Map<string, AgreeDraft>());

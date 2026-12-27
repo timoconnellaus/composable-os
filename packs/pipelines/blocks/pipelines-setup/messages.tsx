@@ -24,6 +24,7 @@ import {
 import { Button } from "../ui-button/button.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { PageHeader } from "../ui-page-layout/page-layout.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { SelectItem } from "../ui-select/select.tsx";
 import { SettingSentence } from "../ui-setting-sentence/setting-sentence.tsx";
 import { Textarea } from "../ui-textarea/textarea.tsx";
@@ -76,7 +77,7 @@ export function MessageSettings({
     <div className="flex flex-col">
       <PageHeader title="Messages" back={back} tabs={tabs} />
       <div className="grid max-w-3xl gap-6 p-4 sm:p-6">
-        {settings.isPending && <p aria-busy="true">Loading…</p>}
+        {settings.isPending && <PageSkeleton shape="form" label="the settings" />}
         {!settings.isPending && !data && (
           <FieldError>These settings could not be loaded. Try again soon.</FieldError>
         )}

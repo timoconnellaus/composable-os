@@ -113,6 +113,8 @@ describe("the appointment (manifest)", () => {
     ]);
     expect(into("cancelled_by_us")).toEqual([
       expect.objectContaining({ by: ["host"], tools: ["cancelAppointmentByUs"] }),
+      // One lost in a suspension (stage 180), where the business cancels it too.
+      expect.objectContaining({ from: "lost", by: ["host"] }),
     ]);
     // Never an appointment whose coach left (no coach).
     expect(states?.after).toEqual([

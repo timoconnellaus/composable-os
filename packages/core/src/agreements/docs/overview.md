@@ -4,7 +4,7 @@ title: Agreements
 summary: Documents a person agrees to or signs (terms, a waiver, health questions, a parent's consent), kept word for word for good, and enforced so nobody pays or books without what is due.
 stage: 44
 spec: docs/stages/44-agreements.md
-adrs: [0402, 0404, 0571, 0600, 0640, 0641, 0642, 0643, 0644, 0645, 0646, 0647, 0648, 0649, 0753, 0780, 1900]
+adrs: [0402, 0404, 0571, 0600, 0640, 0641, 0642, 0643, 0644, 0645, 0646, 0647, 0648, 0649, 0753, 0780, 1900, 2380, 2381]
 operations: [agreement., me.agreements., desk., handover., subscription.coolOff]
 blocks: [web-agree, native-agree, web-agreements-due, native-agreements-due, web-my-agreements, native-my-agreements]
 behaviours: [agreements, healthNotes]
@@ -68,6 +68,14 @@ which a pack cannot hook.
   person (Jobs' approving a variation, signing a job off). The customer accepts exactly what they
   were shown: the acceptance keeps its fingerprint and the snapshot, and what it covers is then
   held against every writer.
+- **How long, and who**: beside a document, not in its versions, the business says how many months a
+  signature lasts, who signs (members, visitors, guests, people who only watch) and whether staff
+  witness it. An acceptance keeps the day it ends. A signature made before a change keeps its own day
+  and never waits for a witness.
+- **Part**: a document signed together with another, for one location's extra words. Each keeps its own
+  version. Locations and parts are off until the business turns them on.
+- **Guest link**: an emailed link, open for two weeks, that lets an adult with no account read and
+  sign what is due for them.
 - **Hand-over page**: a page on the desk address, started by a person on the staff for one record,
   that opens once within 15 minutes on the business's phone, holding no sign-in.
 
@@ -126,7 +134,15 @@ which a pack cannot hook.
    answered for their child; the child and another guardian do not.
 11. **Cool off.** A new member ends a membership in the cooling-off period
    (`subscription.coolOff`); the refund waits for a person.
-12. **Keep and purge.** After erase, acceptances are kept for the retention period
+12. **Run out and sign again.** The rules are read and written with `agreement.rules` and
+    `agreement.rules.save`. Fourteen days before a signature ends the person is emailed once and sees
+    it in their account; after its last day it is due again.
+13. **Sign from a link.** Staff send it (`agreement.link.send`); the guest reads and signs
+    (`agreement.link.view`, `agreement.link.sign`), and the desk sees it on the person.
+14. **Witness.** Staff witness a signature (`agreement.witness`). Until then the person can book but not
+    get in. Whoever signed before the business asked for a witness needs none, and nobody witnesses
+    their own.
+15. **Keep and purge.** After erase, acceptances are kept for the retention period
     (`agreement.retention`, `agreement.setRetention`), held when needed (`agreement.kept.hold`)
     and purged after it (`agreement.purgeKept`).
 
@@ -147,7 +163,8 @@ Stage 44's steps 1 to 8, as the code has them:
 - a child asking a parent or guardian to agree, and words for a parent that name the child;
 - erase, merge, the Trash and retention;
 - record points (stage 39 step 4): the acceptance of a record with its fingerprint and snapshot,
-  the hold, the office's record, the hand-over page on the desk address and the copy.
+  the hold, the office's record, the hand-over page on the desk address and the copy;
+- how long a signature lasts, who signs, parts and locations, the witness and guest links (stage 178).
 
 Not in the code: a practitioner's consent as an acceptance (step 9, with stage 43), a copy to a
 member's previous address after an address change, a QR code for the desk session, and a record's

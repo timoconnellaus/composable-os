@@ -30,6 +30,8 @@ import {
 } from "@composable-os/client";
 import type { BookingsHooks, TimetableClass } from "@composable-os/pack-bookings/client";
 import {
+  type AdultRefused,
+  adultAsk,
   cancelledLine,
   classTime,
   coachOf,
@@ -38,15 +40,18 @@ import {
   opensLabel,
   placesLabel,
   refusalMessage,
+  useAdultAnswers,
   useBring,
 } from "@composable-os/pack-bookings/client";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { WhatToBring } from "../bookings-one-to-one-parts/what-to-bring.tsx";
+import { AdultStep } from "../bookings-parts/adult-step.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { GuestAgreementStep, MemberAgreementStep } from "../web-agree/agreement-step.tsx";
 import { BirthDateStep } from "../web-birth-date/birth-date-step.tsx";
 import { SignStep } from "../web-family/sign-step.tsx";
@@ -98,7 +103,7 @@ export function DropIn({
 }) {
   const timetable = bookings.useTimetable({ ...(from ? { from } : {}), ...(to ? { to } : {}) });
   const [chosen, setChosen] = useState<TimetableClass | null>(null);
-  if (timetable.isPending) return <p aria-busy="true">Loading the timetable…</p>;
+  if (timetable.isPending) return <PageSkeleton inPage shape="list" label="the timetable" />;
   if (timetable.error || !timetable.data) {
     return <FieldError>We could not load the timetable. Try again soon.</FieldError>;
   }
@@ -194,6 +199,9 @@ function PayForm({
   const [needs, setNeeds] = useState<(AgeRefusal & { personId: string }) | null>(null);
   // A parent or guardian signs first (ADR 2232).
   const [signs, setSigns] = useState<SigningRefusal | null>(null);
+  // Which adult comes with a child, or a tick (stage 167): asked for, and what they answered.
+  const [adult, setAdult] = useState<AdultRefused | null>(null);
+  const answers = useAdultAnswers({ useRef });
   const signing = signingHooksOf(bookings);
   // A visitor's agreements for this attempt: in this component's state only (never the app's
   // cache), kept if the payment cannot start so nothing is typed twice, forgotten once it starts,
@@ -216,6 +224,7 @@ function PayForm({
           classId: klass.id,
           ...bring.gear,
           ...(signedIn ? {} : { email }),
+          ...answers.of(klass.id),
           // A version replaced meanwhile: ask again with none, and the host names what is due now.
           ...(!signedIn && given && previous?.kind !== "read_again" ? { agreements: given } : {}),
         }),
@@ -239,6 +248,11 @@ function PayForm({
       const age = ageRefusal(held);
       if (bookings.useGiveBirthDate && asksBirthDate(age)) {
         setNeeds(age);
+        return;
+      }
+      const who = adultAsk(held);
+      if (who) {
+        setAdult(who);
         return;
       }
       if (held.result === "refused") {
@@ -307,6 +321,21 @@ function PayForm({
         onCancel={() => setNeeds(null)}
         onGiven={() => {
           setNeeds(null);
+          void pay();
+        }}
+      />
+    );
+  }
+  if (adult) {
+    return (
+      <AdultStep
+        asked={adult}
+        gear={{ bookings, classId: klass.id }}
+        continueLabel="Continue to payment"
+        onCancel={() => setAdult(null)}
+        onAnswer={(answer) => {
+          answers.add(klass.id, null, answer);
+          setAdult(null);
           void pay();
         }}
       />

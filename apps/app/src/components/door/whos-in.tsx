@@ -25,6 +25,7 @@ import { LocationPick, usePickedLocations } from "#/components/locations/locatio
 import { useBusinessZone } from "#/components/people/hold-access";
 import { RecordSearch } from "#/components/record-picker";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
+import { DoorsCard, useOpenDoors } from "./linked-doors.tsx";
 
 type Visit = CoreOutput<"visit.list">["items"][number];
 type Rule = NonNullable<CoreInput<"visit.checkIn">["anyway"]>["rules"][number];
@@ -46,6 +47,7 @@ export function WhosInScreen() {
     <div className="flex flex-col gap-4">
       <LocationPick value={location} onChange={setLocation} />
       <CheckSomeoneIn key={location} at={at} />
+      <DoorsCard at={at} />
       <InNow at={at} zone={zone} />
       <Stopped at={at} zone={zone} />
     </div>
@@ -239,13 +241,16 @@ function Stopped({ at, zone: own }: { at: At; zone: string | undefined }) {
   const usual = useBusinessZone();
   const zone = own ?? usual;
   const log = useOp("door.log", { ...at, what: "stopped", limit: 20 }, { refetchInterval: 30_000 });
+  const doors = useOpenDoors(at).length > 0;
   const today = (log.data?.items ?? []).filter((e) => Date.now() - Date.parse(e.at) < DAY_MS);
   if (!today.length) return null;
   return (
     <Card>
       <CardHeader>
         <CardTitle>Couldn't get in</CardTitle>
-        <CardDescription>In the last day, on their phone or at the tablet.</CardDescription>
+        <CardDescription>
+          In the last day, on their phone{doors ? ", at a door" : ""} or at the tablet.
+        </CardDescription>
       </CardHeader>
       <CardContent>
         <ul className="divide-y" aria-label="Couldn't get in">
@@ -260,7 +265,12 @@ function Stopped({ at, zone: own }: { at: At; zone: string | undefined }) {
                   {e.name}
                 </Link>
                 <p className="text-sm text-muted-foreground">
-                  {formatClock(e.at, zone)}, {e.tablet ? "at the tablet" : "on their phone"}
+                  {formatClock(e.at, zone)},{" "}
+                  {e.tablet
+                    ? "at the tablet"
+                    : doors
+                      ? "at a door or on their phone"
+                      : "on their phone"}
                 </p>
               </div>
               {e.reason ? <Badge variant="warning">{e.reason}</Badge> : null}

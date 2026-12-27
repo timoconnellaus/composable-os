@@ -34,6 +34,7 @@ Check a promo code against a basket before an order is started: whether it appli
 | `lines[].people[].personId` | string |   | min length 1, max length 64 | A child linked to the buyer. Left out with no name: the buyer |
 | `lines[].people[].name` | string |   | min length 1, max length 80 | A guest's name |
 | `lines[].people[].email` | string |   | max length 320 | The guest's address, which their own link is sent to |
+| `lines[].firstDay` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The first day of a pass whose buyer picks it (YYYY-MM-DD): from today, up to as many days ahead as the pass allows. Left out: today |
 
 ### Output
 

@@ -5,6 +5,7 @@ import type { TicketingHooks } from "@composable-os/pack-ticketing/client";
 import { formatMoney, orderStatus } from "@composable-os/pack-ticketing/client";
 import type { ReactNode } from "react";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 
 export function OrderConfirmation({
   ticketing,
@@ -18,7 +19,7 @@ export function OrderConfirmation({
   children?: ReactNode;
 }) {
   const { data, isPending, error } = ticketing.useOrder(order);
-  if (isPending) return <p aria-busy="true">Checking your order…</p>;
+  if (isPending) return <PageSkeleton inPage shape="record" label="your order" />;
   if (error || !data) return <FieldError>We could not find this order.</FieldError>;
   const status = orderStatus(data);
   const tax = data.taxAmount ?? 0;
@@ -26,7 +27,7 @@ export function OrderConfirmation({
     <section className="grid gap-3" aria-live="polite">
       <h2 className="text-xl font-semibold">{status.title}</h2>
       {status.waiting ? (
-        <p aria-busy="true">This usually takes a few seconds. You can leave this page open.</p>
+        <p>This usually takes a few seconds. You can leave this page open.</p>
       ) : null}
       <ul className="grid gap-1">
         {data.lines.map((line) => (

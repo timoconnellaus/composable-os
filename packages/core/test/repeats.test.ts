@@ -560,6 +560,32 @@ describe("booking a repeat as booking opens", () => {
     expect(await row(mine)).toMatchObject({ lastReason: "limit_at_once" });
   });
 
+  it("books nobody a health answer holds, says only that they are on hold, and goes on after", async () => {
+    const k = await kind();
+    const [first, second] = [await klass(k, TUE_10), await klass(k, TUE_17)];
+    const who = await member();
+    const id = await repeat(who.id, k, { waits: true });
+    await invoke("health.settings.set", { on: true }, context(admin));
+    const check = newId("healthCheck");
+    await rawSql.run(
+      `INSERT INTO core_health_check (id, person_id, source, need, state, opened_at)
+       VALUES (?, ?, 'hurt', 'letter', 'open', ?)`,
+      check,
+      who.id,
+      NOW,
+    );
+    try {
+      await tick(OPENS_10);
+      expect(await bookingsOn(first)).toEqual([]);
+      expect(await row(id)).toMatchObject({ lastReason: "person_on_hold" });
+      await rawSql.run("UPDATE core_health_check SET state = 'ok' WHERE id = ?", check);
+      await tick(sooner(TUE_10, 10));
+      expect((await bookingsOn(second)).map((r) => r.person)).toEqual([who.id]);
+    } finally {
+      await invoke("health.settings.set", { on: false }, context(admin));
+    }
+  });
+
   it("waits for a parent or guardian to sign for a child, and says so", async () => {
     const k = await kind();
     await klass(k, TUE_10);

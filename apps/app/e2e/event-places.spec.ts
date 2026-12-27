@@ -195,7 +195,7 @@ test("a member books an event for themselves and a guest, who signs by their own
     const own = theirs.getByRole("form", { name: /Event waiver/ });
     await own.getByRole("checkbox").check();
     await fillName(own, "Sam Example");
-    await own.getByRole("button", { name: "Agree" }).click();
+    await own.getByRole("button", { name: "Sign" }).click();
     await expect(theirs.getByText(/You've signed/)).toBeVisible();
 
     // Staff tick the guest in.

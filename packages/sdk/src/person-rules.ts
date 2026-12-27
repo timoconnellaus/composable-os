@@ -20,6 +20,10 @@ import { resolveFieldPath } from "./states.ts";
  *   limit on one person may list.
  * - `cancel`: the state the host moves a record into when staff put its Person on hold and choose
  *   to cancel what is booked. The host may move into it from the states of `enter`.
+ * - `lose`: the state the host moves a booked record into when a suspension takes it away (stage 180,
+ *   ADR 2401): its place is free for someone else and what it used stays spent. Reached from a state of
+ *   `enter`, and left only for `cancel`, when staff take the suspension back.
+ * - `again`: the record's own fields copied to a new one when what a suspension took is booked again.
  * - `anyway`: the read-only multi-select that keeps the rules a person on the staff let them past
  *   (`anywayFields`, which keeps the reason beside it). Without it nobody may book anyway.
  * - `came`: the state that says the Person came (stage 169, ADR 2290). A record entering it is a
@@ -38,6 +42,8 @@ export interface PersonRulesSpec {
   zone?: string;
   what?: readonly string[];
   cancel?: string;
+  lose?: string;
+  again?: readonly string[];
   anyway?: string;
   came?: { state: string; ends: string; at?: string; paid?: { amount: string; at: string } };
 }
@@ -54,6 +60,8 @@ export const personRulesManifestSchema = z
     zone: path.optional(),
     what: z.array(path).min(1).max(4).optional(),
     cancel: state.optional(),
+    lose: state.optional(),
+    again: z.array(local).min(1).max(20).optional(),
     anyway: local.optional(),
     came: z
       .object({
@@ -103,9 +111,30 @@ export function checkObjectPersonRules(
     if (rules.cancel !== undefined && !hostReaches(rules.cancel)) {
       contract(`${at}.cancel`, `The host cannot move ${name} into "${rules.cancel}" from enter`);
     }
+    if (rules.lose !== undefined) {
+      const { lose, cancel } = rules;
+      const comesBack = states.moves.some(
+        (move) =>
+          move.to === cancel &&
+          move.by.includes("host") &&
+          (Array.isArray(move.from) ? move.from : [move.from]).includes(lose),
+      );
+      if (!hostReaches(lose) || !comesBack) {
+        contract(
+          `${at}.lose`,
+          `The host must be able to move ${name} into "${lose}" from enter, and from it into cancel`,
+        );
+      }
+    }
     if (rules.came && !hostReaches(rules.came.state)) {
       contract(`${at}.came`, `The host cannot move ${name} into "${rules.came.state}" from enter`);
     }
+  }
+  if (rules.again && !rules.again.includes(rules.person)) {
+    contract(`${at}.again`, `again must copy "${rules.person}": who it is for`);
+  }
+  for (const field of rules.again ?? []) {
+    if (!own(field)) contract(`${at}.again`, `"${field}" is not a field of ${name}`);
   }
   const starts = resolveFieldPath(m, object, rules.at);
   if (starts?.type !== "datetime" || starts.many) {

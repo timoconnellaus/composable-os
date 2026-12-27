@@ -23,6 +23,7 @@ import {
 } from "@composable-os/pack-memberships/client";
 import { t } from "@composable-os/pack-memberships/messages";
 import { cn } from "../ui-utils/utils.ts";
+import { noticeLabel } from "./cancelling.tsx";
 import type { WhoChoices } from "./price-row.tsx";
 
 /** What a plan gives, in a line, from what is typed. */
@@ -44,10 +45,13 @@ export function PlanPreview({
   form,
   currency,
   who,
+  leavingOn,
 }: {
   form: PlanForm;
   currency: string | null;
   who: WhoChoices;
+  /** Notice is asked for: while it is off, members do not see it. */
+  leavingOn: boolean;
 }) {
   const named = (choices: WhoChoices["plans"]) => new Map(choices.map((c) => [c.value, c.label]));
   const names = { proofs: named(who.proofs), plans: named(who.plans) };
@@ -100,7 +104,7 @@ export function PlanPreview({
                   <span className="flex min-w-0 flex-col">
                     <span className="text-sm font-medium">{lengthWords(price)}</span>
                     <span className="text-xs text-muted-foreground">
-                      {[forOf(p.who), afterFormWords(form, p, currency)]
+                      {[forOf(p.who), afterFormWords(form, p, currency, leavingOn)]
                         .filter(Boolean)
                         .join(" · ")}
                     </span>
@@ -132,6 +136,12 @@ export function PlanPreview({
                   </span>
                 </div>
               ))}
+              {leavingOn && form.noticeCount ? (
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="shrink-0">{t("gym.memberships.plans.previewNotice")}</span>
+                  <span className="text-right font-medium">{noticeLabel(form)}</span>
+                </div>
+              ) : null}
             </div>
             <div className="mt-auto rounded-full bg-primary px-4 py-2.5 text-center text-sm font-medium text-primary-foreground">
               {trial > 0

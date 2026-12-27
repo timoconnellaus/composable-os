@@ -1,0 +1,20 @@
+{
+  "name": "native-chat",
+  "pack": null,
+  "skin": "native",
+  "operations": ["chat.mine", "chat.get", "chat.send", "chat.markRead", "chat.report"],
+  "files": [
+    "chat-page.tsx",
+    "chat-row.tsx",
+    "message-sheet.tsx",
+    "messages.tsx",
+    "private-chat.tsx",
+    "use-kept.ts",
+    "LICENSE"
+  ],
+  "dependsOn": ["native-base"],
+  "packages": {
+    "@composable-os/client": "*",
+    "lucide-react-native": "1.67.0"
+  }
+}

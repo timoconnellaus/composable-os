@@ -306,6 +306,8 @@ async function runStep(
     throw error;
   }
   if (step.op === FAIL_CHARGE_STEP) return failCharge(ctx, input as { subscriptionId: string });
+  // A pause of a subscription whose payment's events are still arriving waits for them.
+  if (step.op === "subscription.pause") await started(ctx, input as { id: string });
   const at = step.at;
   const nested: NestedInvocation =
     step.actor === "host"
@@ -469,18 +471,19 @@ async function waited(ctx: HandlerContext, dataset: string, key: string): Promis
  * step waits.
  */
 async function failCharge(ctx: HandlerContext, input: { subscriptionId: string }): Promise<void> {
+  const ref = await started(ctx, { id: input.subscriptionId });
+  await stepPretendSubscription(ctx.integrations, await paymentsTarget(ctx.db), ref, "fail");
+}
+
+/** The provider's name for a subscription, once the events of its first payment have arrived. */
+async function started(ctx: HandlerContext, { id }: { id: string }): Promise<string> {
   const row = await ctx.db
     .selectFrom("core_subscription")
     .select("provider_ref")
-    .where("id", "=", input.subscriptionId)
+    .where("id", "=", id)
     .executeTakeFirst();
   if (!row?.provider_ref) throw new NotYet();
-  await stepPretendSubscription(
-    ctx.integrations,
-    await paymentsTarget(ctx.db),
-    row.provider_ref,
-    "fail",
-  );
+  return row.provider_ref;
 }
 
 const jobOut = z.object({
@@ -806,6 +809,9 @@ async function removeOne(
       { id, name: list.name, steps: list.steps, active: false, schedule: null },
       nested,
     );
+  } else if (object === "agreementDocument") {
+    // Retired, not deleted, as staff retire one.
+    await ctx.pipeline.invoke("agreement.retire", { documentId: id }, nested);
   } else if (object.includes("."))
     await ctx.pipeline.invoke("record.delete", { object, id }, nested);
   else throw new ValidationError(`No way to remove a demo's ${object}`);
@@ -927,7 +933,7 @@ export const demoClear = defineOperation({
  */
 const KEPT: Readonly<Record<string, string>> = {
   order:
-    "Orders paid through the pretend provider stay in Payments → Orders, as every paid order does: they are the books.",
+    "Orders paid through the pretend provider stay, as every paid order does: they are the books.",
   "orderSetting:currency":
     "The order currency the demo set stays: the orders it paid for are in it.",
 };
@@ -976,6 +982,14 @@ async function stillThere(ctx: HandlerContext, object: string, id: string): Prom
       .where("id", "=", id)
       .executeTakeFirst();
     return Boolean(row) && row?.state !== "ended" && !row?.cancel_at_period_end;
+  }
+  if (object === "agreementDocument") {
+    const row = await ctx.db
+      .selectFrom("core_agreement_document")
+      .select("state")
+      .where("id", "=", id)
+      .executeTakeFirst();
+    return Boolean(row) && row?.state !== "retired";
   }
   const table =
     object === "person"

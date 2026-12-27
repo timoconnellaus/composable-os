@@ -23,11 +23,11 @@ Sign what the business asks of you, from the link to the place somebody booked f
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `id` | string | yes | min length 1, max length 64 | The place's id (opn_…), from the link |
-| `token` | string | yes | min length 1, max length 128 | The token from the link |
+| `token` | string | yes | max length 128 | The token in the link |
 | `adult` | `true` | yes |   | They said they are 18 or over |
+| `typedName` | string | yes | min length 1, max length 200 | The name the person typed beside the box: personal data, never shown to an AI |
 | `agreements` | array of object | yes | at least 1, at most 20 |   |
 | `agreements[].versionId` | string | yes | min length 1, max length 64 | The version read (agv_…) |
-| `agreements[].typedName` | string | yes | min length 1, max length 200 | The name the person typed beside the box: personal data, never shown to an AI |
 | `agreements[].signature` | object |   |   | A drawn signature as strokes in a 1000 by 400 box: personal data |
 | `agreements[].signature.width` | `1000` | yes |   |   |
 | `agreements[].signature.height` | `400` | yes |   |   |
@@ -60,7 +60,7 @@ See the place somebody booked for you, from the link you were given: what it is 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `id` | string | yes | min length 1, max length 64 | The place's id (opn_…), from the link |
-| `token` | string | yes | min length 1, max length 128 | The token from the link |
+| `token` | string | yes | max length 128 | The token in the link |
 
 ### Output
 

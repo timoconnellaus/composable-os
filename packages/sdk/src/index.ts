@@ -4,6 +4,7 @@
 //   export default defineExtension({ id: "example", version: "1.0.0", contractVersion: 1, ... });
 export { z } from "zod";
 export * from "./acknowledge.ts";
+export * from "./adult-refusal.ts";
 export * from "./age-words.ts";
 export * from "./ages.ts";
 export * from "./ages-refusal.ts";
@@ -21,6 +22,7 @@ export * from "./buying.ts";
 export * from "./by-hand.ts";
 export * from "./by-location.ts";
 export * from "./calendar-entry.ts";
+export * from "./cancel-rule.ts";
 export * from "./capacity.ts";
 export * from "./checklists.ts";
 export * from "./circle.ts";
@@ -38,6 +40,7 @@ export {
   formatDay,
   formatMinuteOfDay,
   formatRate,
+  momentAt,
   type PaidEvery,
   priceWords,
   todayIn,
@@ -53,6 +56,7 @@ export * from "./keeps-hours.ts";
 export * from "./layouts.ts";
 export * from "./limits.ts";
 export * from "./located.ts";
+export * from "./make-ups.ts";
 export * from "./manifest.ts";
 export * from "./measures.ts";
 export * from "./media.ts";

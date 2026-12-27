@@ -1,0 +1,11 @@
+{
+  "name": "native-account-warnings",
+  "pack": null,
+  "skin": "native",
+  "operations": ["me.warnings", "me.warning.answer"],
+  "files": ["warnings.tsx", "LICENSE"],
+  "dependsOn": ["native-base"],
+  "packages": {
+    "@composable-os/client": "*"
+  }
+}

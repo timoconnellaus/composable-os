@@ -25,6 +25,7 @@ import { View } from "react-native";
 import { Button } from "../native-base/button.tsx";
 import { Field } from "../native-base/field.tsx";
 import { List } from "../native-base/list.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Row } from "../native-base/row.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
@@ -133,13 +134,14 @@ export function MyAvailabilityScreen({
     }
   }
 
+  if (me.isPending)
+    return (
+      <Screen title="My availability">
+        <PageSkeleton shape="form" label="your availability" />
+      </Screen>
+    );
   return (
     <Screen title="My availability">
-      {me.isPending ? (
-        <Text tone="muted" accessibilityRole="progressbar">
-          Loading…
-        </Text>
-      ) : null}
       {me.error ? <Text accessibilityRole="alert">{rosterRefusal(me.error).message}</Text> : null}
       <Text>Times are in {zone}. Only you and whoever rosters see this.</Text>
       {said ? <Text accessibilityRole="alert">{said}</Text> : null}
@@ -260,11 +262,7 @@ export function MyAvailabilityScreen({
         <Button label="Add time off" busy={away.isPending} onPress={submit} />
       </View>
       <Text accessibilityRole="header">My time off</Text>
-      {list.isPending ? (
-        <Text tone="muted" accessibilityRole="progressbar">
-          Loading…
-        </Text>
-      ) : null}
+      {list.isPending ? <PageSkeleton inPage shape="list" label="your time off" /> : null}
       {list.data ? (
         <List empty="None from today on.">
           {list.data.items.map((item) => (

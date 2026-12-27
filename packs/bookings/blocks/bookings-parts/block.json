@@ -4,6 +4,7 @@
   "skin": "web",
   "operations": [],
   "files": [
+    "adult-step.tsx",
     "class-sheet.tsx",
     "staff-lines.tsx",
     "stop-question.tsx",
@@ -15,12 +16,18 @@
     "LICENSE"
   ],
   "dependsOn": [
+    "bookings-one-to-one-parts",
     "ui-alert",
     "ui-button",
+    "ui-checkbox",
     "ui-dialog",
+    "ui-field",
+    "ui-input",
     "ui-item-sheet",
     "ui-page-layout",
+    "ui-page-skeleton",
     "ui-queue",
+    "ui-radio-group",
     "ui-record",
     "ui-utils"
   ],

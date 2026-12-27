@@ -8,6 +8,7 @@ import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { Starts } from "./starts.tsx";
 
 export function Today({
@@ -44,7 +45,7 @@ export function Today({
           }}
         />
       ) : null}
-      {today.isPending ? <p aria-busy="true">Loading your day…</p> : null}
+      {today.isPending ? <PageSkeleton inPage shape="list" label="your day" /> : null}
       {today.error ? <FieldError>We could not load your sessions.</FieldError> : null}
       {today.data && !today.data.sessions.length ? (
         <EmptyState title="Nothing planned for this day." />

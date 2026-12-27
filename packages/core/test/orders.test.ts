@@ -157,8 +157,10 @@ describe("prices are the host's (criterion 3)", () => {
     const line = schema.properties.lines?.items?.properties ?? {};
     // Stage 183: `people` is who is coming (ADR 2433). `amount` and `gift` are what the buyer
     // says they pay (ADR 2432), refused by every record that does not ask for one.
+    // `firstDay` is the first day of a pass that lets its buyer pick one (stage 182, ADR 2420).
     expect(Object.keys(line).sort()).toEqual([
       "amount",
+      "firstDay",
       "gift",
       "id",
       "object",

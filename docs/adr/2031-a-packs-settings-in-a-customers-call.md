@@ -20,6 +20,10 @@ is what the pack's reviewed tool answers.
 
 A setting's value is never a secret (secrets are environment only), so no setting is marked as readable.
 
+*Note, 2026-12-26 (stage 172):* a coach's tool call reads its own pack's settings the same way. A
+second operation only a tool may call sits beside it, `record.adultMayKeep`
+([ADR 2320](2320-a-private-record-their-coach-may-write.md)).
+
 ## Amended 2026-12-26 (stage 186, ADR 2462): a visitor's call too
 
 `extensionSettings.mine` is open to `public` as well: anybody may open a coach's page on the website, and

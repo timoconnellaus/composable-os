@@ -24,11 +24,20 @@ import {
   spansProblem,
 } from "#/components/settings/opening-hours";
 import { OperationCallError } from "#/lib/operations";
+import { opensWith, read } from "#/lib/page-reads";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/opening-hours/$date")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "form" },
   validateSearch: locationSearch,
+  loaderDeps: ({ search }) => ({ ...search }),
+  loader: (page) =>
+    opensWith(page, [
+      read("openingHours.get", page.deps),
+      DATE.test(page.params.date) &&
+        read("openingHours.day.get", { date: page.params.date, ...page.deps }),
+      read("location.list", {}),
+    ]),
   component: SpecialDayPage,
 });
 

@@ -523,7 +523,7 @@ const deskItem = z.object({
   forName: z.string().describe("Whose it is, by given name"),
   documentId: z.string(),
   title: z.string(),
-  reason: z.enum(["never", "agree_again", "ask_again", "guardian"]),
+  reason: z.enum(["never", "agree_again", "ask_again", "guardian", "ended", "witness"]),
   version: versionOut,
 });
 

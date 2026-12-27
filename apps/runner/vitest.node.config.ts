@@ -39,6 +39,9 @@ export default defineNodeTestConfig({
     // The push module's fake provider (stage 148).
     PUSH_PROVIDER: "fake",
     PUSH_FAKE_SECRET: "fake-push-test-secret",
+    // The doors module's made-up company (stage 190).
+    DOORS_PROVIDER: "fake",
+    DOORS_FAKE_SECRET: "fake-doors-test-secret",
     // The email-send module (stage 73 step 6): the domains a sender may use and the colleagues'.
     // No AWS keys: SES is signed with the box's role, which the fake SES answers for
     // (test/fake-ses.ts), so nothing else in the suite reaches AWS.

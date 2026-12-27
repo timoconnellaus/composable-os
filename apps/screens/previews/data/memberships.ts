@@ -3,6 +3,7 @@ import type {
   CoolingOffStatus,
   MembershipSubscription,
   MembershipsOperations,
+  SubscriptionLeaving,
 } from "@composable-os/pack-memberships/client";
 import { at, dayAfter, TODAY } from "../../src/fake.ts";
 
@@ -25,6 +26,16 @@ const anyDay = {
   locations: [],
   locationNames: null,
 };
+/** A pass that starts when it is bought, for classes: what every one was before stage 182. */
+const usualPass = {
+  covers: [],
+  sessionUses: null,
+  starts: "bought" as const,
+  startWithinMonths: null,
+  firstDayAhead: null,
+};
+/** Held already, its days begun. */
+const begun = { covers: [], sessionUses: null, days: null, waits: null, startBy: null };
 
 export const plans: Out<"x.memberships.plans"> = {
   currency: "GBP",
@@ -47,6 +58,8 @@ export const plans: Out<"x.memberships.plans"> = {
           count: 2,
           lengthUnit: "none",
           length: null,
+          contract: false,
+          stops: false,
           next: null,
           ...forAnyone,
         },
@@ -83,6 +96,8 @@ export const plans: Out<"x.memberships.plans"> = {
           count: 1,
           lengthUnit: "none",
           length: null,
+          contract: false,
+          stops: false,
           next: null,
           ...forAnyone,
           offer: { title: "New here", usual: 5900, amount: 1475, payments: 2, gift: null },
@@ -114,6 +129,8 @@ export const plans: Out<"x.memberships.plans"> = {
           count: 2,
           lengthUnit: "none",
           length: null,
+          contract: false,
+          stops: false,
           next: null,
           ...forAnyone,
         },
@@ -124,6 +141,8 @@ export const plans: Out<"x.memberships.plans"> = {
           count: 2,
           lengthUnit: "months",
           length: 12,
+          contract: true,
+          stops: false,
           next: null,
           ...forAnyone,
         },
@@ -134,6 +153,8 @@ export const plans: Out<"x.memberships.plans"> = {
           count: 2,
           lengthUnit: "none",
           length: null,
+          contract: false,
+          stops: false,
           next: null,
           offer: null,
           who: {
@@ -150,6 +171,8 @@ export const plans: Out<"x.memberships.plans"> = {
           count: 1,
           lengthUnit: "months",
           length: 6,
+          contract: false,
+          stops: false,
           next: null,
           ...forAnyone,
         },
@@ -201,6 +224,17 @@ export function quoteFor(input: { priceId?: string }): Out<"subscription.quote">
     committedUntil: every && price.length ? day(365 + (free ?? 0)) : null,
     movesAt: null,
     endsAt: every ? null : day(184),
+    leaving: every
+      ? {
+          notice: { unit: "weeks", count: 2 },
+          early: price.contract ? { how: "amount", amount: 20000 } : null,
+          reasons: price.contract ? ["Injury or illness", "Moving away"] : [],
+          payments: price.contract ? 26 : null,
+        }
+      : null,
+    startChoice: every ? { from: dayAfter(2, TODAY), to: dayAfter(30, TODAY) } : null,
+    startsOn: null,
+    stopsAt: null,
     offer: offer ? { title: offer.title, usual, gift: null, standing: null } : null,
     code: null,
   };
@@ -222,6 +256,8 @@ const staffPlan = (
   covers: ["classes"],
   uses: null,
   per: "week",
+  sessionUses: null,
+  makeUps: true,
   classTypes: [],
   services: [],
   includesOnline: false,
@@ -241,6 +277,13 @@ const staffPlan = (
   tooOldPlan: null,
   tooOldPrice: null,
   fees: [],
+  noticeUnit: "weeks",
+  noticeCount: 2,
+  leaveEarly: null,
+  leaveAmount: null,
+  leaveShare: null,
+  leaveReasons: [],
+  pausing: null,
   needs: null,
   ...more,
 });
@@ -255,6 +298,10 @@ const staffPrice = (
   count: 2,
   lengthUnit: "none",
   length: null,
+  contract: false,
+  stops: false,
+  leaveAmount: null,
+  pausing: { rule: "same", max: null, most: null, feeAmount: null },
   nextId: null,
   shown: true,
   saleFrom: null,
@@ -268,18 +315,41 @@ const staffPrice = (
 /** Every plan as staff see it: one with two prices, a short price that moves, a draft, a hidden one. */
 export const staffPlans: Out<"x.memberships.staffPlans"> = {
   currency: "AUD",
+  leaving: { on: true, coolingOffDays: 10 },
+  pauseReasons: ["Illness or injury"],
   locations: [],
   plans: [
     staffPlan("plan_full", "Full Gym", {
       members: 184,
       summary: "Every class and open gym",
+      leaveEarly: "amount",
+      leaveAmount: 200,
+      leaveReasons: ["Injury or illness", "Moving away"],
+      pausing: {
+        who: "members",
+        unit: "weeks",
+        min: 1,
+        max: 8,
+        step: null,
+        mostIn: "year",
+        most: 8,
+        times: null,
+        notice: 0,
+        fee: "week",
+        feeAmount: 5,
+        feeShare: null,
+        starts: "any",
+        firstUnit: null,
+        first: null,
+        adds: true,
+      },
       fees: [
-        { id: "fee_join", name: "Joining fee", amount: 75, at: [], priceId: "pr_full" },
-        { id: "fee_key", name: "Key", amount: 20, at: [], priceId: null },
+        { id: "fee_join", name: "Joining fee", amount: 75, at: [], priceId: "pr_full", kept: true },
+        { id: "fee_key", name: "Key", amount: 20, at: [], priceId: null, kept: false },
       ],
       prices: [
         staffPrice("pr_full", 64),
-        staffPrice("pr_full_year", 54, { lengthUnit: "months", length: 12 }),
+        staffPrice("pr_full_year", 54, { lengthUnit: "months", length: 12, contract: true }),
       ],
     }),
     staffPlan("plan_off", "Off-peak", {
@@ -338,6 +408,7 @@ export const passTypes: Out<"x.memberships.passTypes"> = {
       onePerPerson: true,
       ...forAnyone,
       ...anyDay,
+      ...usualPass,
     },
     {
       id: "pt_dropin",
@@ -353,6 +424,7 @@ export const passTypes: Out<"x.memberships.passTypes"> = {
       onePerPerson: false,
       ...forAnyone,
       ...anyDay,
+      ...usualPass,
     },
     {
       id: "pt_ten",
@@ -368,6 +440,24 @@ export const passTypes: Out<"x.memberships.passTypes"> = {
       onePerPerson: false,
       ...forAnyone,
       ...anyDay,
+      ...usualPass,
+    },
+    {
+      id: "pt_three",
+      title: "3-day pass",
+      summary: "For a visit",
+      description: null,
+      price: 45,
+      uses: null,
+      ages: null,
+      fits: true,
+      validDays: 3,
+      onePerPerson: false,
+      ...forAnyone,
+      ...anyDay,
+      needs: null,
+      ...usualPass,
+      firstDayAhead: 30,
     },
   ],
 };
@@ -390,6 +480,7 @@ const membership: Holding = {
     left: 2,
   },
   ...anyDay,
+  ...begun,
 };
 
 const tenPack: Holding = {
@@ -410,6 +501,7 @@ const tenPack: Holding = {
     left: 4,
   },
   ...anyDay,
+  ...begun,
 };
 
 const introWeek: Holding = {
@@ -424,6 +516,7 @@ const introWeek: Holding = {
   live: false,
   period: null,
   ...anyDay,
+  ...begun,
 };
 
 const guestPass: Holding = {
@@ -444,6 +537,7 @@ const guestPass: Holding = {
     left: 1,
   },
   ...anyDay,
+  ...begun,
 };
 
 export const mine: Out<"x.memberships.mine"> = { holdings: [membership, tenPack] };
@@ -489,6 +583,66 @@ export const subscription: MembershipSubscription = {
   holderPersonId: "p_10",
 };
 
+/** What leaving it takes: two weeks' notice, with one more payment before the last day. */
+export const leavingItem: SubscriptionLeaving = {
+  id: "sub_1",
+  terms: { notice: { unit: "weeks", count: 2 }, early: null, reasons: [] },
+  committedUntil: null,
+  stopsAt: null,
+  startsAt: null,
+  left: null,
+  options: [
+    {
+      how: "notice",
+      lastDay: "2026-03-20",
+      endsAt: at("23:59", "2026-03-20"),
+      payments: [{ at: at("00:00", "2026-03-18"), amount: 571, part: true }],
+      fee: 0,
+      total: 571,
+      needsStaff: false,
+    },
+  ],
+  charges: [],
+  endsPause: false,
+  leaving: null,
+  answered: null,
+};
+export const leavingOf: Out<"subscription.leaving"> = { items: [leavingItem] };
+
+/** Two people waiting for an answer: one with proof, one whose contract only staff can end. */
+export const leavingRequests: Out<"subscription.leavingRequests"> = {
+  items: [
+    {
+      id: "leave_1",
+      subscriptionId: "sub_q1",
+      personId: "p_21",
+      personName: "Priya Nair",
+      planTitle: "Unlimited",
+      currency: "GBP",
+      askedAt: at("08:12", "2026-02-27"),
+      freeReason: "Injury or illness",
+      why: "My physio says no lifting until June.",
+      proof: "file_proof",
+      lastDay: "2026-03-13",
+      fee: 20000,
+    },
+    {
+      id: "leave_2",
+      subscriptionId: "sub_q2",
+      personId: "p_22",
+      personName: "Tom Reid",
+      planTitle: "Three a week",
+      currency: "GBP",
+      askedAt: at("17:40", "2026-03-01"),
+      freeReason: null,
+      why: null,
+      proof: null,
+      lastDay: null,
+      fee: 0,
+    },
+  ],
+};
+
 export const subscriptions: Out<"subscription.list"> = { items: [subscription], nextCursor: null };
 
 /** A new member, still inside the cooling-off period the host offers. */
@@ -502,6 +656,7 @@ export const coolingOff: Out<"subscription.coolingOff"> = {
       until: dayAfter(2, TODAY),
       endsAt: at("23:59", dayAfter(2, TODAY)),
       refund: 5900,
+      kept: 0,
       currency: "GBP",
       coolOff: null,
     } satisfies CoolingOffStatus,
