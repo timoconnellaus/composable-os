@@ -23,6 +23,7 @@ import {
   type Session,
   type SetTarget,
   sourceWeek,
+  type Warmup,
   type Week,
 } from "../layout.ts";
 import { t } from "../messages/en.ts";
@@ -409,6 +410,77 @@ export function copySessionInto(
   if (source.warmup) target.warmup = clone(source.warmup);
   else delete target.warmup;
   return copy;
+}
+
+/** Whether a session has anything written in it for a copy to go over. */
+export function sessionFilled(session: Session | undefined): boolean {
+  return Boolean(session && (session.blocks.length > 0 || warmupFilled(session.warmup)));
+}
+
+/** Whether a warm-up is more than an empty card. */
+export function warmupFilled(warmup: Warmup | undefined): boolean {
+  return Boolean(warmup && (warmup.saved || warmup.text?.trim() || warmup.exercises?.length));
+}
+
+/** What a set counts, for whether another exercise's sets are counted the same way. */
+const counts = (set: SetTarget) => (set.kind === "max" ? set.of : set.kind);
+
+/** The old card's sets for a new exercise: the same, or counted its way with the same loads and rest. */
+function setsKept(old: readonly SetTarget[], next: readonly SetTarget[]): SetTarget[] {
+  const like = next[0];
+  if (!old.length || !like) return clone([...next]);
+  return old.map((set) => {
+    if (counts(set) === counts(like)) return clone(set);
+    const { load: _l, percent: _p, rpe: _e, rest: _r, ...count } = like;
+    const { load, percent, rpe, rest } = set;
+    return {
+      ...count,
+      ...(load === undefined ? {} : { load }),
+      ...(percent === undefined ? {} : { percent }),
+      ...(rpe === undefined ? {} : { rpe }),
+      ...(rest === undefined ? {} : { rest }),
+    } as SetTarget;
+  });
+}
+
+/**
+ * The card that takes a card's place (Replace exercise): the new exercise with the old one's sets,
+ * weights, rest and notes. One counted another way (reps, now a hold) keeps the number of sets, the
+ * weights and the rest, and loses what was written of the old count (`rx`). From a card of levels
+ * or a progression it is the first level's that are kept.
+ */
+export function replacement(old: Item, next: Item): Item {
+  const [first] =
+    old.kind === "progression" ? old.levels : old.kind === "all" ? old.exercises : levelsOf(old);
+  if (!first) return next;
+  const notes = old.notes ? { notes: clone(old.notes) } : {};
+  const into = <T extends { sets: SetTarget[] }>(to: T): T => {
+    const {
+      exercise: _x,
+      level: _n,
+      sets,
+      rx,
+      ...rest
+    } = clone(first) as Prescription & {
+      level?: number;
+    };
+    const kept = setsKept(sets, to.sets);
+    return { ...to, ...rest, ...(rx && same(kept, sets) ? { rx } : {}), sets: kept };
+  };
+  if (next.kind === "progression") {
+    const { sets, rx, note } = first;
+    const plain = { sets, ...(rx ? { rx } : {}), ...(note ? { note } : {}) };
+    const levels = next.levels.map((l) => ({ ...l, ...clone(plain) }));
+    return { ...next, ...notes, levels };
+  }
+  if (next.kind !== "all" || !next.exercises[0]) return next;
+  // What is done beside it on the same card stays.
+  const beside = old.kind === "all" ? clone(old.exercises.slice(1)) : [];
+  return { ...next, ...notes, exercises: [into(next.exercises[0]), ...beside] };
+}
+
+function levelsOf(item: Extract<Item, { kind: "levels" }>): Prescription[] {
+  return item.levels.flatMap(levelExercises);
 }
 
 function moveIn<T>(list: readonly T[], from: number, to: number): T[] {

@@ -688,6 +688,7 @@ export const WORDS: Record<string, string> = {
   "gym.programs.nameAndPhase": "Name and phase",
   "gym.programs.nameChanged": "{name} changed",
   "gym.programs.nameRemoved": "{name} removed",
+  "gym.programs.nameReplaced": "{name} replaced",
   "gym.programs.noExerciseInTheBankMatches": "No exercise in the bank matches",
   "gym.programs.noRounds": "No rounds",
   "gym.programs.noSessionsYet": "No sessions yet",
