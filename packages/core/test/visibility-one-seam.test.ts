@@ -59,6 +59,8 @@ const READS = [
   /\b(?:selectFrom|innerJoin|leftJoin)\(\s*[A-Za-z_.]+\.source\b/g,
   /\bsql\.table\(\s*[A-Za-z_.]+\.source\b/g,
   /\b(?:FROM|JOIN)\s+\$\{\s*sql\.(?:table|ref|raw)\(/g,
+  // The same in SQL text put together by hand: FROM ${ident(object.source)}
+  /\b(?:FROM|JOIN)\s+\$\{\s*ident\(\s*[A-Za-z_.]+\.source\b/g,
 ];
 
 /** Reads of a record view or table in `text`, comments ignored. */
@@ -268,8 +270,12 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "automations/moments.ts": [1, WHY.org],
   "automations/records.ts": [7, WHY.org],
   // The waitlist (ADR 0520): the host's own conditions, its reads of who waits on a class and
-  // of an erased booking's class and state.
-  "capacity/waitlist.ts": [5, WHY.org],
+  // of an erased booking's class and state. A waiter's place in line and the count of who waits
+  // (numbers only, ADR 2252).
+  "capacity/waitlist.ts": [9, WHY.org],
+  // Places offered (stage 165, ADR 2250): the minute cron's asks that ran out and who to tell (ids
+  // only), and in a batch whether an ask is still open.
+  "capacity/waitlist-offers.ts": [8, WHY.org],
   "dashboards/describe.ts": [5, WHY.sql],
   "dashboards/overview.ts": [12, WHY.sql],
   // Which order was a membership's first payment, as one of its orders is refunded (ADR 2302).
@@ -429,6 +435,9 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // ADR 1001: which records a pack role making or changing them itself may change (its own and
   // those of the People it looks after), and `access.mine` asking it for a screen.
   "pack-role-writes.ts": [4, WHY.role],
+  // What "today" is for a role held to it (ADR 0553): the start, end and zone of the record the
+  // limit names, and the ids on today. Listed since stage 165, when this test learned to see it.
+  "pack-role-today.ts": [3, WHY.role],
   "operations/access-mine.ts": [2, WHY.role],
   // An invoice's state, kind and customer as its order is paid, for the `invoice.paid` signal.
   "orders/orders.ts": [3, WHY.host],
@@ -455,6 +464,9 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // publish's guard above).
   "records/still-in-state.ts": [1, WHY.write],
   "records/tags.ts": [1, WHY.part],
+  // The same class every week (stage 166, ADR 2260): the host's job finds the repeats due, the
+  // classes they are for and what is already booked. Listed since stage 165, as `pack-role-today`.
+  "repeats/index.ts": [8, WHY.org],
   "retention.ts": [1, WHY.org],
   // Routine mail (ADR 0590): the host reads the record it is about, its order, its person and
   // the orders an address paid itself, for a shipped pack's automation run with no caller.
@@ -568,6 +580,7 @@ describe("records are read through the visibility seam only", () => {
     expect(recordReads("sql`SELECT id FROM x_deals_deal`")).toHaveLength(1);
     expect(recordReads("(db as AnyDb).selectFrom(object.source)")).toHaveLength(1);
     expect(recordReads(`sql\`SELECT 1 FROM ${OPEN}sql.table(def.source)} AS r\``)).toHaveLength(2);
+    expect(recordReads(`\`SELECT 1 FROM ${OPEN}ident(def.source)} r\``)).toHaveLength(1);
     // Not reads of a record: the seam itself, other tables, writes, comments.
     expect(recordReads("db.selectFrom(visibleSource(ctx, object))")).toHaveLength(0);
     expect(recordReads(`sql\`SELECT 1 FROM ${OPEN}visibleSource(ctx, object)}\``)).toHaveLength(0);

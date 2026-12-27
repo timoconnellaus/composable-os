@@ -162,6 +162,8 @@ describe("bookings pack (test host)", () => {
       "class",
       "closure",
       "booking",
+      // Stage 165: somebody who asked to be told if a place opens in a full class.
+      "placebell",
       // Stage 166 (ADR 2260): the same class every week.
       "repeat",
       // Stage 157 (ADR 2172): somebody asking for a place, in a class type that is asked for.
@@ -201,6 +203,10 @@ describe("bookings pack (test host)", () => {
       "lateFee",
       "noShowFee",
       "promotionMinutes",
+      // Stage 165: what happens to a place that comes free.
+      "waitlistWay",
+      "answerMinutes",
+      "waitlistMost",
       "reminderMinutes",
       "dropInPrice",
       "staffOnly",
@@ -368,6 +374,9 @@ describe("bookings pack (test host)", () => {
       "repeat.left",
       "duplicate.check",
       "waitlist.position",
+      "waitlist.answer",
+      "waitlist.offer",
+      "waitlist.moveUp",
       "me.family",
       // The messages (step 9): a child's live guardians, a drop-in's order, the pack's settings,
       // and the staff notice. No record.* or my.* operation (granted by object).
@@ -469,6 +478,9 @@ describe("bookings pack (test host)", () => {
       ["buy", ["customer", "public"], "write"],
       ["cancel", ["customer"], "write"],
       ["leaveWaitlist", ["customer"], "write"],
+      // Stage 165: yes or no to a place, and the bell on a full class.
+      ["answerFreePlace", ["customer"], "write"],
+      ["tellMeIfPlaceOpens", ["customer"], "write"],
       ["mine", ["customer"], "read"],
       ["going", ["customer"], "read"],
       ["joinLink", ["customer"], "read"],
@@ -585,7 +597,8 @@ describe("bookings pack (test host)", () => {
 
   it("declares a waitlist on the booking's place, stopping at the class type's or the org's time", () => {
     const m = host().manifest;
-    expect(m.objects.booking?.claims?.waitlist).toEqual({
+    // What a business chooses about it is in waitlist-ways.test.ts.
+    expect(m.objects.booking?.claims?.waitlist).toMatchObject({
       state: "waiting",
       promote: "booked",
       until: {
@@ -700,16 +713,23 @@ describe("bookings pack (test host)", () => {
     const free = host({
       "my.create": () => dup(),
       "my.list": () => ({ items: [{ id: "bkg_w", values: { class: "cls_1", state: "waiting" } }] }),
+      // Nobody asked them about it: it is a place free to anyone.
+      "waitlist.answer": () => refusal("waitlist", { reason: "not_asked" }),
       "my.update": (input) => {
         writes.push(input);
         return { id: "bkg_w", values: { state: "booked", holder: "pass_1" } };
       },
+      "my.get": () => ({
+        id: "bkg_w",
+        values: { class: "cls_1", state: "booked", holder: "pass_1" },
+      }),
     });
     expect(await free.runTool("book", { classId: "cls_1" }, { caller: MEMBER })).toEqual({
       result: "booked",
       bookingId: "bkg_w",
       classId: "cls_1",
       holderId: "pass_1",
+      freeUntil: null,
     });
     expect(writes).toEqual([
       { object: "bookings.booking", id: "bkg_w", from: "waiting", values: { state: "booked" } },
@@ -1357,6 +1377,7 @@ describe("bookings pack (test host)", () => {
         healthLine: "No jumping until 1 May",
         onHold: false,
         passedOver: null,
+        waitlist: null,
         lateSays: null,
         miss: null,
         online: false,
@@ -1607,6 +1628,8 @@ describe("bookings pack (test host)", () => {
         markedAt: null,
         markedBy: null,
         promotedAt: null,
+        passedOver: null,
+        waitlist: null,
         healthNote: true,
         healthLine: "No jumping until 1 May",
         online: false,
@@ -1648,6 +1671,46 @@ describe("bookings pack (test host)", () => {
       throw new ExtensionToolError("forbidden", "Only staff");
     });
     expect(untold.map((l) => l.bookings[0]?.onHold)).toEqual([null, null]);
+  });
+
+  it("a coach reads that a waiter was passed over, and only the front desk why", async () => {
+    const read = async (tool: string, reason: string, held: boolean) => {
+      const h = host({
+        "record.list": (input) =>
+          input.object === "bookings.booking"
+            ? {
+                items: [
+                  {
+                    id: "bkg_1",
+                    values: {
+                      class: "cls_1",
+                      person: "per_ann",
+                      state: "waiting",
+                      passedOverReason: reason,
+                    },
+                  },
+                ],
+                nextCursor: null,
+              }
+            : { items: [], nextCursor: null },
+        "person.may": () => ({
+          items: [{ personId: "per_ann", book: !held, comeIn: true, words: null }],
+        }),
+      });
+      const list = await h.runTool<{ bookings: { passedOver: string | null }[] }>(
+        tool,
+        { classId: "cls_1" },
+        { caller: STAFF },
+      );
+      return list.bookings[0]?.passedOver;
+    };
+    for (const reason of ["no_uses_left", "not_covered", "no_holder", "limited", "ages"]) {
+      expect(await read("roster", reason, false)).toBe("other");
+      expect(await read("classList", reason, false)).toBe(reason);
+    }
+    expect(await read("roster", "on_hold", true)).toBe("on_hold");
+    // The hold has ended since: the list no longer says it, so neither does this.
+    expect(await read("roster", "on_hold", false)).toBe("other");
   });
 
   it("move makes the new booking naming the old one, so the host moves both in one batch", async () => {

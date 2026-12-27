@@ -3,7 +3,7 @@ title: Bookings
 summary: A gym's or studio's timetable and the bookings members make on it, with places, waitlists, spending a membership's uses, attendance and drop-ins; one to ones and rooms, which members or staff book.
 stage: 31
 spec: docs/stages/31-bookings.md
-adrs: [0404, 0500, 0501, 0502, 0503, 0504, 0505, 0506, 0507, 0520, 0550, 0551, 0552, 0553, 0560, 0570, 0571, 0572, 0600, 0620, 0621, 0723, 0724, 0760, 0761, 0762, 0763, 0764, 0765, 0980, 1350, 2040, 2041, 2060, 2061, 2063, 2120, 2121, 2122, 2123, 2140, 2141, 2142, 2143, 2144, 2145, 2170, 2171, 2172, 2180, 2181, 2182, 2183, 2240, 2241, 2242, 2260, 2262, 2280, 2285, 2286, 2310, 2311, 2312, 2390, 2391, 2392, 2462]
+adrs: [0404, 0500, 0501, 0502, 0503, 0504, 0505, 0506, 0507, 0520, 0550, 0551, 0552, 0553, 0560, 0570, 0571, 0572, 0600, 0620, 0621, 0723, 0724, 0760, 0761, 0762, 0763, 0764, 0765, 0980, 1350, 2040, 2041, 2060, 2061, 2063, 2120, 2121, 2122, 2123, 2140, 2141, 2142, 2143, 2144, 2145, 2170, 2171, 2172, 2180, 2181, 2182, 2183, 2240, 2241, 2242, 2250, 2251, 2252, 2253, 2260, 2262, 2280, 2285, 2286, 2310, 2311, 2312, 2390, 2391, 2392, 2462]
 ---
 
 ## What it is for
@@ -131,7 +131,9 @@ the host's operations and add no rules of their own.
   by hand on one class.
 - A class declares [`capacity`](/reference/behaviours/#capacity) and a booking declares
   [`claims`](/reference/behaviours/#claims): a booking holds a place by its state, and the
-  database refuses a booking past the places, for every writer. A full class has a waitlist.
+  database refuses a booking past the places, for every writer. A full class has a waitlist, whose
+  places are given, offered to the next person or open to the first yes, as the business or the class
+  type chooses.
 - A booking declares [`unique`](/reference/behaviours/#unique) (one live booking per Person per
   class) and [`allowance`](/reference/behaviours/#allowance): entering `booked` spends a use of the
   Person's membership or pass, and an in-time cancel gives it back.
@@ -249,7 +251,11 @@ are booked, from the day view. It is placed in no menu: the screen says it leads
    or a walk-in (`bookFor`), optionally paid at the desk, which spends no use.
 4. **Wait for a place.** In a full class, a member joins the waitlist, spending nothing. When a
    place is given back before the cut-off, the host moves the first waiter in and spends their use,
-   or passes them over when nothing they hold can pay.
+   or passes them over when nothing they hold can pay. The business may choose to have the next
+   person asked instead, with a time to say yes and quiet hours, or everyone told and the first yes
+   booked (`answerFreePlace`). A member who does not want to wait can ask to be told when a place opens
+   (`tellMeIfPlaceOpens`). Staff put someone first (`moveUpWaitlist`) or offer them a place
+   (`offerPlace`).
 5. **Cancel.** A member's cancel (`cancel`) is resolved by the host's clock to cancelled (use given
    back) or cancelled late; asked without `confirm`, it says first what a late one costs: the class, a fee
    on the next payment, or one of the year's free ones. Where the business lets nobody cancel after that,

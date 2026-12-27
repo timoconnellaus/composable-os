@@ -152,6 +152,8 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       healthLine: null,
       online: false,
       onHold: false,
+      waitlist: null,
+      passedOver: null,
       gear: [],
       missing: false,
     },
@@ -166,6 +168,8 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       healthLine: "No jumping until 1 May",
       online: false,
       onHold: false,
+      waitlist: null,
+      passedOver: null,
       gear: [],
       missing: false,
     },
@@ -180,6 +184,8 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       healthLine: null,
       online: false,
       onHold: true,
+      waitlist: null,
+      passedOver: null,
       gear: [{ item: "gear_socks", name: "Grip socks", must: true, way: "borrow" }],
       missing: false,
     },
@@ -194,6 +200,8 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       healthLine: null,
       online: false,
       onHold: false,
+      waitlist: null,
+      passedOver: null,
       gear: [{ item: "gear_socks", name: "Grip socks", must: true, way: "buy" }],
       missing: true,
     },
@@ -208,6 +216,8 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       healthLine: null,
       online: false,
       onHold: false,
+      waitlist: null,
+      passedOver: null,
       gear: [],
       missing: false,
     },
@@ -222,6 +232,8 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       healthLine: null,
       online: false,
       onHold: false,
+      waitlist: null,
+      passedOver: null,
       gear: [],
       missing: false,
     },
@@ -571,6 +583,9 @@ function myBooking(id: string, klass: MemberClass): MyBooking {
     personId: "p_10",
     state: "booked",
     position: null,
+    place: null,
+    answerBy: null,
+    fromWaitlist: false,
     holderId: "hold_1",
     // Booked a day before, and in time to cancel until an hour before it starts.
     bookedAt: klass.startsAt
@@ -579,6 +594,7 @@ function myBooking(id: string, klass: MemberClass): MyBooking {
     cancelBy: klass.startsAt
       ? new Date(Date.parse(klass.startsAt) - 3_600_000).toISOString()
       : null,
+    freeMinutes: null,
     freeEnded: null,
     cannotCancel: false,
     changeBy: klass.startsAt
@@ -606,6 +622,7 @@ export const myWeek: Out<"x.bookings.mine"> = {
     myBooking("bk_20", week.classes[1] as MemberClass),
     myBooking("bk_21", week.classes[4] as MemberClass),
   ],
+  placeAlerts: [],
 };
 
 // --- The front desk ---------------------------------------------------------------------------------

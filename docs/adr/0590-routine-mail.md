@@ -492,3 +492,16 @@ The fee and the credit the host writes on a late cancel or a no-show (`missFee`,
 in an email about that booking, though the host wrote them. They are worked out from settings only a person
 may change, which the contract check of `cancelRule` now requires, and nobody else can write them. One an
 AI's cancel led to is still held.
+
+## Amended 2026-12-26: the two times of a waitlist (stage 165, [ADR 2250](2250-a-free-place-is-given-asked-about-or-anyones.md))
+
+Until when a place is kept for somebody asked, and until when they may cancel for free, are worked
+out by the host from lengths of time only a person can set (the contract check refuses others). Read
+from the waiting record itself, they stand in routine mail. Any other value the host wrote is held
+as before.
+
+## Amended 2026-12-27: up to 30 kinds, and a week worked out by a pack (stage 174, [ADR 2341](2341-the-same-time-every-week-with-one-coach.md))
+
+A pack may declare up to 30 kinds of routine mail, up from 20. Bookings adds two: a one to one kept every
+week, and a week of it that was not booked. The day of such a week is worked out by the pack, so it is
+passed on as a moment, never read from the record: nobody stands behind a time the pack wrote there.

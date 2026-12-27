@@ -210,6 +210,7 @@ export function memberTabs({
                     key={location}
                     title={from}
                     location={location}
+                    openAt={part}
                     bookings={bookings}
                     agreements={account.agreements}
                     storage={storage}

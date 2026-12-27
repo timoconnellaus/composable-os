@@ -57,7 +57,7 @@ export interface TimetableViewRow {
   /** Struck through, and named by `status`. */
   cancelled: boolean;
   onPress?: () => void;
-  /** "Booked", "Cancelled", "2nd on the waitlist". */
+  /** "Booked", "Cancelled", "2nd in line". */
   status?: string;
   /** Their own (booked, waiting): the status in the brand's colour. */
   mine?: boolean;
@@ -69,8 +69,8 @@ export interface TimetableViewClass {
   name: string;
   /** "Mon 2 Mar, 6:30 pm–7:30 pm". */
   when: string;
-  /** Over the facts: "Cancelled. Mia is away today." */
-  notice?: string | null;
+  /** Over the facts: "Cancelled. Mia is away today.", "A place came free in Spin. Want it?" */
+  notice?: { title: string; line?: string } | null;
   /** `href`: the page of what the value names, the coach's own. */
   facts: (ClassFact & { href?: string })[];
   /** With the actions: what it costs, or what a waitlist does. */
@@ -374,8 +374,9 @@ function OpenedClass({
     >
       {opened.notice ? (
         <Alert>
-          <AlertDescription className="font-medium text-foreground">
-            {opened.notice}
+          <AlertDescription>
+            <p className="font-medium text-foreground">{opened.notice.title}</p>
+            {opened.notice.line ? <p>{opened.notice.line}</p> : null}
           </AlertDescription>
         </Alert>
       ) : null}

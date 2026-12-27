@@ -14,36 +14,12 @@ import {
   type SettingChanges,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
-import { SelectItem } from "../ui-select/select.tsx";
-import { SettingChoice, SettingLine } from "../ui-setting-sentence/setting-sentence.tsx";
-import { RulePick } from "./rule-choice.tsx";
+import { SettingLine } from "../ui-setting-sentence/setting-sentence.tsx";
+import { RulePick, WordPick } from "./rule-choice.tsx";
 import type { NumberRule } from "./rule-lines.tsx";
 
 /** The most a fee may be: the pack's own (cancelling.ts), which the host holds every value to. */
 const FEE_MOST = 1000;
-
-/** A choice of words inside a sentence, for a setting that holds one of a few. */
-export function WordPick({
-  label,
-  value,
-  choices,
-  onPick,
-}: {
-  label: string;
-  value: string;
-  choices: readonly { value: string; label: string }[];
-  onPick: (value: string) => void;
-}) {
-  return (
-    <SettingChoice aria-label={label} value={value} onValueChange={onPick}>
-      {choices.map((choice) => (
-        <SelectItem key={choice.value} value={choice.value}>
-          {choice.label}
-        </SelectItem>
-      ))}
-    </SettingChoice>
-  );
-}
 
 /** "Before 10:00 am, until 9:00 pm the night before": the early classes' own time. */
 export function NightLine({ before, at }: { before: NumberRule; at: NumberRule }) {

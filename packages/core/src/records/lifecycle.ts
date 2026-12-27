@@ -37,6 +37,12 @@ export interface TransitionOptions {
    * calls the engine itself passes it, and no operation takes it from its input.
    */
   by: Mover;
+  /**
+   * With `by: "host"`: whose own word the host is acting on, when somebody said yes to something it
+   * asked them (a place on a waitlist, ADR 2250). They are asked all that their own write would ask
+   * of them: a parent's signature, agreements, gear and how much one Person may hold.
+   */
+  asks?: Mover | undefined;
   /** Stage reads shared across one operation (an import touches the same few stages). */
   cache?: StageCache | undefined;
   /** The record import (`record.import`, a person's door) is writing it: someone moving over. */
@@ -156,6 +162,7 @@ export async function applyTransition(
   written: Record<string, unknown>,
   options: TransitionOptions,
 ): Promise<TransitionOutcome> {
+  const asks = options.asks ?? options.by;
   const run = async <P extends Placement>(lifecycle: Lifecycle<P>) => {
     assertClaimRelationKept(object, before, written);
     // Nobody is booked who may not book now (stage 146, ADR 2060), whoever makes the booking, the
@@ -206,7 +213,7 @@ export async function applyTransition(
       object,
       before,
       { ...(before ?? {}), ...written, ...outcome.values },
-      options.by,
+      asks,
       options.imported === true,
     );
     // Nobody books without the agreements they need (stage 44 step 3, ADR 0644): a caller's
@@ -217,7 +224,7 @@ export async function applyTransition(
       object,
       before,
       { ...(before ?? {}), ...written, ...outcome.values },
-      options.by,
+      asks,
       options.imported === true,
     );
     Object.assign(
@@ -263,12 +270,12 @@ export async function applyTransition(
         object,
         before,
         { ...(before ?? {}), ...written, ...outcome.values },
-        options.by,
+        asks,
         { id, written, imported: options.imported === true },
       ),
     );
     // How much one Person may hold (ADR 2131): a customer's own write, never staff's or the host's.
-    if (options.by === "customer") {
+    if (asks === "customer") {
       await assertLimits(ctx, object, id, before, {
         ...(before ?? {}),
         ...written,

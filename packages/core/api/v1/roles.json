@@ -539,6 +539,8 @@
         "x.bookings.missed",
         "x.bookings.move",
         "x.bookings.moveAppointment",
+        "x.bookings.moveUpWaitlist",
+        "x.bookings.offerPlace",
         "x.bookings.oneToOnePaid",
         "x.bookings.personCoach",
         "x.bookings.personCoachSave",

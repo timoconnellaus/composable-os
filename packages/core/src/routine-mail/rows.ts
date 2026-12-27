@@ -17,6 +17,7 @@ import {
   TEXT_SENDER_MAX,
   textSegments,
   unroutineText,
+  waitlistTimes,
   wrapText,
 } from "@composable-os/sdk";
 import type { Insertable, Kysely } from "kysely";
@@ -384,9 +385,12 @@ export async function prepareRows(db: Db, p: Prepare): Promise<PreparedRoutineMa
             ? own
               ? sender
               : ["person", "customer", "default", "host"]
-            : // What a late cancel cost: the host's own sum, of amounts only a person sets (the
-              // contract check of `cancelRule`), written by nobody else (ADR 2242).
-              own && definition?.cancelRule && MISS_AMOUNTS.has(field)
+            : // The host's own sums, of numbers only a person sets (the contract checks of
+              // `waitlist` and `cancelRule`), written by nobody else: until when a place is kept
+              // and a cancel is free (ADR 2250), and what a late cancel cost (ADR 2242).
+              own &&
+                (waitlistTimes(definition?.claims).includes(field) ||
+                  (definition?.cancelRule && MISS_AMOUNTS.has(field)))
               ? ["person", "default", "host"]
               : ["person", "default"],
           `${source.object} ${source.id}'s ${field}`,

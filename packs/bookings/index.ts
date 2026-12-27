@@ -22,7 +22,8 @@
 //   - a member joins a full class's waitlist, spending nothing; a place given back before the
 //     class type's "waitlist stops" time goes to the waitlist in the same batch, and the host
 //     moves the first waiter in, spending their use then, or passes them over when nothing they
-//     hold can pay (`claims.waitlist`, ADR 0520; step 5);
+//     hold can pay (`claims.waitlist`, ADR 0520; step 5). A business may have it ask the next
+//     person, or tell everyone, instead (waitlist.ts; stage 165, ADR 2250);
 //   - a visitor, or a member with nothing to spend, pays for one class on the web (a drop-in,
 //     decision 8): the host makes the booking held while its order is unpaid, priced from the
 //     class type's drop-in price or the organisation's, booked when the payment is verified and
@@ -81,7 +82,13 @@ import { askTools } from "./ask-tools.ts";
 import { askObject } from "./asks.ts";
 import { bookingsAutomations } from "./automations.ts";
 import { bringTools } from "./bring.ts";
-import { cancelSettings, classCancelRule, classTypeCancelFields, lateFrom } from "./cancelling.ts";
+import {
+  bookingLateFrom,
+  cancelSettings,
+  classCancelRule,
+  classTypeCancelFields,
+  lateFrom,
+} from "./cancelling.ts";
 import { coachPageTools } from "./coach-pages.ts";
 import { bookingsDashboards } from "./dashboards.ts";
 import { missTools } from "./misses.ts";
@@ -165,6 +172,21 @@ import {
   timetable,
   undoAttended,
 } from "./tools.ts";
+import {
+  PLACE_BELL,
+  placeBell,
+  WAITLIST_READ,
+  waitlistBookingFields,
+  waitlistSettings,
+  waitlistSpec,
+  waitlistTypeFields,
+} from "./waitlist.ts";
+import {
+  answerFreePlace,
+  moveUpWaitlist,
+  offerPlace,
+  tellMeIfPlaceOpens,
+} from "./waitlist-tools.ts";
 
 /**
  * Who a class type is for, which whoever may book it reads: its ages (ADR 2041), what it needs
@@ -450,7 +472,7 @@ export default defineExtension({
     // me.family: the member's own id, and the children staff linked to them (ADR 0540).
     // order.startHeld: a drop-in, the booking made with its order by the host (ADR 0560).
     // The messages (automations.ts): order.get (whether a drop-in was paid), extensionSettings.list
-    // (the waiting list's cut-off), notification.send (staff told of a class whose list was not
+    // (the waitlist's cut-off), notification.send (staff told of a class whose list was not
     // taken); person.link.list, a child's live guardians on staff's screens. routine-mail, the
     // members' email (routine-mail.ts, ADR 0590: the host decides who it goes to and what it
     // says), sent from the email-send connection a person binds to each automation; storage,
@@ -483,6 +505,10 @@ export default defineExtension({
       "repeat.left",
       "duplicate.check",
       "waitlist.position",
+      // Asked about a place, and what staff do by hand on a waitlist (stage 165).
+      "waitlist.answer",
+      "waitlist.offer",
+      "waitlist.moveUp",
       "me.family",
       "person.link.list",
       "order.get",
@@ -651,6 +677,7 @@ export default defineExtension({
           "Nobody is moved in from the waitlist after this: a place freed later goes to whoever " +
             "books first. Empty: the organisation's setting.",
         ),
+        ...waitlistTypeFields,
         reminderMinutes: {
           ...minutes(
             "Reminder (minutes before)",
@@ -1495,6 +1522,8 @@ export default defineExtension({
           description:
             "The host's reason (no_uses_left, ended, not_live, not_covered, on_hold…), shown in words.",
         },
+        // Asked about a place, told of one, and moved to the front (stage 165, ADRs 2250 to 2253).
+        ...waitlistBookingFields,
         // What cancelling late or not turning up came to (stage 164, ADR 2240), kept by the host.
         ...cancelRuleFields(),
       },
@@ -1542,7 +1571,7 @@ export default defineExtension({
             to: "cancelled",
             by: ["staff", "customer"],
             final: true,
-            window: { until: lateFrom },
+            window: { until: bookingLateFrom },
             // In time for everyone, staff included (ADR 0507): giving a use back later is a
             // person's own act, the move below.
             bindsStaff: true,
@@ -1552,7 +1581,7 @@ export default defineExtension({
             from: "booked",
             to: "late_cancelled",
             by: ["staff", "customer"],
-            window: { from: lateFrom, until: "class.startsAt" },
+            window: { from: bookingLateFrom, until: "class.startsAt" },
           },
           // A person on the staff gives the use back whatever the time, with a reason, through
           // returnUse alone (ADR 0513's `tools`: humanOnly, with its permission).
@@ -1593,7 +1622,7 @@ export default defineExtension({
             final: true,
             window: { until: "class.startsAt" },
             bindsStaff: true,
-            customerWindow: { until: lateFrom },
+            customerWindow: { until: bookingLateFrom },
             customerIf: "changeAllowed",
           },
         ],
@@ -1660,20 +1689,7 @@ export default defineExtension({
         // Somebody joining online takes no place, where the class is here or online (ADR 2142).
         // An online-only class has places as any other, so it is not one of these.
         unless: { field: "online", allowed: { first: ONLINE_MODE, in: ["also"] } },
-        waitlist: {
-          state: "waiting",
-          promote: "booked",
-          until: {
-            at: "class.startsAt",
-            minutesBefore: {
-              field: "class.classType.promotionMinutes",
-              setting: "promotionMinutes",
-            },
-          },
-          promotedAt: "promotedAt",
-          passedOverAt: "passedOverAt",
-          passedOverReason: "passedOverReason",
-        },
+        waitlist: waitlistSpec(lateFrom),
       },
       unique: [{ fields: ["person", "class"], states: ACTIVE }],
       // The online link (stage 154, ADR 2141): whoever is booked into a class that is online too,
@@ -1761,7 +1777,7 @@ export default defineExtension({
           waived: "paidOtherwise",
           // A membership ended by its payer's cooling off (stage 44 step 7, ADR 0647): its
           // bookings for classes not yet started are cancelled as the gym's, their places freed
-          // for the waiting list and their uses given back.
+          // for the waitlist and their uses given back.
           released: "cancelled_by_us",
         },
       },
@@ -1778,6 +1794,7 @@ export default defineExtension({
           "promotedAt",
           "passedOverAt",
           "passedOverReason",
+          ...WAITLIST_READ,
           "paidOtherwise",
           "dropInPrice",
           "dropInOrder",
@@ -1842,6 +1859,7 @@ export default defineExtension({
       },
       indexes: [["class", "state"], ["person", "state"], ["state"]],
     },
+    [PLACE_BELL]: placeBell,
     // The same class every week (stage 166, ADR 2260): someone wants a place at one weekday and
     // time, and the host books each week's as booking opens for them, before anyone else can.
     repeat: {
@@ -3005,7 +3023,7 @@ export default defineExtension({
       object: "bookings.booking",
       filter: { field: "state", op: "eq", value: "waiting" },
       sort: { field: "createdAt", direction: "asc" },
-      columns: ["title", "class", "person", "createdAt", "passedOverAt", "passedOverReason"],
+      columns: ["title", "class", "person", "createdAt", "askedAt", "answer", "passedOverReason"],
     },
     lateCancels: {
       label: "Late cancels",
@@ -3384,6 +3402,8 @@ export default defineExtension({
       personApproves: true,
       byLocation: true,
     },
+    // What the waitlist does with a place, and when (stage 165, ADR 2250).
+    ...waitlistSettings,
     dropInPrice: {
       type: "number",
       label: "Drop-in price",
@@ -3671,6 +3691,8 @@ export default defineExtension({
     buy,
     cancel,
     leaveWaitlist,
+    answerFreePlace,
+    tellMeIfPlaceOpens,
     mine,
     going,
     joinLink,
@@ -3683,6 +3705,8 @@ export default defineExtension({
     dayLocations,
     classList,
     roster,
+    offerPlace,
+    moveUpWaitlist,
     markAttended,
     undoAttended,
     markNoShow,
@@ -4032,6 +4056,9 @@ export default defineExtension({
           "lateFee",
           "noShowFee",
           "promotionMinutes",
+          "waitlistWay",
+          "answerMinutes",
+          "waitlistMost",
           "reminderMinutes",
           "dropInPrice",
           "staffOnly",

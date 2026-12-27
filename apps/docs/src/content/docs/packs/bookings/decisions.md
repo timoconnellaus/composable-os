@@ -66,6 +66,10 @@ The decisions this pack rests on, as recorded in the repository's ADRs.
 | [ADR 2240](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2240-what-a-late-cancel-or-a-no-show-costs.md) | What a late cancel or a no-show costs is one rule |
 | [ADR 2241](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2241-a-free-cancel-until-the-night-before.md) | A free cancel until the night before |
 | [ADR 2242](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2242-settled-once-and-taken-back-whole.md) | A miss is settled once, and taken back whole |
+| [ADR 2250](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2250-a-free-place-is-given-asked-about-or-anyones.md) | A free place is given, asked about, or open to the first yes |
+| [ADR 2251](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2251-staff-offer-a-place-by-hand.md) | Staff offer a place by hand |
+| [ADR 2252](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2252-who-is-next-and-how-many-may-wait.md) | Who is next, and how many may wait |
+| [ADR 2253](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2253-a-place-that-comes-late-can-be-given-back-free.md) | A place that comes late can be given back for free |
 | [ADR 2260](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2260-a-class-every-week-is-a-record-the-host-books-from.md) | A class every week is a record, and the host books from it as booking opens |
 | [ADR 2262](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2262-a-customer-changes-a-booking-to-another-time.md) | A customer changes a booking to another time, for what they paid |
 | [ADR 2280](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2280-a-value-of-its-own-at-a-location.md) | A value of its own at a location |
