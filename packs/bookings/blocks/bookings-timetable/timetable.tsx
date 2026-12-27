@@ -77,6 +77,7 @@ import {
   useAdultAnswers,
   useBring,
   useClassFinder,
+  usePaying,
   waitingFor,
   waitingNotice,
   waitingStatus,
@@ -103,6 +104,7 @@ import { SignStep } from "../web-family/sign-step.tsx";
 import { WhoFor } from "../web-family/who-for.tsx";
 import { type PayHooks, PayOrder } from "../web-pay/pay.tsx";
 import { useClassLink, useClock } from "./class-link.ts";
+import { PayWith } from "./pay-with.tsx";
 import {
   TimetableView,
   type TimetableViewAction,
@@ -132,7 +134,8 @@ type Hooks = Pick<
   | "useWhatToBring"
   | "useChangeGear"
 > &
-  Partial<SigningHooks>;
+  Partial<SigningHooks> &
+  Partial<Pick<BookingsHooks, "usePayWith">>;
 
 /** A cancel the host has answered "in time" or "late" for, waiting for the member to confirm. */
 type Preview = {
@@ -142,6 +145,8 @@ type Preview = {
   /** The children there with them are cancelled too (stage 167). */
   withChildren?: boolean;
   fee: number | null;
+  /** They were told they get a make-up class: said again if they no longer do. */
+  makeUp: boolean;
 };
 
 /** What pressing a class does. */
@@ -604,6 +609,19 @@ export function Timetable({
     (opened && bookingFor(opened.id, mine.data?.bookings)) ?? null,
     now,
   );
+  // What pays for the opened class, while it is still to book.
+  const paysWith = usePaying(
+    { useState },
+    bookings,
+    opened &&
+      mine.data &&
+      opened.state !== "cancelled" &&
+      !opened.running &&
+      !opensLabel(opened) &&
+      !bookingFor(opened.id, mine.data.bookings)
+      ? { classId: opened.id, forPersonId: chosen?.personId }
+      : null,
+  );
   // What the opened class needs: before it is booked, and on the booking.
   const place =
     opened &&
@@ -722,12 +740,14 @@ export function Timetable({
   async function bookIt(klass: TimetableClass, online = false, said: string | null = null) {
     const name = klass.title ?? "Class";
     const first = said ? `${said} ` : "";
+    const holderId = paysWith.holderFor(klass.id, forPerson?.id);
     let outcome: AgreementsOutcome<BookResult>;
     try {
       outcome = await withAgreements(() =>
         book.mutateAsync({
           classId: klass.id,
           ...forWhom,
+          ...(holderId ? { holderId } : {}),
           ...(online ? { online: true } : {}),
           ...answers.of(klass.id, forPerson?.id),
           ...gearFor(klass),
@@ -880,7 +900,14 @@ export function Timetable({
       if (answer.result === "refused") done(refusalMessage(answer));
       else {
         const { state, message, fee = null } = answer;
-        setPreview({ classId: klass.id, state, message, fee, withChildren });
+        setPreview({
+          classId: klass.id,
+          state,
+          message,
+          fee,
+          makeUp: Boolean(answer.makeUp),
+          withChildren,
+        });
         setMessage(message);
       }
     },
@@ -891,6 +918,7 @@ export function Timetable({
         expect: asked.state,
         ...(asked.withChildren ? { withChildren: true } : {}),
         expectFee: asked.fee ?? 0,
+        ...(asked.makeUp ? { expectMakeUp: true } : {}),
       });
       setPreview(null);
       done(
@@ -1133,7 +1161,12 @@ export function Timetable({
             ? withGear(openedClass(opened, data, link, on, now, coachHref, self?.personId), bring)
             : null
         }
-        openedMore={<WhatToBring bring={bring} />}
+        openedMore={
+          <>
+            {opened ? <PayWith paying={paysWith} zone={opened.timeZone} /> : null}
+            <WhatToBring bring={bring} />
+          </>
+        }
         onClose={() => setOpenId(null)}
         sheet={{
           ...find.sheet,

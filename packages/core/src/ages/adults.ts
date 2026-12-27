@@ -686,10 +686,11 @@ export async function adultGoesToo(
   object: ObjectDefinition,
   id: string,
   of: Values,
-): Promise<{ personId: string; name: string } | null> {
-  const personId = (await loneAdultOf(ctx, object, id, of))?.person;
+): Promise<{ id: string; personId: string; name: string } | null> {
+  const own = await loneAdultOf(ctx, object, id, of);
+  const personId = own?.person;
   if (!personId) return null;
-  return { personId, name: (await firstNames(ctx.db, [personId])).get(personId) ?? "" };
+  return { id: own.id, personId, name: (await firstNames(ctx.db, [personId])).get(personId) ?? "" };
 }
 
 /**

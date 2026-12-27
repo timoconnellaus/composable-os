@@ -23,6 +23,8 @@ type Asked = { bookingId: string } & (
       withChildren: boolean;
       /** The fee it said, which the host holds the yes to. */
       fee: number | null;
+      /** They were told they get a make-up class: said again if they no longer do. */
+      makeUp: boolean;
     }
   | { kind: "leave" }
 );
@@ -30,6 +32,8 @@ type Asked = { bookingId: string } & (
 /** What was done, once the host has done it. */
 export interface CancelDone {
   kind: "cancelled" | "late_cancelled" | "left";
+  /** The make-up class it gave in place of the class (stage 182): what booking it back is paid with. */
+  makeUpId?: string | null;
   /** What it says of it: "Mobility: Cancelled. The class is back on your membership or pass." */
   said: string;
 }
@@ -72,6 +76,7 @@ export function useBookingCancel({
           message: answer.message,
           withChildren,
           fee: answer.fee ?? null,
+          makeUp: Boolean(answer.makeUp),
         });
       }
     } catch {
@@ -100,13 +105,18 @@ export function useBookingCancel({
           expect: sure.state,
           ...(sure.withChildren ? { withChildren: true } : {}),
           expectFee: sure.fee ?? 0,
+          ...(sure.makeUp ? { expectMakeUp: true } : {}),
         });
         if (result.result === "refused") {
           setAsked(null);
           refuse(booking.id, refusalMessage(result));
           return;
         }
-        done = { kind: sure.state, said: `${name}: ${result.message}` };
+        done = {
+          kind: sure.state,
+          makeUpId: result.makeUp?.id ?? null,
+          said: `${name}: ${result.message}`,
+        };
       }
       setAsked(null);
       onDone(booking, done);

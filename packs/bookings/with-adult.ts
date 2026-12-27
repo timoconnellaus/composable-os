@@ -142,16 +142,23 @@ export async function childrenThere(
   return (await adultsAsked(ctx, "bookings.classtype", [type]))(type).place ? children : [];
 }
 
+/** The adult whose own place goes with a child's, and whether they get a make-up class for it. */
+export interface AdultToo {
+  name: string;
+  self: boolean;
+  makeUp: boolean;
+}
+
 /** Said with a cancel: the adult's own place, made for this child, goes back with theirs. */
-export const goesToo = (
-  adult: { name: string; self: boolean },
-  done: boolean,
-  late = false,
-): string => {
+export const goesToo = (adult: AdultToo, done: boolean, late = false): string => {
   const whose = adult.self ? "Your" : `${adult.name}'s`;
   // One fee for the two of them (ADR 2271), and the adult's class is used as the child's is.
-  if (late) return `${whose} place ${done ? "is cancelled" : "goes"} too, with no fee of its own.`;
-  return done ? `${whose} place is cancelled too.` : `${whose} place goes too.`;
+  const goes = `${whose} place ${done ? "is cancelled" : "goes"} too`;
+  // Their class is theirs, so the make-up for it is too (ADR 2422).
+  const gets = adult.makeUp
+    ? `, and ${adult.self ? "you" : "they"} get a make-up class${late ? "" : " for it"}`
+    : "";
+  return `${goes}${late ? ", with no fee of its own" : ""}${gets}.`;
 };
 
 /** Cancels the children's bookings before the adult's; one that cannot be stops there. */

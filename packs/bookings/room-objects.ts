@@ -296,7 +296,7 @@ export const roomObjects = {
         type: "text",
         label: "Paid from",
         format: "record",
-        refersTo: ["memberships.membership"],
+        refersTo: ["memberships.membership", "memberships.pass"],
         description: "The membership whose plan included it (its id).",
       },
       roomId: {
@@ -447,7 +447,7 @@ export const roomObjects = {
       },
     },
     // A membership whose plan includes the room pays, counted on its own so a sauna never uses up a
-    // class (ADR 2182). Else it is owed, at the price the pack's tool works out.
+    // class (ADR 2182), or a pass that pays for rooms (stage 182). Else it is owed, at the price the pack's tool works out.
     allowance: {
       spends: {
         person: "person",
@@ -463,7 +463,8 @@ export const roomObjects = {
           state: "moved",
           fixed: ["startsAt", "endsAt", "room", "length"],
         },
-        paidBy: ["memberships.membership"],
+        paidBy: ["memberships.membership", "memberships.pass"],
+        came: ["attended"],
         waived: "paidOtherwise",
         owed: { field: "owes", when: "room.owable" },
         released: "cancelled_by_us",

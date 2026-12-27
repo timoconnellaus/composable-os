@@ -21,6 +21,7 @@ import {
   wrapText,
 } from "@composable-os/sdk";
 import type { Insertable, Kysely } from "kysely";
+import { holderOf } from "../allowance/records.ts";
 import { bringSlot } from "../bring/mail.ts";
 import { type ContactDecision, contactDecision } from "../contact/decide.ts";
 import { type ChoicesInForce, choicesInForce } from "../contact/register.ts";
@@ -397,14 +398,18 @@ export async function prepareRows(db: Db, p: Prepare): Promise<PreparedRoutineMa
             ? own
               ? sender
               : ["person", "customer", "default", "host"]
-            : // The host's own sums, of numbers only a person sets (the contract checks of
-              // `waitlist` and `cancelRule`), written by nobody else: until when a place is kept
-              // and a cancel is free (ADR 2250), and what a late cancel cost (ADR 2242).
-              own &&
-                (waitlistTimes(definition?.claims).includes(field) ||
-                  (definition?.cancelRule && MISS_AMOUNTS.has(field)))
-              ? ["person", "default", "host"]
-              : ["person", "default"],
+            : // The last day of a pass or a make-up: the host's own sum (ADR 2420), of days only a
+              // person sets. An AI's stays an AI's.
+              own && definition && holderOf(definition)?.until === field
+              ? ["person", "customer", "default", "host"]
+              : // The host's own sums, of numbers only a person sets (the contract checks of
+                // `waitlist` and `cancelRule`), written by nobody else: until when a place is kept
+                // and a cancel is free (ADR 2250), and what a late cancel cost (ADR 2242).
+                own &&
+                  (waitlistTimes(definition?.claims).includes(field) ||
+                    (definition?.cancelRule && MISS_AMOUNTS.has(field)))
+                ? ["person", "default", "host"]
+                : ["person", "default"],
           `${source.object} ${source.id}'s ${field}`,
         );
       }

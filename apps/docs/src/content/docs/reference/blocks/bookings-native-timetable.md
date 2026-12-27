@@ -15,7 +15,7 @@ Drawn with dummy data.
 | Skin | native |
 | Pack | [bookings](/packs/bookings/screens/) |
 | Add it | `cos add bookings-native-timetable` |
-| Files | `answer-place.ts`, `timetable-screen.tsx`, `timetable-view.tsx`, `filter-sheet.tsx`, `class-link.tsx`, `bookings-screen.tsx`, `cancel-booking.ts`, `late-cancel-sheet.tsx`, `classes-view.tsx`, `class-view.tsx`, `whos-going.tsx`, `repeat-parts.tsx`, `LICENSE` |
+| Files | `answer-place.ts`, `timetable-screen.tsx`, `timetable-view.tsx`, `filter-sheet.tsx`, `class-link.tsx`, `bookings-screen.tsx`, `cancel-booking.ts`, `late-cancel-sheet.tsx`, `classes-view.tsx`, `class-view.tsx`, `whos-going.tsx`, `repeat-parts.tsx`, `pay-with.tsx`, `time-row.tsx`, `LICENSE` |
 | Depends on | [bookings-native-parts](/reference/blocks/bookings-native-parts/), [native-agree](/reference/blocks/native-agree/), [native-base](/reference/blocks/native-base/), [native-birth-date](/reference/blocks/native-birth-date/), [native-family](/reference/blocks/native-family/), [native-pay](/reference/blocks/native-pay/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-bookings`, `lucide-react-native` |
 
@@ -27,6 +27,7 @@ Through its hooks; the host decides what each caller may do.
 - [`x.bookings.mine`](/packs/bookings/tools/#mine)
 - [`me.family`](/reference/operations/me/#mefamily)
 - [`x.bookings.book`](/packs/bookings/tools/#book)
+- [`x.bookings.payWith`](/packs/bookings/tools/#paywith)
 - [`x.bookings.askPlace`](/packs/bookings/tools/#askplace)
 - [`x.bookings.takeBackAsk`](/packs/bookings/tools/#takebackask)
 - [`x.bookings.cancel`](/packs/bookings/tools/#cancel)

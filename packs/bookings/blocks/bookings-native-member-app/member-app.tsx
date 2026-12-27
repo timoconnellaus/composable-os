@@ -117,6 +117,7 @@ export function memberTabs({
   trainingParts?: readonly TabPart[];
   bookings: ComponentProps<typeof TimetableScreen>["bookings"] &
     ComponentProps<typeof BookingsScreen>["bookings"] &
+    ComponentProps<typeof HomeScreen>["bookings"] &
     CheckInHooks &
     HouseRulesHooks &
     MissHooks;
@@ -189,12 +190,13 @@ export function memberTabs({
       icon: House,
       ownScreen: true,
       parts: home,
-      render: ({ open, at: opened }) =>
+      render: ({ open, show, at: opened }) =>
         chats && opened
           ? chats.screen({ at: opened, back: t("gym.app.titleHome"), onBack: () => open("home") })
           : at(t("gym.app.titleHome"), () => (
               <HomeScreen
                 bookings={bookings}
+                show={show}
                 onOpenBooking={(id) => open("calendar", id)}
                 onBook={() => open("book")}
                 bookLabel={bookLabel}

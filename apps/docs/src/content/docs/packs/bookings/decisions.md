@@ -84,6 +84,10 @@ The decisions this pack rests on, as recorded in the repository's ADRs.
 | [ADR 2390](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2390-a-business-says-what-to-bring-and-the-host-asks.md) | A business says what to bring, and the host asks |
 | [ADR 2391](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2391-a-reminder-says-what-is-still-needed.md) | A reminder says what somebody still needs |
 | [ADR 2392](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2392-numbers-in-the-businesss-own-words.md) | Numbers in the business's own words |
+| [ADR 2421](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2421-how-many-uses-one-thing-takes.md) | How many uses one thing takes |
+| [ADR 2422](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2422-a-make-up-stands-in-place-of-the-class.md) | A make-up stands in place of the class |
+| [ADR 2423](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2423-a-refusal-names-what-would-pay.md) | A refusal names what would pay |
+| [ADR 2424](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2424-a-holder-that-pays-close-to-the-time.md) | A holder that pays only close to the time |
 | [ADR 2462](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2462-a-page-about-each-coach.md) | A page about each coach |
 
 The specification is stage 31's, [31-bookings.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/stages/31-bookings.md).
