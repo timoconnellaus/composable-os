@@ -327,9 +327,10 @@ function PauseForm({
           {running ? "Change when they're back" : "Pause this subscription?"}
         </DialogTitle>
         <DialogDescription>
-          Nothing is charged and what it gives stops while it is paused. Bookings it pays for in
-          that time are cancelled. On the day they're back the payment provider charges a new
-          period, less the unused part of this one.
+          Its payments and what it gives stop while it is paused, and bookings it pays for in that
+          time are cancelled. On the day they're back the payment provider charges a new period,
+          less the unused part of this one. If their plan charges for a pause, the fee is shown
+          below.
         </DialogDescription>
       </DialogHeader>
       {!running && first && first.reasons.length > 0 && (

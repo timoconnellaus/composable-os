@@ -73,7 +73,7 @@ back and the next payment first. Staff keep the last word.
 | Notice, fee, first weeks | none | none |
 | Starts and ends on | any day | any day |
 | Added to the contract | yes | no |
-| Special reasons | medical: 3 months, free, with proof | none until the business adds one |
+| Special reasons | Illness or injury: 3 months, free, with proof | none until the business adds one |
 
 ## Acceptance criteria
 
@@ -97,4 +97,9 @@ mode before a business charges for a pause.
 
 ## Status
 
-- **Step 1** — in progress — Members pause themselves (issue #210). Migration 2420, ADRs 2220 to 2224.
+- **Step 1** — built, 2026-12-27 — Members pause themselves (issue #210). Migration 2420, ADRs 2220 to 2224.
+  The member's screens on the website and in the phone app, "+ Pausing" on a plan, the list of people who
+  asked, and staff's own pause on a subscription's page. Two things differ from the drawing: the next
+  payment is on the day they are back (ADR 2221), and when a payment comes before the pause starts,
+  the line reads "Payment when you're back". Left: a Stripe test-mode run (runbook part 12), and the
+  phone screens on a real phone.

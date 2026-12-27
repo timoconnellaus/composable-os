@@ -186,11 +186,15 @@ export const lengthSays = (of: PauseLength, unit: PauseUnit): string =>
 
 type Terms = NonNullable<SubscriptionPausing["terms"]>;
 
-/** "5 of 8 weeks left this year", "1 of 2 pauses left this year"; null with no limit. */
+/**
+ * "5 of 8 weeks left this year", "1 of 2 pauses left this year"; null with no limit. `after`: once
+ * the pause on the screen is taken. `offer`: beside a plan that isn't paused, where weeks alone
+ * don't say weeks of what.
+ */
 export function pauseLeft(
   terms: Terms | null,
   left: PauseFigures["left"],
-  after = false,
+  at: "now" | "after" | "offer" = "now",
 ): string | null {
   const { most } = terms ?? {};
   if (!terms || !most || !left) return null;
@@ -214,8 +218,9 @@ export function pauseLeft(
       ? "gym.memberships.pausing.inTwelveMonths"
       : "gym.memberships.pausing.thisYear",
   );
-  return after
-    ? t("gym.memberships.pausing.leftAfter", { words, when })
+  if (at === "after") return t("gym.memberships.pausing.leftAfter", { words, when });
+  return at === "offer" && most.length !== null
+    ? t("gym.memberships.pausing.leftOffer", { words, when })
     : t("gym.memberships.pausing.leftNow", { words, when });
 }
 
@@ -431,6 +436,12 @@ export function pausingNow(
     ].filter((s) => s !== null),
     lines: pause.atEnd ? pauseLines(item, pause.atEnd, currency) : [],
   };
+}
+
+/** What is left of the yearly limit, on the membership itself: once they can pause, or have. */
+export function pauseLeftNow(item: SubscriptionPausing | undefined): string | null {
+  if (!item || !(item.pause || item.can)) return null;
+  return pauseLeft(item.terms, item.left, item.pause ? "now" : "offer");
 }
 
 /** What a member reads after staff said no; null when there is nothing. */

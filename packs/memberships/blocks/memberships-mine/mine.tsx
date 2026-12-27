@@ -45,7 +45,7 @@ import {
   noticeSays,
   pauseDeclined,
   pauseErrorWords,
-  pauseLeft,
+  pauseLeftNow,
   pauseOffer,
   pausingNow,
   subscriptionStatus,
@@ -233,16 +233,12 @@ export function MyMemberships({
     const pause = pausingOf(sub.id);
     const paused = pausingNow(pause, sub.currency);
     const offer = pauseOffer(pause);
-    const says = [
-      pauseDeclined(pause),
-      offer?.says,
-      offer || paused ? pauseLeft(pause?.terms ?? null, pause?.left ?? null) : null,
-    ].filter(Boolean);
+    const says = [pauseDeclined(pause), offer?.says, pauseLeftNow(pause)].filter(Boolean);
     return (
       <>
         {paused ? (
           <div className="grid gap-2" data-cos="part:memberships.paused">
-            <p className="font-medium">{paused.title}</p>
+            {sub.state === "paused" ? null : <p className="font-medium">{paused.title}</p>}
             {paused.says.map((words) => (
               <p key={words} className="text-sm">
                 {words}
@@ -444,7 +440,11 @@ export function MyMemberships({
         }}
         label="Your membership's billing"
         empty={null}
-        status={subscriptionStatus}
+        // How long it is paused for is said once, here.
+        status={(sub) =>
+          (sub.state === "paused" && pausingNow(pausingOf(sub.id), sub.currency)?.title) ||
+          subscriptionStatus(sub)
+        }
         about={about}
         change={buttons}
         // While a cooling off is under way, it ends the membership: no ordinary cancel beside it.

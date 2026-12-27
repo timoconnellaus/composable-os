@@ -126,7 +126,7 @@ describe.each([
 ] as const)("a member pauses %s", (_where, open, more) => {
   it("reads the fee, the day back, the payment, the contract and the classes, and sends just that", async () => {
     await open(pausing());
-    says("8 of 8 weeks left this year");
+    says("8 of 8 weeks of pausing left this year");
     await press("Pause membership");
     says("$5.00 a week");
     await press(more);
@@ -326,7 +326,10 @@ describe("staff answer who asked", () => {
   };
   const list = (
     ask: Partial<PauseAsk> = {},
-    item: SubscriptionPausing = pausing({ reasons: [ILLNESS], chosen: figures(3, { fee: 0 }) }),
+    item: SubscriptionPausing = pausing({
+      reasons: [ILLNESS],
+      chosen: { ...figures(3, { fee: 0 }), refusals: [] },
+    }),
   ) =>
     mount(
       <PauseRequests

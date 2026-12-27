@@ -34,7 +34,7 @@ import {
   noticeSays,
   pauseDeclined,
   pauseErrorWords,
-  pauseLeft,
+  pauseLeftNow,
   pauseOffer,
   pausingNow,
   subscriptionStatus,
@@ -145,17 +145,15 @@ export function MyMembershipsScreen({
     const paused = pausingNow(pause, sub.currency);
     const offer = pauseOffer(pause);
     said.push(
-      ...[
-        pauseDeclined(pause),
-        offer?.says ?? null,
-        offer || paused ? pauseLeft(pause?.terms ?? null, pause?.left ?? null) : null,
-      ].filter((words) => words !== null),
+      ...[pauseDeclined(pause), offer?.says ?? null, pauseLeftNow(pause)].filter(
+        (words) => words !== null,
+      ),
     );
     return (
       <>
         {paused ? (
           <>
-            <Text weight="semibold">{paused.title}</Text>
+            {sub.state === "paused" ? null : <Text weight="semibold">{paused.title}</Text>}
             {paused.says.map((words) => (
               <Text key={words}>{words}</Text>
             ))}
@@ -224,7 +222,11 @@ export function MyMembershipsScreen({
         below={below}
         onManage={onManage}
         empty={null}
-        status={subscriptionStatus}
+        // How long it is paused for is said once, here.
+        status={(sub) =>
+          (sub.state === "paused" && pausingNow(pausingOf(sub.id), sub.currency)?.title) ||
+          subscriptionStatus(sub)
+        }
         manageWords={say("Manage your membership on the {term:business}'s website.")}
         about={(sub) => {
           const status = statusOf(sub.id);

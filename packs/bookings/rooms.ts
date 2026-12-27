@@ -175,7 +175,8 @@ export async function heldFor(
   // Someone whose membership is over, on hold or not started yet pays as anyone else does.
   const live = options.items.filter(
     (o) =>
-      o.object === MEMBERSHIP && !["not_live", "not_yet_valid", "ended"].includes(o.reason ?? ""),
+      o.object === MEMBERSHIP &&
+      !["not_live", "paused", "not_yet_valid", "ended"].includes(o.reason ?? ""),
   );
   return {
     member: live.length > 0,

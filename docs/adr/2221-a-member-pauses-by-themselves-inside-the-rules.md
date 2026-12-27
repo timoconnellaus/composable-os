@@ -22,7 +22,7 @@ Two things must stay true: the payment provider runs the pause (ADR 0531), and o
    go. The member and staff read the same answer.
 3. **What was shown is confirmed.** The app sends the day back, the fee and the next payment it showed.
    If they are no longer right, the call is refused with `figures_changed` and nothing happens.
-4. **Every rule is judged in one function** (`judgePause`), for a member, staff and a pack's tool alike.
+4. **Every rule is judged in one function** (`rulesBroken`), for a member, staff and a pack's tool alike.
    Each refusal has a code of its own (`pause_length`, `pause_notice`, `pause_limit`, `pause_times`,
    `pause_first`, `pause_day`, `pause_owes`, `pause_staff`, `pause_special`), and says the
    day it stops applying when there is one. That day is found by asking the same function about later
@@ -41,6 +41,11 @@ Two things must stay true: the payment provider runs the pause (ADR 0531), and o
    not started yet.
 9. **`subscriptions/changes.ts` stays the only owner of the provider's pause schedule.** A business that
    suspends somebody (stage 180) uses the same functions.
+
+10. **Members pause in the phone app too.** A pause buys nothing: it takes no card and opens no payment
+    page, so the rule about buying in the app (ADRs [0490](0490-the-course-plan-self-service-and-the-staff-side.md)
+    and [0905](0905-the-purchase-scan-over-a-clients-own-app-code.md)) doesn't cover it. Paying what is owed
+    first still happens where the app sends every payment.
 
 ## Consequences
 

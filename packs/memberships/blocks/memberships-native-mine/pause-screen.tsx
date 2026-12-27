@@ -198,13 +198,16 @@ function StartDay({
           </List>
         </>
       ) : (
-        <DatePickerField
-          mode="date"
-          label={t("gym.memberships.pausing.startDay")}
-          value={value}
-          years={{ from: Number(item.soonest.slice(0, 4)), to: Number(item.latest.slice(0, 4)) }}
-          onSave={onChange}
-        />
+        <>
+          <GroupHeading label={t("gym.memberships.pausing.startDay")} hasCount={false} />
+          <DatePickerField
+            mode="date"
+            label={t("gym.memberships.pausing.startDay")}
+            value={value}
+            years={{ from: Number(item.soonest.slice(0, 4)), to: Number(item.latest.slice(0, 4)) }}
+            onSave={onChange}
+          />
+        </>
       )}
       {item.soonestWhy ? <Text tone="muted">{item.soonestWhy}</Text> : null}
     </>
@@ -269,7 +272,7 @@ function Start({
       <LeavingLines lines={pauseLines(item, chosen, sub.currency, { from: item.startsOn })} />
       <Confirm
         bookings={pausedBookings(item, chosen.until)}
-        left={pauseLeft(terms, chosen.left, true)}
+        left={pauseLeft(terms, chosen.left, "after")}
         problem={problem}
       >
         <Button
@@ -312,7 +315,7 @@ function Longer({ memberships, item, sub, onAgain, onDone }: Part) {
       <LeavingLines lines={pauseLines(item, chosen, sub.currency)} />
       <Confirm
         bookings={pausedBookings(item, chosen.until)}
-        left={pauseLeft(item.terms, chosen.left, true)}
+        left={pauseLeft(item.terms, chosen.left, "after")}
         problem={problem}
       >
         <Button

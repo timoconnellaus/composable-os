@@ -677,7 +677,7 @@ export function subscriptionStatus(sub: MembershipSubscription): string {
       return "Unpaid: update your card to keep booking";
     case "paused":
       return sub.change?.kind === "pause" && sub.change.pauseUntil
-        ? `Paused until ${day(sub.change.pauseUntil)}: nothing is charged meanwhile`
+        ? `Paused until ${day(sub.change.pauseUntil)}`
         : "Paused";
     case "incomplete":
       return "Waiting for its first payment";

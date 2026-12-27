@@ -344,7 +344,7 @@ function Start({
       <LeavingLines lines={pauseLines(item, chosen, sub.currency, { from: item.startsOn })} />
       <Confirm
         bookings={pausedBookings(item, chosen.until)}
-        left={pauseLeft(terms, chosen.left, true)}
+        left={pauseLeft(terms, chosen.left, "after")}
         problem={problem}
       >
         <Button
@@ -392,7 +392,7 @@ function Longer({
       <LeavingLines lines={pauseLines(item, chosen, sub.currency)} />
       <Confirm
         bookings={pausedBookings(item, chosen.until)}
-        left={pauseLeft(item.terms, chosen.left, true)}
+        left={pauseLeft(item.terms, chosen.left, "after")}
         problem={problem}
       >
         <Button

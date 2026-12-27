@@ -418,6 +418,23 @@ No fields.
 | `plans[].leaveAmount` | number or null | yes |   |   |
 | `plans[].leaveShare` | number or null | yes |   |   |
 | `plans[].leaveReasons` | array of string | yes |   |   |
+| `plans[].pausing` | object or null | yes |   | What pausing takes; null: only staff pause it |
+| `plans[].pausing.who` | `"members"`, `"ask"`, `"special"` | yes |   | Who starts one: members in the app, ask: staff once a member asks, special: only for one of the business's special reasons |
+| `plans[].pausing.unit` | `"weeks"`, `"months"` | yes | default `"weeks"` | What every length here is counted in |
+| `plans[].pausing.min` | integer | yes | ≥ 1, ≤ 52, default `1` | The shortest |
+| `plans[].pausing.max` | integer | yes | ≥ 1, ≤ 52, default `8` | The longest |
+| `plans[].pausing.step` | integer or null | yes | default `null` | 2 with min 2: 2, 4, 6. Null: any length |
+| `plans[].pausing.mostIn` | `"year"`, `"rolling"` | yes | default `"year"` | A calendar year, or any 12 months |
+| `plans[].pausing.most` | integer or null | yes | default `null` | The longest in one of them; null: no limit |
+| `plans[].pausing.times` | integer or null | yes | default `null` | How many in one of them; null: no limit |
+| `plans[].pausing.notice` | integer | yes | ≥ 0, ≤ 90, default `0` | Days |
+| `plans[].pausing.fee` | `"free"`, `"once"`, `"week"`, `"month"`, `"share"` | yes | default `"free"` | once, or for each week or month it touches |
+| `plans[].pausing.feeAmount` | number or null | yes | default `null` | In the major unit |
+| `plans[].pausing.feeShare` | integer or null | yes | default `null` | With share: percent of the price |
+| `plans[].pausing.starts` | `"any"`, `"payment"` | yes | default `"any"` | payment: on payment days only |
+| `plans[].pausing.firstUnit` | `"weeks"`, `"months"`, `"contract"` or null | yes | default `null` | No pause in the first weeks or months, or while a contract runs |
+| `plans[].pausing.first` | integer or null | yes | default `null` |   |
+| `plans[].pausing.adds` | boolean | yes | default `false` | The days paused are added to the contract |
 | `plans[].worksAt` | `"every"`, `"home"`, `"chosen"` | yes |   |   |
 | `plans[].locations` | array of string | yes |   |   |
 | `plans[].whoCan` | array of `"new"`, `"returning"`, `"locals"`, `"proof"`, `"families"`, `"members"` | yes |   |   |
@@ -449,6 +466,11 @@ No fields.
 | `plans[].prices[].contract` | boolean | yes |   | With a price it moves to: its length is a contract, not a short price to begin with |
 | `plans[].prices[].stops` | boolean | yes |   | It stops by itself when its length is over |
 | `plans[].prices[].leaveAmount` | number or null | yes |   | Its own leaving fee; null: the plan's |
+| `plans[].prices[].pausing` | object | yes |   |   |
+| `plans[].prices[].pausing.rule` | `"same"`, `"own"`, `"none"` | yes | default `"same"` | As the plan says, its own, or no pausing |
+| `plans[].prices[].pausing.max` | integer or null | yes | default `null` | With own: the longest; null: the plan's |
+| `plans[].prices[].pausing.most` | integer or null | yes | default `null` | With own: the most a year; null: the plan's |
+| `plans[].prices[].pausing.feeAmount` | number or null | yes | default `null` | With own: its fee, 0 for free; null: the plan's |
 | `plans[].prices[].shown` | boolean | yes |   | Members see it; false: only staff |
 | `plans[].prices[].whoCan` | array of `"new"`, `"returning"`, `"locals"`, `"proof"`, `"families"`, `"members"` | yes |   |   |
 | `plans[].prices[].whoAway` | number or null | yes |   |   |
@@ -474,10 +496,11 @@ No fields.
 | `leaving` | object | yes |   |   |
 | `leaving.on` | boolean | yes |   | Notice and leaving fees are switched on in the settings |
 | `leaving.coolingOffDays` | number | yes |   |   |
+| `pauseReasons` | array of string | yes |   | The special reasons to pause for, outside any plan's limits |
 
 ### savePlan
 
-For staff: save a membership plan with all of its prices and joining fees, a new one or one there is. Give the whole plan: a field left out is emptied, and a price or a fee left out is removed. A joining fee is taken once, with the first payment, and never from someone moving between plans; one with `price` goes with that price only. Changing or removing a price changes nothing for people who joined at it: they keep what they agreed to. Each price says how much, how often (every 2 weeks: week and 2; once: paid upfront for its length), its contract (12 months; none), and, by its place in the list, the price it moves to by itself after. `status` on_sale puts the plan on sale, last, once every price is saved; draft keeps it to staff; retired stops selling it. A price that is not shown is sold by staff only, and a plan showing none says to contact the business. Notice and what leaving during a contract costs are asked only of people who join while the business has them switched on; then a plan with a contract needs `leaveEarly` to go on sale. For a person with the memberships:plans permission; anyone else's waits for a person to approve. Returns the plan's id.
+For staff: save a membership plan with all of its prices and joining fees, a new one or one there is. Give the whole plan: a field left out is emptied, and a price or a fee left out is removed. A joining fee is taken once, with the first payment, and never from someone moving between plans; one with `price` goes with that price only. Changing or removing a price changes nothing for people who joined at it: they keep what they agreed to. Each price says how much, how often (every 2 weeks: week and 2; once: paid upfront for its length), its contract (12 months; none), and, by its place in the list, the price it moves to by itself after. `status` on_sale puts the plan on sale, last, once every price is saved; draft keeps it to staff; retired stops selling it. A price that is not shown is sold by staff only, and a plan showing none says to contact the business. Notice and what leaving during a contract costs are asked only of people who join while the business has them switched on; then a plan with a contract needs `leaveEarly` to go on sale. `pausing` says who pauses a membership and what it takes, for people who join from now on. For a person with the memberships:plans permission; anyone else's waits for a person to approve. Returns the plan's id.
 
 |  |  |
 | --- | --- |
@@ -516,6 +539,23 @@ For staff: save a membership plan with all of its prices and joining fees, a new
 | `leaveAmount` | number or null |   | default `null` | With amount, in the major unit, for every price without its own |
 | `leaveShare` | integer or null |   | default `null` | In percent |
 | `leaveReasons` | array of string |   | at most 10, default `[]` | Reasons that make leaving free once staff agree: Medical, Moving away |
+| `pausing` | object or null |   | default `null` | What pausing takes, for people who join from now on. Null: only staff pause it |
+| `pausing.who` | `"members"`, `"ask"`, `"special"` | yes |   | Who starts one: members in the app, ask: staff once a member asks, special: only for one of the business's special reasons |
+| `pausing.unit` | `"weeks"`, `"months"` |   | default `"weeks"` | What every length here is counted in |
+| `pausing.min` | integer |   | ≥ 1, ≤ 52, default `1` | The shortest |
+| `pausing.max` | integer |   | ≥ 1, ≤ 52, default `8` | The longest |
+| `pausing.step` | integer or null |   | default `null` | 2 with min 2: 2, 4, 6. Null: any length |
+| `pausing.mostIn` | `"year"`, `"rolling"` |   | default `"year"` | A calendar year, or any 12 months |
+| `pausing.most` | integer or null |   | default `null` | The longest in one of them; null: no limit |
+| `pausing.times` | integer or null |   | default `null` | How many in one of them; null: no limit |
+| `pausing.notice` | integer |   | ≥ 0, ≤ 90, default `0` | Days |
+| `pausing.fee` | `"free"`, `"once"`, `"week"`, `"month"`, `"share"` |   | default `"free"` | once, or for each week or month it touches |
+| `pausing.feeAmount` | number or null |   | default `null` | In the major unit |
+| `pausing.feeShare` | integer or null |   | default `null` | With share: percent of the price |
+| `pausing.starts` | `"any"`, `"payment"` |   | default `"any"` | payment: on payment days only |
+| `pausing.firstUnit` | `"weeks"`, `"months"`, `"contract"` or null |   | default `null` | No pause in the first weeks or months, or while a contract runs |
+| `pausing.first` | integer or null |   | default `null` |   |
+| `pausing.adds` | boolean |   | default `false` | The days paused are added to the contract |
 | `worksAt` | `"every"`, `"home"`, `"chosen"` |   |   | Where it works; left out, as it is (a new plan: every location) |
 | `locations` | array of string |   | at most 100 | With `chosen`: the locations it works at |
 | `whoCan` | array of `"new"`, `"returning"`, `"locals"`, `"proof"`, `"families"`, `"members"` |   | at most 6, default `[]` | Who can have it, more than one: new (never a plan, a pass or a class), returning (away whoAway months), locals (whoPostcodes), proof (whoProofs), families, members (whoPlans). Empty: anyone |
@@ -545,6 +585,11 @@ For staff: save a membership plan with all of its prices and joining fees, a new
 | `prices[].contract` | boolean |   | default `false` | With `next`: members agree to stay its length. Without: they always do |
 | `prices[].stops` | boolean |   | default `false` | It stops by itself when its length is over |
 | `prices[].leaveAmount` | number or null |   | default `null` | Its own leaving fee, with leaveEarly amount; null: the plan's |
+| `prices[].pausing` | object |   |   | Left out: as the plan says |
+| `prices[].pausing.rule` | `"same"`, `"own"`, `"none"` |   | default `"same"` | As the plan says, its own, or no pausing |
+| `prices[].pausing.max` | integer or null |   | default `null` | With own: the longest; null: the plan's |
+| `prices[].pausing.most` | integer or null |   | default `null` | With own: the most a year; null: the plan's |
+| `prices[].pausing.feeAmount` | number or null |   | default `null` | With own: its fee, 0 for free; null: the plan's |
 | `prices[].shown` | boolean |   | default `true` |   |
 | `prices[].at` | array of object |   | at most 100 | The locations where it is another amount; left out, those stay as they are. People pay the price of their home location |
 | `prices[].at[].location` | string | yes | min length 1, max length 64 |   |

@@ -68,6 +68,9 @@ exactly that. The provider runs the schedule and the host charges no card (ADR 0
 - A plan that waits for health answers (ADR 2373) has taken no payment. Leaving it is free and at once,
   whatever its terms, and it is never started afterwards.
 
+**Amended 2026-12-27** (stage 162): someone who is paused can still leave. The pause ends, and the fee for the
+days it ran is owed ([ADR 2222](2222-a-pauses-fee.md)).
+
 ## Not done
 
 Money back for part of an upfront plan. Leaving part of a family plan.

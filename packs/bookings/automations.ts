@@ -71,6 +71,7 @@ export function passedOverChoice(
       return "noUsesLeft";
     case "ended":
     case "not_live":
+    case "paused":
       return "notLive";
     case "not_covered":
     case "not_at_location":
@@ -288,7 +289,7 @@ const weekdayKey = (values: Record<string, unknown>) => WEEKDAY_KEYS[Number(valu
 export function weeklyWord(reason: string): { message: string; why?: string } | null {
   if (reason === "waiting") return { message: "waiting" };
   if (reason === "class_moved") return { message: "movedOnce" };
-  if (reason === "not_live") return null;
+  if (reason === "not_live" || reason === "paused") return null;
   const why = /^limit_/.test(reason)
     ? "limit"
     : ({

@@ -58,8 +58,24 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
 | `needs` | `document` | Needs |   | a person's to change | What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`). needs.choices lists what can be asked for. Empty: nothing. |
 | `trialDays` | `number` | Free trial (days) |   | min 0; max 90 | Empty or 0: charged from the start. A person gets one trial on any plan. |
 | `includesOnline` | `boolean` | Includes online courses |   |   | Members on this plan get every online course, online programs included, at no extra cost. |
-| `pauseMinDays` | `number` | Shortest pause (days) |   | min 1; max 366 | Staff pause a membership for at least this long. Empty: 1 day. |
+| `pauseMinDays` | `number` | Shortest pause (days) |   | min 1; max 366 | Where the plan says nothing of who pauses, staff do, for at least this long. Empty: 1 day. |
 | `pauseMaxDays` | `number` | Longest pause (days) |   | min 1; max 366 | And at most this long. Empty: a year. |
+| `pauseWho` | `select` | Who starts a pause |   | one of `members`, `ask`, `special`; a person's to change | Empty: only staff. |
+| `pauseUnit` | `select` | Pauses are counted in |   | one of `weeks`, `months`; a person's to change |   |
+| `pauseMin` | `number` | Shortest pause |   | min 1; max 52; a person's to change | In weeks or months, as counted. |
+| `pauseMax` | `number` | Longest pause |   | min 1; max 52; a person's to change |   |
+| `pauseStep` | `number` | In steps of |   | min 1; max 52; a person's to change | Empty: any length between the two. |
+| `pauseMostIn` | `select` | The most in |   | one of `year`, `rolling`; a person's to change |   |
+| `pauseMost` | `number` | The most in all |   | min 1; max 52; a person's to change | Empty: no limit. |
+| `pauseTimes` | `number` | How many pauses |   | min 1; max 52; a person's to change | Empty: any number. |
+| `pauseNotice` | `number` | Notice for a pause (days) |   | min 0; max 90; a person's to change |   |
+| `pauseFee` | `select` | A pause costs |   | one of `free`, `once`, `week`, `month`, `share`; a person's to change |   |
+| `pauseFeeAmount` | `currency` | Pause fee |   | min 0; a person's to change | A price can have its own. |
+| `pauseFeeShare` | `number` | Share of the price (%) |   | min 1; max 100; a person's to change |   |
+| `pauseStarts` | `select` | Pauses start and end on |   | one of `any`, `payment`; a person's to change |   |
+| `pauseFirstUnit` | `select` | No pause during |   | one of `weeks`, `months`, `contract`; a person's to change |   |
+| `pauseFirst` | `number` | For how many |   | min 1; max 104; a person's to change |   |
+| `pauseAdds` | `boolean` | Added to the end of the contract |   | a person's to change |   |
 | `payDay` | `select` | Payment day |   | one of `joined`, `shared` | Empty: as the Memberships settings say. |
 | `payWeekday` | `select` | Weekday, for prices paid by the week |   | one of `1`, `2`, `3`, `4`, `5`, `6`, `7` |   |
 | `payDate` | `number` | Date, for prices paid by the month or year |   | min 1; max 28 |   |
@@ -192,7 +208,13 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
         },
         "contract": "contract",
         "stops": "stops",
-        "leaveAmount": "leaveAmount"
+        "leaveAmount": "leaveAmount",
+        "pause": {
+          "rule": "pauseRule",
+          "max": "pauseMax",
+          "most": "pauseMost",
+          "amount": "pauseFeeAmount"
+        }
       },
       "leaving": {
         "settings": {
@@ -241,6 +263,35 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
       "pause": {
         "minDays": "pauseMinDays",
         "maxDays": "pauseMaxDays"
+      },
+      "pausing": {
+        "plan": {
+          "who": "pauseWho",
+          "unit": "pauseUnit",
+          "min": "pauseMin",
+          "max": "pauseMax",
+          "step": "pauseStep",
+          "mostIn": "pauseMostIn",
+          "most": "pauseMost",
+          "times": "pauseTimes",
+          "notice": "pauseNotice",
+          "fee": "pauseFee",
+          "amount": "pauseFeeAmount",
+          "share": "pauseFeeShare",
+          "starts": "pauseStarts",
+          "firstUnit": "pauseFirstUnit",
+          "first": "pauseFirst",
+          "adds": "pauseAdds"
+        },
+        "reasons": {
+          "object": "pausereason",
+          "name": "name",
+          "longest": "longest",
+          "unit": "unit",
+          "free": "free",
+          "proof": "proof",
+          "order": "position"
+        }
       },
       "coolingOff": {
         "setting": "coolingOffDays"
@@ -320,6 +371,10 @@ One price of a membership plan: how much, how often it is paid, how long it last
 | `contract` | `boolean` | They agree to stay that long |   | a person's to change | For a price that moves to another: on, its length is a contract; off, a short price to begin with. |
 | `stops` | `boolean` | Stops when its length is over |   | a person's to change | Off: it keeps going at the same price, or moves to another. |
 | `leaveAmount` | `currency` | Its own leaving fee |   | min 0; a person's to change | Empty: the plan's. |
+| `pauseRule` | `select` | Pausing |   | one of `same`, `own`, `none`; a person's to change |   |
+| `pauseMax` | `number` | Its own longest pause |   | min 1; max 52; a person's to change | Empty: the plan's. |
+| `pauseMost` | `number` | Its own most in all |   | min 1; max 52; a person's to change | Empty: the plan's. |
+| `pauseFeeAmount` | `currency` | Its own pause fee |   | min 0; a person's to change | Empty: the plan's. 0: free. |
 | `position` | `number` | Order |   | min 0; max 1000 |   |
 | `shown` | `select` | Shown on the list of plans |   | one of `shown`, `hidden`; default `"shown"` |   |
 | `whoCan` | `multiSelect` | Who can have it |   | one of `new`, `returning`, `locals`, `proof`, `families`, `members`; a person's to change | Empty: anyone. The host asks when someone buys, wherever they buy. |
@@ -412,6 +467,51 @@ A fee taken once, with the first payment on a membership plan. A customer who mo
 
 - `plan` → `memberships.plan`
 - `price` → `memberships.price`
+
+## Special reason to pause (`memberships.pausereason`)
+
+Reasons customers can ask to pause for that are outside the yearly limit: an illness, a pregnancy. Staff say yes or no.
+
+|  |  |
+| --- | --- |
+| Plural | Special reasons to pause |
+| Title field | `name` |
+| Listed in | Settings (a set-up list) |
+| Suggested place | `people` |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand) |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `name` | `text` | Reason | yes | a person's to change | The name customers choose it by: Illness or injury. |
+| `longest` | `number` | Longest |   | min 1; max 52; a person's to change | Empty: until staff or the customer end it. |
+| `unit` | `select` | Counted in |   | one of `weeks`, `months`; default `"months"`; a person's to change |   |
+| `free` | `boolean` | No fee |   | default `true`; a person's to change |   |
+| `proof` | `boolean` | Ask for a photo of proof |   | default `false`; a person's to change |   |
+| `position` | `number` | Order |   | min 0; max 1000 |   |
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "byHand": {
+    "label": "New reason",
+    "fields": [
+      "name",
+      "longest",
+      "unit",
+      "free",
+      "proof"
+    ]
+  }
+}
+```
+
+</details>
 
 ## Membership (`memberships.membership`)
 

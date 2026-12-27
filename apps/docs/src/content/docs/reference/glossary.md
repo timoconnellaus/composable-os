@@ -4665,12 +4665,19 @@ _Avoid_: switch, swap, migration
 
 ### Pause
 
-Staff stopping a subscription for a set time (stage 32b, ADR 0531): the provider's own pause (no
-invoices, status `paused`), within the shortest and longest pause its plan allows
-(`sellable.recurring.pause`); what it grants gives and spends nothing meanwhile; the provider
-resumes it on its date and charges a new period. Members ask staff. Never Stripe's
-`pause_collection`, which keeps a subscription active.
+Stopping a subscription for a set time (stage 32b, ADR 0531): the provider's own pause (no
+invoices, status `paused`); what it grants gives and spends nothing meanwhile; the provider
+resumes it on its date and charges a new period. The plan says who starts one (members, members who
+ask, or staff only), how long, how much of a year, and what it costs (stage 162, ADRs 2220 to 2222); staff
+may go past any rule with a reason. Never Stripe's `pause_collection`, which keeps a subscription active.
 _Avoid_: freeze (the gym's word for it; say pause), suspend, hold (a hold is capacity's)
+
+### Pause reason
+
+A reason on the business's own list (illness, pregnancy) that lets someone pause outside the yearly
+limit (stage 162, ADR 2224): its longest or no set end, free or not, with proof or not. A member asks and
+staff answer; only they, the payer and staff with `subscriptions:manage` read which reason it was.
+_Avoid_: medical pause (one of the reasons), exemption
 
 ### Pass
 

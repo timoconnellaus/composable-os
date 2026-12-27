@@ -3,7 +3,7 @@ title: Memberships
 summary: What a gym sells its members, membership plans at one or more prices and passes bought once, and the classes and one-to-one sessions each pays for.
 stage: 32
 spec: docs/stages/32-memberships.md
-adrs: [0485, 0487, 0489, 0493, 0494, 0510, 0511, 0512, 0513, 0530, 0531, 0532, 0647, 0764, 0980, 2040, 2041, 2110, 2111, 2112, 2113, 2170, 2171, 2182, 2200, 2210, 2211, 2212, 2213, 2214, 2215, 2231, 2233, 2281, 2282, 2283, 2300, 2302, 2310]
+adrs: [0485, 0487, 0489, 0493, 0494, 0510, 0511, 0512, 0513, 0530, 0531, 0532, 0647, 0764, 0980, 2040, 2041, 2110, 2111, 2112, 2113, 2170, 2171, 2182, 2200, 2210, 2211, 2212, 2213, 2214, 2215, 2220, 2221, 2222, 2223, 2224, 2231, 2233, 2281, 2282, 2283, 2300, 2302, 2310]
 ---
 
 ## What it is for
@@ -23,7 +23,7 @@ Bookings'. It needs no Programs.
 ## Concepts
 
 - **Plan** (`memberships.plan`): a membership someone can join, with its uses per week or month
-  (empty: unlimited), what it pays for, a free trial and how long staff may pause it. It may be listed
+  (empty: unlimited), what it pays for, a free trial and its pausing rules. It may be listed
   under a group and has a place in the order.
 - **Price** (`memberships.price`): one way to pay for a plan: an amount (zero is allowed), how often (every
   so many weeks, months or years, or once, upfront), how long it lasts (no contract, or a number of
@@ -43,6 +43,13 @@ Bookings'. It needs no Programs.
   when they joined is kept on their membership, whatever the plan says later. Notice and leaving fees are off
   until an admin turns them on in the pack's settings (`leavingOn`), and the setting says a lawyer should
   read them first.
+- **Pausing**: a plan says who starts a pause (members, members who ask staff, only for a special reason,
+  or staff), the shortest and longest, how much of a calendar year or of any 12 months it may take, the
+  notice, what it costs, and whether it is added to a contract. A price may have limits of its own. What a
+  member agreed when they joined is kept on their membership. A plan that was on sale before says nothing
+  about it, so only staff pause it, for free, until the business changes that.
+- **Pause reason** (`memberships.pausereason`): a special reason, such as an illness, that is outside the yearly
+  limit: its longest or no set end, free or not, with proof or not. One list for every plan.
 - **Payment day**: the day each member joined, or one day for everybody, set for the business and
   replaced on a plan that differs. The days until the first shared day are charged by the day or as
   a full payment.
@@ -79,6 +86,9 @@ Bookings'. It needs no Programs.
 - A plan names its notice and leaving terms with `recurring.leaving`. The host works out the last day,
   every payment until then and the fee (`subscription.leaving`), and refuses a cancel whose figures are not
   the ones the person was shown.
+- A plan names its pausing rules with `recurring.pausing`. The host works out the lengths allowed, the fee, the
+  day they are back, the next payment and the contract's new end (`subscription.pausing`), and refuses a pause
+  whose figures are not the ones the person was shown.
 - Plans and pass types say they are used in person (`usedIn`), so the phone app may take a card for them.
   A plan with online courses in it is online, and is joined on the website (ADR 2310).
 - Memberships and passes declare [`allowance`](/reference/behaviours/#allowance) as holders: a
@@ -124,8 +134,12 @@ too. Where they sit is the client's preset's (the gym's Members), each place a f
 5. **Give or void a pass by hand.** A person on the staff with `memberships:passes` gives a pass
    (`givePass`, with what its type pays for) or voids one (`voidPass`).
 6. **Change, pause or cool off a membership.** A member upgrades or downgrades, or moves to another
-   price (one paid at another time starts when what is paid runs out); staff pause it for
-   a set time; a new member ends it within the cooling-off days for a refund a person approves.
+   price (one paid at another time starts when what is paid runs out). They pause it on the website or in
+   the phone app: from which day, how long, then what it costs, when they are back, the next payment and the
+   classes that would be cancelled, before one button. They come back early or make it longer the same way.
+   A rule that stops them says which, and the day it stops applying. For a special reason they ask, with
+   a photo when proof is needed, and staff answer from the memberships screen. Staff pause anyone on the
+   membership's page in Subscriptions, past any rule with a reason. A new member ends it within the cooling-off days for a refund a person approves.
 7. **Leave.** A member opens Cancel membership on the website or in the phone app and reads their
    last day, each payment still to come and any fee before they press the button. They can keep it until that
    day. A reason that makes it free takes a photo of the proof, and staff say yes or no. Where only staff can end
@@ -135,7 +149,7 @@ too. Where they sit is the client's preset's (the gym's Members), each place a f
 8. **Say what happens when someone gets too old.** A plan with ages moves its holder to another plan
    and price on that birthday, ends, or asks the family, who are told some weeks before (`tooOld`).
 9. **Look after the ones that need someone.** The memberships screen (`queue`, placed with the
-   people) lists the members who asked to leave and wait for an answer, and the memberships whose payment is failing, whose first payment is not made, that
+   people) lists the members who asked to leave or to pause and wait for an answer, and the memberships whose payment is failing, whose first payment is not made, that
    are set to end (when the period ends, or on a date set at the payment provider) or are paused,
    grouped, each with its holder, plan and price.
 10. **Read the dashboard.** Its months are the business's months and its weeks the weeks of the
@@ -153,7 +167,7 @@ whether they pay for classes, one-to-one sessions or both, and which services, a
 appointments spend them. Stage 151 adds plan prices, the plan editor and
 the phone app's plans screen, and stage 171 joining a plan and buying a pass there, by card. Stage 160
 adds joining fees. Stage 161 adds contracts, notice, leaving fees, starting on a later day and the emails
-that go with them. Stage 168 adds where a plan and a pass work, and prices by location. Stage 170 adds
+that go with them. Stage 162 lets members pause themselves, with a fee if the plan has one. Stage 168 adds where a plan and a pass work, and prices by location. Stage 170 adds
 who can have a plan, a price or a pass, offers on them, and the email before an intro ends. Not in the
 code: showing members what a pass pays for in sessions (stage 49's step 6), and the memberships import.
 The prices have run on the pretend payment provider
