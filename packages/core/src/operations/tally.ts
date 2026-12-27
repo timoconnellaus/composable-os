@@ -2,6 +2,8 @@
 // a customer's own count in a challenge, its board, and how everybody in it is doing for staff. The
 // seam answers all of them (visibility/tally.ts): what counts, and who is shown to whom.
 import { z } from "zod";
+import { ValidationError } from "../errors.ts";
+import { getObject } from "../fields/index.ts";
 import { defineOperation } from "../operation.ts";
 import {
   BOARD_SHOWN,
@@ -15,9 +17,23 @@ const object = z
   .string()
   .min(1)
   .max(81)
-  .describe("The object whose records put people in it, e.g. `community.entry`");
+  .describe("Your extension's object whose records put people in it, e.g. `community.entry`");
 const target = z.string().min(1).max(64).describe("What they are in: a challenge's record id");
 const value = z.number().describe("How many that count, or the total, or the best result");
+
+/** Who is in one, and how they are doing, is told to the extension whose object it is and no other. */
+function ownOnly(
+  ctx: {
+    callingTool?: { extension: string } | undefined;
+    extension?: { id: string } | undefined;
+  },
+  name: string,
+) {
+  const caller = ctx.callingTool?.extension ?? ctx.extension?.id;
+  if (!caller || getObject(name)?.extension !== caller) {
+    throw new ValidationError("An extension asks only about its own object");
+  }
+}
 
 export const tallyMine = defineOperation({
   name: "tally.mine",
@@ -45,6 +61,7 @@ export const tallyMine = defineOperation({
             title: z.string().nullable().describe("What it was: the class type's name"),
             at: z.string().describe("The moment, or the day (YYYY-MM-DD)"),
             amount: z.number(),
+            added: z.boolean().describe("A number somebody put in, not something they did"),
           }),
         ),
       }),
@@ -58,6 +75,7 @@ export const tallyMine = defineOperation({
   hostInternal: true,
   mcp: { expose: false },
   async handler(input, ctx) {
+    ownOnly(ctx, input.object);
     const reader = { db: ctx.db, principal: ctx.principal };
     return { tallies: await ownTallies(reader, input.object, input.of, input.last) };
   },
@@ -101,6 +119,7 @@ export const tallyBoard = defineOperation({
   hostInternal: true,
   mcp: { expose: false },
   async handler(input, ctx) {
+    ownOnly(ctx, input.object);
     const reader = { db: ctx.db, principal: ctx.principal };
     return { board: await readBoard(reader, input.object, input.of) };
   },
@@ -138,6 +157,7 @@ export const tallyList = defineOperation({
   toolOnly: true,
   mcp: { expose: false },
   async handler(input, ctx) {
+    ownOnly(ctx, input.object);
     const principal = ctx.onBehalfOf ?? ctx.principal;
     return staffTallies({ db: ctx.db, principal }, input.object, input.of);
   },

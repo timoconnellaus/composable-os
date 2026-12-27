@@ -108,8 +108,9 @@ export const deciding: Page = { ...base, challenge: run };
 /** Adding their own numbers, and off the board. */
 export const logging: Page = {
   ...base,
-  challenge: { ...run, state: "in", value: 12.5, counted: true, people: 24 },
+  challenge: { ...run, state: "in", value: 14.5, counted: true, people: 24 },
   logs: [
+    { id: "log_3", amount: 2, date: TODAY, note: "The Sunday walk", yours: false },
     { id: "log_2", amount: 7.5, date: TODAY, note: null, yours: true },
     { id: "log_1", amount: 5, date: dayAfter(-1), note: null, yours: true },
   ],

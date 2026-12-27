@@ -9,6 +9,7 @@ import {
   type ChallengePerson,
   type CommunityHooks,
   challengeLine,
+  GIVE_AT_ONCE,
   goneQuiet,
   lastWords,
   type PrizesGiven,
@@ -132,11 +133,25 @@ export function ChallengePeoplePage({
     }
   }
   const giveTo = (some: readonly ChallengePerson[]) =>
-    run(async () =>
-      givenWords(
-        await give.mutateAsync({ challengeId: c.id, entryIds: some.map((one) => one.entryId) }),
-      ),
-    );
+    run(async () => {
+      const all: PrizesGiven = { given: 0, waiting: 0, not: [] };
+      // Some at a time: a call that ran out of time would leave some written down as given.
+      for (let i = 0; i < some.length; i += GIVE_AT_ONCE) {
+        const entryIds = some.slice(i, i + GIVE_AT_ONCE).map((one) => one.entryId);
+        try {
+          const part = await give.mutateAsync({ challengeId: c.id, entryIds });
+          all.given += part.given;
+          all.waiting += part.waiting;
+          all.not.push(...part.not);
+        } catch (error) {
+          if (i === 0) throw error;
+          // Those before were given it: said, with why the rest were not.
+          all.not.push({ entryId: entryIds[0] ?? "", why: refusalOf(error).message });
+          break;
+        }
+      }
+      return givenWords(all);
+    });
   const start = (next: Box) => {
     setSaid(null);
     setRefused(null);
@@ -221,9 +236,14 @@ export function ChallengePeoplePage({
                 <DropdownMenuItem onSelect={print}>
                   {t("community.staffChallenges.print")}
                 </DropdownMenuItem>
-                <DropdownMenuItem variant="destructive" onSelect={() => start({ kind: "callOff" })}>
-                  {t("community.staffChallenges.callOff")}
-                </DropdownMenuItem>
+                {c.phase === "over" ? null : (
+                  <DropdownMenuItem
+                    variant="destructive"
+                    onSelect={() => start({ kind: "callOff" })}
+                  >
+                    {t("community.staffChallenges.callOff")}
+                  </DropdownMenuItem>
+                )}
               </More>
             </>
           ) : null
@@ -414,7 +434,7 @@ export function ChallengePeoplePage({
           busy={busy}
           refused={refused}
           onClose={close}
-          onYes={() => void giveTo(toGive.slice(0, 100))}
+          onYes={() => void giveTo(toGive)}
         />
       ) : null}
       {box?.kind === "undo" ? (

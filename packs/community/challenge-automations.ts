@@ -88,7 +88,7 @@ export const challengeEntered = defineAutomation({
     const entryId = event.record?.id;
     const moved = event.change?.action === "created" || event.change?.diff.state !== undefined;
     if (!entryId || !moved) return { skipped: "their place didn't change" };
-    const back = event.change?.diff.state?.before === "left";
+    const rejoined = event.change?.diff.state?.before === "left";
     return step.do("place", async () => {
       // As it is now, not as it was: someone may have joined and left in between.
       const { values } = await ctx.ops.call<HostRecord>("record.get", {
@@ -97,14 +97,18 @@ export const challengeEntered = defineAutomation({
       });
       const person = text(values.person);
       const group = text((await challengeIn(ctx, String(values.challenge))).values.group);
-      if (!person || !group) return { changed: false };
-      if (values.state === "in") {
-        return { changed: await keepPlace(ctx, group, person, { in: true, back }) };
-      }
-      if (values.state === "left" || values.state === "removed") {
-        return { changed: await keepPlace(ctx, group, person, { in: false, back }) };
-      }
-      return { changed: false };
+      if (!person || !group || values.state === "pending") return { changed: false };
+      // Taken out and added again, they have a second place: the old one took them out of the group.
+      const { items } = await ctx.ops.call<Page>("record.list", {
+        object: ENTRY,
+        filter: { and: [is("challenge", String(values.challenge)), is("person", person)] },
+        limit: 100,
+      });
+      const states = items.map((one) => one.values.state);
+      const back = rejoined || states.includes("removed");
+      return {
+        changed: await keepPlace(ctx, group, person, { in: states.includes("in"), back }),
+      };
     });
   },
 });

@@ -556,7 +556,7 @@ export const WORDS: Record<string, string> = {
   "community.staffChallenges.undoTitle": "{name} didn't get it?",
   "community.staffChallenges.undoLine": "Give is there to press again.",
   "community.staffChallenges.undoCredit":
-    "Give is there to press again. Credit already on their account stays until you take it back there.",
+    "If the credit still waits for an admin, say no to it in Approvals first, or they could get it twice. Credit already on their account stays until you take it back there.",
   "community.staffChallenges.undone": "{name} can be given it again",
   "community.staffChallenges.who": "Who",
   "community.staffChallenges.pickSomeone": "Pick someone",

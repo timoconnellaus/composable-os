@@ -24,9 +24,9 @@ import type {
   saveChallenge,
 } from "../challenge-staff.ts";
 import type { Counts, Prize, Unit } from "../names.ts";
-import { amountWords, daysWords, goalWords, prizeWords } from "./challenges.ts";
+import { amountWords, daysWords, goalWords, numberTyped, prizeWords } from "./challenges.ts";
 
-export { COUNTS, LOG_MOST, PRIZES, UNITS } from "../names.ts";
+export { COUNTS, GIVE_AT_ONCE, LOG_MOST, PRIZES, UNITS } from "../names.ts";
 
 export type ChallengeList = z.output<(typeof challengeList)["output"]>;
 export type StaffChallenge = ChallengeList["challenges"][number];
@@ -154,11 +154,6 @@ const lastDay = (from: string, weeks: string) => addDays(from, Number(weeks) * 7
 export const untilOf = (form: Pick<ChallengeForm, "from" | "weeks" | "until">): string =>
   form.weeks === OWN_DAY ? form.until : form.from ? lastDay(form.from, form.weeks) : "";
 
-const amountOf = (value: string): number | null => {
-  const text = value.trim().replace(/,/g, "");
-  return /^\d+(\.\d{1,2})?$/.test(text) ? Number(text) : null;
-};
-
 export type ChallengeField =
   | "name"
   | "counts"
@@ -177,13 +172,13 @@ export function challengeProblems(form: ChallengeForm, onHome: boolean): Challen
   const out: ChallengeProblems = {};
   const until = untilOf(form);
   if (!form.name.trim()) out.name = "Add a name";
-  if (form.target.trim() && form.counts !== "test" && !amountOf(form.target)) {
+  if (form.target.trim() && form.counts !== "test" && !numberTyped(form.target)) {
     out.target = "How many is a number above 0";
   }
   for (const price of [form.price, form.otherPrice]) {
-    if (price.trim() && amountOf(price) === null) out.price = "A price is a number, such as 60";
+    if (price.trim() && numberTyped(price) === null) out.price = "A price is a number, such as 60";
   }
-  if (form.prize === "credit" && form.prizeCredit.trim() && !amountOf(form.prizeCredit)) {
+  if (form.prize === "credit" && form.prizeCredit.trim() && !numberTyped(form.prizeCredit)) {
     out.prize = "Credit is an amount above 0";
   }
   const who = whoPickProblem(form.who);
@@ -214,16 +209,16 @@ export function challengeInput(form: ChallengeForm, onHome: boolean): ChallengeI
     picture: form.picture,
     counts,
     unit: counts === "log" ? form.unit || null : null,
-    target: counts === "test" ? null : amountOf(form.target),
+    target: counts === "test" ? null : numberTyped(form.target),
     from: form.from || null,
     until: untilOf(form) || null,
     joinUntil: form.joinUntil || null,
-    price: amountOf(form.price) || null,
-    otherPrice: amountOf(form.otherPrice),
+    price: numberTyped(form.price) || null,
+    otherPrice: numberTyped(form.otherPrice),
     board: form.board,
     bands: form.board && form.bands && counts !== "test",
     prize,
-    prizeCredit: prize === "credit" ? amountOf(form.prizeCredit) : null,
+    prizeCredit: prize === "credit" ? numberTyped(form.prizeCredit) : null,
     prizeText: prize === "product" || prize === "draw" ? form.prizeText.trim() || null : null,
     shoutOut: form.shoutOut,
     group: form.group,
@@ -249,12 +244,12 @@ export function previewOf(
   const of = {
     counts: form.counts,
     unit: form.unit || null,
-    target: form.counts === "test" ? null : amountOf(form.target),
+    target: form.counts === "test" ? null : numberTyped(form.target),
     from: form.from || null,
     until,
   };
-  const own = amountOf(form.price) ?? 0;
-  const other = amountOf(form.otherPrice) ?? own;
+  const own = numberTyped(form.price) ?? 0;
+  const other = numberTyped(form.otherPrice) ?? own;
   const says = (price: number) => (price > 0 ? formatMajor(price, currency) : "free");
   const both = own === other ? says(own) : `${says(own)} on a plan, ${says(other)} without one`;
   const who = pickedWords(form.who, { proofs: new Map(), plans: names.plans });
@@ -264,7 +259,7 @@ export function previewOf(
     days: daysWords(of),
     price: both.charAt(0).toUpperCase() + both.slice(1),
     prize: prizeWords(
-      { prize: form.prize, prizeCredit: amountOf(form.prizeCredit), prizeText: form.prizeText },
+      { prize: form.prize, prizeCredit: numberTyped(form.prizeCredit), prizeText: form.prizeText },
       currency,
     ),
     who: [form.ages ? ageWords(form.ages) : null, who ? `For ${who}` : null]

@@ -6,8 +6,11 @@ import {
   type ChallengeForm,
   challengeInput,
   challengeProblems,
+  correctionWords,
   goalWords,
   goneQuiet,
+  lastTitle,
+  numberTyped,
   previewOf,
   progressWords,
   toGoWords,
@@ -50,6 +53,32 @@ describe("a member's words", () => {
     expect(whenWords(c)).toBe("Last day today");
     expect(whenWords({ ...c, daysLeft: 0, over: true })).toBe("Ended Sat 14 Mar");
     expect(whenWords({ ...c, started: false })).toBe("Starts Sun 18 Jan");
+  });
+
+  it("reads a number as it was typed, and never ten thousand as ten", () => {
+    for (const [typed, number] of [
+      ["10,000", 10000],
+      ["1,234,567", 1234567],
+      ["5.5", 5.5],
+      ["5,5", 5.5],
+      ["5,50", 5.5],
+      [" 12 ", 12],
+      ["0", 0],
+      ["10.000", null],
+      ["1,00,000", null],
+      ["-5", null],
+      ["lots", null],
+      ["", null],
+    ] as const) {
+      expect(numberTyped(typed), typed).toBe(number);
+    }
+  });
+
+  it("names what counted, and says what staff changed", () => {
+    expect(lastTitle(classes, "Mat")).toBe("Mat");
+    expect(lastTitle({ counts: "visits", unit: null }, null)).toBe("Visit");
+    expect(correctionWords(classes, 1)).toBe("1 class added");
+    expect(correctionWords({ counts: "log", unit: "steps" }, -2000)).toBe("2,000 steps taken off");
   });
 
   it("says a band and no number", () => {

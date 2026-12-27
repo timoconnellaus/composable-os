@@ -97,7 +97,7 @@ interface OwnTally {
   people: number;
   value: number;
   has: boolean;
-  last: { title: string | null; at: string; amount: number }[];
+  last: { title: string | null; at: string; amount: number; added: boolean }[];
 }
 
 /** What this person pays: someone on a plan the first price, anybody else the second where it has one. */
@@ -323,7 +323,7 @@ export const challenge = defineTool({
         id: input.challengeId,
       }),
       entriesOf(ctx, input.challengeId),
-      talliesOf(ctx, [input.challengeId], 5),
+      talliesOf(ctx, [input.challengeId], 10),
       zoneOf(ctx),
     ]);
     const today = dateIn(new Date(), zone);
@@ -369,7 +369,11 @@ export const challenge = defineTool({
       program: Boolean(text(v.program)),
       group: groups[0] ?? null,
       chat: chat ? { id: chat.group, unread: chat.unread } : null,
-      last: tally?.last ?? [],
+      // What somebody put in is in `logs`, with who did and why.
+      last: (tally?.last ?? [])
+        .filter((one) => !one.added)
+        .slice(0, 5)
+        .map(({ title, at, amount }) => ({ title, at, amount })),
       logs: logs.items.map((one) => ({
         id: one.id,
         amount: num(one.values.amount) ?? 0,

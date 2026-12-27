@@ -24,6 +24,7 @@ import {
   CHALLENGE,
   COUNT_VALUES,
   ENTRY,
+  GIVE_AT_ONCE,
   GROUP,
   type HostRecord,
   LOG,
@@ -171,6 +172,18 @@ const settingsShape = z.object({
   whoPlans: z.array(z.string()),
 });
 const list = (value: unknown): string[] => (Array.isArray(value) ? value.map(String) : []);
+const sameList = (a: unknown, b: unknown) =>
+  JSON.stringify(list(a).sort()) === JSON.stringify(list(b).sort());
+
+/**
+ * A field of another pack's (its classes, tests, programs and plans), to write. It is not there
+ * while that pack is off and the host refuses one it doesn't know, so an empty one is written only
+ * to empty what the challenge has.
+ */
+function theirs(held: HostRecord | null, field: string, value: string | string[] | null) {
+  const empty = (one: unknown) => (Array.isArray(one) ? !one.length : !one);
+  return empty(value) && empty(held?.values[field]) ? {} : { [field]: value };
+}
 
 export const challengePeople = defineTool({
   description:
@@ -353,7 +366,10 @@ export const saveChallenge = defineTool({
       if (
         was.counts !== given.counts ||
         (text(was.unit) ?? null) !== unit ||
-        (text(was.test) ?? null) !== test
+        (text(was.test) ?? null) !== test ||
+        (given.counts === "classes" &&
+          given.classTypes !== undefined &&
+          !sameList(was.classTypes, given.classTypes))
       ) {
         throw wrong("People have joined, so what counts can't change.", "counts", "joined");
       }
@@ -392,10 +408,10 @@ export const saveChallenge = defineTool({
       // Each only where the pack it comes from is on.
       ...(given.classTypes === undefined
         ? {}
-        : { classTypes: given.counts === "classes" ? given.classTypes : [] }),
-      ...(given.test === undefined ? {} : { test }),
-      ...(given.program === undefined ? {} : { program: given.program }),
-      ...(given.whoPlans === undefined ? {} : { whoPlans: given.whoPlans }),
+        : theirs(held, "classTypes", given.counts === "classes" ? given.classTypes : [])),
+      ...(given.test === undefined ? {} : theirs(held, "test", test)),
+      ...(given.program === undefined ? {} : theirs(held, "program", given.program)),
+      ...(given.whoPlans === undefined ? {} : theirs(held, "whoPlans", given.whoPlans)),
       ...(onHome ? { state: "on" } : {}),
     };
     if (held) {
@@ -463,8 +479,8 @@ async function groupFor(
 export const callOffChallenge = defineTool({
   description:
     "Calls a challenge off for good: it leaves everyone's Home, everybody is out of it, and " +
-    "whoever paid in the app is owed their money back, which a person approves. An AI's call " +
-    "waits for a person.",
+    "whoever paid in the app is owed their money back, which a person approves. Refused once it " +
+    "is over. An AI's call waits for a person.",
   input: z.object({ challengeId: id }),
   output: z.object({ calledOff: z.boolean() }),
   risk: "destructive",
@@ -472,6 +488,10 @@ export const callOffChallenge = defineTool({
   async handler(input, ctx) {
     const record = await read(ctx, CHALLENGE, input.challengeId);
     if (record.values.state === "off") return { calledOff: true };
+    // People finished it and had what they paid for: nobody is owed it back.
+    if (phaseOf(record, dateIn(new Date(), await businessZone(ctx))) === "over") {
+      throw wrong("It's over, so it can't be called off", "challengeId", "over");
+    }
     await ctx.ops.call("record.update", {
       object: CHALLENGE,
       id: record.id,
@@ -493,10 +513,13 @@ export const addToChallenge = defineTool({
   description:
     "Puts a person in a challenge that is on, for whoever asks at the desk. What they did in its " +
     "days counts. Anything to pay is taken at the desk: nothing is charged here. The host refuses " +
-    "someone outside its ages or it is not for, whom a person on the staff may let past.",
+    "someone outside its ages or it is not for, whom a person on the staff may let past. An " +
+    "AI's call waits for a person.",
   input: z.object({ challengeId: id, personId: id, anyway: anywaySchema.optional() }),
   output: z.object({ entryId: z.string() }),
   risk: "write",
+  // It may cost something, which somebody then has to take at the desk.
+  personApproves: true,
   async handler(input, ctx) {
     const [record, { items }] = await Promise.all([
       read(ctx, CHALLENGE, input.challengeId),
@@ -626,7 +649,7 @@ export const givePrizes = defineTool({
     "their account; a product or an entry in a draw is written down as given, and handed over or " +
     "drawn by hand. Each is given once, however often this is called. Credit over what the " +
     "person giving it may give waits for an admin.",
-  input: z.object({ challengeId: id, entryIds: z.array(id).min(1).max(100) }),
+  input: z.object({ challengeId: id, entryIds: z.array(id).min(1).max(GIVE_AT_ONCE) }),
   output: z.object({
     given: z.number().int(),
     waiting: z.number().int().describe("Credit that waits for an admin's approval"),
@@ -746,13 +769,21 @@ export const shoutOutChallenge = defineTool({
     if (text(record.values.shoutedAt)) {
       throw new OpsCallError("conflict", "The shout-out is already posted", { rule: "shouted" });
     }
-    await ctx.ops.call("record.update", {
-      object: CHALLENGE,
-      id: record.id,
-      values: { shoutedAt: new Date().toISOString() },
-      ...(record.updatedAt ? { unchangedSince: record.updatedAt } : {}),
-    });
-    return { postId: await postAsBusiness(ctx, { words }) };
+    const mark = (shoutedAt: string | null, since?: string) =>
+      ctx.ops.call("record.update", {
+        object: CHALLENGE,
+        id: record.id,
+        values: { shoutedAt },
+        ...(since ? { unchangedSince: since } : {}),
+      });
+    // Written down first, so two presses post it once; taken back when it wasn't posted after all.
+    await mark(new Date().toISOString(), record.updatedAt);
+    try {
+      return { postId: await postAsBusiness(ctx, { words }) };
+    } catch (error) {
+      await mark(null);
+      throw error;
+    }
   },
 });
 

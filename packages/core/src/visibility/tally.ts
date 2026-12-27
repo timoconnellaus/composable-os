@@ -219,7 +219,8 @@ function within(count: Count, at: RawBuilder<unknown>, type: string | undefined)
 
 /**
  * Everything that counts, one row each: `person`, `one` (what it is one of, so a class counts
- * once), `amount`, `at` and `title`, for the People `who` holds.
+ * once), `amount`, `at`, `title` and
+ * whether somebody put it in (`added`), for the People `who` holds.
  */
 function rowsOf(t: Tallied, count: Count, who: RawBuilder<unknown>): RawBuilder<unknown> | null {
   const { way } = count;
@@ -227,7 +228,7 @@ function rowsOf(t: Tallied, count: Count, who: RawBuilder<unknown>): RawBuilder<
   const parts: RawBuilder<unknown>[] = [];
   if ("visits" in way) {
     parts.push(sql`SELECT v.person_id AS person, v.id AS one, CAST(1 AS numeric) AS amount,
-        CAST(v.at AS text) AS at, CAST(NULL AS text) AS title FROM core_visit v
+        CAST(v.at AS text) AS at, CAST(NULL AS text) AS title, false AS added FROM core_visit v
       WHERE v.person_id IN (${who}) AND v.at >= CAST(${count.starts} AS timestamptz)
         AND v.at < CAST(${count.ends} AS timestamptz)`);
   } else if ("counted" in way) {
@@ -262,7 +263,7 @@ function did(object: ObjectDefinition, count: Count, who: RawBuilder<unknown>) {
   return sql`SELECT ${person} AS person, ${one} AS one,
       ${spec.amount ? sql`CAST(${pathOf(object, spec.amount)} AS numeric)` : sql`CAST(1 AS numeric)`} AS amount,
       CAST(${at} AS text) AS at,
-      ${spec.title ? sql`CAST(${pathOf(object, spec.title)} AS text)` : sql`CAST(NULL AS text)`} AS title
+      ${spec.title ? sql`CAST(${pathOf(object, spec.title)} AS text)` : sql`CAST(NULL AS text)`} AS title, false AS added
     FROM ${sql.raw(everyLiveRow(object, "r"))} WHERE ${sql.join(conditions, sql` AND `)}`;
 }
 
@@ -277,7 +278,7 @@ function added(
   const person = pathOf(object, object.customer?.field as string);
   const date = pathOf(object, spec.date);
   return sql`SELECT ${person} AS person, r.id AS one, CAST(${pathOf(object, spec.amount)} AS numeric) AS amount,
-      CAST(${date} AS text) AS at, CAST(NULL AS text) AS title
+      CAST(${date} AS text) AS at, CAST(NULL AS text) AS title, true AS added
     FROM ${sql.table(object.source)} r
     WHERE ${person} IN (${who}) AND ${pathOf(object, spec.of)} = ${count.id}
       AND ${within(count, date, "date")}`;
@@ -359,7 +360,7 @@ export interface OwnTally {
   has: boolean;
   /** The first moment that no longer counts. */
   ends: string | null;
-  last: { title: string | null; at: string; amount: number }[];
+  last: { title: string | null; at: string; amount: number; added: boolean }[];
 }
 
 /** How the caller is doing in each of these: also before they join, as what they did counts then. */
@@ -386,8 +387,12 @@ export async function ownTallies(
           SELECT count(*) AS n, bool_or(${mine(t.object, me)}) AS me FROM ${table(t.object)}
           WHERE ${col(t.object, t.spec.of)} = ${count.id} AND ${isIn(t)}`.execute(reader.db),
         rows && last > 0
-          ? sql<{ title: string | null; at: string; amount: string | number }>`
-              SELECT title, at, amount FROM (SELECT DISTINCT ON (one) * FROM (${rows}) AS every ORDER BY one) AS once
+          ? sql<{
+              title: string | null;
+              at: string;
+              amount: string | number;
+              added: boolean;
+            }>`SELECT title, at, amount, added FROM (SELECT DISTINCT ON (one) * FROM (${rows}) AS every ORDER BY one) AS once
               ORDER BY at DESC LIMIT ${Math.min(last, LAST_SHOWN)}`.execute(reader.db)
           : null,
       ]);

@@ -9,10 +9,13 @@ import {
   type Board,
   boardValue,
   type ChallengePage,
+  correctionWords,
   countsWords,
   daysWords,
   goalWords,
+  lastTitle,
   nounOf,
+  numberTyped,
   onBoardWords,
   peopleWords,
   priceWords,
@@ -179,6 +182,7 @@ function Joined({
   const [adding, setAdding] = useState(false);
   const prize = prizeWords(c, c.currency);
   const own = page.logs.filter((one) => one.yours);
+  const putRight = page.logs.filter((one) => !one.yours);
   const { chat } = page;
   const canAdd = c.counts === "log" && c.started && !c.over;
   return (
@@ -210,13 +214,30 @@ function Joined({
             {page.last.map((one) => (
               <Fact
                 key={`${one.at}-${one.title}-${one.amount}`}
-                label={one.title ?? t("community.challenges.putRight")}
+                label={lastTitle(c, one.title)}
                 value={
                   c.counts === "test"
                     ? `${amountWords(c, one.amount, page.test)} · ${short(dateIn(one.at, page.zone))}`
                     : short(dateIn(one.at, page.zone))
                 }
               />
+            ))}
+          </List>
+        </>
+      ) : null}
+      {putRight.length ? (
+        <>
+          <GroupHeading label={t("community.challenges.putRight")} hasCount={false} />
+          <List>
+            {putRight.map((one) => (
+              <View key={one.id} style={styles.logged}>
+                <View style={styles.words}>
+                  <Text size="body">
+                    {`${correctionWords(c, one.amount)} · ${short(one.date)}`}
+                  </Text>
+                  {one.note ? <Text tone="muted">{one.note}</Text> : null}
+                </View>
+              </View>
             ))}
           </List>
         </>
@@ -423,13 +444,13 @@ function AddNumber({
   const [date, setDate] = useState(page.today);
   const [wrong, setWrong] = useState(false);
   const save = async () => {
-    const many = Number(typed.trim().replace(",", "."));
-    if (!typed.trim() || !Number.isFinite(many) || many <= 0) {
+    const many = numberTyped(typed);
+    if (!many) {
       setWrong(true);
       return;
     }
     // Refused or not, the page behind says what happened.
-    await onLog(Math.round(many * 100) / 100, date);
+    await onLog(many, date);
     onClose();
   };
   return (

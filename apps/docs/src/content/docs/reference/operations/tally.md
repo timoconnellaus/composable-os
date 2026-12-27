@@ -21,7 +21,7 @@ From a tool called by a customer: the board of one challenge they are in: whoeve
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
-| `object` | string | yes | min length 1, max length 81 | The object whose records put people in it, e.g. `community.entry` |
+| `object` | string | yes | min length 1, max length 81 | Your extension's object whose records put people in it, e.g. `community.entry` |
 | `of` | string | yes | min length 1, max length 64 | What they are in: a challenge's record id |
 
 ### Output
@@ -54,7 +54,7 @@ From a tool called by staff: how everybody in one challenge is doing, worked out
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
-| `object` | string | yes | min length 1, max length 81 | The object whose records put people in it, e.g. `community.entry` |
+| `object` | string | yes | min length 1, max length 81 | Your extension's object whose records put people in it, e.g. `community.entry` |
 | `of` | string or null | yes |   | Null: only what this business can count |
 
 ### Output
@@ -84,7 +84,7 @@ From a tool called by a customer: how they are doing in each of these challenges
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
-| `object` | string | yes | min length 1, max length 81 | The object whose records put people in it, e.g. `community.entry` |
+| `object` | string | yes | min length 1, max length 81 | Your extension's object whose records put people in it, e.g. `community.entry` |
 | `of` | array of string | yes | at least 1, at most 20 |   |
 | `last` | integer |   | ≥ 0, ≤ 10, default `0` | How many of the last ones |
 
@@ -104,3 +104,4 @@ From a tool called by a customer: how they are doing in each of these challenges
 | `tallies[].last[].title` | string or null | yes |   | What it was: the class type's name |
 | `tallies[].last[].at` | string | yes |   | The moment, or the day (YYYY-MM-DD) |
 | `tallies[].last[].amount` | number | yes |   |   |
+| `tallies[].last[].added` | boolean | yes |   | A number somebody put in, not something they did |

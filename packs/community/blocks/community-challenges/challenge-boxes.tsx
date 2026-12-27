@@ -6,6 +6,7 @@ import {
   type CommunityHooks,
   type CommunityOperations,
   LOG_MOST,
+  numberTyped,
   refusalOf,
 } from "@composable-os/pack-community/client";
 import { t } from "@composable-os/pack-community/messages";
@@ -176,9 +177,9 @@ export function PutRightBox({
   const [note, setNote] = useState("");
   const [wrong, setWrong] = useState<"amount" | "note" | null>(null);
   const save = () => {
-    const pattern = whole ? /^\d+$/ : /^\d+(\.\d{1,2})?$/;
-    const amount = pattern.test(typed.trim()) ? Number(typed) : 0;
-    if (amount <= 0 || amount > LOG_MOST) return setWrong("amount");
+    const amount = numberTyped(typed);
+    if (!amount || amount > LOG_MOST || (whole && !Number.isInteger(amount)))
+      return setWrong("amount");
     if (!note.trim()) return setWrong("note");
     onSave(way === "add" ? amount : -amount, note.trim());
   };

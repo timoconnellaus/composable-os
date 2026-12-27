@@ -1557,7 +1557,7 @@ Makes a challenge or changes one, whole: a term left out is emptied. What counts
 
 ### callOffChallenge
 
-Calls a challenge off for good: it leaves everyone's Home, everybody is out of it, and whoever paid in the app is owed their money back, which a person approves. An AI's call waits for a person.
+Calls a challenge off for good: it leaves everyone's Home, everybody is out of it, and whoever paid in the app is owed their money back, which a person approves. Refused once it is over. An AI's call waits for a person.
 
 |  |  |
 | --- | --- |
@@ -1579,12 +1579,13 @@ Calls a challenge off for good: it leaves everyone's Home, everybody is out of i
 
 ### addToChallenge
 
-Puts a person in a challenge that is on, for whoever asks at the desk. What they did in its days counts. Anything to pay is taken at the desk: nothing is charged here. The host refuses someone outside its ages or it is not for, whom a person on the staff may let past.
+Puts a person in a challenge that is on, for whoever asks at the desk. What they did in its days counts. Anything to pay is taken at the desk: nothing is charged here. The host refuses someone outside its ages or it is not for, whom a person on the staff may let past. An AI's call waits for a person.
 
 |  |  |
 | --- | --- |
 | Risk | `write` |
 | Audiences | `staff` |
+| Approval | a person approves anyone else's call (`personApproves`) |
 
 #### Input
 
@@ -1686,7 +1687,7 @@ Gives the challenge's prize to people who made it, after someone looked: credit 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `challengeId` | string | yes | min length 1, max length 64 |   |
-| `entryIds` | array of string | yes | at least 1, at most 100 |   |
+| `entryIds` | array of string | yes | at least 1, at most 20 |   |
 
 #### Output
 

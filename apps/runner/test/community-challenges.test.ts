@@ -241,6 +241,22 @@ describe("what counts", () => {
         until: day(20),
       }),
     ).rejects.toThrow("what counts can't change");
+    // Which classes count is part of it; its dates and words are not.
+    const dates = { from: day(-20), until: day(20) };
+    const some = await save({ classTypes: [classType] });
+    await join(tom, some);
+    for (const classTypes of [[], [await create("bookings.classtype", { name: "Mat" })]]) {
+      await expect(
+        tool("saveChallenge", { challengeId: some, name: "Mat only", classTypes, ...dates }),
+      ).rejects.toThrow("what counts can't change");
+    }
+    await tool("saveChallenge", {
+      challengeId: some,
+      name: "Spring",
+      classTypes: [classType],
+      ...dates,
+    });
+    expect(await get("community.challenge", some)).toMatchObject({ name: "Spring" });
   }, 60_000);
 
   it("is never body weight or body fat", async () => {
@@ -378,6 +394,14 @@ describe("who may join, and what it costs", () => {
     // Left and back in: paid once.
     await tool("leaveChallenge", { challengeId: paid }, as(mei));
     expect(await join(mei, paid)).toEqual({ result: "joined" });
+    // Over, they had what they paid for: it can't be called off, and nothing is owed back.
+    const until = async (date: string) => {
+      await rawSql.run("UPDATE x_community_challenge SET until = ? WHERE id = ?", date, paid);
+    };
+    await until(day(-1));
+    await expect(tool("callOffChallenge", { challengeId: paid })).rejects.toThrow("It's over");
+    expect((await people(paid)).length).toBe(2);
+    await until(day(20));
     await tool("callOffChallenge", { challengeId: paid });
     const due = await rawSql.all<{ order_id: string }>(
       "SELECT order_id FROM core_sellable_refund_due WHERE order_id = ?",
@@ -436,6 +460,15 @@ describe("at the end", () => {
     await expect(tool("shoutOutChallenge", { challengeId: id })).rejects.toThrow("nobody");
     await tool("showMe", { inShoutOuts: true }, as(priya));
     await tool("showMe", { inShoutOuts: true }, as(tom));
+    // Not posted after all: it isn't written down as posted, and can be pressed again.
+    const failing = {
+      ...staff(),
+      extensionHost: hostWith("bookings", "memberships", "programs", "community"),
+    };
+    await rawSql.run("ALTER TABLE x_community_post RENAME TO x_community_post_away");
+    await expect(tool("shoutOutChallenge", { challengeId: id }, failing)).rejects.toThrow();
+    await rawSql.run("ALTER TABLE x_community_post_away RENAME TO x_community_post");
+    expect((await tool("challengePeople", { challengeId: id })).shoutOut.postedAt).toBeNull();
     const { postId } = await tool("shoutOutChallenge", { challengeId: id });
     const { words } = await get("community.post", postId);
     expect(words).toContain("Priya N");
@@ -535,6 +568,23 @@ describe("its group", () => {
     await runWorkflows(() => dispatch(out.messages));
     expect((await places()).items.map((one) => one.values.state)).toEqual(["left"]);
     expect(await join(tom, id)).toMatchObject({ result: "refused", reason: "out" });
+    // Added again by staff, he is back in the group. Out of the group alone, he stays out.
+    const does = async (name: string, input: Record<string, unknown>) => {
+      const { messages } = await withEvents(admin, `x.community.${name}`, input, {
+        extensionHost,
+        integrations,
+      });
+      await runWorkflows(() => dispatch(messages));
+    };
+    await does("addToChallenge", { challengeId: id, personId: tom.personId });
+    expect((await places()).items.map((one) => one.values.state)).toEqual(["in"]);
+    const mei = await member("Mei", "Zhou");
+    await does("addToChallenge", { challengeId: id, personId: mei.personId });
+    await tool("leave", { groupId: group.id }, as(mei));
+    await does("addToChallenge", { challengeId: id, personId: mei.personId });
+    expect(
+      (await places()).items.find((one) => one.values.person === mei.personId)?.values.state,
+    ).toBe("left");
   }, 90_000);
 
   it("has a chat for whoever is in it, once chats are on, and a child's parent in the child's place", async () => {

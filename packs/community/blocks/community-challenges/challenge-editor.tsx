@@ -398,6 +398,7 @@ export function ChallengeEditor({
                     <Pick
                       label={t("community.staffChallenges.whichClasses")}
                       value={someTypes ? SOME : ANY}
+                      disabled={fixed}
                       choices={[
                         { value: ANY, label: t("community.staffChallenges.anyType") },
                         { value: SOME, label: t("community.staffChallenges.someTypes") },
@@ -421,6 +422,7 @@ export function ChallengeEditor({
                 spacing={2}
                 className="flex-wrap"
                 aria-label={t("community.staffChallenges.whichClasses")}
+                disabled={fixed}
                 value={form.classTypes}
                 onValueChange={(classTypes) => set({ classTypes })}
               >

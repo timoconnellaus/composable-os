@@ -87,7 +87,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "ea08c6f9571bdb0b"
+    "fingerprint": "1bb1bca8a8141bbc"
   },
   "bookings-native-one-to-ones": {
     "skin": "native",
@@ -195,61 +195,61 @@
     "skin": "web",
     "width": 1024,
     "height": 668,
-    "fingerprint": "a27725f5ccfef9ae"
+    "fingerprint": "a5f8e03c59b83e2c"
   },
   "community-chats": {
     "skin": "web",
     "width": 1024,
     "height": 795,
-    "fingerprint": "957644c0b99eb0ab"
+    "fingerprint": "19679b28c783f78e"
   },
   "community-check": {
     "skin": "web",
     "width": 1024,
     "height": 486,
-    "fingerprint": "678c84a2b1de4bd8"
+    "fingerprint": "a75a607881dff9b3"
   },
   "community-native-challenges": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "8c0fccb8fc107253"
+    "fingerprint": "d6b0e50bd9e733e0"
   },
   "community-native-chats": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "f77daffbc57567b8"
+    "fingerprint": "b101c3648da4ad79"
   },
   "community-native-feed": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "6b47ddd9a3f902e3"
+    "fingerprint": "5e62a7d386ef1775"
   },
   "community-native-seen": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "0e32ecb6e975ba0a"
+    "fingerprint": "f96ef4d98b836b2f"
   },
   "community-people": {
     "skin": "web",
     "width": 1024,
     "height": 339,
-    "fingerprint": "7b20e008fc8d61a5"
+    "fingerprint": "d60a1285b29db24c"
   },
   "community-posts": {
     "skin": "web",
     "width": 768,
     "height": 594,
-    "fingerprint": "4c0e31afad135e02"
+    "fingerprint": "f3027f064bec7663"
   },
   "community-settings": {
     "skin": "web",
     "width": 768,
     "height": 1583,
-    "fingerprint": "50c0841ae5af1f96"
+    "fingerprint": "4dfd262ddb9027df"
   },
   "content-native-news": {
     "skin": "native",
@@ -693,7 +693,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "7f03758dd798bb1d"
+    "fingerprint": "e936892a6a854ef6"
   },
   "native-family": {
     "skin": "native",

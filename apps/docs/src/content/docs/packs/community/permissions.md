@@ -40,6 +40,7 @@ Community: reads the group chats, a children's class chat too, and writes in the
 | [endPause](/packs/community/tools/#endpause) | yes |   |   |   |
 | [saveChallenge](/packs/community/tools/#savechallenge) |   | yes |   |   |
 | [callOffChallenge](/packs/community/tools/#calloffchallenge) |   | yes |   |   |
+| [addToChallenge](/packs/community/tools/#addtochallenge) |   | yes |   |   |
 | [takeOutOfChallenge](/packs/community/tools/#takeoutofchallenge) |   | yes |   |   |
 | [putCountRight](/packs/community/tools/#putcountright) |   | yes |   |   |
 | [messageChallenge](/packs/community/tools/#messagechallenge) |   | yes |   |   |

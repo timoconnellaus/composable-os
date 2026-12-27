@@ -16,16 +16,19 @@ Status: accepted, 2026-12-27 (stage 184). Builds on
 3. **The price is what they were shown.** The press sends it, and a changed one is refused.
 4. **Leaving gives nothing back, and coming back is free.** What they did still counts. Taking someone
    out, or calling the challenge off, owes them what they paid, which a person approves as for any
-   refund. Someone taken out can't join again by themselves.
-5. **What counts is fixed once someone has joined.** The dates, the target, the prize and the words can
-   change.
+   refund. Someone taken out can't join again by themselves. One that is over can't be called off:
+   nobody is owed back what they had.
+5. **What counts is fixed once someone has joined**, which classes too. The dates, the target, the
+   prize and the words can change. When staff put someone's count right, that person reads what was
+   added or taken off, and why.
 6. **A prize is given by a person, after they look**, once each, written down before it is given so two
    presses give one ([ADR 2443](2443-credit-from-a-packs-tool.md) for credit). A draw is run by hand.
 7. **Its group and chat follow who is in it.** Joining puts someone in the group and leaving takes them
    out. The chat is that group's ([ADR 2190](2190-a-groups-people-chat.md)), with its rules: a child's
    parent is there for them, never the child
    ([ADR 2191](2191-a-childs-place-in-a-chat-is-their-parents.md)), and it is closed until the business
-   turns chats on. Someone who leaves only the group is not put back.
+   turns chats on. Someone who leaves only the group is not put back; someone taken out of the
+   challenge and added again is.
 8. **Its program is given by Programs' own tool**, once, and the day it starts from is kept with their
    place. Community reads no assignments: a coach sees only their own clients', and Community's tools,
    which a coach may use, would pass that limit.

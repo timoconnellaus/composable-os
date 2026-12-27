@@ -166626,7 +166626,7 @@
     },
     {
       "name": "x.community.addToChallenge",
-      "description": "Puts a person in a challenge that is on, for whoever asks at the desk. What they did in its days counts. Anything to pay is taken at the desk: nothing is charged here. The host refuses someone outside its ages or it is not for, whom a person on the staff may let past. (Extension tool from Community 0.1.0.)",
+      "description": "Puts a person in a challenge that is on, for whoever asks at the desk. What they did in its days counts. Anything to pay is taken at the desk: nothing is charged here. The host refuses someone outside its ages or it is not for, whom a person on the staff may let past. An AI's call waits for a person. (Extension tool from Community 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -166718,7 +166718,7 @@
     },
     {
       "name": "x.community.callOffChallenge",
-      "description": "Calls a challenge off for good: it leaves everyone's Home, everybody is out of it, and whoever paid in the app is owed their money back, which a person approves. An AI's call waits for a person. (Extension tool from Community 0.1.0.)",
+      "description": "Calls a challenge off for good: it leaves everyone's Home, everybody is out of it, and whoever paid in the app is owed their money back, which a person approves. Refused once it is over. An AI's call waits for a person. (Extension tool from Community 0.1.0.)",
       "risk": "destructive",
       "audiences": [
         "staff"
@@ -167921,7 +167921,7 @@
           },
           "entryIds": {
             "minItems": 1,
-            "maxItems": 100,
+            "maxItems": 20,
             "type": "array",
             "items": {
               "type": "string",

@@ -51,6 +51,26 @@ export function amountWords(c: Counted, value: number, test: TestShown = null): 
   return `${written(value)} ${nounOf(c, value)}`.trim();
 }
 
+/**
+ * A number as somebody typed it: "10,000" is ten thousand, "5,5" and "5.5" five and a half. Null
+ * for anything else, "10.000" too, which could be either.
+ */
+export function numberTyped(typed: string): number | null {
+  const said = typed.trim();
+  if (/^[1-9]\d{0,2}(,\d{3})+(\.\d{1,2})?$/.test(said)) return Number(said.replace(/,/g, ""));
+  return /^\d+([.,]\d{1,2})?$/.test(said) ? Number(said.replace(",", ".")) : null;
+}
+
+/** What one that counted is called: the class's name, or what it was: "Visit". */
+export function lastTitle(c: Counted, title: string | null): string {
+  const noun = nounOf(c, 1) || "result";
+  return title ?? noun.charAt(0).toUpperCase() + noun.slice(1);
+}
+
+/** What staff changed of somebody's count: "1 class added", "2 classes taken off". */
+export const correctionWords = (c: Counted, amount: number): string =>
+  `${amountWords(c, Math.abs(amount))} ${amount < 0 ? "taken off" : "added"}`;
+
 const shortDay = (date: string) => formatDay(date, { weekday: "short", year: false });
 
 /** What it is about in one line: "20 classes by Sun 14 Mar", "As many km as you can by …". */

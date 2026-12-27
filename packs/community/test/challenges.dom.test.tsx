@@ -206,6 +206,18 @@ describe("the member's app", () => {
     expect(words()).toContain("The chat grp_1, back to 20 classes in 8 weeks");
   });
 
+  it("shows what staff changed and why, whatever the challenge counts", async () => {
+    const log = { id: "log_1", amount: -2, date: "2026-03-01", note: "Added twice", yours: false };
+    for (const challenge of [{}, { counts: "log", unit: "km" }] as const) {
+      const answer = page({ state: "in", ...challenge }, { logs: [log] });
+      await draw(screen(hooksOf({ useChallenge: answer }).hooks));
+      expect(words()).toContain("Put right by your");
+      expect(words()).toContain("taken off · Sun 1 Mar");
+      expect(words()).toContain("Added twice");
+      expect(words()).not.toContain("What you added");
+    }
+  });
+
   it("asks before someone leaves", async () => {
     const { hooks, made } = hooksOf({ useChallenge: page({ state: "in" }) });
     await draw(screen(hooks));
@@ -315,6 +327,51 @@ describe("the staff's screen", () => {
     await press("Give it to Ana Rossi");
     expect(made).toEqual([["useGivePrizes", { challengeId: "chl_1", entryIds: ["ent_1"] }]]);
     expect(words()).toContain("Given to 1 person.");
+  });
+
+  it("gives a prize to many some at a time, and says how many got it when one lot fails", async () => {
+    const many = Array.from({ length: 45 }, (_, i) => person(i + 1, `Person ${i + 1}`, 21));
+    const run = async (refuse: unknown[]) => {
+      const { hooks, made } = hooksOf(
+        {
+          ...answers,
+          useChallengePeople: { ...people, people: many },
+          useGivePrizes: { given: 20, waiting: 0, not: [] },
+        },
+        { useGivePrizes: refuse },
+      );
+      await draw(<ChallengesScreen key={refuse.length} community={hooks} recordId="chl_1" />);
+      await press("Give to all 45");
+      const yes = [...document.querySelectorAll<HTMLElement>("[role=alertdialog] button")].find(
+        (one) => one.textContent === "Give",
+      );
+      await act(async () => {
+        yes?.click();
+        await new Promise((done) => setTimeout(done, 0));
+      });
+      return made.map(([, input]) => (input as { entryIds: string[] }).entryIds.length);
+    };
+    expect(await run([])).toEqual([20, 20, 5]);
+    expect(await run([null, new Error("Try again in a minute")])).toEqual([20, 20]);
+    expect(words()).toContain("Given to 20 people. Try again in a minute");
+  });
+
+  it("keeps which classes count, and offers no calling off, once it is too late", async () => {
+    const over = {
+      ...people,
+      challenge: { ...people.challenge, phase: "over" as const },
+      setUp: { ...people.setUp, classTypes: ["ct_1"] },
+    };
+    const { hooks } = hooksOf({
+      ...answers,
+      useChallengePeople: over,
+      useChoices: { items: [{ id: "ct_1", values: { name: "Reformer" } }] },
+    });
+    await draw(<ChallengesScreen community={hooks} recordId="chl_1" />);
+    await press("More");
+    expect(named("Call it off")).toBeUndefined();
+    await press("Edit");
+    expect((named("Reformer") as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("puts a count right only with why", async () => {

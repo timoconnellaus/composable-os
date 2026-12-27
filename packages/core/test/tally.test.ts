@@ -605,4 +605,28 @@ describe("the declaration", () => {
     expect(await call("tally.board", ask, outside(tom))).toMatchObject({ ok: false });
     expect(await refusal(staff("tally.list", ask))).toBeTruthy();
   });
+
+  it("is told to the extension whose object it is, and to no other", async () => {
+    const of = await challenge();
+    for (const one of [hall, funManifest()]) {
+      const shipped = {
+        ...one,
+        permissions: { operations: ["tally.mine", "tally.board"], modules: ["ops"] },
+        tools: { look: { description: "Look", risk: "read", audiences: ["customer"] } },
+      };
+      await rawSql.run(
+        "UPDATE core_extensions SET source = 'shipped', manifest = ? WHERE id = ?",
+        JSON.stringify(shipped),
+        one.id,
+      );
+    }
+    const from = (extension: string) => outside(tom, { tool: { extension, tool: "look" } });
+    const mine = { object: ENTRY, of: [of], last: 0 };
+    expect(await call("tally.mine", mine, from(CLUB))).toMatchObject({ ok: true });
+    const refused = { ok: false, error: { message: expect.stringContaining("its own object") } };
+    expect(await call("tally.mine", mine, from(HALL))).toMatchObject(refused);
+    const board = { object: ENTRY, of };
+    expect(await call("tally.board", board, from(CLUB))).toMatchObject({ ok: true });
+    expect(await call("tally.board", board, from(HALL))).toMatchObject(refused);
+  });
 });

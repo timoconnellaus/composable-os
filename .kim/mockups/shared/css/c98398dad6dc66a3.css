@@ -2700,6 +2700,7 @@
   .sm\:grid-cols-\[8rem_minmax\(0\,1fr\)\] { grid-template-columns: 8rem minmax(0px, 1fr); }
   .sm\:grid-cols-\[10rem_1fr\] { grid-template-columns: 10rem 1fr; }
   .sm\:grid-cols-\[10rem_1fr_auto\] { grid-template-columns: 10rem 1fr auto; }
+  .sm\:grid-cols-\[minmax\(0\,1fr\)_11rem\] { grid-template-columns: minmax(0px, 1fr) 11rem; }
   .sm\:grid-cols-\[minmax\(0\,1fr\)_14rem\] { grid-template-columns: minmax(0px, 1fr) 14rem; }
   .sm\:flex-col { flex-direction: column; }
   .sm\:flex-row { flex-direction: row; }

@@ -82,6 +82,9 @@ export const UNITS = [
 export type Unit = (typeof UNITS)[number]["value"];
 export const UNIT_VALUES = UNITS.map((u) => u.value) as [Unit, ...Unit[]];
 
+/** The most people one call gives the prize to: a tool has 30 seconds, and each takes a few calls. */
+export const GIVE_AT_ONCE = 20;
+
 /** What someone who makes it gets, beside a shout-out. */
 export const PRIZES = [
   { value: "none", label: "Nothing extra" },

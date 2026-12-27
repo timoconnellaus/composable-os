@@ -100,7 +100,8 @@ Bookings, a group can fill with whoever books a class type, and a class shows wh
   its days before joining counts.
 - **Finish one.** The page of who is in it lists who made it. Someone looks, then presses Give, once for
   each person. Credit goes on their account; a product or an entry in a draw is written down as given.
-  The shout-out names only those who said yes, and someone posts it.
+  The shout-out names only those who said yes, and someone posts it. One that is over can't be called
+  off.
 - **Leave.** Access ends the day a plan or pass ends. Posts stay until their author deletes them;
   erasing a person removes theirs.
 

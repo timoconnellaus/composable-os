@@ -28,7 +28,7 @@ first time a class is ticked late.
 7. **Body weight and body fat can't be counted.** Neither body scans nor goals declare `counted`, and
    they never may. The Community pack also refuses a challenge named for one, or about a test named
    for one.
-8. **Asked three ways, from a pack's tool only:** `tally.mine` (the caller's own), `tally.board`
+8. **Asked three ways, from a pack's tool only, about that pack's own object:** `tally.mine` (the caller's own), `tally.board`
    ([ADR 2441](2441-who-is-on-a-challenges-board.md)) and `tally.list` (staff, everybody's). A
    workout somebody keeps to themselves counts for them; staff learn the number and the day of the
    last one, and nothing else of it.
