@@ -598,8 +598,7 @@ describe("the editor's keys (review 2, finding 5)", () => {
     shift: false,
     overlay: false,
     enabled: true,
-    inField: false,
-    emptySearch: false,
+    typing: false,
   };
 
   it("Cmd Z and Cmd K do nothing while a dialog or a menu is open over the editor", () => {
@@ -609,9 +608,10 @@ describe("the editor's keys (review 2, finding 5)", () => {
     expect(editorKey({ ...press, key: "k", overlay: true })).toBeNull();
   });
 
-  it("Cmd Z in a field is the field's own, except in the Add box's empty search", () => {
-    expect(editorKey({ ...press, inField: true })).toBeNull();
-    expect(editorKey({ ...press, inField: true, emptySearch: true })).toBe("undo");
+  it("Cmd Z in a field being typed in is the field's own", () => {
+    expect(editorKey({ ...press, typing: true })).toBeNull();
+    expect(editorKey({ ...press, shift: true, typing: true })).toBeNull();
+    expect(editorKey({ ...press, key: "k", typing: true })).toBe("open");
     expect(editorKey({ ...press, shift: true })).toBe("redo");
     expect(editorKey({ ...press, key: "k" })).toBe("open");
     expect(editorKey({ ...press, command: false })).toBeNull();

@@ -10,6 +10,7 @@
 import { RecordSection as RecordSectionPart } from "@composable-os/ui/components/record";
 import { Fragment, type ReactNode, useMemo } from "react";
 import type { RecordTab } from "#/components/record/record-layout";
+import { tabHolding } from "#/components/record/record-tab-values";
 import { RecordSidePanels, RecordViewBody } from "#/components/record/record-views";
 import { isBuiltScreen, ScreenView, useMyScreens } from "#/components/screens/screens";
 import { pointAt } from "#/lib/point";
@@ -32,9 +33,6 @@ export interface CoreSection {
  * to this person (the inbox for someone who does not read it), and a tab left empty is no tab.
  */
 export type CoreSections = Readonly<Record<string, CoreSection | null | undefined>>;
-
-/** A tab value from before named tabs → the id of the section it opened. */
-const LEGACY_CORE: Readonly<Record<string, string>> = { tasks: "attention" };
 
 /** Whether a URL's `tab` could name a tab: a key, or a value from before named tabs. */
 export const isRecordTabValue = (tab: unknown): tab is string =>
@@ -116,7 +114,7 @@ export function useRecordTabs(
         count: 0,
       };
     };
-    const tabs: (RecordTab & { sections: PageSection[] })[] = [];
+    const tabs: (RecordTab & { key: string; sections: PageSection[] })[] = [];
     for (const tab of pageTabs ?? []) {
       const drawn = tab.sections.flatMap((section) => {
         const d = draw(section);
@@ -127,6 +125,7 @@ export function useRecordTabs(
       // One section is the tab itself; several are each headed by their name.
       const headed = drawn.length > 1;
       tabs.push({
+        key: tab.key,
         value: tab.key,
         label: tab.label,
         ...(count > 0 ? { count } : {}),
@@ -153,16 +152,7 @@ export function useRecordTabs(
     return tabs;
   }, [pageTabs, screens.data, core, recordId]);
 
-  const resolve = (value: string | undefined): string => {
-    const first = built[0]?.value ?? "";
-    if (!value) return first;
-    if (built.some((t) => t.value === value)) return value;
-    const legacy = /^([xs]):(.+)$/.exec(value);
-    const kind = legacy ? (legacy[1] === "x" ? "view" : "screen") : "core";
-    const id = legacy ? (legacy[2] as string) : (LEGACY_CORE[value] ?? value);
-    const holding = built.find((t) => t.sections.some((s) => s.kind === kind && s.id === id));
-    return holding?.value ?? first;
-  };
+  const resolve = (value: string | undefined): string => tabHolding(built, value)?.value ?? "";
 
   const mine = screens.data?.screens ?? [];
   const header = (views.data?.headers ?? []).flatMap((item) => {

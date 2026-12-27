@@ -9,6 +9,7 @@ import { View } from "react-native";
 import { GroupHeading } from "../native-base/group-heading.tsx";
 import { Hero } from "../native-base/hero.tsx";
 import { List } from "../native-base/list.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Row } from "../native-base/row.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
@@ -37,11 +38,7 @@ export function CourseScreen({
   ].filter((fact): fact is string => Boolean(fact));
   return (
     <Screen title={course?.title ?? "Course"}>
-      {isPending ? (
-        <Text tone="muted" accessibilityRole="progressbar">
-          Loading the course…
-        </Text>
-      ) : null}
+      {isPending ? <PageSkeleton shape="record" label="the course" /> : null}
       {error ? <Text accessibilityRole="alert">This course is not here.</Text> : null}
       {course ? (
         <>

@@ -30,7 +30,8 @@
     "web-agree",
     "web-pay",
     "web-birth-date",
-    "web-family"
+    "web-family",
+    "ui-page-skeleton"
   ],
   "packages": {
     "@composable-os/client": "*",

@@ -13,6 +13,7 @@ import {
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 
 export function YourLocation({ locations }: { locations: LocationHooks }) {
   const shown = locations.useLocations();
@@ -134,7 +135,7 @@ function MoveHome({
           <p>What you pay stays the same.</p>
         )
       ) : there.isPending ? (
-        <p aria-busy="true">Loading what changes…</p>
+        <PageSkeleton inPage shape="list" label="what changes" />
       ) : (
         <FieldError>We could not load what changes. Try again in a moment.</FieldError>
       )}

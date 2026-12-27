@@ -11,7 +11,7 @@
 // last day), and a cooling off asked for: staff end it for them (subscriptions:manage, a person),
 // and ask the provider again when its answer was lost or refused. Its refunds wait in Approvals.
 import { formatDay } from "@composable-os/client";
-import type { CoreOutput } from "@composable-os/core";
+import type { CoreInput, CoreOutput } from "@composable-os/core";
 import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
 import {
@@ -57,11 +57,29 @@ import {
 } from "#/components/subscriptions/subscription-state-badge";
 import { formatDate, formatDateTime } from "#/lib/format";
 import { formatMoney, paidEvery } from "#/lib/money";
+import { opensWith, read } from "#/lib/page-reads";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/subscriptions/$id")({
-  staticData: { pageWidth: "standard" },
+  staticData: { pageWidth: "standard", skeleton: "record" },
+  loader: (page) =>
+    opensWith(page, [
+      async (client) => {
+        const { state } = await read("subscription.get", { id: page.params.id })(client);
+        if (!FINAL.has(state))
+          await read("subscription.leaving", { ids: [page.params.id] })(client);
+      },
+      read("subscription.coolingOff", { ids: [page.params.id] }),
+      read("order.list", periodOrders(page.params.id)),
+    ]),
   component: SubscriptionPage,
+});
+
+/** The orders of a subscription's paid periods, newest first. */
+const periodOrders = (subscriptionId: string): CoreInput<"order.list"> => ({
+  filter: { field: "subscriptionId", op: "eq", value: subscriptionId },
+  sort: { field: "createdAt", direction: "desc" },
+  limit: 50,
 });
 
 type SubscriptionData = CoreOutput<"subscription.get">;
@@ -223,11 +241,7 @@ function PersonLink({ id, fallback }: { id: string | null; fallback: string }) {
 }
 
 function PeriodOrders({ subscriptionId }: { subscriptionId: string }) {
-  const orders = useOp("order.list", {
-    filter: { field: "subscriptionId", op: "eq", value: subscriptionId },
-    sort: { field: "createdAt", direction: "desc" },
-    limit: 50,
-  });
+  const orders = useOp("order.list", periodOrders(subscriptionId));
   return (
     <Card>
       <CardHeader>

@@ -48,6 +48,7 @@ import {
   repeatWeekAgain,
   replaceBlocks,
   type Session,
+  sessionFilled,
   sessionPills,
   sessionPlace,
   sessionSaveName,
@@ -56,7 +57,9 @@ import {
   undo,
   undoLabel,
   undoStack,
+  type Warmup,
   type WeekTile,
+  warmupFilled,
   weekTiles,
 } from "@composable-os/pack-programs/client";
 import { t } from "@composable-os/pack-programs/messages";
@@ -301,7 +304,9 @@ export function ProgramPage({
       future: start.redo ? [step(start.redo)] : [],
     };
   });
-  const [toast, setToast] = useState<string | null>(start.toast ?? null);
+  const [toast, setToast] = useState<{ words: string } | null>(
+    start.toast ? { words: start.toast } : null,
+  );
   // A phase run's menu, opened under the week tile it was opened from.
   const [phaseMenu, setPhaseMenu] = useState<{ run: number; week: number } | null>(() => {
     const run = start.phaseMenu;
@@ -353,17 +358,20 @@ export function ProgramPage({
   };
   /** The open session's blocks in another state of the program. */
   const blocksAt = (l: Layout) => l.weeks[written]?.sessions[sessionIndex]?.blocks ?? [];
+  /** Another step done or taken back. A toast's Undo is for the step its words name: it goes. */
+  const step = (next: UndoStack<Doc>) => {
+    setStack(next);
+    setToast(null);
+  };
   const edit = (next: Layout, label: string) => {
-    setStack(pushEdit(base, { layout: next, title }, label));
+    step(pushEdit(base, { layout: next, title }, label));
     copy.change(next);
     // What was added stays to be taken out on its row until it is itself written in.
     box.edited(session?.blocks ?? [], blocksAt(next));
   };
   const rename = (next: string) => {
     if (!next.trim() || next === title) return;
-    setStack(
-      pushEdit(base, { layout, title: next.trim() }, changeWords.renamed(title, next.trim())),
-    );
+    step(pushEdit(base, { layout, title: next.trim() }, changeWords.renamed(title, next.trim())));
     copy.rename(next.trim());
   };
   // --- The Add box (stage 100): the add, Undo on its row and the keys are the shared hook's ---
@@ -382,27 +390,30 @@ export function ProgramPage({
       if (!target) return base.past.length;
       target.sessions[sessionIndex] = next;
       const pushed = pushEdit(base, { layout: l, title }, label);
-      setStack(pushed);
+      step(pushed);
       copy.change(l);
       return pushed.past.length;
     },
     undo: () => {
       const s = undo(base);
       if (s === base) return null;
-      setStack(s);
+      step(s);
       apply(s.present);
-      setToast(null);
       return blocksAt(s.present.layout);
     },
     redo: () => {
       const s = redo(base);
       if (s === base) return;
-      setStack(s);
+      step(s);
       apply(s.present);
     },
     say: (words, show) => {
       setSaid(words);
-      if (show) setToast(words);
+      if (show === "undo") setToast({ words });
+      else if (show === "words") {
+        setToast(null);
+        setNotice(words);
+      }
     },
     start: { query: start.palette },
   });
@@ -429,6 +440,27 @@ export function ProgramPage({
     edit(l, label);
   };
 
+  /** Said once a change went over something already written, with Undo. */
+  const sayReplaced = (name: string) =>
+    setToast({ words: t("gym.programs.nameReplaced", { name }) });
+  /** A warm-up in the open session, over the one there. */
+  const putWarmup = (warmup: Warmup) => {
+    if (!session) return;
+    editSession({ ...session, warmup }, t("gym.programs.warmupChanged"));
+    if (warmupFilled(session.warmup) && !same(session.warmup, warmup))
+      sayReplaced(t("gym.programs.builder.warmup"));
+  };
+  /** A session's blocks and warm-up copied into another, over what is there. */
+  const copyInto = (from: typeof place, to: typeof place, label: string) => {
+    const over = layout.weeks[sourceWeek(layout, to.week)]?.sessions[to.session];
+    const next = copySessionInto(layout, from, to);
+    edit(next, label);
+    if (sessionFilled(over) && !same(next, layout))
+      sayReplaced(
+        `${t("gym.programs.weekN", { n: to.week + 1 })} · ${over?.name ?? placeName(to.session)}`,
+      );
+  };
+
   const blockCount = session?.blocks.length ?? 0;
   const openPalette = (i: number) => {
     setToast(null);
@@ -453,7 +485,7 @@ export function ProgramPage({
       const name = block?.name || block?.label || "";
       editSession(removeBlocks(session, b, 1), changeWords.removed(name));
       setAt(null);
-      setToast(changeWords.removed(name));
+      setToast({ words: changeWords.removed(name) });
     },
   };
   // Another week or session: nothing is half added there. A session just made opens the Add box, as
@@ -682,7 +714,7 @@ export function ProgramPage({
       const next = record.values.layout as Layout;
       const name = String(record.values.title ?? title);
       // What saving first may have brought in is already in the steps to undo.
-      setStack(
+      step(
         pushEdit(
           stackNow.current,
           { layout: next, title: name },
@@ -702,7 +734,7 @@ export function ProgramPage({
     if (!both) return;
     const { doc, mine } = both;
     // Undone, the coach's change is back and the rest of the other's is still there.
-    setStack(
+    step(
       pushEdit(
         rebaseUndo<Doc>(base, { layout: mine.layout, title: mine.title }),
         { layout: doc.layout, title: doc.title },
@@ -895,24 +927,12 @@ export function ProgramPage({
           <DropdownMenuSub>
             <DropdownMenuSubTrigger>{t("gym.programs.builder.warmup")}</DropdownMenuSubTrigger>
             <DropdownMenuSubContent>
-              <DropdownMenuItem
-                onSelect={() =>
-                  editSession({ ...session, warmup: {} }, t("gym.programs.warmupChanged"))
-                }
-              >
+              <DropdownMenuItem onSelect={() => putWarmup({})}>
                 {t("gym.programs.builder.newWarmup")}
               </DropdownMenuItem>
               {warmups.length ? <DropdownMenuSeparator /> : null}
               {warmups.map((w) => (
-                <DropdownMenuItem
-                  key={w.id}
-                  onSelect={() =>
-                    editSession(
-                      { ...session, warmup: { saved: w.id } },
-                      t("gym.programs.warmupChanged"),
-                    )
-                  }
-                >
+                <DropdownMenuItem key={w.id} onSelect={() => putWarmup({ saved: w.id })}>
                   {w.name}
                 </DropdownMenuItem>
               ))}
@@ -1205,12 +1225,9 @@ export function ProgramPage({
                       <DropdownMenuItem
                         key={w.week}
                         onSelect={() =>
-                          edit(
-                            copySessionInto(
-                              layout,
-                              { week, session: i },
-                              { week: w.week, session: i },
-                            ),
+                          copyInto(
+                            { week, session: i },
+                            { week: w.week, session: i },
                             t("gym.programs.builder.copiedToWeek", { n: w.week + 1 }),
                           )
                         }
@@ -1227,14 +1244,14 @@ export function ProgramPage({
                 onSelect={() => {
                   edit(removeSession(layout, i), changeWords.removed(placeName(i)));
                   // The sessions after it each move up a day, so its day still has a session.
-                  setToast(
-                    t(
+                  setToast({
+                    words: t(
                       i < pills.length - 1
                         ? "gym.programs.builder.sessionDeletedLaterMoved"
                         : "gym.programs.builder.sessionDeleted",
                       { session: placeName(i) },
                     ),
-                  );
+                  });
                   setPlace({
                     week,
                     session: Math.max(0, Math.min(sessionIndex, pills.length - 2)),
@@ -1338,8 +1355,9 @@ export function ProgramPage({
           <DropdownMenuItem
             key={`${x.week}-${x.session}`}
             onSelect={() =>
-              edit(
-                copySessionInto(layout, x, { week, session: sessionIndex }),
+              copyInto(
+                x,
+                { week, session: sessionIndex },
                 t("gym.programs.builder.copiedFrom", {
                   name: `${t("gym.programs.weekN", { n: x.week + 1 })} · ${x.s.name ?? placeName(x.session)}`,
                 }),
@@ -1512,7 +1530,7 @@ export function ProgramPage({
             role="status"
             data-testid="toast"
           >
-            <span className="text-sm font-medium text-foreground">{toast}</span>
+            <span className="text-sm font-medium text-foreground">{toast.words}</span>
             <Pressable
               className="text-sm font-medium text-foreground underline underline-offset-2"
               press={{ onClick: doUndo }}

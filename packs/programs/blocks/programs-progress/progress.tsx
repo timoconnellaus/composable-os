@@ -43,7 +43,7 @@ export type ProgressHooks = Pick<ProgramsHooks, "useHistory" | "useProgress"> &
 export function Progress({ programs, personId }: { programs: ProgressHooks; personId?: string }) {
   const progress = programs.useProgress(personId ? { personId } : {});
   const [exercise, setExercise] = useState<string | null>(null);
-  if (progress.isPending) return <PageSkeleton inPage shape="table" label="progress" />;
+  if (progress.isPending) return <PageSkeleton inPage shape="stack" label="progress" />;
   if (progress.error || !progress.data) return <FieldError>We could not load progress.</FieldError>;
   return (
     <div className="grid gap-4" data-testid="progress">
@@ -135,7 +135,7 @@ export function History({
   personId?: string;
 }) {
   const history = programs.useHistory({ exerciseId, ...(personId ? { personId } : {}) });
-  if (history.isPending) return <PageSkeleton inPage shape="table" label="history" />;
+  if (history.isPending) return <PageSkeleton inPage shape="list" label="history" />;
   if (!history.data) return <FieldError>We could not load this exercise's history.</FieldError>;
   return (
     <Card data-testid="history">

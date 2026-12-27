@@ -30,6 +30,7 @@ import { t } from "@composable-os/pack-bookings/messages";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { WhatToBring } from "../bookings-native-parts/what-to-bring.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
 import { useWholeScreen } from "../native-base/whole-screen.ts";
@@ -197,9 +198,7 @@ export function BookingsScreen({
             We could not load your bookings.
           </Text>
         ) : (
-          <Text tone="muted" accessibilityRole="progressbar">
-            Loading your bookings…
-          </Text>
+          <PageSkeleton shape="list" label="your bookings" />
         )}
       </Screen>
     );

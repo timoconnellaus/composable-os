@@ -21,7 +21,8 @@
     "ui-toggle",
     "ui-field",
     "ui-toggle-group",
-    "ui-alert"
+    "ui-alert",
+    "ui-page-skeleton"
   ],
   "packages": {
     "@composable-os/pack-programs": "*"

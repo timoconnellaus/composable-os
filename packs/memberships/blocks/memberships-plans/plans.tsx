@@ -96,6 +96,7 @@ import { Field, FieldDescription, FieldError, FieldLabel, Form } from "../ui-fie
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
 import { PageBack, PageBackMark } from "../ui-page-layout/page-layout.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { Pressable } from "../ui-pressable/pressable.tsx";
 import { RadioGroup, RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
 import { GuestAgreementStep, MemberAgreementStep } from "../web-agree/agreement-step.tsx";
@@ -195,7 +196,7 @@ export function Plans({ planId, forPersonId, ...props }: PlansProps) {
     return (
       <section className="grid gap-6" aria-label="Memberships">
         {childId ? who : null}
-        <p aria-busy="true">Loading the memberships…</p>
+        <PageSkeleton inPage shape="cards" label="the memberships" />
       </section>
     );
   }

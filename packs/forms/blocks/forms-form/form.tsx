@@ -43,6 +43,7 @@ import { Button } from "../ui-button/button.tsx";
 import { Checkbox } from "../ui-checkbox/checkbox.tsx";
 import { FieldError, FieldLabel, OPTIONAL } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { RadioGroup, RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
 import { Textarea } from "../ui-textarea/textarea.tsx";
 
@@ -504,11 +505,7 @@ function Opened({
 /** Loading, or why the form cannot be opened, in the host's words. */
 function NotOpen({ error, link }: { error: unknown; link: boolean }) {
   if (!error) {
-    return (
-      <p className="text-sm text-muted-foreground" role="status">
-        Loading…
-      </p>
-    );
+    return <PageSkeleton inPage shape="form" label="the form" />;
   }
   const refusal = refusalOf(error);
   const words =

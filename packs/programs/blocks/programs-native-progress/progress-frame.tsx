@@ -4,8 +4,8 @@
 import { t } from "@composable-os/pack-programs/messages";
 import type { ReactNode } from "react";
 import { BackHeader } from "../native-base/back-header.tsx";
+import { PageSkeleton, type SkeletonShape } from "../native-base/page-skeleton.tsx";
 import { Screen } from "../native-base/screen.tsx";
-import { Skeleton } from "../native-base/skeleton.tsx";
 import { Text } from "../native-base/text.tsx";
 
 export interface ProgressFrameProps {
@@ -32,12 +32,20 @@ export function ProgressFrame({
 }
 
 /** Still being read (`label` says what, for a screen reader), or it could not be. */
-export function NotYet({ error, label }: { error: unknown; label: string }) {
+export function NotYet({
+  error,
+  label,
+  shape = "cards",
+}: {
+  error: unknown;
+  label: string;
+  shape?: SkeletonShape;
+}) {
   return error ? (
     <Text tone="danger" accessibilityRole="alert">
       {t("gym.results.notLoaded")}
     </Text>
   ) : (
-    <Skeleton label={label} />
+    <PageSkeleton shape={shape} label={label} />
   );
 }

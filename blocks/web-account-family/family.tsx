@@ -26,6 +26,7 @@ import { BirthDate } from "../ui-birth-date/birth-date.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { RadioGroup, RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
 import { Textarea } from "../ui-textarea/textarea.tsx";
 import { SignStep } from "../web-family/sign-step.tsx";
@@ -55,7 +56,7 @@ function Family({ account }: { account: Hooks & Pick<FamilyHooks, "useFamilyView
     return family.error ? (
       <FieldError>We could not load your family.</FieldError>
     ) : (
-      <p aria-busy="true">Loading your family…</p>
+      <PageSkeleton inPage shape="list" label="your family" />
     );
   }
   const data = family.data;
@@ -539,7 +540,7 @@ function ChooseNext({ account, birthday, onDone, onCancel }: StepProps & { birth
   const [picked, setPicked] = useState("");
   const { busy, problem, setProblem, run } = useCall();
   if (options.error) return <FieldError>We could not load the plans. Try again soon.</FieldError>;
-  if (!options.data) return <p aria-busy="true">Loading the plans…</p>;
+  if (!options.data) return <PageSkeleton inPage shape="form" label="the plans" />;
   const { currency } = options.data;
   const choices = [
     ...options.data.options.map((o) => ({
@@ -677,7 +678,7 @@ function YourParents({
 /** The names alone, for an app whose client was made before stage 163. */
 function NamesOnly({ account }: { account: Pick<AccountHooks, "useFamily"> }) {
   const family = account.useFamily();
-  if (family.isPending) return <p aria-busy="true">Loading your family…</p>;
+  if (family.isPending) return <PageSkeleton inPage shape="list" label="your family" />;
   if (family.error || !family.data) return <FieldError>We could not load your family.</FieldError>;
   const { dependants, guardians } = family.data;
   const group = (label: string, people: readonly { personId: string; name: string }[]) =>

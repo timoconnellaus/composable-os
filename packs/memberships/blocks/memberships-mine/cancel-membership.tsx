@@ -25,6 +25,7 @@ import { Alert, AlertTitle } from "../ui-alert/alert.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { PageBack, PageBackMark } from "../ui-page-layout/page-layout.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { RadioGroup, RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
 import { Textarea } from "../ui-textarea/textarea.tsx";
 
@@ -129,7 +130,7 @@ export function CancelMembership({
         {picture?.sub ? <p className="text-muted-foreground">{picture.sub}</p> : null}
       </div>
       {leaving.isPending ? (
-        <p aria-busy="true">{t("gym.memberships.leaving.loading")}</p>
+        <PageSkeleton inPage shape="form" label="your last day" />
       ) : !item || !picture ? (
         <FieldError>{t("gym.memberships.leaving.notLoaded")}</FieldError>
       ) : (

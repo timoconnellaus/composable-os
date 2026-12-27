@@ -41,10 +41,17 @@ import { EmptyState, ErrorState } from "#/components/empty-state";
 import { HealthThings, type ThingChoice } from "#/components/health/health-things";
 import { PageLayout } from "#/components/layout/page-layout";
 import { formatDateTime } from "#/lib/format";
+import { opensWith, read } from "#/lib/page-reads";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/health")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "form" },
+  loader: (page) =>
+    opensWith(page, [
+      read("health.settings.get", {}),
+      read("health.questions.get", {}),
+      page.context.isAdmin && read("user.list", { limit: 200 }),
+    ]),
   component: HealthSettingsPage,
 });
 

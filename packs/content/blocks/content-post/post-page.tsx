@@ -6,6 +6,7 @@ import type { ContentHooks, PublicPost } from "@composable-os/pack-content/clien
 import { mediaPath, postDate, postHead } from "@composable-os/pack-content/client";
 import { RichText } from "../content-rich-text/rich-text.tsx";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 
 /** A post's article: shared by the page and the preview. */
 export function PostArticle({
@@ -83,7 +84,7 @@ export function PostPage({
   zone?: string;
 }) {
   const { data, isPending, error } = content.usePost(slug);
-  if (isPending) return <p aria-busy="true">Loading…</p>;
+  if (isPending) return <PageSkeleton inPage shape="record" label="the post" />;
   if (error || !data)
     return <FieldError>This post is not here. It may have moved or ended.</FieldError>;
   if (data.kind === "redirect") {
@@ -118,7 +119,7 @@ export function PostPreview({
   zone?: string;
 }) {
   const { data, isPending, error } = content.usePreview(slug, token);
-  if (isPending) return <p aria-busy="true">Loading…</p>;
+  if (isPending) return <PageSkeleton inPage shape="record" label="the post" />;
   if (error || !data)
     return <FieldError>This preview link has ended or is not for this post.</FieldError>;
   return (

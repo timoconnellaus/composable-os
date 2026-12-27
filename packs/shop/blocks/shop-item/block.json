@@ -10,7 +10,8 @@
     "ui-field",
     "ui-input",
     "ui-radio-group",
-    "ui-toggle-group"
+    "ui-toggle-group",
+    "ui-page-skeleton"
   ],
   "packages": {
     "@composable-os/pack-shop": "*"

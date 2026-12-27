@@ -16,12 +16,20 @@ import {
   type QueryObserverOptions,
   skipToken,
 } from "@tanstack/react-query";
+import { type AnyRouter, RouterContextProvider } from "@tanstack/react-router";
 import { createElement, type ReactElement } from "react";
 
 /** The most times a screen is drawn to find its reads: the first ones, and three that depend. */
 const ROUNDS = 4;
 /** How long fetched data of a screen not opened yet is kept: longer than its own `gcTime: 0`. */
 export const HOLD_MS = 30_000;
+
+const routers = new WeakMap<QueryClient, AnyRouter>();
+
+/** The app's router, for the app's own parts: one with a link, or that asks who is signed in. */
+export function drawWithRouter(client: QueryClient, router: AnyRouter): void {
+  routers.set(client, router);
+}
 
 type Read = QueryObserverOptions & { queryHash: string; initialPageParam?: unknown };
 
@@ -62,12 +70,16 @@ export async function fetchReads(
   found: (key: QueryKey) => void,
 ): Promise<void> {
   const { renderToStaticMarkup } = await import("react-dom/server");
+  const router = routers.get(client);
+  const drawn = router
+    ? createElement(RouterContextProvider, { router, children: screen } as never)
+    : screen;
   const fetched = new Set<string>();
   for (let round = 0; round < ROUNDS; round += 1) {
     const reads = new Map<string, Read>();
     try {
       renderToStaticMarkup(
-        createElement(QueryClientProvider, { client: noting(client, reads) }, screen),
+        createElement(QueryClientProvider, { client: noting(client, reads) }, drawn),
       );
     } catch {
       // What it asked for before it stopped is still fetched.
