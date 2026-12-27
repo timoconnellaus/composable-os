@@ -121,6 +121,7 @@ describe("the screens registry (ADR 0660)", () => {
       "bookings/timetable",
       "bookings/today",
       "bookings/toSort",
+      "community/challenges",
       "community/chats",
       "community/check",
       "community/people",
