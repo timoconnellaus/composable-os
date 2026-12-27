@@ -254,8 +254,8 @@ export function libraryStep(
 /**
  * What a key does in an editor with the Add box (the class builder, the Library editor): Cmd K
  * opens the box, Cmd Z undoes and Shift Cmd Z redoes. Neither acts behind a dialog or a menu open
- * over the editor (review 2, finding 5), and Cmd Z in a field undoes its own typing, except in the
- * Add box's empty search.
+ * over the editor (review 2, finding 5), and Cmd Z in a field undoes its own typing while there is
+ * some. A field only stepped into has none: the last change was the editor's.
  */
 export function editorKey(press: {
   key: string;
@@ -264,14 +264,14 @@ export function editorKey(press: {
   /** A dialog or a menu is open over the editor. */
   overlay: boolean;
   enabled: boolean;
-  inField: boolean;
-  emptySearch: boolean;
+  /** In a field, with typing of its own to undo (or, with Shift, to put back). */
+  typing: boolean;
 }): "open" | "undo" | "redo" | null {
   if (!press.command || press.overlay) return null;
   const key = press.key.toLowerCase();
   if (key === "k") return press.enabled ? "open" : null;
   if (key !== "z") return null;
-  if (press.inField && !press.emptySearch) return null;
+  if (press.typing) return null;
   return press.shift ? "redo" : "undo";
 }
 

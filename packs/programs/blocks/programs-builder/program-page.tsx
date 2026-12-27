@@ -301,7 +301,9 @@ export function ProgramPage({
       future: start.redo ? [step(start.redo)] : [],
     };
   });
-  const [toast, setToast] = useState<string | null>(start.toast ?? null);
+  const [toast, setToast] = useState<{ words: string } | null>(
+    start.toast ? { words: start.toast } : null,
+  );
   // A phase run's menu, opened under the week tile it was opened from.
   const [phaseMenu, setPhaseMenu] = useState<{ run: number; week: number } | null>(() => {
     const run = start.phaseMenu;
@@ -351,17 +353,20 @@ export function ProgramPage({
   };
   /** The open session's blocks in another state of the program. */
   const blocksAt = (l: Layout) => l.weeks[written]?.sessions[sessionIndex]?.blocks ?? [];
+  /** Another step done or taken back. A toast's Undo is for the step its words name: it goes. */
+  const step = (next: UndoStack<Doc>) => {
+    setStack(next);
+    setToast(null);
+  };
   const edit = (next: Layout, label: string) => {
-    setStack(pushEdit(base, { layout: next, title }, label));
+    step(pushEdit(base, { layout: next, title }, label));
     copy.change(next);
     // What was added stays to be taken out on its row until it is itself written in.
     box.edited(session?.blocks ?? [], blocksAt(next));
   };
   const rename = (next: string) => {
     if (!next.trim() || next === title) return;
-    setStack(
-      pushEdit(base, { layout, title: next.trim() }, changeWords.renamed(title, next.trim())),
-    );
+    step(pushEdit(base, { layout, title: next.trim() }, changeWords.renamed(title, next.trim())));
     copy.rename(next.trim());
   };
   // --- The Add box (stage 100): the add, Undo on its row and the keys are the shared hook's ---
@@ -380,27 +385,30 @@ export function ProgramPage({
       if (!target) return base.past.length;
       target.sessions[sessionIndex] = next;
       const pushed = pushEdit(base, { layout: l, title }, label);
-      setStack(pushed);
+      step(pushed);
       copy.change(l);
       return pushed.past.length;
     },
     undo: () => {
       const s = undo(base);
       if (s === base) return null;
-      setStack(s);
+      step(s);
       apply(s.present);
-      setToast(null);
       return blocksAt(s.present.layout);
     },
     redo: () => {
       const s = redo(base);
       if (s === base) return;
-      setStack(s);
+      step(s);
       apply(s.present);
     },
     say: (words, show) => {
       setSaid(words);
-      if (show) setToast(words);
+      if (show === "undo") setToast({ words });
+      else if (show === "words") {
+        setToast(null);
+        setNotice(words);
+      }
     },
     start: { query: start.palette },
   });
@@ -451,7 +459,7 @@ export function ProgramPage({
       const name = block?.name || block?.label || "";
       editSession(removeBlocks(session, b, 1), changeWords.removed(name));
       setAt(null);
-      setToast(changeWords.removed(name));
+      setToast({ words: changeWords.removed(name) });
     },
   };
   // Another week or session: nothing is half added there. A session just made opens the Add box, as
@@ -679,7 +687,7 @@ export function ProgramPage({
     const next = out.record.values.layout as Layout;
     const name = String(out.record.values.title ?? title);
     copy.reset(next, name, out.record.updatedAt);
-    setStack(
+    step(
       pushEdit(base, { layout: next, title: name }, t("gym.programs.versionRestored", { version })),
     );
     setSaid(t("gym.programs.versionRestored", { version }));
@@ -689,7 +697,7 @@ export function ProgramPage({
   const takeTheirs = () => {
     const next = copy.settle("theirs");
     if (next)
-      setStack(
+      step(
         pushEdit(
           base,
           { layout: next.layout, title: next.title },
@@ -1214,14 +1222,14 @@ export function ProgramPage({
                 onSelect={() => {
                   edit(removeSession(layout, i), changeWords.removed(placeName(i)));
                   // The sessions after it each move up a day, so its day still has a session.
-                  setToast(
-                    t(
+                  setToast({
+                    words: t(
                       i < pills.length - 1
                         ? "gym.programs.builder.sessionDeletedLaterMoved"
                         : "gym.programs.builder.sessionDeleted",
                       { session: placeName(i) },
                     ),
-                  );
+                  });
                   setPlace({
                     week,
                     session: Math.max(0, Math.min(sessionIndex, pills.length - 2)),
@@ -1499,7 +1507,7 @@ export function ProgramPage({
             role="status"
             data-testid="toast"
           >
-            <span className="text-sm font-medium text-foreground">{toast}</span>
+            <span className="text-sm font-medium text-foreground">{toast.words}</span>
             <Pressable
               className="text-sm font-medium text-foreground underline underline-offset-2"
               press={{ onClick: doUndo }}
