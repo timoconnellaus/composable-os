@@ -1,5 +1,5 @@
-// The first view of a page of the one side menu that several lists make up (`/page/<page>`, ADR
-// 2700): what the person's menu says is there, and only with the menu on.
+// The first view of a page of the side menu that several lists make up (`/page/<page>`, ADR 2700):
+// what the person's menu says is there.
 import type { MyPlaces } from "@composable-os/core";
 import { createFileRoute } from "@tanstack/react-router";
 import { BoxIcon } from "lucide-react";
@@ -43,7 +43,7 @@ const pageOf = (side: MyPlaces["side"] | null | undefined, key: string) =>
 function MenuPage() {
   const { page: key } = Route.useParams();
   const side = useSide();
-  if (side === "loading") return <PagePending />;
+  if (!side) return <PagePending />;
   const page = pageOf(side, key);
   if (page?.columns) return <MixedList key={key} page={page} columns={page.columns} />;
   return (

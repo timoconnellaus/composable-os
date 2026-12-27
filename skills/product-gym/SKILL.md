@@ -79,8 +79,7 @@ a yes from somebody on file who did not sign in stays on the submission for staf
 
 ## Screens
 
-Every gym has the one side menu (ADR 2700) the owner agreed on 2026-12-26 instead of the slices
-that follow: `products/gym/side-menu.ts` has its areas and
+Every gym has the one side menu (ADR 2700) the owner agreed on 2026-12-26: `products/gym/side-menu.ts` has its areas and
 pages for the owner, the front desk (the `member` role), a manager and a coach. It opens the same pages by the
 same addresses. A screen or list added to a place goes on a page there too; the product check says
 when it is missing. A coach's Clients is listed for when a coach may write a client; today it may
@@ -99,11 +98,11 @@ together, and Overdue on everyone who owes, with bookings not paid for, oldest f
 holds the memberships to sort. A page's `holds` says what its views are. Community opens on Your
 posts, where staff write to the member app's Home (stage 156), then Posts, Groups and Settings.
 
-With the switch off, the staff app is in slices (stage 86, ADR 1080): links across the top, the open slice's places as
-the sidebar with its settings link, then the places across the business. The owner's menu (the
-`admin` menu; `member` and `viewer` see the same menu, cut down by what they may open):
+Its pages open what the product's places hold. The places are filed in slices (stage 86, ADR 1080),
+which group Settings and which staff do not see as a menu. The owner's places (the `admin` menu;
+`member` and `viewer` have the same, cut down by what they may open):
 
-- **Today** (the landing place, first across the top, with the count of what waits for review):
+- **Today** (the landing place, with the count of what waits for review):
   today's page with its checklists, tasks, approvals ("Waiting for you") and the desk.
 - **Classes**: Timetable (the Bookings pack's staff week, `bookings/timetable`; a class opens a
   small card with its coach and bookings, and "Open class" its class list in a panel beside the
@@ -370,7 +369,7 @@ Account has "Keep my phone calendar up to date", the private link. In the demo, 
 `absorbs`: Bookings' suggested place is the Timetable.
 
 `without`: a gym has no Suggested contacts (the companies a business emails with, grouped by
-domain, read from a connected mailbox). It is in no place and the command palette does not offer
+domain, read from a connected mailbox). It is in no place and search does not offer
 it. The CRM stays: people, organisations (the shop's suppliers), the inbox, notes, tasks,
 duplicates and recent activity.
 
