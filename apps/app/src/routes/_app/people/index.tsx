@@ -20,7 +20,7 @@ import { PageCount, PageLayout } from "#/components/layout/page-layout";
 import { BulkActions, ListActionsMenu } from "#/components/list/list-actions";
 import { CoachMemberFinder } from "#/components/people/coach-members";
 import { PERSON_COLUMNS, PERSON_LIST_DEFAULTS, type PersonRow } from "#/components/people/config";
-import { listReads } from "#/components/views/list-reads";
+import { listReads, openOnItsView } from "#/components/views/list-reads";
 import { ObjectViewBody, scrollFor, ViewTypeSwitcher } from "#/components/views/object-views";
 import { SavedViewsMenu } from "#/components/views/saved-views-menu";
 import {
@@ -47,20 +47,21 @@ export const Route = createFileRoute("/_app/people/")({
     parseViewSearch(personObject, search),
   loaderDeps: ({ search }) => ({ search }),
   // A coach's Members is the finder (stage 79 step 12): nothing of the list is theirs.
-  loader: (page) =>
-    opensWith(
+  loader: async (page) => {
+    if (page.context.packRole) return opensWith(page, []);
+    await openOnItsView(page, "person", PERSON_LIST_DEFAULTS);
+    return opensWith(
       page,
-      page.context.packRole
-        ? []
-        : listReads({
-            definition: personObject,
-            state: searchToViewState(personObject, page.deps.search, PERSON_LIST_DEFAULTS),
-            available: PERSON_COLUMNS,
-            extraFields: EXTRA_FIELDS,
-            queryKey: QUERY_KEY,
-            fetchPage: fetchPeople,
-          }),
-    ),
+      listReads({
+        definition: personObject,
+        state: searchToViewState(personObject, page.deps.search, PERSON_LIST_DEFAULTS),
+        available: PERSON_COLUMNS,
+        extraFields: EXTRA_FIELDS,
+        queryKey: QUERY_KEY,
+        fetchPage: fetchPeople,
+      }),
+    );
+  },
   component: PeopleRoute,
 });
 

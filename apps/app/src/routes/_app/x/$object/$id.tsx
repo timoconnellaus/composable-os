@@ -58,8 +58,19 @@ export const Route = createFileRoute("/_app/x/$object/$id")({
     const { object, id } = page.params;
     const { objects } = await readCached(page.context.queryClient, schemaObjectsQuery());
     const info = objects.find((o) => o.name === object);
+    const record = read("record.get", { object, id });
     return opensWith(page, [
-      read("record.get", { object, id }),
+      record,
+      async (client) => {
+        const { values } = await record(client);
+        if (!info) return;
+        await readDrawn(() => (
+          <>
+            <RecordDetails info={info} id={id} values={values} />
+            <DifferentAtCard info={info} id={id} values={values} covered={NONE} />
+          </>
+        ))(client);
+      },
       recordReads(page.context, object, id, page.deps.tab),
       info?.capacity && readDrawn(() => <CapacityCard object={object} id={id} />),
       info?.publishable && read("record.versions", { object, id }),
@@ -105,6 +116,53 @@ function ObjectRecordPage({ info, id }: { info: ObjectInfo; id: string }) {
   return <RecordPage info={info} id={id} />;
 }
 
+/** The record's fields: its own as Details, then a card for each extension that adds some. */
+function RecordDetails({
+  info,
+  id,
+  values,
+}: {
+  info: ObjectInfo;
+  id: string;
+  values: Record<string, unknown>;
+}) {
+  const extensionLabel = useExtensionLabel();
+  const groups = fieldsByExtension(info);
+  // A field a screen of its pack shows on this page is that screen's, not Details' too (ADR 2132).
+  const covered = useCoveredFields(info.name);
+  const own = (groups.find(([ext]) => ext === info.extension)?.[1] ?? []).filter(
+    (f) => !covered.has(f.name),
+  );
+  const others = groups.filter(
+    ([ext, fields]) => ext !== info.extension && fields.some((f) => !f.internal),
+  );
+  return (
+    <>
+      <FieldsCard
+        title="Details"
+        object={info.name}
+        id={id}
+        fields={own}
+        values={values}
+        testId="record-fields"
+      />
+      {others.map(([extension, fields]) => (
+        <FieldsCard
+          key={extension}
+          title={extensionLabel(extension)}
+          object={info.name}
+          id={id}
+          fields={fields}
+          values={values}
+          testId={`extension-fields-${extension}`}
+        />
+      ))}
+    </>
+  );
+}
+
+const NONE: ReadonlySet<string> = new Set();
+
 function RecordPage({ info, id }: { info: ObjectInfo; id: string }) {
   const { tab } = Route.useSearch();
   const navigate = useNavigate({ from: "/x/$object/$id" });
@@ -117,42 +175,12 @@ function RecordPage({ info, id }: { info: ObjectInfo; id: string }) {
   const name = useRecordName(info, record.data ?? { values: {} });
   const extensionLabel = useExtensionLabel();
   const data = record.data;
-  const groups = fieldsByExtension(info);
-  // A field a screen of its pack shows on this page is that screen's, not Details' too (ADR 2132).
   const covered = useCoveredFields(info.name);
-  const own = (groups.find(([ext]) => ext === info.extension)?.[1] ?? []).filter(
-    (f) => !covered.has(f.name),
-  );
-  const others = groups.filter(
-    ([ext, fields]) => ext !== info.extension && fields.some((f) => !f.internal),
-  );
   // Core's own sections, by the id the host places in a tab (CORE_RECORD_SECTIONS).
   const core: CoreSections = {
     fields: data
       ? {
-          content: (
-            <>
-              <FieldsCard
-                title="Details"
-                object={info.name}
-                id={id}
-                fields={own}
-                values={data.values}
-                testId="record-fields"
-              />
-              {others.map(([extension, fields]) => (
-                <FieldsCard
-                  key={extension}
-                  title={extensionLabel(extension)}
-                  object={info.name}
-                  id={id}
-                  fields={fields}
-                  values={data.values}
-                  testId={`extension-fields-${extension}`}
-                />
-              ))}
-            </>
-          ),
+          content: <RecordDetails info={info} id={id} values={data.values} />,
           titled: true,
         }
       : null,

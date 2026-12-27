@@ -28,7 +28,7 @@ import { PageCount, PageLayout } from "#/components/layout/page-layout";
 import { AssignByRules } from "#/components/list/assign-by-rules";
 import { exportListCsv } from "#/components/list/export-csv";
 import { RecordName } from "#/components/record/record-name";
-import { listReads } from "#/components/views/list-reads";
+import { listReads, openOnItsView } from "#/components/views/list-reads";
 import { ObjectViewBody, scrollFor, ViewTypeSwitcher } from "#/components/views/object-views";
 import { SavedViewsMenu } from "#/components/views/saved-views-menu";
 import {
@@ -95,6 +95,7 @@ export const Route = createFileRoute("/_app/x/$object/")({
     const { objects } = await readCached(page.context.queryClient, schemaObjectsQuery());
     const info = objects.find((o) => o.name === page.params.object);
     const setup = info && listSetup(info);
+    if (setup) await openOnItsView(page, info.name, setup.defaults);
     return opensWith(
       page,
       setup

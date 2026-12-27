@@ -102,6 +102,7 @@ export const Route = createFileRoute("/_app/people/$id")({
     if (packRole) return opensWith(page, [read("person.basics", { id })]);
     return opensWith(page, [
       person,
+      read("approval.pendingForRecord", { object: "person", ids: [id] }),
       recordReads(page.context, "person", id, page.deps.tab, {
         attention: readDrawn(() => (
           <PersonAttention personId={id} tasks={NO_TASKS} onAddTask={null} />

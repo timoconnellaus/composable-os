@@ -34,7 +34,7 @@ import { PageCount, PageLayout } from "#/components/layout/page-layout";
 import { toTaskItem, useTaskActions } from "#/components/record/adapters";
 import { formatDue, isOverdue, TaskRows } from "#/components/record/tasks";
 import { RecordLink } from "#/components/record/timeline";
-import { listReads } from "#/components/views/list-reads";
+import { listReads, openOnItsView } from "#/components/views/list-reads";
 import { ObjectViewBody, scrollFor, ViewTypeSwitcher } from "#/components/views/object-views";
 import { SavedViewsMenu } from "#/components/views/saved-views-menu";
 import {
@@ -79,7 +79,7 @@ export const Route = createFileRoute("/_app/tasks")({
     ...parseViewSearch(taskObject, search),
   }),
   loaderDeps: ({ search }) => ({ search }),
-  loader: (page) => {
+  loader: async (page) => {
     const { tab, ...search } = page.deps.search;
     if (tab !== "all") {
       return opensWith(page, [
@@ -87,6 +87,7 @@ export const Route = createFileRoute("/_app/tasks")({
         (client) => read("task.listMine", { timezone: browserTimeZone() })(client),
       ]);
     }
+    await openOnItsView(page, "task", TASK_DEFAULTS);
     const state = searchToViewState(taskObject, search, TASK_DEFAULTS);
     return opensWith(
       page,

@@ -47,19 +47,15 @@ export function recordReads(
       readDrawn(() =>
         createElement(RecordViewBody, { view, recordId: id, ...(compact ? { compact } : {}) }),
       )(client);
-    await Promise.all([
-      read("approval.pendingForRecord", { object, ids: [id] })(client),
-      read(
-        "automation.list",
-        { manualFor: object },
-        { staleTime: 60_000 },
-      )(client).catch(() => undefined),
+    // One that fails is its own part's to say: the rest are still waited for.
+    await Promise.allSettled([
+      read("automation.list", { manualFor: object }, { staleTime: 60_000 })(client),
       ...views.headers.map((item) => prepare(screenOf(item))),
       ...views.panels.filter((view) => view.spec && !view.tab).map((view) => table(view, true)),
       ...(open?.sections ?? []).map((section) => {
         if (section.kind === "screen") return prepare(screenOf(section));
         if (section.kind === "view") return table(section.view);
-        return Promise.all([
+        return Promise.allSettled([
           coreSection(reader, object, id, section.id)?.(client),
           sections[section.id]?.(client),
         ]);

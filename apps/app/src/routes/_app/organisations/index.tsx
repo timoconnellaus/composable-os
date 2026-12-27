@@ -24,7 +24,7 @@ import {
   ORGANISATION_LIST_DEFAULTS,
   type OrganisationRow,
 } from "#/components/organisations/config";
-import { listReads } from "#/components/views/list-reads";
+import { listReads, openOnItsView } from "#/components/views/list-reads";
 import { ObjectViewBody, scrollFor, ViewTypeSwitcher } from "#/components/views/object-views";
 import { SavedViewsMenu } from "#/components/views/saved-views-menu";
 import {
@@ -51,8 +51,9 @@ export const Route = createFileRoute("/_app/organisations/")({
   validateSearch: (search: Record<string, unknown>): ViewSearch =>
     parseViewSearch(organisationObject, search),
   loaderDeps: ({ search }) => ({ search }),
-  loader: (page) =>
-    opensWith(
+  loader: async (page) => {
+    await openOnItsView(page, "organisation", ORGANISATION_LIST_DEFAULTS);
+    return opensWith(
       page,
       listReads({
         definition: organisationObject,
@@ -62,7 +63,8 @@ export const Route = createFileRoute("/_app/organisations/")({
         queryKey: QUERY_KEY,
         fetchPage: fetchOrganisations,
       }),
-    ),
+    );
+  },
   component: OrganisationsPage,
 });
 

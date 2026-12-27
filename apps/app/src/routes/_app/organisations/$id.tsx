@@ -89,6 +89,7 @@ export const Route = createFileRoute("/_app/organisations/$id")({
     const { id } = page.params;
     return opensWith(page, [
       read("organisation.get", { id, includeDeleted: true }),
+      read("approval.pendingForRecord", { object: "organisation", ids: [id] }),
       recordReads(page.context, "organisation", id, page.deps.tab),
       read("affiliation.list", { organisationId: id, limit: 500 }),
       read("organisation.list", childOrganisationsInput(id)),

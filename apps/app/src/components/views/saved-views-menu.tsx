@@ -44,7 +44,7 @@ import {
   type SavedViewsAdapter,
   savedViews,
 } from "./saved-views-adapter.ts";
-import type { ViewStateApi } from "./view-state.ts";
+import type { ViewState, ViewStateApi } from "./view-state.ts";
 
 export interface SavedViewsMenuProps {
   /** Registry name of the list's object, e.g. "person". */
@@ -71,6 +71,15 @@ export const savedViewsQuery = (object: string, adapter: SavedViewsAdapter = sav
     queryFn: () => adapter.list(object),
   });
 
+/** What a saved view sets of a list's state. */
+export const partOf = (spec: SavedViewSpec): Partial<ViewState> => ({
+  type: spec.type,
+  filter: spec.filter,
+  ...(spec.sort ? { sort: spec.sort } : {}),
+  ...(spec.columns ? { columns: spec.columns } : {}),
+  ...(spec.layout ? { layout: spec.layout } : {}),
+});
+
 export function SavedViewsMenu({
   object,
   defaultLabel,
@@ -88,18 +97,11 @@ export function SavedViewsMenu({
   // on that view: its filter, sort and columns are applied once, as choosing it here would.
   const opened = useRef<string | null>(null);
   useEffect(() => {
-    if (!active || view.isDirty || opened.current === active.id) return;
+    if (!active || opened.current === active.id) return;
     opened.current = active.id;
-    view.apply(
-      {
-        type: active.spec.type,
-        filter: active.spec.filter,
-        ...(active.spec.sort ? { sort: active.spec.sort } : {}),
-        ...(active.spec.columns ? { columns: active.spec.columns } : {}),
-        ...(active.spec.layout ? { layout: active.spec.layout } : {}),
-      },
-      active.id,
-    );
+    // The page's loader applied it already (openedOnView, list-reads.ts).
+    if (view.isDirty) return;
+    view.apply(partOf(active.spec), active.id);
   }, [active, view]);
 
   const spec = (): SavedViewSpec => ({
@@ -223,18 +225,7 @@ export function SavedViewsMenu({
             return (
               <DropdownMenuItem
                 key={saved.id}
-                onSelect={() =>
-                  view.apply(
-                    {
-                      type: saved.spec.type,
-                      filter: saved.spec.filter,
-                      ...(saved.spec.sort ? { sort: saved.spec.sort } : {}),
-                      ...(saved.spec.columns ? { columns: saved.spec.columns } : {}),
-                      ...(saved.spec.layout ? { layout: saved.spec.layout } : {}),
-                    },
-                    saved.id,
-                  )
-                }
+                onSelect={() => view.apply(partOf(saved.spec), saved.id)}
               >
                 {saved.id === view.viewId ? <CheckIcon /> : <span className="size-4" />}
                 <TypeIcon className="text-muted-foreground" aria-hidden />

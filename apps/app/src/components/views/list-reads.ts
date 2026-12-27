@@ -2,8 +2,11 @@
 // the list's saved views, its count, its first page of rows and who owns them. A board, a calendar
 // or a gallery reads its own records and shows its own skeleton over them.
 import type { ObjectDefinition } from "@composable-os/core/client";
+import type { QueryClient } from "@tanstack/react-query";
+import { redirect } from "@tanstack/react-router";
 import { countQueryOptions } from "#/lib/count";
 import { type PageRead, read, readList, readQuery } from "#/lib/page-reads";
+import { inBrowser, readCached } from "#/lib/query";
 import { schemaObjectsQuery } from "#/lib/schema";
 import { ALL_USERS_INPUT } from "#/lib/users-adapter";
 import {
@@ -12,8 +15,14 @@ import {
   listFields,
   listQueryOptions,
 } from "../data-table/data-table.tsx";
-import { savedViewsQuery } from "./saved-views-menu.tsx";
-import type { ViewState } from "./view-state.ts";
+import { partOf, savedViewsQuery } from "./saved-views-menu.tsx";
+import {
+  type ViewDefaults,
+  type ViewSearch,
+  type ViewState,
+  viewStateToSearch,
+  wholeState,
+} from "./view-state.ts";
 
 export function listReads<Row>({
   definition,
@@ -42,4 +51,43 @@ export function listReads<Row>({
         listQueryOptions({ queryKey, fetchPage, filter: state.filter, sort: state.sort, fields }),
       ),
   ];
+}
+
+/** The list and saved view on the page now, so a filter taken off a view is not put back. */
+const openView = new WeakMap<QueryClient, string>();
+
+/**
+ * For a list's loader, first: an address that names only a saved view (`?view=`, a menu's entry or
+ * a tab) becomes the one with that view's filter, sort and columns, so the page reads and shows
+ * the view's rows and never the whole list before them.
+ */
+export async function openOnItsView(
+  page: {
+    context: { queryClient: QueryClient };
+    cause: "preload" | "enter" | "stay";
+    location: { pathname: string };
+    deps: { search: ViewSearch };
+  },
+  object: string,
+  defaults: ViewDefaults,
+): Promise<void> {
+  if (!inBrowser()) return;
+  const client = page.context.queryClient;
+  const { pathname } = page.location;
+  const { view, filter, sort, cols, vt, layout } = page.deps.search;
+  const now = `${pathname} ${view ?? ""}`;
+  const same = page.cause === "stay" && openView.get(client) === now;
+  if (page.cause !== "preload") openView.set(client, now);
+  if (!view || filter || sort || cols || vt || layout || same) return;
+  // Without the saved views the list opens whole, and its menu says what went wrong.
+  const views = await readCached(client, savedViewsQuery(object)).catch(() => []);
+  const saved = views.find((one) => one.id === view);
+  if (!saved) return;
+  const sets = viewStateToSearch(wholeState(partOf(saved.spec), defaults), defaults);
+  if (!Object.keys(sets).length) return;
+  throw redirect({
+    to: pathname,
+    search: { ...page.deps.search, ...sets },
+    replace: true,
+  } as never);
 }
