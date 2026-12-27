@@ -56,6 +56,7 @@ function hostClient(
       mutationKey: [name],
       mutationFn: (input: unknown) => run(name, input, ctx),
     })) as ProgramsClient["mutation"],
+    call: ((name: string, input: unknown) => run(name, input, ctx)) as ProgramsClient["call"],
   };
 }
 
