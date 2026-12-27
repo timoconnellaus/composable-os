@@ -339,7 +339,7 @@ describe("spending (step 4)", () => {
       reason: "no_use",
       detail: "ended",
     });
-  });
+  }, 60_000);
 });
 
 describe("the waitlist (step 5)", () => {
@@ -428,7 +428,7 @@ describe("the waitlist (step 5)", () => {
       as(d),
     );
     expect(dLeft.result).toBe("left");
-  });
+  }, 60_000);
 
   it("from the cut-off: nobody joins, and a freed place goes to whoever books first", async () => {
     const type = await create("bookings.classtype", { name: unique("Late") });

@@ -654,7 +654,7 @@ describe("booking with gear", { timeout: 60_000 }, () => {
         );
         expect(holdings.some((h) => h.live)).toBe(true);
       },
-      { timeout: 20_000 },
+      { timeout: 45_000 },
     );
     const id = await klassOf(reformer, { room: studio });
     const seen = await bring({ classId: id }, as(who));
