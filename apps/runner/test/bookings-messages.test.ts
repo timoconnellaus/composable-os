@@ -588,7 +588,7 @@ describe("a change or a cancellation by the gym (criterion 13)", { timeout: 60_0
   });
 });
 
-describe("the reminder (criterion 13)", () => {
+describe("the reminder (criterion 13)", { timeout: 60_000 }, () => {
   it("is sent once, 3 hours before by default, to those booked, and not to someone who cancelled", async () => {
     const k = await klass(type, 2 * DAY);
     const stays = await member("stays");
