@@ -118,7 +118,8 @@ export const oneToOneRuleFields = {
     description: "Empty: for as long as cancelling is free.",
   },
   lateDaysNow: daysNow("Free to cancel until: days", "lateAt", "lateDays"),
-  lateMinutesNow: minutesNow("Free to cancel until: minutes", "lateAt", "lateMinutes"),
+  // Empty but for a clock time: the rules then read `lateMinutes`, which can differ by location.
+  lateMinutesNow: minutesNow("Free to cancel until: minutes", "lateAt", "null"),
   moveDaysNow: {
     type: "formula",
     label: "Moving is free until: days",
@@ -132,7 +133,7 @@ export const oneToOneRuleFields = {
   moveMinutesNow: {
     type: "formula",
     label: "Moving is free until: minutes",
-    expression: "if(isBlank(moveMinutes), if(isBlank(lateAt), lateMinutes, 0), moveMinutes)",
+    expression: "if(isBlank(moveMinutes), if(isBlank(lateAt), null, 0), moveMinutes)",
   },
   freeOnUs: {
     type: "boolean",
@@ -192,6 +193,12 @@ const SERVICE_AT = (field: string, setting?: string) => ({
   ...(setting ? { setting } : {}),
 });
 
+/** `first` while it has a value, else the minutes at the one's location, else the business's. */
+const lateMinutes = (first: string) => ({
+  first: `service.${first}`,
+  ...SERVICE_AT("lateMinutes", "appointmentLateMinutes"),
+});
+
 /**
  * Until when a cancel is free. Counted from the appointment's anchor (ADR 0764): its own start, or,
  * once moved, the start of the one it replaced, so a move never makes a late cancel in time again.
@@ -200,7 +207,7 @@ export const oneToOneLateFrom = {
   at: "lateAnchor",
   daysBefore: SERVICE_AT("lateDaysNow"),
   atMinute: SERVICE_AT("lateAt"),
-  minutesBefore: SERVICE_AT("lateMinutesNow", "appointmentLateMinutes"),
+  minutesBefore: lateMinutes("lateMinutesNow"),
   zone: "timezone",
 } satisfies WindowBound;
 
@@ -209,7 +216,7 @@ export const oneToOneMoveUntil = {
   at: "lateAnchor",
   daysBefore: SERVICE_AT("moveDaysNow"),
   atMinute: SERVICE_AT("moveAtNow"),
-  minutesBefore: SERVICE_AT("moveMinutesNow", "appointmentLateMinutes"),
+  minutesBefore: lateMinutes("moveMinutesNow"),
   zone: "timezone",
 } satisfies WindowBound;
 

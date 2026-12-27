@@ -3365,7 +3365,8 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
             "field": "service.lateAt"
           },
           "minutesBefore": {
-            "field": "service.lateMinutesNow",
+            "first": "service.lateMinutesNow",
+            "field": "service.lateMinutes",
             "setting": "appointmentLateMinutes"
           },
           "zone": "timezone"
@@ -3807,7 +3808,8 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
               "field": "service.lateAt"
             },
             "minutesBefore": {
-              "field": "service.lateMinutesNow",
+              "first": "service.lateMinutesNow",
+              "field": "service.lateMinutes",
               "setting": "appointmentLateMinutes"
             },
             "zone": "timezone"
@@ -3832,7 +3834,8 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
               "field": "service.lateAt"
             },
             "minutesBefore": {
-              "field": "service.lateMinutesNow",
+              "first": "service.lateMinutesNow",
+              "field": "service.lateMinutes",
               "setting": "appointmentLateMinutes"
             },
             "zone": "timezone"
@@ -3862,7 +3865,8 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
               "field": "service.moveAtNow"
             },
             "minutesBefore": {
-              "field": "service.moveMinutesNow",
+              "first": "service.moveMinutesNow",
+              "field": "service.lateMinutes",
               "setting": "appointmentLateMinutes"
             },
             "zone": "timezone"

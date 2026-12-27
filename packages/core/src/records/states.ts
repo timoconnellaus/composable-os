@@ -442,7 +442,9 @@ function ruleSources(rules: RuleSet): string[] {
     paths.push(bound.at);
     for (const part of [bound.daysBefore, bound.minutesBefore, bound.zone]) {
       if (typeof part === "string") paths.push(part);
-      else if (typeof part === "object" && part.field) paths.push(part.field);
+      else if (typeof part === "object") {
+        for (const path of [part.first, part.field]) if (path) paths.push(path);
+      }
     }
     const night = bound.nightBefore;
     for (const part of [night?.startsBefore.field, night?.at.field, night?.unless]) {

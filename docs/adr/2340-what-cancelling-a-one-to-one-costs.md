@@ -23,6 +23,8 @@ that sell one to ones use more: half the price inside a day, a set amount, all o
    owe there.
 4. **A step's time is minutes before, or a clock time so many days before**, on the one to one itself. A
    step with no time does not apply.
+   A window's number may name a field read `first` for this: the clock time stands in place of the
+   minutes, and the minutes themselves are still read as they are at the one to one's location (ADR 2280).
 5. **Moving has its own limit**, or follows the free cancel time when none is set.
 6. **The cost is told before booking too** (`misses.terms`), by the same reading, and the screen sends the
    cost it showed, as in ADR 2240.

@@ -246,7 +246,8 @@ export async function windowNumber(
   if (typeof value === "number") return value;
   if (typeof value === "string") return asNumber(await reader.read(value));
   // A field's value, else the extension's setting (ADR 0505).
-  const raw = value.field === undefined ? null : await reader.read(value.field);
+  const first = value.first === undefined ? null : await reader.read(value.first);
+  const raw = first ?? (value.field === undefined ? null : await reader.read(value.field));
   if (raw === UNREADABLE) return null;
   const own = asNumber(raw);
   const usual = async () =>

@@ -106,7 +106,11 @@ describe("the appointment (manifest)", () => {
             // many minutes before, or a time of day on a day before (stage 174).
             at: "lateAnchor",
             zone: "timezone",
-            minutesBefore: { field: "service.lateMinutesNow", setting: "appointmentLateMinutes" },
+            minutesBefore: {
+              first: "service.lateMinutesNow",
+              field: "service.lateMinutes",
+              setting: "appointmentLateMinutes",
+            },
             atMinute: { field: "service.lateAt" },
             daysBefore: { field: "service.lateDaysNow" },
           },

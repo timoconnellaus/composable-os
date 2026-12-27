@@ -5239,7 +5239,7 @@
         "type": "formula"
       },
       "lateMinutesNow": {
-        "expression": "if(isBlank(lateAt), lateMinutes, 0)",
+        "expression": "if(isBlank(lateAt), null, 0)",
         "label": "Free to cancel until: minutes",
         "type": "formula"
       },
@@ -5254,7 +5254,7 @@
         "type": "formula"
       },
       "moveMinutesNow": {
-        "expression": "if(isBlank(moveMinutes), if(isBlank(lateAt), lateMinutes, 0), moveMinutes)",
+        "expression": "if(isBlank(moveMinutes), if(isBlank(lateAt), null, 0), moveMinutes)",
         "label": "Moving is free until: minutes",
         "type": "formula"
       },
@@ -5973,7 +5973,8 @@
               "field": "service.lateDaysNow"
             },
             "minutesBefore": {
-              "field": "service.lateMinutesNow",
+              "field": "service.lateMinutes",
+              "first": "service.lateMinutesNow",
               "setting": "appointmentLateMinutes"
             },
             "zone": "timezone"
@@ -6950,7 +6951,8 @@
                 "field": "service.lateDaysNow"
               },
               "minutesBefore": {
-                "field": "service.lateMinutesNow",
+                "field": "service.lateMinutes",
+                "first": "service.lateMinutesNow",
                 "setting": "appointmentLateMinutes"
               },
               "zone": "timezone"
@@ -6974,7 +6976,8 @@
                 "field": "service.lateDaysNow"
               },
               "minutesBefore": {
-                "field": "service.lateMinutesNow",
+                "field": "service.lateMinutes",
+                "first": "service.lateMinutesNow",
                 "setting": "appointmentLateMinutes"
               },
               "zone": "timezone"
@@ -6998,7 +7001,8 @@
                 "field": "service.moveDaysNow"
               },
               "minutesBefore": {
-                "field": "service.moveMinutesNow",
+                "field": "service.lateMinutes",
+                "first": "service.moveMinutesNow",
                 "setting": "appointmentLateMinutes"
               },
               "zone": "timezone"

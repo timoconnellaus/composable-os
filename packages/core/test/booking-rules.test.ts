@@ -346,8 +346,16 @@ describe("the declarations", () => {
       overlap: "atOnce",
       inDay: "nope",
     };
-    booking.states.create.window.from.atMinute = { field: "klass.name", setting: "overlap" };
-    booking.states.create.window.until.minutesBefore = { field: "klass.places", unheld: "atOnce" };
+    booking.states.create.window.from.atMinute = {
+      first: "klass.places",
+      field: "klass.name",
+      setting: "overlap",
+    };
+    booking.states.create.window.until.minutesBefore = {
+      first: "klass.name",
+      field: "klass.places",
+      unheld: "atOnce",
+    };
     broken.objects.membership.allowance.holds.windows = { opensDays: "plan.name" };
     expect(validateManifest(broken).issues.map((i) => i.path)).toEqual(
       expect.arrayContaining([
@@ -358,8 +366,10 @@ describe("the declarations", () => {
         "objects.booking.limits.atOnce",
         "objects.booking.limits.overlap",
         "objects.booking.limits.inDay",
+        "objects.booking.states.create.window.from.atMinute.first",
         "objects.booking.states.create.window.from.atMinute.field",
         "objects.booking.states.create.window.from.atMinute.setting",
+        "objects.booking.states.create.window.until.minutesBefore.first",
         "objects.booking.states.create.window.until.minutesBefore.unheld",
         "objects.membership.allowance.holds.windows.opensDays",
       ]),

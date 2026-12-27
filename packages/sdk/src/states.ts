@@ -104,6 +104,12 @@ export type WindowNumber = number | string | WindowNumberFrom;
 
 /** A window's number read from a field, a setting, or what the Person holds (see WindowNumber). */
 export interface WindowNumberFrom {
+  /**
+   * A number field read before `field`: while it has a value, that is the number (stage 174, ADR
+   * 2340). For a rule with something in place of a field that can differ by location: `field` is
+   * then read as it is at the location, which a formula over it is not.
+   */
+  first?: string;
   field?: string;
   setting?: string;
   /**
@@ -254,6 +260,7 @@ export const windowNumber = (number: z.ZodNumber) =>
     fieldPath,
     z
       .object({
+        first: fieldPath.optional(),
         field: fieldPath.optional(),
         setting: z.string().min(1).max(40).optional(),
         held: z.string().min(1).max(40).optional(),
@@ -755,7 +762,10 @@ export function windowChecks(
   const checkNumber = (value: WindowNumber | undefined, path: string) => {
     if (typeof value === "string") checkPath(value, path, "number");
     else if (typeof value === "object") {
-      if (value.field !== undefined) checkPath(value.field, `${path}.field`, "number");
+      for (const key of ["first", "field"] as const) {
+        const named = value[key];
+        if (named !== undefined) checkPath(named, `${path}.${key}`, "number");
+      }
       for (const key of ["setting", "unheld"] as const) {
         const named = value[key];
         if (named === undefined) continue;
@@ -785,6 +795,9 @@ export function windowChecks(
       if (b.nightBefore.unless !== undefined) {
         checkPath(b.nightBefore.unless, `${path}.nightBefore.unless`, "number");
       }
+    }
+    if (typeof b.atMinute === "object" && b.atMinute.first !== undefined) {
+      contract(`${path}.atMinute.first`, "first is for days and minutes, not a time of day");
     }
     if (typeof b.atMinute === "object" && b.atMinute.held !== undefined) {
       contract(`${path}.atMinute.held`, "What a person holds gives days and minutes, not a time");
