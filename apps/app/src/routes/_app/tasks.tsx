@@ -3,7 +3,7 @@
 // due date, with status/assignee quick filters, the filter builder and saved views. The view
 // (filter, sort, type) lives in the URL, so dashboard click-throughs land on a filtered list.
 // The header (title, live count, tabs, filters) stays fixed. Quick-add with `c`, the New task
-// button or the command palette.
+// button or search.
 
 import { type Filter, type Sort, taskObject } from "@composable-os/core/client";
 import { Button } from "@composable-os/ui/components/button";

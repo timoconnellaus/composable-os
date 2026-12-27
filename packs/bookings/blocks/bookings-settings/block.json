@@ -15,6 +15,7 @@
     "location.values.set"
   ],
   "files": [
+    "cancel-rules.tsx",
     "at-locations.tsx",
     "class-settings.tsx",
     "class-type-rules.tsx",

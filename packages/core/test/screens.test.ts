@@ -92,6 +92,9 @@ const CLASSES = [
   "bookings/myPage",
   // A coach's own one to ones (stage 152).
   "bookings/oneToOnes",
+  // Late cancels and no-shows, all and one person's (stage 164): the desk's, as letting off is.
+  "bookings/personMisses",
+  "bookings/toSort",
   ROOM_DAY,
   "bookings/timetable",
   "bookings/today",
@@ -116,8 +119,9 @@ const ONE_TO_ONE_SETUP = "bookings/oneToOneSetup";
 const BRING_SETUP = "bookings/bringSetup";
 // The rooms members book, their hours and prices (stage 158): the same people.
 const ROOM_SETUP = "bookings/roomSetup";
-// A coach has the classes, without the desk's day of rooms.
-const COACHED = CLASSES.filter((screen) => screen !== ROOM_DAY);
+// A coach has the classes, without the desk's day of rooms and its late cancels.
+const DESK_ONLY = ["bookings/personMisses", "bookings/toSort", ROOM_DAY];
+const COACHED = CLASSES.filter((screen) => !DESK_ONLY.includes(screen));
 const TEAM = [
   "rostering/myCalendar",
   // Their own certificates (stage 186).
@@ -288,9 +292,9 @@ describe("screens.mine (ADR 0660)", () => {
     const coach = await account("viewer", "bookings.staffmember");
     expect(await mine(coach)).toEqual(COACH);
     const desk = await account("viewer", "bookings.staffmember", ["bookings:desk"]);
-    // The desk grant adds the day of the rooms, where money is taken and bookings are cancelled, and
-    // who has asked for a place.
-    expect(await mine(desk)).toEqual([...COACH, ...WEEKLY, ASKS, ROOM_DAY].sort());
+    // The desk grant adds the day of the rooms, where money is taken and bookings are cancelled,
+    // who has asked for a place, and the late cancels, where somebody is let off one.
+    expect(await mine(desk)).toEqual([...COACH, ...WEEKLY, ASKS, ...DESK_ONLY].sort());
     // The grant removed: gone on the next ask.
     await rawSql.run("UPDATE core_user SET granted_permissions = NULL WHERE id = ?", desk.id);
     expect(await mine(desk)).toEqual(COACH);
@@ -416,7 +420,7 @@ describe("screens.mine (ADR 0660)", () => {
     meter.reset();
     const out = (await screensMine.handler({}, ctx as never)) as { screens: { key: string }[] };
     expect(out.screens.map((s) => s.key).sort()).toEqual(
-      [...COACH, ...WEEKLY, ASKS, ROOM_DAY].map((ref) => ref.split("/")[1]).sort(),
+      [...COACH, ...WEEKLY, ASKS, ...DESK_ONLY].map((ref) => ref.split("/")[1]).sort(),
     );
     expect(meter.statements).toBe(2);
   });

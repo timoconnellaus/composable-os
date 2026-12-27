@@ -41,6 +41,7 @@ import { toPayFor } from "../bookings-native-timetable/bookings-screen.tsx";
 import { useBookingCancel } from "../bookings-native-timetable/cancel-booking.ts";
 import { useClassLink, useClock, withLink } from "../bookings-native-timetable/class-link.tsx";
 import type { ClassViewAction } from "../bookings-native-timetable/class-view.tsx";
+import { LateCancelSheet } from "../bookings-native-timetable/late-cancel-sheet.tsx";
 import { StopSheet } from "../bookings-native-timetable/repeat-parts.tsx";
 import { type FaceHooks, WhosGoing } from "../bookings-native-timetable/whos-going.tsx";
 import { type OpenedEntry, useAddToPhone } from "../native-calendar/calendar-screen.tsx";
@@ -302,6 +303,7 @@ export function BookingPage({
         <WhatToBring bring={bring} />
       </EntryPage>
       <StopSheet steps={steps} />
+      <LateCancelSheet late={booking ? cancelling.lateOf(booking) : null} />
     </>
   );
 }

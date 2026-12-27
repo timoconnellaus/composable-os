@@ -81,6 +81,7 @@ Every operation in the core registry, grouped by the first part of its name. Any
 - [`memory`](/reference/operations/memory/)
 - [`message`](/reference/operations/message/)
 - [`messages`](/reference/operations/messages/)
+- [`misses`](/reference/operations/misses/)
 - [`my`](/reference/operations/my/)
 - [`needs`](/reference/operations/needs/)
 - [`note`](/reference/operations/note/)

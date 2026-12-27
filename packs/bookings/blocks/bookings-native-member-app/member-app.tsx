@@ -17,6 +17,7 @@
 // What must be agreed to before a booking is agreed to on the way to it, from "Book class"
 // (agreed mock-ups: .kim/mockups/gym/agree-before-booking/).
 import type { PayInApp } from "@composable-os/client";
+import { type BookingsHooks, myMissLines } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { CalendarDays, CirclePlus, House, UserRound, Zap } from "lucide-react-native";
 import { type ComponentProps, type ReactNode, useState } from "react";
@@ -27,7 +28,10 @@ import { BookingsScreen } from "../bookings-native-timetable/bookings-screen.tsx
 import { TimetableScreen } from "../bookings-native-timetable/timetable-screen.tsx";
 import { type AccountRow, AccountScreen } from "../native-account/account-screen.tsx";
 import type { AppTab, AppTabContext } from "../native-app/app-shell.tsx";
+import { BackHeader } from "../native-base/back-header.tsx";
+import { Screen } from "../native-base/screen.tsx";
 import type { TabPart } from "../native-base/tab-parts.tsx";
+import { Text } from "../native-base/text.tsx";
 import { GetInButton } from "../native-get-in/get-in-button.tsx";
 import {
   type AppLocations,
@@ -46,6 +50,7 @@ export type { BookPart } from "./book-tab.tsx";
 type AccountProps = ComponentProps<typeof AccountScreen>;
 type CheckInHooks = ComponentProps<typeof MyCodeScreen>["bookings"] &
   ComponentProps<typeof CheckInPinScreen>["bookings"];
+type MissHooks = Pick<BookingsHooks, "useMyMisses">;
 
 export type MemberTab = "home" | "book" | "calendar" | "training" | "account";
 
@@ -98,7 +103,8 @@ export function memberTabs({
   bookings: ComponentProps<typeof TimetableScreen>["bookings"] &
     ComponentProps<typeof BookingsScreen>["bookings"] &
     CheckInHooks &
-    HouseRulesHooks;
+    HouseRulesHooks &
+    MissHooks;
   /** The coaches' own pages (`useCoachPages`), opened from a class. */
   coaches?: ComponentProps<typeof TimetableScreen>["coaches"];
   /** Draws a QR code. With it, Account has the member's check-in code. */
@@ -263,7 +269,8 @@ export function memberTabs({
             bookings={bookings}
             title={t("gym.app.titleAccount")}
             sections={sections.filter((s) => !ARE_TABS.has(s.key))}
-            rows={[...checkIn, ...own, ...opening, ...rows]}
+            before={[...checkIn, ...own, ...opening]}
+            rows={rows}
             childAgreed={(name) => t("gym.app.agree.childDone", { name })}
             onSignOut={signOut}
             // The account is gone and its tokens with it: the shell goes back to signing in.
@@ -314,12 +321,39 @@ export function memberTabs({
   return [withGetIn(first), ...rest.map(withGetIn)];
 }
 
-/** Account, with the gym's house rules after its opening hours once it has written some. */
+/** The same in full: the free ones of each kind, and how many missed lately. */
+function LateCancels({ lines, onBack }: { lines: readonly string[]; onBack: () => void }) {
+  return (
+    <Screen>
+      <BackHeader back={t("gym.door.account")} onBack={onBack} title={t("gym.app.lateCancels")} />
+      {lines.map((line) => (
+        <Text key={line}>{line}</Text>
+      ))}
+    </Screen>
+  );
+}
+
+/**
+ * Account, with how many free late cancels are used, where the business has them (stage 164), and the
+ * gym's house rules last, once it has written some.
+ */
 function Account({
   bookings,
+  before,
   rows = [],
   ...account
-}: AccountProps & { bookings: HouseRulesHooks }) {
+}: AccountProps & { bookings: HouseRulesHooks & MissHooks; before: readonly AccountRow[] }) {
+  const lines = myMissLines(bookings.useMyMisses({}).data);
+  const misses: AccountRow[] = lines.length
+    ? [
+        {
+          key: "late-cancels",
+          label: t("gym.app.lateCancels"),
+          detail: lines[0],
+          render: ({ onBack }) => <LateCancels lines={lines} onBack={onBack} />,
+        },
+      ]
+    : [];
   const rules: AccountRow[] = bookings.useHouseRules().data?.groups.length
     ? [
         {
@@ -329,7 +363,7 @@ function Account({
         },
       ]
     : [];
-  return <AccountScreen {...account} rows={[...rows, ...rules]} />;
+  return <AccountScreen {...account} rows={[...before, ...misses, ...rows, ...rules]} />;
 }
 
 /** The member's code to check in, and their PIN, opened from it. */

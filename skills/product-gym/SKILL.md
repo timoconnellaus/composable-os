@@ -79,8 +79,7 @@ a yes from somebody on file who did not sign in stays on the submission for staf
 
 ## Screens
 
-Every gym has the one side menu (ADR 2700) the owner agreed on 2026-12-26 instead of the slices
-that follow: `products/gym/side-menu.ts` has its areas and
+Every gym has the one side menu (ADR 2700) the owner agreed on 2026-12-26: `products/gym/side-menu.ts` has its areas and
 pages for the owner, the front desk (the `member` role), a manager and a coach. It opens the same pages by the
 same addresses. A screen or list added to a place goes on a page there too; the product check says
 when it is missing. A coach's Clients is listed for when a coach may write a client; today it may
@@ -99,11 +98,11 @@ together, and Overdue on everyone who owes, with bookings not paid for, oldest f
 holds the memberships to sort. A page's `holds` says what its views are. Community opens on Your
 posts, where staff write to the member app's Home (stage 156), then Posts, Groups and Settings.
 
-With the switch off, the staff app is in slices (stage 86, ADR 1080): links across the top, the open slice's places as
-the sidebar with its settings link, then the places across the business. The owner's menu (the
-`admin` menu; `member` and `viewer` see the same menu, cut down by what they may open):
+Its pages open what the product's places hold. The places are filed in slices (stage 86, ADR 1080),
+which group Settings and which staff do not see as a menu. The owner's places (the `admin` menu;
+`member` and `viewer` have the same, cut down by what they may open):
 
-- **Today** (the landing place, first across the top, with the count of what waits for review):
+- **Today** (the landing place, with the count of what waits for review):
   today's page with its checklists, tasks, approvals ("Waiting for you") and the desk.
 - **Classes**: Timetable (the Bookings pack's staff week, `bookings/timetable`; a class opens a
   small card with its coach and bookings, and "Open class" its class list in a panel beside the
@@ -247,7 +246,7 @@ demo: Student and Senior, a student price on Two a week, five offers, and three 
 put them on hold (a page that shows what it does first, with the email they get) or limit what they
 can book. An orange line at the top of their page says until when. The desk, a move and the waitlist
 warn staff and offer "Book anyway" with a reason, and class lists say "On hold" beside a name. Every
-later rule that stops a member (health, suspension, missed classes, the door) adds a reason to the
+later rule that stops a member (health, suspension, the door) adds a reason to the
 same answer, never its own refusal. Money owed stops bookings after the days set in Settings → Orders.
 Say "on hold", never blocked, stopped or suspended.
 
@@ -268,11 +267,20 @@ with holding off. Never put a health answer in a message, a report or an example
 **Joining fees and late payments** (stage 160, ADRs 2200 to 2203): a plan has joining fees
 (`memberships.fee`, in the plan editor under Joining), taken with the first payment and never again on a
 move without a break. Staff add an amount to someone's next payment from their Payments tab; a pack's rule
-does it with `charge.add` and an occasion (a late cancel's fee should come this way), never by asking the
+does it with `charge.add` and an occasion, never by asking the
 payment provider itself. "Owes money" (`/owing`, a tab of Payments, for `subscriptions:manage`) lists who
 owes, how long and how often the card was tried. A new gym starts with bookings on hold after 7 days and
 staff told after 14 (`setup.ts`), no fee and children not held; all of it is in Settings → Orders. Not run
 against a real Stripe account yet, and the fee for a failed payment waits for a lawyer.
+
+**Late cancels and no-shows** (stage 164, ADRs 2240 to 2242): Settings → Classes, Cancelling, says until
+when a cancel is free (a new gym starts at 4 hours; early classes can have a time the night before), what
+happens after, the fees, the free ones a year and when too many stop somebody booking ahead. Fees and
+stops start off, and **the fees wait for a lawyer: leave them off and keep the warning beside them**.
+Members see the cost before they confirm, and "1 of 2 free late cancels used this year" in Account. Staff
+with the front desk see every miss in **Bookings to sort** ("Missed and late" under Timetable), on the class's list and on the member's Bookings
+tab, and **Let off** gives the fee, the visit and the count back. Say "late cancel", "no-show", "free one"
+and "let off", never strike, penalty or policy.
 
 The members' phone app opens on **Home** and has five tabs along the foot, always these (ADR 2010),
 on the platform's app shell (ADR 1790): **Home** (the next booking, pressed to open it, then the
@@ -321,7 +329,7 @@ Account has "Keep my phone calendar up to date", the private link. In the demo, 
 `absorbs`: Bookings' suggested place is the Timetable.
 
 `without`: a gym has no Suggested contacts (the companies a business emails with, grouped by
-domain, read from a connected mailbox). It is in no place and the command palette does not offer
+domain, read from a connected mailbox). It is in no place and search does not offer
 it. The CRM stays: people, organisations (the shop's suppliers), the inbox, notes, tasks,
 duplicates and recent activity.
 

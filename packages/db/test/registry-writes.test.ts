@@ -86,7 +86,7 @@ describe("adding a client", () => {
     ).toEqual([
       'the id: "admin" is reserved',
       "Callback.Fleet.Example is not a canonical hostname",
-      "COS_ROOT_KEY is not a client setting (COS_ADDITIONS, API_ALLOWED_ORIGINS, NATIVE_REDIRECT_URIS, APPROVAL_EXPIRY_DAYS, COS_CLIENT_NAME, COS_BUILD_MONTHLY_USD, COS_AI, COS_SIDE_MENU, COS_PRODUCT)",
+      "COS_ROOT_KEY is not a client setting (COS_ADDITIONS, API_ALLOWED_ORIGINS, NATIVE_REDIRECT_URIS, APPROVAL_EXPIRY_DAYS, COS_CLIENT_NAME, COS_BUILD_MONTHLY_USD, COS_AI, COS_PRODUCT)",
     ]);
     expect(
       newClientProblems(
@@ -399,20 +399,19 @@ describe("the AI switch (ADR 1800)", () => {
   });
 });
 
-describe("the setting that once chose the side menu (ADR 2700)", () => {
-  it("is still known, so a client with it stored keeps its environment", async () => {
-    await addClientRows(registry, gym("gym-one", { settings: { COS_SIDE_MENU: "off" } }));
-    const client = await readClient(registry, "gym-one" as ClientId);
-    if (!client) throw new Error("added");
-    expect(() =>
-      buildClientEnvironment(
-        {
-          ...fleetHost,
-          COS_PROPS_KEY: "registry-writes-test-props-key-0123456789",
-          COS_HOST_ENVIRONMENT: "live",
-        } as never,
-        { client, settings: { COS_SIDE_MENU: "off" }, database: registryHandle, given: {} },
-      ),
-    ).not.toThrow();
+describe("a setting that is no more", () => {
+  it("is read past in a client that still has it stored, and cannot be set", async () => {
+    await addClientRows(registry, gym("gym-one", { settings: { COS_AI: "off" } }));
+    // As `cos client setting set` once wrote it (ADR 2700).
+    await registry
+      .prepare("INSERT INTO registry_settings (client, name, value) VALUES (?, ?, ?)")
+      .bind("gym-one", "COS_SIDE_MENU", "off")
+      .run();
+    const read = await readRegistry();
+    expect(read.settings.get("gym-one" as ClientId)).toEqual({ COS_AI: "off" });
+    expect(read.problems).toEqual([]);
+    await expect(
+      setClientSetting(registry, "gym-one" as ClientId, "COS_SIDE_MENU", "on"),
+    ).rejects.toThrow(/not a client setting/);
   });
 });

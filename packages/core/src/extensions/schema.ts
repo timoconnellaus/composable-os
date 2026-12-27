@@ -12,6 +12,7 @@ import {
   type BringManifest,
   type BringOfManifest,
   type CalendarEntryManifest,
+  type CancelRuleManifest,
   type CapacityManifest,
   type ChecklistsManifest,
   type CircleManifest,
@@ -160,6 +161,7 @@ export interface ObjectDefinitionJson {
   claims?: ClaimsManifest;
   unique?: UniqueManifest;
   limits?: LimitsManifest;
+  cancelRule?: CancelRuleManifest;
   repeats?: RepeatsManifest;
   recurring?: RecurringScheduleManifest;
   /** A shift (stage 45, ADR 0621), as declared. */
@@ -1908,6 +1910,7 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
       ...claimsDefinition(object, own),
       ...(object.definition.unique?.length ? { unique: object.definition.unique } : {}),
       ...(object.definition.limits ? { limits: object.definition.limits } : {}),
+      ...(object.definition.cancelRule ? { cancelRule: object.definition.cancelRule } : {}),
       ...repeatsDefinition(object),
       ...recurringDefinition(object),
       ...staffedDefinition(object, own),

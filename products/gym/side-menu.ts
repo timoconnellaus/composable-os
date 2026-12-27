@@ -94,8 +94,10 @@ export const sideMenu: SideMenu = {
             { screen: "bookings/desk", label: "Book someone in" },
             { list: "bookings.booking" },
             { list: "bookings.series", label: "Weekly classes" },
+            // Named by what it holds: "To sort" is the memberships that need someone, in Overdue.
+            { screen: "bookings/toSort", label: "Missed and late" },
           ],
-          words: ["calendar", "bookings", "weekly classes"],
+          words: ["calendar", "bookings", "weekly classes", "late cancels", "no-shows", "let off"],
         },
         {
           key: "oneToOnes",

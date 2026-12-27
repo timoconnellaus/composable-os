@@ -1,9 +1,9 @@
 // The gym product (stage 81, ADR 1002): what a gym or studio runs. Its menu is the one the owner
 // agreed on 2026-11-30 (stage 79, ADR 1000's table, the spec's answers and the mockups in
 // `.kim/mockups/`), grouped into slices (stage 86, ADR 1080) as the gym's design draws them: Today,
-// then Classes, Programs and Members across the top, with Events, Shop, Online, Team and Website
+// then Classes, Programs and Members, with Events, Shop, Online, Team and Website
 // from ADR 1080, and People, Payments, Reports and Settings across every slice
-// (docs/design/decisions.md, 2026-12-11). It holds only screens and lists that exist; a tab the
+// (docs/design/decisions.md, 2026-12-11). Staff see them as the side menu (side-menu.ts, ADR 2700). It holds only screens and lists that exist; a tab the
 // mockups drew with nothing behind it yet (Mine and Unassigned in Inbox,
 // Reports' own pages) is stage 80's, and the design's slice homes and the door are not built yet.
 import { defineProduct } from "../src/product.ts";
@@ -115,6 +115,8 @@ export const gym = defineProduct({
         icon: "ticket",
         holds: [
           { list: "bookings.booking" },
+          // Late cancels and no-shows, to let someone off (stage 164).
+          { screen: "bookings/toSort" },
           { list: "bookings.roombooking" },
           { list: "bookings.roombooking", view: "roomsToPay" },
         ],
@@ -358,7 +360,7 @@ export const gym = defineProduct({
       { key: "website", label: "Website", icon: "globe", places: ["website", "screens"] },
     ],
     across: ["people", "payments", "reports", "settings"],
-    // The one side menu (ADR 2700), for a gym whose switch is on; the menu above until then.
+    // The menu staff see (ADR 2700). What is above says where each list is and what a role may open.
     sideMenu,
     absorbs: { bookings: "timetable" },
     // What a gym does not have (ADR 1440): Suggested contacts, the companies a business emails

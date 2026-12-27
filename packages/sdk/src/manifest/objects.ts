@@ -13,6 +13,7 @@ import { billableManifestSchema } from "../billable.ts";
 import { bringManifestSchema, bringOfManifestSchema, gearManifestSchema } from "../bring.ts";
 import { worksAtManifestSchema } from "../by-location.ts";
 import { calendarEntryManifestSchema } from "../calendar-entry.ts";
+import { cancelRuleManifestSchema } from "../cancel-rule.ts";
 import { capacityManifestSchema, claimsManifestSchema } from "../capacity.ts";
 import { checklistsManifestSchema } from "../checklists.ts";
 import { circleManifestSchema } from "../circle.ts";
@@ -209,6 +210,7 @@ export const objectManifestSchema = z.object({
   claims: claimsManifestSchema.optional(),
   unique: uniqueManifestSchema.optional(),
   limits: limitsManifestSchema.optional(),
+  cancelRule: cancelRuleManifestSchema.optional(),
   repeats: repeatsManifestSchema.optional(),
   recurring: recurringManifestSchema.optional(),
   staffed: staffedManifestSchema.optional(),

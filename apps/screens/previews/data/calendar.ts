@@ -126,6 +126,8 @@ export const familyBookings = ({
       // Free to cancel until an hour before.
       cancelBy:
         e.state === "booked" ? new Date(Date.parse(e.startsAt) - 3_600_000).toISOString() : null,
+      freeEnded: null,
+      cannotCancel: false,
       changeBy:
         e.state === "booked" ? new Date(Date.parse(e.startsAt) - 3_600_000).toISOString() : null,
       dropInOrderId: null,

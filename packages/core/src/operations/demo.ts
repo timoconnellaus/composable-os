@@ -929,7 +929,7 @@ export const demoClear = defineOperation({
  */
 const KEPT: Readonly<Record<string, string>> = {
   order:
-    "Orders paid through the pretend provider stay in Payments → Orders, as every paid order does: they are the books.",
+    "Orders paid through the pretend provider stay, as every paid order does: they are the books.",
   "orderSetting:currency":
     "The order currency the demo set stays: the orders it paid for are in it.",
 };

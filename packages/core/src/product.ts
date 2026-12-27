@@ -233,14 +233,6 @@ export function currentProduct(): Product | null {
 }
 
 /**
- * Whether the business the code runs for has the one side menu (ADR 2700): its product has one.
- * The `COS_SIDE_MENU` setting that once chose it is ignored.
- */
-export function sideMenuOn(): boolean {
-  return currentProduct()?.menu.sideMenu !== undefined;
-}
-
-/**
  * The theme the staff app wears for the product the code runs under (ADR 1041 as amended
  * 2026-12-11): the product's `theme`, a mode of the library's Brand, or null for the default look.
  * Never a client's own brand.

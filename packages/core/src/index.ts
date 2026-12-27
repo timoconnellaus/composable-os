@@ -329,6 +329,7 @@ export * from "./operations/me-portal.ts";
 export * from "./operations/media.ts";
 export * from "./operations/media-video.ts";
 export * from "./operations/memory.ts";
+export { type MissesDueOptions, runMissesDue } from "./operations/misses.ts";
 export * from "./operations/my.ts";
 export * from "./operations/notification.ts";
 export * from "./operations/notification-delivery.ts";
@@ -451,7 +452,6 @@ export {
   productHasBuild,
   productIdOf,
   setDeployedProduct,
-  sideMenuOn,
 } from "./product.ts";
 export * from "./proof/index.ts";
 export * from "./public-limits.ts";

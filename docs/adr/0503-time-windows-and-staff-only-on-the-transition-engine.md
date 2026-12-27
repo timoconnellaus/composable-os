@@ -103,3 +103,10 @@ An object with `personRules` is asked about its Person first
 ([ADR 2060](2060-one-place-that-says-whether-a-person-may-book.md)). Staff are not bound by the
 windows, as before, but are refused for someone on hold until they give a reason
 (`anyway: { reason }`), kept on the record.
+
+## Amended 2026-12-25: the night before, and what a late cancel costs (stage 164)
+
+A window's moment may be a clock time the evening before for what starts early
+([ADR 2241](2241-a-free-cancel-until-the-night-before.md)). The two moves of a customer's cancel stay as
+they are. An object with a `cancelRule` also says what the late one costs, or that it is refused
+([ADR 2240](2240-what-a-late-cancel-or-a-no-show-costs.md)).

@@ -14,6 +14,7 @@ import { checkObjectBring } from "../bring.ts";
 import { checkObjectByHand } from "../by-hand.ts";
 import { checkObjectByLocation } from "../by-location.ts";
 import { checkObjectCalendarEntry } from "../calendar-entry.ts";
+import { checkObjectCancelRule } from "../cancel-rule.ts";
 import { checkObjectCapacity, checkObjectClaims } from "../capacity.ts";
 import { checkObjectChecklists } from "../checklists.ts";
 import { checkObjectCircle } from "../circle.ts";
@@ -633,6 +634,7 @@ function validateWhole(
     checkObjectClaims(m, name, object, contract);
     checkObjectUnique(m, name, object, contract);
     checkObjectLimits(m, name, object, contract);
+    checkObjectCancelRule(m, name, object, contract);
     checkObjectRepeats(m, name, object, contract);
     checkObjectRecurring(m, name, object, contract);
     checkObjectStaffed(m, name, object, contract);

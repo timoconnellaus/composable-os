@@ -562,17 +562,16 @@ A part of the business a product groups its places into (ADR 1080, stage 86): fo
 Programs, Members, Events, Shop, Online, Team and Website. A product's `menu.slices` lists each
 with its places (at most five), `landing` names the place before them (Today) and `across` the
 places that serve every slice (People, Payments, Reports, Settings); every place is in exactly one
-of them, and settings are filed by slice. The staff app shows the slices as links across the top,
-a dot on one where something waits, and the open slice's places as the sidebar; a person who sees
-one slice gets no links. The host gives each person their slices (`places.mine`).
+of them, and settings are filed by slice. Staff do not see slices: their menu is the side menu. A
+page's name for tests and tools starts with its slice (ADR 1331). The host gives each person their slices (`places.mine`).
 _Avoid_: section, module, area (a line of the side menu), app (a slice is not installed; packs are)
 
 ### Side menu
 
 (ADR 2700)
 
-The staff app's one menu down the side, for every business whose product has one, in place
-of the slices. It has areas, each with its pages (`menu.sideMenu`), rearranges what the
+The staff app's one menu, down the side of every page. A product that wrote none gets a plain one,
+an area for each of its places. It has areas, each with its pages (`menu.sideMenu`), rearranges what the
 places hold and opens nothing more. An **area** is one line of it (Classes, Money); a **page** is
 one line under an area, and shows tabs where it holds several things. A **view** is one way of
 seeing a page made of several lists, a button under the page's name. **Settings** is one entry at
@@ -2324,8 +2323,8 @@ share), and a pack's settings name the place they are about (`settingsPlace`). A
 place is reached by links and search only. A business's preset decides its places and maps the
 keys to them; with no preset the menu has one place per suggested key, named by the key's words.
 A product may **leave out** one of the host's own pages its kind of business does not have
-(`menu.without`, ADR 1440: a gym has no Suggested contacts): it is in no place and the command
-palette does not offer it, and its operations and data are untouched.
+(`menu.without`, ADR 1440: a gym has no Suggested contacts): it is in no place and search does
+not offer it, and its operations and data are untouched.
 The host decides each person's menu: the places their role sees, holding only what they may open
 (`places.mine`).
 _Avoid_: section, group, nav group (a pack names no section of its own), module, the "Extensions"
@@ -3459,9 +3458,35 @@ _Avoid_: roll call, register, check-in (Ticketing's word)
 (Bookings)
 
 A booking still booked 30 minutes after its class ends, on a class whose list was taken (someone on
-it ticked or marked as not come): the host moves it to `no_show`. It keeps its place and its use;
-nothing else follows. A class whose list nobody took has no no-shows (stage 31, ADR 0550).
+it ticked or marked as not come): the host moves it to `no_show`. It keeps its place and its use, and
+costs what the business's **cancel rule** says. A class whose list nobody took has no no-shows (stage 31,
+ADR 0550).
 _Avoid_: absence, missed class
+
+### Cancel rule
+
+(stage 164)
+
+What cancelling late, and not turning up, costs for one kind of booking: until when it is free, then the
+visit, a fee, part of the price back, or that it can't be cancelled (`cancelRule`, ADR 2240). The host
+works it out, shows it before anyone confirms, and settles it once.
+_Avoid_: cancellation policy, penalty
+
+### Free one
+
+(stage 164)
+
+A late cancel or no-show that costs nothing because the business gives so many a year. The visit comes
+back. It still counts towards too many.
+_Avoid_: strike, grace, waiver (a document people agree to)
+
+### Let off
+
+(stage 164)
+
+A person on the staff takes back what a late cancel or no-show cost, with a reason: the fee, the visit and
+the count together (ADR 2242). In the pack's states it is **excused**.
+_Avoid_: waive, forgive, refund (money back on a card)
 
 ### Coach
 
