@@ -62,6 +62,39 @@ export function lengthsAndPrice(
   return [long, price, service.video ? t("gym.oneToOne.byVideo") : ""].filter(Boolean).join(" · ");
 }
 
+/** "Your coach · $10 more", "You pay them directly": what is said beside somebody who gives one. */
+export function staffLabel(
+  who: Pick<OneToOneStaff, "extra" | "direct" | "yours">,
+  currency: string | null | undefined,
+): string {
+  return [
+    who.yours ? t("gym.oneToOne.yourCoach") : "",
+    extraLabel(who.extra, currency),
+    who.direct ? t("gym.oneToOne.payDirect") : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** "$70", or for two people together "$90". Empty where it is not sold on its own. */
+export function lengthPrice(
+  length: OneToOneLength,
+  two: boolean,
+  currency: string | null | undefined,
+): string {
+  const price = two ? (length.each === null ? null : length.each * 2) : length.price;
+  return price === null ? "" : shortPrice(price, currency);
+}
+
+/** "Pay at the gym", or who is paid when it is not the gym: "Pay Omar directly". */
+export const payThereLabel = (staff: Pick<OneToOneStaff, "name" | "direct"> | null): string =>
+  staff?.direct
+    ? t("gym.oneToOne.payDirectly", { name: firstOf(staff.name) })
+    : t("gym.oneToOne.payThere");
+
+const firstOf = (name: string | null | undefined): string =>
+  name?.trim().split(/\s+/)[0] || t("gym.oneToOne.them");
+
 /** "$10 more": what one costs with this person over the others; empty for nothing more. */
 export function extraLabel(extra: number, currency: string | null | undefined): string {
   return extra > 0 ? t("gym.oneToOne.more", { price: shortPrice(extra, currency) }) : "";
@@ -84,32 +117,58 @@ export function dayAndTime(at: string, zone: string | null, locale?: string): st
   return `${day}, ${formatClock(at, zone)}`;
 }
 
+/** What pays for one, as the words about its cancel need it. */
+export type CancelPays = { uses: number } | { there: true } | { card: true };
+
+/** What one step of a cancel costs: "it uses the session", "it's $35", "it can only be moved". */
+export function stepCost(
+  step: Pick<OneToOneCheck["cancel"]["holder"][number], "cost" | "charge">,
+  pays: CancelPays,
+  currency: string | null,
+): string {
+  if (step.cost === "part") {
+    return t("gym.oneToOne.costs.part", { price: shortPrice(step.charge, currency) });
+  }
+  if (step.cost === "no") return t("gym.oneToOne.costs.no");
+  if (step.cost === "free") return t("gym.oneToOne.costs.free");
+  if ("there" in pays) return t("gym.oneToOne.costs.owes");
+  if ("card" in pays) return t("gym.oneToOne.costs.kept");
+  return t("gym.oneToOne.costs.uses", { count: pays.uses });
+}
+
 /**
  * What cancelling costs, said before the member books: "Cancel for free until Wed 3 Feb, 6:30 am.
- * After that it uses the session." When nothing is free any more, only what it costs.
+ * After that it's $35. From Thu 4 Feb, 2:30 am it uses the session."
  */
 export function cancelTerms(
-  check: Pick<OneToOneCheck, "freeUntil" | "timeZone">,
-  pays: { uses: number } | { there: true } | { card: true },
+  check: Pick<OneToOneCheck, "freeUntil" | "timeZone" | "cancel" | "currency">,
+  pays: CancelPays,
   locale?: string,
 ): string {
-  const count = "uses" in pays ? pays.uses : 0;
-  const said = (own: string, card: string, uses: string) =>
-    "there" in pays ? own : "card" in pays ? card : uses;
-  if (!check.freeUntil) {
-    return said(
-      t("gym.oneToOne.nowOwes"),
-      t("gym.oneToOne.nowKept"),
-      t("gym.oneToOne.nowUses", { count }),
-    );
-  }
-  const after = said(
-    t("gym.oneToOne.lateOwes"),
-    t("gym.oneToOne.lateKept"),
-    t("gym.oneToOne.lateUses", { count }),
-  );
-  const until = dayAndTime(check.freeUntil, check.timeZone, locale);
-  return `${t("gym.oneToOne.freeUntil", { time: until })} ${after}`;
+  const steps = "uses" in pays ? check.cancel.holder : check.cancel.alone;
+  const free = steps[0]?.cost === "free" ? 1 : 0;
+  const costs = steps.slice(free);
+  const [first, ...rest] = costs.map((step) => ({
+    from: step.from,
+    words: stepCost(step, pays, check.currency),
+  }));
+  const freeWords = !free
+    ? ""
+    : check.freeUntil && first
+      ? t("gym.oneToOne.freeUntil", { time: dayAndTime(check.freeUntil, check.timeZone, locale) })
+      : t("gym.oneToOne.freeUntilStart");
+  return [
+    freeWords,
+    first ? t(free ? "gym.oneToOne.after" : "gym.oneToOne.ifNow", { cost: first.words }) : "",
+    ...rest.map((step) =>
+      t("gym.oneToOne.fromThen", {
+        time: dayAndTime(step.from ?? "", check.timeZone, locale),
+        cost: step.words,
+      }),
+    ),
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 /** "Booked with Tess, Thu 4 Feb". */
@@ -140,7 +199,12 @@ export function minutesWith(minutes: number, name: string | null | undefined): s
 
 /** What is paid, or how, on a booked one: "Uses 1 session of your pass", "$70 to pay when you come". */
 export function paidLine(one: MyOneToOne, currency: string | null): string {
-  if (one.owes !== null) return t("gym.oneToOne.toPay", { price: shortPrice(one.owes, currency) });
+  if (one.owes !== null) {
+    const price = shortPrice(one.owes, currency);
+    return one.direct
+      ? t("gym.oneToOne.toPayDirect", { price, name: firstOf(one.staffMember?.name) })
+      : t("gym.oneToOne.toPay", { price });
+  }
   if (one.state === "pending") return t("gym.oneToOne.notPaid");
   if (one.paid !== null) {
     return t("gym.oneToOne.paidByCard", { price: shortPrice(one.paid, currency) });
@@ -166,6 +230,7 @@ export function coachPaidLine(page: CoachSessionPage): string {
       .filter(Boolean)
       .join(", ");
   }
+  if (pays.direct) return t("gym.coachDay.paysYou");
   if (pays.there) return t(pays.paid ? "gym.oneToOne.paid" : "gym.coachDay.toPay");
   return "";
 }
@@ -307,9 +372,26 @@ export function useOneToOneBooking(
   const [birth, setBirth] = useState<BirthDateAsked | null>(null);
   const [held, setHeld] = useState<HeldToPay | null>(null);
   const [sign, setSign] = useState<SigningRefusal | null>(null);
+  const must = service.forTwo === "only";
+  const [two, setTwo] = useState(must);
+  /** Who comes too: one of the family, or somebody else by name. */
+  const [secondId, setSecondId] = useState<string | null>(null);
+  const [secondName, setSecondName] = useState("");
+  const [split, setSplit] = useState(false);
+  const [secondProblem, setSecondProblem] = useState<string | null>(null);
 
   const child = people.find((p) => p.personId === personId && !p.self) ?? null;
   const length = service.lengths.find((l) => l.id === lengthId) ?? service.lengths[0];
+  const booker = child?.personId ?? people.find((p) => p.self)?.personId ?? null;
+  const others = people.filter((p) => p.personId !== booker);
+  const second = !two
+    ? null
+    : others.some((p) => p.personId === secondId)
+      ? { personId: secondId as string }
+      : secondName.trim()
+        ? { name: secondName.trim() }
+        : null;
+  const halves = two && service.split && split;
   const asked = {
     serviceId: service.id,
     ...(length?.id ? { lengthId: length.id } : {}),
@@ -330,7 +412,12 @@ export function useOneToOneBooking(
   const day = days.find((d) => d.date === date) ?? null;
   const check = bookings.useOneToOneCheck(
     step === "check" && startsAt
-      ? { ...asked, startsAt, ...(chosen ? { staffMemberId: chosen.id } : {}) }
+      ? {
+          ...asked,
+          startsAt,
+          ...(chosen ? { staffMemberId: chosen.id } : {}),
+          ...(two ? { two: true, split: halves } : {}),
+        }
       : null,
   );
   const told = check.data?.result === "check" ? check.data : null;
@@ -376,6 +463,7 @@ export function useOneToOneBooking(
           // Who they were told, not whoever is free first by now.
           ...(told.staffMember ? { staffMemberId: told.staffMember.id } : {}),
           ...bring.gear,
+          ...(second ? { second: { ...second, split: halves } } : {}),
           ...(there
             ? { payThere: true, amount: there.amount }
             : byCard
@@ -419,6 +507,11 @@ export function useOneToOneBooking(
     const age = ageRefusal(answer);
     if (asksBirthDate(age)) {
       setBirth(age);
+      return;
+    }
+    if (answer.reason === "second_person") {
+      setSecondProblem(answer.message);
+      setStep("pick");
       return;
     }
     if (answer.reason === "taken" || answer.reason === "nobody_free") {
@@ -471,6 +564,36 @@ export function useOneToOneBooking(
     booking: book.isPending,
     /** What they need to bring, and how they have it (stage 179). */
     bring,
+    /** Whether one or two come, who the second is, and who pays for them; null: for one only. */
+    two:
+      service.forTwo === "no"
+        ? null
+        : {
+            must,
+            on: two,
+            others,
+            secondId,
+            name: secondName,
+            /** Who the second is, as the last page says it. */
+            who: second?.name ?? others.find((p) => p.personId === secondId)?.name ?? "",
+            problem: secondProblem,
+            /** Whether each can pay their own half, and whether they do. */
+            split: service.split ? split : null,
+            count(next: 1 | 2) {
+              setTwo(next === 2);
+              setSecondProblem(null);
+            },
+            bringPerson(id: string | null) {
+              setSecondId(id);
+              setSecondProblem(null);
+            },
+            bringNamed(name: string) {
+              setSecondId(null);
+              setSecondName(name);
+              setSecondProblem(null);
+            },
+            payHalf: setSplit,
+          },
     /** Why the time picked cannot be booked: the host's words, with the times left that day. */
     refused: check.data?.result === "refused" ? check.data : null,
     who(id: string | null) {
@@ -491,6 +614,10 @@ export function useOneToOneBooking(
     },
     seeTimes() {
       setProblem(null);
+      if (two && !second) {
+        setSecondProblem(t("gym.oneToOne.secondMissing"));
+        return;
+      }
       setDate((was) => was ?? days[0]?.date ?? null);
       setStep("time");
     },
@@ -594,6 +721,8 @@ export function useOneToOneChange(
           appointmentId: one.id,
           confirm: true,
           expect: asked.late ? "late" : "free",
+          // What they were told, so a dearer step that has begun since is asked about again.
+          ...(asked.now.charge === null ? {} : { charge: asked.now.charge }),
         });
         if (answer.result !== "refused") {
           setAsked(null);

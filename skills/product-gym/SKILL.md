@@ -278,7 +278,7 @@ when a cancel is free (a new gym starts at 4 hours; early classes can have a tim
 happens after, the fees, the free ones a year and when too many stop somebody booking ahead. Fees and
 stops start off, and **the fees wait for a lawyer: leave them off and keep the warning beside them**.
 Members see the cost before they confirm, and "1 of 2 free late cancels used this year" in Account. Staff
-with the front desk see every miss in **Bookings to sort** ("Missed and late" under Timetable), on the class's list and on the member's Bookings
+with the front desk see every miss in **Missed and late** (under Timetable), on the class's list and on the member's Bookings
 tab, and **Let off** gives the fee, the visit and the count back. Say "late cancel", "no-show", "free one"
 and "let off", never strike, penalty or policy.
 

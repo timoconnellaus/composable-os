@@ -1,0 +1,26 @@
+{
+  "name": "bookings-coach-asks",
+  "pack": "bookings",
+  "skin": "web",
+  "operations": [
+    "x.bookings.coachAsks",
+    "x.bookings.answerCoachAsk",
+    "x.bookings.oneToOneSetup",
+    "x.bookings.personCoach",
+    "x.bookings.personCoachSave",
+    "x.bookings.weeklyTimesFor",
+    "x.bookings.weeklyTimeStop"
+  ],
+  "files": ["today-coach-asks.tsx", "person-coach.tsx", "LICENSE"],
+  "dependsOn": [
+    "bookings-one-to-one-parts",
+    "ui-button",
+    "ui-field",
+    "ui-page-skeleton",
+    "ui-queue",
+    "ui-select"
+  ],
+  "packages": {
+    "@composable-os/pack-bookings": "*"
+  }
+}

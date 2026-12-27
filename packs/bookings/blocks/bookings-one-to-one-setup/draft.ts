@@ -7,6 +7,13 @@ import type {
 } from "@composable-os/pack-bookings/client";
 import { needsIn } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
+import {
+  blankCancel,
+  type CancelDraft,
+  cancelDraftOf,
+  cancelProblem,
+  cancelSaveOf,
+} from "./cancel-draft.ts";
 
 export interface DraftLength {
   key: string;
@@ -15,6 +22,8 @@ export interface DraftLength {
   minutes: string;
   price: string;
   uses: string;
+  /** What each of two pays; empty: the same as for one. */
+  each: string;
 }
 
 export interface Draft {
@@ -36,6 +45,15 @@ export interface Draft {
   videoLink: string;
   online: boolean;
   needs: Needs | null;
+  cancel: CancelDraft;
+  /** Add a free one when the business cancels late. */
+  freeOnUs: boolean;
+  forTwo: OneToOneSetupService["forTwo"];
+  pairSplit: boolean;
+  coachWeekly: boolean;
+  /** A review every so many weeks, for people on these plans; null: none. */
+  reviewWeeks: number | null;
+  reviewPlans: string[];
 }
 
 const typed = (value: number | null) => (value === null ? "" : String(value));
@@ -46,6 +64,7 @@ export const blankLength = (): DraftLength => ({
   minutes: "",
   price: "",
   uses: "1",
+  each: "",
 });
 
 /** A new one: nobody gives it and nothing is paid at the business until someone says so. */
@@ -66,6 +85,13 @@ export const blankDraft = (): Draft => ({
   videoLink: "",
   online: true,
   needs: null,
+  cancel: blankCancel(),
+  freeOnUs: false,
+  forTwo: "no",
+  pairSplit: false,
+  coachWeekly: true,
+  reviewWeeks: null,
+  reviewPlans: [],
 });
 
 export const draftOf = (service: OneToOneSetupService): Draft => ({
@@ -78,6 +104,7 @@ export const draftOf = (service: OneToOneSetupService): Draft => ({
     minutes: String(l.minutes),
     price: typed(l.price),
     uses: String(l.uses),
+    each: typed(l.each),
   })),
   staff: service.staff.map((s) => ({ id: s.staffMemberId, extra: typed(s.extra || null) })),
   roomIds: service.roomIds,
@@ -91,6 +118,13 @@ export const draftOf = (service: OneToOneSetupService): Draft => ({
   videoLink: service.videoLink ?? "",
   online: service.online,
   needs: needsIn(service.needs),
+  cancel: cancelDraftOf(service.cancel),
+  freeOnUs: service.freeOnUs,
+  forTwo: service.forTwo,
+  pairSplit: service.pairSplit,
+  coachWeekly: service.coachWeekly,
+  reviewWeeks: service.reviewWeeks,
+  reviewPlans: service.reviewPlans,
 });
 
 /** A typed amount: null when empty, undefined when it is not one. */
@@ -117,17 +151,20 @@ export interface Problems {
   lengths?: string;
   staff?: string;
   video?: string;
+  cancel?: string;
+  review?: string;
 }
 
 /** What has to be put right before it is saved, each beside what it is about. */
-export function problemsOf(draft: Draft): Problems {
+export function problemsOf(draft: Draft, usualLate: number): Problems {
   const minutes = draft.lengths.map((l) => minutesOf(l.minutes));
   const prices = draft.lengths.map((l) => amountOf(l.price));
+  const pairs = draft.forTwo === "no" ? [] : draft.lengths.map((l) => amountOf(l.each));
   const lengths = minutes.includes(null)
     ? t("gym.setUp.badLength")
     : new Set(minutes).size < minutes.length
       ? t("gym.setUp.sameLength")
-      : prices.includes(undefined)
+      : prices.includes(undefined) || pairs.includes(undefined)
         ? t("gym.setUp.badPrice")
         : draft.payThere && prices.includes(null)
           ? t("gym.setUp.noPrice")
@@ -138,7 +175,12 @@ export function problemsOf(draft: Draft): Problems {
   const link = draft.videoLink.trim();
   const video =
     draft.video && link && !/^https:\/\/\S+\.\S+$/.test(link) ? t("gym.setUp.badLink") : null;
+  const cancel = cancelProblem(draft.cancel, draft.lateMinutes ?? usualLate, amountOf);
+  const review =
+    draft.reviewWeeks !== null && !draft.reviewPlans.length ? t("gym.setUp.reviewNoPlan") : null;
   return {
+    ...(cancel ? { cancel } : {}),
+    ...(review ? { review } : {}),
     ...(lengths ? { lengths } : {}),
     ...(staff ? { staff } : {}),
     ...(video ? { video } : {}),
@@ -155,6 +197,7 @@ export const saveOf = (draft: Draft): OneToOneSave => ({
     minutes: minutesOf(l.minutes) ?? 0,
     price: amountOf(l.price) ?? null,
     uses: Number(l.uses) || 1,
+    each: draft.forTwo === "no" ? null : (amountOf(l.each) ?? null),
   })),
   staff: draft.staff.map((s) => ({ staffMemberId: s.id, extra: amountOf(s.extra) ?? 0 })),
   roomIds: draft.roomIds,
@@ -168,6 +211,13 @@ export const saveOf = (draft: Draft): OneToOneSave => ({
   videoLink: draft.video ? draft.videoLink.trim() || null : null,
   online: draft.online,
   needs: draft.needs,
+  cancel: cancelSaveOf(draft.cancel, amountOf),
+  freeOnUs: draft.freeOnUs,
+  forTwo: draft.forTwo,
+  pairSplit: draft.forTwo !== "no" && draft.pairSplit,
+  coachWeekly: draft.coachWeekly,
+  reviewWeeks: draft.reviewWeeks,
+  reviewPlans: draft.reviewWeeks === null ? [] : draft.reviewPlans,
 });
 
 /** "12 hours", "2 days", "45 minutes": how long before, in the largest whole unit. */

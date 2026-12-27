@@ -92,7 +92,7 @@ export const gym = defineProduct({
           { screen: "core/desk" },
         ],
       },
-      // Classes (the design's menu: Timetable, Bookings, Appointments, Weekly classes, then Class
+      // Classes (the design's menu: Timetable, Bookings, One to ones, Weekly classes, then Class
       // settings), with Equipment: the gym floor's (the owner's answer 1 to stage 86).
       {
         key: "timetable",
@@ -123,11 +123,13 @@ export const gym = defineProduct({
       },
       {
         key: "appointments",
-        label: "Appointments",
+        label: "One to ones",
         icon: "calendar-clock",
         holds: [
-          { list: "bookings.appointment" },
+          { list: "bookings.appointment", label: "One to ones" },
           { list: "bookings.appointment", view: "appointmentsToPay" },
+          // Those booked with a coach who is away (stage 174).
+          { screen: "bookings/cover" },
         ],
       },
       {

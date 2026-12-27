@@ -73,7 +73,7 @@ describe("the shipped products", () => {
       "Today",
       "Timetable",
       "Bookings",
-      "Appointments",
+      "One to ones",
       "Weekly classes",
       "Equipment",
       "Programs",
@@ -121,7 +121,7 @@ describe("the shipped products", () => {
     expect(classes?.places.map(label)).toEqual([
       "Timetable",
       "Bookings",
-      "Appointments",
+      "One to ones",
       "Weekly classes",
       "Equipment",
     ]);

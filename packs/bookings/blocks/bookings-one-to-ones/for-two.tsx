@@ -1,0 +1,86 @@
+// One or two people, and who the second is: one of the family, or somebody else by name (stage 174,
+// ADR 2343). The drawing has "How many?" on the member's phone (.kim/mockups/gym/coaching/,
+// "set-up-a-one-to-one"); who the second is follows "Who is it for?". What it costs is the host's.
+import type { OneToOneBooking } from "@composable-os/pack-bookings/client";
+import { t } from "@composable-os/pack-bookings/messages";
+import { useId, useState } from "react";
+import { Tiles } from "../bookings-one-to-one-parts/parts.tsx";
+import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { Input } from "../ui-input/input.tsx";
+import { Switch } from "../ui-switch/switch.tsx";
+
+export function ForTwo({ two }: { two: NonNullable<OneToOneBooking["two"]> }) {
+  const splitId = useId();
+  const [other, setOther] = useState(false);
+  // With nobody in the family, only a name can be given.
+  const named = other || !two.others.length;
+  return (
+    <>
+      {two.must ? (
+        <p>{t("gym.oneToOne.forTwoOnly")}</p>
+      ) : (
+        <Tiles
+          label={t("gym.oneToOne.howMany")}
+          choices={[
+            { key: "1", label: "1" },
+            { key: "2", label: "2" },
+          ]}
+          chosen={two.on ? "2" : "1"}
+          onChoose={(key) => two.count(key === "2" ? 2 : 1)}
+        />
+      )}
+      {two.on ? (
+        <div className="grid gap-3">
+          {two.others.length ? (
+            <Tiles
+              label={t("gym.oneToOne.bringSomeone")}
+              choices={[
+                ...two.others.map((p) => ({
+                  key: p.personId,
+                  label: p.self ? t("gym.oneToOne.me") : p.name,
+                })),
+                { key: "other", label: t("gym.oneToOne.somebodyElse") },
+              ]}
+              chosen={named ? "other" : (two.secondId ?? "")}
+              onChoose={(key) => {
+                setOther(key === "other");
+                two.bringPerson(key === "other" ? null : key);
+              }}
+            />
+          ) : null}
+          {named ? (
+            <Field need="required" missing={t("gym.oneToOne.secondMissing")}>
+              <FieldLabel>
+                {t(two.others.length ? "gym.oneToOne.theirName" : "gym.oneToOne.bringSomeone")}
+              </FieldLabel>
+              <Input
+                className="h-11"
+                maxLength={80}
+                autoComplete="off"
+                value={two.name}
+                onChange={(e) => two.bringNamed(e.target.value)}
+              />
+            </Field>
+          ) : null}
+          {two.problem ? <FieldError>{two.problem}</FieldError> : null}
+          {two.split === null ? null : (
+            <div className="flex min-h-11 items-center gap-3">
+              <Switch
+                id={splitId}
+                aria-describedby={`${splitId}-line`}
+                checked={two.split}
+                onCheckedChange={two.payHalf}
+              />
+              <label htmlFor={splitId} className="grid text-sm">
+                {t("gym.oneToOne.eachPays")}
+                <span id={`${splitId}-line`} className="text-muted-foreground">
+                  {t("gym.oneToOne.eachPaysLine")}
+                </span>
+              </label>
+            </div>
+          )}
+        </div>
+      ) : null}
+    </>
+  );
+}

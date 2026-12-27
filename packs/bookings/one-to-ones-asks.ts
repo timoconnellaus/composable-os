@@ -329,7 +329,8 @@ export const answerCoachAsk = defineTool({
   permission: "bookings:appointments",
   async handler(input, ctx) {
     const { seen } = await waiting(ctx);
-    const found = seen.find(({ ask }) => ask.id === input.askId)?.ask;
+    const asked = seen.find(({ ask }) => ask.id === input.askId);
+    const found = asked?.ask;
     if (!found) return no("not_found", "That has been answered or taken back.");
     const person = text(found.values.person);
     const staffMember = input.staffMemberId ?? text(found.values.staffMember);
@@ -348,7 +349,15 @@ export const answerCoachAsk = defineTool({
     return {
       result: "answered" as const,
       askId: found.id,
-      message: `Answered. Tell ${name ?? "them"} when you next speak: no message is sent.`,
+      message: [
+        `Answered. Tell ${name ?? "them"} when you next speak: no message is sent.`,
+        // What is booked stays with who it is with until somebody is put on it.
+        input.yes && asked?.booking && Date.parse(text(asked.booking.startsAt) ?? "") > Date.now()
+          ? "Their booking is still with the same {term:staffmember}: change it under Cover a {term:staffmember}."
+          : "",
+      ]
+        .filter(Boolean)
+        .join(" "),
     };
   },
 });

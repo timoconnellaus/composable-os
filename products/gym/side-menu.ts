@@ -334,7 +334,16 @@ export const sideMenu: SideMenu = {
           ],
           words: ["shifts", "patterns", "who works", "home"],
         },
-        { key: "timeOff", label: "Time off", holds: [{ screen: "rostering/timeOff" }] },
+        // A coach's leave is what leaves one to ones to cover, so covering is a tab beside it.
+        {
+          key: "timeOff",
+          label: "Time off",
+          holds: [
+            { screen: "rostering/timeOff", label: "Asked and agreed" },
+            { screen: "bookings/cover" },
+          ],
+          words: ["leave", "away", "cover", "stand-in"],
+        },
         { key: "pay", label: "Pay", holds: [{ screen: "rostering/pay" }] },
         {
           key: "staff",

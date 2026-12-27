@@ -3901,7 +3901,57 @@ export default defineExtension({
       width: "narrow",
       skeleton: "list",
       place: { key: "bookings", order: 25 },
-      opens: ["coachOneToOnes", "coachMark"],
+      opens: ["coachOneToOnes", "coachMark", "coachWeeklyTimes", "coachReviews"],
+    },
+    // Who is due a regular review with the signed-in coach (stage 174), on Today.
+    todayReviews: {
+      label: "Reviews due",
+      block: "bookings-coach-day",
+      export: "TodayReviews",
+      width: "narrow",
+      skeleton: "list",
+      onToday: { lead: true, order: 7 },
+      opens: ["coachReviews", "coachMark"],
+    },
+    // One to ones booked with somebody who is away (stage 174, ADR 2346): on Today, and the page
+    // that gives each to somebody free.
+    todayCover: {
+      label: "To cover",
+      block: "bookings-cover",
+      export: "TodayCover",
+      width: "standard",
+      skeleton: "list",
+      onToday: { lead: true, order: 6 },
+      opens: ["coverNeeded", "coverSave"],
+    },
+    cover: {
+      label: "Cover a {term:staffmember}",
+      block: "bookings-cover",
+      export: "CoverACoach",
+      width: "standard",
+      skeleton: "table",
+      place: { key: "bookings", order: 24 },
+      opens: ["coverNeeded", "coverBookings", "coverSave"],
+    },
+    // Asked about a coach (stage 174, ADR 2344): answered on Today; and who somebody's coach is,
+    // with the one to ones kept for them every week, on their page.
+    coachAsks: {
+      label: "Asked about a {term:staffmember}",
+      block: "bookings-coach-asks",
+      export: "TodayCoachAsks",
+      width: "standard",
+      skeleton: "list",
+      onToday: { lead: true, order: 6 },
+      opens: ["coachAsks", "answerCoachAsk"],
+    },
+    personCoach: {
+      label: "One to ones",
+      block: "bookings-coach-asks",
+      export: "PersonCoach",
+      width: "narrow",
+      skeleton: "form",
+      opens: ["personCoach", "personCoachSave", "weeklyTimesFor", "weeklyTimeStop"],
+      record: { object: "person", as: "personId", tab: "bookings", order: 20 },
     },
     // What a coach says about themselves on their own page (stage 186, ADR 2462).
     myPage: {

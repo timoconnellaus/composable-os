@@ -104,14 +104,18 @@ describe("the screens registry (ADR 0660)", () => {
       "bookings/classList",
       "bookings/classTypeRules",
       "bookings/classWeekly",
+      // What was asked about a coach, and those booked with one who is away (stage 174).
+      "bookings/coachAsks",
       // The words on a coach's page, checked, and a coach's own page (stage 186).
       "bookings/coachWords",
+      "bookings/cover",
       "bookings/desk",
       "bookings/myPage",
       // A coach's own one to ones, and what there is to book (stage 152).
       "bookings/oneToOnes",
       "bookings/oneToOneSetup",
       // What someone was charged for or let off, and what is left to sort (stage 164).
+      "bookings/personCoach",
       "bookings/personMisses",
       "bookings/personWeekly",
       // Rooms members book: the desk's day and their set-up (stage 158).
@@ -120,6 +124,8 @@ describe("the screens registry (ADR 0660)", () => {
       "bookings/settings",
       "bookings/timetable",
       "bookings/today",
+      "bookings/todayCover",
+      "bookings/todayReviews",
       "bookings/toSort",
       "community/check",
       "community/posts",

@@ -390,7 +390,7 @@ Stage 31a's steps 3 to 9, as the code has them:
   left, who the timetable is for, when the link opens and telling people about a change of coach;
 - late cancels and no-shows (stage 164): free until so long before or a time the night before, fees, free
   ones a year, a stop on booking ahead after too many, and letting someone off, on the phone, the website,
-  a class's list, a person's page and Bookings to sort (`bookings-misses`). Fees and stops start off;
+  a class's list, a person's page and Missed and late (`bookings-misses`). Fees and stops start off;
 - house rules, gear and good to know (stage 179): the question on a class's and a one to one's page
   in the app and on the website, on a booking, at the desk and on the class list; House rules in the
   app's Account and as a website block (`bookings-house-rules`); the set-up screen
