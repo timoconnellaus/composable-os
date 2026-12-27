@@ -29,6 +29,7 @@ import { ItemSheet } from "../ui-item-sheet/item-sheet.tsx";
 import { MessageWriter } from "../ui-message-writer/message-writer.tsx";
 import { PageCount } from "../ui-page-header/page-header.tsx";
 import { PageBack, PageBackMark, PageHeader } from "../ui-page-layout/page-layout.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { DetailItem } from "../ui-record/record.tsx";
 import {
   Select,
@@ -411,7 +412,7 @@ function NewCampaign({
         {step === "check" && (
           <div className="grid gap-5 lg:grid-cols-2">
             <div className="grid content-start gap-5">
-              {check.isPending && <p aria-busy="true">Loading…</p>}
+              {check.isPending && <PageSkeleton inPage shape="list" label="the check" />}
               {!check.isPending && !check.data && (
                 <FieldError>The people could not be checked. Try again soon.</FieldError>
               )}
@@ -549,7 +550,7 @@ function SentCampaign({
         }
       />
       <div className="grid gap-5 p-4 sm:p-6">
-        {campaign.isPending && <p aria-busy="true">Loading…</p>}
+        {campaign.isPending && <PageSkeleton shape="record" label="the campaign" />}
         {!campaign.isPending && !data && (
           <FieldError>The campaign could not be loaded. Try again soon.</FieldError>
         )}
@@ -669,7 +670,7 @@ export function PipelinesCampaigns({
         actions={<Button onClick={() => setView("new")}>New campaign</Button>}
       />
       <div className="grid gap-3 p-4 sm:p-6">
-        {list.isPending && <p aria-busy="true">Loading…</p>}
+        {list.isPending && <PageSkeleton shape="table" label="campaigns" />}
         {!list.isPending && !list.data && (
           <FieldError>The campaigns could not be loaded. Try again soon.</FieldError>
         )}

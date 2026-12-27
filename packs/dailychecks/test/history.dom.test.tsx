@@ -312,7 +312,9 @@ describe("when there is nothing to show", () => {
 
   it("while it loads it says so, and never that nothing was due", async () => {
     const c = await mount(<ChecklistHistory dailychecks={hooksFor([], { pending: true }).hooks} />);
-    expect(c.querySelector('[aria-busy="true"]')?.textContent).toContain("Loading");
+    expect(c.querySelector('[data-slot="page-skeleton"]')?.getAttribute("aria-label")).toContain(
+      "Loading",
+    );
     expect(c.textContent).not.toContain("No checklist was due");
   });
 });

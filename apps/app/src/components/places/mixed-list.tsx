@@ -1,6 +1,7 @@
 // The first view of a page made of several lists (ADR 2700, point 15): everything the page holds,
 // by date, each line opening what it is about. What is in it, its columns and what fills each are
 // the menu's (`places.mine`'s `side`); the reading is mixed-read.ts.
+
 import { dateIn, dayWords, formatDay, todayIn } from "@composable-os/client";
 import { Button } from "@composable-os/ui/components/button";
 import {
@@ -18,6 +19,7 @@ import {
   ItemGroup,
   ItemTitle,
 } from "@composable-os/ui/components/item";
+import { LoadMore } from "@composable-os/ui/components/load-more";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import {
   Table,
@@ -438,14 +440,14 @@ export function MixedList({
             </div>
           )}
           {list.hasNextPage && !list.isFetchNextPageError && (
-            <Button
-              variant="outline"
+            <LoadMore
+              size="default"
               className="justify-self-center"
-              disabled={list.isFetchingNextPage}
+              fetching={list.isFetchingNextPage}
               onClick={() => void list.fetchNextPage()}
             >
               Show more
-            </Button>
+            </LoadMore>
           )}
         </>
       ) : (

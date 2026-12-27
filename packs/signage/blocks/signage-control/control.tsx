@@ -27,6 +27,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "../ui-card/card.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldDescription, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import {
   Select,
   SelectContent,
@@ -77,7 +78,7 @@ export function ScreenControl({ signage }: { signage: ControlHooks }) {
           ) : null}
         </div>
       </header>
-      {screens.isPending ? <p aria-busy="true">Loading the screens…</p> : null}
+      {screens.isPending ? <PageSkeleton inPage shape="cards" label="the screens" /> : null}
       {screens.error ? <FieldError>{errorText(screens.error)}</FieldError> : null}
       {data && !data.screens.length ? (
         <EmptyState

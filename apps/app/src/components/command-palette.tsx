@@ -48,6 +48,7 @@ import {
 } from "#/lib/search-adapter";
 import { useDebounced } from "#/lib/use-debounced";
 import type { CreateKind } from "./app-commands.tsx";
+import { Searching } from "./searching.tsx";
 import { type Theme, useTheme } from "./theme.tsx";
 
 export interface CommandPaletteProps {
@@ -346,9 +347,7 @@ export function CommandPalette({
           />
           <CommandList className="max-h-[min(60svh,24rem)]">
             {nothing && <CommandEmpty>No results.</CommandEmpty>}
-            {hits.isFetching && searchHits.length === 0 && (
-              <div className="px-4 py-3 text-sm text-muted-foreground">Searching…</div>
-            )}
+            {hits.isFetching && searchHits.length === 0 && <Searching />}
             {sections}
           </CommandList>
         </Command>

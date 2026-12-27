@@ -11,6 +11,7 @@ import { useId, useRef, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Field, FieldDescription, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { Picker } from "../ui-picker/picker.tsx";
 import {
   Select,
@@ -334,9 +335,7 @@ export function OneClassPanel({
             />
           </>
         ) : (
-          <p aria-busy="true" className="text-sm text-muted-foreground">
-            {t("gym.classes.loading")}
-          </p>
+          <PageSkeleton inPage shape="form" />
         )}
       </Form>
     </DockPanel>

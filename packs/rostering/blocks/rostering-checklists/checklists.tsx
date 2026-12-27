@@ -24,6 +24,7 @@ import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import {
   Select,
   SelectContent,
@@ -64,7 +65,7 @@ export function ChecklistRuns({
   const [refusal, setRefusal] = useState<RosterRefusal | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const id = useId();
-  if (me.isPending) return <p aria-busy="true">Loading…</p>;
+  if (me.isPending) return <PageSkeleton shape="list" label="how checklists went" />;
   if (me.error || !me.data) return <FieldError>{rosterRefusal(me.error).message}</FieldError>;
   if (!rosters) {
     return <p>How checklists went is shown to whoever rosters.</p>;
@@ -139,7 +140,7 @@ export function ChecklistRuns({
         </Button>
       </form>
       <p className="text-sm text-muted-foreground">Times are in {zone}.</p>
-      {runs.isPending ? <p aria-busy="true">Loading the checklists…</p> : null}
+      {runs.isPending ? <PageSkeleton inPage shape="list" label="the checklists" /> : null}
       {runs.error ? (
         <FieldError data-refusal={rosterRefusal(runs.error).kind}>
           {rosterRefusal(runs.error).message}

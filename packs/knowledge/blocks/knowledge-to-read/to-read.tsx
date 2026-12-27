@@ -14,6 +14,7 @@ import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { ItemButton } from "../ui-item/item.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 
 export type ToReadHooks = ReaderHooks & Pick<KnowledgeHooks, "useToRead">;
 
@@ -45,7 +46,8 @@ export function ToRead({
       />
     );
   }
-  if (mine.isPending) return <p aria-busy="true">Loading what you have to read…</p>;
+  if (mine.isPending)
+    return <PageSkeleton shape="list" label="what you have to read" className="max-w-3xl" />;
   if (mine.error) {
     const refusal = knowledgeRefusal(mine.error);
     return <FieldError data-refusal={refusal.kind}>{refusal.message}</FieldError>;

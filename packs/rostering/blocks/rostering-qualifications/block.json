@@ -9,7 +9,7 @@
     "x.rostering.qualify"
   ],
   "files": ["qualifications.tsx", "LICENSE"],
-  "dependsOn": ["ui-table", "ui-checkbox", "ui-field"],
+  "dependsOn": ["ui-checkbox", "ui-field", "ui-page-skeleton", "ui-table"],
   "packages": {
     "@composable-os/pack-rostering": "*"
   }
