@@ -28,7 +28,7 @@ import {
   pagesLeftOut,
   type SettingsOffer,
 } from "../places.ts";
-import { currentGlossary, currentProduct, inProductWords, sideMenuOn } from "../product.ts";
+import { currentGlossary, currentProduct, inProductWords } from "../product.ts";
 import { buildSideMenu } from "../side-menu.ts";
 import { activityList } from "./activity.ts";
 import { agesSettings, agesUpdateSettings } from "./ages.ts";
@@ -568,7 +568,7 @@ export const placesMine = defineOperation({
     const isAdmin = ctx.user.role === "admin" && !packRole;
     const places = buildPlaces({ menu, role, packRole, offers });
     const platform = buildPlatform(menu, isAdmin, ai);
-    const sideMenu = sideMenuOn() ? menu?.sideMenu : undefined;
+    const sideMenu = menu?.sideMenu;
     // A manager is a member with more granted (ADR 2461): the side menu may arrange theirs its own way.
     const manager =
       !packRole &&

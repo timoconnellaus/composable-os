@@ -1,5 +1,5 @@
-// The gym's side menu (ADR 2700): the areas and pages the owner agreed on 2026-12-26, for a gym
-// whose switch is on. It arranges what `menu.places` holds and opens nothing more. A page with
+// The gym's side menu (ADR 2700): the areas and pages the owner agreed on 2026-12-26.
+// It arranges what `menu.places` holds and opens nothing more. A page with
 // `views` is one page made of several of today's, a button for each under its name; one that only
 // holds several (Timetable) shows them as its tabs.
 //

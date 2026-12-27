@@ -91,6 +91,7 @@ export const COMPONENTS = [
   "inline-edit",
   "outline",
   "page-header",
+  "page-skeleton",
   "plan-grid",
   "side-panel",
   "side-dock",

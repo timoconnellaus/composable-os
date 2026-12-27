@@ -85,6 +85,7 @@ describe("the manifest", () => {
         block: "dailychecks-today",
         export: "TodaysChecklists",
         width: "narrow",
+        skeleton: "list",
         place: { key: "team", order: 150 },
         // A part of Today's page (ADR 1410), after what waits for the person.
         onToday: { order: 100 },
@@ -95,6 +96,7 @@ describe("the manifest", () => {
         block: "dailychecks-history",
         export: "ChecklistHistory",
         width: "wide",
+        skeleton: "table",
         place: { key: "team", order: 160 },
         opens: ["history"],
       },

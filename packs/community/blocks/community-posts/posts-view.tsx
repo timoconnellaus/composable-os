@@ -18,6 +18,7 @@ import { Field, FieldDescription, FieldError, FieldLabel, Form } from "../ui-fie
 import { Input } from "../ui-input/input.tsx";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "../ui-item/item.tsx";
 import { PageHeader } from "../ui-page-layout/page-layout.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { RecordSection } from "../ui-record/record.tsx";
 import {
   Select,
@@ -117,7 +118,7 @@ export function PostsView({
         {refused ? <FieldError>{refused}</FieldError> : null}
         {coming === null ? (
           refused ? null : (
-            <p aria-busy="true">{t("community.posts.loading")}</p>
+            <PageSkeleton shape="list" label={t("community.posts.title")} />
           )
         ) : coming.length + shown.length ? (
           <>

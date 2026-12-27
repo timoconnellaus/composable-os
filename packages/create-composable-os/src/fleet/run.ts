@@ -143,7 +143,7 @@ cos client: the clients of a fleet (each takes --env <live|staging>, default liv
                  NATIVE_REDIRECT_URIS, APPROVAL_EXPIRY_DAYS, COS_CLIENT_NAME,
                  COS_BUILD_MONTHLY_USD (the builder's monthly allowance, US dollars),
                  COS_AI (on or off; unset: the fleet's, off on live and on elsewhere),
-                 COS_SIDE_MENU (on or off; unset: off): the staff app's one side menu
+                 COS_SIDE_MENU (no longer used: every client has the side menu)
   cos client product set <id> <product> [--dry-run] [--yes]
                  moves a client onto a product (stage 81): prints its packs, menu and name before
                  and after and refuses when any differs; the packs it has beyond the product's

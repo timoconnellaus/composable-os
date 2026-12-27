@@ -131,9 +131,9 @@ export function placeIcon(name: string | null): LucideIcon {
 }
 
 /**
- * The person's one side menu (ADR 2700), when the business's switch is on: `loading` until the
- * menu is read, null when the frame is the slices' (the switch is off, or the answer kept from
- * before it was turned on has none).
+ * The person's one side menu (ADR 2700), when its product has one: `loading` until the
+ * menu is read, null when the frame is the slices' (a product with none, or the answer kept from
+ * before it had one has none).
  */
 export function useSide(): NonNullable<MyPlaces["side"]> | "loading" | null {
   // A page the shell refuses is drawn before its context is made: no person, and no switch.

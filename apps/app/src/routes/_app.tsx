@@ -154,7 +154,7 @@ export const Route = createFileRoute("/_app")({
       isAdmin: user.role === "admin",
       build,
       ai,
-      // The business's switch for the one side menu (ADR 2700); which frame is drawn, no more.
+      // Whether the business has the one side menu (ADR 2700); which frame is drawn, no more.
       sideMenu,
       // The product has a setup screen of its own, which an admin sees without the menu.
       setupScreen: setupScreen && user.role === "admin",
@@ -163,7 +163,7 @@ export const Route = createFileRoute("/_app")({
   // The shell's reads, started before it renders: the menu, the screens and the objects every
   // generic page needs. In the browser only, and never waited on: the shell draws its own
   // skeletons, and pages wait for what they need in their own loaders. The one side menu names the
-  // open page (ADR 2700), so with it on the server waits for the menu: a title does not change
+  // open page (ADR 2700), so where there is one the server waits for the menu: a title does not change
   // once the page is up.
   loader: ({ context }) => {
     const { queryClient, user, packRole, sideMenu } = context;

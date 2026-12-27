@@ -564,6 +564,7 @@
 - [ui-outline](https://docs.composableos.dev/reference/blocks/ui-outline/): The document a person builds, as rows that open: a label, a name, facts and a note, with sub-rows and text under them.
 - [ui-page-header](https://docs.composableos.dev/reference/blocks/ui-page-header/)
 - [ui-page-layout](https://docs.composableos.dev/reference/blocks/ui-page-layout/): The frame of every signed-in page: a fixed header region (back link, title, live count, actions, then optional tabs and toolbar rows) that never scrolls away, and a body that is the page's only scroll region.
+- [ui-page-skeleton](https://docs.composableos.dev/reference/blocks/ui-page-skeleton/): What a page, or a block that is a page's main part, shows while it loads: the shape of what is coming, never waiting words (docs/ui-rules.md, U54; ADR 2900).
 - [ui-paper](https://docs.composableos.dev/reference/blocks/ui-paper/): A document as it prints or is emailed: the sheet, its head with who it is from, its text and its money lines.
 - [ui-party-card](https://docs.composableos.dev/reference/blocks/ui-party-card/): A person or company with a part in a record: their role, name and details, with what can be done about them.
 - [ui-photo](https://docs.composableos.dev/reference/blocks/ui-photo/): A photo with its caption, in three sizes, which can be ticked to pick it or leave it out.

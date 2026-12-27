@@ -18,6 +18,7 @@
     "ui-input",
     "ui-item",
     "ui-page-layout",
+    "ui-page-skeleton",
     "ui-record",
     "ui-select",
     "ui-textarea"

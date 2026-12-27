@@ -399,26 +399,20 @@ describe("the AI switch (ADR 1800)", () => {
   });
 });
 
-describe("the one side menu's switch (ADR 2700)", () => {
-  it("is the client's own COS_SIDE_MENU and never the deployment's: off for whoever has none", async () => {
-    await addClientRows(registry, gym("gym-one"));
+describe("the setting that once chose the side menu (ADR 2700)", () => {
+  it("is still known, so a client with it stored keeps its environment", async () => {
+    await addClientRows(registry, gym("gym-one", { settings: { COS_SIDE_MENU: "off" } }));
     const client = await readClient(registry, "gym-one" as ClientId);
     if (!client) throw new Error("added");
-    const switchOf = (fleet: object, settings: Record<string, string>) =>
-      (
-        buildClientEnvironment(
-          {
-            ...fleetHost,
-            COS_PROPS_KEY: "registry-writes-test-props-key-0123456789",
-            COS_HOST_ENVIRONMENT: "live",
-            ...fleet,
-          } as never,
-          { client, settings, database: registryHandle, given: {} },
-        ) as { COS_SIDE_MENU?: string }
-      ).COS_SIDE_MENU;
-    expect(switchOf({}, {})).not.toBe("on");
-    expect(switchOf({ COS_SIDE_MENU: "on" }, {})).not.toBe("on");
-    expect(switchOf({}, { COS_SIDE_MENU: "on" })).toBe("on");
-    expect(switchOf({ COS_SIDE_MENU: "on" }, { COS_SIDE_MENU: "off" })).toBe("off");
+    expect(() =>
+      buildClientEnvironment(
+        {
+          ...fleetHost,
+          COS_PROPS_KEY: "registry-writes-test-props-key-0123456789",
+          COS_HOST_ENVIRONMENT: "live",
+        } as never,
+        { client, settings: { COS_SIDE_MENU: "off" }, database: registryHandle, given: {} },
+      ),
+    ).not.toThrow();
   });
 });

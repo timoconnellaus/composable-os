@@ -149,7 +149,6 @@ export const WORDS: Record<string, string> = {
   "community.posts.title": "Your posts",
   "community.posts.line":
     "They show on Home under your name, even when {term:customers}' posts are off.",
-  "community.posts.loading": "Loading your posts",
   "community.posts.none": "No posts yet",
   "community.posts.noneLine": "Tell {term:customers} what's on.",
   "community.posts.new": "New post",
