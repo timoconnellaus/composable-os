@@ -286,10 +286,15 @@ describe("the gym's menu, by role", () => {
     expect(drawn(answer)).toEqual({
       Today: ["Today"],
       Classes: ["Timetable", "One to ones", "My page"],
-      Members: ["Everyone"],
+      // Community holds Chats alone for a coach (stage 159).
+      Members: ["Everyone", "Community"],
       Programs: ["Class programs", "Exercises"],
       "My shifts": ["Shifts", "Time off", "To read", "My certificates"],
     });
+    const community = pagesOf(answer).find((page) => page.label === "Community");
+    expect(community?.tabs.flatMap((tab) => tab.parts.map((part) => part.route))).toEqual([
+      "/s/community/chats",
+    ]);
     expect(sideOf(answer)).toMatchObject({
       bar: ["today", "classes", "members", "programs", "myShifts"],
       more: false,
