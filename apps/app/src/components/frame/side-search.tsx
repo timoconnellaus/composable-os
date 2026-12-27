@@ -1,7 +1,8 @@
 // Search (ADR 2700, U16): one box over everything the person may open. What
 // is found, in order: people and other records, pages, settings, then something to add and the
 // app's own pages no menu holds. A page is found by its name, its area and the names it had before.
-// Each result says where it lives. Empty, it lists what was opened lately on this page.
+// Each result says where it lives. Empty, it lists what was opened lately on this page. Records
+// related by meaning (search.hybrid) come last under their own heading, once typing pauses.
 //
 // The menu's own pages are the host's answer (`places.mine`), so nothing a role may not open is
 // found. Records are asked of the host only in the full shell: a fixed role is refused search, so
@@ -56,6 +57,8 @@ import { Searching } from "../searching.tsx";
 /** As many as are shown; records leave room for a page of the same name. */
 const MAX_RESULTS = 8;
 const MAX_RECORDS_BESIDE_PAGES = 5;
+const RELATED_DELAY_MS = 400;
+const RELATED_MIN_CHARS = 3;
 
 const RECORD_ICON: Record<string, LucideIcon> = {
   person: UserIcon,
@@ -155,6 +158,15 @@ export function SideSearch({
     enabled: open && records !== null && debounced.length > 0,
     staleTime: 10_000,
   });
+  // Slower than the search by words, so asked for once typing pauses and never per keystroke.
+  const paused = useDebounced(typed, RELATED_DELAY_MS);
+  const related = useQuery({
+    queryKey: ["search-related", paused],
+    queryFn: () => records?.related?.(paused, { limit: MAX_RESULTS }) ?? [],
+    enabled: open && Boolean(records?.related) && paused.length >= RELATED_MIN_CHARS,
+    staleTime: 30_000,
+    retry: false,
+  });
   const known = useMemo(
     () => onePerAddress([...(side ? sideResults(side, olderNames) : []), ...others]),
     [side, others],
@@ -171,8 +183,16 @@ export function SideSearch({
     Math.max(MAX_RECORDS_BESIDE_PAGES, MAX_RESULTS - pages.length),
   );
   const shownPages = pages.slice(0, MAX_RESULTS - shownRecords.length);
+  const listed = new Set(shownRecords.map((hit) => `${hit.object}:${hit.id}`));
+  const shownRelated =
+    paused === typed && paused.length >= RELATED_MIN_CHARS
+      ? (related.data ?? []).filter((hit) => !listed.has(`${hit.object}:${hit.id}`))
+      : [];
   const lately = typed ? [] : openedLately();
-  const waiting = records !== null && typed !== "" && (hits.isFetching || debounced !== typed);
+  const waiting =
+    records !== null &&
+    typed !== "" &&
+    (hits.isFetching || related.isFetching || debounced !== typed);
   const count = shownRecords.length + shownPages.length;
 
   const go = (href: string) => {
@@ -287,13 +307,20 @@ export function SideSearch({
                 ))}
               </CommandGroup>
             )}
+            {shownRelated.length > 0 && (
+              <CommandGroup heading="Related by meaning" {...named("part", "search-related")}>
+                {shownRelated.map(record)}
+              </CommandGroup>
+            )}
             {failed && (
               <p className="px-4 py-5 text-sm text-muted-foreground" role="status">
                 Couldn't search people and records. Try again.
               </p>
             )}
-            {typed !== "" && count === 0 && !failed && waiting && <Searching />}
-            {typed !== "" && count === 0 && !failed && !waiting && (
+            {typed !== "" && count === 0 && shownRelated.length === 0 && !failed && waiting && (
+              <Searching />
+            )}
+            {typed !== "" && count === 0 && shownRelated.length === 0 && !failed && !waiting && (
               <p className="px-4 py-5 text-sm text-muted-foreground" role="status">
                 {records
                   ? "Nothing by that name. Try part of the name or a phone number."

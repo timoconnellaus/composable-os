@@ -814,7 +814,7 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   counted by the dry run first: Deals' participants moved this way. Jobs declares agency, property
   manager, landlord and tenant.
 - **`places.mine`** (stage 79 step 5; `packages/core/src/operations/places.ts`, the arranging in
-  `packages/core/src/places.ts`): the caller's menu, the one answer the sidebar, a place's tab
+  `packages/core/src/places.ts`): the caller's menu, the one answer the side menu, a place's tab
   strip, search, Settings → Your business and the fixed-role shell render. Places in the preset's
   order for the caller's role (`menus[role key]`; a pack role the preset gives no menu gets every
   place holding something it passes), each with tabs of parts (`screen`, `list`, `core`) carrying

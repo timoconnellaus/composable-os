@@ -36,7 +36,7 @@ in the business's words. Two products ship: `gym` (an owner's 14 places, a coach
 - the packs installed;
 - the person's role and what they may open.
 
-The sidebar, a place's tab strip, search, Settings → Your business and a fixed-role
+The side menu, a place's tab strip, search, Settings → Your business and a fixed-role
 account's small shell all render that one answer. Some things drop out:
 - a tab whose pack is not installed, or that the person may not open, is dropped;
 - a place left with no tab is dropped;
