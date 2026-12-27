@@ -18,6 +18,7 @@
     "ui-field",
     "ui-input",
     "ui-page-layout",
+    "ui-page-skeleton",
     "ui-queue",
     "ui-select"
   ],

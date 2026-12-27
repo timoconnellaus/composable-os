@@ -290,14 +290,24 @@ function guards(
   t: LimitTables,
   numbers: LimitNumbers,
   target: LimitTarget,
-  write: { id: string; person: string; now: number },
+  write: { id: string; leaving: string; person: string; now: number },
 ): CompiledQuery[] {
   const guard = (rule: LimitRule, most: number, where: string, values: readonly number[]) =>
     CompiledQuery.raw(
       `INSERT INTO core_limit_guard (object_type, record_id, rule, most, others) SELECT ?, ?, ?, ?, count(*) FROM ${t.from} ` +
         `WHERE ${t.person} = ? AND b.deleted_at IS NULL AND ${t.state} IN (${def.states.map(() => "?").join(", ")}) ` +
-        `AND b.id <> ? AND ${where}`,
-      [object.name, write.id, rule, most, write.person, ...def.states, write.id, ...values],
+        `AND b.id NOT IN (?, ?) AND ${where}`,
+      [
+        object.name,
+        write.id,
+        rule,
+        most,
+        write.person,
+        ...def.states,
+        write.id,
+        write.leaving,
+        ...values,
+      ],
     );
   const out: CompiledQuery[] = [];
   if (numbers.overlap) {
@@ -374,9 +384,15 @@ export async function assertLimits(
     (await loadGeneralSettings(ctx.db)).timezone;
   const target = limitTarget(starts, instantSeconds(await reader.read(def.ends)), zone);
   const now = Math.floor(Date.parse(ctx.now) / 1000);
+  // One moved to another time gives its own place up in the same batch (ADR 0551): not counted.
+  const moved =
+    before === null && object.allowance?.kind === "spender"
+      ? object.allowance.movedFrom?.field
+      : undefined;
+  const leaving = (moved ? text(after[moved]) : null) ?? "";
   const others = await countedRecords(ctx, object, def, person, countedSince(target, numbers, now));
   const [passed] = judgeLimits(
-    others.filter((o) => o.id !== id),
+    others.filter((o) => o.id !== id && o.id !== leaving),
     numbers,
     target,
     now,
@@ -386,6 +402,7 @@ export async function assertLimits(
   ctx.write(
     ...guards(object, def, t, numbers, target, {
       id: id ?? "",
+      leaving,
       person,
       now,
     }),

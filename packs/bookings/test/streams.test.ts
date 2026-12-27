@@ -131,7 +131,18 @@ describe("streams (test host)", () => {
     // of its rules; one booked by staff only is read by the member booked into it.
     expect(h.manifest.objects.classtype?.signedIn).toBeUndefined();
     expect(h.manifest.objects.classtype?.public).toEqual({
-      read: ["name", "order", "stream", "labels", "online", "agesFrom", "agesTo", "agesIn"],
+      read: [
+        "name",
+        "order",
+        "stream",
+        "labels",
+        "online",
+        "agesFrom",
+        "agesTo",
+        "agesIn",
+        "needs",
+        "askFirst",
+      ],
       when: [
         { field: "staffOnly", is: false },
         { field: "offWebsite", is: false, visitorsOnly: true },
@@ -140,7 +151,18 @@ describe("streams (test host)", () => {
     expect(h.manifest.objects.classtype?.customerVia).toEqual({
       from: "bookings.booking",
       field: "classType",
-      read: ["name", "order", "stream", "labels", "online", "agesFrom", "agesTo", "agesIn"],
+      read: [
+        "name",
+        "order",
+        "stream",
+        "labels",
+        "online",
+        "agesFrom",
+        "agesTo",
+        "agesIn",
+        "needs",
+        "askFirst",
+      ],
     });
   });
 

@@ -17,6 +17,11 @@ export type BookingSettings = ExtensionSettings["values"];
 /** Settings to save: null goes back to the setting's own start value. */
 export type SettingChanges = Record<string, SettingValue>;
 
+/** What a location's own value may be. */
+export type ValueAt = string | number | boolean;
+/** Whose values differ: Bookings' settings, or one class type's rules. */
+export type ValuesOf = { extension: string } | { object: string; id: string };
+
 /** One choice of a sentence: the value saved (as text; "" is none) and the words shown. */
 export interface RuleChoice {
   value: string;
@@ -88,6 +93,15 @@ export const CLASS_TYPE_RULES = [
   "reminderMinutes",
   "dropInPrice",
 ] as const;
+/** Who books it, its ages, and what it needs first: "Who can book" on a class type's page. */
+export const CLASS_TYPE_WHO = [
+  "staffOnly",
+  "askFirst",
+  "agesFrom",
+  "agesTo",
+  "agesIn",
+  "needs",
+] as const;
 export type ClassTypeRule = (typeof CLASS_TYPE_RULES)[number];
 
 /** The free ones a year as the host reads them: as set, else one once there is a fee. */
@@ -103,6 +117,8 @@ export interface PlanWindow {
   title: string;
   opensDays: number | null;
   closesMinutes: number | null;
+  /** Whether people on it can repeat a class, where that is for chosen plans (stage 166). */
+  repeatsClasses: boolean;
 }
 
 /** The plans and pass types of an answer of record.list, as Class settings lists them. */
@@ -116,6 +132,7 @@ export function planWindows(
     title: String(values.title ?? ""),
     opensDays: numberOf(values.opensDays),
     closesMinutes: numberOf(values.closesMinutes),
+    repeatsClasses: values.repeatsClasses === true || values.repeatsClasses === 1,
   }));
 }
 

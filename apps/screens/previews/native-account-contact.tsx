@@ -4,11 +4,12 @@ import { accountHooks } from "./data/account.ts";
 
 const account = accountHooks("device");
 
-/** Drawn as the account screen opens it: on a screen of its own, under the section's name. */
+/** Drawn as the account screen opens it: on a screen of its own, under the section's name, on a
+ *  phone where the business's alerts are still off. */
 export default function Preview() {
   return (
     <Screen title="Contact preferences">
-      <ContactPreferences account={account} />
+      <ContactPreferences account={account} alerts={{ blocked: false, onTurnOn: () => {} }} />
     </Screen>
   );
 }

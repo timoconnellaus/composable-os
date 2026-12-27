@@ -56,6 +56,9 @@ export function describePrompt(
     filters.some((f) => f.type === "user")
       ? "The owner parameter may be null: write `(:owner IS NULL OR owner_id = :owner)`."
       : "",
+    ...filters
+      .filter((f) => f.type === "location")
+      .map((f) => `The ${f.id} parameter is a location id or null for all: compare it as above.`),
     "Rules: SELECT or WITH only; no positional ? parameters; quote aliases that are SQL keywords;",
     "this is Postgres: timestamps are timestamptz (group months with to_char(created_at, 'YYYY-MM')); multi-valued",
     "columns (emails, tags) are JSON arrays. Prefer COUNT(*) AS value. Keep it fast: filter on",

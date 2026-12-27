@@ -9,9 +9,12 @@ export const ArrowRight = (_: IconProps) =>
 export const Check = (_: IconProps) => createElement("rn-icon", { "data-icon": "check" });
 export const ChevronRight = (_: IconProps) =>
   createElement("rn-icon", { "data-icon": "chevron-right" });
+export const Repeat = (_: IconProps) => createElement("rn-icon", { "data-icon": "repeat" });
 export const Delete = (_: IconProps) => createElement("rn-icon", { "data-icon": "delete" });
 export const ChevronLeft = (_: IconProps) =>
   createElement("rn-icon", { "data-icon": "chevron-left" });
+export const GripVertical = (_: IconProps) =>
+  createElement("rn-icon", { "data-icon": "grip-vertical" });
 export const Minus = (_: IconProps) => createElement("rn-icon", { "data-icon": "minus" });
 export const Plus = (_: IconProps) => createElement("rn-icon", { "data-icon": "plus" });
 export const Search = (_: IconProps) => createElement("rn-icon", { "data-icon": "search" });

@@ -48,10 +48,16 @@ export const MODULE_STATE = {
   "apps/app/src/components/screens/screens.tsx#loadedScreens": ["call", BROWSER],
   "apps/app/src/components/screens/screens.tsx#loadingScreens": ["call", BROWSER],
   "apps/app/src/components/views/object-views.tsx#askedFor": ["call", BROWSER],
+  // The way back from a record and search's "Opened lately" (ADR 2700): never written to the browser.
+  "apps/app/src/lib/back-trail.ts#trails": ["call", BROWSER],
+  "apps/app/src/lib/back-trail.ts#opened": ["call", BROWSER],
+  "apps/app/src/lib/back-trail.ts#whose": ["call", BROWSER],
   // The tab's one live socket and the queries it watches (stage 74 step 3).
   "apps/app/src/lib/live.ts#hub": ["call", BROWSER],
   "apps/app/src/lib/live.ts#liveKeys": ["call", BROWSER],
   "apps/app/src/lib/live.ts#keyListeners": ["call", BROWSER],
+  // What the open screens read, by the page's own QueryClient (ADR 2900).
+  "apps/app/src/lib/open-screens.ts#byClient": ["call", BROWSER],
   "apps/app/src/lib/scroll-memory.ts#offsets": ["call", BROWSER],
   "apps/app/src/routes/_app/settings/checklists.tsx#nextKey": ["call", BROWSER],
   "apps/app/src/routes/_app/settings/notes.tsx#nextRow": ["call", BROWSER],
@@ -63,6 +69,7 @@ export const MODULE_STATE = {
     "call",
     BROWSER,
   ],
+  "packs/offers/blocks/offers-editor/offers.tsx#justSaved": ["call", BROWSER],
 
   // --- apps/app: the server's --------------------------------------------------------------
   "apps/app/src/server/live/upgrade.ts#offers": [
@@ -127,6 +134,7 @@ export const MODULE_STATE = {
     "independent",
     "under pnpm dev, the one restart of the host after an edit; never in a deployment",
   ],
+  "packages/core/src/repeats/made.ts#made": ["independent", CODE],
   "packages/core/src/held.ts#process_": [
     "independent",
     "the process's held work, which shutdown waits for; no record",
@@ -455,6 +463,18 @@ export const MODULE_STATE = {
     "the SDK's test harness's id counter; never in a Worker",
   ],
 
+  "packages/gatekeeper-push/src/fake.ts#ledger": [
+    "independent",
+    "the fake push provider's phones (what they showed): development and tests only, never on a host of many clients (ADR 2080)",
+  ],
+  "packages/gatekeeper-push/src/direct.ts#tokens": [
+    "independent",
+    "the signed tokens for Apple and Google, by the key they were made with (two keys never share one); the provider is never on a host of many clients (ADR 2080)",
+  ],
+  "packages/gatekeeper-push/src/direct.ts#sessions": [
+    "independent",
+    "Apple's open connection by its address: a socket, no record; each call carries its own token",
+  ],
   "packages/gatekeeper-text/src/fake.ts#ledger": [
     "independent",
     "the fake text provider's phones (what it sent, the codes): development and tests only, never on a host of many clients (ADR 0616)",

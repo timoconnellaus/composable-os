@@ -6,12 +6,17 @@
 // screen shows its answer and its refusals, and never works one out.
 import {
   type ClientHolding,
+  createPhotoUpload,
+  type DeviceKeep,
   dateIn,
   formatClock,
   formatDay,
   type PackClient,
+  type PhotosOperations,
+  type PhotoUpload,
   packHooks,
   plural,
+  readKeeping,
   say,
   type UseMutation,
   type UseQuery,
@@ -19,29 +24,31 @@ import {
 import type { z } from "@composable-os/sdk";
 import type {
   checkItem,
-  gymPost,
   putBack,
   removeAndPause,
   removeIt,
   starterWords,
   toCheck,
 } from "../check.ts";
-import { REASONS, type Reason } from "../names.ts";
+import type { feed } from "../feed.ts";
+import type { changeGymPost, gymPost, gymPosts, takeDownGymPost } from "../gym-posts.ts";
+import { PHOTOS, REASONS, type Reason } from "../names.ts";
 import type {
   askAgain,
   block,
   blocked,
   comment,
   comments,
-  feed,
   groups,
   join,
   leave,
   like,
   report,
   rulesRead,
+  showMe,
   takeBack,
   unblock,
+  whatOthersSee,
   write,
 } from "../tools.ts";
 
@@ -57,6 +64,27 @@ export type SettingValue = string | number | boolean | null;
 export interface ExtensionSettings {
   extension: string;
   values: Record<string, SettingValue>;
+}
+
+/** A photo someone in it asked to be taken down, as core's `photo.toCheck` answers it. */
+export interface PhotoToCheck {
+  id: string;
+  /** Its addresses on the host, for whoever is looking and only for a few minutes. */
+  url: string;
+  smallUrl: string | null;
+  /** The record it is on. */
+  object: string;
+  record: string;
+  askedAt: string;
+  askedByName: string | null;
+  /** Null: the business added it. */
+  addedBy: { id: string; name: string | null } | null;
+  hidden: boolean;
+}
+/** Whether children's accounts may share photos, and what is said beside the switch. */
+export interface PhotoSettings {
+  childrenMayShare: boolean;
+  warning: string;
 }
 
 /** The operations this entry calls, as the generated client types them. */
@@ -82,7 +110,13 @@ export type CommunityOperations = {
   "x.community.removeIt": Write<typeof removeIt>;
   "x.community.putBack": Write<typeof putBack>;
   "x.community.removeAndPause": Write<typeof removeAndPause>;
+  "x.community.whatOthersSee": Read<typeof whatOthersSee>;
+  "x.community.showMe": Write<typeof showMe>;
   "x.community.gymPost": Write<typeof gymPost>;
+  "x.community.gymPosts": Read<typeof gymPosts>;
+  "x.community.changeGymPost": Write<typeof changeGymPost>;
+  "x.community.takeDownGymPost": Write<typeof takeDownGymPost>;
+  "photo.checkUpload": PhotosOperations["photo.checkUpload"];
   "extensionSettings.list": {
     kind: "query";
     input: { extension?: string };
@@ -92,6 +126,19 @@ export type CommunityOperations = {
     kind: "mutation";
     input: { extension: string; values: Record<string, SettingValue> };
     output: ExtensionSettings;
+  };
+  "photo.toCheck": {
+    kind: "query";
+    input: Record<string, never>;
+    output: { items: PhotoToCheck[] };
+  };
+  "photo.putBack": { kind: "mutation"; input: { id: string }; output: { id: string } };
+  "photo.remove": { kind: "mutation"; input: { id: string }; output: { id: string } };
+  "photo.settings.get": { kind: "query"; input: Record<string, never>; output: PhotoSettings };
+  "photo.settings.set": {
+    kind: "mutation";
+    input: { childrenMayShare: boolean };
+    output: PhotoSettings;
   };
 };
 
@@ -106,6 +153,11 @@ export type Removed = Feed["removed"][number];
 export type Comment = Out<"x.community.comments">["comments"][number];
 export type Group = Out<"x.community.groups">["groups"][number];
 export type FeedInput = In<"x.community.feed">;
+export type WhatOthersSee = Out<"x.community.whatOthersSee">;
+/** One place someone can choose to be shown. */
+export type ShownWhere = keyof In<"x.community.showMe">;
+export type GymPosts = Out<"x.community.gymPosts">;
+export type GymPost = GymPosts["posts"][number];
 export type CheckItem = Out<"x.community.toCheck">["items"][number];
 export type CheckDetail = Out<"x.community.checkItem">;
 export type Kind = CheckItem["kind"];
@@ -114,6 +166,11 @@ export type { Reason };
 export type CommunityClient = PackClient<CommunityOperations>;
 
 // --- Plain functions (display only) --------------------------------------------------------------
+
+export { initials } from "@composable-os/client";
+
+/** The most photos on one post. */
+export const MOST_PHOTOS = PHOTOS.length;
 
 /** The reasons offered on a report of someone's words, in order. */
 export const OFFERED_REASONS = REASONS.filter((reason) => reason.value !== "in_photo");
@@ -142,15 +199,6 @@ export function whenSaid(
   return `${day}, ${formatClock(iso, zone)}`;
 }
 
-/** The one or two letters in the circle beside a name. */
-export function initials(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  const letters = [words[0], words.length > 1 ? words.at(-1) : undefined].map(
-    (word) => [...(word ?? "")][0] ?? "",
-  );
-  return letters.join("").toLocaleUpperCase();
-}
-
 /** The first name alone: "Tom F" is "Tom", as the block and its notice say it. */
 export const firstName = (name: string): string => name.trim().split(/\s+/)[0] || name;
 
@@ -172,6 +220,9 @@ const REFUSALS = [
   "business",
   "blocked_word",
   "house_rules",
+  "photos_off",
+  "child_no_sharing",
+  "empty",
 ] as const;
 export type RefusalKind =
   | (typeof REFUSALS)[number]
@@ -243,25 +294,63 @@ export const COMMUNITY_HOOKS_CALL = {
   useRemoveIt: ["x.community.removeIt"],
   usePutBack: ["x.community.putBack"],
   useRemoveAndPause: ["x.community.removeAndPause"],
+  useWhatOthersSee: ["x.community.whatOthersSee"],
+  useShowMe: ["x.community.showMe"],
   useGymPost: ["x.community.gymPost"],
+  useGymPosts: ["x.community.gymPosts"],
+  useChangeGymPost: ["x.community.changeGymPost"],
+  useTakeDownGymPost: ["x.community.takeDownGymPost"],
+  // With gymPost, which only staff hold: a member's app sends with its own session's headers.
+  useSendPhoto: ["photo.checkUpload", "x.community.gymPost"],
   useSettings: ["extensionSettings.list"],
   useSaveSettings: ["extensionSettings.update"],
+  usePhotosToCheck: ["photo.toCheck"],
+  usePutPhotoBack: ["photo.putBack"],
+  useRemovePhoto: ["photo.remove"],
+  usePhotoSettings: ["photo.settings.get"],
+  useSavePhotoSettings: ["photo.settings.set"],
 } as const;
 
-/** `const community = createCommunityHooks({ useQuery, useMutation }, api)`. */
+/**
+ * `const community = createCommunityHooks({ useQuery, useMutation }, api, keep)`: with `keep`, an
+ * app opens on the last posts it read when there is no signal, and takes them off the phone when
+ * the person signs out.
+ */
 export function createCommunityHooks<C extends ClientHolding>(
   react: { useQuery: UseQuery; useMutation: UseMutation },
   client: C,
+  keep?: DeviceKeep,
 ) {
-  return packHooks(client, COMMUNITY_HOOKS_CALL, (api: CommunityClient) => allHooks(react, api));
+  return packHooks(client, COMMUNITY_HOOKS_CALL, (api: CommunityClient) =>
+    allHooks(react, api, keep, () =>
+      createPhotoUpload(client as Parameters<typeof createPhotoUpload>[0], {
+        baseUrl: api.baseUrl ?? "",
+      }),
+    ),
+  );
 }
 
 function allHooks(
   { useQuery, useMutation }: { useQuery: UseQuery; useMutation: UseMutation },
   api: CommunityClient,
+  keep: DeviceKeep | undefined,
+  upload: () => PhotoUpload,
 ) {
   return {
-    useFeed: (input: FeedInput = {}) => useQuery(api.query("x.community.feed", input)),
+    /**
+     * A page of the feed; `null` asks for none. `keptAt` is since when, on the first page of
+     * everything kept on the device from before the signal went.
+     */
+    useFeed(input: FeedInput | null = {}) {
+      const call = api.query("x.community.feed", input ?? {});
+      const kept = input && !input.cursor && !input.only ? keep : undefined;
+      return useQuery({
+        ...call,
+        queryFn: async (): Promise<Feed & { keptAt?: string | null }> =>
+          kept ? readKeeping(call.queryFn, kept) : call.queryFn(),
+        enabled: input !== null,
+      });
+    },
     /** The comments on a post, while it is open (`null`: none is). */
     useComments: (postId: string | null) =>
       useQuery({
@@ -292,9 +381,22 @@ function allHooks(
     useRemoveIt: () => useMutation(api.mutation("x.community.removeIt")),
     usePutBack: () => useMutation(api.mutation("x.community.putBack")),
     useRemoveAndPause: () => useMutation(api.mutation("x.community.removeAndPause")),
+    useWhatOthersSee: () => useQuery(api.query("x.community.whatOthersSee", {})),
+    useShowMe: () => useMutation(api.mutation("x.community.showMe")),
     useGymPost: () => useMutation(api.mutation("x.community.gymPost")),
+    useGymPosts: () => useQuery(api.query("x.community.gymPosts", {})),
+    useChangeGymPost: () => useMutation(api.mutation("x.community.changeGymPost")),
+    useTakeDownGymPost: () => useMutation(api.mutation("x.community.takeDownGymPost")),
+    /** Sends a photo for a post of the business's, from a page on the host's own site. */
+    useSendPhoto: upload,
     useSettings: () => useQuery(api.query("extensionSettings.list", { extension: "community" })),
     useSaveSettings: () => useMutation(api.mutation("extensionSettings.update")),
+    /** Photos someone in them asked to be taken down, whichever record each is on. */
+    usePhotosToCheck: () => useQuery(api.query("photo.toCheck", {})),
+    usePutPhotoBack: () => useMutation(api.mutation("photo.putBack")),
+    useRemovePhoto: () => useMutation(api.mutation("photo.remove")),
+    usePhotoSettings: () => useQuery(api.query("photo.settings.get", {})),
+    useSavePhotoSettings: () => useMutation(api.mutation("photo.settings.set")),
   };
 }
 

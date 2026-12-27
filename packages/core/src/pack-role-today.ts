@@ -38,6 +38,15 @@ export function readLimited(limits: TodayLimits | null | undefined): string[] {
     .map(([object]) => object);
 }
 
+/** What a limit holding changes only leaves open beside a change to a record on today. */
+const OPEN_READS = [
+  "record.get",
+  "record.list",
+  "record.create",
+  "capacity.entry",
+  "bring.options",
+];
+
 /** How far around now the candidates are read (local today in any zone, and running classes). */
 const BEFORE_MS = 3 * 86_400_000;
 const AFTER_MS = 2 * 86_400_000;
@@ -216,10 +225,9 @@ export async function holdRoleToday(
   if (!plan) throw refuse();
   if (changesOnly(limits[object] as TodayLimit)) {
     // Reads and new records are open; a change only to a record on today. `capacity.entry` reads
-    // when the person being booked in may take a place (ADR 2131).
-    if (["record.get", "record.list", "record.create", "capacity.entry"].includes(operation)) {
-      return input;
-    }
+    // when the person being booked in may take a place (ADR 2131); `bring.options`, what they need
+    // to bring (ADR 2390).
+    if (OPEN_READS.includes(operation)) return input;
     if (operation === "record.update") {
       const id = String(record.id ?? "");
       if (!(await reachable(db, object, plan, id, now))) {

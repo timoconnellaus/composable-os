@@ -83,29 +83,30 @@ export async function requestDueRefund(
       ? ((await refundablePayments(ctx, order.id)).find((p) => p.paymentRef === due.payment_ref)
           ?.refundable ?? 0)
       : null;
-    // Part of a whole order (the rest came back as credit): less what staff refunded meanwhile.
-    const part =
-      due.amount && !due.payment_ref
+    // With an amount and no payment, what goes back of the whole order (a joining fee is kept, ADR
+    // 2214; part came back as credit, ADR 2242), less what has gone back or been asked for
+    // already of the payments the order counted (a duplicate is owed on its own).
+    const whole =
+      !due.payment_ref && due.amount
         ? due.amount -
-          (order.total -
-            (await refundablePayments(ctx, order.id, "applied")).reduce(
-              (sum, p) => sum + p.refundable,
-              0,
-            ))
+          (await refundablePayments(ctx, order.id, "applied")).reduce(
+            (sum, p) => sum + p.paid - p.refundable,
+            0,
+          )
         : null;
-    if (part !== null && part <= 0) {
+    if (whole !== null && whole <= 0) {
       const note = "Everything owed on this order has been refunded or asked for";
       mark("skipped", note);
       return { state: "skipped", refunds: [], note };
     }
-    const amount = part ?? (left !== null && due.amount ? Math.min(due.amount, left) : undefined);
+    const amount = whole ?? (left !== null && due.amount ? Math.min(due.amount, left) : undefined);
     const asked = await requestRefund(ctx, order, {
       reason: due.reason,
       // What credit paid goes back at once: no money leaves the business.
       credit: true,
       refundId: (n) => `${prefix}${n}`,
       ...(due.payment_ref ? { paymentRef: due.payment_ref } : {}),
-      ...(part === null ? {} : { outcome: "applied" as const }),
+      ...(whole === null ? {} : { outcome: "applied" as const }),
       ...(amount ? { amount } : {}),
     });
     if (asked.refunds.some((r) => r.pendingActionId === null)) {

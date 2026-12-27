@@ -1,0 +1,49 @@
+{
+  "name": "Back to where you were",
+  "description": "Opens a member from the list of everyone and goes back with the link that names it, then opens Settings and comes back to the gym.",
+  "size": "1280x800",
+  "url": "http://localhost:5290/sign-in",
+  "before": [
+    {
+      "click": "css:[data-testid=dev-quick-sign-in] button"
+    },
+    {
+      "wait": "css:[data-cos='part:side-areas']"
+    },
+    {
+      "click": "css:[data-cos='part:side-area-members']"
+    },
+    {
+      "wait": 3000
+    }
+  ],
+  "steps": [
+    {
+      "wait": 1000
+    },
+    {
+      "click": "css:main a[href*='/people/']",
+      "pause": 3000
+    },
+    {
+      "click": "css:[data-testid=record-page] a[href='/people']",
+      "pause": 2000
+    },
+    {
+      "click": "css:[data-cos='part:side-settings']",
+      "pause": 2500
+    },
+    {
+      "click": "css:[data-cos='part:side-back']",
+      "pause": 2500
+    }
+  ],
+  "video": {
+    "seconds": 17.4,
+    "w": 1728,
+    "h": 1080,
+    "recordedAt": "2026-12-26T22:33:35.076Z",
+    "flow": "ce867ae4dadaba146bbbda5c01950b4d2dc8ad32ae0489dcfe24fe500a7a9475",
+    "files": {}
+  }
+}

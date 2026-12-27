@@ -77,13 +77,16 @@ Not here: videos, checking pictures by AI, progress photos (stage 93).
 1. The host: the store, the picture maker, the operations and the route.
 2. The phone: the client's upload, the parts, and Expo's camera and picker behind them.
 
+**Since stage 156 (2026-12-25)** a profile picture is seen by other members where its person is shown
+to them (ADR 2160), and a gym can switch members' photos in posts off.
+
 ## Status
 
 Spec agreed (owner, 2026-12-25).
 
 - **Step 1** — built — PR #1299 — The host: the store, the picture maker, the operations and the
-  route; migration 2300, ADRs 2100-2102. The list of photos to check and the children's switch have
-  no screen yet (the Community piece)
+  route; migration 2300, ADRs 2100-2102. The list of photos to check and the children's switch are
+  on the Community pack's screens (stage 149, step 3)
 
 - **Step 2** — built — PR #1299 — The phone: the client's sending and hooks, and the
   `native-photos` block with Expo's camera and pickers. Left: a try on a real phone

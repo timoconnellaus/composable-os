@@ -311,6 +311,7 @@ export function WeekByPersonView({
           (!open && !choosing && sick && !none)) && (
           <PageHeader
             className="self-stretch max-md:hidden"
+            dated
             title={title}
             count={false}
             actions={
@@ -332,6 +333,7 @@ export function WeekByPersonView({
         {!open && !choosing && !sick && !none && (
           <PageHeader
             className="self-stretch md:hidden"
+            dated
             title={title2}
             count={false}
             actions={
@@ -349,6 +351,7 @@ export function WeekByPersonView({
         {open && (
           <PageHeader
             className="self-stretch md:hidden"
+            dated
             title={title3}
             count={false}
             actions={
@@ -366,6 +369,7 @@ export function WeekByPersonView({
         {choosing && (
           <PageHeader
             className="self-stretch max-md:hidden"
+            dated
             title={title}
             count={false}
             actions={
@@ -384,9 +388,11 @@ export function WeekByPersonView({
           />
         )}
         {((!open && choosing && !sick && !none) || (!open && !choosing && !sick && none)) && (
-          <PageHeader className="self-stretch md:hidden" title={title2} count={false} />
+          <PageHeader className="self-stretch md:hidden" dated title={title2} count={false} />
         )}
-        {none && <PageHeader className="self-stretch max-md:hidden" title={title} count={false} />}
+        {none && (
+          <PageHeader className="self-stretch max-md:hidden" dated title={title} count={false} />
+        )}
       </>
       <div
         className={cn(

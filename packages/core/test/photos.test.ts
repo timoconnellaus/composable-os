@@ -748,7 +748,14 @@ describe("taking one down", () => {
     const item = (await ok("photo.toCheck", {}, admin)).items.find(
       (i: { id: string }) => i.id === photo,
     );
-    expect(item).toMatchObject({ object: NOTICE, askedBy: mate.personId, hidden: true });
+    // Added by staff, so by nobody; and whoever checks reads who asked.
+    expect(item).toMatchObject({
+      object: NOTICE,
+      askedBy: mate.personId,
+      askedByName: expect.stringMatching(/^mate/),
+      addedBy: null,
+      hidden: true,
+    });
     expect((await fetchAs(admin, item.url)).status).toBe(200);
 
     await ok("photo.putBack", { id: photo }, admin);
@@ -762,6 +769,14 @@ describe("taking one down", () => {
     expect((await ok("photo.toCheck", {}, admin)).items.map((i: { id: string }) => i.id)).toContain(
       photo,
     );
+
+    const theirs = await post();
+    await ok("photo.takeDown", { id: theirs.photo }, stranger);
+    expect(
+      (await ok("photo.toCheck", {}, admin)).items.find(
+        (i: { id: string }) => i.id === theirs.photo,
+      ),
+    ).toMatchObject({ addedBy: { id: writer.personId, name: expect.stringMatching(/^writer/) } });
 
     const [row] = await rows("id = ?", photo);
     await ok("photo.remove", { id: photo }, admin);
@@ -953,6 +968,7 @@ describe("a photo on a post in a group (ADR 2090)", () => {
       settings: {
         ...given.settings,
         holders: { type: "boolean", label: "Only people with a plan", default: false },
+        sharePhotos: { type: "boolean", label: "Share photos", default: true },
       },
       objects: {
         ...given.objects,
@@ -964,7 +980,11 @@ describe("a photo on a post in a group (ADR 2090)", () => {
             read: [...posts.customer.read, "photo"],
             write: [...(posts.customer.write ?? []), "photo"],
           },
-          circle: { ...posts.circle, read: [...posts.circle.read, "photo"] },
+          circle: {
+            ...posts.circle,
+            read: [...posts.circle.read, "photo"],
+            photos: { fields: ["photo"], on: "sharePhotos" },
+          },
         },
       },
     } as typeof given;
@@ -1017,5 +1037,25 @@ describe("a photo on a post in a group (ADR 2090)", () => {
     );
     expect(await opens(mate, photo)).toBe(false);
     expect(await opens(writer, photo)).toBe(true);
+  });
+
+  it("is refused while the business has people's photos off; words still go", async () => {
+    const share = (on: boolean) =>
+      invoke(
+        "extensionSettings.update",
+        { extension: circle, values: { sharePhotos: on } },
+        context(admin),
+      );
+    const post = (values: Record<string, unknown>) =>
+      ["fixture.myCreate", { object: GROUP_POST, values }, writer] as const;
+    await share(false);
+    const photo = await add(writer);
+    expect(await errorOf(...post({ words: "Hi", photo }))).toMatchObject({
+      code: "forbidden",
+      details: { reason: "photos_off" },
+    });
+    await ok(...post({ words: "Hi" }));
+    await share(true);
+    await ok(...post({ words: "Hi", photo }));
   });
 });

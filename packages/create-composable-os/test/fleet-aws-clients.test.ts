@@ -622,7 +622,7 @@ describe("a product's domain, shared by its customers (stage 133, ADR 1820)", ()
     // What is left for a person to do is said: the old records, and the address its emails link to.
     const said = w.out.lines.join("\n");
     expect(said).toContain(`the CNAME north-gym.${GYMS} and the TXT _cos-client.north-gym.${GYMS}`);
-    expect(said).toMatch(new RegExp(`Routine email.*https://north-gym\\.${NEXT}`));
+    expect(said).toMatch(new RegExp(`Settings, Messages.*https://north-gym\\.${NEXT}`));
     // Nothing of the old address is left at CloudFront either.
     expect([...w.aws.tenants.values()].map((t) => t.domain).sort()).toEqual([
       `north-gym-desk.${NEXT}`,

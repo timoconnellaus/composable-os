@@ -1,7 +1,8 @@
 // Settings → Notifications (stage 6b, ADR 0172): your own preferences. For each notification type,
-// whether it also reaches you by email or Slack DM (in-app is always on), and the daily digest in
+// whether it also reaches you by email, Slack DM or on your phone (in-app is always on), and the daily digest in
 // the app (on by default) and by email (ADR 0206). A change saves at once. Channels an admin has
 // not set up yet are shown but disabled. Admins also get links to the org's delivery settings and Slack channel routes.
+// Mock-up of the Phone column: .kim/mockups/gym/phone-alerts/.
 import type { CoreOutput } from "@composable-os/core";
 import {
   Card,
@@ -45,6 +46,12 @@ const CHANNELS: { id: Channel; label: string }[] = [
   { id: "slack", label: "Slack DM" },
 ];
 
+/**
+ * Alerts on the staff member's own phone (stage 148): a column once this deployment sends them. Until
+ * then nothing here can turn them on, so nothing is said of them.
+ */
+const PHONE = { id: "push", label: "Phone" } as const satisfies { id: Channel; label: string };
+
 const CATEGORY_LABELS: Record<string, string> = {
   approvals: "Approvals",
   automations: "Automations",
@@ -59,7 +66,7 @@ function NotificationSettingsPage() {
     <PageLayout
       title="Notifications"
       back={{ to: "/settings", label: "Settings" }}
-      description="Every notification shows in the app. Choose which also reach you by email or Slack, and whether you get a daily digest."
+      description="Every notification shows in the app. Choose which also reach you another way, and whether you get a daily digest."
     >
       <div className="grid gap-6">
         {prefs.isPending ? (
@@ -84,6 +91,7 @@ function NotificationSettingsPage() {
 
 function PreferencesCard({ prefs, isAdmin }: { prefs: Preferences; isAdmin: boolean }) {
   const save = useOpMutation("notification.setPreferences");
+  const shown = prefs.available.push ? [...CHANNELS, PHONE] : CHANNELS;
   const unavailable = CHANNELS.filter((c) => !prefs.available[c.id]);
 
   async function toggle(row: TypeRow, channel: Channel, on: boolean) {
@@ -107,6 +115,9 @@ function PreferencesCard({ prefs, isAdmin }: { prefs: Preferences; isAdmin: bool
         <CardTitle>Where notifications reach you</CardTitle>
         <CardDescription>
           In-app is always on. Email and Slack messages go out through the org's connections.
+          {prefs.available.push
+            ? " Phone alerts go to each phone you are signed in on, and wait through quiet hours."
+            : ""}
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
@@ -142,7 +153,7 @@ function PreferencesCard({ prefs, isAdmin }: { prefs: Preferences; isAdmin: bool
                 >
                   In-app
                 </TableHead>
-                {CHANNELS.map((c) => (
+                {shown.map((c) => (
                   <TableHead
                     key={c.id}
                     scope="col"
@@ -158,7 +169,7 @@ function PreferencesCard({ prefs, isAdmin }: { prefs: Preferences; isAdmin: bool
                 <TableRow>
                   <TableHead
                     scope="rowgroup"
-                    colSpan={4}
+                    colSpan={shown.length + 2}
                     className="bg-muted/20 px-3 pt-2 pb-1 text-left text-xs font-medium tracking-wide text-muted-foreground uppercase whitespace-normal"
                   >
                     {CATEGORY_LABELS[category] ?? category}
@@ -177,7 +188,7 @@ function PreferencesCard({ prefs, isAdmin }: { prefs: Preferences; isAdmin: bool
                       <TableCell className="hidden px-2 py-2 text-center sm:table-cell whitespace-normal">
                         <Checkbox checked disabled aria-label={`${row.label} in-app (always on)`} />
                       </TableCell>
-                      {CHANNELS.map((c) => (
+                      {shown.map((c) => (
                         <TableCell key={c.id} className="px-2 py-2 text-center whitespace-normal">
                           <Checkbox
                             checked={row.channels.includes(c.id)}
@@ -199,7 +210,7 @@ function PreferencesCard({ prefs, isAdmin }: { prefs: Preferences; isAdmin: bool
 }
 
 function channelLabel(channel: Channel): string {
-  return CHANNELS.find((c) => c.id === channel)?.label.toLowerCase() ?? channel;
+  return [...CHANNELS, PHONE].find((c) => c.id === channel)?.label.toLowerCase() ?? channel;
 }
 
 function DigestCard({ prefs }: { prefs: Preferences }) {

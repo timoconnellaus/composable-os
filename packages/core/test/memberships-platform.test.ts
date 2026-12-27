@@ -525,7 +525,7 @@ describe("a subscription's grant follows it (recurring.grants, ADR 0510)", () =>
     expect(refused.details).toMatchObject({ rule: "allowance" });
   });
 
-  it("staff start one paid by one Person and held by another; a customer cannot name a holder", async () => {
+  it("staff start one paid by one Person and held by another; a customer cannot name someone who is not their child", async () => {
     const parent = await createBuyer(admin, "parent");
     const child = await run<{ id: string }>("person.create", { givenName: "Child" }, staff());
     const started = await run<{ subscriptionId: string }>(
@@ -562,7 +562,7 @@ describe("a subscription's grant follows it (recurring.grants, ADR 0510)", () =>
         as(parent),
       ),
     );
-    expect(refused).toMatchObject({ code: "invalid_input", details: { rule: "staff_input" } });
+    expect(refused).toMatchObject({ code: "not_found" });
     expect(gw.subscriptions.at(-1)?.subscriptionId).toBe(started.subscriptionId);
   });
 
@@ -1216,7 +1216,7 @@ describe("dropping what a plan grants (review 7)", () => {
 });
 
 describe("staff-only input (review 9)", () => {
-  it("a customer cannot pass holderPersonId, and their contract does not offer it", async () => {
+  it("a customer names only a child linked to them, and is told of nobody else (ADR 2231)", async () => {
     const buyer = await createBuyer(admin, "staffinput");
     const refused = await refusal(
       run(
@@ -1225,17 +1225,7 @@ describe("staff-only input (review 9)", () => {
         as(buyer),
       ),
     );
-    expect(refused.details).toMatchObject({ rule: "staff_input" });
-    const { buildContract, contractFor, coreRegistry } = await import("../src/index.ts");
-    const contract = buildContract(coreRegistry.list());
-    const props = (audience: "staff" | "customer" | "public") =>
-      Object.keys(
-        (contractFor(contract, audience).operations.find((o) => o.name === "subscription.start")
-          ?.input.properties as Record<string, unknown>) ?? {},
-      );
-    expect(props("staff")).toContain("holderPersonId");
-    expect(props("customer")).not.toContain("holderPersonId");
-    expect(props("public")).not.toContain("holderPersonId");
+    expect(refused).toMatchObject({ code: "not_found" });
   });
 });
 

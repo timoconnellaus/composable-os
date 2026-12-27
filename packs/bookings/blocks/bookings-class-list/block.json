@@ -14,12 +14,14 @@
   "files": ["class-list.tsx", "class-list-view.tsx", "LICENSE"],
   "dependsOn": [
     "bookings-misses",
-    "ui-button",
+    "bookings-one-to-one-parts",
     "ui-badge",
-    "ui-field",
-    "ui-empty-state",
+    "ui-button",
     "ui-checkbox",
+    "ui-empty-state",
+    "ui-field",
     "ui-page-layout",
+    "ui-page-skeleton",
     "ui-queue"
   ],
   "packages": {

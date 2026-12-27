@@ -56,8 +56,7 @@ coordinator as best practice the same day). Build may start.
   Not built: a real provider module (with the first business's account, step 8); STOP is kept in
   `core_text_stop`, which step 5's suppression list reads for texts.
 
-- **Step 4** — not built — needs: step 1 — Push gatekeeper (prove the Worker reaches both push
-  services first), devices, the template's app, staff push.
+- **Step 4** — superseded — by stage 148 — Push gatekeeper, devices, the template's app, staff push
 
 - **Step 5** — built — PR #451 — The consent register,
   `contactDecision`, `stopLink`, `contact.stop`, the List-Unsubscribe headers, contact preferences
@@ -722,7 +721,7 @@ Block **BB**: migrations 0910 to 0929, ADRs 0670 to 0679. Expected:
   kinds). Built in step 1. `core_subscription`'s card expiry and sent markers were left to step 2,
   which owns their design: it takes the block's next free number (0915).
 - **0911**: `core_text_spend`, `core_phone_check`.
-- **0912**: `core_push_device`.
+- **0912**: not used: `core_push_device` is migration 2280 (stage 148).
 - **0913**: `core_contact_choice`, `core_contact_suppression`.
 - **0914**: `core_message_wording`.
 
@@ -735,8 +734,7 @@ ADRs the build writes:
 - **0672**: The text gatekeeper: the provider as a swappable connector on the business's own
   account, queue classes, the pending pool, STOP, START and HELP, the monthly limit.
 - **0673**: Which number is textable: marks on phone numbers, checking by code.
-- **0674**: Push: the push gatekeeper, app devices on device sessions, staff push (closes the
-  architecture's "not decided").
+- **0674**: not used. Push is ADRs 2080 to 2083 (stage 148, 2026-12-25).
 - **0675**: Consent to be contacted: purposes, the register, `contactDecision`, the stop link and the
   public `contact.stop` (the seam for Journeys, the inbox and Reviews).
 - **0676**: Quiet hours and urgent messages.

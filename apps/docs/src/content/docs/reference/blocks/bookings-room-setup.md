@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [bookings](/packs/bookings/screens/) |
 | Add it | `cos add bookings-room-setup` |
 | Files | `setup.tsx`, `edit.tsx`, `prices.tsx`, `draft.ts`, `preview.tsx`, `LICENSE` |
-| Depends on | [bookings-one-to-one-parts](/reference/blocks/bookings-one-to-one-parts/), [ui-ages-pick](/reference/blocks/ui-ages-pick/), [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-item](/reference/blocks/ui-item/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-picker](/reference/blocks/ui-picker/), [ui-select](/reference/blocks/ui-select/), [ui-setting-sentence](/reference/blocks/ui-setting-sentence/), [ui-textarea](/reference/blocks/ui-textarea/), [ui-toggle-group](/reference/blocks/ui-toggle-group/), [ui-weekly-times](/reference/blocks/ui-weekly-times/) |
+| Depends on | [bookings-one-to-one-parts](/reference/blocks/bookings-one-to-one-parts/), [ui-ages-pick](/reference/blocks/ui-ages-pick/), [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-item](/reference/blocks/ui-item/), [ui-needs-pick](/reference/blocks/ui-needs-pick/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-picker](/reference/blocks/ui-picker/), [ui-select](/reference/blocks/ui-select/), [ui-setting-sentence](/reference/blocks/ui-setting-sentence/), [ui-textarea](/reference/blocks/ui-textarea/), [ui-toggle-group](/reference/blocks/ui-toggle-group/), [ui-weekly-times](/reference/blocks/ui-weekly-times/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-bookings`, `lucide-react` |
 
 ## Operations it calls
@@ -25,6 +25,7 @@ Through its hooks; the host decides what each caller may do.
 
 - [`x.bookings.roomSetup`](/packs/bookings/tools/#roomsetup)
 - [`x.bookings.roomSave`](/packs/bookings/tools/#roomsave)
+- [`needs.choices`](/reference/operations/needs/#needschoices)
 - [`openingHours.get`](/reference/operations/openinghours/#openinghoursget)
 - [`openingHours.set`](/reference/operations/openinghours/#openinghoursset)
 

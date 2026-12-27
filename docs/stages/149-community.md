@@ -75,6 +75,9 @@ out on purpose), and the Home feed that puts posts beside what's on (16).
 1. The scope (ADR 2090).
 2. The pack, its screens and the gym.
 
+**Since stage 156 (2026-12-25)** the feed is on Home with news and photos, others see the writer's
+picture beside a post, and staff post from Your posts in Community.
+
 ## Status
 
 - **Step 1** — built — PR #1321 — The scope: the `circle`
@@ -83,5 +86,9 @@ out on purpose), and the Home feed that puts posts beside what's on (16).
 
 - **Step 2** — built — PR #1321 — The pack, its screens and the
   gym: posts, comments, likes, groups, reports, blocks, blocked words, house rules, To check and
-  the settings, off for every business. Left: the feed's place in the member app's tabs (piece
-  01), photos (10, 16), and the lawyer's look at the age rule and at who answers for members' posts
+  the settings, off for every business. Left: the feed's place in the member app's tabs and
+  photos in posts (16), and the lawyer's look at the age rule and at who answers for members' posts
+
+- **Step 3** — built — PR #1345 — Photos to check: a photo someone in it wants down is listed under
+  To check and on Today, to put back or delete, and the switch for children sharing photos is in the
+  settings, off. Left for 16: pausing whoever added a photo

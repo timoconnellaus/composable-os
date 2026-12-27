@@ -204,6 +204,15 @@ async function classesOf(link: "series" | "run", id: string) {
   return results;
 }
 
+/** The location a room is at, as it is stored. */
+const locationOf = async (room: string) =>
+  (
+    await rawSql.all<{ location: string }>(
+      `SELECT ${column(ROOM, "location")} AS location FROM ${table(ROOM)} WHERE id = ?`,
+      room,
+    )
+  )[0]?.location;
+
 let harbour: string;
 
 beforeAll(async () => {
@@ -285,6 +294,32 @@ describe("one location", () => {
     expect(booking.values.timezone).toBe(SYDNEY);
   });
 
+  it("an import that names no location puts its records at the only one, and leaves a later move alone", async () => {
+    const records = [{ key: "hall", values: { name: unique("Hall ") } }];
+    const dry = (await invoke("record.import", { object: ROOM, records, dryRun: true }, as())) as {
+      results: { outcome: string; problems: string[] }[];
+    };
+    expect(dry.results).toMatchObject([{ outcome: "created", problems: [] }]);
+    const done = (await invoke("record.import", { object: ROOM, records }, as())) as {
+      results: { id: string; outcome: string }[];
+    };
+    expect(done.results).toMatchObject([{ outcome: "created" }]);
+    expect(await locationOf(done.results[0]?.id as string)).toBe(MAIN_LOCATION_ID);
+    // The source never gave a location, so a second run finds nothing of its own changed.
+    expect(await invoke("record.import", { object: ROOM, records }, as())).toMatchObject({
+      results: [{ outcome: "unchanged" }],
+    });
+    const csv = `Name\n${unique("Loft ")}\n`;
+    const preview = (await invoke("import.records.preview", { object: ROOM, csv }, as())) as {
+      invalid: number;
+    };
+    expect(preview.invalid).toBe(0);
+    const made = (await invoke("import.records.commit", { object: ROOM, csv }, as())) as {
+      created: string[];
+    };
+    expect(await locationOf(made.created[0] as string)).toBe(MAIN_LOCATION_ID);
+  });
+
   it("fills records that existed before the field with the main location, again without change", async () => {
     const id = extId("fill");
     const before = manifest(id, {
@@ -349,6 +384,21 @@ describe("two locations", () => {
     ).id;
     const refused = await refusal(create(ROOM, { name: "Nowhere" }));
     expect(refused).toMatchObject({ code: "invalid_input", details: { field: "location" } });
+  });
+
+  it("an import with two open locations names what has no location", async () => {
+    expect(
+      await invoke(
+        "record.import",
+        { object: ROOM, records: [{ key: "yard", values: { name: unique("Yard ") } }] },
+        as(),
+      ),
+    ).toMatchObject({ results: [{ outcome: "invalid" }] });
+    const csv = `Name\n${unique("Attic ")}\n`;
+    expect(await invoke("import.records.preview", { object: ROOM, csv }, as())).toMatchObject({
+      invalid: 1,
+      rows: [{ errors: ["Location is required"] }],
+    });
   });
 
   it("a series at the second location makes classes at 06:00 there, either side of each clock change", async () => {

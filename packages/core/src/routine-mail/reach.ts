@@ -1,11 +1,12 @@
 // How a Person is reached by text or push (ADR 0670): the seam the send path asks, once per
 // recipient and channel, when a routine message is prepared. Which number is textable is
 // `textReach` (marks on phone numbers, a number checked by code, a STOP: ADR 0673, texts.ts);
-// which app devices a Person has registered (ADR 0674) is the push step's, and until it is built
-// nobody has a device, so a push row is kept as `no_channel` and its email goes as before. Each
-// answer costs a bounded number of statements (the cost test counts them).
+// whether they are signed in on the business's app is `pushReach` (ADR 2080, pushes.ts). One who is
+// not is `no_channel`, and their email goes as before. Each answer costs a bounded number of
+// statements (the cost test counts them).
 import type { CoreDatabase } from "@composable-os/db";
 import type { Kysely } from "kysely";
+import { pushReach } from "./pushes.ts";
 import { textReach } from "./texts.ts";
 
 export type Reached =
@@ -24,11 +25,5 @@ export interface ChannelReach {
   push(db: Kysely<CoreDatabase>, personId: string): Promise<Reached>;
 }
 
-/** No number is textable and no device registered yet: the text and push steps fill these in. */
-export const NO_REACH: ChannelReach = {
-  text: async () => ({ reason: "no number the host may text (texts are not available yet)" }),
-  push: async () => ({ reason: "no app device registered for push (push is not available yet)" }),
-};
-
-/** The host's reach: textable numbers (ADR 0673); no app device yet (the push step's). */
-export const HOST_REACH: ChannelReach = { text: textReach, push: NO_REACH.push };
+/** The host's reach: textable numbers (ADR 0673) and the app's phones (ADR 2080). */
+export const HOST_REACH: ChannelReach = { text: textReach, push: pushReach };

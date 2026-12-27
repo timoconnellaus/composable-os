@@ -8,6 +8,8 @@ import type { AgreementsSpec, HealthNotesSpec } from "./agreements.ts";
 import type { AllowanceSpec } from "./allowance.ts";
 import type { AutomationSpec } from "./automation.ts";
 import type { BillableSpec } from "./billable.ts";
+import type { BringOfSpec, BringSpec, GearSpec } from "./bring.ts";
+import type { WorksAtSpec } from "./by-location.ts";
 import type { CalendarEntrySpec } from "./calendar-entry.ts";
 import type { CancelRuleSpec } from "./cancel-rule.ts";
 import type { CapacitySpec, ClaimsSpec } from "./capacity.ts";
@@ -27,11 +29,13 @@ import type { FieldFormat } from "./manifest.ts";
 import type { MeasureSpec } from "./measures.ts";
 import type { MessageBlanksObjectSpec } from "./message-blanks.ts";
 import type { MineSpec } from "./mine.ts";
+import type { NeededSpec, NeedsSpec } from "./needs.ts";
 import type { OccupiesSpec } from "./occupies.ts";
 import type { PartiesSpec } from "./parties.ts";
 import type { PersonRulesSpec } from "./person-rules.ts";
 import type { QuotedSpec } from "./quoted.ts";
 import type { RecurringScheduleSpec } from "./recurring.ts";
+import type { RepeatsSpec } from "./repeats.ts";
 import type { RoutineMailModule, RoutineMailSpec } from "./routine-mail.ts";
 import type { SellableSpec } from "./sellable.ts";
 import type { StaffedSpec } from "./staffed.ts";
@@ -40,6 +44,7 @@ import type { StockMovesSpec, StockSpec } from "./stock.ts";
 import type { TeamSpec } from "./team.ts";
 import type { PackTier } from "./tier.ts";
 import type { UniqueSpec } from "./unique.ts";
+import type { JoinedSpec, WhoCanSpec } from "./who-can.ts";
 import type { WorkedOnSpec } from "./worked-on.ts";
 
 /** The contract version this SDK writes. The host accepts this and the previous version. */
@@ -125,6 +130,13 @@ interface FieldBase {
    * (ADR 0480). A gym's booking rules.
    */
   personApproves?: boolean;
+  /**
+   * Its value can differ at a location (ADR 2280): the record's is the usual one, and a person may
+   * give any location its own (`location.values.set`). The host reads the location's wherever a
+   * rule reads this field for something held there: a class type's late cancel for a class at
+   * Harbour Road. One plain value of your own object: a number, currency, boolean, select or text.
+   */
+  byLocation?: boolean;
   /**
    * States of the object's `states` in which the field does not change (stage 59, ADR 0865): a
    * write that changes it while the record is in one of them is refused, for every caller but the
@@ -452,6 +464,35 @@ export interface ObjectSpec {
    * against its class's type, on the day of the class. The host refuses it for every caller.
    */
   agesOf?: AgesOfSpec;
+  /** A thing people need (see GearSpec, ADR 2390): must have or nice to have; own, borrow or buy. */
+  gear?: GearSpec;
+  /** What people should bring and know before it (see BringSpec, ADR 2390). */
+  bring?: BringSpec;
+  /**
+   * A record that keeps what its person said about the gear (see BringOfSpec, ADR 2390). The host
+   * asks before a customer books, works out every price and writes them.
+   */
+  bringOf?: BringOfSpec;
+  /**
+   * Who can have it (see WhoCanSpec, ADR 2300): new people, people coming back, locals, people with
+   * proof, families, people on a plan. Asked by the host when someone buys it.
+   */
+  whoCan?: WhoCanSpec;
+  /**
+   * A record of it means its person has been here (see JoinedSpec, ADR 2300): a membership, a pass,
+   * a class attended. New and coming back are read from it.
+   */
+  joined?: JoinedSpec;
+  /**
+   * What someone must have first (see NeedsSpec, ADR 2170): the field that holds it. Checked when
+   * someone buys it, and on the records that name it with `agesOf`.
+   */
+  needs?: NeedsSpec;
+  /**
+   * A record of it is something a person can have and something else can need (see NeededSpec, ADR
+   * 2170): a level, a skill. Names the records that say who has it.
+   */
+  needed?: NeededSpec;
   /**
    * A health-note list (see HealthNotesSpec, ADR 0643): this object's records make a list staff
    * read (a class's bookings), on which the host may mark a yes on someone's health form.
@@ -485,6 +526,11 @@ export interface ObjectSpec {
    * let someone off. Shipped extensions only.
    */
   cancelRule?: CancelRuleSpec;
+  /**
+   * Repeats of a capacity claimant (see RepeatsSpec, ADR 2260): each record of this object is one
+   * Person's place at one weekday and time every week, which the host books as booking opens.
+   */
+  repeats?: RepeatsSpec;
   /**
    * A weekly schedule that generates dated records of another object (see RecurringScheduleSpec,
    * ADR 0500): a timetable's series and its classes.
@@ -537,6 +583,11 @@ export interface ObjectSpec {
    * location, gives an empty zone the location's, and refuses a new record at a closed one.
    */
   located?: LocatedSpec;
+  /**
+   * Where each record works (see WorksAtSpec, ADR 2281): every location, its person's home
+   * location, or chosen ones. A new location asks about each record that is sold.
+   */
+  worksAt?: WorksAtSpec;
   /**
    * Relations that must name the same location (see AgreeSpec, ADR 0911): a class's location and
    * its room's. Refused in the database for every writer (`location_mismatch`).
@@ -993,12 +1044,27 @@ export interface RecordViewSpec {
 export type RecordPanelSpec = Omit<RecordViewSpec, "tab"> & { tab?: string };
 
 /** A typed extension setting, edited by admins in Settings → Your business (ADR 0058, ADR 1000). */
+export interface SettingSaysSpec {
+  name: string;
+  as: "minutes" | "days" | "number";
+  fields?: readonly string[];
+}
+
 export type SettingSpec = {
   label: string;
   description?: string;
   required?: boolean;
   /** A person's to change (ADR 0507): changed by anyone else, it waits for a person. */
   personApproves?: boolean;
+  /** Its value can differ at a location (ADR 2280): this is the usual one. */
+  byLocation?: boolean;
+  /**
+   * A name a business's own words may state it by (ADR 2392): with `name: "free cancel time"`, the
+   * gym's rules and terms write `{free cancel time}` and always say the number set here. `as` is
+   * what it counts; `fields` are the fields of this extension that hold a record's own number in
+   * its place (`classtype.lateMinutes`). Only a number setting with a default.
+   */
+  says?: SettingSaysSpec;
 } & (
   | { type: "text"; default?: string }
   | { type: "number"; default?: number; min?: number; max?: number }
@@ -1081,6 +1147,26 @@ export interface ExtensionContext {
    * personId)`). Anywhere else the host refuses the call's answer.
    */
   live: LiveModule;
+  /**
+   * Saves several things as one unit (ADR 2601): everything called through the `ops` it gives is
+   * kept when `work` finishes, and none of it when `work` throws or any save in it fails.
+   *
+   *   const order = await ctx.together(async (ops) => {
+   *     const made = await ops.call<{ id: string }>("record.create", { object, values });
+   *     await ops.call("record.update", { object: stock, id, values: { left } });
+   *     return made.id;
+   *   });
+   *
+   * Each call is checked, and recorded, as `ctx.ops.call` is, and a read in it sees the saves
+   * before it. The business's other saves wait while it runs, so work out what to save first: at
+   * most 20 calls and 5 seconds, of the record, task and activity operations only. A call that
+   * would wait for a person's approval undoes it all. While it is open, `ctx.ops`, `ctx.storage`
+   * and the rest are refused.
+   *
+   * Only for a pack this release runs in the host process, and not in a tool a customer called;
+   * anywhere else it throws and saves nothing.
+   */
+  together<T>(work: (ops: OpsModule) => Promise<T>): Promise<T>;
 }
 
 /** `ctx.live` (ADR 1030). */
@@ -1117,7 +1203,8 @@ export interface ToolSpec<In extends z.ZodType = z.ZodType, Out extends z.ZodTyp
    * Fields this tool may set on a customer's own records beyond the object's `customer.write`,
    * by object: a cancel tool lists `{ "shop.order": ["status"] }`. Never the customer field and
    * never `id`. The host allows exactly these, for calls made by this tool (ADR 0414). A
-   * read-only field listed here the tool sets only when it makes the record, never on a change,
+   * read-only field listed here the tool sets only when it makes the record, never on a change
+   * (but for a record the object keeps private, ADR 2030, which nobody else writes),
    * and never a holder's term or a fact a stage waits on (ADR 0862).
    */
   customerFields?: Readonly<Record<string, readonly string[]>>;
@@ -1637,9 +1724,10 @@ export interface CustomerSpec {
   /**
    * Whether a customer may put one of their own records in the Trash, through a pack tool's
    * `my.delete` (ADR 0414, amended 2026-11-24): a logged set ticked by mistake. Left out, they
-   * cannot. A reviewed change, as `customer` is.
+   * cannot. `"private"`: only one the object keeps private (`private`, below), which nobody else
+   * wrote. A reviewed change, as `customer` is.
    */
-  delete?: boolean;
+  delete?: boolean | "private";
   /**
    * The family link (ADR 0540): a signed-in guardian also reads their live dependants' records of
    * this object (a child's bookings), with the same `read` fields. With `write: true` they also
@@ -1652,6 +1740,18 @@ export interface CustomerSpec {
    * person's own records are never limited by it, and it is not declared beside `write`.
    */
   guardians?: { write?: boolean; madeBy?: string; when?: PublicSpec["when"] };
+  /**
+   * Records only their customer and the staff who look after that customer now read (ADR 2030):
+   * a workout a member recorded themselves. `true`: every record of the object; `"alone"`: every
+   * record, and its customer's alone, not even those staff's (a workout kept to do again);
+   * `{ field, in }`: those whose select field `field` holds one of the values. Who looks after them is what this
+   * extension's `team` declarations say, read at each call. To everyone else on the staff, an
+   * admin included, such a record does not exist: it is in no list, search, dashboard, export,
+   * automation or history. Its customer alone changes it. `field` is set when the record is made
+   * and never after, so list it in `createOnly` or keep it out of `write`. Not beside
+   * `guardians`, `public` or `publishable`.
+   */
+  private?: true | "alone" | { field: string; in: readonly string[] };
 }
 
 /** A tool shown as a button on a record page. */
@@ -2057,6 +2157,22 @@ export const PAGE_WIDTHS = ["wide", "standard", "narrow"] as const;
 export type PageWidth = (typeof PAGE_WIDTHS)[number];
 
 /**
+ * What a screen looks like while it loads (ADR 2900), by its kind: `board` columns of cards; `table`
+ * rows under a head; `calendar` a timetable, a roster or days of a plan; `form` fields or settings;
+ * `record` one record's summary and sections; `cards` a dashboard or a grid; `list` lines or a feed.
+ */
+export const SKELETON_SHAPES = [
+  "board",
+  "table",
+  "calendar",
+  "form",
+  "record",
+  "cards",
+  "list",
+] as const;
+export type SkeletonShape = (typeof SKELETON_SHAPES)[number];
+
+/**
  * One staff screen of a shipped pack (stage 47, ADR 0660). The admin renders `export` of the web
  * block `block` with the pack's hooks, inside its shell; the host lists the screen for a viewer
  * only when they could call every tool in `opens` (`screens.mine`).
@@ -2074,6 +2190,12 @@ export interface ScreenSpec {
    * says which; a block never sets a page width of its own.
    */
   width: PageWidth;
+  /**
+   * The shape the page shows until the screen can be drawn (`SKELETON_SHAPES`), nearest to what the
+   * screen is. Every screen says which. The host fetches what the screen reads before it opens, so
+   * a screen draws no waiting words of its own: a later read of its own uses `PageSkeleton` too.
+   */
+  skeleton: SkeletonShape;
   /**
    * The place this screen is suggested for (ADR 1000), as an object's `place`. Left out, the
    * screen is reached only from a record (`record`) or a link.
@@ -2184,6 +2306,12 @@ export interface StaffingRulesSpec {
     payPeriodStart?: string;
     /** The day of the month (1 to 28) a monthly period starts: a number setting. */
     payPeriodDay?: string;
+    /** What a certificate that has run out does (ADR 2460): a select of `warn` and `block`. */
+    certificateRule?: string;
+    /** Days before a certificate ends its first reminder goes (0: none). A number setting. */
+    certificateRemindFirst?: string;
+    /** Days before a certificate ends its last reminder goes (0: none). A number setting. */
+    certificateRemindLast?: string;
   };
 }
 

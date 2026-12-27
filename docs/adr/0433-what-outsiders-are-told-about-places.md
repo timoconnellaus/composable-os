@@ -59,3 +59,9 @@ options are some of `exact`, `low` and `availability`, and `show` stands while i
 "Places left" is one. For something its customer is given (a class's online link) `capacity.get` also
 answers `gives`: when it opens and closes, never the value
 ([ADR 2141](2141-a-link-only-people-booked-are-given.md)).
+
+## Amendment, 2026-12-25 (stage 156, ADR 2160)
+Someone who holds a place, or a plan or pass to book with, may be shown who else is going: only the
+people who chose it, by picture and short name, while the business's setting named by
+the setting of `capacity.going` is on and the class has not ended. How many are booked is still never told
+([ADR 2160](2160-people-choose-to-be-shown-to-each-other.md)).

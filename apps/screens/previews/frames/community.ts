@@ -3,22 +3,36 @@
 // picture's (previews/data/community.ts).
 import { reasonLabel } from "@composable-os/pack-community/client";
 import { t } from "@composable-os/pack-community/messages";
+import { createElement } from "react";
 import type {
   CheckItemViewProps,
   CheckRow,
+  PhotoViewProps,
 } from "../../../../packs/community/blocks/community-check/check-view.tsx";
-import type {
-  FeedSheet,
-  FeedViewProps,
+import {
+  type FeedSheet,
+  FeedTitle,
+  type FeedViewProps,
 } from "../../../../packs/community/blocks/community-native-feed/feed-view.tsx";
+import { photoIds } from "../../../../packs/community/blocks/community-native-feed/photos.tsx";
 import type { SettingsViewProps } from "../../../../packs/community/blocks/community-settings/settings-view.tsx";
 import { checkItem, comments, feed, groups, toCheck } from "../data/community.ts";
+import { pictureUrl } from "../data/content.ts";
 
 const none = () => undefined;
-const TIMES = ["Today, 9:12 am", "Today, 8:10 am", "Yesterday, 6:40 pm", "Sat 5 Dec, 5:05 pm"];
+const TIMES: Record<string, string> = {
+  pst_1: "9:12 am",
+  pst_2: "8:10 am",
+  "sauna-open": "Sun 6 Dec, 8:15 pm",
+  pst_3: "Sun 6 Dec, 6:40 pm",
+  pst_4: "Sat 5 Dec, 5:05 pm",
+  pst_5: "Fri 4 Dec, 7:00 am",
+};
+const read = feed({});
+const shown = photoIds(read.posts);
 
 const home: FeedViewProps = {
-  title: "Kestrel Lane",
+  above: createElement(FeedTitle, { title: t("community.app.title") }),
   chips: [
     { key: "all", label: t("community.app.all") },
     { key: "news", label: t("community.app.news") },
@@ -32,11 +46,15 @@ const home: FeedViewProps = {
   removed: [],
   onAskAgain: none,
   loading: false,
-  posts: feed({}).posts.map((post, i) => ({ post, when: TIMES[i] ?? "" })),
-  replies: true,
-  onLike: none,
-  onComments: none,
-  onMore: none,
+  you: { name: read.you.name },
+  mayAddPhotos: true,
+  rows: read.posts.map((post) => ({
+    post,
+    when: TIMES[post.id] ?? "",
+    together: shown.get(post.id) ?? [],
+  })),
+  actions: { onLike: none, onComments: none, onMore: none, onNews: none, onPhoto: none },
+  coverUrl: (media) => pictureUrl(media, 800),
   sheet: null,
   onCloseSheet: none,
   comments: comments.comments.map((comment, i) => ({
@@ -78,6 +96,12 @@ const rows: CheckRow[] = [
     line: "Dean Harrow · Run Club · 20 minutes ago · 2 reports",
   },
   {
+    key: "photo-mfl_1",
+    name: "Tom Ferreira",
+    why: t("community.check.inPhoto"),
+    line: "Tom Ferreira · Today, 8:20 am",
+  },
+  {
     key: "post-pst_9",
     name: "Tess Walker",
     why: reasonLabel("spam"),
@@ -93,7 +117,7 @@ const rows: CheckRow[] = [
 
 const settings: SettingsViewProps = {
   on: true,
-  switches: { likeAndComment: true, postToHome: true, holders: true },
+  switches: { likeAndComment: true, postToHome: true, sharePhotos: true, holders: true },
   hideAfter: 2,
   added: 3,
   contact: "hello@example.com",
@@ -102,6 +126,14 @@ const settings: SettingsViewProps = {
   onHideAfter: none,
   onWho: none,
   onEdit: none,
+  childPhotos: {
+    on: false,
+    // The host's own words (CHILDREN_SHARE_WARNING, packages/core/src/operations/photo.ts).
+    warning:
+      "Ask a lawyer before you turn this on. The law on children's photos is different from place to " +
+      "place, and you may need a parent's written yes for every child.",
+  },
+  onChildPhotos: none,
 };
 
 const opened: CheckItemViewProps = {
@@ -131,6 +163,26 @@ const opened: CheckItemViewProps = {
   onPause: none,
 };
 
+const photo: PhotoViewProps = {
+  onBack: none,
+  picture: pictureUrl("mfl_1", 1600),
+  broken: false,
+  onBroken: none,
+  onReload: none,
+  why: [
+    t("community.check.photoAsked", { name: "Ava Moreno", when: "today, 8:20 am" }),
+    t("community.check.photoHidden"),
+  ],
+  addedBy: { name: "Tom Ferreira", first: "Tom" },
+  onPerson: none,
+  onWhere: none,
+  asking: false,
+  onAsk: none,
+  busy: null,
+  onRemove: none,
+  onPutBack: none,
+};
+
 export const fixture = {
   home,
   comments: withSheet({ step: "comments" }),
@@ -140,7 +192,7 @@ export const fixture = {
     ...home,
     chips: [],
     onShare: undefined,
-    posts: [],
+    rows: [],
     notice: { title: t("community.app.age"), line: t("community.app.ageLine") },
   } satisfies FeedViewProps,
   newPost,
@@ -163,6 +215,7 @@ export const fixture = {
   },
   toCheck: { rows, more: toCheck.more, onOpen: none },
   opened,
+  photo,
   settings,
   settingsOff: { ...settings, on: false },
 };

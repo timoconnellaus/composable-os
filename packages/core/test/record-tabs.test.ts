@@ -102,6 +102,7 @@ describe("a contact's page in the fixture's menu, with its packs", () => {
     expect(sectionsOf(tabs, "Sales")).toEqual(["leads.personLeads"]);
     expect(sectionsOf(tabs, "Jobs")).toEqual(["jobs.personJobs"]);
     expect(sectionsOf(tabs, "Bookings")).toEqual([
+      "bookings.personWeekly",
       "booking-rules",
       "getting-in",
       // What they missed, first: it may be why they can't book (stage 164).
@@ -153,7 +154,11 @@ describe("a contact's page in the fixture's menu, with its packs", () => {
     setDeployedProduct({ [PRODUCT_VAR]: "fixture" });
     const tabs = await pageTabs("bookings.class");
     expect(labels(tabs)).toEqual(["Overview", "Bookings", "Timeline", "History"]);
-    expect(sectionsOf(tabs, "Bookings")).toEqual(["bookings.classList", "bookings.classBookings"]);
+    expect(sectionsOf(tabs, "Bookings")).toEqual([
+      "bookings.classList",
+      "bookings.classWeekly",
+      "bookings.classBookings",
+    ]);
   });
 
   it("lays a record's page out as its pack says: tabs, and where core's sections go", async () => {

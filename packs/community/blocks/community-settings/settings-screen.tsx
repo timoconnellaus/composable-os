@@ -5,12 +5,14 @@ import type { ScreenLinks } from "@composable-os/client";
 import {
   type CommunityHooks,
   type ExtensionSettings,
+  type PhotoSettings,
   refusalOf,
   type SettingValue,
 } from "@composable-os/pack-community/client";
 import { t } from "@composable-os/pack-community/messages";
 import { useState } from "react";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import {
   CommunitySettingsView,
   EditBox,
@@ -32,11 +34,21 @@ export function CommunitySettings({
   community,
   links,
 }: {
-  community: Pick<CommunityHooks, "useSettings" | "useSaveSettings" | "useStarterWords">;
+  community: Pick<
+    CommunityHooks,
+    | "useSettings"
+    | "useSaveSettings"
+    | "useStarterWords"
+    | "usePhotoSettings"
+    | "useSavePhotoSettings"
+  >;
   links?: ScreenLinks;
 }) {
   const settings = community.useSettings();
   const save = community.useSaveSettings();
+  const photos = community.usePhotoSettings();
+  const savePhotos = community.useSavePhotoSettings();
+  const [savedPhotos, setSavedPhotos] = useState<PhotoSettings | null>(null);
   const [box, setBox] = useState<"on" | EditName | null>(null);
   const [texts, setTexts] = useState<Partial<Record<TextName, string>>>({});
   const [showStarter, setShowStarter] = useState(false);
@@ -45,7 +57,8 @@ export function CommunitySettings({
   // What the last save answered, so a switch does not flick back until the next read.
   const [saved, setSaved] = useState<ExtensionSettings | null>(null);
 
-  if (settings.isPending) return <p aria-busy="true">{t("community.settings.loading")}</p>;
+  if (settings.isPending)
+    return <PageSkeleton shape="form" label={t("community.settings.title")} />;
   const current = saved ?? settings.data?.items.find((one) => one.extension === EXTENSION);
   if (!current) return <FieldError>{refusalOf(settings.error).message}</FieldError>;
 
@@ -72,6 +85,7 @@ export function CommunitySettings({
       setRefused(refusalOf(error).message);
     }
   }
+  const childPhotos = savedPhotos ?? photos.data;
   const boxProps = { busy: save.isPending, refused, onClose: close };
   return (
     <CommunitySettingsView
@@ -79,11 +93,21 @@ export function CommunitySettings({
       switches={{
         likeAndComment: v.likeAndComment !== false,
         postToHome: v.postToHome !== false,
+        sharePhotos: v.sharePhotos !== false,
         holders: v.holders !== false,
       }}
       hideAfter={typeof v.hideAfter === "number" ? v.hideAfter : 2}
       added={listed(text("blockedWords"))}
       contact={text("contact")}
+      childPhotos={
+        childPhotos ? { on: childPhotos.childrenMayShare, warning: childPhotos.warning } : null
+      }
+      onChildPhotos={(on) => {
+        setRefused(null);
+        savePhotos.mutateAsync({ childrenMayShare: on }).then(setSavedPhotos, (error: unknown) => {
+          setRefused(refusalOf(error).message);
+        });
+      }}
       refused={box ? null : refused}
       onOn={(on) => (on ? setBox("on") : void keep({ on: false }))}
       onSwitch={(name, on) => void keep({ [name]: on })}

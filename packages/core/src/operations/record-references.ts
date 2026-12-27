@@ -9,7 +9,7 @@ import type { FieldDefinition, ObjectDefinition } from "../fields/types.ts";
 import type { HandlerContext } from "../operation.ts";
 import { jsonList } from "../records/common.ts";
 import { replacedRefs } from "../records/document-rules.ts";
-import { visibleSource } from "../visibility/index.ts";
+import { keepsPrivate, orgReader, visibleSource } from "../visibility/index.ts";
 import type { AnyDb, PreparedValue } from "./record-shape.ts";
 
 /**
@@ -115,8 +115,15 @@ async function readIds(
   target: ObjectDefinition,
   ids: readonly string[],
 ): Promise<string[]> {
+  // Staff who read a private record (ADR 2030) still cannot point another at it: a client's own
+  // exercise in a program others are given would name it to them. The host writing for its
+  // customer may.
+  const reader =
+    keepsPrivate(target) && ctx.principal.kind === "staff" && !ctx.principal.privateOf
+      ? orgReader(ctx.db)
+      : ctx;
   const found = await (ctx.db as AnyDb)
-    .selectFrom(visibleSource(ctx, target))
+    .selectFrom(visibleSource(reader, target))
     .select("id")
     .where("id", "in", jsonList([...ids]))
     .execute();

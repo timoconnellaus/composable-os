@@ -16,6 +16,7 @@
     "ui-empty-state",
     "ui-field",
     "ui-item-sheet",
+    "ui-page-skeleton",
     "ui-queue"
   ],
   "packages": {

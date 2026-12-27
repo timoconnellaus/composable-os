@@ -8,15 +8,35 @@
     "x.bookings.mine",
     "me.family",
     "x.bookings.book",
+    "x.bookings.askPlace",
+    "x.bookings.takeBackAsk",
     "x.bookings.cancel",
     "x.bookings.leaveWaitlist",
+    "x.bookings.repeatFor",
+    "x.bookings.repeatSet",
+    "x.bookings.repeatSkip",
+    "x.bookings.repeatStop",
+    "x.bookings.repeatFollow",
+    "x.bookings.bookDates",
     "x.bookings.joinLink",
+    "x.bookings.going",
+    "x.bookings.whatToBring",
+    "x.bookings.changeGear",
     "me.birthDate.set",
     "me.agreements.due",
     "me.agreements.accept",
     "me.agreements.asked",
     "me.agreements.ask",
-    "me.agreements.askBusiness"
+    "me.agreements.askBusiness",
+    "me.family.statement",
+    "me.family.sign",
+    "me.family.askToSign",
+    "order.inApp",
+    "order.inAppState",
+    "order.toPay",
+    "order.payInApp",
+    "order.chargeSavedCard",
+    "order.letGo"
   ],
   "files": [
     "timetable-screen.tsx",
@@ -28,13 +48,21 @@
     "late-cancel-sheet.tsx",
     "classes-view.tsx",
     "class-view.tsx",
+    "whos-going.tsx",
+    "repeat-parts.tsx",
     "LICENSE"
   ],
-  "dependsOn": ["native-agree", "native-base", "native-birth-date"],
+  "dependsOn": [
+    "bookings-native-parts",
+    "native-agree",
+    "native-base",
+    "native-birth-date",
+    "native-family",
+    "native-pay"
+  ],
   "packages": {
     "@composable-os/client": "*",
     "@composable-os/pack-bookings": "*",
     "lucide-react-native": "1.67.0"
-  },
-  "noPurchase": true
+  }
 }

@@ -20,11 +20,14 @@ import {
   type ExtensionContext,
   type RoutineSendInput,
 } from "@composable-os/sdk";
+import { ASK } from "./asks.ts";
 import { missOf } from "./misses-read.ts";
 
 const CLASS = "bookings.class";
 const BOOKING = "bookings.booking";
 const CLASS_TYPE = "bookings.classtype";
+const REPEAT = "bookings.repeat";
+const STAFF_MEMBER = "bookings.staffmember";
 
 /**
  * The email-send connection the host sends from: a person binds it to each automation, which is
@@ -71,6 +74,7 @@ export function passedOverChoice(
     case "not_live":
       return "notLive";
     case "not_covered":
+    case "not_at_location":
       return "notCovered";
     case "on_hold":
       return "onHold";
@@ -88,6 +92,7 @@ interface ClassFacts {
   startsAt: string | null;
   state: string | null;
   classType: string | null;
+  location: string | null;
   staffMember: string | null;
 }
 
@@ -102,6 +107,7 @@ async function classFacts(ctx: ExtensionContext, id: string): Promise<ClassFacts
     startsAt: text(v.startsAt),
     state: text(v.state),
     classType: text(v.classType),
+    location: text(v.location),
     staffMember: text(v.staffMember),
   };
 }
@@ -172,9 +178,10 @@ const chainOf = (event: AutomationEvent) => event.originalRunId ?? event.runId;
 export function bookedKind(
   change: { action: string; diff: Record<string, { before: unknown; after: unknown }> } | undefined,
   values: Record<string, unknown>,
-): "booked" | "moved" | "paid" | "promoted" | null {
+): "booked" | "moved" | "changed" | "paid" | "promoted" | null {
   if (!change || change.action === "created") {
-    if (text(values.movedFrom)) return "moved";
+    // Staff who move one are named on it; a member changing their own names nobody.
+    if (text(values.movedFrom)) return text(values.bookedBy) ? "moved" : "changed";
     // Made waiting and moved in since (the host records when), or held while its order was paid.
     if (text(values.promotedAt) || text(values.dropInOrder)) return null;
     return "booked";
@@ -190,7 +197,7 @@ export const bookingConfirmed = defineAutomation({
   label: "Booking confirmed",
   description:
     "When a booking becomes booked (made by the {term:customer}, a parent or staff; a drop-in paid for; " +
-    "moved in from the waiting list; or moved by staff to another class), emails the {term:customer} and " +
+    "moved in from the waiting list; or moved to another class), emails the {term:customer} and " +
     "their parents or guardians the class, its time and room, with an add-to-calendar file (a " +
     "move also takes the old class off the calendar). Routine email: Booking confirmations.",
   trigger: { type: "record", object: BOOKING, on: ["created", "updated"] },
@@ -215,6 +222,32 @@ export const bookingConfirmed = defineAutomation({
     });
     if (!sends.length) return { sent: 0, kind };
     return { ...(await step.do("send", () => sendAll(ctx, "confirmation", sends))), kind };
+  },
+});
+
+// --- Asked for a place --------------------------------------------------------------------------
+
+export const placeRefused = defineAutomation({
+  label: "A place asked for and not given",
+  description:
+    "When staff say no to someone who asked for a place in a class, emails the {term:customer} and " +
+    "their parents or guardians. A yes books them, and Booking confirmed tells them. Routine " +
+    "email: Answers to asking for a place.",
+  trigger: { type: "fieldChanged", object: ASK, field: "state", to: "no" },
+  connections: [MAIL],
+  steps: [
+    { name: "compose", label: "Check the answer is still no", reads: [ASK] },
+    { name: "send", label: "Email the {term:customer} (and their guardians)" },
+  ],
+  async run(event, step, ctx) {
+    const id = event.record?.id;
+    if (!id) return { skipped: "nothing asked" };
+    const sends = await step.do("compose", async (): Promise<Send[]> => {
+      const ask = await ctx.ops.call<RecordShape>("record.get", { object: ASK, id });
+      return text(ask.values.state) === "no" ? [{ record: id, message: "no" }] : [];
+    });
+    if (!sends.length) return { sent: 0 };
+    return step.do("send", () => sendAll(ctx, "placeAnswer", sends));
   },
 });
 
@@ -247,23 +280,124 @@ export const waitlistPassedOver = defineAutomation({
   },
 });
 
-/** The moment nobody is moved in from the waiting list any more: the class type's, else the org's. */
-async function cutOff(ctx: ExtensionContext, cls: ClassFacts): Promise<number | null> {
-  if (!cls.startsAt) return null;
-  let minutes: number | null = null;
-  if (cls.classType) {
-    const type = await ctx.ops
-      .call<RecordShape>("record.get", { object: CLASS_TYPE, id: cls.classType })
-      .catch(() => null);
-    const own = type?.values.promotionMinutes;
-    if (typeof own === "number") minutes = own;
-  }
-  if (minutes === null) {
-    const org = (await settings(ctx)).promotionMinutes;
-    minutes = typeof org === "number" ? org : 120;
-  }
-  return Date.parse(cls.startsAt) - minutes * 60_000;
+// --- The same class every week (stage 166, ADR 2260) ---------------------------------------------
+
+const WEEKDAY_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+const weekdayKey = (values: Record<string, unknown>) => WEEKDAY_KEYS[Number(values.weekday) - 1];
+
+/**
+ * What to say of the last class a weekly booking was for, or nothing: a week that was booked is a
+ * booking confirmation, and a paused membership is not told every week that it is paused. The
+ * host asks for every choice the kind declares, so a message that says no reason passes "other".
+ */
+export function weeklyWord(reason: string): { message: string; why?: string } | null {
+  if (reason === "waiting") return { message: "waiting" };
+  if (reason === "class_moved") return { message: "movedOnce" };
+  if (reason === "not_live") return null;
+  const why = /^limit_/.test(reason)
+    ? "limit"
+    : ({
+        no_uses_left: "noUsesLeft",
+        no_holder: "notCovered",
+        not_covered: "notCovered",
+        not_at_location: "notCovered",
+        ended: "notCovered",
+        person_on_hold: "onHold",
+        capacity: "full",
+        kept_taken: "full",
+        closed: "full",
+        agreements_due: "agreement",
+        guardian_signs: "signs",
+        needs: "needs",
+        ages: "ages",
+        birth_date_needed: "birthDate",
+      }[reason] ?? "other");
+  return { message: "notBooked", why };
 }
+
+/** What someone holds is used up or over, or it is not for them yet: the same every week, until they do something about it. */
+const TOLD_ONCE = new Set(["noUsesLeft", "notCovered", "needs", "ages", "birthDate"]);
+
+/**
+ * Whether the week before was refused for the same reason, told then: `lastReason` is in the change
+ * only when it became another one, and a week that was booked clears it.
+ */
+function toldAlready(event: AutomationEvent, why: string | undefined): boolean {
+  if (!why || !TOLD_ONCE.has(why)) return false;
+  const diff = event.change?.diff ?? {};
+  if (!("lastReason" in diff)) return true;
+  const before = text(diff.lastReason?.before);
+  return before !== null && weeklyWord(before)?.why === why;
+}
+
+export const weeklyBooking = defineAutomation({
+  label: "Weekly booking not booked, or nearly out of classes",
+  description:
+    "When a class someone has every week could not be booked, went on its waiting list or was at " +
+    "another time this week, emails them why (once, not every week, while nothing they hold " +
+    "covers it or they are without what it needs); and when it was booked with a pass that has two " +
+    "classes left, says so. Routine email: Weekly bookings.",
+  trigger: { type: "fieldChanged", object: REPEAT, field: "lastAt" },
+  connections: [MAIL],
+  steps: [
+    { name: "compose", label: "Read what came of it", reads: [REPEAT], calls: ["repeat.left"] },
+    { name: "send", label: "Email the {term:customer} (and their guardians)" },
+  ],
+  async run(event, step, ctx) {
+    const id = event.record?.id;
+    if (!id) return { skipped: "no weekly booking" };
+    const sends = await step.do("compose", async (): Promise<Send[]> => {
+      const { values } = await ctx.ops.call<RecordShape>("record.get", { object: REPEAT, id });
+      if (text(values.state) !== "active" || !text(values.lastClass)) return [];
+      const reason = text(values.lastReason);
+      const weekday = weekdayKey(values);
+      if (!weekday) return [];
+      if (reason) {
+        const said = weeklyWord(reason);
+        if (!said || toldAlready(event, said.why)) return [];
+        return [
+          { record: id, message: said.message, values: { weekday, why: said.why ?? "other" } },
+        ];
+      }
+      const { left } = await ctx.ops.call<{ left: number | null }>("repeat.left", {
+        object: REPEAT,
+        id,
+      });
+      return left === 2
+        ? [{ record: id, message: "twoLeft", values: { weekday, why: "other" } }]
+        : [];
+    });
+    if (!sends.length) return { sent: 0 };
+    return step.do("send", () => sendAll(ctx, "weekly", sends));
+  },
+});
+
+export const weeklyClassMoved = defineAutomation({
+  label: "Weekly booking's class moved",
+  description:
+    "When a class someone has every week is no longer on at its time, asks them whether to book " +
+    "the new time every week, or tells them it has finished. Nothing is booked until they say. " +
+    "Routine email: Weekly bookings.",
+  trigger: { type: "fieldChanged", object: REPEAT, field: "state", to: "asking" },
+  connections: [MAIL],
+  steps: [
+    { name: "compose", label: "Read the new time", reads: [REPEAT] },
+    { name: "send", label: "Email the {term:customer} (and their guardians)" },
+  ],
+  async run(event, step, ctx) {
+    const id = event.record?.id;
+    if (!id) return { skipped: "no weekly booking" };
+    const sends = await step.do("compose", async (): Promise<Send[]> => {
+      const { values } = await ctx.ops.call<RecordShape>("record.get", { object: REPEAT, id });
+      const weekday = weekdayKey(values);
+      if (text(values.state) !== "asking" || !weekday) return [];
+      const message = values.newWeekday == null ? "over" : "newTime";
+      return [{ record: id, message, values: { weekday, why: "other" } }];
+    });
+    if (!sends.length) return { sent: 0 };
+    return step.do("send", () => sendAll(ctx, "weekly", sends));
+  },
+});
 
 /**
  * Several runs for one class within a moment are told once (ADR 0572): each run takes the class's
@@ -318,8 +452,8 @@ export const placeFree = defineAutomation({
     {
       name: "compose",
       label: "Check the place is free and read who is waiting",
-      reads: [BOOKING, CLASS, CLASS_TYPE],
-      calls: ["capacity.get", "extensionSettings.list"],
+      reads: [BOOKING, CLASS],
+      calls: ["capacity.get"],
     },
     { name: "send", label: "Email each person waiting" },
     { name: "release", label: "Give up the class's turn" },
@@ -334,13 +468,17 @@ export const placeFree = defineAutomation({
       if (!(await heldTurn(ctx, key, chainOf(event)))) return [];
       const cls = await classFacts(ctx, classId);
       if (cls?.state !== "scheduled" || !cls.startsAt) return [];
-      const now = Date.now();
-      const stops = await cutOff(ctx, cls);
-      // Before the cut-off the place went to the waiting list (the host's): nothing to tell.
-      if (stops === null || now < stops || now >= Date.parse(cls.startsAt)) return [];
       const places = await ctx.ops
-        .call<{ available: number | null }>("capacity.get", { object: CLASS, id: classId })
+        .call<{ available: number | null; waitlist?: { closesAt: string | null } }>(
+          "capacity.get",
+          { object: CLASS, id: classId },
+        )
         .catch(() => null);
+      // When the waiting list stops is the host's: the class type's, the location's, the usual one.
+      const stops = places?.waitlist?.closesAt;
+      const now = Date.now();
+      // Before the cut-off the place went to the waiting list (the host's): nothing to tell.
+      if (!stops || now < Date.parse(stops) || now >= Date.parse(cls.startsAt)) return [];
       if (!places?.available || places.available < 1) return [];
       const waiting = await bookingsOf(ctx, classId, ["waiting"]);
       return waiting.map((b) => ({ record: b.id, message: "placeFree" }));
@@ -572,10 +710,13 @@ export const classCancelled = defineAutomation({
   },
 });
 
-/** When the next class like a cancelled one is, that {term:customers} may book; null when none is. */
+/**
+ * When the next class like a cancelled one is, at the same location, that {term:customers} may book;
+ * null when none is.
+ */
 async function nextLike(
   ctx: ExtensionContext,
-  cls: { classType: string | null; startsAt: string | null },
+  cls: Pick<ClassFacts, "classType" | "location" | "startsAt">,
 ): Promise<string | null> {
   if (!cls.classType) return null;
   const now = new Date().toISOString();
@@ -591,6 +732,7 @@ async function nextLike(
         { field: "classType", op: "eq", value: cls.classType },
         { field: "state", op: "eq", value: "scheduled" },
         { field: "startsAt", op: "gt", value: after },
+        ...(cls.location ? [{ field: "location", op: "eq", value: cls.location }] : []),
       ],
     },
     sort: { field: "startsAt", direction: "asc" },
@@ -797,6 +939,42 @@ export const noAttendanceTaken = defineAutomation({
   },
 });
 
+// --- Staff: words for a coach's page to check (stage 186) ---------------------------------------
+
+export const coachWordsWaiting = defineAutomation({
+  label: "{Term:staffmember} wrote words to check",
+  description:
+    "When a {term:staffmember} writes what their page says about them and the {term:business} checks " +
+    "those first, tells the admins in the app, so somebody reads them. {Term:customers} read the " +
+    "page as it was until then.",
+  trigger: { type: "fieldChanged", object: STAFF_MEMBER, field: "bioWaiting" },
+  conditions: { field: "bioWaiting", op: "is_not_null" },
+  steps: [
+    {
+      name: "notify",
+      label: "Tell the admins",
+      notifies: [
+        {
+          to: "admins",
+          message: "Check what {record} wrote for their page",
+          body: "Nobody outside reads it until somebody has checked it.",
+        },
+      ],
+    },
+  ],
+  async run(event, step, ctx) {
+    if (!event.record?.id) return { skipped: "no profile" };
+    await step.do("notify", () =>
+      ctx.notify("admins", {
+        title: "Check what {record} wrote for their page",
+        body: "Nobody outside reads it until somebody has checked it.",
+        link: "record",
+      }),
+    );
+    return { notified: true };
+  },
+});
+
 // --- Feedback after a class (stage 29 step 5, decision 4) ---------------------------------------
 
 export const feedbackAfterClass = defineAutomation({
@@ -838,6 +1016,21 @@ export const feedbackAfterClass = defineAutomation({
   },
 });
 
+/**
+ * Whether a change to a one to one or a room booking is it becoming booked: made booked, or held
+ * and now paid for. One made held and paid for before its creation's run reads it is told by its
+ * payment's run, so each gets one message.
+ */
+export function becameBooked(
+  change: { action: string; diff: Record<string, { before: unknown; after: unknown }> } | undefined,
+  values: Record<string, unknown>,
+): boolean {
+  if (!change || change.action === "created") {
+    return !text(values.paidOrder) || Boolean(text(values.movedFrom));
+  }
+  return change.diff.state?.before === "pending" && change.diff.state.after === "booked";
+}
+
 // --- One to ones (stage 152) --------------------------------------------------------------------
 
 const APPOINTMENT = "bookings.appointment";
@@ -868,8 +1061,10 @@ export const oneToOneBooked = defineAutomation({
     "When a one to one is booked or moved (by the {term:customer}, a parent or staff), emails the " +
     "{term:customer} and their parents or guardians what, when, where and who with, with an " +
     "add-to-calendar file. Routine email: One to one confirmations.",
-  trigger: { type: "record", object: APPOINTMENT, on: ["created"] },
+  // Updated too: one paid for in the app is booked when its payment is verified (stage 171).
+  trigger: { type: "record", object: APPOINTMENT, on: ["created", "updated"] },
   conditions: { field: "state", op: "eq", value: "booked" },
+  rails: { debounceSeconds: 0 },
   connections: [MAIL],
   steps: [
     {
@@ -881,7 +1076,9 @@ export const oneToOneBooked = defineAutomation({
   ],
   async run(event, step, ctx) {
     const id = event.record?.id;
-    if (!id) return { skipped: "no one to one" };
+    if (!id || !becameBooked(event.change, event.record?.data ?? {})) {
+      return { skipped: "not a new one to one" };
+    }
     const sends = await step.do("compose", async (): Promise<Send[]> => {
       const found = await oneToOne(ctx, id, ["booked"]);
       if (!found) return [];
@@ -917,6 +1114,9 @@ export const oneToOneChanged = defineAutomation({
   },
 });
 
+/** Paid by card in the app (stage 171): the refund is the host's to ask for, not the desk's. */
+const paidByCard = (v: Record<string, unknown>) => Boolean(text(v.paidOrder) && text(v.paidAt));
+
 export const oneToOneCancelled = defineAutomation({
   label: "One to one cancelled by the {term:business}",
   description:
@@ -944,7 +1144,13 @@ export const oneToOneCancelled = defineAutomation({
       if (!found) return [];
       const v = found.values;
       const paid = v.paidOtherwise === true || Boolean(text(v.paidAt));
-      const money = paid ? "paid" : v.owes === true ? "unpaid" : "returned";
+      const money = paidByCard(v)
+        ? "refund"
+        : paid
+          ? "paid"
+          : v.owes === true
+            ? "unpaid"
+            : "returned";
       return [{ record: id, message: "cancelled", values: { video: false, money } }];
     });
     if (!sends.length) return { sent: 0 };
@@ -1006,8 +1212,10 @@ export const roomBooked = defineAutomation({
     "When a room is booked or moved (by the {term:customer}, a parent or staff), emails the " +
     "{term:customer} and their parents or guardians which and when, with an add-to-calendar " +
     "file. Routine email: Room booking confirmations.",
-  trigger: { type: "record", object: ROOM_BOOKING, on: ["created"] },
+  // Updated too: one paid for in the app is booked when its payment is verified (stage 171).
+  trigger: { type: "record", object: ROOM_BOOKING, on: ["created", "updated"] },
   conditions: { field: "state", op: "eq", value: "booked" },
+  rails: { debounceSeconds: 0 },
   connections: [MAIL],
   steps: [
     { name: "compose", label: "Check it is still booked", reads: [ROOM_BOOKING] },
@@ -1015,7 +1223,9 @@ export const roomBooked = defineAutomation({
   ],
   async run(event, step, ctx) {
     const id = event.record?.id;
-    if (!id) return { skipped: "no room booking" };
+    if (!id || !becameBooked(event.change, event.record?.data ?? {})) {
+      return { skipped: "not a new room booking" };
+    }
     const sends = await step.do("compose", async (): Promise<Send[]> => {
       const values = await roomBookingIn(ctx, id, "booked");
       if (!values) return [];
@@ -1051,7 +1261,13 @@ export const roomCancelled = defineAutomation({
     const sends = await step.do("compose", async (): Promise<Send[]> => {
       const v = await roomBookingIn(ctx, id, "cancelled_by_us");
       if (!v) return [];
-      const money = text(v.paidAt) ? "paid" : text(v.holder) ? "returned" : "unpaid";
+      const money = paidByCard(v)
+        ? "refund"
+        : text(v.paidAt)
+          ? "paid"
+          : text(v.holder)
+            ? "returned"
+            : "unpaid";
       return [{ record: id, message: "cancelled", values: { money } }];
     });
     if (!sends.length) return { sent: 0 };
@@ -1067,7 +1283,10 @@ export const bookingsAutomations = {
   oneToOneCancelled,
   oneToOneReminder,
   bookingConfirmed,
+  placeRefused,
   waitlistPassedOver,
+  weeklyBooking,
+  weeklyClassMoved,
   placeFree,
   classChanged,
   coachChanged,
@@ -1076,5 +1295,6 @@ export const bookingsAutomations = {
   classReminder,
   dropInOrder,
   noAttendanceTaken,
+  coachWordsWaiting,
   feedbackAfterClass,
 };

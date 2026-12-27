@@ -8,8 +8,8 @@ website and in its app. They were agreed with the owner on 2026-11-30.
 - What a mockup is compared with before the owner sees it, and every correction the owner has given
   on one, is in [`.kim/design-rules`](../.kim/design-rules/rules.md).
 - What a finished screen must have, by kind of screen, is in [screen-standards.md](screen-standards.md).
-- A finding no rule covers adds a rule: a PR to this file, with the owner's agreement. Rules are
-  numbered in order and a number is never reused.
+- A finding no rule covers adds a rule: a PR to this file, with the owner's agreement. A
+  retired rule's number is never reused.
 
 Each rule has the rule in one line, why it holds, how to check a screen against it, an example, and
 its source. Most sources are Nielsen's 10 usability heuristics; the rest are named on the rule.
@@ -193,8 +193,7 @@ with a checkbox column at the far right.
 **Why:** people stop a mistake when they see its effects, not when they see "Are you sure?".
 
 **Check:** for each dangerous or lasting action (one that can't be undone, tells people, charges
-money or changes who may do what, such as a role change), the confirmation names its effects; none
-is just "Are you sure?".
+money or changes who may do what, such as a role change), the confirmation names its effects.
 
 **Example:** "Cancel this class? The 12 people booked are emailed. Those who booked with a
 membership or pass get the class back; anyone who paid on the website is refunded once a member of
@@ -235,9 +234,9 @@ breaks it; so do "Desk" and "Plan" each meaning three things.
 
 ### U14. Never show the machinery
 
-**Rule:** no formulas, JSON, internal keys, "(computed: …)", "(untitled)" or raw minute counts on
-any screen, and none of the platform's own words for how it is built (extension, pack, object,
-operation, host) outside Settings → Platform.
+**Rule:** no formulas, JSON, internal keys or raw minute counts on any screen, and none of the
+platform's own words for how it is built (extension, pack, object, operation, host) outside
+Settings → Platform.
 
 **Why:** the machinery means nothing to the person and makes the screen look unfinished.
 
@@ -278,8 +277,9 @@ belong in Your business under the place they are about (ADR 1000).
 
 **Why:** people remember a name, not where its page sits in the menu.
 
-**Check:** from ⌘K, type the name of any screen and of any record of any pack the person may open;
-each comes up.
+**Check:** from ⌘K, type the name of any screen, any setting and any record of any pack the person
+may open; each comes up and says where it lives. A page that was renamed or moved is found by its
+old name too.
 
 **Example:** typing an exercise's name finds it in the exercise bank, and typing "roster" finds the
 roster.
@@ -317,8 +317,7 @@ approval.
 
 ### U19. Errors say how to fix them
 
-**Rule:** an error names what went wrong in the person's terms and the next step, never a code or
-"Something went wrong".
+**Rule:** an error names what went wrong in the person's terms and the next step, never a code.
 
 **Why:** a person can act on what went wrong and what to do; they can't act on a code.
 
@@ -407,19 +406,22 @@ than two taps or loads a new page.
 
 **Source:** Nielsen, flexibility and efficiency of use.
 
-### U25. Set-up and day-to-day live apart
+### U25. One Settings, apart from the day's work
 
-**Rule:** what the business offers and how it runs is set up in Settings → Your business, grouped
-like the menu; the menu is for the day's work, and each day-to-day screen links to its set-up.
+**Rule:** what the business offers and how it runs is set up in Settings and nowhere else in the
+menu. Settings is one entry at the foot of the menu, with a menu of its own grouped like the main
+one and a way back over it. The menu is for the day's work, and each area's pages link to that
+area's settings.
 
 **Why:** set-up is done once and changed now and then, by a few people; the day's work is done all
 day, by everyone. Mixed together, set-up forms crowd the screens people use most, and people who
 may not change them still see them.
 
 **Check:** each menu item other than Settings opens on the day's work; no set-up form sits in the
-menu; each group in Settings → Your business has the name of the menu item whose set-up it holds;
-each day-to-day screen that has set-up links to it, and, signed in as each role, the link shows
-only to those allowed to change that set-up.
+menu; an area's line in Settings has the area's name; each day-to-day screen that has set-up links to
+it at the top right, and, signed in as each role, the link shows only to those allowed to change
+that set-up. In a product with no side menu (ADR 2700), a slice has a settings link of its
+own beside its places, and Settings lists the same pages.
 
 **Example:** set-up is membership and pass types, class types, areas, booking rules, products and
 ticket types; the day's work is who holds what, today's classes, orders and this week's roster. A
@@ -431,7 +433,7 @@ U25 says where U15's business set-up lives, and the set-up link is U3 within a s
 option or a missing record from where you are (U4, U17) is still allowed: a new pass type made
 while selling one doesn't break it.
 
-**Source:** progressive disclosure; role-based navigation.
+**Source:** progressive disclosure; role-based navigation; the owner, 2026-12-26 (ADR 2700).
 
 ### U26. A record page's tabs are questions, not tables
 
@@ -495,22 +497,36 @@ A "New event" form of every field breaks it.
 
 **Source:** ADR 1080.
 
-### U29. An area of work is a slice
+### U29. One menu, two levels, that stays put
 
-**Rule:** the admin is split into slices, each an area with its own work, its own home, a short
-menu and its own settings. Links across the top move between them. People, Payments, Reports and
-Settings sit across every slice.
+**Rule:** the staff app has one menu down the side, the same on every page. It has areas, and an
+area has pages: two levels, never a third. Pressing an area opens its first page and shows its
+pages in place; the arrow at its end shows them and goes nowhere. An area with one page has no
+arrow. Tabs over a page are only views of the same thing. Where several lists are one thing to the
+person using them, they are one page with a button for each view under its name, and its first view
+may be all of them in one list. A role sees only what it uses, and an
+area with nothing for it is left out.
 
-**Why:** one sidebar holding every place grew to 14 items and still hid most of the work in tabs.
-A slice keeps each menu short and keeps related work together.
+**Why:** when the menu changes with where you are, finding a page means knowing where it is first.
+A menu that stays put is learned once.
 
-**Check:** what one person sees of a slice's menu is five items or fewer (per role, amended 2026-12-02), and anything over says where it went. Its home answers "how is it going, and what needs
-doing". A product with one slice shows no links. A pack's screen names its slice.
+**Check:** no role has more than twelve areas, Settings among them, or an area more than six pages.
+No area has the name of a page. A page's title is its name in the menu, and none of its tabs says
+that name again. An added pack puts pages in the areas there are. A number beside an
+area is the number of rows found there. On a phone up to five places are along the foot (U46), the
+open area's pages are a row under the bar, and Menu, last along the foot, holds everything. A page
+reached from another has a link back that names it.
 
-**Example:** the Shop slice with Home, Orders, Catalogue, Stock and Shop settings, and "6 orders to
-send" on its home. A Shop place holding Items, Variants, Shipments and Suppliers as tables breaks it.
+**Example:** Members with Everyone, Enquiries, Levels, Plans and passes and Community, open under it
+while you are on any of them. A menu that shows other areas once Shop is opened breaks it, and so
+does a third level under Stock.
 
-**Source:** ADR 1080; task-based information architecture.
+**A product with no side menu** ([ADR 2700](adr/2700-one-side-menu-behind-a-switch.md)) may have its
+menu in slices, links across the top each with a sidebar of its own: what one person sees of a
+slice's menu is five items or fewer, a product with one slice shows no links, and a pack's screen
+names its slice (ADR 1080). A new screen has a place in both.
+
+**Source:** the owner, 2026-12-26 (ADR 2700); before that, ADR 1080.
 
 ### U30. Act on an item where you are
 
@@ -1017,3 +1033,24 @@ same filters in one row, the last two past the edge, break it.
 **Source:** the owner's phone, the live gym app, 2026-12-11. The cause of the rows on a desk was
 the staff app's stylesheet: its `@source` for the packs' blocks named a folder by a glob, which
 Tailwind reads as no file, so no class a block alone used was in the app.
+
+### U54. A page opens finished, or as a skeleton in its own shape
+
+**Rule:** a page opens with its data in it, or shows a skeleton with the shape of what is coming
+(`PageSkeleton`; on a phone `Skeleton`, in `native-base`), in the same place and at the same width. It never shows waiting words
+("Loading…", "Please wait"), an empty area, or a body that moves when the data comes. A button that
+fetches more keeps its own words while it does.
+
+**Why:** a word on an empty page says nothing about what is coming, and the page then jumps into
+place around it. A skeleton shows what will be where.
+
+**Check:** `pnpm lint` refuses waiting words, and any words in an element always marked `aria-busy`
+(`scripts/rules/waiting.mjs`); a button that fetches more is `LoadMore`. A pack's screen names its
+shape (`screens.<key>.skeleton`): the extension check and the app's build refuse one without it. With the host slowed, open the page from the menu, with and
+without hovering first.
+
+**Example:** Pipelines opening as columns of grey cards that fill in passes. A page with only
+"Loading…" on it breaks this.
+
+**Source:** the owner, using the staging gym, 2026-12-27.
+[ADR 2900](adr/2900-a-page-opens-finished-or-as-its-skeleton.md).

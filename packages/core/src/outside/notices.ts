@@ -73,6 +73,7 @@ export async function runOutsideListsDue(db: CrmDb, at: Date): Promise<ListNotic
       // Only once it may be due: within 3 days of the largest age by UTC's day, a day early for
       // the business's zone. Before then a quiet minute reads nothing more (the review, M5).
       .where(
+        // utc-day: a day early at worst, and the exact day is checked after
         sql<boolean>`l.exported_on <= CAST(${now.slice(0, 10)} AS date) + CAST(1 - (coalesce(s.largest_age_days, ${DEFAULT_LARGEST_AGE_DAYS}) - ${TOO_OLD_NOTICE_DAYS}) AS integer)`,
       )
       .executeTakeFirst(),

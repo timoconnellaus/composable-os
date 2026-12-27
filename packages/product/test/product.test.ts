@@ -259,6 +259,20 @@ describe("a client product's environments (ADR 0450)", () => {
         environments: { staging: { live: false, gatekeepers: fakeText }, live: {} },
       }),
     ).toBeTruthy();
+    // The fake phone alerts likewise (ADR 2080): a live host reaches phones through real services only.
+    const fakePush = { push: { PUSH_PROVIDER: "fake" as const } };
+    expect(() =>
+      defineClientProduct({
+        ...gym,
+        environments: { staging: { gatekeepers: fakePush }, live: {} },
+      }),
+    ).toThrow(/environment staging is live and turns on the fake/);
+    expect(
+      defineClientProduct({
+        ...gym,
+        environments: { staging: { live: false, gatekeepers: fakePush }, live: {} },
+      }),
+    ).toBeTruthy();
     expect(() => defineClientProduct({ ...gym, environments: { live: { live: false } } })).toThrow(
       /cannot be marked live: false/,
     );

@@ -849,7 +849,7 @@ describe("what it costs", () => {
       // Thursday 4 February, and seven days: midnight as Thursday 11 begins.
       expect(may.bookFrom).toBe("2027-02-10T13:00:00.000Z");
       await setting({ most: 3 });
-      expect(await heldWordsNow(db.query, may, last, true)).toMatch(
+      expect(await heldWordsNow(db.query, may, last, { why: true })).toMatch(
         /^3 missed in 30 days\. .*You can book ahead again on Thu 11 Feb\.$/,
       );
       const ahead = await klass(plus(last, 3 * DAY));

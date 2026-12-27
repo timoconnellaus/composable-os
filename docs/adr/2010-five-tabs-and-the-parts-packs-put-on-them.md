@@ -44,3 +44,13 @@ a tab without editing the file every other piece edits.
   `book` and `calendar`.
 - `BookingsScreen` takes `seeClasses` in place of `onSeeClasses`.
 - Book holds three things at most, the most the switch fits on a 320 phone.
+
+## Amended 2026-12-25 (stage 156, [ADR 2162](2162-a-part-that-scrolls-the-whole-tab.md))
+
+One part of a tab may say it `fills` it: a list of any length, which scrolls the tab itself and draws
+the tab's title and its other parts over its first row. A tab's own screen is drawn with `TabScreen`.
+
+## Note (2026-12-25, stage 168, ADR 2286): locations
+
+`memberTabs` takes `locations`: the picker on Book, a location's page and "Your location" in Account,
+drawn only when there is more than one location.

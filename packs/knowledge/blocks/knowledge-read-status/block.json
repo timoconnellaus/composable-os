@@ -4,7 +4,7 @@
   "skin": "web",
   "operations": ["x.knowledge.readStatus"],
   "files": ["read-status.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "ui-table", "ui-field", "ui-empty-state"],
+  "dependsOn": ["ui-button", "ui-empty-state", "ui-field", "ui-page-skeleton", "ui-table"],
   "packages": {
     "@composable-os/pack-knowledge": "*"
   }

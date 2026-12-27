@@ -32,6 +32,12 @@ beforeAll(async () => {
 
 /** A copy of a product to break. */
 const copy = (product: Product): Product => structuredClone(product);
+/** A copy without its side menu, to break a place alone: the side menu's own check is below. */
+const placesOnly = (product: Product): Product => {
+  const p = copy(product);
+  delete p.menu.sideMenu;
+  return p;
+};
 const messages = (product: Product, against = catalog) =>
   checkProduct(product, against).map((i) => `${i.path}: ${i.message}`);
 
@@ -256,15 +262,15 @@ describe("the check refuses", () => {
   });
 
   it("a screen that does not exist", () => {
-    const p = copy(gym);
+    const p = placesOnly(gym);
     p.menu.places[1]?.holds.push({ screen: "bookings/frontDesk" });
     expect(messages(p)).toEqual([
-      'places.timetable.holds[5]: pack bookings has no screen "frontDesk"',
+      'places.timetable.holds[6]: pack bookings has no screen "frontDesk"',
     ]);
   });
 
   it("a list, a saved view, a core page or a pack that does not exist", () => {
-    const p = copy(gym);
+    const p = placesOnly(gym);
     p.menu.places[1]?.holds.push(
       { list: "bookings.lesson" },
       { list: "bookings.class", view: "lateCancels" },
@@ -273,11 +279,11 @@ describe("the check refuses", () => {
       { core: "home" },
     );
     expect(messages(p)).toEqual([
-      'places.timetable.holds[5]: pack bookings has no object "lesson"',
-      "places.timetable.holds[6]: saved view bookings.lateCancels lists bookings.booking, not bookings.class",
-      'places.timetable.holds[7]: no pack "salon" is carried (list salon.chair)',
-      "places.timetable.holds[7]: names pack salon, which the product does not list",
-      'places.timetable.holds[8]: core has no page "home"',
+      'places.timetable.holds[6]: pack bookings has no object "lesson"',
+      "places.timetable.holds[7]: saved view bookings.lateCancels lists bookings.booking, not bookings.class",
+      'places.timetable.holds[8]: no pack "salon" is carried (list salon.chair)',
+      "places.timetable.holds[8]: names pack salon, which the product does not list",
+      'places.timetable.holds[9]: core has no page "home"',
       // The gym leaves bookings.class to search (its timetable is the way in): a view of it held.
       "leaves: bookings.class is both held and left to search",
     ]);
@@ -291,7 +297,7 @@ describe("the check refuses", () => {
       shop: { packs: ["shop"], lists: ["shop.delivery", "shop.item"] },
     };
     expect(messages(p)).toEqual([
-      "places.team.holds[10]: list shop.item is held twice: here and at places.shop.holds[1] (U2, one way in)",
+      "places.team.holds[11]: list shop.item is held twice: here and at places.shop.holds[1] (U2, one way in)",
       "settings.shop: list shop.item is held twice: here and at places.shop.holds[1] (U2, one way in)",
     ]);
   });
@@ -344,7 +350,7 @@ describe("the check refuses", () => {
   });
 
   it("an unplaced list, set-up list or settings of a listed pack", () => {
-    const p = copy(gym);
+    const p = placesOnly(gym);
     p.menu.places = p.menu.places.map((x) =>
       x.key === "events"
         ? { ...x, holds: x.holds.filter((t) => !("list" in t && t.list === "ticketing.ticket")) }
@@ -478,13 +484,14 @@ describe("the check refuses", () => {
 
 describe("the product check (stage 81 step 2)", () => {
   it("refuses a menu naming a pack the product does not list", () => {
-    const p = copy(gym);
+    const p = placesOnly(gym);
     p.menu.places[1]?.holds.push({ list: "deals.deal" });
     p.menu.settings = { ...p.menu.settings, classes: { packs: ["bookings", "deals"] } };
     expect(messages(p)).toEqual([
-      "places.timetable.holds[5]: names pack deals, which the product does not list",
+      "places.timetable.holds[6]: names pack deals, which the product does not list",
       "settings.classes: names pack deals, which the product does not list",
       "packs.bookings: screen bookings/oneToOneSetup suggests a place and the product neither holds nor leaves it",
+      "packs.bookings: screen bookings/bringSetup suggests a place and the product neither holds nor leaves it",
       "packs.bookings: screen bookings/roomSetup suggests a place and the product neither holds nor leaves it",
       // Taking classes' set-up lists away leaves them unplaced, as it should.
       ...[
@@ -677,5 +684,250 @@ describe("a product's scenarios (stage 91 step 7)", () => {
         `productTest("${id}")`,
       );
     }
+  });
+});
+
+describe("a side menu (ADR 2700)", () => {
+  type Side = NonNullable<Product["menu"]["sideMenu"]>;
+  const broken = (change: (side: Side, product: Product) => void) => {
+    const product = copy(gym);
+    change(product.menu.sideMenu as Side, product);
+    return messages(product);
+  };
+  const area = (side: Side, key: string) =>
+    side.areas.find((a) => a.key === key) as Side["areas"][0];
+
+  it("is optional, and changes no place, slice or role's menu of the product", () => {
+    const without = copy(gym);
+    delete without.menu.sideMenu;
+    expect(messages(without)).toEqual([]);
+    expect(crm.menu.sideMenu).toBeUndefined();
+  });
+
+  it("gives the gym's roles the areas the owner agreed", () => {
+    const side = gym.menu.sideMenu as Side;
+    const said = (role: string) =>
+      side.roles[role]?.areas.map((a) => area(side, typeof a === "string" ? a : a.key).label);
+    expect(said("admin")).toEqual([
+      "Today",
+      "Inbox",
+      "Classes",
+      "Members",
+      "Programs",
+      "Shop",
+      "Money",
+      "Team",
+      "Equipment",
+      "Marketing",
+      "Reports",
+    ]);
+    expect(said("staffmember")).toEqual(["Today", "Classes", "Members", "Programs", "My shifts"]);
+    // No role of the menu's: a member who is a manager (ADR 2461).
+    expect(said("manager")).toEqual(expect.arrayContaining(["Money", "Team", "Reports"]));
+    expect(broken((side) => Object.assign(side.roles, { boss: side.roles.manager }))[0]).toContain(
+      '"boss" is no role of the menu',
+    );
+  });
+
+  it("refuses more than twelve areas or six pages", () => {
+    expect(
+      broken((side) => {
+        for (const key of ["one", "two"]) {
+          side.areas.push({ ...area(side, "reports"), key, label: key });
+          const admin = side.roles.admin as Side["roles"][string];
+          admin.areas = [...admin.areas, key];
+        }
+      }).join("\n"),
+    ).toContain("12 areas at most with Settings, not 14");
+    expect(
+      broken((side) => {
+        const team = area(side, "team");
+        team.pages.push({ key: "seventh", label: "Seventh", holds: [] });
+      }).join("\n"),
+    ).toContain("an area has 6 pages at most, not 7");
+  });
+
+  it("refuses a tab with its page's own name, where a phone shows both", () => {
+    const named = (key: string) =>
+      broken((side) => {
+        const page = area(side, key).pages[0];
+        if (page?.holds[0]) page.holds[0].label = page.label.toLowerCase();
+      }).join("\n");
+    expect(named("classes")).toContain('its tab "timetable" has the page\'s own name');
+    expect(named("today")).toBe("");
+  });
+
+  it("refuses a page lost, held twice or not the menu's", () => {
+    expect(broken((side) => area(side, "classes").pages.pop()).join("\n")).toMatch(
+      /ticketing\.event is in the menu's places and on no page of the side menu/,
+    );
+    expect(
+      broken((side) => area(side, "reports").pages[0]?.holds.push({ core: "inbox" })).join("\n"),
+    ).toContain("core inbox is held twice");
+    expect(
+      broken((side) => area(side, "reports").pages[0]?.holds.push({ screen: "deals/none" })).join(
+        "\n",
+      ),
+    ).toContain("which is in none of the menu's places");
+  });
+
+  it("refuses one name for two things a role sees, and a foot of what the role has not", () => {
+    expect(
+      broken((side) => {
+        area(side, "reports").label = "Payments";
+      }).join("\n"),
+    ).toContain('"Payments" names two of its areas or pages');
+    expect(
+      broken((side) => {
+        (side.roles.staffmember as { bar: readonly string[] }).bar = ["today", "money"];
+      }).join("\n"),
+    ).toContain('"money" is along the foot and not an area of the role');
+  });
+
+  it("refuses an Add that opens nothing, makes nothing known, or is not there", () => {
+    const add = (line: object) => broken((side) => side.add.push(line as never)).join("\n");
+    const line = { key: "fault", label: "Fault", icon: "wrench" };
+    expect(add({ ...line, opens: { screen: "deals/none" } })).toContain("fault");
+    expect(add({ ...line, create: "invoice" })).not.toBe("");
+    expect(add({ ...line, key: "member", create: "person" })).toContain("member");
+    expect(
+      broken((side) => {
+        const admin = side.roles.admin as Side["roles"][string];
+        admin.add = [...admin.add, "fault"];
+      }).join("\n"),
+    ).toContain("fault");
+  });
+
+  it("refuses what the host could not read, and a setting there is not", () => {
+    const shape = "sideMenu: it is not a side menu";
+    const bad: ((side: Record<string, never> & Side, product: Product) => void)[] = [
+      (_, p) => Object.assign(p.menu, { sideMenu: {} }),
+      (_, p) => Object.assign(p.menu, { sideMenu: null }),
+      (side) => Object.assign(area(side, "inbox").pages[0] as object, { words: "texts" }),
+      (side) => Object.assign(area(side, "inbox").pages[0] as object, { holds: [{ parts: [] }] }),
+      (side) => Object.assign(area(side, "money"), { line: "yes" }),
+      (side) => side.settings.groups[0]?.items.push({ settings: "general", label: "x" } as never),
+      (side) => delete (side.roles as Record<string, unknown>).admin,
+    ];
+    for (const change of bad) {
+      const said = broken(change as never).filter((m) => m.includes("sideMenu"));
+      expect(said, String(change)).toHaveLength(1);
+      expect(said[0]).toContain(shape);
+    }
+    expect(
+      broken((side) =>
+        side.settings.groups[0]?.items.push({ setting: "genral", label: "General" }),
+      ).join("\n"),
+    ).toContain('"genral" is not one of core\'s settings pages');
+  });
+
+  describe("a page with views", () => {
+    const website = (change: (page: Side["areas"][0]["pages"][0]) => void) =>
+      broken((side) => {
+        const page = area(side, "marketing").pages.find((p) => p.key === "website");
+        if (page) change(page);
+      }).join("\n");
+
+    it("is only what says it is, each view one thing with a name of its own", () => {
+      expect(website((page) => delete page.views)).toContain(
+        "only a page with views has a mixed list",
+      );
+      expect(
+        website((page) => Object.assign(page.holds[1] as object, { label: "posts" })),
+      ).toContain('two of its views are "posts"');
+      expect(
+        broken((side) => {
+          const page = area(side, "today").pages[0];
+          Object.assign(page?.holds[0] as object, { shown: "any" });
+        }).join("\n"),
+      ).toContain("on a page without views");
+    });
+
+    it("has a mixed list only of several lists, each line's name in the first column", () => {
+      const one = website((page) => {
+        for (const tab of page.holds.slice(1)) delete (tab as { row?: unknown }).row;
+      });
+      expect(one).toContain("fewer than two lists");
+      const named = website((page) => {
+        const cells = page.holds.find((tab) => tab.row)?.row?.cells as Record<string, string>;
+        cells[page.all?.columns[0]?.key ?? ""] = "title";
+      });
+      expect(named).toContain("the first column, which is its name");
+    });
+
+    it("may open a list on a saved view, one the pack has", () => {
+      const view = (name: string) =>
+        broken((side) => {
+          const page = area(side, "equipment").pages[0];
+          Object.assign(page?.holds[1] as object, { view: name });
+        }).join("\n");
+      expect(view("openFaults")).toBe("");
+      expect(view("nothing")).toContain("nothing");
+      // Without views, a saved view does not stand for its list.
+      expect(
+        broken((side) => {
+          Object.assign(area(side, "equipment").pages[0] as object, { views: false });
+        }).join("\n"),
+      ).toContain("equipment.fault");
+    });
+
+    it("lists what is owed and what is written in, saying only what those lines have", () => {
+      const overdue = (change: (page: Side["areas"][0]["pages"][0]) => void) =>
+        broken((side) => {
+          const page = area(side, "money").pages[0];
+          if (page) change(page);
+        }).join("\n");
+      const row = (page: Side["areas"][0]["pages"][0]) =>
+        page.holds.find((tab) => "core" in tab && tab.core === "owing")?.row as object;
+      expect(overdue(() => {})).toBe("");
+      // A payment owed has no fields: its few words are all it can say, and its order is its own.
+      expect(
+        overdue((page) => Object.assign(row(page), { cells: { why: "description" } })),
+      ).toContain('core owing has no "description" to show in a mixed list');
+      expect(overdue((page) => Object.assign(row(page), { name: "person" }))).not.toBe("");
+      expect(overdue((page) => Object.assign(row(page), { at: "since" }))).not.toBe("");
+      // Nor can a list say what only a payment owed has.
+      expect(
+        website((page) =>
+          Object.assign(page.holds[0]?.row as object, { cells: { state: "#amount" } }),
+        ),
+      ).toContain('has no "#amount" to show in a mixed list');
+      expect(
+        website((page) => Object.assign(page.holds[0]?.row as object, { at: "nothing" })),
+      ).toContain('content.post has no field "nothing"');
+      // A line stands by a date. When the record was made is one, and is no field of the pack's.
+      expect(
+        website((page) => Object.assign(page.holds[0]?.row as object, { at: "title" })),
+      ).toContain('stands in the list by "title", which is no date');
+      expect(
+        website((page) => Object.assign(page.holds[0]?.row as object, { at: "createdAt" })),
+      ).toBe("");
+      // A core page with no lines of its own has no place in one.
+      expect(
+        overdue((page) => Object.assign(page.holds[0] as object, { core: "orders" })),
+      ).not.toBe("");
+    });
+
+    it("counts and lists only what there is", () => {
+      expect(
+        website((page) =>
+          Object.assign(page.holds[0]?.row as object, { cells: { state: "nothing" } }),
+        ),
+      ).toContain('content.post has no field "nothing"');
+      expect(
+        website((page) =>
+          Object.assign(page.holds[0]?.row as object, { cells: { price: "title" } }),
+        ),
+      ).toContain('fills "price", which is no column');
+      expect(
+        broken((side) => {
+          const page = area(side, "members").pages[0];
+          Object.assign(page?.holds[0] as object, { count: true });
+        }).join("\n"),
+      ).toContain("has nothing to count");
+      expect(website((page) => Object.assign(page, { views: "yes" }))).toContain(
+        "it is not a side menu",
+      );
+    });
   });
 });

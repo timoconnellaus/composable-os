@@ -22,7 +22,8 @@ the host can answer.
 4. **The desk's own page shows it** (`/desk` on the desk origin). A code is read by the camera where the
    browser can read codes, or by a scanner that types like a keyboard. The desk origin's pages may use
    the camera; no other page may.
-5. A tablet stands at the main location until a device has a location of its own.
+5. A tablet stands at the main location until a device has a location of its own. Get in never
+   offers a tablet at another.
 
 ## Consequences
 

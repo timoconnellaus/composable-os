@@ -16,6 +16,7 @@ import { guardStatement } from "../recurring/bookkeeping.ts";
 import { claimedOn, seriesChanged } from "../recurring/index.ts";
 import { assertHolderTrashable, staffedReleased } from "../staffing/index.ts";
 import { assertNothingCountedAs } from "../stock/counted-as.ts";
+import { assertPrivateWriter } from "../visibility/index.ts";
 import { loadRecord, snapshot } from "./record-shape.ts";
 
 /**
@@ -160,6 +161,8 @@ export async function assertHolderTrashRule(
 export async function trashRecord(ctx: HandlerContext, object: ObjectDefinition, id: string) {
   const before = await loadRecord(ctx, object, id);
   if (!before) throw new NotFoundError(object.name, id);
+  // A private record is its customer's to remove (ADR 2030).
+  assertPrivateWriter(ctx, object, before.values);
   assertMayChangeGatedStages(ctx, object, undefined);
   // Places people have paid for keep their record out of Trash (ADR 0431), and so does a use
   // a spender holds (ADR 0493).

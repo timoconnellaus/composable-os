@@ -56,7 +56,7 @@ test("Settings: your business by place, people and access, the platform, and you
   await expect(page).toHaveURL(/\/status$/);
 
   // Search finds the business's own rules where they now sit, by the names they had.
-  const palette = page.getByRole("dialog", { name: "Command palette" });
+  const palette = page.getByRole("dialog", { name: "Search" });
   await pressUntil(page, "ControlOrMeta+k", palette);
   await page.keyboard.type("Checklists");
   // The set-up page, under Settings (the rosterers' Checklists screen is found too).

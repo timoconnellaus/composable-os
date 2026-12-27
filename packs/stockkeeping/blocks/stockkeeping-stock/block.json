@@ -20,6 +20,7 @@
     "ui-input",
     "ui-item-sheet",
     "ui-option-card",
+    "ui-page-skeleton",
     "ui-queue",
     "ui-radio-group",
     "ui-toggle-group"

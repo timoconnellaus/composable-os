@@ -30,17 +30,9 @@ import { theme } from "../native-base/theme.ts";
 /** The longest a timer waits: a longer one fires at once. */
 const LONGEST_WAIT = 2 ** 31 - 1;
 
-export function OpeningHoursScreen({
-  hours,
-  back = "Account",
-  onBack,
-}: {
-  hours: OpeningHoursHooks;
-  /** Where the way back goes. */
-  back?: string;
-  onBack: () => void;
-}) {
-  const now = hours.useOpeningNow();
+/** The hours now, read again when the next change comes. */
+export function useOpeningNow(hours: OpeningHoursHooks, location?: string) {
+  const now = hours.useOpeningNow(location);
   const { data, refetch } = now;
   const change = data ? nextHoursChange(data) : null;
   useEffect(() => {
@@ -50,6 +42,24 @@ export function OpeningHoursScreen({
     const timer = setTimeout(() => void refetch(), wait);
     return () => clearTimeout(timer);
   }, [change, refetch]);
+  return now;
+}
+
+export function OpeningHoursScreen({
+  hours,
+  location,
+  back = "Account",
+  onBack,
+}: {
+  hours: OpeningHoursHooks;
+  /** Which location's (stage 168); left out, the business's first. */
+  location?: string;
+  /** Where the way back goes. */
+  back?: string;
+  onBack: () => void;
+}) {
+  const now = useOpeningNow(hours, location);
+  const { data, refetch } = now;
 
   return (
     <Screen>
@@ -60,7 +70,7 @@ export function OpeningHoursScreen({
         line={data?.location.name ?? null}
       />
       {data ? (
-        <Hours now={data} />
+        <OpeningHours now={data} />
       ) : now.isPending ? (
         <ActivityIndicator color={theme.color.muted} accessibilityLabel="Loading" />
       ) : (
@@ -74,7 +84,8 @@ export function OpeningHoursScreen({
   );
 }
 
-function Hours({ now }: { now: OpeningNow }) {
+/** The hours themselves, on a screen of their own or on a location's page. */
+export function OpeningHours({ now }: { now: OpeningNow }) {
   const zone = now.location.timezone;
   const rooms = now.things.filter((t) => t.as !== "business" && (t.as === "own" || t.now !== null));
   const unsaid = now.open.now === null && now.staffed.now === null;

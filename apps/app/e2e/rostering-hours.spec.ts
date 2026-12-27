@@ -133,8 +133,11 @@ test("the office sets usual hours with a TAFE day, gives hours on it for one wee
       // The page is opened again: the crew changed behind it.
       await page.goto("/s/jobs/schedule");
       await schedule.getByRole("tab", { name: "Day", exact: true }).click();
-      // Day by day to that Thursday, told by the heading.
-      const heading = schedule.getByRole("heading", { level: 1 }).locator("visible=true");
+      // Day by day to that Thursday, told beside the page's name.
+      const heading = schedule
+        .getByTestId("page-header")
+        .getByText(/^[A-Z][a-z]+day \d+ /)
+        .locator("visible=true");
       const there = new RegExp(`^Thursday ${Number(thursday.slice(8))} `);
       const next = schedule.getByRole("button", { name: "Next day" }).locator("visible=true");
       for (let day = 0; day < 14; day += 1) {

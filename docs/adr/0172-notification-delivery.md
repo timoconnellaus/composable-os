@@ -136,3 +136,8 @@ Hyperdrive; the decision stands.
 The Slack gatekeepers are deleted (ADR 1310 decision 29), so the Slack channel, a person's Slack
 choice and the admin's channel routes are dormant: with no Slack connection, nothing is posted.
 Email delivery goes through the connections process ([ADR 1314](1314-connections-on-aws-as-built.md)).
+
+## Amended 2026-12-25 (stage 148, ADR 2083)
+
+`push` is a channel beside email and Slack. It has no connection to pick: it goes to the phones the
+person is signed in on. Its ledger row may be `waiting` through quiet hours.

@@ -12,6 +12,8 @@
 //                                             same four routes, a session of its own
 //   GET /api/media/<id>                       a picture published content shows (stage 28, ADR
 //                                             0444), as media.serve decides; never an upload
+//   POST /api/v1/photos                       a customer's own photo or private file, sent (stage
+//                                             161), as photo.upload decides; none is opened here
 //   GET /api/v1/agreements/acceptances/<id>.pdf
 //                                             a customer's signed PDF (stage 44, ADR 0645), as
 //                                             me.agreements.pdf decides; never staff's routes
@@ -61,8 +63,10 @@ import {
   createHttpSurface,
   ForbiddenError,
   handleMedia,
+  handlePhotos,
   isApiPath,
   isMediaPath,
+  isPhotosPath,
   type OutsideInvocationContext,
   type PublicPrincipal,
   stampCallerAddress,
@@ -243,6 +247,17 @@ export async function handleBound(request: Request, env: ApiEnv): Promise<Respon
   // A customer's own signed PDF: the caller is never staff here, so only me.agreements.pdf.
   if (isAgreementPdfPath(pathname)) {
     return handleAgreementPdf(request, { context: (req) => boundContext(req, env) });
+  }
+
+  // A customer's own photo, sent from the company's site (stage 161): the caller is never staff here,
+  // and `photo.upload` takes no visitor. Sending only: this door opens no photo.
+  if (isPhotosPath(pathname) && request.method === "POST") {
+    const withMedia = env as ApiEnv & MediaEnv;
+    return handlePhotos(request, {
+      invoker: coreInvoker,
+      context: (req) => boundContext(req, env),
+      store: mediaStoreFor(withMedia),
+    });
   }
 
   if (isMediaPath(pathname)) {

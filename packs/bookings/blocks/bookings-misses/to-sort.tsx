@@ -8,6 +8,7 @@ import { useState } from "react";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { PageHeader } from "../ui-page-layout/page-layout.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import {
   Select,
   SelectContent,
@@ -51,7 +52,7 @@ export function BookingsToSort({
         {read.error ? (
           <FieldError>{t("gym.misses.notLoaded")}</FieldError>
         ) : !read.data ? (
-          <p aria-busy="true">{t("gym.misses.loading")}</p>
+          <PageSkeleton inPage shape="table" />
         ) : (
           <>
             {items.length === 0 ? (

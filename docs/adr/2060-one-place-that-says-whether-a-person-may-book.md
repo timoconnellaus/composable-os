@@ -78,3 +78,13 @@ then adds the place and the time.
 The host itself may now start a hold (kind `missed`, no `set_by`), when a business's own rule says how many
 in how many days ([ADR 2240](2240-what-a-late-cancel-or-a-no-show-costs.md)). It is refused, emailed and
 ended as any other. A free place on the day may still be booked where the business allows it.
+
+## Amended 2026-12-25 (stage 157, ADR 2171)
+
+Needs (a level, a skill) come after ages and before agreements in the order of refusals. `needs` is a rule
+staff may pass with "Book anyway", with or without a reason, as ages are.
+
+## Note, 2026-12-25: a health check is a reason (stage 177)
+
+[ADR 2371](2371-a-health-check-holds-and-only-the-person-hears-why.md) adds a reason whose words are
+only for the person and the health team, and one that holds some things and not the rest.

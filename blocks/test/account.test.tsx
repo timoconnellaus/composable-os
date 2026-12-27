@@ -21,6 +21,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it } from "vitest";
 import { useAccount } from "../../templates/client/apps/mobile/src/account.tsx";
 import { AccountScreen } from "../native-account/account-screen.tsx";
+import { type AlertsOff, ContactPreferences } from "../native-account-contact/contact.tsx";
 import { YourOrders as NativeOrders } from "../native-account-orders/orders.tsx";
 import { NeedsAttention } from "../web-account-attention/attention.tsx";
 import { YourOrders as WebOrders } from "../web-account-orders/orders.tsx";
@@ -279,5 +280,34 @@ describe("money owed on an order leads to paying it (F5)", () => {
     expect(html).not.toContain("Pay the rest");
     presses.find((p) => p.text.includes("Pay on the website"))?.onPress();
     expect(managed).toBe(1);
+  });
+});
+
+describe("Contact preferences on a phone where alerts are off (stage 148)", () => {
+  const account = {
+    useContactChoices: () => ({ data: { people: [] }, isPending: false, error: null }),
+    useSetContactChoices: () => ({ isPending: false }),
+  } as never;
+  const drawn = (alerts?: AlertsOff) =>
+    renderToStaticMarkup(<ContactPreferences account={account} alerts={alerts} />);
+
+  it("offers to turn them on, or the phone's settings once they said no", () => {
+    let pressed = 0;
+    const onTurnOn = () => {
+      pressed += 1;
+    };
+    expect(drawn({ blocked: false, onTurnOn })).toContain(
+      "App notifications are off on this phone",
+    );
+    presses.find((p) => p.text === "Turn on")?.onPress();
+    expect(drawn({ blocked: true, onTurnOn })).toContain(
+      "Turn them on in your phone&#x27;s settings.",
+    );
+    presses.find((p) => p.text === "Open phone settings")?.onPress();
+    expect(pressed).toBe(2);
+  });
+
+  it("says nothing of them while they are on, or there are none", () => {
+    expect(drawn()).not.toContain("App notifications");
   });
 });
