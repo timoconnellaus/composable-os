@@ -1,0 +1,34 @@
+{
+  "name": "community-native-challenges",
+  "pack": "community",
+  "skin": "native",
+  "operations": [
+    "x.community.challenges",
+    "x.community.challenge",
+    "x.community.joinChallenge",
+    "x.community.leaveChallenge",
+    "x.community.logNumber",
+    "x.community.takeOffNumber",
+    "x.community.showMe",
+    "me.birthDate.set",
+    "order.inApp",
+    "order.inAppState",
+    "order.toPay",
+    "order.payInApp",
+    "order.chargeSavedCard",
+    "order.letGo"
+  ],
+  "files": ["challenges-card.tsx", "challenge-page.tsx", "challenge-view.tsx", "LICENSE"],
+  "dependsOn": [
+    "community-native-feed",
+    "native-base",
+    "native-birth-date",
+    "native-pay",
+    "native-photos"
+  ],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-community": "*",
+    "lucide-react-native": "1.67.0"
+  }
+}

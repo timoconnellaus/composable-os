@@ -454,6 +454,7 @@ describe("the app's tabs (stage 141)", () => {
     expect(read("blocks.lock.json")).toContain('"content-native-news"');
     expect(read("blocks.lock.json")).toContain('"community-native-feed"');
     expect(read("blocks.lock.json")).toContain('"community-native-seen"');
+    expect(read("blocks.lock.json")).toContain('"community-native-challenges"');
     expect(read("blocks.lock.json")).toContain('"levels-native-mine"');
     expect(read("blocks.lock.json")).toContain('"bookings-native-one-to-ones"');
     expect(read("blocks.lock.json")).toContain('"bookings-native-rooms"');

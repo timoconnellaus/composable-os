@@ -33,6 +33,7 @@ import { oneToOneOpener } from "./blocks/bookings-native-one-to-ones/calendar-op
 import { useOneToOnesPart } from "./blocks/bookings-native-one-to-ones/one-to-ones-part.tsx";
 import { roomOpener } from "./blocks/bookings-native-rooms/calendar-opener.tsx";
 import { useRoomsPart } from "./blocks/bookings-native-rooms/rooms-part.tsx";
+import { challengesCard } from "./blocks/community-native-challenges/challenges-card.tsx";
 import { communityPart } from "./blocks/community-native-feed/feed-screen.tsx";
 import { useSeenRow } from "./blocks/community-native-seen/seen-screen.tsx";
 import { newsOpener } from "./blocks/content-native-news/news-part.tsx";
@@ -133,6 +134,15 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
             community: hooks.community,
             photos: hooks.photos,
             mediaUrl,
+            // A challenge that is on, with one press to join (stage 184).
+            cards: [
+              challengesCard({
+                community: hooks.community,
+                pay: hooks.pay,
+                photos: hooks.photos,
+                mediaUrl,
+              }),
+            ],
             openNews: newsOpener({
               content: hooks.content,
               mediaUrl,

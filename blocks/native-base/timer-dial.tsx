@@ -1,6 +1,7 @@
 // A clock for a timed set: a ring that fills as the time runs, the seconds large in its middle
 // and a line under them. Written by hand from the agreed mock-up "Gym members' app in two
-// themes" (ADR 1770): a drawing, as the trend line is.
+// themes" (ADR 1770): a drawing, as the trend line is. Smaller and with no clock in it, the same
+// ring shows how much of something is done: "5 of 20" (stage 184).
 import { StyleSheet, Text, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 import { theme } from "./theme.ts";
@@ -25,6 +26,8 @@ export function TimerDial({
   line,
   share,
   label,
+  size = SIZE,
+  clock = true,
 }: {
   /** What the clock shows: "7". */
   value: string;
@@ -34,23 +37,34 @@ export function TimerDial({
   share: number;
   /** What a screen reader hears: "Hold, 7 of 10 seconds". */
   label: string;
+  /** How wide it is drawn. */
+  size?: number;
+  /** False: nothing is being timed, it shows how much is done. */
+  clock?: boolean;
 }) {
-  const { radius, length, offset } = dialGeometry(share);
+  const small = size < SIZE;
+  const { radius, length, offset } = dialGeometry(share, size);
+  const box = { width: size, height: size };
   return (
-    <View accessible accessibilityRole="timer" accessibilityLabel={label} style={styles.dial}>
-      <Svg width={SIZE} height={SIZE} style={styles.ring}>
+    <View
+      accessible
+      accessibilityRole={clock ? "timer" : "image"}
+      accessibilityLabel={label}
+      style={[styles.dial, box]}
+    >
+      <Svg width={size} height={size} style={styles.ring}>
         {/* The ring starts at the top and runs clockwise. */}
         <Circle
-          cx={SIZE / 2}
-          cy={SIZE / 2}
+          cx={size / 2}
+          cy={size / 2}
           r={radius}
           fill="none"
           stroke={theme.color.surface}
           strokeWidth={STROKE}
         />
         <Circle
-          cx={SIZE / 2}
-          cy={SIZE / 2}
+          cx={size / 2}
+          cy={size / 2}
           r={radius}
           fill="none"
           stroke={theme.color.primary}
@@ -58,17 +72,17 @@ export function TimerDial({
           strokeLinecap="round"
           strokeDasharray={length}
           strokeDashoffset={offset}
-          transform={`rotate(-90 ${SIZE / 2} ${SIZE / 2})`}
+          transform={`rotate(-90 ${size / 2} ${size / 2})`}
         />
       </Svg>
-      <Text style={styles.value}>{value}</Text>
+      <Text style={[styles.value, small ? styles.smallValue : null]}>{value}</Text>
       {line ? <Text style={styles.line}>{line}</Text> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  dial: { width: SIZE, height: SIZE, alignItems: "center", justifyContent: "center" },
+  dial: { alignItems: "center", justifyContent: "center" },
   ring: { position: "absolute", left: 0, top: 0 },
   value: {
     fontFamily: theme.font.family,
@@ -78,5 +92,6 @@ const styles = StyleSheet.create({
     fontVariant: ["tabular-nums"],
     color: theme.color.text,
   },
+  smallValue: { fontSize: 28, lineHeight: 32 },
   line: { fontFamily: theme.font.family, fontSize: theme.font.small, color: theme.color.muted },
 });
