@@ -12,6 +12,7 @@ import type { Glossary } from "@composable-os/sdk/messages";
 import type { CorePageId } from "./core-pages.ts";
 import type { PlatformPageId } from "./platform-pages.ts";
 import type { SetupEntry } from "./setup.ts";
+import type { SideMenu } from "./side-menu.ts";
 
 /**
  * One thing a tab shows:
@@ -87,6 +88,15 @@ export interface MenuSlice {
   settingsLabel?: string;
 }
 
+/** A staff role a product may name: core's, and a manager (a member with more granted). */
+export type StaffRole = "admin" | "manager" | "member" | "viewer";
+
+/** A staff role's name and one line on what it may do. */
+export interface StaffRoleWords {
+  label: string;
+  description: string;
+}
+
 /** A product's menu: the places, their tabs, each role's menu and Settings by place. */
 export interface Menu {
   /** The places, in menu order. A role's menu is some of these, in this order. */
@@ -101,6 +111,12 @@ export interface Menu {
   landing?: string;
   /** With slices: the places across every slice, under each slice's menu (People, Payments). */
   across?: string[];
+  /**
+   * The one side menu (ADR 2700): what this menu's places hold, arranged into areas and their
+   * pages, for a business whose switch is on (`COS_SIDE_MENU`). It opens nothing the places do
+   * not. Left out: the business keeps the menu above whatever its switch says.
+   */
+  sideMenu?: SideMenu;
   /**
    * Each role's menu, by role key: core's (`admin`, `member`, `viewer`) and pack role keys
    * (`staffmember`, `door`, `team`, `stockroom`; ADR 0990). The value is the place keys that role sees.
@@ -251,6 +267,19 @@ export interface Product {
    */
   words?: Readonly<Record<string, string>>;
   /**
+   * What this kind of business calls the staff roles (ADR 2461), each with a line on what it may
+   * do: a gym's admin is its Owner and a member of staff is the Front desk. A pack's fixed role
+   * (Coach) brings its own words. The role itself, and what it may do, never changes. Left out,
+   * whole or one: the platform's words.
+   */
+  staffRoles?: Readonly<Partial<Record<StaffRole, StaffRoleWords>>>;
+  /**
+   * One short line for a pack's fixed role, by the role's key (`staffmember`), shown where an
+   * admin picks a role (ADR 2461). A role several packs declare reads as a long list without one.
+   * The whole description still shows for the role picked. Left out: the packs' description.
+   */
+  packRoleLines?: Readonly<Record<string, string>>;
+  /**
    * The set-up records and settings a business starts with, in order (stage 91 Part B, ADR 1160):
    * written in `products/<id>/setup.ts`. Each entry makes a record of a listed pack's object (or
    * renames one of its seed records), sets a listed pack's or core's settings, or calls another
@@ -296,6 +325,11 @@ export function itemRef(item: PlaceItem): string {
   if ("screen" in item) return `screen ${item.screen}`;
   if ("list" in item) return `list ${item.list}`;
   return `core ${item.core}`;
+}
+
+/** An item with its saved view: what tells two of one list apart (`list shop.variant@stock`). */
+export function itemKey(item: PlaceItem): string {
+  return "list" in item && item.view ? `${itemRef(item)}@${item.view}` : itemRef(item);
 }
 
 /** The place of this menu a pack's suggested key lands in, or null when it has none for it. */

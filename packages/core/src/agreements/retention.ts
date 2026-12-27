@@ -63,6 +63,10 @@ export function purgeCutoff(now: string, years: number | null): string | null {
   return years === null ? null : shiftYears(now, -years);
 }
 
+/** One a kept health decision was made from stays until that decision goes (ADR 2374). */
+const notReadFrom = sql`NOT EXISTS (SELECT 1 FROM core_health_check k
+        WHERE k.acceptance_id = a.id AND k.erased_at IS NOT NULL)`;
+
 /** The purge's bound per run. */
 export const PURGE_KEPT_MAX = 100;
 
@@ -89,6 +93,7 @@ export async function purgeableKept(
     LEFT JOIN core_agreement_copy c ON c.acceptance_id = a.id
     WHERE a.erased_at IS NOT NULL AND a.erased_at < ${cutoff}
       AND NOT EXISTS (SELECT 1 FROM core_agreement_hold h WHERE h.acceptance_id = a.id)
+      AND ${notReadFrom}
       AND NOT EXISTS (SELECT 1 FROM core_agreement_copy c
         WHERE c.acceptance_id = a.id AND c.scrub_due_at IS NOT NULL
           AND NOT (c.scrub_error IS NOT DISTINCT FROM 'unreachable'
@@ -119,9 +124,8 @@ export async function keptPastPeriod(
   const { rows } = await sql<{ n: number }>`
     SELECT count(*) AS n FROM core_agreement_acceptance a
     WHERE a.erased_at IS NOT NULL AND a.erased_at < ${cutoff}
-      AND NOT EXISTS (SELECT 1 FROM core_agreement_hold h WHERE h.acceptance_id = a.id)`.execute(
-    db,
-  );
+      AND NOT EXISTS (SELECT 1 FROM core_agreement_hold h WHERE h.acceptance_id = a.id)
+      AND ${notReadFrom}`.execute(db);
   return Number(rows[0]?.n ?? 0);
 }
 

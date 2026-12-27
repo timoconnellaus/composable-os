@@ -54,3 +54,6 @@ export function hostWith(...ids: string[]): ExtensionHost {
 
 /** The extension host of a deployment whose product lists Bookings, Memberships and Programs. */
 export const gymHost: ExtensionHost = hostWith("bookings", "memberships", "programs");
+
+/** The same with Levels, for a gym that asks for a level or a skill first (stage 157). */
+export const levelsHost: ExtensionHost = hostWith("bookings", "memberships", "programs", "levels");

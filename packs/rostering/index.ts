@@ -57,7 +57,23 @@
 // `checklistDone`), and whoever rosters reads how they went (`checklistRuns`) and adds corrections
 // (`checklistCorrect`). Who ticks, the window, a done run never changing, and who reads a run are
 // the host's (the `checklists` declaration below); every checklist tool is a person's own.
+//
+// Certificates (stage 186, ADR 2460): what the business asks its staff for (first aid, a working
+// with children check), needed or nice to have, by kind of work or by role; what each person holds;
+// and what one that has run out does (`certificateRule`). The records and every rule are the
+// host's (`staffing.certificates.*`); the tools are certificate-tools.ts.
 import { defineExtension } from "@composable-os/sdk";
+import {
+  certificateCheck,
+  certificateDrop,
+  certificateHold,
+  certificateRemove,
+  certificateSave,
+  certificateShow,
+  certificatesAsked,
+  certificatesPerson,
+  certificatesTeam,
+} from "./certificate-tools.ts";
 import {
   addException,
   hoursWeek,
@@ -229,6 +245,15 @@ export default defineExtension({
       "staffing.leave.balances",
       "staffing.leave.setBalance",
       "staffing.leave.adjust",
+      "staffing.certificates.asked",
+      "staffing.certificates.save",
+      "staffing.certificates.remove",
+      "staffing.certificates.team",
+      "staffing.certificates.person",
+      "staffing.certificates.hold",
+      "staffing.certificates.check",
+      "staffing.certificates.show",
+      "staffing.certificates.drop",
       "checklist.forRecord",
       "checklist.tick",
       "checklist.complete",
@@ -604,6 +629,39 @@ export default defineExtension({
         "locked pay period ends.",
       personApproves: true,
     },
+    // Certificates (stage 186, ADR 2460): what one that has run out does, and when its holder and
+    // whoever rosters are reminded.
+    certificateRule: {
+      type: "select",
+      label: "When a certificate is out of date",
+      description:
+        "What happens when someone without a certificate they need is put on work that needs it. " +
+        "Work they already have stays theirs, and is listed so you can find a stand-in.",
+      options: [
+        { value: "warn", label: "Warn whoever rosters" },
+        { value: "block", label: "They can't be put on" },
+      ],
+      default: "warn",
+      personApproves: true,
+    },
+    certificateRemindFirst: {
+      type: "number",
+      label: "First reminder (days before a certificate ends)",
+      description: "Its holder and whoever rosters are reminded this many days before it ends.",
+      default: 60,
+      min: 1,
+      max: 365,
+      personApproves: true,
+    },
+    certificateRemindLast: {
+      type: "number",
+      label: "Last reminder (days before a certificate ends)",
+      description: "They are reminded again this many days before it ends.",
+      default: 14,
+      min: 1,
+      max: 365,
+      personApproves: true,
+    },
   },
   // The host's roster rules read these (ADRs 0626 and 0627): who rosters, who handles pay, and
   // the settings above.
@@ -621,6 +679,9 @@ export default defineExtension({
       enterDays: "enterDays",
       finishMissingHours: "finishMissingHours",
       recordedFrom: "recordedFrom",
+      certificateRule: "certificateRule",
+      certificateRemindFirst: "certificateRemindFirst",
+      certificateRemindLast: "certificateRemindLast",
     },
   },
   // Someone rostered who has no other access (a cleaner): the roster and their own shifts, offers
@@ -631,10 +692,12 @@ export default defineExtension({
       description:
         "Sees the roster and their own shifts, offers and takes shifts, says when they are away, " +
         "records their time and asks for leave, sees their own leave balances, has their own " +
-        "calendar feed and sees their own hours for each pay period. Nothing else: no records, " +
-        "no people, no settings.",
+        "calendar feed and sees their own hours for each pay period, and keeps their own " +
+        "certificates. Nothing else: no records, no people, no settings.",
       permissions: ["rostering:team"],
       read: [],
+      // A photo or file of their own certificate (stage 186).
+      uploads: true,
     },
     // A coach's own shifts (stage 79 step 12, ADR 0990: one role with Bookings' and Programs'
     // coach): what the rostered team gets, so every coach is rostered without a grant.
@@ -643,9 +706,11 @@ export default defineExtension({
       description:
         "Shifts: sees the roster and their own shifts, offers and takes shifts, says when they " +
         "are away, records their time and asks for leave, sees their own leave balances, has " +
-        "their own calendar feed and sees their own hours for each pay period.",
+        "their own calendar feed, sees their own hours for each pay period and keeps their own " +
+        "certificates.",
       permissions: ["rostering:team"],
       read: [],
+      uploads: true,
     },
   },
   // The team's tools for an account with another role (a coach), and the rosterers' permission
@@ -657,7 +722,8 @@ export default defineExtension({
       "away, record their time and ask for leave, have their own calendar feed and see their " +
       "own hours. For a {term:staffmember} or anyone with another role who is rostered.",
     "rostering:manage":
-      "Rostering, rosters others: put people on shifts, say who may do which work, record " +
+      "Rostering, rosters others: put people on shifts, say who may do which work, check " +
+      "certificates, record " +
       "others' time off, see shifts with nobody on them, mark a shift not worked, see everyone's " +
       "checklists, and approve time and leave. Admins hold it.",
     "rostering:pay":
@@ -741,6 +807,15 @@ export default defineExtension({
     leaveBalances,
     setBalance,
     adjustBalance,
+    certificatesAsked,
+    certificateSave,
+    certificateRemove,
+    certificatesTeam,
+    certificatesPerson,
+    certificateHold,
+    certificateCheck,
+    certificateShow,
+    certificateDrop,
   },
   // Staff screens in the product's admin (stage 47, ADR 0660), each gated by the tools that decide
   // who may use it (its main read and the write it is for; the host refuses the rest): the team's screens for the rostered team (the
@@ -824,6 +899,32 @@ export default defineExtension({
       width: "wide",
       place: { key: "team", order: 70 },
       opens: ["qualifications", "qualify"],
+    },
+    // Certificates (stage 186): how everyone stands, one person's, and what the business asks for;
+    // and, for the team, one's own.
+    certificates: {
+      label: "Certificates",
+      block: "rostering-certificates",
+      export: "Certificates",
+      width: "standard",
+      place: { key: "team", order: 72 },
+      opens: ["certificatesTeam", "certificateCheck"],
+    },
+    certificateSetup: {
+      label: "Certificates you ask for",
+      block: "rostering-certificates",
+      export: "CertificateSetup",
+      width: "narrow",
+      place: { key: "team", order: 101 },
+      opens: ["certificatesAsked", "certificateSave", "certificateRemove"],
+    },
+    myCertificates: {
+      label: "My certificates",
+      block: "rostering-certificates",
+      export: "MyCertificates",
+      width: "narrow",
+      place: { key: "team", order: 45 },
+      opens: ["certificatesPerson", "certificateHold"],
     },
     timeOff: {
       label: "Time off",

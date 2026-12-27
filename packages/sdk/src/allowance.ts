@@ -38,6 +38,8 @@ export const ALLOWANCE_VALUES = ["used", "left"] as const;
  *   is a change for everyone on it.
  * - `empty` (stage 49, ADR 0764): `"none"` makes an empty holder field for `in` allow nothing
  *   instead of anything: a pass that names no services covers no appointment. Left out, `"any"`.
+ * - `worksAt: true` (stage 168, ADR 2281): `field` is the location the spender is at, and the
+ *   holder object declares `worksAt`: any location, its person's home, or one of those chosen.
  */
 export interface AllowanceCondition {
   field?: string;
@@ -46,6 +48,7 @@ export interface AllowanceCondition {
   atLeast?: string | number;
   below?: string | number;
   empty?: "any" | "none";
+  worksAt?: true;
 }
 
 /** What a holder may be spent on: an object that declares `allowance.spends`, and conditions. */
@@ -82,7 +85,7 @@ export interface AllowanceSpendsOn {
  * - `windows` (stage 153, ADR 2130): numbers this holder gives a window of what it pays for, by
  *   name: a number field, or one through a relation (`{ opensDays: "plan.opensDays" }`), read when
  *   the window is judged, so a change to the plan is a change for everyone on it. A window names
- *   one with `held`.
+ *   one with `held`. A boolean field says whether they may (`repeats.allowed`, ADR 2260).
  *
  * None of these fields, nor the holder fields a condition compares with, may be writable by a
  * customer by any route (`customer.write`, or a tool's `customerFields`): a customer does not set
@@ -195,6 +198,7 @@ const conditionSchema = z
     atLeast: z.union([fieldName, z.number()]).optional(),
     below: z.union([fieldName, z.number()]).optional(),
     empty: z.enum(["any", "none"]).optional(),
+    worksAt: z.literal(true).optional(),
   })
   .strict();
 
@@ -420,10 +424,10 @@ export function checkObjectAllowance(
     for (const [term, at] of Object.entries(h.windows ?? {})) {
       const wp = `${hp}.windows.${term}`;
       const field = resolveFieldPath(m, object, at);
-      if (field?.type !== "number" || field.many) {
+      if ((field?.type !== "number" && field?.type !== "boolean") || field.many) {
         contract(
           wp,
-          `"${at}" must be a number field of ${name}, or <relation>.<field> on a record it points to, declared by this extension`,
+          `"${at}" must be a number or boolean field of ${name}, or <relation>.<field> on a record it points to, declared by this extension`,
         );
       }
       notCustomerWritten(at.split(".")[0] as string, wp, "when its holder may book");
@@ -479,15 +483,27 @@ export function checkObjectAllowance(
       const filledBy = new Set(hostFilledFields(spender.allowance.spends));
       (target.when ?? []).forEach((clause, j) => {
         const cp = `${sp}.when.${j}`;
-        const ops = (["in", "atLeast", "below"] as const).filter((k) => clause[k] !== undefined);
+        const ops = (["in", "atLeast", "below", "worksAt"] as const).filter(
+          (k) => clause[k] !== undefined,
+        );
         if (ops.length !== 1) {
-          contract(cp, "A condition compares with exactly one of in, atLeast and below");
+          contract(cp, "A condition compares with exactly one of in, atLeast, below and worksAt");
         }
         if ((clause.field === undefined) === (clause.value === undefined)) {
           contract(cp, "A condition reads exactly one of field and value");
         }
         if (clause.value !== undefined && clause.in === undefined) {
           contract(`${cp}.value`, "A fixed value is compared with in");
+        }
+        if (clause.worksAt && (clause.field === undefined || !object.worksAt)) {
+          contract(
+            `${cp}.worksAt`,
+            `worksAt compares a field, by where each ${name} works: it needs objects.${name}.worksAt`,
+          );
+        }
+        if (clause.worksAt && object.worksAt) {
+          notCustomerWritten(object.worksAt.field, `${cp}.worksAt`, "where it works");
+          notCustomerWritten(object.worksAt.locations, `${cp}.worksAt`, "where it works");
         }
         if (clause.empty !== undefined && clause.in === undefined) {
           contract(`${cp}.empty`, "empty says what an empty in allows: it needs in");

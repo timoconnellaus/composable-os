@@ -10,13 +10,33 @@
     "x.bookings.cancel",
     "x.bookings.leaveWaitlist",
     "x.bookings.joinLink",
-    "x.bookings.going"
+    "x.bookings.going",
+    "x.bookings.repeats",
+    "x.bookings.repeatSet",
+    "x.bookings.repeatSkip",
+    "x.bookings.repeatStop",
+    "x.bookings.repeatFollow",
+    "x.bookings.changeOptions",
+    "x.bookings.change",
+    "x.bookings.whatToBring",
+    "x.bookings.changeGear",
+    "order.inApp",
+    "order.inAppState",
+    "order.toPay",
+    "order.payInApp",
+    "order.chargeSavedCard",
+    "order.letGo"
   ],
-  "files": ["calendar-tab.tsx", "booking-page.tsx", "LICENSE"],
-  "dependsOn": ["bookings-native-timetable", "native-calendar"],
+  "files": ["calendar-tab.tsx", "booking-page.tsx", "change-page.tsx", "week-page.tsx", "LICENSE"],
+  "dependsOn": [
+    "bookings-native-parts",
+    "bookings-native-timetable",
+    "native-base",
+    "native-calendar",
+    "native-pay"
+  ],
   "packages": {
     "@composable-os/client": "*",
     "@composable-os/pack-bookings": "*"
-  },
-  "noPurchase": true
+  }
 }

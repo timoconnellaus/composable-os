@@ -30,6 +30,7 @@ import { assistantOperations } from "./assistant.ts";
 import { auditOperations } from "./audit.ts";
 import { automationOperations } from "./automation.ts";
 import { automationBindingOperations } from "./automation-binding.ts";
+import { bringOperations } from "./bring.ts";
 import { buildOperations } from "./build.ts";
 import { buildExtensionOperations } from "./build-extension.ts";
 import { buildPreviewOperations } from "./build-preview.ts";
@@ -63,11 +64,14 @@ import { exportOperations } from "./export.ts";
 import { extensionOperations } from "./extension.ts";
 import { extensionAuthoringOperations } from "./extension-authoring.ts";
 import { extensionUiOperations } from "./extension-ui.ts";
+import { familyOperations } from "./family.ts";
 import { fieldOptionsOperations } from "./field-options.ts";
 import { fileOperations } from "./file.ts";
 import { financeOperations } from "./finance.ts";
 import { followUpOperations } from "./follow-up.ts";
 import { giftCardOperations } from "./gift-card.ts";
+import { healthOperations } from "./health.ts";
+import { homeLocationOperations } from "./home-location.ts";
 import { importOperations } from "./import.ts";
 import { importRecordsOperations } from "./import-records.ts";
 import { inboxOperations } from "./inbox.ts";
@@ -80,11 +84,14 @@ import { invoiceOrderOperations } from "./invoice-orders.ts";
 import { journeyOperations } from "./journey.ts";
 import { judgeOperations } from "./judge.ts";
 import { locationOperations } from "./location.ts";
+import { locationPriceOperations } from "./location-prices.ts";
+import { locationValueOperations } from "./location-values.ts";
 import { meOperations } from "./me.ts";
 import { meAttentionOperations } from "./me-attention.ts";
 import { meCalendarOperations } from "./me-calendar.ts";
 import { meCalendarFeedOperations } from "./me-calendar-feed.ts";
 import { meDocumentsOperations } from "./me-documents.ts";
+import { meHealthOperations } from "./me-health.ts";
 import { mePhoneOperations } from "./me-phone.ts";
 import { mePortalOperations } from "./me-portal.ts";
 import { mediaOperations } from "./media.ts";
@@ -92,6 +99,7 @@ import { mediaVideoOperations } from "./media-video.ts";
 import { memoryOperations } from "./memory.ts";
 import { myOperations } from "./my.ts";
 import { myWriteOperations } from "./my-write.ts";
+import { needsOperations } from "./needs.ts";
 import { noteOperations } from "./note.ts";
 import { noteKindOperations } from "./note-kind.ts";
 import { notificationOperations } from "./notification.ts";
@@ -115,6 +123,7 @@ import { placeOperations } from "./places.ts";
 import { planOperations } from "./plan.ts";
 import { policyOperations } from "./policy.ts";
 import { practitionerOperations } from "./practitioner.ts";
+import { proofOperations } from "./proof.ts";
 import { publicReadOperations } from "./public-read.ts";
 import { queryOperations } from "./query.ts";
 import { quoteOperations } from "./quote.ts";
@@ -124,6 +133,7 @@ import { recordContactsOperations } from "./record-contacts.ts";
 import { recordImportOperations } from "./record-import.ts";
 import { recordVersionOperations } from "./record-versions.ts";
 import { recurringOperations } from "./recurring.ts";
+import { repeatOperations } from "./repeats.ts";
 import { residencyOperations } from "./residency.ts";
 import { restrictedOperations } from "./restricted.ts";
 import { retentionOperations } from "./retention.ts";
@@ -138,6 +148,7 @@ import { searchOperations } from "./search.ts";
 import { settingsOperations } from "./settings.ts";
 import { setupOperations } from "./setup.ts";
 import { staffingOperations } from "./staffing.ts";
+import { staffingCertificateOperations } from "./staffing-certificates.ts";
 import { staffingFeedOperations } from "./staffing-feed.ts";
 import { staffingFitOperations } from "./staffing-fit.ts";
 import { staffingFreeOperations } from "./staffing-free.ts";
@@ -164,6 +175,7 @@ import { trashOperations } from "./trash.ts";
 import { updateOperations } from "./update.ts";
 import { userOperations } from "./user.ts";
 import { userEmailOperations } from "./user-email.ts";
+import { userPlaceOperations } from "./user-places.ts";
 import { viewOperations } from "./view.ts";
 import { voiceOperations } from "./voice.ts";
 import { waitlistOperations } from "./waitlist.ts";
@@ -177,6 +189,7 @@ export const coreOperations = [
   ...affiliationOperations,
   ...trashOperations,
   ...userOperations,
+  ...userPlaceOperations,
   ...inviteOperations,
   ...practitionerOperations,
   ...userEmailOperations,
@@ -202,6 +215,9 @@ export const coreOperations = [
   ...contentOperations,
   ...ackOperations,
   ...locationOperations,
+  ...locationValueOperations,
+  ...locationPriceOperations,
+  ...homeLocationOperations,
   ...openingHoursOperations,
   ...mediaOperations,
   ...mediaVideoOperations,
@@ -271,9 +287,14 @@ export const coreOperations = [
   ...meDocumentsOperations,
   ...mePortalOperations,
   ...agesOperations,
+  ...needsOperations,
   ...personLinkOperations,
+  ...familyOperations,
   ...owingOperations,
   ...personHoldOperations,
+  ...healthOperations,
+  ...meHealthOperations,
+  ...proofOperations,
   ...doorOperations,
   ...noteOperations,
   ...partyOperations,
@@ -302,6 +323,7 @@ export const coreOperations = [
   ...meCalendarFeedOperations,
   ...staffingHoursOperations,
   ...staffingFitOperations,
+  ...staffingCertificateOperations,
   ...staffingFreeOperations,
   ...staffingLeaveOperations,
   ...staffingPayOperations,
@@ -321,7 +343,9 @@ export const coreOperations = [
   ...financeOperations,
   ...outsideOperations,
   ...allowanceOperations,
+  ...bringOperations,
   ...waitlistOperations,
+  ...repeatOperations,
   ...agreementOperations,
   ...agreementAcceptanceOperations,
   ...agreementAskOperations,

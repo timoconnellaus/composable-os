@@ -9,6 +9,8 @@ import {
   type AgreementsManifest,
   type AllowanceManifest,
   type BillableManifest,
+  type BringManifest,
+  type BringOfManifest,
   type CalendarEntryManifest,
   type CapacityManifest,
   type ChecklistsManifest,
@@ -23,19 +25,24 @@ import {
   type FieldManifest,
   type FieldTypeName,
   formulaTypeOf,
+  type GearManifest,
   type GivesManifest,
   type IntakeManifest,
   isDocumentType,
   isRestrictedField,
+  type JoinedManifest,
   type KeepsHoursManifest,
   type LimitsManifest,
   type LocatedManifest,
+  type NeededManifest,
+  type NeedsManifest,
   type OccupiesManifest,
   onlyOf,
   type PersonRulesManifest,
   type QuotedManifest,
   RECURRING_HORIZON_DAYS,
   type RecurringScheduleManifest,
+  type RepeatsManifest,
   type SellableManifest,
   type StaffedManifest,
   type StagesManifest,
@@ -46,7 +53,9 @@ import {
   spendsOnList,
   type TeamManifest,
   type UniqueManifest,
+  type WhoCanManifest,
   type WorkedOnManifest,
+  type WorksAtManifest,
 } from "@composable-os/sdk";
 import {
   compileFormula,
@@ -131,6 +140,16 @@ export interface ObjectDefinitionJson {
   /** Who it is for by age, and what a record is checked against (stage 144, ADR 2041). */
   ages?: AgesManifest;
   agesOf?: AgesOfManifest;
+  /** What people should bring (stage 179, ADR 2390), as declared. */
+  gear?: GearManifest;
+  bring?: BringManifest;
+  bringOf?: BringOfManifest;
+  /** Who can have it, and records that mean someone has been here (stage 170, ADR 2300). */
+  whoCan?: WhoCanManifest;
+  joined?: JoinedManifest;
+  /** What someone must have first, and what can be needed (stage 157, ADR 2170). */
+  needs?: NeedsManifest;
+  needed?: NeededManifest;
   /** A health-note list (stage 44, ADR 0643), as declared. */
   healthNotes?: { list: string; person: string };
   /** Records that book a Person (stage 146, ADR 2060), as declared. */
@@ -141,6 +160,7 @@ export interface ObjectDefinitionJson {
   claims?: ClaimsManifest;
   unique?: UniqueManifest;
   limits?: LimitsManifest;
+  repeats?: RepeatsManifest;
   recurring?: RecurringScheduleManifest;
   /** A shift (stage 45, ADR 0621), as declared. */
   staffed?: StaffedManifest;
@@ -156,6 +176,7 @@ export interface ObjectDefinitionJson {
   keepsHours?: KeepsHoursManifest;
   /** Which location each record is at (stage 64, ADR 0911), as declared. */
   located?: LocatedManifest;
+  worksAt?: WorksAtManifest;
   /** Paths that must name the same location (ADR 0911), as declared. */
   agree?: AgreeManifest;
   /** Events in a customer's calendar feed (stage 62, ADR 0891), as declared. */
@@ -1339,7 +1360,7 @@ function locatedDefinition(
   };
   const at = located?.field ?? located?.path;
   return {
-    ...(at ? { located: path(at) } : {}),
+    ...(at ? { located: { ...path(at), ...(located?.copied ? { copied: true } : {}) } } : {}),
     ...(agree?.length ? { agree: agree.map((r) => ({ a: path(r.a), b: path(r.b) })) } : {}),
   };
 }
@@ -1413,6 +1434,12 @@ function checklistsDefinition(
       ...(declared.onMissed ? { onMissed: declared.onMissed } : {}),
     },
   };
+}
+
+/** Its names are the declaration's own: `makes` is read beside the object (repeats/index.ts). */
+function repeatsDefinition(object: ObjectState): Pick<ObjectDefinition, "repeats"> {
+  const declared = object.definition.repeats;
+  return declared ? { repeats: declared } : {};
 }
 
 function recurringDefinition(object: ObjectState): Pick<ObjectDefinition, "recurring"> {
@@ -1502,6 +1529,8 @@ function sellableDefinition(object: ObjectState, own: FieldState[]): ObjectDefin
         }
       : {}),
     ...(declared.onePerPerson ? { onePerPerson: nameOf(declared.onePerPerson) } : {}),
+    // Its paths stay as declared, as moves' do.
+    usedIn: declared.usedIn ?? "online",
     // Paths (`event.startsAt`) stay as declared, as moves' do; a field of the object is named.
     finance: finance.at?.includes(".") === false ? { ...finance, at: nameOf(finance.at) } : finance,
     // Paths (`class.classType.dropInPrice`) stay as declared: the host's path reader names each
@@ -1518,6 +1547,16 @@ function sellableDefinition(object: ObjectState, own: FieldState[]): ObjectDefin
             ...(declared.moves.order ? { order: nameOf(declared.moves.order) } : {}),
             ...(declared.moves.guest ? { guest: true } : {}),
             ...(declared.moves.holdCap ? { holdCap: { ...declared.moves.holdCap } } : {}),
+            ...(declared.moves.hold ? { hold: { ...declared.moves.hold } } : {}),
+            ...(declared.moves.paidAt ? { paidAt: nameOf(declared.moves.paidAt) } : {}),
+            ...(declared.moves.tool
+              ? {
+                  tool: {
+                    price: declared.moves.tool.price === true,
+                    sets: (declared.moves.tool.sets ?? []).map(nameOf),
+                  },
+                }
+              : {}),
           },
         }
       : {}),
@@ -1583,7 +1622,9 @@ function sellableDefinition(object: ObjectState, own: FieldState[]): ObjectDefin
                   },
                 }
               : {}),
+            ...(declared.recurring.leaving ? { leaving: declared.recurring.leaving } : {}),
             ...(declared.recurring.payDay ? { payDay: { ...declared.recurring.payDay } } : {}),
+            ...(declared.recurring.tooOld ? { tooOld: { ...declared.recurring.tooOld } } : {}),
             ...(declared.recurring.grants
               ? {
                   grants: {
@@ -1641,6 +1682,7 @@ function registryField(field: FieldState, object: string): FieldDefinition {
     ...(def.default !== undefined ? { default: def.default } : {}),
     ...(def.defaultSetting ? { defaultSetting: def.defaultSetting } : {}),
     ...(def.personApproves ? { personApproves: true } : {}),
+    ...(def.byLocation ? { byLocation: true } : {}),
     ...(def.lockedIn?.length ? { lockedIn: [...def.lockedIn] } : {}),
     ...(def.board ? { board: true } : {}),
     ...(def.to ? { to: def.to } : {}),
@@ -1851,6 +1893,13 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
       ...(object.definition.agreements ? { agreements: object.definition.agreements } : {}),
       ...(object.definition.ages ? { ages: object.definition.ages } : {}),
       ...(object.definition.agesOf ? { agesOf: object.definition.agesOf } : {}),
+      ...(object.definition.gear ? { gear: object.definition.gear } : {}),
+      ...(object.definition.bring ? { bring: object.definition.bring } : {}),
+      ...(object.definition.bringOf ? { bringOf: object.definition.bringOf } : {}),
+      ...(object.definition.whoCan ? { whoCan: object.definition.whoCan } : {}),
+      ...(object.definition.joined ? { joined: object.definition.joined } : {}),
+      ...(object.definition.needs ? { needs: object.definition.needs } : {}),
+      ...(object.definition.needed ? { needed: object.definition.needed } : {}),
       ...(object.definition.healthNotes ? { healthNotes: object.definition.healthNotes } : {}),
       ...(object.definition.personRules ? { personRules: object.definition.personRules } : {}),
       ...(restricted.length ? { restricted } : {}),
@@ -1859,6 +1908,7 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
       ...claimsDefinition(object, own),
       ...(object.definition.unique?.length ? { unique: object.definition.unique } : {}),
       ...(object.definition.limits ? { limits: object.definition.limits } : {}),
+      ...repeatsDefinition(object),
       ...recurringDefinition(object),
       ...staffedDefinition(object, own),
       ...workedOnDefinition(object, own),
@@ -1867,6 +1917,7 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
       ...occupiesDefinition(object, own),
       ...(object.definition.keepsHours ? { keepsHours: object.definition.keepsHours } : {}),
       ...locatedDefinition(object, own),
+      ...(object.definition.worksAt ? { worksAt: object.definition.worksAt } : {}),
       ...(object.definition.calendarEntry
         ? {
             calendarEntry: {

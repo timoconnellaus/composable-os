@@ -221,12 +221,9 @@ async function appConfig(env: Record<string, string>) {
   Object.assign(process.env, env);
   try {
     const module = (await import(pathToFileURL(out).href)) as {
-      default: (c: {
-        config: Record<string, unknown>;
-        projectRoot: string;
-      }) => Record<string, unknown>;
+      default: (c: { config: Record<string, unknown> }) => Record<string, unknown>;
     };
-    return module.default({ config: {}, projectRoot: join(dir, "apps/mobile") });
+    return module.default({ config: {} });
   } finally {
     for (const key of Object.keys(env)) {
       if (saved[key] === undefined) delete process.env[key];
@@ -387,7 +384,8 @@ describe("a product's staff theme on the phone (ADR 1041 as amended 2026-12-11)"
 /** What the made app's own type check says, with the platform's packages read from source. */
 function typeErrors(): string[] {
   const source = (path: string) => [join(root, path)];
-  // What the app's own install brings; what the copied blocks add comes with the blocks here.
+  // What the app's own install brings; what only the copied blocks need (`packages` in their
+  // block.json: the icons, and the phone's camera and files) comes with the blocks here.
   const installed = join(dir, "apps/mobile/node_modules");
   if (!existsSync(installed)) {
     symlinkSync(join(root, "templates/client/apps/mobile/node_modules"), installed);
@@ -403,15 +401,13 @@ function typeErrors(): string[] {
     paths: {
       "@composable-os/pack-*/client": source("packs/*/client/index.ts"),
       "@composable-os/pack-*/messages": source("packs/*/messages/en.ts"),
-      ...Object.fromEntries(
-        [
-          "expo-document-picker",
-          "expo-image-picker",
-          "expo-media-library",
-          "lucide-react-native",
-          "react-native-svg",
-        ].map((name) => [name, source(`blocks/node_modules/${name}`)]),
-      ),
+      "lucide-react-native": source("blocks/node_modules/lucide-react-native"),
+      "react-native-svg": source("blocks/node_modules/react-native-svg"),
+      // The camera, the pickers and the share sheet, which `cos add` puts in the app's package.json.
+      "expo-document-picker": source("blocks/node_modules/expo-document-picker"),
+      "expo-image-picker": source("blocks/node_modules/expo-image-picker"),
+      "expo-media-library": source("blocks/node_modules/expo-media-library"),
+      "expo-sharing": source("blocks/node_modules/expo-sharing"),
     },
   });
   return ts
@@ -445,13 +441,11 @@ describe("the app's tabs (stage 141)", () => {
     list("bookings");
     const early = await cos(["add", "bookings-native-member-app"]);
     expect(early.code, early.output).toBe(0);
-    expect(early.output).toContain("product.ts does not list programs, community, content, levels");
+    expect(early.output).toContain(
+      "product.ts does not list programs, community, content, levels, memberships",
+    );
     expect(read(TABS)).toContain('["home", "account"]');
-    // Without members' photos the app asks for neither the camera nor the phone's photos.
-    const plugins = async () =>
-      ((await appConfig({ COS_ENV: "staging" })).plugins as [string][]).map(([name]) => name);
-    expect(await plugins()).not.toContain("expo-image-picker");
-    list("bookings", "programs", "content", "levels", "community");
+    list("bookings", "memberships", "programs", "content", "levels", "community");
     const added = await cos(["add", "bookings-native-member-app"]);
     expect(added.code, added.output).toBe(0);
     expect(added.output).toContain(`${TABS} now has the app's tabs`);
@@ -460,17 +454,21 @@ describe("the app's tabs (stage 141)", () => {
     expect(read("blocks.lock.json")).toContain('"content-native-news"');
     expect(read("blocks.lock.json")).toContain('"community-native-feed"');
     expect(read("blocks.lock.json")).toContain('"community-native-seen"');
-    expect(await plugins()).toContain("expo-image-picker");
     expect(read("blocks.lock.json")).toContain('"levels-native-mine"');
     expect(read("blocks.lock.json")).toContain('"bookings-native-one-to-ones"');
     expect(read("blocks.lock.json")).toContain('"bookings-native-rooms"');
+    // A doctor's letter, from the phone's camera or files (stage 177), with the words it asks by.
+    expect(read("apps/mobile/package.json")).toContain('"expo-image-picker"');
+    // Paying by card in the app (stage 171).
+    expect(read("blocks.lock.json")).toContain('"native-pay"');
+    expect(read("blocks.lock.json")).toContain('"memberships-native-plans"');
     expect((await cos(["client", "generate"])).code).toBe(0);
     expect(typeErrors()).toEqual([]);
   }, 120_000);
 
   it("tabs the client has changed are never written over", async () => {
     await gym();
-    list("bookings", "programs", "content", "levels", "community");
+    list("bookings", "memberships", "programs", "content", "levels", "community");
     write(TABS, `${read(TABS)}\n// ours\n`);
     const added = await cos(["add", "bookings-native-member-app"]);
     expect(added.code, added.output).toBe(0);
@@ -540,7 +538,7 @@ describe("cos app check (criterion 2)", () => {
           buys,
           'export const buy = (api: { call(n: string, i: object): unknown }) => api.call("x.courses.buy", {});\n',
         ),
-      /buy.ts:1 names x.courses.buy: nothing is bought in the app/,
+      /buy.ts:1 names x.courses.buy: the app sells only what is used in person/,
       () => rmSync(join(dir, buys)),
     );
     await refused(

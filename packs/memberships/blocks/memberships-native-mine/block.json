@@ -2,8 +2,16 @@
   "name": "memberships-native-mine",
   "pack": "memberships",
   "skin": "native",
-  "operations": ["x.memberships.mine", "me.family", "subscription.list", "subscription.coolingOff"],
-  "files": ["mine-screen.tsx", "LICENSE"],
+  "operations": [
+    "x.memberships.mine",
+    "me.family",
+    "subscription.list",
+    "subscription.coolingOff",
+    "subscription.leaving",
+    "subscription.cancel",
+    "subscription.resume"
+  ],
+  "files": ["mine-screen.tsx", "cancel-screen.tsx", "LICENSE"],
   "dependsOn": ["native-base", "native-account-subscriptions"],
   "packages": {
     "@composable-os/client": "*",

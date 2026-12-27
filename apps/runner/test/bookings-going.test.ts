@@ -122,4 +122,5 @@ it("shows those who said yes to people who could book, until they or the busines
     staff(),
   );
   await nobody();
-});
+  // One journey of some thirty calls into the sandbox: ten seconds here, more on a CI machine.
+}, 60_000);

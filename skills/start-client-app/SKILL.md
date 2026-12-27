@@ -143,7 +143,7 @@ extensions, `product.ts`). Step 8 and "The check" are the Cloudflare path's.
    --with-mobile` copied into `src/blocks/` with its sections (`blocks.lock.json` records them):
    after adding a pack to `product.ts`, run `pnpm cos add native-account` to copy its section.
    The app stands on the shared shell (`native-app`'s `AppShell`): `src/tabs.tsx` holds its tabs,
-   Home and Account to start with. In a gym (Bookings, Programs, Content and Levels in `product.ts`),
+   Home and Account to start with. In a gym (Bookings, Memberships, Programs, Content and Levels in `product.ts`),
    `pnpm cos add bookings-native-member-app` copies the member's five tabs and writes `src/tabs.tsx`
    for them, unless you have changed that file. A link into the app is `<scheme>://<tab>/<id>`
    (`src/link.ts`), such as `<scheme>://calendar/<booking id>`. With a product's `theme`,
@@ -154,7 +154,8 @@ extensions, `product.ts`). Step 8 and "The check" are the Cloudflare path's.
      (1024 by 1024, opaque), `splash`, three `colours` (the text readable on the background),
      `listing` (`apps/mobile/store/<locale>/` with `name.txt`, `subtitle.txt`, `description.txt`,
      `keywords.txt`, `release-notes.txt`, `support-url.txt`, `privacy-url.txt`) and
-     `purchases: "none"`. A staging app gets its own name, ids and scheme under
+     `purchases: "none"` (nothing goes through the stores' own payment; what is used in person is paid
+     for by card in the app, stage 171). A staging app gets its own name, ids and scheme under
      `environments.staging.mobile`. `app.config.ts` and `src/blocks/brand.ts` (the colours the
      native base theme reads; `cos client generate` writes it) are made from it: never write a
      host address, an id or a colour in the app by hand. `pnpm cos app check` says what a store

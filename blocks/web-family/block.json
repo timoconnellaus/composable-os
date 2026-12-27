@@ -1,0 +1,11 @@
+{
+  "name": "web-family",
+  "pack": null,
+  "skin": "web",
+  "operations": ["me.family.statement", "me.family.sign", "me.family.askToSign"],
+  "files": ["sign-step.tsx", "who-for.tsx", "LICENSE"],
+  "dependsOn": ["ui-button", "ui-field", "ui-input", "ui-radio-group", "ui-select"],
+  "packages": {
+    "@composable-os/client": "*"
+  }
+}

@@ -69,6 +69,8 @@ the phone parts.
 - Children's accounts may not share photos until an admin turns it on (`photo.settings.set`). It is
   off, with a warning that a lawyer should look first. A child's private files and profile picture
   work without it.
+- A photo of a card sent as proof ([Who can have it](/capabilities/who-can-have-it/)) is private too, and
+  is deleted as soon as staff answer.
 
 ## What is built
 

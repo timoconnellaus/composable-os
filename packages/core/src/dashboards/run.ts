@@ -5,7 +5,7 @@
 import type { CoreDatabase } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { clientState } from "../client-scope.ts";
-import { ValidationError } from "../errors.ts";
+import { NotFoundError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import type { Filter } from "../filter.ts";
 import type { HandlerContext } from "../operation.ts";
@@ -109,6 +109,24 @@ async function runCached(
   return { result, cached: false, cachedAt };
 }
 
+/** With one location picked, its day is the dashboard's day (ADR 2285); null with all of them. */
+async function zoneOfLocation(
+  db: HandlerContext["db"],
+  filters: readonly DashboardFilter[],
+  values: FilterValues,
+): Promise<string | null> {
+  const filter = filters.find((f) => f.type === "location");
+  const picked = filter ? values[filter.id] : null;
+  if (typeof picked !== "string") return null;
+  const row = await db
+    .selectFrom("core_location")
+    .select("timezone")
+    .where("id", "=", picked)
+    .executeTakeFirst();
+  if (!row) throw new NotFoundError("location", picked);
+  return row.timezone;
+}
+
 /**
  * Runs one widget with a dashboard's filters set to `values`. `zone` is the organisation's time
  * zone, read from its settings when the caller has not already.
@@ -125,7 +143,10 @@ export async function runWidget(
   },
 ): Promise<WidgetResult> {
   const { widget, filters } = options;
-  const zone = options.zone ?? (await loadGeneralSettings(ctx.db)).timezone;
+  const zone =
+    (await zoneOfLocation(ctx.db, filters, options.values)) ??
+    options.zone ??
+    (await loadGeneralSettings(ctx.db)).timezone;
   const resolved = resolveParams({
     filters,
     values: options.values,

@@ -3,6 +3,8 @@
 import type { CoreDatabase } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { isOpen } from "../subscriptions/changes.ts";
+import { amountUntil } from "../subscriptions/leaving-terms.ts";
+import { addPeriods } from "../subscriptions/terms.ts";
 
 export interface NextPayment {
   subscriptionId: string;
@@ -66,6 +68,14 @@ export async function nextPayments(
       plan = Number(change.to_amount);
     else if (row.moves_at && row.moves_at <= at && row.then_amount !== null) {
       plan = Number(row.then_amount);
+    } else if (row.cancel_at) {
+      // Leaving during the period it starts: only the days until then (ADR 2212).
+      plan = amountUntil(
+        plan,
+        at,
+        row.cancel_at,
+        addPeriods(at, row.interval, Number(row.interval_count)),
+      );
     }
     const total = plan + charges.reduce((sum, c) => sum + c.amount, 0);
     if (total === 0) return [];

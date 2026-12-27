@@ -65,3 +65,7 @@ and what the subscription grants (a membership, [ADR 0510](0510-what-a-subscript
 are the holder's. A customer naming a holder is refused (`rule: "holder"`) until stage 31's family
 link: then `holderFor` (`subscriptions/subscriptions.ts`) lets a customer name a dependant the link
 shows, and nothing else changes. The two columns are no longer always equal.
+
+## Amended 2026-12-25: a customer may name their child as the holder (stage 163, [ADR 2231](2231-a-parent-buys-and-the-child-holds.md))
+A holder other than the payer is no longer for staff only: a customer may name a dependant linked to
+them now, and nobody else. A one-off order keeps who it was for the same way.

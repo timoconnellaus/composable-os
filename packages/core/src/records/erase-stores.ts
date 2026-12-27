@@ -1289,6 +1289,13 @@ export async function queueEraseOrders(ctx: HandlerContext, s: StoreSubject): Pr
     ctx.db.updateTable("core_subscription_checkout").set({ email: null }).where(onIt),
     ctx.db.updateTable("core_subscription").set({ email: null }).where(onIt),
   );
+  // A use that is theirs on someone else's order (a parent bought it for them), or a membership's.
+  ctx.write(
+    ctx.db
+      .updateTable("core_discount_use")
+      .set({ person_id: null, updated_at: ctx.now })
+      .where(sql<SqlBool>`person_id IN ${ids}`),
+  );
   for (const part of chunk(orders.map((o) => o.id))) {
     ctx.write(
       ctx.db

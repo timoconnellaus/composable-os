@@ -28,16 +28,25 @@ const VARIANTS: Record<SubscriptionStateName, "default" | "secondary" | "outline
     ended: "outline",
   };
 
+/** A first payment that has no day yet: the host says so by giving a trial no end. */
+export const notStarted = (s: {
+  state: SubscriptionStateName;
+  trialEnd: string | null;
+  currentPeriodEnd: string | null;
+}) => s.state === "trialing" && !s.trialEnd && !s.currentPeriodEnd;
+
 export function SubscriptionStateBadge({
-  state,
+  subscription,
   testId,
 }: {
-  state: SubscriptionStateName;
+  subscription: Parameters<typeof notStarted>[0];
   testId?: string;
 }) {
+  const { state } = subscription;
+  const waits = notStarted(subscription);
   return (
-    <Badge variant={VARIANTS[state]} data-state={state} data-testid={testId}>
-      {SUBSCRIPTION_STATE_LABELS[state]}
+    <Badge variant={waits ? "outline" : VARIANTS[state]} data-state={state} data-testid={testId}>
+      {waits ? "Not started" : SUBSCRIPTION_STATE_LABELS[state]}
     </Badge>
   );
 }

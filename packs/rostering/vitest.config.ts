@@ -10,7 +10,8 @@ const dir = dirname(fileURLToPath(import.meta.url));
 // `rootDirs`.
 export default mergeConfig(
   defineExtensionTestConfig({
-    include: ["test/**/*.test.ts", "test/**/*.test.tsx"],
+    // The ones pressed through in a DOM (`*.dom.test.tsx`) have their own config, in test/.
+    include: ["test/**/*.test.ts", "test/**/!(*.dom).test.tsx"],
   }),
   {
     resolve: {

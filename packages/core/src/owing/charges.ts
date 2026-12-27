@@ -29,6 +29,8 @@ export type PendingCharge = Selectable<CorePendingChargeTable>;
 
 /** At most 1,000.00 of a two-decimal currency: a slip of the finger is not a charge. */
 export const MAX_CHARGE = 100_000;
+/** The rule of a joining fee that waited with its first payment (subscriptions/health-wait.ts). */
+export const JOINING_FEE = "joining_fee";
 /** The states a subscription still has a payment coming in. */
 const COMING = ["trialing", "active", "past_due"] as const;
 /** A row given to the provider with no answer is given again after this long. */
@@ -47,6 +49,10 @@ export interface NewCharge {
   rule?: string | undefined;
   /** What it is for, once: a second charge for the same occasion is the first one. */
   occasion?: string | undefined;
+  /** The subscription whose payment takes it, when it is about that one (a leaving fee). */
+  subscriptionId?: string | undefined;
+  /** An amount somebody agreed to when they joined may be more than a slip of the finger. */
+  agreed?: true | undefined;
 }
 
 /** The subscription whose next payment `personId` makes soonest, in the currency sold in. */
@@ -55,19 +61,34 @@ async function comingPayment(
   personId: string,
   currency: string,
   leaveOut: string | null = null,
+  only: string | null = null,
 ) {
-  return db
-    .selectFrom("core_subscription")
-    .select(["id", "tax_code", "customer_ref"])
-    .where("payer_person_id", "=", personId)
-    .where("currency", "=", currency)
-    .where("state", "in", [...COMING])
-    .where("customer_ref", "is not", null)
-    .$if(leaveOut !== null, (q) => q.where("id", "!=", leaveOut))
-    .orderBy("cancel_at_period_end")
-    .orderBy("current_period_end")
-    .orderBy("id")
-    .executeTakeFirst();
+  return (
+    db
+      .selectFrom("core_subscription")
+      .select(["id", "tax_code", "customer_ref"])
+      .where("payer_person_id", "=", personId)
+      .where("currency", "=", currency)
+      .where("state", "in", [...COMING])
+      .where("customer_ref", "is not", null)
+      // One that waits until its holder can train (ADR 2373) has no payment coming yet.
+      .where(({ not, exists, selectFrom }) =>
+        not(
+          exists(
+            selectFrom("core_health_wait as w")
+              .select("w.subscription_id")
+              .whereRef("w.subscription_id", "=", "core_subscription.id")
+              .where("w.state", "=", "waiting"),
+          ),
+        ),
+      )
+      .$if(leaveOut !== null, (q) => q.where("id", "!=", leaveOut))
+      .$if(only !== null, (q) => q.where("id", "=", only))
+      .orderBy("cancel_at_period_end")
+      .orderBy("current_period_end")
+      .orderBy("id")
+      .executeTakeFirst()
+  );
 }
 
 /** The order a charge is when no payment is coming: owed from now, paid like any other. */
@@ -102,12 +123,22 @@ export async function addPendingCharge(
       .executeTakeFirst();
     if (known) return known;
   }
-  if (!Number.isInteger(input.amount) || input.amount < 1 || input.amount > MAX_CHARGE) {
+  if (
+    !Number.isInteger(input.amount) ||
+    input.amount < 1 ||
+    (input.amount > MAX_CHARGE && !input.agreed)
+  ) {
     throw new ValidationError("Give an amount up to 1,000", { field: "amount" });
   }
   const currency = await loadOrderCurrency(db);
   if (!currency) throw noOrderCurrency();
-  const next = await comingPayment(db, input.personId, currency);
+  const next = await comingPayment(
+    db,
+    input.personId,
+    currency,
+    null,
+    input.subscriptionId ?? null,
+  );
   const row: PendingCharge = {
     id: newId("pendingCharge"),
     person_id: input.personId,
@@ -295,7 +326,8 @@ export function strandedCharges(db: Db) {
     .selectFrom("core_pending_charge as c")
     .leftJoin("core_subscription as s", "s.id", "c.subscription_id")
     .selectAll("c")
-    .select("s.state as subscription_state")
+    .leftJoin("core_health_wait as w", "w.subscription_id", "c.subscription_id")
+    .select(["s.state as subscription_state", "w.state as wait_state"])
     .where("c.state", "=", "waiting")
     .where("c.invoice_ref", "is", null)
     .where((eb) => eb.or([eb("s.id", "is", null), eb("s.state", "not in", [...COMING, "paused"])]))
@@ -303,7 +335,33 @@ export function strandedCharges(db: Db) {
     .limit(BATCH);
 }
 
-/** Moves each stranded charge to the person's next payment, or makes it an order to pay. */
+/**
+ * Whether a charge is owed no more: a leaving fee, when they left another way than the one it was
+ * for, or a fee to join what never started (ADR 2373). Null: it is still owed. (A joining fee with no
+ * wait here was moved from a membership that did start, and is still owed.)
+ */
+async function owedNoMore(
+  db: Db,
+  row: PendingCharge & { wait_state: string | null },
+): Promise<string | null> {
+  if (row.rule === JOINING_FEE && row.wait_state && row.wait_state !== "started") {
+    return "The membership ended before it started";
+  }
+  if (row.rule !== "leaving") return null;
+  const leaving = await db
+    .selectFrom("core_subscription_leaving")
+    .select("fee")
+    .where("fee_charge_id", "=", row.id)
+    .executeTakeFirst();
+  return leaving && Number(leaving.fee) === 0
+    ? "They left another way, which has no leaving fee"
+    : null;
+}
+
+/**
+ * Moves each stranded charge to the person's next payment, or makes it an order to pay. One that
+ * nobody owes any more is taken off instead.
+ */
 export async function rehomeCharges(ctx: HandlerContext): Promise<number> {
   const db = ctx.db as Db;
   let moved = 0;
@@ -312,9 +370,28 @@ export async function rehomeCharges(ctx: HandlerContext): Promise<number> {
     const over = row.subscription_state !== "unpaid";
     const free = await takeBack(ctx.integrations, db, row, over).catch(() => false);
     if (!free) continue;
+    const forgone = await owedNoMore(db, row);
+    if (forgone) {
+      // Its claim is over with the subscription, and is dropped first: the database keeps a claimed
+      // row from removal.
+      const mine = db.updateTable("core_pending_charge").where("id", "=", row.id);
+      ctx.write(mine.set({ claimed_at: null }).where("state", "=", "waiting"));
+      ctx.write(
+        mine
+          .set({ state: "removed", settled_at: ctx.now, removed_reason: forgone })
+          .where("state", "=", "waiting"),
+      );
+      moved += 1;
+      continue;
+    }
     const next = await comingPayment(db, row.person_id, row.currency, row.subscription_id);
     const set = next
-      ? { subscription_id: next.id, tax_code: next.tax_code, claimed_at: null, provider_ref: null }
+      ? {
+          subscription_id: next.id,
+          tax_code: next.tax_code,
+          claimed_at: null,
+          provider_ref: null,
+        }
       : {
           state: "ordered" as const,
           order_id: await orderFor(ctx, row),

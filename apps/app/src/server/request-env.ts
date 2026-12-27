@@ -21,6 +21,7 @@ import {
   productIdOf,
   provideClientScope,
   runInClientScope,
+  sideMenuSwitch,
 } from "@composable-os/core";
 import { servesManyClients } from "@composable-os/db/client-entries";
 import { clientStampOf, singleClientEnv } from "@composable-os/db/client-environment";
@@ -84,6 +85,8 @@ export function runInClientEnv<T>(env: Env, run: () => T): T {
     label: clientNameOf(env),
     // The client's product (stage 81, ADR 1002): its own setting, else the deployment's.
     product: productIdOf(env),
+    // Whether its staff have the one side menu (ADR 2700): its own setting, off when it has none.
+    sideMenu: sideMenuSwitch(env),
   };
   return current.run(env, () => runInClientScope(scope, run));
 }

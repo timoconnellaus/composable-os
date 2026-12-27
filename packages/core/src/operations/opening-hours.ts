@@ -369,11 +369,12 @@ interface DayClasses {
 async function classesOn(
   ctx: HandlerContext,
   date: string,
+  location: string,
 ): Promise<{ classes: DayClasses | null; confirms: Map<string, number> }> {
   const confirms = new Map<string, number>();
   const previews: ClosurePreview[] = [];
   for (const closure of closureObjects()) {
-    const preview = await closurePreview(ctx, closure, date);
+    const preview = await closurePreview(ctx, closure, date, location);
     if (!preview) continue;
     confirms.set(closure.object.name, preview.confirm);
     previews.push(preview);
@@ -416,8 +417,8 @@ export const openingHoursDayGet = defineOperation({
     canCloseTimetable: z
       .boolean()
       .describe(
-        "Whether openingHours.day.set may take the day off the timetable or put it back: only " +
-          "while one location is open, because a closure is every location's",
+        "Whether openingHours.day.set may take this location's day off the timetable or put it back: " +
+          "false when several locations are open and the timetable's closures cannot name one",
       ),
   }),
   permission: "records:read",
@@ -427,7 +428,9 @@ export const openingHoursDayGet = defineOperation({
     const loaded = await loadPlace(ctx, input.location, Date.parse(ctx.now));
     const entry = entryFor(loaded.entries, input.date);
     const usual = { ...loaded.model, days: new Map() };
-    const classes = input.count ? (await classesOn(ctx, input.date)).classes : null;
+    const classes = input.count
+      ? (await classesOn(ctx, input.date, loaded.place.id)).classes
+      : null;
     return {
       location: placeOf(loaded.place),
       day: entry ? entryOut(entry) : null,
@@ -457,8 +460,7 @@ export const openingHoursDaySet = defineOperation({
     "refused with how many classes and bookings (rule special_day_confirm): call again with " +
     "confirm set to those. keep also undoes a one-day closure, but a class already cancelled " +
     "stays cancelled. Left out, the timetable stays as it is. Everything usual and the timetable " +
-    "open puts the day back. Closing or reopening the timetable is refused while more than one " +
-    "location is open: that is done on the timetable. Refused for a day that has passed. A request from an AI always waits for a person to apply it.",
+    "open puts the day back. Only this location's classes stop, or run again. Refused for a day that has passed. A request from an AI always waits for a person to apply it.",
   input: z.object({
     location: locationId,
     date: localDate,
@@ -505,12 +507,12 @@ export const openingHoursDaySet = defineOperation({
     for (const thing of input.things) requireHoursObject(thing.object);
 
     const [row] = await specialDays(ctx, place.id, input.date, input.date);
-    const covering = await closuresBetween(ctx, input.date, input.date);
+    const covering = await closuresBetween(ctx, input.date, input.date, place.id);
     const done =
       input.classes === "cancel"
-        ? await stopClasses(ctx, input, covering, row?.name)
+        ? await stopClasses(ctx, place, input, covering, row?.name)
         : input.classes === "keep"
-          ? await letClassesRun(ctx, input.date, covering)
+          ? await letClassesRun(ctx, place, input.date, covering)
           : { closures: covering.map(refOf), cancelled: { classes: 0, people: 0 } };
     const next: SpecialDayRow = {
       id: row?.id ?? newId("specialDay"),
@@ -547,6 +549,7 @@ interface ClassesDone {
 /** The closures that stop a date's classes: the ones covering it, or new ones once confirmed. */
 async function stopClasses(
   ctx: HandlerContext,
+  place: Place,
   input: { date: string; name: string; confirm?: { classes: number; people: number } | undefined },
   covering: readonly ClosureRow[],
   nameBefore: string | undefined,
@@ -563,11 +566,13 @@ async function stopClasses(
     await updateRecord(ctx, object, row.id, { [object.titleField]: input.name });
   }
   if (!missing.length) return { closures, cancelled: { classes: 0, people: 0 } };
-  await assertOneLocation(
-    ctx,
-    "Closing the timetable closes it at every location. Close the day on the timetable instead.",
-  );
-  const { classes, confirms } = await classesOn(ctx, input.date);
+  const only = await oneLocation(ctx);
+  if (!only && missing.some((c) => !c.at)) {
+    throw closedEverywhere(
+      "Closing the timetable closes it at every location. Close the day on the timetable instead.",
+    );
+  }
+  const { classes, confirms } = await classesOn(ctx, input.date, place.id);
   const count = classes?.count ?? 0;
   const people = classes?.people ?? 0;
   if (count > 0 && (input.confirm?.classes !== count || input.confirm.people !== people)) {
@@ -587,6 +592,8 @@ async function stopClasses(
         ...(object.titleField ? { [object.titleField]: input.name } : {}),
         [closure.from]: input.date,
         [closure.until]: input.date,
+        // Only here, while there is anywhere else (ADR 2285).
+        ...(closure.at && !only ? { [closure.at]: [place.id] } : {}),
       },
       { recurringConfirm: confirms.get(object.name) },
     );
@@ -598,6 +605,7 @@ async function stopClasses(
 /** Undoes a date's own closures; one of several days is changed where it was made. */
 async function letClassesRun(
   ctx: HandlerContext,
+  place: Place,
   date: string,
   covering: readonly ClosureRow[],
 ): Promise<ClassesDone> {
@@ -609,36 +617,43 @@ async function letClassesRun(
       { rule: "special_day_in_closure", from: longer.from, until: longer.until },
     );
   }
-  if (covering.length) {
-    await assertOneLocation(
-      ctx,
-      "This day is closed on the timetable for every location. Reopen it on the timetable instead.",
-    );
-  }
+  const open = await openLocations(ctx);
   for (const row of covering) {
     const object = getObject(row.object);
-    if (object) await trashRecord(ctx, object, row.id);
+    if (!object) continue;
+    // Still shut everywhere else it was: only this location's day comes back (ADR 2285).
+    const others = (row.at?.length ? row.at : open).filter((id) => id !== place.id);
+    if (!others.length) {
+      await trashRecord(ctx, object, row.id);
+      continue;
+    }
+    const at = closureObjects().find((c) => c.object.name === row.object)?.at;
+    if (!at) {
+      throw closedEverywhere(
+        "This day is closed on the timetable for every location. Reopen it on the timetable instead.",
+      );
+    }
+    await updateRecord(ctx, object, row.id, { [at]: others });
   }
   return { closures: [], cancelled: { classes: 0, people: 0 } };
 }
 
-/** Whether one location at most is open. */
-async function oneLocation(ctx: HandlerContext): Promise<boolean> {
+async function openLocations(ctx: HandlerContext): Promise<string[]> {
   const rows = await ctx.db
     .selectFrom("core_location")
     .select("id")
     .where("state", "=", "open")
-    .limit(2)
+    .orderBy("id")
     .execute();
-  return rows.length < 2;
+  return rows.map((r) => r.id);
 }
 
-/** A closure is the whole organisation's, so a day changes it only while there is one place. */
-async function assertOneLocation(ctx: HandlerContext, message: string): Promise<void> {
-  if (!(await oneLocation(ctx))) {
-    throw new ConflictError(message, { rule: "special_day_locations" });
-  }
-}
+/** Whether one location at most is open. */
+const oneLocation = async (ctx: HandlerContext) => (await openLocations(ctx)).length < 2;
+
+/** A closure that cannot name its locations shuts them all: a day changes it only while there is one. */
+const closedEverywhere = (message: string) =>
+  new ConflictError(message, { rule: "special_day_locations" });
 
 const audited = (row: SpecialDayRow | undefined | null) =>
   row

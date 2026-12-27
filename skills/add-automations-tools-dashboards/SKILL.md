@@ -136,7 +136,8 @@ Each kind has its own file, wired into `defineExtension` (Deals: the last keys o
 8. **Add a dashboard** typed `DashboardDeclaration`: `title`, `description`, `filters`, `widgets`
    (`home: true` on at most one, to make it the default Home). A filter's `id` names its SQL
    parameters (a dateRange `date` binds `:date_from` and `:date_to`; a user filter `owner` binds
-   `:owner`); `:now`, `:today`, `:zone` and `:me` are always there. Each data widget is one read-only
+   `:owner`; a location filter `location` binds `:location`, null for every one, and is drawn only
+   with more than one location); `:now`, `:today`, `:zone` and `:me` are always there. Each data widget is one read-only
    `SELECT` over the `rec_*` views (`rec_x_<id>_<object>`, columns in snake_case: `closedAt` is
    `closed_at`), in Postgres's SQL: a parameter's date is `CAST(:today AS date)`, a month
    `date_trunc('month', …)` or `to_char(x, 'YYYY-MM')` (of a time, in the business's zone:
@@ -251,6 +252,9 @@ Each kind has its own file, wired into `defineExtension` (Deals: the last keys o
   can also run at once: a move two people may make together (a check-in) passes `from` to
   `record.update`, so the host makes it once and refuses the other with a `conflict` the tool
   reports (Ticketing: `checkIn`). Reading the state first and then writing is the race itself.
+  `ctx.together` saves several calls all or none (ADR 2601), but only for a pack this release runs
+  in the host process, and a tool that uses it no longer works in the sandbox. Do not use it in an
+  extension that is installed or written by AI: there it throws and saves nothing.
 - **An automation takes only the steps it declared.** An undeclared step name fails the run, and
   an undeclared write or notification is flagged; the declarations are what people approve.
 - **Side effects go inside `step.do`.** `run` is replayed from the start on every resume, and

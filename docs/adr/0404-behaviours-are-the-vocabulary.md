@@ -64,3 +64,7 @@ set is small and shared, a pack is mostly a manifest.
   Bookings pack composes: capacity **claimants** (ADR 0501, extending `capacity`), declared
   **uniqueness** (ADR 0502) and **time windows, staff-only rules and requested moves** on the
   transition engine (ADR 0503). Each is a declaration; no pack hooks a write.
+- **A tool can save several things together** (2026-12-25, ADR 2601), where its pack runs in the
+  host process: `ctx.together`. It joins operations, each with its own checks. It does not make a
+  rule: one that must hold whoever writes is still a behaviour, and a tool in the sandbox still makes
+  a transaction for each call.

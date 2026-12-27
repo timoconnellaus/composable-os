@@ -38,6 +38,11 @@ export interface StateMove {
    */
   customerWindow?: MoveWindow;
   /**
+   * A boolean setting of this extension: while it is off, a customer may not make the move (stage
+   * 166, ADR 2262: "members can change to another time"). The move lists `customer`.
+   */
+  customerIf?: string;
+  /**
    * A boolean field (named as a window's `at` is), or several: while any is true, only staff and
    * the host may make the move ("this class type is booked by the gym"). A boolean formula counts
    * too (a class that is not scheduled).
@@ -265,6 +270,7 @@ export const statesManifestSchema = z.object({
         final: z.boolean().optional(),
         window: moveWindow.optional(),
         customerWindow: moveWindow.optional(),
+        customerIf: z.string().min(1).max(40).optional(),
         staffOnly: staffOnlyPaths.optional(),
         tools: z.array(z.string().min(1).max(40)).min(1).max(10).optional(),
         bindsStaff: z.boolean().optional(),
@@ -487,6 +493,18 @@ export function checkObjectStates(
       contract(`${mp}.customerWindow`, "customerWindow needs customer in by");
     }
     checkWindow(move.customerWindow, `${mp}.customerWindow`);
+    if (move.customerIf !== undefined) {
+      const settings = m.settings ?? {};
+      const setting = Object.hasOwn(settings, move.customerIf)
+        ? settings[move.customerIf]
+        : undefined;
+      if (setting?.type !== "boolean" || !move.by.includes("customer")) {
+        contract(
+          `${mp}.customerIf`,
+          `"${move.customerIf}" must be a boolean setting of ${m.id}, on a move by customer`,
+        );
+      }
+    }
     for (const p of staffOnlyPathsOf(move.staffOnly)) checkPath(p, `${mp}.staffOnly`, "boolean");
     // A move only named tools may make (ADR 0513): each a person's, with a permission.
     for (const tool of move.tools ?? []) {

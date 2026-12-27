@@ -6,12 +6,13 @@
 // members. One joined online has its link here once it is open (stage 154).
 // Not designed yet, so the old way stays: loading and a failed load. Not built:
 // a place that came free.
-import { dateIn, formatDay, say, todayIn } from "@composable-os/client";
+import { dateIn, formatDay, type PayInApp, say, todayIn } from "@composable-os/client";
 import type { BookingsHooks, MyBooking } from "@composable-os/pack-bookings/client";
 import {
   bookedAtLabel,
   cancelByLabel,
   cancelledWords,
+  classPaidWords,
   classTime,
   coachOf,
   hasPlace,
@@ -19,14 +20,18 @@ import {
   lengthAndCoach,
   linkLine,
   timeAndTitle,
+  useBring,
   waitlistPlace,
+  whereLabel,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
+import { WhatToBring } from "../bookings-native-parts/what-to-bring.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
 import { useWholeScreen } from "../native-base/whole-screen.ts";
+import { PayStep, usePayOffer } from "../native-pay/pay-step.tsx";
 import { useBookingCancel } from "./cancel-booking.ts";
 import { useClassLink, useClock, withLink } from "./class-link.tsx";
 import { ClassView, type ClassViewFact } from "./class-view.tsx";
@@ -35,7 +40,13 @@ import { type FaceHooks, WhosGoing } from "./whos-going.tsx";
 
 type Hooks = Pick<
   BookingsHooks,
-  "useMyBookings" | "useCancel" | "useLeaveWaitlist" | "useJoinLink" | "useGoing"
+  | "useMyBookings"
+  | "useCancel"
+  | "useLeaveWaitlist"
+  | "useJoinLink"
+  | "useWhatToBring"
+  | "useChangeGear"
+  | "useGoing"
 >;
 
 const NOTHING_TO_DO = { actions: [] };
@@ -50,6 +61,10 @@ function statusOf(booking: MyBooking): string {
   if (booking.state === "pending") return "Not paid yet";
   return t("gym.bookings.booked");
 }
+
+/** The order of a class held while it is paid for, or null: the app may have closed on its page. */
+export const toPayFor = (booking: MyBooking): string | null =>
+  booking.state === "pending" && booking.classState !== "cancelled" ? booking.dropInOrderId : null;
 
 /** "Thu 10 Dec": the day of a booking that is not today's, in its class's zone. */
 function dayOf(booking: MyBooking): string {
@@ -73,7 +88,7 @@ export function bookingDays(
     (isToday ? today : later).push({
       id: b.id,
       title: isToday ? timeAndTitle(b) : `${dayOf(b)}, ${timeAndTitle(b)}`,
-      detail: lengthAndCoach(b, coachOf(b), b.stream?.name),
+      detail: lengthAndCoach(b, coachOf(b), b.stream?.name, b.location?.name),
       status: statusOf(b),
       mine: b.classState !== "cancelled" && b.state !== "pending",
       onPress: () => open(b),
@@ -94,7 +109,7 @@ export function bookingFacts(booking: MyBooking, now = Date.now()): ClassViewFac
   add(t("gym.bookings.coach"), coachOf(booking, true));
   if (booking.classState === "cancelled") return facts;
   if (booking.online?.joining) add(t("gym.bookings.yourPlace"), t("gym.classes.joiningOnline"));
-  else add(t("gym.bookings.where"), booking.room);
+  else add(t("gym.bookings.where"), whereLabel(booking));
   if (booking.online) {
     add(t("gym.classes.online"), linkLine(booking.online, booking.timeZone, now));
   }
@@ -112,6 +127,7 @@ export function BookingsScreen({
   bookings,
   openAt,
   seeClasses,
+  pay,
   photos,
 }: {
   /** The screen's title, which an opened booking's way back names. */
@@ -121,6 +137,8 @@ export function BookingsScreen({
   openAt?: string | undefined;
   /** The way to the timetable, from the screen with nothing booked: "See classes" unless named. */
   seeClasses?: { label?: string; onPress: () => void };
+  /** Paying by card in the app (stage 171), for a class held and not paid for yet. */
+  pay?: PayInApp | undefined;
   /** Opens the pictures of who is going. Their initials without it. */
   photos?: FaceHooks | undefined;
 }) {
@@ -146,8 +164,16 @@ export function BookingsScreen({
   // A booking that is over (cancelled, left) has no page: the list is shown.
   const opened = mine.data?.bookings.find((b) => b.id === openId && isShownBooking(b));
   useWholeScreen(Boolean(opened));
+  const unpaid = opened ? toPayFor(opened) : null;
+  const offer = usePayOffer(pay, unpaid ? undefined : null);
   const now = useClock();
   const link = useClassLink(bookings, opened && hasPlace(opened) ? opened : null, now);
+  const bring = useBring(
+    { useState },
+    bookings,
+    opened && opened.classState !== "cancelled" ? { bookingId: opened.id } : null,
+    { locked: Date.parse(opened?.startsAt ?? "") <= now },
+  );
 
   if (!mine.data)
     return (
@@ -163,6 +189,26 @@ export function BookingsScreen({
         )}
       </Screen>
     );
+  if (opened && unpaid && pay && offer?.on) {
+    const over = (message: string) => {
+      setOpenId(null);
+      setNotice(message);
+      void mine.refetch?.();
+    };
+    return (
+      <PayStep
+        keep
+        pay={pay}
+        order={{ id: unpaid, minutes: null }}
+        what={[{ title: opened.title ?? "Class" }, { title: classTime(opened) }]}
+        back={title}
+        onBack={() => setOpenId(null)}
+        onPaid={() => over(classPaidWords(opened))}
+        onGone={over}
+        onPaying={over}
+      />
+    );
+  }
   return (
     <View style={{ flex: 1 }}>
       {opened ? (
@@ -187,8 +233,13 @@ export function BookingsScreen({
           problem={cancelling.problemOf(opened)}
           {...(opened.classState === "cancelled"
             ? NOTHING_TO_DO
-            : withLink(cancelling.footOf(opened), link))}
-        />
+            : withLink(
+                { ...(bring.line ? { line: bring.line } : {}), ...cancelling.footOf(opened) },
+                link,
+              ))}
+        >
+          <WhatToBring bring={bring} />
+        </ClassView>
       ) : (
         <ClassesView
           title={title}

@@ -48,6 +48,9 @@ function AgreementsPage() {
         <Link to="/settings/agreements/health">Health forms</Link>
       </Button>
       <Button asChild variant="outline" className="w-fit">
+        <Link to="/settings/health">What a yes on a health question does</Link>
+      </Button>
+      <Button asChild variant="outline" className="w-fit">
         <Link to="/settings/agreements/kept">Kept after erase</Link>
       </Button>
       <NewDocument />
@@ -80,6 +83,9 @@ function AgreementsPage() {
                   </Link>
                   <Badge variant="secondary">{KIND_LABELS[doc.kind] ?? doc.kind}</Badge>
                   <Badge variant={doc.state === "live" ? "default" : "outline"}>{doc.state}</Badge>
+                  {doc.numbersChanged.length ? (
+                    <Badge variant="warning">Needs a new version</Badge>
+                  ) : null}
                   <span className="text-muted-foreground text-sm">
                     {doc.current ? `Version ${doc.current.number}` : "Not published"}
                     {doc.scheduled

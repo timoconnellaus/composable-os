@@ -2,6 +2,7 @@
 
 import type { FieldTypeName } from "../field-types.ts";
 import { LOCATION_OBJECT } from "../located.ts";
+import { PROOF_OBJECT } from "../who-can.ts";
 
 export const EXTENSION_ID_RE = /^[a-z][a-z0-9]{1,29}$/;
 export const OBJECT_NAME_RE = /^[a-z][a-z0-9]{0,29}$/;
@@ -51,4 +52,10 @@ export const CUSTOMER_READ_HOST_FIELDS: ReadonlySet<string> = new Set(["createdA
 export const FORBIDDEN_OPERATION_PREFIXES = ["extension.", "policy.", "user.", "audit."] as const;
 export const TEXT_LIKE: FieldTypeName[] = ["text", "email", "phone", "url", "select"];
 /** Objects relations may point at. */
-export const RELATION_CORE_TARGETS = ["person", "organisation", "task", LOCATION_OBJECT] as const;
+export const RELATION_CORE_TARGETS = [
+  "person",
+  "organisation",
+  "task",
+  LOCATION_OBJECT,
+  PROOF_OBJECT,
+] as const;

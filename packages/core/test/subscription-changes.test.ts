@@ -722,7 +722,13 @@ describe("the review of 32b: a change is trusted only while it is open", () => {
     gw.nextChange = "refused";
     const refused = await refusal(run("subscription.change", { id, planId: unlimited }, as(buyer)));
     expect(refused).toMatchObject({ code: "conflict", details: { rule: "provider_refused" } });
-    expect(await changeRow(id)).toMatchObject({ state: "lapsed", call_outcome: "refused" });
+    // The provider's own words are kept for staff, never said to the member.
+    expect(refused.message).toBe("The payment provider refused it, so nothing changed");
+    expect(await changeRow(id)).toMatchObject({
+      state: "lapsed",
+      call_outcome: "refused",
+      call_error: "Refused by the provider.",
+    });
     const audited = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_audit WHERE operation = 'subscription.change.outcome' AND CAST(input AS text) LIKE ?",
       `%${(await changeRow(id))?.id}%`,

@@ -40,7 +40,12 @@ const FILTERS: Record<ListView, ListInput["filter"] | undefined> = {
   failing: { field: "state", op: "in", value: ["past_due", "unpaid"] },
   ending: {
     and: [
-      { field: "cancelAtPeriodEnd", op: "eq", value: true },
+      {
+        or: [
+          { field: "cancelAtPeriodEnd", op: "eq", value: true },
+          { field: "cancelAt", op: "is_not_null" },
+        ],
+      },
       { field: "state", op: "in", value: ["trialing", "active", "past_due"] },
     ],
   },
@@ -169,7 +174,7 @@ function SubscriptionsTable({ view }: { view: ListView }) {
                   ) : null}
                 </TableCell>
                 <TableCell>
-                  <SubscriptionStateBadge state={s.state} />
+                  <SubscriptionStateBadge subscription={s} />
                 </TableCell>
                 <TableCell className="text-right tabular-nums">
                   {`${formatMoney(s.amount, s.currency)} ${paidEvery(s.interval, s.intervalCount)}`}

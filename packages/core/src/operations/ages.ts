@@ -16,17 +16,21 @@ import type { AgeRange } from "@composable-os/sdk";
 import { ageWords, withinAges } from "@composable-os/sdk";
 import { z } from "zod";
 import { ageOn, birthDateSchema } from "../ages/dates.ts";
-import { agesInForce, agesOfRecords } from "../ages/enforce.ts";
+import { agesInForce, agesOfRecords, differsByLocation } from "../ages/enforce.ts";
 import {
   joinFromSchema,
   loadAgeSettings,
   queueAgeSettings,
+  signInFromSchema,
   signingAgeSchema,
+  tellWeeksSchema,
+  tooOldSchema,
 } from "../ages/settings.ts";
 import { birthDateOf, birthDatesOf, businessDayAt, queueSetBirthDate } from "../ages/store.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import { birthdayOf } from "../journeys/birthday.ts";
+import { homeOf } from "../locations/home.ts";
 import { defineOperation, type HandlerContext, recordHostChange } from "../operation.ts";
 import { isStaffPersonsCall } from "../records/anyway.ts";
 import { rowUserId } from "../users.ts";
@@ -52,7 +56,7 @@ async function peopleOf(ctx: HandlerContext, ids: readonly string[]) {
   return new Map(rows.map((row) => [row.id, row.given_name?.trim() || row.display_name || ""]));
 }
 
-async function requireSeen(ctx: HandlerContext, id: string): Promise<void> {
+export async function requireSeen(ctx: HandlerContext, id: string): Promise<void> {
   if (!(await peopleOf(ctx, [id])).has(id)) throw new NotFoundError("person", id);
 }
 
@@ -159,7 +163,7 @@ export const personAges = defineOperation({
  * Whom a customer's call is about: themselves, or a live dependant of theirs. Anyone else is not
  * found, as if they were not there (ADR 0540).
  */
-async function ownOrDependant(
+export async function ownOrDependant(
   ctx: HandlerContext,
   id: string | undefined,
 ): Promise<{ personId: string; self: boolean }> {
@@ -222,7 +226,8 @@ export const personAgesFit = defineOperation({
     const today = await businessDayAt(ctx.db, ctx.now);
     const ageIn = (unit: AgeRange["in"]) => (held ? ageOn(held.birthDate, today, unit) : null);
     const { joinFrom } = await loadAgeSettings(ctx.db);
-    const found = await agesOfRecords(ctx.db, object, input.ids);
+    const at = differsByLocation(object) ? await homeOf(ctx.db, who.personId) : null;
+    const found = await agesOfRecords(ctx.db, object, input.ids, at);
     return {
       person: {
         id: who.personId,
@@ -245,14 +250,32 @@ export const personAgesFit = defineOperation({
 
 // --- Settings ----------------------------------------------------------------------------------
 
-const ageSettingsSchema = z.object({ joinFrom: joinFromSchema, signingAge: signingAgeSchema });
+const ageSettingsSchema = z.object({
+  joinFrom: joinFromSchema,
+  signingAge: signingAgeSchema,
+  parentsAdd: z.boolean().describe("A parent may add a child from their own account"),
+  parentSigns: z
+    .boolean()
+    .describe("A parent or guardian signs that a child may join before they buy or book"),
+  tooOld: tooOldSchema,
+  tellWeeks: tellWeeksSchema,
+  signInFrom: signInFromSchema,
+});
+
+/** What the caller named: a setting left out keeps its value. */
+const defined = <T extends object>(input: T) =>
+  Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined)) as {
+    [K in keyof T]?: Exclude<T[K], undefined>;
+  };
 
 export const agesSettings = defineOperation({
   name: "ages.settings",
   description:
-    "The business's two choices about ages: the youngest who may join (null for any age), and " +
-    "the age under which a parent or guardian signs first (16 or 18). With what can have ages of " +
-    "its own. Read-only.",
+    "The business's choices about ages and families: the youngest who may join (null for any age), " +
+    "the age under which a parent or guardian signs first (16 or 18), whether parents may add " +
+    "children, whether a parent signs before a child joins, what happens when someone is too old " +
+    "for their plan and how many weeks before they are told, and the youngest with a sign-in of " +
+    "their own. With what can have ages of its own. Read-only.",
   input: z.object({}),
   output: ageSettingsSchema.extend({
     things: z
@@ -275,9 +298,9 @@ export const agesSettings = defineOperation({
 export const agesUpdateSettings = defineOperation({
   name: "ages.updateSettings",
   description:
-    "Change the youngest age people can join from (null for any age), or the age under which a " +
-    "parent or guardian signs first (16 or 18). It holds from the next booking, purchase or " +
-    "signature. Admins, and only a person: never the assistant, an MCP client or code.",
+    "Change the business's choices about ages and families (ages.settings), those named only. They " +
+    "hold from the next booking, purchase, signature or sign-in. Admins, and only a person: never " +
+    "the assistant, an MCP client or code.",
   input: ageSettingsSchema.partial().strict(),
   output: ageSettingsSchema,
   permission: "settings:manage",
@@ -286,10 +309,7 @@ export const agesUpdateSettings = defineOperation({
   mcp: { expose: false },
   async handler(input, ctx) {
     const before = await loadAgeSettings(ctx.db);
-    const after = {
-      joinFrom: input.joinFrom === undefined ? before.joinFrom : input.joinFrom,
-      signingAge: input.signingAge ?? before.signingAge,
-    };
+    const after = { ...before, ...defined(input) };
     queueAgeSettings(ctx, before, after);
     return after;
   },

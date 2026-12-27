@@ -25,6 +25,8 @@ const on: TimetableHandlers = {
   confirmCancel: none,
   keep: none,
   see: none,
+  ask: none,
+  takeBack: none,
 };
 const klass = busyDay.find((one) => one.title === "Kids Gymnastics");
 if (!klass) throw new Error("the made-up gym changed");
@@ -52,5 +54,33 @@ describe("a class on the timetable", () => {
       expect(page.line).toMatch(/^Booking opens .+\.$/);
       expect(page.actions).toEqual([]);
     }
+  });
+
+  it("somebody without what it needs is told what, and where to get it", () => {
+    const needs = {
+      words: "Needs Barbell Basics",
+      met: false,
+      message: "Barbell Strength needs Barbell Basics first.",
+      from: [{ object: "bookings.classtype", id: "ct_basics", title: "Barbell Basics" }],
+    };
+    const row = classRow({ ...open, needs }, data, on);
+    expect(labels(row.actions)).not.toContain("Book");
+    const page = openedClass({ ...open, needs }, data, {}, on);
+    expect(page.facts).toContainEqual({ label: "Needs", value: "Barbell Basics" });
+    // With it, a tick, and it is booked as any other.
+    const has = { ...open, needs: { ...needs, met: true, message: null, from: [] } };
+    expect(labels(classRow(has, data, on).actions)).toEqual(["Book"]);
+    expect(openedClass(has, data, {}, on).facts).toContainEqual({
+      label: "Needs",
+      value: "Barbell Basics \u2713",
+    });
+  });
+
+  it("a class whose places are asked for is asked for, once", () => {
+    const row = (asked: (typeof klass)["asked"]) =>
+      labels(classRow({ ...open, askFirst: true, asked }, data, on).actions);
+    expect(row(null)).toEqual(["Ask"]);
+    expect(row({ id: "ask_1", state: "asked" })).not.toContain("Ask");
+    expect(row({ id: "ask_1", state: "no" })).toEqual([]);
   });
 });

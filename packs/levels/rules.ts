@@ -9,6 +9,12 @@ export type Style = "belt" | "mark";
 /** A calendar date, `YYYY-MM-DD`, in the business's own zone. */
 export type Day = string;
 
+/** A class type or a one to one in which people get a skill. */
+export interface SkillFrom {
+  kind: "class" | "oneToOne";
+  id: string;
+}
+
 export interface Skill {
   id: string;
   setId: string;
@@ -22,6 +28,8 @@ export interface Skill {
   /** Classes attended that tick it by themselves. Null: a person ticks it. */
   autoClasses: number | null;
   autoTypes: readonly string[];
+  /** Where people get it. Null: they ask. */
+  from: SkillFrom | null;
 }
 
 export interface Level {

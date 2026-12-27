@@ -9,6 +9,14 @@ import { getObject } from "../fields/index.ts";
 import type { HandlerContext } from "../operation.ts";
 import { jsonList } from "../records/common.ts";
 import {
+  type CertificateGap,
+  certificateBook,
+  gapsOn,
+  shiftDates,
+  shiftGaps,
+  zoneOf,
+} from "./certificates.ts";
+import {
   awayOver,
   type Clash,
   claimOf,
@@ -27,6 +35,8 @@ export interface Eligibility {
   /** A person's account, not deactivated. */
   active: boolean;
   qualified: boolean;
+  /** The certificates the shift needs that they lack (ADR 2460): a take is held to them. */
+  gaps: CertificateGap[];
   /** The value of the shift's person field that names them, or null (no profile). */
   person: string | null;
   away: boolean;
@@ -57,7 +67,8 @@ export async function eligibilityOf(
       : false;
   const claim = claimOf({ ...s.shift, covered: true, account, live: true });
   const clash = claim ? await clashWith(ctx, s.object.name, s.id, claim) : null;
-  return { account, active: Boolean(user), qualified: isQualified, person, away, clash };
+  const gaps = await shiftGaps(ctx, s.object, s.values, { ...s.shift, account });
+  return { account, active: Boolean(user), qualified: isQualified, gaps, person, away, clash };
 }
 
 /**
@@ -99,9 +110,14 @@ export async function eligibleAccounts(
   if (!first || !(await qualified(ctx, s.object, first, kind, true))) return [];
   const persons = await personValuesFor(ctx, s, [...active]);
   const out: string[] = [];
+  // Nobody is offered work a certificate they lack is needed for (ADR 2460): a take is held to it.
+  const book = await certificateBook(ctx.db, [...active]);
+  const dates = shiftDates(starts, ends, book ? await zoneOf(ctx, s.object, s.values) : "UTC");
+  const work = { object: kindObject, id: kind };
   // Two indexed reads each: their unavailability that can still overlap, their claims around it.
   for (const account of candidates) {
     if (!active.has(account) || !persons.has(account)) continue;
+    if (gapsOn(book, account, work, dates.from, dates.until).length) continue;
     if (await awayOver(ctx, account, starts, ends)) continue;
     if (await clashWith(ctx, s.object.name, s.id, { account, starts, ends })) continue;
     out.push(account);

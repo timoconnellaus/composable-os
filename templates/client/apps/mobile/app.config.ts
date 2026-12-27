@@ -9,11 +9,10 @@
 //   COS_HOST_URL       local development only: a host other than the environment's own
 //                      (http://localhost:8787). A store build never sets it; `cos app check`
 //                      refuses an environment with no hostname in product.ts.
-import { existsSync } from "node:fs";
-import { join } from "node:path";
 import { appBuild } from "@composable-os/product";
 import type { ConfigContext, ExpoConfig } from "expo/config";
 import { product } from "../../product.ts";
+import pkg from "./package.json";
 
 /** Inter's files, bundled into the app (nothing fetched): one per weight the screens draw. */
 const INTER = [
@@ -27,24 +26,22 @@ const INTER = [
 const interPath = (file: string) => `./node_modules/@expo-google-fonts/inter/${file}`;
 
 /**
- * What the phone says when an app with members' photos (the native-photos block) asks for its camera
- * and photos: the stores refuse an app that asks without saying why, and an app without the block
- * has neither package.
+ * What the phone says when it asks for its camera and photos, for a photo or a doctor's letter
+ * (the native-photos block). Only an app that has Expo's modules for them asks: `cos add` brings
+ * them with the block.
  */
-const photoPlugins = (root: string): NonNullable<ExpoConfig["plugins"]> =>
-  existsSync(join(root, "src/blocks/native-photos"))
-    ? [
-        [
-          "expo-image-picker",
-          {
-            cameraPermission: "To take a photo you want to add.",
-            photosPermission: "To choose a photo you want to add.",
-            microphonePermission: false,
-          },
-        ],
-        ["expo-media-library", { savePhotosPermission: "To save a photo to your phone." }],
-      ]
-    : [];
+const PHOTOS: NonNullable<ExpoConfig["plugins"]> = [
+  [
+    "expo-image-picker",
+    {
+      cameraPermission: "To take a photo you want to add.",
+      photosPermission: "To choose a photo you want to add.",
+      microphonePermission: false,
+    },
+  ],
+  ["expo-media-library", { savePhotosPermission: "To save a photo to your phone." }],
+];
+const installed = (name: string) => name in pkg.dependencies;
 
 /** A path from the root of the repo, as this folder sees it. */
 function fromApp(path: string): string {
@@ -53,7 +50,7 @@ function fromApp(path: string): string {
   return `${"../".repeat(dir.split("/").length)}${path}`;
 }
 
-export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
+export default ({ config }: ConfigContext): ExpoConfig => {
   const build = appBuild(product, process.env.COS_ENV || undefined);
   const number = Number(process.env.COS_APP_BUILD || "1");
   if (!Number.isInteger(number) || number < 1) {
@@ -74,7 +71,6 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
     // font replaces both.
     plugins: [
       ...(config.plugins ?? []),
-      ...photoPlugins(projectRoot),
       [
         "expo-font",
         {
@@ -89,6 +85,7 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
           },
         },
       ],
+      ...PHOTOS.filter(([name]) => typeof name === "string" && installed(name)),
       // The phone's own alerts, only in an app product.ts says takes them (`mobile.app.alerts`).
       ...(store?.alerts ? ["expo-notifications"] : []),
     ],

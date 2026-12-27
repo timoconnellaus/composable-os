@@ -58,8 +58,10 @@ import {
   ITEM,
   installShop,
   type call as invokeCall,
+  KIT,
   LOG,
   ORDER,
+  OUTING,
   type Outcome,
   outside,
   POST,
@@ -71,6 +73,7 @@ import {
   snapshot,
   TICKET,
   TIER,
+  TRIP,
   VISIT,
   WORKOUT,
 } from "./customer-fixtures.ts";
@@ -144,6 +147,13 @@ export function isolationSuite(how: string, call: CallFn): void {
       }
     }
     b.secrets.push("1971-08-23", "2016-11-05");
+    // Everything a parent may do from their own account is on (stage 163): adding a child, signing
+    // for one, and a teenager's own sign-in, so the sweep reaches past each switch.
+    await invoke(
+      "ages.updateSettings",
+      { parentsAdd: true, parentSigns: true, signInFrom: 5 },
+      context(admin),
+    );
     supplier = await createSupplier(admin);
     // Stage 27 (ADR 0438): what the public may read, and what it may not.
     shows = await createShows(admin);
@@ -198,6 +208,10 @@ export function isolationSuite(how: string, call: CallFn): void {
     GRADE,
     BADGE,
     BAND,
+    // What a booking needs, and what somebody said of it (ADR 2390).
+    OUTING,
+    TRIP,
+    KIT,
     "person",
     "organisation",
     "activity",
@@ -468,6 +482,8 @@ export function isolationSuite(how: string, call: CallFn): void {
           HOLDING,
           GRADE,
           BADGE,
+          OUTING,
+          TRIP,
           WORKOUT,
         ]) {
           const page = await call("fixture.myList", { object }, outside(customer.principal));

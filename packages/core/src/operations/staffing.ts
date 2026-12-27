@@ -29,6 +29,7 @@ import { invoke } from "../invoke.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { jsonList } from "../records/common.ts";
 import { isTimezone, loadGeneralSettings } from "../settings.ts";
+import { gapWords, lacksOne, todayOf } from "../staffing/certificates.ts";
 import { shiftTitle, shiftZone } from "../staffing/changes.ts";
 import { staffingDue, staffingWorkDue, uncoveredShifts } from "../staffing/due.ts";
 import { eligibilityOf, eligibleAccounts } from "../staffing/eligibility.ts";
@@ -872,6 +873,12 @@ export const staffingOffer = defineOperation({
           { rule: "not_qualified" },
         );
       }
+      // Never which certificate: only they and rosterers learn that (ADR 2460).
+      if (e.gaps.length) {
+        throw new ConflictError(`${await staffName(ctx.db, input.to)} can't take this shift.`, {
+          rule: "certificate",
+        });
+      }
       if (!e.person) {
         throw new ConflictError(
           `${await staffName(ctx.db, input.to)} has no profile this shift can name.`,
@@ -1073,6 +1080,19 @@ export const staffingTake = defineOperation({
         { rule: "not_qualified" },
       );
     }
+    // Nobody sees a warning at a take, so it is held to the certificates too (ADR 2460).
+    if (e.gaps.length) {
+      const today = await todayOf(ctx);
+      const mine = await staffName(ctx.db, actingAccount(ctx));
+      throw new ConflictError(
+        `You can't take this one. ${e.gaps.map((g) => gapWords(mine, g, today)).join(" ")}`,
+        {
+          rule: "certificate",
+          // The audit log is read by more people than may know when a certificate ends.
+          logged: { message: lacksOne(mine), details: { rule: "certificate" } },
+        },
+      );
+    }
     if (!e.person) {
       throw new ConflictError(
         "You have no profile this shift can name. Whoever rosters can add one.",
@@ -1182,7 +1202,7 @@ export const staffingOffers = defineOperation({
         continue;
       }
       const e = await eligibilityOf(ctx, s, me);
-      if (!e.active || !e.qualified || !e.person || e.clash) continue;
+      if (!e.active || !e.qualified || e.gaps.length || !e.person || e.clash) continue;
       open.push({ ...(await offerOut(ctx, offer, s)), unavailable: e.away });
     }
     const own = await ctx.db
@@ -1420,7 +1440,8 @@ export const staffingDueOperation = defineOperation({
     "their offerers and the rosterers are told; once a day the rosterers hear of every shift " +
     "with nobody on it in the uncovered window; a time entry left open past its finish is " +
     "marked finish missing and its person told; once a day each approver hears how many time " +
-    "entries wait. Returns what it did.",
+    "entries wait, and whoever holds a certificate about to end is reminded, with whoever " +
+    "rosters. Returns what it did.",
   input: z.object({}),
   output: z.object({
     lapsed: z.number().int(),
@@ -1428,6 +1449,7 @@ export const staffingDueOperation = defineOperation({
     uncovered: z.number().int(),
     finishMissing: z.number().int(),
     waiting: z.number().int(),
+    certificates: z.number().int(),
   }),
   permission: "records:write",
   risk: "write",

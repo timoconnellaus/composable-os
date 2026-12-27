@@ -2,9 +2,29 @@
   "name": "web-account-family",
   "pack": null,
   "skin": "web",
-  "operations": ["me.family"],
+  "operations": [
+    "me.family",
+    "me.family.view",
+    "me.family.add",
+    "me.family.remove",
+    "me.family.signIn",
+    "me.family.statement",
+    "me.family.sign",
+    "me.family.askToSign",
+    "me.family.keepParent",
+    "me.family.tooOldOptions",
+    "me.family.tooOldAnswer"
+  ],
   "files": ["family.tsx", "LICENSE"],
-  "dependsOn": ["ui-field"],
+  "dependsOn": [
+    "ui-birth-date",
+    "ui-button",
+    "ui-field",
+    "ui-input",
+    "ui-radio-group",
+    "ui-textarea",
+    "web-family"
+  ],
   "packages": {
     "@composable-os/client": "*"
   }
