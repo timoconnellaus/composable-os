@@ -23,7 +23,8 @@
     "ui-input",
     "ui-radio-group",
     "ui-textarea",
-    "web-family"
+    "web-family",
+    "ui-page-skeleton"
   ],
   "packages": {
     "@composable-os/client": "*"

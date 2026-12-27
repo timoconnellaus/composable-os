@@ -4,7 +4,14 @@
   "skin": "web",
   "operations": ["order.quote"],
   "files": ["basket.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "ui-empty-state", "ui-field", "ui-input", "ui-item"],
+  "dependsOn": [
+    "ui-button",
+    "ui-empty-state",
+    "ui-field",
+    "ui-input",
+    "ui-item",
+    "ui-page-skeleton"
+  ],
   "packages": {
     "@composable-os/pack-shop": "*"
   }

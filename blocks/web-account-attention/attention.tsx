@@ -20,6 +20,7 @@ import {
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 
 type Hooks = Pick<AccountHooks, "useAttention"> & Partial<Pick<AccountHooks, "useSubscriptions">>;
 
@@ -39,7 +40,8 @@ export function NeedsAttention({
 }) {
   const attention = account.useAttention();
   const subscriptions = account.useSubscriptions?.();
-  if (attention.isPending) return <p aria-busy="true">Checking what needs your attention…</p>;
+  if (attention.isPending)
+    return <PageSkeleton inPage shape="list" label="what needs your attention" />;
   if (attention.error || !attention.data) {
     return <FieldError>We could not check what needs your attention.</FieldError>;
   }

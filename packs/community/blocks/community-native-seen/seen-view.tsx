@@ -9,8 +9,8 @@ import { StyleSheet, View } from "react-native";
 import { BackHeader } from "../native-base/back-header.tsx";
 import { Button } from "../native-base/button.tsx";
 import { Banner } from "../native-base/notice.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Screen } from "../native-base/screen.tsx";
-import { Skeleton } from "../native-base/skeleton.tsx";
 import { SwitchRow } from "../native-base/switch-row.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
@@ -73,7 +73,7 @@ export function SeenView({
       ) : onTryAgain ? (
         <Button quiet label={t("community.app.tryAgain")} onPress={onTryAgain} />
       ) : (
-        <Skeleton label={t("community.seen.title")} count={PLACES.length} />
+        <PageSkeleton inPage shape="list" label={t("community.seen.title")} />
       )}
     </Screen>
   );

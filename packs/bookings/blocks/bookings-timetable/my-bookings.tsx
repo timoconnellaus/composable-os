@@ -24,6 +24,7 @@ import { t } from "@composable-os/pack-bookings/messages";
 import { useState } from "react";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { useClassLink, useClock } from "./class-link.ts";
 import {
   MyBookingsView,
@@ -230,7 +231,7 @@ export function MyBookings({ bookings }: { bookings: Hooks }) {
       setAsked(null);
     },
   };
-  if (mine.isPending) return <p aria-busy="true">Loading your bookings…</p>;
+  if (mine.isPending) return <PageSkeleton inPage shape="list" label="your bookings" />;
   if (mine.error || !mine.data) {
     return <FieldError>We could not load your bookings. Try again soon.</FieldError>;
   }

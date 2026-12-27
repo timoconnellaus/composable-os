@@ -52,6 +52,7 @@ import { t } from "@composable-os/pack-programs/messages";
 import { type ReactNode, useEffect, useState } from "react";
 import { AppState, Linking } from "react-native";
 import { BackHeader } from "../native-base/back-header.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { restShare } from "../native-base/rest-bar.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Stepper } from "../native-base/stepper.tsx";
@@ -353,9 +354,7 @@ export function SessionScreen({
           <BackHeader back={t("gym.training.training")} onBack={onBack} title="Session" />
         ) : null}
         {detail.isPending ? (
-          <Text tone="muted" accessibilityRole="progressbar">
-            Loading…
-          </Text>
+          <PageSkeleton shape="cards" label="the session" />
         ) : (
           <Text tone="danger" accessibilityRole="alert">
             We could not load this session. Check the connection and try again.

@@ -35,7 +35,6 @@ import { type ReactNode, useState } from "react";
 import { Image, StyleSheet, View } from "react-native";
 import {
   CouldNotLoad,
-  Loading,
   type OneToOneAgreements,
 } from "../bookings-native-one-to-ones/book-one-to-one.tsx";
 import { Choices, DayStrip } from "../bookings-native-one-to-ones/choices.tsx";
@@ -47,6 +46,7 @@ import { GroupHeading } from "../native-base/group-heading.tsx";
 import { List } from "../native-base/list.tsx";
 import { NoticeCard } from "../native-base/notice-card.tsx";
 import { OptionRow } from "../native-base/option-row.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Row } from "../native-base/row.tsx";
 import { Stepper } from "../native-base/stepper.tsx";
 import { Text } from "../native-base/text.tsx";
@@ -285,7 +285,7 @@ export function WhenPart({
 }) {
   const { times } = run;
   if (times.error) return <CouldNotLoad onAgain={() => void times.refetch?.()} />;
-  if (!times.data) return <Loading />;
+  if (!times.data) return <PageSkeleton shape="list" label="the times" />;
   const zone = times.data.timeZone;
   const last = times.data.days.at(-1)?.date;
   if (!last) return <Text tone="muted">{t("gym.oneToOne.noDay")}</Text>;
@@ -369,7 +369,7 @@ function CheckAndBook({ run, room }: { run: RoomBooking; room: BookableRoom }) {
   if (!told) {
     return (
       <Page {...page}>
-        <Loading />
+        <PageSkeleton inPage shape="record" label="the booking" />
       </Page>
     );
   }

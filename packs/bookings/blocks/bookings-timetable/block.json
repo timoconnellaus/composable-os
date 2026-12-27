@@ -63,7 +63,8 @@
     "ui-toggle-group",
     "ui-utils",
     "web-pay",
-    "web-family"
+    "web-family",
+    "ui-page-skeleton"
   ],
   "packages": {
     "@composable-os/client": "*",

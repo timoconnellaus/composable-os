@@ -2159,7 +2159,8 @@ export type PageWidth = (typeof PAGE_WIDTHS)[number];
 /**
  * What a screen looks like while it loads (ADR 2900), by its kind: `board` columns of cards; `table`
  * rows under a head; `calendar` a timetable, a roster or days of a plan; `form` fields or settings;
- * `record` one record's summary and sections; `cards` a dashboard or a grid; `list` lines or a feed.
+ * `record` one record's summary and sections; `cards` a dashboard or a grid;
+ * `stack` cards one under another; `list` lines or a feed.
  */
 export const SKELETON_SHAPES = [
   "board",
@@ -2168,6 +2169,7 @@ export const SKELETON_SHAPES = [
   "form",
   "record",
   "cards",
+  "stack",
   "list",
 ] as const;
 export type SkeletonShape = (typeof SKELETON_SHAPES)[number];

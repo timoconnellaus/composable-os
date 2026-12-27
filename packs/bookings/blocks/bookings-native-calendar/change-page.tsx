@@ -17,6 +17,7 @@ import { BackHeader } from "../native-base/back-header.tsx";
 import { Button } from "../native-base/button.tsx";
 import { List } from "../native-base/list.tsx";
 import { Banner } from "../native-base/notice.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
@@ -61,9 +62,7 @@ export function ChangePage({
           <Button quiet label={t("gym.app.home.tryAgain")} onPress={change.again} />
         </>
       ) : change.loading ? (
-        <Text tone="muted" accessibilityRole="progressbar">
-          {t("gym.repeat.changeLoading")}
-        </Text>
+        <PageSkeleton shape="list" label="other times" />
       ) : change.classes.length ? (
         <List>
           {change.classes.map((klass, i) => (

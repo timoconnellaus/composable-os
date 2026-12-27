@@ -29,6 +29,7 @@ import {
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { type PayHooks, PayOrder } from "../web-pay/pay.tsx";
 
 type Hooks = Pick<AccountHooks, "useOrders"> & Partial<Pick<AccountHooks, "useCheckoutOrder">>;
@@ -82,7 +83,7 @@ function OrdersPage({
   returnUrl?: string;
 }) {
   const page = account.useOrders(cursor);
-  if (page.isPending) return <p aria-busy="true">Loading your orders…</p>;
+  if (page.isPending) return <PageSkeleton inPage shape="list" label="your orders" />;
   if (page.error || !page.data) return <FieldError>We could not load your orders.</FieldError>;
   const { orders, nextCursor } = page.data;
   if (first && !orders.length) {

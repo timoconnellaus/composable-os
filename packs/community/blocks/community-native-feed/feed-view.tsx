@@ -17,10 +17,10 @@ import { Field, Form } from "../native-base/field.tsx";
 import { Icon } from "../native-base/icon.tsx";
 import { Banner, Notice, NoticeBar } from "../native-base/notice.tsx";
 import { NoticeCard } from "../native-base/notice-card.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { ScreenTop } from "../native-base/screen.tsx";
 import { ScreenList } from "../native-base/screen-list.tsx";
 import { Sheet } from "../native-base/sheet.tsx";
-import { Skeleton } from "../native-base/skeleton.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
 import { CommentRow, type PostActions, PostCard, type PostCardProps } from "./post-card.tsx";
@@ -172,7 +172,7 @@ function SheetContent(props: FeedViewProps & { sheet: FeedSheet }) {
   return (
     <View style={styles.comments}>
       {props.comments === null ? (
-        <Skeleton label={t("community.app.commentsTitle")} count={2} />
+        <PageSkeleton inPage shape="list" label={t("community.app.commentsTitle")} />
       ) : props.comments.length ? (
         props.comments.map(({ comment, when, photo }) => (
           <CommentRow
@@ -312,7 +312,7 @@ function Head(props: FeedViewProps) {
           <Button quiet label={t("community.app.tryAgain")} onPress={problem.onTryAgain} />
         </>
       ) : props.loading ? (
-        <Skeleton shape="cards" label={t("community.app.posts")} />
+        <PageSkeleton shape="feed" label={t("community.app.posts")} />
       ) : props.rows.some((row) => "post" in row) ? null : (
         <EmptyState
           title={t(chip === "news" ? "community.app.emptyNews" : "community.app.empty")}

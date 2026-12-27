@@ -63,7 +63,7 @@ export interface DeclaredScreen {
 /** The three page widths a screen may declare (the SDK's `PAGE_WIDTHS`, ADR 1316). */
 const SCREEN_WIDTHS = ["wide", "standard", "narrow"];
 /** The shapes a screen may load as (the SDK's `SKELETON_SHAPES`, ADR 2900). */
-const SKELETONS = ["board", "table", "calendar", "form", "record", "cards", "list"];
+const SKELETONS = ["board", "table", "calendar", "form", "record", "cards", "stack", "list"];
 
 /** A declared screen, found: the block's file with the export, and the pack's hooks. */
 export interface ResolvedScreen extends DeclaredScreen {
