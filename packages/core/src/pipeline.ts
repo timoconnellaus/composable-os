@@ -1079,7 +1079,8 @@ async function invokeOnce<O extends AnyOperation>(
   const changeRows: { o: string; r: string; a: string; d: string }[] = [];
   const marked: MarkedChange[] = [];
   // A private record's change is audited without what it says, and nothing else hears of it
-  // (ADR 2030): one a coach made for somebody they look after (ADR 2320).
+  // (ADR 2030): one a coach made for somebody they look after (ADR 2320), or their answer to one
+  // sent to them (ADR 2360).
   const open = changes.filter((change) => !isPrivateChange(change));
   for (const change of changes) {
     if (!open.includes(change)) {

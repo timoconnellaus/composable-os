@@ -70,3 +70,10 @@ records, and the next one written would forget.
   too (`teamWrites`), and may refuse any for a child (`adults`). Without them, only the customer
   writes one, as here.
 - **Decision 5.** A file on a private record is deleted with the record, not a day later.
+
+## Amended 2026-12-26: a record sent to somebody, who may answer it (stage 176)
+
+[ADR 2360](2360-a-private-record-sent-to-someone-who-may-answer.md) adds `customer.carers`. `named` narrows
+who looks after the customer to the account the record names. `write` lets that person change the fields it
+lists, which point 4 kept for the customer alone. Their change is audited and announced as little as the
+customer's.

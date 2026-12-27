@@ -283,7 +283,7 @@ describe("the gym's menu, by role", () => {
       Classes: ["Timetable", "One to ones", "My page"],
       // Community holds Chats alone for a coach (stage 159).
       Members: ["Everyone", "Community"],
-      Programs: ["Class programs", "Exercises"],
+      Programs: ["Class programs", "Weekly updates", "Exercises"],
       "My shifts": ["Shifts", "Time off", "To read", "My certificates"],
     });
     const community = pagesOf(answer).find((page) => page.label === "Community");

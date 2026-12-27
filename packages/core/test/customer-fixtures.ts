@@ -79,6 +79,11 @@ export const WORKOUT = `${SHOP}.workout`;
 /** Stage 172 (ADR 2320): a customer's scan, which the staff who look after them may add too. */
 export const SCAN = `${SHOP}.scan`;
 /**
+ * Stage 176 (ADR 2360): what a customer sent to a member of staff, private to them and, while that
+ * person looks after them, whoever it names, who may answer it. Only its customer makes one.
+ */
+export const REPORT = `${SHOP}.report`;
+/**
  * Stage 28 (ADR 0442): a post, publishable, that the public reads by its slug: only its published
  * version, only the declared fields. Its working copy, a draft and an unpublished one are hidden.
  */
@@ -535,6 +540,25 @@ export async function installShop(): Promise<void> {
             adults: true,
           },
         },
+        report: {
+          label: "Report",
+          plural: "Reports",
+          titleField: "label",
+          fields: {
+            label: { type: "text", label: "Label", required: true },
+            person: { type: "relation", label: "Person", to: "person", required: true },
+            coach: { type: "user", label: "Sent to" },
+            slept: { type: "number", label: "Slept" },
+            reply: { type: "text", label: "Reply" },
+          },
+          customer: {
+            field: "person",
+            read: ["label", "coach", "slept", "reply"],
+            write: ["label", "coach", "slept"],
+            private: true,
+            carers: { named: ["coach"], write: ["reply"] },
+          },
+        },
         log: {
           label: "Logged set",
           plural: "Logged sets",
@@ -948,9 +972,12 @@ async function givePrograms(
   // Theirs alone to make, so it is made as they make it (stage 143).
   const workout = { label: `Workout-${tag}`, minutes: secretNumber(), source: "own" };
   const scan = { label: `Scan-${tag}`, weight: secretNumber() };
+  // Sent to a member of staff, and theirs alone to make too (stage 176).
+  const report = { label: `Report-${tag}`, slept: secretNumber() };
   for (const [object, values] of [
     [WORKOUT, workout],
     [SCAN, scan],
+    [REPORT, report],
   ] as const) {
     const made = await invoker.invokeByName(
       "fixture.myCreate",
@@ -962,7 +989,7 @@ async function givePrograms(
     customer.values[object] = values;
     customer.secrets.push(id, values.label);
   }
-  customer.secrets.push(String(workout.minutes), String(scan.weight));
+  customer.secrets.push(String(workout.minutes), String(scan.weight), String(report.slept));
   customer.secrets.push(
     `Assignment-${tag}`,
     `Goal-${tag}`,

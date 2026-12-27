@@ -123807,6 +123807,69 @@
       "invalidates": []
     },
     {
+      "name": "settings.helpLine",
+      "description": "The free crisis line for the country the business is in: its name, number, website and the country's emergency number; a directory of every country's lines when there is none here or no country is set. For a screen to show to somebody who may not be OK. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "country": {
+            "description": "ISO 3166-1 alpha-2; null for the directory",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "description": "As people read it; null when there is no one number",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dial": {
+            "description": "The digits to dial",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "emergency": {
+            "description": "The country's emergency number",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "country",
+          "name",
+          "phone",
+          "dial",
+          "emergency",
+          "url"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "settings.memberApp",
       "description": "Get whether the phone app the business's customers use is light or dark. mode is null when nobody chose, and the app then keeps the look it was built with. offered says whether this kind of business has such an app. Nothing else from the settings. Read-only.",
       "risk": "read",
@@ -124039,6 +124102,7 @@
       },
       "invalidates": [
         "settings.get",
+        "settings.helpLine",
         "settings.memberApp",
         "settings.timezone"
       ]
@@ -125126,7 +125190,9 @@
         ],
         "additionalProperties": false
       },
-      "invalidates": []
+      "invalidates": [
+        "staffing.now"
+      ]
     },
     {
       "name": "staffing.due",
@@ -125181,6 +125247,77 @@
           "finishMissing",
           "waiting",
           "certificates"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "staffing.now"
+      ]
+    },
+    {
+      "name": "staffing.now",
+      "description": "For a shipped pack's automation: of the staff accounts asked about, each one's name and whether they are on leave at a moment (now, when left out). Never the kind of leave, its note or its dates. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "accounts": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "accounts"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "accounts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "account": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "onLeave": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "account",
+                "name",
+                "onLeave"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "accounts"
         ],
         "additionalProperties": false
       },
@@ -195073,6 +195210,10 @@
         "x.programs.targets",
         "x.programs.tests",
         "x.programs.today",
+        "x.programs.updateHistory",
+        "x.programs.updatePlans",
+        "x.programs.updateSetUps",
+        "x.programs.updates",
         "x.programs.workoutResult"
       ],
       "pack": "programs"
@@ -195321,6 +195462,10 @@
         "x.programs.targets",
         "x.programs.tests",
         "x.programs.today",
+        "x.programs.updateHistory",
+        "x.programs.updatePlans",
+        "x.programs.updateSetUps",
+        "x.programs.updates",
         "x.programs.workoutResult"
       ],
       "pack": "programs"
@@ -195481,6 +195626,10 @@
         "x.programs.targets",
         "x.programs.tests",
         "x.programs.today",
+        "x.programs.updateHistory",
+        "x.programs.updatePlans",
+        "x.programs.updateSetUps",
+        "x.programs.updates",
         "x.programs.workoutResult"
       ],
       "pack": "programs"
@@ -195860,6 +196009,10 @@
         "x.programs.targets",
         "x.programs.tests",
         "x.programs.today",
+        "x.programs.updateHistory",
+        "x.programs.updatePlans",
+        "x.programs.updateSetUps",
+        "x.programs.updates",
         "x.programs.workoutResult"
       ],
       "pack": "programs"
@@ -196313,6 +196466,10 @@
         "x.programs.targets",
         "x.programs.tests",
         "x.programs.today",
+        "x.programs.updateHistory",
+        "x.programs.updatePlans",
+        "x.programs.updateSetUps",
+        "x.programs.updates",
         "x.programs.workoutResult"
       ],
       "pack": "programs"
@@ -196707,6 +196864,10 @@
         "x.programs.targets",
         "x.programs.tests",
         "x.programs.today",
+        "x.programs.updateHistory",
+        "x.programs.updatePlans",
+        "x.programs.updateSetUps",
+        "x.programs.updates",
         "x.programs.workoutResult"
       ],
       "pack": "programs"
@@ -196794,6 +196955,10 @@
         "x.programs.targets",
         "x.programs.tests",
         "x.programs.today",
+        "x.programs.updateHistory",
+        "x.programs.updatePlans",
+        "x.programs.updateSetUps",
+        "x.programs.updates",
         "x.programs.workoutResult"
       ],
       "pack": "programs"
@@ -196900,6 +197065,10 @@
         "x.programs.targets",
         "x.programs.tests",
         "x.programs.today",
+        "x.programs.updateHistory",
+        "x.programs.updatePlans",
+        "x.programs.updateSetUps",
+        "x.programs.updates",
         "x.programs.workoutResult"
       ],
       "pack": "programs"
@@ -196959,6 +197128,10 @@
         "x.programs.targets",
         "x.programs.tests",
         "x.programs.today",
+        "x.programs.updateHistory",
+        "x.programs.updatePlans",
+        "x.programs.updateSetUps",
+        "x.programs.updates",
         "x.programs.workoutResult"
       ],
       "pack": "programs"
@@ -197018,6 +197191,10 @@
         "x.programs.targets",
         "x.programs.tests",
         "x.programs.today",
+        "x.programs.updateHistory",
+        "x.programs.updatePlans",
+        "x.programs.updateSetUps",
+        "x.programs.updates",
         "x.programs.workoutResult"
       ],
       "pack": "programs"
@@ -197129,6 +197306,10 @@
         "x.programs.targets",
         "x.programs.tests",
         "x.programs.today",
+        "x.programs.updateHistory",
+        "x.programs.updatePlans",
+        "x.programs.updateSetUps",
+        "x.programs.updates",
         "x.programs.workoutResult"
       ],
       "pack": "programs"
@@ -197243,6 +197424,10 @@
         "x.programs.targets",
         "x.programs.tests",
         "x.programs.today",
+        "x.programs.updateHistory",
+        "x.programs.updatePlans",
+        "x.programs.updateSetUps",
+        "x.programs.updates",
         "x.programs.workoutResult"
       ],
       "pack": "programs"
@@ -197689,6 +197874,10 @@
         "x.programs.targets",
         "x.programs.tests",
         "x.programs.today",
+        "x.programs.updateHistory",
+        "x.programs.updatePlans",
+        "x.programs.updateSetUps",
+        "x.programs.updates",
         "x.programs.workoutResult"
       ],
       "pack": "programs"
@@ -197910,6 +198099,10 @@
         "x.programs.targets",
         "x.programs.tests",
         "x.programs.today",
+        "x.programs.updateHistory",
+        "x.programs.updatePlans",
+        "x.programs.updateSetUps",
+        "x.programs.updates",
         "x.programs.workoutResult"
       ],
       "pack": "programs"
@@ -198265,6 +198458,10 @@
         "x.programs.targets",
         "x.programs.tests",
         "x.programs.today",
+        "x.programs.updateHistory",
+        "x.programs.updatePlans",
+        "x.programs.updateSetUps",
+        "x.programs.updates",
         "x.programs.workoutResult"
       ],
       "pack": "programs"
@@ -198525,6 +198722,10 @@
         "x.programs.targets",
         "x.programs.tests",
         "x.programs.today",
+        "x.programs.updateHistory",
+        "x.programs.updatePlans",
+        "x.programs.updateSetUps",
+        "x.programs.updates",
         "x.programs.workoutResult"
       ],
       "pack": "programs"
@@ -198633,6 +198834,10 @@
         "x.programs.targets",
         "x.programs.tests",
         "x.programs.today",
+        "x.programs.updateHistory",
+        "x.programs.updatePlans",
+        "x.programs.updateSetUps",
+        "x.programs.updates",
         "x.programs.workoutResult"
       ],
       "pack": "programs"
@@ -198746,6 +198951,10 @@
         "x.programs.targets",
         "x.programs.tests",
         "x.programs.today",
+        "x.programs.updateHistory",
+        "x.programs.updatePlans",
+        "x.programs.updateSetUps",
+        "x.programs.updates",
         "x.programs.workoutResult"
       ],
       "pack": "programs"
@@ -199272,6 +199481,10 @@
         "x.programs.targets",
         "x.programs.tests",
         "x.programs.today",
+        "x.programs.updateHistory",
+        "x.programs.updatePlans",
+        "x.programs.updateSetUps",
+        "x.programs.updates",
         "x.programs.workoutResult"
       ],
       "pack": "programs"
@@ -199549,6 +199762,10 @@
         "x.programs.targets",
         "x.programs.tests",
         "x.programs.today",
+        "x.programs.updateHistory",
+        "x.programs.updatePlans",
+        "x.programs.updateSetUps",
+        "x.programs.updates",
         "x.programs.workoutResult"
       ],
       "pack": "programs"
@@ -199645,6 +199862,10 @@
         "x.programs.targets",
         "x.programs.tests",
         "x.programs.today",
+        "x.programs.updateHistory",
+        "x.programs.updatePlans",
+        "x.programs.updateSetUps",
+        "x.programs.updates",
         "x.programs.workoutResult"
       ],
       "pack": "programs"
@@ -199889,6 +200110,10 @@
         "x.programs.targets",
         "x.programs.tests",
         "x.programs.today",
+        "x.programs.updateHistory",
+        "x.programs.updatePlans",
+        "x.programs.updateSetUps",
+        "x.programs.updates",
         "x.programs.workoutResult"
       ],
       "pack": "programs"
@@ -200204,6 +200429,10 @@
         "x.programs.targets",
         "x.programs.tests",
         "x.programs.today",
+        "x.programs.updateHistory",
+        "x.programs.updatePlans",
+        "x.programs.updateSetUps",
+        "x.programs.updates",
         "x.programs.workoutResult"
       ],
       "pack": "programs"
@@ -200299,6 +200528,10 @@
         "x.programs.targets",
         "x.programs.tests",
         "x.programs.today",
+        "x.programs.updateHistory",
+        "x.programs.updatePlans",
+        "x.programs.updateSetUps",
+        "x.programs.updates",
         "x.programs.workoutResult"
       ],
       "pack": "programs"
@@ -200440,6 +200673,10 @@
         "x.programs.targets",
         "x.programs.tests",
         "x.programs.today",
+        "x.programs.updateHistory",
+        "x.programs.updatePlans",
+        "x.programs.updateSetUps",
+        "x.programs.updates",
         "x.programs.workoutResult"
       ],
       "pack": "programs"
@@ -204229,6 +204466,10 @@
         "x.programs.targets",
         "x.programs.tests",
         "x.programs.today",
+        "x.programs.updateHistory",
+        "x.programs.updatePlans",
+        "x.programs.updateSetUps",
+        "x.programs.updates",
         "x.programs.workoutResult"
       ],
       "pack": "programs"
@@ -204544,6 +204785,10 @@
         "x.programs.targets",
         "x.programs.tests",
         "x.programs.today",
+        "x.programs.updateHistory",
+        "x.programs.updatePlans",
+        "x.programs.updateSetUps",
+        "x.programs.updates",
         "x.programs.workoutResult"
       ],
       "pack": "programs"
@@ -204606,6 +204851,10 @@
         "x.programs.targets",
         "x.programs.tests",
         "x.programs.today",
+        "x.programs.updateHistory",
+        "x.programs.updatePlans",
+        "x.programs.updateSetUps",
+        "x.programs.updates",
         "x.programs.workoutResult"
       ],
       "pack": "programs"
@@ -204779,6 +205028,10 @@
         "x.programs.targets",
         "x.programs.tests",
         "x.programs.today",
+        "x.programs.updateHistory",
+        "x.programs.updatePlans",
+        "x.programs.updateSetUps",
+        "x.programs.updates",
         "x.programs.workoutResult"
       ],
       "pack": "programs"
@@ -205122,6 +205375,10 @@
         "x.programs.targets",
         "x.programs.tests",
         "x.programs.today",
+        "x.programs.updateHistory",
+        "x.programs.updatePlans",
+        "x.programs.updateSetUps",
+        "x.programs.updates",
         "x.programs.workoutResult"
       ],
       "pack": "programs"
@@ -206979,6 +207236,2153 @@
         "required": [
           "date",
           "sessions"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.updateExcuse",
+      "description": "Excuse updates a client did not send, or one still to be sent: they don't count as missed. Several at once (the app was down). With undo, puts back ones excused by mistake. One the client sent is left as it is. (Extension tool from Programs 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "minItems": 1,
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "undo": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "changed": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "changed"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.programs.bankUsage",
+        "x.programs.classQueue",
+        "x.programs.classToday",
+        "x.programs.clientDid",
+        "x.programs.clients",
+        "x.programs.history",
+        "x.programs.levelCounts",
+        "x.programs.levels",
+        "x.programs.libraryFind",
+        "x.programs.onlineList",
+        "x.programs.phaseList",
+        "x.programs.programGet",
+        "x.programs.progress",
+        "x.programs.scans",
+        "x.programs.sessionGet",
+        "x.programs.standing",
+        "x.programs.targets",
+        "x.programs.tests",
+        "x.programs.today",
+        "x.programs.updateHistory",
+        "x.programs.updatePlans",
+        "x.programs.updateSetUps",
+        "x.programs.updates",
+        "x.programs.workoutResult"
+      ],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.updateHistory",
+      "description": "One client's updates as their coach reads them, newest first: what they answered, the photo and the reply. Only those sent to the caller while they are that client's coach, and the earlier ones the client chose to show them. For a person. Read-only. (Extension tool from Programs 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "personId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "sent": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "every": {
+                  "type": "string",
+                  "enum": [
+                    "day",
+                    "week",
+                    "fortnight",
+                    "month"
+                  ]
+                },
+                "day": {
+                  "type": "string"
+                },
+                "dueAt": {
+                  "type": "string"
+                },
+                "hour": {
+                  "type": "number"
+                },
+                "sentAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "late": {
+                  "type": "boolean"
+                },
+                "coach": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "answers": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 40
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "rating",
+                          "number",
+                          "yesno",
+                          "words",
+                          "photo",
+                          "body"
+                        ],
+                        "description": "rating: 1 to 5; number; yesno; words; photo (one at most); body: a body number"
+                      },
+                      "words": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "low": {
+                        "type": "string",
+                        "maxLength": 30,
+                        "description": "rating: what 1 means"
+                      },
+                      "high": {
+                        "type": "string",
+                        "maxLength": 30,
+                        "description": "rating: what 5 means"
+                      },
+                      "unit": {
+                        "type": "string",
+                        "maxLength": 12,
+                        "description": "A number's unit: hours, kg"
+                      },
+                      "number": {
+                        "type": "number"
+                      },
+                      "yes": {
+                        "type": "boolean"
+                      },
+                      "text": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "kind",
+                      "words"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "photo": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reply": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "repliedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "every",
+                "day",
+                "dueAt",
+                "hour",
+                "sentAt",
+                "late",
+                "coach",
+                "answers",
+                "photo",
+                "reply",
+                "repliedAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "sent"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.updateMessage",
+      "description": "A coach writes to a client who has missed several updates in a row: an alert on their phone with the coach's words, which they also find beside their update. No links and no phone numbers. A person's own words: never an assistant's. (Extension tool from Programs 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "words": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "id",
+          "words"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "sentAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sentAt"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.programs.bankUsage",
+        "x.programs.classQueue",
+        "x.programs.classToday",
+        "x.programs.clientDid",
+        "x.programs.clients",
+        "x.programs.history",
+        "x.programs.levelCounts",
+        "x.programs.levels",
+        "x.programs.libraryFind",
+        "x.programs.onlineList",
+        "x.programs.phaseList",
+        "x.programs.programGet",
+        "x.programs.progress",
+        "x.programs.scans",
+        "x.programs.sessionGet",
+        "x.programs.standing",
+        "x.programs.targets",
+        "x.programs.tests",
+        "x.programs.today",
+        "x.programs.updateHistory",
+        "x.programs.updatePlans",
+        "x.programs.updateSetUps",
+        "x.programs.updates",
+        "x.programs.workoutResult"
+      ],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.updatePlanSave",
+      "description": "Ask everyone on a membership plan for an update, as updateSave does for one client: each person on the plan who has a coach, sent to that coach. Someone whose coach asks them for updates of their own is asked those instead. Turned off, no more are asked for. (Extension tool from Programs 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "planId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The one to change; left out, a new one"
+          },
+          "every": {
+            "type": "string",
+            "enum": [
+              "day",
+              "week",
+              "fortnight",
+              "month"
+            ]
+          },
+          "day": {
+            "type": "string",
+            "enum": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ],
+            "description": "The day it is due; a daily one has none that matters"
+          },
+          "hour": {
+            "type": "integer",
+            "minimum": 9,
+            "maximum": 22,
+            "description": "The hour of the gym's day it is due by"
+          },
+          "questions": {
+            "minItems": 1,
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "rating",
+                    "number",
+                    "yesno",
+                    "words",
+                    "photo",
+                    "body"
+                  ],
+                  "description": "rating: 1 to 5; number; yesno; words; photo (one at most); body: a body number"
+                },
+                "words": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "low": {
+                  "type": "string",
+                  "maxLength": 30,
+                  "description": "rating: what 1 means"
+                },
+                "high": {
+                  "type": "string",
+                  "maxLength": 30,
+                  "description": "rating: what 5 means"
+                },
+                "unit": {
+                  "type": "string",
+                  "maxLength": 12,
+                  "description": "A number's unit: hours, kg"
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "words"
+              ],
+              "additionalProperties": {}
+            }
+          },
+          "on": {
+            "type": "boolean",
+            "description": "False stops it; what was sent stays"
+          }
+        },
+        "required": [
+          "planId",
+          "every",
+          "day",
+          "hour",
+          "questions"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "every": {
+            "type": "string",
+            "enum": [
+              "day",
+              "week",
+              "fortnight",
+              "month"
+            ]
+          },
+          "day": {
+            "type": "string",
+            "enum": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ]
+          },
+          "hour": {
+            "type": "number"
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "rating",
+                    "number",
+                    "yesno",
+                    "words",
+                    "photo",
+                    "body"
+                  ],
+                  "description": "rating: 1 to 5; number; yesno; words; photo (one at most); body: a body number"
+                },
+                "words": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "low": {
+                  "type": "string",
+                  "maxLength": 30,
+                  "description": "rating: what 1 means"
+                },
+                "high": {
+                  "type": "string",
+                  "maxLength": 30,
+                  "description": "rating: what 5 means"
+                },
+                "unit": {
+                  "type": "string",
+                  "maxLength": 12,
+                  "description": "A number's unit: hours, kg"
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "words"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "on": {
+            "type": "boolean"
+          },
+          "next": {
+            "description": "The next day one is due; null while it is off",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "every",
+          "day",
+          "hour",
+          "questions",
+          "on",
+          "next"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.programs.bankUsage",
+        "x.programs.classQueue",
+        "x.programs.classToday",
+        "x.programs.clientDid",
+        "x.programs.clients",
+        "x.programs.history",
+        "x.programs.levelCounts",
+        "x.programs.levels",
+        "x.programs.libraryFind",
+        "x.programs.onlineList",
+        "x.programs.phaseList",
+        "x.programs.programGet",
+        "x.programs.progress",
+        "x.programs.scans",
+        "x.programs.sessionGet",
+        "x.programs.standing",
+        "x.programs.targets",
+        "x.programs.tests",
+        "x.programs.today",
+        "x.programs.updateHistory",
+        "x.programs.updatePlans",
+        "x.programs.updateSetUps",
+        "x.programs.updates",
+        "x.programs.workoutResult"
+      ],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.updatePlans",
+      "description": "The membership plans, and the updates asked of everyone on each: the questions, how often, by when, whether it is on. With what a new one starts with. Read-only. (Extension tool from Programs 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "allowed": {
+            "type": "boolean"
+          },
+          "today": {
+            "type": "string"
+          },
+          "plans": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "planId": {
+                  "type": "string"
+                },
+                "plan": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "setUp": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "every": {
+                          "type": "string",
+                          "enum": [
+                            "day",
+                            "week",
+                            "fortnight",
+                            "month"
+                          ]
+                        },
+                        "day": {
+                          "type": "string",
+                          "enum": [
+                            "mon",
+                            "tue",
+                            "wed",
+                            "thu",
+                            "fri",
+                            "sat",
+                            "sun"
+                          ]
+                        },
+                        "hour": {
+                          "type": "number"
+                        },
+                        "questions": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 40
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "rating",
+                                  "number",
+                                  "yesno",
+                                  "words",
+                                  "photo",
+                                  "body"
+                                ],
+                                "description": "rating: 1 to 5; number; yesno; words; photo (one at most); body: a body number"
+                              },
+                              "words": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 120
+                              },
+                              "low": {
+                                "type": "string",
+                                "maxLength": 30,
+                                "description": "rating: what 1 means"
+                              },
+                              "high": {
+                                "type": "string",
+                                "maxLength": 30,
+                                "description": "rating: what 5 means"
+                              },
+                              "unit": {
+                                "type": "string",
+                                "maxLength": 12,
+                                "description": "A number's unit: hours, kg"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "kind",
+                              "words"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "on": {
+                          "type": "boolean"
+                        },
+                        "next": {
+                          "description": "The next day one is due; null while it is off",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "every",
+                        "day",
+                        "hour",
+                        "questions",
+                        "on",
+                        "next"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "planId",
+                "plan",
+                "setUp"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "start": {
+            "type": "object",
+            "properties": {
+              "every": {
+                "type": "string",
+                "enum": [
+                  "day",
+                  "week",
+                  "fortnight",
+                  "month"
+                ]
+              },
+              "day": {
+                "type": "string",
+                "enum": [
+                  "mon",
+                  "tue",
+                  "wed",
+                  "thu",
+                  "fri",
+                  "sat",
+                  "sun"
+                ],
+                "description": "The day it is due; a daily one has none that matters"
+              },
+              "hour": {
+                "type": "number"
+              },
+              "questions": {
+                "minItems": 1,
+                "maxItems": 10,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 40
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "rating",
+                        "number",
+                        "yesno",
+                        "words",
+                        "photo",
+                        "body"
+                      ],
+                      "description": "rating: 1 to 5; number; yesno; words; photo (one at most); body: a body number"
+                    },
+                    "words": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "low": {
+                      "type": "string",
+                      "maxLength": 30,
+                      "description": "rating: what 1 means"
+                    },
+                    "high": {
+                      "type": "string",
+                      "maxLength": 30,
+                      "description": "rating: what 5 means"
+                    },
+                    "unit": {
+                      "type": "string",
+                      "maxLength": 12,
+                      "description": "A number's unit: hours, kg"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "words"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "every",
+              "day",
+              "hour",
+              "questions"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "allowed",
+          "today",
+          "plans",
+          "start"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.updateReply",
+      "description": "A coach answers an update sent to them. The client gets an alert that their coach replied, without the words. Sent again it changes the reply and tells nobody twice. A person's own words: never an assistant's. (Extension tool from Programs 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "reply": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "id",
+          "reply"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "repliedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "repliedAt"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.programs.bankUsage",
+        "x.programs.classQueue",
+        "x.programs.classToday",
+        "x.programs.clientDid",
+        "x.programs.clients",
+        "x.programs.history",
+        "x.programs.levelCounts",
+        "x.programs.levels",
+        "x.programs.libraryFind",
+        "x.programs.onlineList",
+        "x.programs.phaseList",
+        "x.programs.programGet",
+        "x.programs.progress",
+        "x.programs.scans",
+        "x.programs.sessionGet",
+        "x.programs.standing",
+        "x.programs.targets",
+        "x.programs.tests",
+        "x.programs.today",
+        "x.programs.updateHistory",
+        "x.programs.updatePlans",
+        "x.programs.updateSetUps",
+        "x.programs.updates",
+        "x.programs.workoutResult"
+      ],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.updateSave",
+      "description": "Ask a client for an update: the questions, how often (every day, week, 2 weeks or month), the day and the hour it is due by. Every day asks at most three questions. Changing the questions changes the next one, never what was sent. Turned off, no more are asked for. Sent to whoever is the client's coach at the time. Nobody under 18 is asked: only their coach would read the answers. (Extension tool from Programs 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The one to change; left out, a new one"
+          },
+          "every": {
+            "type": "string",
+            "enum": [
+              "day",
+              "week",
+              "fortnight",
+              "month"
+            ]
+          },
+          "day": {
+            "type": "string",
+            "enum": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ],
+            "description": "The day it is due; a daily one has none that matters"
+          },
+          "hour": {
+            "type": "integer",
+            "minimum": 9,
+            "maximum": 22,
+            "description": "The hour of the gym's day it is due by"
+          },
+          "questions": {
+            "minItems": 1,
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "rating",
+                    "number",
+                    "yesno",
+                    "words",
+                    "photo",
+                    "body"
+                  ],
+                  "description": "rating: 1 to 5; number; yesno; words; photo (one at most); body: a body number"
+                },
+                "words": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "low": {
+                  "type": "string",
+                  "maxLength": 30,
+                  "description": "rating: what 1 means"
+                },
+                "high": {
+                  "type": "string",
+                  "maxLength": 30,
+                  "description": "rating: what 5 means"
+                },
+                "unit": {
+                  "type": "string",
+                  "maxLength": 12,
+                  "description": "A number's unit: hours, kg"
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "words"
+              ],
+              "additionalProperties": {}
+            }
+          },
+          "on": {
+            "type": "boolean",
+            "description": "False stops it; what was sent stays"
+          }
+        },
+        "required": [
+          "personId",
+          "every",
+          "day",
+          "hour",
+          "questions"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "every": {
+            "type": "string",
+            "enum": [
+              "day",
+              "week",
+              "fortnight",
+              "month"
+            ]
+          },
+          "day": {
+            "type": "string",
+            "enum": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ]
+          },
+          "hour": {
+            "type": "number"
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "rating",
+                    "number",
+                    "yesno",
+                    "words",
+                    "photo",
+                    "body"
+                  ],
+                  "description": "rating: 1 to 5; number; yesno; words; photo (one at most); body: a body number"
+                },
+                "words": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "low": {
+                  "type": "string",
+                  "maxLength": 30,
+                  "description": "rating: what 1 means"
+                },
+                "high": {
+                  "type": "string",
+                  "maxLength": 30,
+                  "description": "rating: what 5 means"
+                },
+                "unit": {
+                  "type": "string",
+                  "maxLength": 12,
+                  "description": "A number's unit: hours, kg"
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "words"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "on": {
+            "type": "boolean"
+          },
+          "next": {
+            "description": "The next day one is due; null while it is off",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "every",
+          "day",
+          "hour",
+          "questions",
+          "on",
+          "next"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.programs.bankUsage",
+        "x.programs.classQueue",
+        "x.programs.classToday",
+        "x.programs.clientDid",
+        "x.programs.clients",
+        "x.programs.history",
+        "x.programs.levelCounts",
+        "x.programs.levels",
+        "x.programs.libraryFind",
+        "x.programs.onlineList",
+        "x.programs.phaseList",
+        "x.programs.programGet",
+        "x.programs.progress",
+        "x.programs.scans",
+        "x.programs.sessionGet",
+        "x.programs.standing",
+        "x.programs.targets",
+        "x.programs.tests",
+        "x.programs.today",
+        "x.programs.updateHistory",
+        "x.programs.updatePlans",
+        "x.programs.updateSetUps",
+        "x.programs.updates",
+        "x.programs.workoutResult"
+      ],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.updateSetUps",
+      "description": "The updates asked of one client, each with its questions, how often and by when it is due, whether it is on and the next day; and what a new one starts with: the gym's own day and hour and the ready questions. Nobody under 18 is asked (adult is false). Read-only. (Extension tool from Programs 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "personId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "allowed": {
+            "type": "boolean",
+            "description": "The gym has updates turned on"
+          },
+          "adult": {
+            "type": "boolean",
+            "description": "False for someone under 18, who is never asked"
+          },
+          "today": {
+            "type": "string"
+          },
+          "setUps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "every": {
+                  "type": "string",
+                  "enum": [
+                    "day",
+                    "week",
+                    "fortnight",
+                    "month"
+                  ]
+                },
+                "day": {
+                  "type": "string",
+                  "enum": [
+                    "mon",
+                    "tue",
+                    "wed",
+                    "thu",
+                    "fri",
+                    "sat",
+                    "sun"
+                  ]
+                },
+                "hour": {
+                  "type": "number"
+                },
+                "questions": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 40
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "rating",
+                          "number",
+                          "yesno",
+                          "words",
+                          "photo",
+                          "body"
+                        ],
+                        "description": "rating: 1 to 5; number; yesno; words; photo (one at most); body: a body number"
+                      },
+                      "words": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "low": {
+                        "type": "string",
+                        "maxLength": 30,
+                        "description": "rating: what 1 means"
+                      },
+                      "high": {
+                        "type": "string",
+                        "maxLength": 30,
+                        "description": "rating: what 5 means"
+                      },
+                      "unit": {
+                        "type": "string",
+                        "maxLength": 12,
+                        "description": "A number's unit: hours, kg"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "kind",
+                      "words"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "on": {
+                  "type": "boolean"
+                },
+                "next": {
+                  "description": "The next day one is due; null while it is off",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "every",
+                "day",
+                "hour",
+                "questions",
+                "on",
+                "next"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "start": {
+            "type": "object",
+            "properties": {
+              "every": {
+                "type": "string",
+                "enum": [
+                  "day",
+                  "week",
+                  "fortnight",
+                  "month"
+                ]
+              },
+              "day": {
+                "type": "string",
+                "enum": [
+                  "mon",
+                  "tue",
+                  "wed",
+                  "thu",
+                  "fri",
+                  "sat",
+                  "sun"
+                ]
+              },
+              "hour": {
+                "type": "number"
+              },
+              "questions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 40
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "rating",
+                        "number",
+                        "yesno",
+                        "words",
+                        "photo",
+                        "body"
+                      ],
+                      "description": "rating: 1 to 5; number; yesno; words; photo (one at most); body: a body number"
+                    },
+                    "words": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "low": {
+                      "type": "string",
+                      "maxLength": 30,
+                      "description": "rating: what 1 means"
+                    },
+                    "high": {
+                      "type": "string",
+                      "maxLength": 30,
+                      "description": "rating: what 5 means"
+                    },
+                    "unit": {
+                      "type": "string",
+                      "maxLength": 12,
+                      "description": "A number's unit: hours, kg"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "words"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "every",
+              "day",
+              "hour",
+              "questions"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "allowed",
+          "adult",
+          "today",
+          "setUps",
+          "start"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.updates",
+      "description": "A coach's own list of their clients' updates: the new ones (sent and not answered), oldest first, each with what the client answered the time before beside it and their sessions of that week; the ones they answered lately; the ones waiting to be sent; and each client who has missed several in a row, once, with a message ready to send; and every client they look after with what each is asked, and when. Only what was sent to the caller, or shown to them by the client. For a person: an assistant reads no answer. Read-only. (Extension tool from Programs 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "only": {
+            "type": "string",
+            "const": "missed",
+            "description": "Just who has missed several, for Today"
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean"
+          },
+          "today": {
+            "type": "string"
+          },
+          "tellAfter": {
+            "type": "number"
+          },
+          "unanswered": {
+            "type": "number",
+            "description": "How many were sent and wait for a reply"
+          },
+          "clients": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "personId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "setUps": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "every": {
+                        "type": "string",
+                        "enum": [
+                          "day",
+                          "week",
+                          "fortnight",
+                          "month"
+                        ]
+                      },
+                      "day": {
+                        "type": "string",
+                        "enum": [
+                          "mon",
+                          "tue",
+                          "wed",
+                          "thu",
+                          "fri",
+                          "sat",
+                          "sun"
+                        ]
+                      },
+                      "hour": {
+                        "type": "number"
+                      },
+                      "questions": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 40
+                            },
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "rating",
+                                "number",
+                                "yesno",
+                                "words",
+                                "photo",
+                                "body"
+                              ],
+                              "description": "rating: 1 to 5; number; yesno; words; photo (one at most); body: a body number"
+                            },
+                            "words": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 120
+                            },
+                            "low": {
+                              "type": "string",
+                              "maxLength": 30,
+                              "description": "rating: what 1 means"
+                            },
+                            "high": {
+                              "type": "string",
+                              "maxLength": 30,
+                              "description": "rating: what 5 means"
+                            },
+                            "unit": {
+                              "type": "string",
+                              "maxLength": 12,
+                              "description": "A number's unit: hours, kg"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "kind",
+                            "words"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "on": {
+                        "type": "boolean"
+                      },
+                      "next": {
+                        "description": "The next day one is due; null while it is off",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "every",
+                      "day",
+                      "hour",
+                      "questions",
+                      "on",
+                      "next"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "What they are asked themselves, not through a plan"
+                }
+              },
+              "required": [
+                "personId",
+                "name",
+                "setUps"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "fresh": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "every": {
+                  "type": "string",
+                  "enum": [
+                    "day",
+                    "week",
+                    "fortnight",
+                    "month"
+                  ]
+                },
+                "day": {
+                  "type": "string"
+                },
+                "dueAt": {
+                  "type": "string"
+                },
+                "hour": {
+                  "type": "number"
+                },
+                "sentAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "late": {
+                  "type": "boolean"
+                },
+                "coach": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "answers": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 40
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "rating",
+                          "number",
+                          "yesno",
+                          "words",
+                          "photo",
+                          "body"
+                        ],
+                        "description": "rating: 1 to 5; number; yesno; words; photo (one at most); body: a body number"
+                      },
+                      "words": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "low": {
+                        "type": "string",
+                        "maxLength": 30,
+                        "description": "rating: what 1 means"
+                      },
+                      "high": {
+                        "type": "string",
+                        "maxLength": 30,
+                        "description": "rating: what 5 means"
+                      },
+                      "unit": {
+                        "type": "string",
+                        "maxLength": 12,
+                        "description": "A number's unit: hours, kg"
+                      },
+                      "number": {
+                        "type": "number"
+                      },
+                      "yes": {
+                        "type": "boolean"
+                      },
+                      "text": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "kind",
+                      "words"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "photo": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reply": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "repliedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "personId": {
+                  "type": "string"
+                },
+                "person": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "before": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 40
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "rating",
+                          "number",
+                          "yesno",
+                          "words",
+                          "photo",
+                          "body"
+                        ],
+                        "description": "rating: 1 to 5; number; yesno; words; photo (one at most); body: a body number"
+                      },
+                      "words": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "low": {
+                        "type": "string",
+                        "maxLength": 30,
+                        "description": "rating: what 1 means"
+                      },
+                      "high": {
+                        "type": "string",
+                        "maxLength": 30,
+                        "description": "rating: what 5 means"
+                      },
+                      "unit": {
+                        "type": "string",
+                        "maxLength": 12,
+                        "description": "A number's unit: hours, kg"
+                      },
+                      "number": {
+                        "type": "number"
+                      },
+                      "yes": {
+                        "type": "boolean"
+                      },
+                      "text": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "kind",
+                      "words"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "The time before, by the same question's id; empty: none"
+                },
+                "beforeDay": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "sessions": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "date": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "state": {
+                        "description": "planned, done or skipped",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "date",
+                      "state"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "every",
+                "day",
+                "dueAt",
+                "hour",
+                "sentAt",
+                "late",
+                "coach",
+                "answers",
+                "photo",
+                "reply",
+                "repliedAt",
+                "personId",
+                "person",
+                "before",
+                "beforeDay",
+                "sessions"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "answered": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "every": {
+                  "type": "string",
+                  "enum": [
+                    "day",
+                    "week",
+                    "fortnight",
+                    "month"
+                  ]
+                },
+                "day": {
+                  "type": "string"
+                },
+                "dueAt": {
+                  "type": "string"
+                },
+                "hour": {
+                  "type": "number"
+                },
+                "sentAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "late": {
+                  "type": "boolean"
+                },
+                "coach": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "answers": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 40
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "rating",
+                          "number",
+                          "yesno",
+                          "words",
+                          "photo",
+                          "body"
+                        ],
+                        "description": "rating: 1 to 5; number; yesno; words; photo (one at most); body: a body number"
+                      },
+                      "words": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "low": {
+                        "type": "string",
+                        "maxLength": 30,
+                        "description": "rating: what 1 means"
+                      },
+                      "high": {
+                        "type": "string",
+                        "maxLength": 30,
+                        "description": "rating: what 5 means"
+                      },
+                      "unit": {
+                        "type": "string",
+                        "maxLength": 12,
+                        "description": "A number's unit: hours, kg"
+                      },
+                      "number": {
+                        "type": "number"
+                      },
+                      "yes": {
+                        "type": "boolean"
+                      },
+                      "text": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "kind",
+                      "words"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "photo": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reply": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "repliedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "personId": {
+                  "type": "string"
+                },
+                "person": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "every",
+                "day",
+                "dueAt",
+                "hour",
+                "sentAt",
+                "late",
+                "coach",
+                "answers",
+                "photo",
+                "reply",
+                "repliedAt",
+                "personId",
+                "person"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "waiting": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "every": {
+                  "type": "string",
+                  "enum": [
+                    "day",
+                    "week",
+                    "fortnight",
+                    "month"
+                  ]
+                },
+                "day": {
+                  "type": "string",
+                  "description": "The gym's day it is due"
+                },
+                "dueAt": {
+                  "type": "string"
+                },
+                "hour": {
+                  "type": "number",
+                  "description": "The hour of that day it is due by"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "waiting",
+                    "sent",
+                    "missed",
+                    "excused"
+                  ]
+                },
+                "coach": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "questions": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 40
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "rating",
+                          "number",
+                          "yesno",
+                          "words",
+                          "photo",
+                          "body"
+                        ],
+                        "description": "rating: 1 to 5; number; yesno; words; photo (one at most); body: a body number"
+                      },
+                      "words": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "low": {
+                        "type": "string",
+                        "maxLength": 30,
+                        "description": "rating: what 1 means"
+                      },
+                      "high": {
+                        "type": "string",
+                        "maxLength": 30,
+                        "description": "rating: what 5 means"
+                      },
+                      "unit": {
+                        "type": "string",
+                        "maxLength": 12,
+                        "description": "A number's unit: hours, kg"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "kind",
+                      "words"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "personId": {
+                  "type": "string"
+                },
+                "person": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "every",
+                "day",
+                "dueAt",
+                "hour",
+                "state",
+                "coach",
+                "questions",
+                "personId",
+                "person"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "missed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "personId": {
+                  "type": "string"
+                },
+                "person": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "every": {
+                  "type": "string",
+                  "enum": [
+                    "day",
+                    "week",
+                    "fortnight",
+                    "month"
+                  ]
+                },
+                "count": {
+                  "type": "number",
+                  "description": "Missed in a row"
+                },
+                "days": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "day": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "day"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "Each one, newest first"
+                },
+                "words": {
+                  "type": "string",
+                  "description": "A message ready to send, theirs to change"
+                },
+                "messagedOn": {
+                  "description": "The day the coach last wrote about this run",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "personId",
+                "person",
+                "every",
+                "count",
+                "days",
+                "words",
+                "messagedOn"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "on",
+          "today",
+          "tellAfter",
+          "unanswered",
+          "clients",
+          "fresh",
+          "answered",
+          "waiting",
+          "missed"
         ],
         "additionalProperties": false
       },

@@ -91,6 +91,7 @@ export const gym: DemoDataset = {
     "The Inbox is empty: it fills from email the business receives.",
     "Community shows the gym's own posts: members' posts are off until you turn them on, and only a member can write one.",
     "Nobody has a body scan or a goal: scans are off until you turn them on, and both are private to a member and their own coach, who are the only ones who can add one.",
+    "Weekly updates asks three clients and has no answers yet: only a member can send one.",
   ],
   paidGap:
     "Memberships, Tickets, Orders to send, Payments and Recurring payments are empty: this business has a real payment provider connected, and the demo pays for nothing for real. Members hold class packs given at the desk instead, and pay for other classes at the desk.",

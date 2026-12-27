@@ -69,6 +69,8 @@ export const PERSONAL_LINK_MAX_DAYS = 30;
 /** Most receipts (ADR 0724) one mailbox is sent in a rolling day: the fourth is not sent. */
 export const RECEIPT_DAILY_CAP = 3;
 
+/** The longest staff member's name that is routine, unless the slot says (ADR 2363). */
+export const STAFF_NAME_MAX = 60;
 /** The longest business name a text begins with: a longer one is cut to this (ADR 0670). */
 export const TEXT_SENDER_MAX = 30;
 /** What every text ends with, added by the host. */
@@ -140,6 +142,17 @@ export type RoutineSlotSpec =
    * unset there, the email is held for a person.
    */
   | { business: true }
+  /**
+   * The name of the staff account a `user` field of the record holds (a client's coach, ADR 2363),
+   * read by the host now. Which account it is may be the pack's own rule to set, as the record's
+   * link to its Person is; never an AI's. Longer than `max` (default 60) waits for a person.
+   */
+  | { staff: string; max?: number }
+  /**
+   * The words of one of this extension's text settings, a person's to change (`personApproves`),
+   * one line of at most `max` letters (default 120, at most 300) (ADR 2363).
+   */
+  | { setting: string; max?: number }
   /**
    * What the record's person should bring (ADR 2391), which the host words from its `bringOf`:
    * `gear`, only what they still need, never what they said they have; `know`, the "Good to know"
@@ -317,6 +330,8 @@ const slotSchema = z.union([
   z.object({ count: z.object({ max: z.number().int().min(1).max(1000) }).strict() }).strict(),
   z.object({ flag: z.literal(true) }).strict(),
   z.object({ business: z.literal(true) }).strict(),
+  z.object({ staff: name, max: z.number().int().min(1).max(120).optional() }).strict(),
+  z.object({ setting: name, max: z.number().int().min(1).max(300).optional() }).strict(),
   z
     .object({ bring: z.enum(["gear", "know"]), of: name.optional(), setting: name.optional() })
     .strict(),
@@ -742,6 +757,9 @@ function slotMaxLength(slot: RoutineSlotSpec, guardian: boolean): number | null 
   if ("count" in slot) return String(slot.count.max).length;
   if ("flag" in slot) return 0;
   if ("business" in slot) return TEXT_SENDER_MAX;
+  if ("staff" in slot) return slot.max ?? STAFF_NAME_MAX;
+  // A thing to bring may name a setting too, that turns it off.
+  if ("setting" in slot && !("bring" in slot)) return slot.max ?? 120;
   return null;
 }
 
@@ -933,6 +951,13 @@ export function routineMailIssues(manifest: CheckManifest): { path: string; mess
             "A personal link is for the record's own Person: the kind is about an object with a customer",
           );
         }
+      } else if ("staff" in slot) {
+        if (
+          about === ROUTINE_ABOUT_ORDER ||
+          manifest.objects[about]?.fields[slot.staff]?.type !== "user"
+        ) {
+          contract(`${at}.staff`, `"${slot.staff}" is not a user field of ${about}`);
+        }
       } else if ("bring" in slot) {
         if (slot.of !== undefined) {
           const fields = manifest.objects[about]?.fields ?? {};
@@ -951,6 +976,17 @@ export function routineMailIssues(manifest: CheckManifest): { path: string; mess
           contract(
             `${at}.setting`,
             `"${slot.setting}" is not a true or false setting of this extension`,
+          );
+        }
+      } else if ("setting" in slot) {
+        const setting = manifest.settings[slot.setting];
+        if (setting?.type !== "text") {
+          contract(`${at}.setting`, `"${slot.setting}" is not a text setting of this extension`);
+        } else if (setting.personApproves !== true) {
+          // Words sent as they stand: a person's to write, never an AI's (ADR 0590).
+          contract(
+            `${at}.setting`,
+            `"${slot.setting}" must be a setting a person approves (personApproves)`,
           );
         }
       } else if ("link" in slot) {

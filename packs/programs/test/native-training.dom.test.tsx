@@ -20,6 +20,7 @@ import {
   scansOut,
   workoutResultOut,
 } from "../../../apps/screens/previews/data/results.ts";
+import { noUpdates } from "../../../apps/screens/previews/data/updates.ts";
 import { type Answers, fakeClient, react } from "../../../apps/screens/src/fake.ts";
 import { AppShell } from "../../../blocks/native-app/app-shell.tsx";
 import { Text } from "../../../blocks/native-base/text.tsx";
@@ -79,6 +80,7 @@ async function open(answers: Answers<ProgramsOperations> = {}) {
       "x.programs.today": today,
       "x.programs.ownTraining": { ...ownTraining, allowed: false, workouts: [], open: [] },
       "x.programs.ownBank": ownBank,
+      "x.programs.updatesMine": noUpdates,
       "x.programs.startsMine": { today: "2027-01-13", waiting: [], later: [] },
       "x.programs.progress": progress,
       "x.programs.sessionGet": sessionGet,

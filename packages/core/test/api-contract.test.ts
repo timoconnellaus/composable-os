@@ -92,7 +92,8 @@ const computedRoles: PackRolesFile = {
           description: role.description,
           read: [...role.read].sort(),
           operations: ops
-            .filter((op) => audiencesOf(op).includes("staff"))
+            // Not what only a pack's tool may call: no client of the role ever does.
+            .filter((op) => audiencesOf(op).includes("staff") && !op.toolOnly)
             .filter(
               (op) =>
                 packRoleReaches(held, op) || (files && PACK_ROLE_PRIVATE_FILES.includes(op.name)),
