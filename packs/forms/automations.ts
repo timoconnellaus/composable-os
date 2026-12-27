@@ -75,7 +75,7 @@ async function makeAnswerTask(submission: AutomationEvent["record"], ctx: Automa
   if (form.values.makesTask !== true) return { made: false };
   // One marked as spam by mistake and put back has had its task already.
   const { items } = await ctx.ops.call<{ items: unknown[] }>("task.list", {
-    linkedRecordId: submission.id,
+    filter: { field: "linkedRecordId", op: "eq", value: submission.id },
     limit: 1,
   });
   if (items.length) return { made: false };
