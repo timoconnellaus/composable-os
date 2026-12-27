@@ -942,6 +942,31 @@ No fields.
 | `items[].backOn` | string or null | yes |   |   |
 | `items[].longer` | boolean | yes |   | It is paused already, and they ask for longer |
 
+## subscription.pauseRelease
+
+The host's follow-up for a pause the payment provider has: cancels the next bookings inside it that the subscription pays for, as the business's, until none is left. The host's own cron only.
+
+|  |  |
+| --- | --- |
+| Permission | `subscriptions:manage` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `automation` |
+| Also | a host step: never queued for review when the host itself calls it (`hostStep`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 | The pause (its changeId) |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `released` | number | yes |   |   |
+| `left` | boolean | yes |   |   |
+
 ## subscription.pauseSweep
 
 The host's step for subscriptions that are paused: charges what a pause has cost at each usual payment date, puts the rest on the payment that starts it again, and keeps a pause with no set end going at the payment provider. Bounded; nothing when nothing is due. The host's own cron only.

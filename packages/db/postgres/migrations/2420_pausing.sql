@@ -24,6 +24,10 @@ ALTER TABLE core_subscription_change
   ADD COLUMN pause_counts boolean NOT NULL DEFAULT true,
   -- The special reason staff gave it for, as the business called it then.
   ADD COLUMN pause_special text COLLATE "C",
+  -- The reason began while the pause was running: from then. Null: it was for it from its start.
+  ADD COLUMN special_from timestamptz,
+  -- Its days count towards the most in a year up to then only. Null: all of them, or none.
+  ADD COLUMN counts_until timestamptz,
   -- It has no set end: the host moves pause_until on before it comes.
   ADD COLUMN pause_no_end boolean NOT NULL DEFAULT false,
   -- The rules staff went past for it: {"rules": [..], "reason"}.
@@ -31,6 +35,10 @@ ALTER TABLE core_subscription_change
   -- The contract's end when it started, and with this pause added. Null: it moves none.
   ADD COLUMN contract_was timestamptz,
   ADD COLUMN contract_to timestamptz,
+  -- The bookings inside it are still to be cancelled, once the provider has it: tried from then.
+  ADD COLUMN release_at timestamptz,
+  -- What is written with a new end once the provider has that: the columns and their values.
+  ADD COLUMN move_keep jsonb,
   -- When the provider was seen running again after it.
   ADD COLUMN over_at timestamptz,
   -- A new end asked of the provider, what came of asking, and the approval it waits for. Stage 180
@@ -86,3 +94,8 @@ ALTER TABLE core_subscription_mail DROP CONSTRAINT core_subscription_mail_what_c
 -- The sweep's read (subscriptions/pausing.ts): pauses that are running.
 CREATE INDEX core_subscription_change_paused
   ON core_subscription_change (pause_until) WHERE kind = 'pause' AND state = 'applied' AND over_at IS NULL;
+
+-- Pauses whose bookings are still to be cancelled (subscriptions/pause-release.ts).
+CREATE INDEX core_subscription_change_release
+  ON core_subscription_change (release_at)
+  WHERE release_at IS NOT NULL AND over_at IS NULL AND state IN ('requested', 'applied');

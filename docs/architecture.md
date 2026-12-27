@@ -4074,7 +4074,8 @@ and `subscription.pausing` shows what the pause would come to, which `subscripti
 and `.unpause` check again before anything happens. The pause is a `core_subscription_change` of kind
 `pause`, and `changes.ts` is still the only thing that asks the provider for it. `sweepPauses`, in the same
 five minute run as leaving, takes the fee of a long pause at each usual payment date, puts a short one's on
-the payment that starts it again and moves a pause with no set end on. A special reason is asked for
+the payment that starts it again and moves a pause with no set end on. `pause-release.ts` cancels the
+bookings inside a pause once the provider has it, each minute and after each payment event. A special reason is asked for
 (`core_subscription_pause_ask`) and staff answer.
 
 **Subscriptions** (stage 32a, ADRs [0485](adr/0485-recurring-billing-the-provider-runs-the-schedule.md)

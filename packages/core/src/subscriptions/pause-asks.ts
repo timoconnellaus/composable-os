@@ -18,6 +18,9 @@ import { loadSubscriptionRow, type SubscriptionRow } from "./events.ts";
 import { askedBy, tellManagers } from "./leaving.ts";
 import { queueSubscriptionMail } from "./leaving-mail.ts";
 import {
+  dayIn,
+  holdDays,
+  judgedFrom,
   type PauseRefusal,
   type PauseStanding,
   pauseStanding,
@@ -92,11 +95,17 @@ export async function askToPause(
       rule: "proof",
     });
   }
-  const from = input.startsOn ? dayOf(input.startsOn) : s.facts.today;
-  const back = input.backOn ? dayOf(input.backOn) : null;
+  const from = input.startsOn ? dayIn(input.startsOn, "startsOn") : s.facts.today;
+  const back = input.backOn ? dayIn(input.backOn, "backOn") : null;
+  holdDays({ from, back }, s.facts.today, s.running);
   const terms = termsFor(own, reason);
   // The days they would like are held to the rules here, so staff aren't asked for what they can't have.
-  const span = { from, back: back ?? plusUnits(from, terms.unit, Math.max(1, terms.min)) };
+  // Longer of an ordinary pause is one pause from its first day; a special reason counts from now.
+  const judged = s.running && s.pause && !reason ? judgedFrom(s.pause, s.zone) : from;
+  const span = {
+    from: judged,
+    back: back ?? plusUnits(from, terms.unit, Math.max(1, terms.min)),
+  };
   const [broken] = rulesBroken(s, terms, span, { running: s.running }).filter(
     (rule) => back !== null || rule !== "pause_length",
   );
@@ -227,7 +236,8 @@ export async function answerPauseAsk(
   }
   // The day they asked for, or today when it has gone by.
   const wanted: Day = Math.max(s.facts.today, ask.from_day ? dayOf(ask.from_day) : s.facts.today);
-  const startsOn = input.startsOn ?? dateOf(wanted);
+  const starts = input.startsOn ? dayIn(input.startsOn, "startsOn") : wanted;
+  const startsOn = dateOf(starts);
   const noEnd =
     input.noEnd ?? (!input.backOn && !ask.until_day && reason !== null && reason.longest === null);
   const backOn = noEnd
@@ -235,11 +245,11 @@ export async function answerPauseAsk(
     : (input.backOn ??
       ask.until_day ??
       (reason?.longest
-        ? dateOf(plusUnits(dayOf(startsOn), reason.longest.unit, reason.longest.count))
+        ? dateOf(plusUnits(starts, reason.longest.unit, reason.longest.count))
         : undefined));
   const longer = s.running;
   const started = longer
-    ? await movePause(ctx, row, { backOn, noEnd, anyway: input.anyway })
+    ? await movePause(ctx, row, { backOn, noEnd, reason, free: input.free, anyway: input.anyway })
     : await startPause(ctx, row, {
         startsOn,
         backOn,

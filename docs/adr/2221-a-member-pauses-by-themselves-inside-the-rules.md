@@ -36,8 +36,10 @@ Two things must stay true: the payment provider runs the pause (ADR 0531), and o
 7. **A pause starts at the beginning of a day in the business's time zone**, or at once when it is today,
    and ends at the beginning of the day they are back. One that starts on a payment day starts at that
    payment's moment, and the provider pauses before it charges.
-8. **Bookings inside the pause that the plan pays for are cancelled as they confirm**, and the plan pays
-   for none on those days. That is asked where a plan's uses are spent, so it holds for a pause that has
+8. **Bookings inside the pause that the plan pays for are cancelled once the payment provider has it**, or
+   has its new end: at once, or when its event shows that a pause which waited for approval has started.
+   Refused, or never approved, the member keeps them. The plan pays for none on those days from the moment
+   it is asked for. That is asked where a plan's uses are spent, so it holds for a pause that has
    not started yet.
 9. **`subscriptions/changes.ts` stays the only owner of the provider's pause schedule.** A business that
    suspends somebody (stage 180) uses the same functions.

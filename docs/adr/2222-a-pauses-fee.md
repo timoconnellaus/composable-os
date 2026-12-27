@@ -22,7 +22,8 @@ year.
    the card the subscription is paid with, once. If the card is declined it stays owed, as any late
    payment does, and is never tried by itself again.
 4. **What is due is what the function says less every charge already made for that pause.** So coming
-   back early, making it longer, or asking twice never takes the same week twice.
+   back early, making it longer, or asking twice never takes the same week twice. Each charge is
+   numbered, and the database keeps one of a number, so two calls at the same moment take it once.
 5. **Coming back early**: what is due by then is given to the provider first, then the pause is ended. If
    giving it fails, the pause still ends and the fee waits for the next payment.
 6. **Leaving while paused** owes the fee up to that day.

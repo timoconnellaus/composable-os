@@ -15,5 +15,6 @@ Builds on ADR [2211](2211-a-contract-ends-by-carrying-on-moving-or-stopping.md).
 
 ## Consequences
 
+- With no set end, how much later is known when the pause is over, whether it started so or was made so.
 - A pause asked for and not started has moved nothing. The screen says what the end will be.
 - A special reason adds to a contract as any pause does.

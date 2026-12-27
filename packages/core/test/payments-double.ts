@@ -42,7 +42,7 @@ export interface Gateway {
    * Stage 32b: how the next plan change, pause or unpause goes at the gatekeeper: applied (the
    * default), refused with nothing changed, an unknown outcome, or the call itself failing.
    */
-  nextChange: "applied" | "refused" | "unknown" | "throw" | "denied";
+  nextChange: "applied" | "refused" | "unknown" | "throw" | "pending" | "denied";
   /** Stage 163: how the next resumeSubscription goes at the gatekeeper (as nextChange). */
   nextResume: "applied" | "refused" | "unknown" | "throw" | "pending" | "retryable" | "denied";
   /** Stage 44 step 7: how the next cancelSubscription goes at the gatekeeper (as nextChange). */

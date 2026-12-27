@@ -12,6 +12,7 @@ import {
   runCoolOffSweep,
   runFamilySweep,
   runOwingHour,
+  runPauseReleases,
   runPlanPriceSweep,
   runRefundsDue,
   runUnsettledGuests,
@@ -118,6 +119,13 @@ export async function runOrdersTick(env: Env, at: Date) {
   // Cooling offs whose call to the provider was lost or never made (stage 44 step 7, ADR 0647):
   // the provider read first, asked again while the period is open, else admins told once.
   const coolingOff = await runCoolOffSweep(deps.crm, {
+    integrations: deps.integrations,
+    floor: deps.floor,
+    events: deps.events,
+    clock: () => at,
+  });
+  // Bookings inside a pause the provider has now (stage 162): an indexed read when there are none.
+  await runPauseReleases(deps.crm, {
     integrations: deps.integrations,
     floor: deps.floor,
     events: deps.events,

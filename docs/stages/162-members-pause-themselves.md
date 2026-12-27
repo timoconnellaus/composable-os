@@ -59,7 +59,7 @@ back and the next payment first. Staff keep the last word.
   each usual payment date instead, on the card they pay with.
 - What a person confirmed is what is charged. If the figures changed after the screen opened, the
   confirm is refused and they are shown the new ones.
-- Bookings inside the pause that the plan pays for are cancelled, and none can be made for those days.
+- Bookings inside the pause that the plan pays for are cancelled once the payment provider has it, and none can be made for those days.
 - The payment provider still runs the schedule, and `subscriptions/changes.ts` is the only thing that
   asks it to pause.
 

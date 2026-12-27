@@ -2,7 +2,8 @@
 // agreed to, or staff past any of them with a reason.
 //
 //   start      judged by one set of rules whoever asks, then asked of the provider (changes.ts, which
-//              owns its pause schedule). Bookings inside it are cancelled as it is confirmed.
+//              owns its pause schedule). Bookings inside it are cancelled once the provider has it
+//              (pause-release.ts): refused, or never approved, they keep them.
 //   running    the provider's event says so (`followPause`): the contract's end moves on by the days.
 //   the fee    one function of the day it has got to, less every charge made for this pause already
 //              (`settleFee`): so an early return, a longer pause or a second ask never takes the same
@@ -34,21 +35,25 @@ import { loadOrderTax } from "../orders/settings.ts";
 import { addPendingCharge, giveCharge, removePendingCharge } from "../owing/charges.ts";
 import type { NextPayment } from "../owing/next.ts";
 import { letPast } from "../records/anyway.ts";
-import { parseLocalDate } from "../time/local.ts";
 import {
   type ChangeRow,
+  dropMovedEnd,
+  keptWithMove,
   movePauseEnd,
   pauseToEnd,
   type RequestedPause,
   requestPause,
+  writeMovedEnd,
 } from "./changes.ts";
-import { releaseBookingsAhead } from "./cooling-off.ts";
 import { refuseWithoutBoth } from "./erase.ts";
 import { loadSubscriptionRow, type SubscriptionRow } from "./events.ts";
-import { LEAVING_BOOKINGS, pauseCredit, waitingCharges, zoneOf } from "./leaving.ts";
+import { pauseCredit, waitingCharges, zoneOf } from "./leaving.ts";
 import {
+  dayIn,
   figuresOf,
   figuresToEnd,
+  holdDays,
+  judgedFrom,
   keptFee,
   momentsOf,
   type PauseFigures,
@@ -63,10 +68,10 @@ import {
 } from "./pause-standing.ts";
 import {
   type Day,
+  dateOf,
   dayAt,
-  dayOf,
-  feeBy,
   feeMoments,
+  keptFeeBy,
   laterByDays,
   type PauseReason,
   type PauseSpan,
@@ -108,10 +113,6 @@ const changed = (row: Row) =>
     rule: "figures_changed",
   });
 
-const dayIn = (value: string, field: string): Day => {
-  if (!parseLocalDate(value)) throw new ValidationError("Choose a day", { field, rule: "day" });
-  return dayOf(value);
-};
 function momentIn(value: string, field: string): string {
   const moment = at(value);
   if (Number.isNaN(moment)) throw new ValidationError(`${field} must be a moment`, { field });
@@ -241,10 +242,12 @@ function spanIn(s: PauseStanding, input: PauseDays, noEnd: boolean, now: string)
   if (back === null) {
     throw new ValidationError("Choose the day they are back", { field: "backOn", rule: "day" });
   }
+  // The pause they are in started when it did: only its new end is asked for.
+  holdDays({ from, back }, s.facts.today, s.running);
   return { from, back };
 }
 
-/** Starts a pause, or plans one: judged, its bookings cancelled, then asked of the provider. */
+/** Starts a pause, or plans one: judged, asked of the provider, then its bookings are cancelled. */
 export async function startPause(
   ctx: HandlerContext,
   row: Row,
@@ -289,9 +292,9 @@ export async function startPause(
       pause_no_end: noEnd,
       pause_let_past: past,
       contract_to: figures.contractTo,
+      release_at: ctx.now,
     },
   });
-  await releaseBookingsAhead(ctx, row, LEAVING_BOOKINGS, from ?? ctx.now, noEnd ? null : until);
   return afterCommit(async () => ({ ...(await runAfterCommit(asked)), figures }));
 }
 
@@ -334,15 +337,18 @@ const SHORTER = "The pause is shorter";
  * staff took off, which is not asked for again.
  */
 export async function chargedFor(db: Db, changeId: string) {
-  const rows = await db
+  const all = await db
     .selectFrom("core_pending_charge")
-    .select(["id", "amount", "state", "occasion"])
+    .select(["id", "amount", "state", "removed_reason"])
     .where("occasion", "like", `${occasionOf(changeId)}%`)
-    .where((eb) =>
-      eb.or([eb("state", "!=", "removed"), eb("removed_reason", "is distinct from", SHORTER)]),
-    )
     .execute();
-  return { rows, taken: rows.reduce((sum, c) => sum + Number(c.amount), 0) };
+  const rows = all.filter((c) => c.state !== "removed" || c.removed_reason !== SHORTER);
+  return {
+    rows,
+    taken: rows.reduce((sum, c) => sum + Number(c.amount), 0),
+    /** Every one there has been, those taken off to be counted again too. */
+    made: all.length,
+  };
 }
 const ruleOf = (error: ConflictError) => (error.details as { rule?: unknown } | undefined)?.rule;
 const occasionOf = (changeId: string) => `${PAUSE_FEE}:${changeId}:`;
@@ -363,8 +369,8 @@ async function settleFee(
   if (!kept?.fee || !row.payer_person_id) return null;
   const db = ctx.db as Db;
   const zone = await zoneOf(db);
-  const due = feeBy(kept.fee, kept.price, dayAt(pauseStart(pause), zone), day);
-  const { rows, taken } = await chargedFor(db, pause.id);
+  const due = keptFeeBy(kept, dayAt(pauseStart(pause), zone), day);
+  const { rows, taken, made } = await chargedFor(db, pause.id);
   let owed = due - taken;
   if (owed < 0) {
     // They are back sooner than was charged for: what still waits is taken off, and charged again.
@@ -386,8 +392,9 @@ async function settleFee(
     amount: owed,
     title: `Pause (${row.plan_title.slice(0, 120)})`,
     rule: PAUSE_FEE,
-    // Each amount is due once: the day it is counted to and what was charged before it name it.
-    occasion: `${occasionOf(pause.id)}${day}:${due - owed}:${ctx.now}`,
+    // Its number among this pause's: two calls at once count the same ones before theirs, and the
+    // database keeps one (`core_pending_charge.occasion` is unique).
+    occasion: `${occasionOf(pause.id)}${made + 1}`,
     ...(onReturn ? { subscriptionId: row.id, whilePaused: true } : { itsOwnOrder: true }),
     agreed: true,
   });
@@ -400,7 +407,7 @@ export async function feeToday(db: Db, row: Row, now: string, zone: string): Pro
   const kept = storedPauseFee(pause?.pause_fee);
   if (!pause || !kept?.fee) return 0;
   const { taken } = await chargedFor(db, pause.id);
-  const due = feeBy(kept.fee, kept.price, dayAt(pauseStart(pause), zone), dayAt(now, zone));
+  const due = keptFeeBy(kept, dayAt(pauseStart(pause), zone), dayAt(now, zone));
   return Math.max(0, due - taken);
 }
 
@@ -426,8 +433,8 @@ export async function pausedNextPayment(
   if (kept?.fee) {
     const start = dayAt(pauseStart(pause), zone);
     const usual = feeMoments(kept, pauseStart(pause), end).at(-1);
-    const before = usual ? feeBy(kept.fee, kept.price, start, dayAt(usual, zone)) : 0;
-    fee = feeBy(kept.fee, kept.price, start, dayAt(end, zone)) - Math.max(before, taken);
+    const before = usual ? keptFeeBy(kept, start, dayAt(usual, zone)) : 0;
+    fee = keptFeeBy(kept, start, dayAt(end, zone)) - Math.max(before, taken);
   }
   const charges = [...waiting, ...(fee > 0 ? [{ id: null, title: "Pause", amount: fee }] : [])];
   const plan = Math.max(0, row.amount - credit);
@@ -502,16 +509,46 @@ export interface MovedPause {
   requested: true;
 }
 
-/** Makes the pause they are in longer, or shorter: judged as one pause of its whole length. */
+/**
+ * The running pause as it is once staff give it `reason`, or let them off its fee, from now. The days
+ * before keep the plan's rules: they cost what the plan charges and count towards the most in a year.
+ * Those after are the reason's. Let off once, it stays free.
+ */
+export function givenFor(
+  s: PauseStanding,
+  pause: ChangeRow,
+  now: string,
+  { reason, free }: { reason?: PauseReason | null | undefined; free?: boolean | undefined },
+): { pause: ChangeRow; changes: Partial<ChangeRow> } {
+  const changes: Partial<ChangeRow> = {};
+  const another = reason && reason.name !== pause.pause_special ? reason : null;
+  if (another) {
+    changes.pause_special = another.name;
+    changes.special_from = now;
+    if (pause.pause_counts && !pause.counts_until) changes.counts_until = now;
+  }
+  const kept = storedPauseFee(pause.pause_fee);
+  if ((free || another?.free) && kept?.fee && !kept.freeFrom) {
+    changes.pause_fee = JSON.stringify({ ...kept, freeFrom: dateOf(s.facts.today) });
+  }
+  return { pause: { ...pause, ...changes }, changes };
+}
+
+/**
+ * Makes the pause they are in longer, or shorter: judged as one pause of its whole length. `reason`:
+ * the special reason staff agreed to while it runs, which its days are judged by from today.
+ */
 export async function movePause(
   ctx: HandlerContext,
   row: Row,
-  input: Pick<PauseInput, "backOn" | "until" | "noEnd" | "anyway" | "seen">,
+  input: Pick<PauseInput, "backOn" | "until" | "noEnd" | "free" | "anyway" | "seen"> & {
+    reason?: PauseReason | null | undefined;
+  },
 ): Promise<AfterCommit<MovedPause>> {
   const s = await pauseStanding(ctx, row);
   const stops = s.terms ? null : stateStop(s, ctx.now);
   if (stops) throw refuse(row, stops);
-  const pause = runningPause(s);
+  const { pause, changes } = givenFor(s, runningPause(s), ctx.now, input);
   requireOwn(ctx, s);
   if (row.cancel_at !== null)
     throw refuse(row, stateStop({ ...s, running: false }, ctx.now) as PauseRefusal);
@@ -537,7 +574,7 @@ export async function movePause(
     );
   }
   const { back } = spanIn(s, input, noEnd, ctx.now);
-  const span = { from: dayAt(pauseStart(pause), s.zone), back };
+  const span = { from: judgedFrom(pause, s.zone), back };
   if (back <= s.facts.today) {
     throw new ValidationError("Choose a later day, or come back now", {
       field: "backOn",
@@ -553,19 +590,15 @@ export async function movePause(
   const figures = await figuresToEnd(ctx, s, pause, back, taken);
   holdTo(row, input.seen, figures);
   const until = input.until && !noEnd ? momentIn(input.until, "until") : figures.until;
-  const before = plannedEnd(pause);
-  if (at(until) > at(before)) {
-    await releaseBookingsAhead(ctx, row, LEAVING_BOOKINGS, before, noEnd ? null : until);
-  }
   return afterCommit(async () => {
-    const asked = await movePauseEnd(ctx, row, pause, until, {
+    const keep: Partial<ChangeRow> = {
+      ...changes,
       pause_no_end: noEnd,
       contract_to: figures.contractTo ?? pause.contract_to,
       ...(past ? { pause_let_past: past } : {}),
-    });
-    if (asked === "sent" && figures.contractTo) {
-      await moveContract(ctx.db as Db, row, figures.contractTo, ctx.now);
-    }
+    };
+    const asked = await movePauseEnd(ctx, row, pause, until, keep);
+    if (asked === "sent") await moveContractFor(ctx.db as Db, row, pause, keep, ctx.now);
     return {
       id: row.id,
       changeId: pause.id,
@@ -590,7 +623,19 @@ function contractColumns(
   };
 }
 
-async function moveContract(db: Db, row: Row, to: string, now: string): Promise<void> {
+/**
+ * The contract's end once the provider has a new one for the pause. With no set end, how much later is
+ * known when it is over, as for one that started so (`followPause`).
+ */
+async function moveContractFor(
+  db: Db,
+  row: Row,
+  pause: ChangeRow,
+  keep: Partial<ChangeRow>,
+  now: string,
+): Promise<void> {
+  const to = keep.contract_to;
+  if (!to || !pause.contract_was || keep.pause_no_end) return;
   await db
     .updateTable("core_subscription")
     .set({ ...contractColumns(row, to), updated_at: now })
@@ -652,22 +697,30 @@ export async function followPause(
 interface PauseDue {
   /** A usual payment date has come, or the end is near: what is due by `day`. */
   fees: { row: Row; pause: ChangeRow; day: Day; onReturn: boolean }[];
-  /** With no set end, and the one the provider has is near. */
-  renew: { row: Row; pause: ChangeRow }[];
+  /** With no set end, and the one the provider has is near; or a new end that got no clear answer. */
+  renew: { row: Row; pause: ChangeRow; until: string; keep: Partial<ChangeRow> }[];
+  /** A new end that waited for approval, and what became of it. */
+  decided: { row: Row; pause: ChangeRow; given: boolean }[];
   /** Fees that are orders, to be charged to the card once. */
   cards: { orderId: string; row: Row }[];
 }
 
 /** What is due now. One indexed read when nobody is paused. */
 export async function duePauses(db: Db, now: string): Promise<PauseDue> {
-  const out: PauseDue = { fees: [], renew: [], cards: [] };
+  const out: PauseDue = { fees: [], renew: [], decided: [], cards: [] };
   const running = await db
     .selectFrom("core_subscription_change")
     .selectAll()
     .where("kind", "=", "pause")
     .where("state", "=", "applied")
     .where("over_at", "is", null)
-    .where((eb) => eb.or([eb("pause_fee", "is not", null), eb("pause_no_end", "=", true)]))
+    .where((eb) =>
+      eb.or([
+        eb("pause_fee", "is not", null),
+        eb("pause_no_end", "=", true),
+        eb("move_outcome", "in", ["pending", "unknown"]),
+      ]),
+    )
     .orderBy("pause_until")
     .limit(1000)
     .execute();
@@ -684,18 +737,32 @@ export async function duePauses(db: Db, now: string): Promise<PauseDue> {
       )
       .execute();
     const byId = new Map(rows.map((r) => [r.id, r] as const));
+    const approvals = await approvalsOf(db, running, now);
     for (const pause of running) {
       const row = byId.get(pause.subscription_id);
       if (!row) continue;
       const end = plannedEnd(pause);
-      if (pause.pause_no_end && at(end) - at(now) < RENEW_WITHIN_MS && askAgain(pause, now)) {
-        out.renew.push({ row, pause });
+      const approval = approvals.get(pause.id);
+      if (approval && approval !== "waiting") {
+        // What it comes to is worked out from the new end the next time.
+        out.decided.push({ row, pause, given: approval === "given" });
+        continue;
+      }
+      const moved = pause.move_outcome === "unknown" ? pause.end_moved_to : null;
+      if (moved && at(moved) > at(now) && askAgain(pause, now)) {
+        out.renew.push({ row, pause, until: moved, keep: keptWithMove(pause) });
+      } else if (
+        pause.pause_no_end &&
+        at(end) - at(now) < RENEW_WITHIN_MS &&
+        askAgain(pause, now)
+      ) {
+        out.renew.push({ row, pause, until: plus(now, NO_END_MS), keep: {} });
       }
       const kept = storedPauseFee(pause.pause_fee);
       if (!kept?.fee) continue;
       const start = pauseStart(pause);
       const { taken } = await chargedFor(db, pause.id);
-      const more = (day: Day) => feeBy(kept.fee, kept.price, dayAt(start, zone), day) > taken;
+      const more = (day: Day) => keptFeeBy(kept, dayAt(start, zone), day) > taken;
       // A usual payment date first, as they were shown: only the rest goes on the last payment.
       const usual = feeMoments(kept, start, end)
         .filter((m) => at(m) <= at(now))
@@ -707,7 +774,7 @@ export async function duePauses(db: Db, now: string): Promise<PauseDue> {
       } else if (near && more(dayAt(end, zone))) {
         out.fees.push({ row, pause, day: dayAt(end, zone), onReturn: true });
       }
-      if (out.fees.length + out.renew.length >= PAUSES_A_TICK) break;
+      if (out.fees.length + out.renew.length + out.decided.length >= PAUSES_A_TICK) break;
     }
   }
   // Orders made for a fee in the last days that nothing was ever opened to pay: each is tried once.
@@ -726,6 +793,32 @@ export async function duePauses(db: Db, now: string): Promise<PauseDue> {
   return out;
 }
 
+/** What became of the approval each new end waits for, by its pause; only those that wait for one. */
+async function approvalsOf(
+  db: Db,
+  pauses: readonly ChangeRow[],
+  now: string,
+): Promise<Map<string, "waiting" | "given" | "gone">> {
+  const waiting = pauses.filter((p) => p.move_outcome === "pending" && p.approval_id);
+  if (!waiting.length) return new Map();
+  const rows = await db
+    .selectFrom("core_pending_action")
+    .select(["id", "status", "expires_at"])
+    .where(
+      "id",
+      "in",
+      waiting.map((p) => p.approval_id as string),
+    )
+    .execute();
+  const states = new Map(
+    rows.map((r) => {
+      const open = r.status === "pending" && at(r.expires_at) > at(now);
+      return [r.id, r.status === "applied" ? "given" : open ? "waiting" : "gone"] as const;
+    }),
+  );
+  return new Map(waiting.map((p) => [p.id, states.get(p.approval_id as string) ?? "gone"]));
+}
+
 /** A move that got no clear answer is asked for again after an hour. */
 const askAgain = (pause: ChangeRow, now: string) =>
   pause.move_outcome === null ||
@@ -733,7 +826,7 @@ const askAgain = (pause: ChangeRow, now: string) =>
   (pause.move_outcome !== "pending" && at(now) - at(pause.updated_at) > HOUR);
 
 export const anyPauseDue = (due: PauseDue): boolean =>
-  due.fees.length + due.renew.length + due.cards.length > 0;
+  due.fees.length + due.renew.length + due.decided.length + due.cards.length > 0;
 
 /** The host's step (`subscription.pauseSweep`). */
 export async function sweepPauses(
@@ -772,10 +865,20 @@ export async function sweepPauses(
         if (status === "paid") out.charged += 1;
       }
     }
-    for (const { row, pause } of due.renew) {
-      const until = plus(ctx.now, NO_END_MS);
-      const asked = await movePauseEnd(ctx, row, pause, until).catch(() => null);
-      if (asked === "sent") out.renewed += 1;
+    const db = ctx.db as Db;
+    for (const { row, pause, until, keep } of due.renew) {
+      const asked = await movePauseEnd(ctx, row, pause, until, keep).catch(() => null);
+      if (asked !== "sent") continue;
+      await moveContractFor(db, row, pause, keep, ctx.now);
+      out.renewed += 1;
+    }
+    for (const { row, pause, given } of due.decided) {
+      const keep = keptWithMove(pause);
+      // Turned down, or left until it ran out: the end it had stands.
+      if (!given) await dropMovedEnd(ctx, pause.id);
+      else if (await writeMovedEnd(ctx, pause.id, pause.end_moved_to as string, keep)) {
+        await moveContractFor(db, row, pause, keep, ctx.now);
+      }
     }
     return out;
   });

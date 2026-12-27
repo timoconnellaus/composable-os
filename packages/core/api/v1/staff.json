@@ -128331,6 +128331,58 @@
       "invalidates": []
     },
     {
+      "name": "subscription.pauseRelease",
+      "description": "The host's follow-up for a pause the payment provider has: cancels the next bookings inside it that the subscription pays for, as the business's, until none is left. The host's own cron only.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The pause (its changeId)"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "released": {
+            "type": "number"
+          },
+          "left": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "released",
+          "left"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "subscription.coolingOff",
+        "subscription.get",
+        "subscription.leaving",
+        "subscription.leavingRequests",
+        "subscription.list",
+        "subscription.offer.export",
+        "subscription.offer.list",
+        "subscription.pauseAsks",
+        "subscription.pausing",
+        "subscription.payments",
+        "subscription.quote"
+      ]
+    },
+    {
       "name": "subscription.pauseSweep",
       "description": "The host's step for subscriptions that are paused: charges what a pause has cost at each usual payment date, puts the rest on the payment that starts it again, and keeps a pause with no set end going at the payment provider. Bounded; nothing when nothing is due. The host's own cron only.",
       "risk": "write",

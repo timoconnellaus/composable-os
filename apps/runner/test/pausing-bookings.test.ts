@@ -2,10 +2,10 @@
 // they are cancelled and their places are free, nothing is booked on the plan while it is paused, and
 // a class after they are back is kept.
 
-import type { SubscriptionPausing } from "@composable-os/core";
+import { runPauseReleases, type SubscriptionPausing } from "@composable-os/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setPreset } from "./automation-fixture.ts";
-import { run, unique } from "./helpers.ts";
+import { db, run, unique } from "./helpers.ts";
 import { waitDelivered } from "./jobs.ts";
 import { gymHost } from "./pack-files.ts";
 import { DAY, join, openBusiness, outside, staff, subscription, WAIT } from "./plans-on-sale.ts";
@@ -99,6 +99,32 @@ describe("a gym member's classes", () => {
     );
     await waitDelivered(async () => expect((await book(other)).result).toBe("booked"), WAIT);
   }, 120_000);
+
+  it("stay theirs while the payment provider doesn't have the pause", async () => {
+    const { planId, priceIds } = await run<{ planId: string; priceIds: string[] }>(
+      "x.memberships.savePlan",
+      {
+        title: unique("Waits "),
+        status: "on_sale",
+        prices: [{ amount: 59, unit: "month", count: 1 }],
+        pausing: { who: "members" },
+      },
+      staff(),
+    );
+    const who = await join("waits", planId, priceIds[0] as string);
+    const as = outside(who.member);
+    const { bookingId } = await run<Out>("x.bookings.book", { classId: await klass(2) }, as);
+    const backOn = new Date(Date.now() + 8 * DAY).toISOString().slice(0, 10);
+    // The call to the provider is lost on its way: nobody knows yet, and nothing is paused.
+    const integrations = Object.create(as.integrations as object, {
+      callAsHost: { value: () => Promise.reject(new Error("no answer")) },
+    });
+    expect(
+      await run("subscription.pause", { id: who.id, backOn }, { ...as, integrations }),
+    ).toMatchObject({ asked: "unknown" });
+    await runPauseReleases(db);
+    expect(await stateOf(bookingId as string)).toBe("booked");
+  }, 60_000);
 
   it("after a member's last day are cancelled when they cancel, and nothing before it", async () => {
     const { planId, priceIds } = await run<{ planId: string; priceIds: string[] }>(

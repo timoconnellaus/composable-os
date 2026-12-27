@@ -5201,10 +5201,14 @@ export interface CoreSubscriptionChangeTable {
   pause_fee: Defaulted<string | null>;
   pause_counts: Defaulted<boolean>;
   pause_special: Defaulted<string | null>;
+  special_from: Defaulted<Timestamp | null>;
+  counts_until: Defaulted<Timestamp | null>;
   pause_no_end: Defaulted<boolean>;
   pause_let_past: Defaulted<string | null>;
   contract_was: Defaulted<Timestamp | null>;
   contract_to: Defaulted<Timestamp | null>;
+  release_at: Defaulted<Timestamp | null>;
+  move_keep: Defaulted<string | null>;
   over_at: Defaulted<Timestamp | null>;
   end_moved_to: Defaulted<Timestamp | null>;
   move_outcome: Defaulted<"sent" | "pending" | "unknown" | "refused" | null>;

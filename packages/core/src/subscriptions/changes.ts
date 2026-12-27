@@ -692,6 +692,7 @@ export type KeptPause = Partial<
     | "pause_special"
     | "pause_no_end"
     | "pause_let_past"
+    | "release_at"
     | "contract_to"
   >
 >;
@@ -851,7 +852,7 @@ export async function movePauseEnd(
       until,
       reason: change.reason,
     },
-    { end_moved_to: until },
+    { end_moved_to: until, move_keep: JSON.stringify(keep) },
   );
   if (asked === "sent") await writeMovedEnd(ctx, change.id, until, keep);
   return asked;
@@ -864,10 +865,31 @@ export const writeMovedEnd = (
   until: string,
   keep: Partial<ChangeRow> = {},
 ) =>
-  recordOutcome(ctx, changeId, "move", { pause_until: until, move_outcome: "sent", ...keep }, [
-    "requested",
-    "applied",
-  ]);
+  recordOutcome(
+    ctx,
+    changeId,
+    "move",
+    {
+      pause_until: until,
+      move_outcome: "sent",
+      move_keep: null,
+      // Bookings inside the longer pause go now (pause-release.ts).
+      release_at: ctx.now,
+      ...keep,
+    },
+    ["requested", "applied"],
+  );
+
+/** What waits to be written with a pause's new end. */
+export function keptWithMove(change: ChangeRow): Partial<ChangeRow> {
+  const stored: unknown = change.move_keep;
+  const value = typeof stored === "string" ? (JSON.parse(stored) as unknown) : stored;
+  return value && typeof value === "object" ? (value as Partial<ChangeRow>) : {};
+}
+
+/** A new end nobody approved: the pause keeps the one it had. */
+export const dropMovedEnd = (ctx: HandlerContext, changeId: string) =>
+  recordOutcome(ctx, changeId, "move", { move_outcome: "refused", move_keep: null }, ["applied"]);
 
 /** Said when this host's own policy denied a call, so it was never sent. */
 export const POLICY_DENIED =
@@ -909,6 +931,16 @@ export function callOutcomeOf(result: {
 export type AskContext = Pick<HandlerContext, "db" | "integrations" | "operation"> &
   Partial<Pick<HandlerContext, "principal">>;
 
+/** Why staff gave a pause, or went past a rule for it: on the change, never in the audit log. */
+const KEPT_APART: readonly string[] = ["pause_special", "pause_let_past", "move_keep"];
+const forAudit = (values: Partial<ChangeRow>) =>
+  Object.fromEntries(
+    Object.entries(values).map(([key, value]) => [
+      key,
+      KEPT_APART.includes(key) && value !== null ? "[redacted]" : value,
+    ]),
+  );
+
 /**
  * Writes what came of a call on the change, with an audit row of the host's (review of 32b).
  * Conditional on the change's state, so a verified read applied meanwhile is not undone; the audit
@@ -944,8 +976,12 @@ async function recordOutcome(
       input: JSON.stringify({ changeId, what, by: ctx.operation ?? null }),
       result: JSON.stringify(
         written
-          ? { written: true, values }
-          : { written: false, values, why: "the change had moved on: nothing was written" },
+          ? { written: true, values: forAudit(values) }
+          : {
+              written: false,
+              values: forAudit(values),
+              why: "the change had moved on: nothing was written",
+            },
       ),
       gate_decision: "auto",
       outcome: "ok",

@@ -17,6 +17,7 @@ import {
   memoryEventSink,
   newId,
   runOwingDue,
+  runPauseReleases,
   runPlanPriceSweep,
   type SubscriptionPausing,
   sendSubscriptionMail,
@@ -54,7 +55,10 @@ const must = <T>(value: T | null | undefined): T => {
 const staff = () => context(admin, { integrations: runtime, events, clock });
 const as = (buyer: Buyer) => outside(buyer.principal, { integrations: runtime, events, clock });
 const deps = () => ({ crm: db, integrations: runtime, events, clock });
-const sweep = () => runPlanPriceSweep(db, { integrations: runtime, events, clock });
+const sweep = async () => {
+  await runPauseReleases(db, { integrations: runtime, events, clock });
+  await runPlanPriceSweep(db, { integrations: runtime, events, clock });
+};
 
 const Schedule = scheduleDouble(payments, {
   get now() {
@@ -730,6 +734,268 @@ describe("the limits", () => {
     await pause(priya, id, { startsOn: "2027-02-09", backOn: "2027-02-23" });
     await live(schedule, "2027-02-24T00:00:00.000Z");
     expect(schedule.taken).toEqual([6400, 6400]);
+  });
+});
+
+describe("asked for twice, or for no day there is", () => {
+  it("takes the fee once when two calls come back at the same moment", async () => {
+    const plan = await newPlan({ pauseFee: "week", pauseFeeAmount: 2.5 }, MONTHLY);
+    const { id, schedule } = await join(priya, plan);
+    now = plusDays(now, 6);
+    await pause(priya, id, { backOn: "2027-03-08" });
+    await live(schedule, plusDays(now, 9));
+    const both = await Promise.allSettled([back(priya, id), back(priya, id), back(null, id)]);
+    expect(both.some((b) => b.status === "fulfilled")).toBe(true);
+    for (const b of both) {
+      if (b.status === "rejected") expect(b.reason).toMatchObject({ code: "conflict" });
+    }
+    await Promise.all([schedule.hear(), sweep()]);
+    await sweep();
+    await schedule.hear();
+    const charges = await rawSql.all<{ amount: number }>(
+      `SELECT amount FROM core_pending_charge WHERE rule = 'pause' AND state != 'removed'
+       AND person_id = ?`,
+      priya.principal.personId,
+    );
+    expect(charges.map((c) => Number(c.amount))).toEqual([500]);
+  });
+
+  it("refuses a day that is years away or not a day, at once and by every route", async () => {
+    const { id, schedule } = await join(priya, await newPlan({ pauseWho: "members" }, MONTHLY));
+    const special = await create("reason", { name: "Injury", free: true });
+    now = plusDays(now, 6);
+    const far = { rule: "pause_length", max: 366 };
+    const started = Date.now();
+    const asks = [
+      (days: Record<string, string>) => read(priya, id, days),
+      (days: Record<string, string>) => pause(priya, id, days),
+      (days: Record<string, string>) =>
+        run("subscription.pauseAsk", { id, special, ...days }, as(priya)),
+    ];
+    for (const ask of asks) {
+      expect(await refusal(ask({ backOn: "9999-12-31" }))).toMatchObject({ details: far });
+      expect(await refusal(ask({ startsOn: "0101-01-01", backOn: "2027-03-01" }))).toMatchObject({
+        details: far,
+      });
+      expect(await refusal(ask({ startsOn: "2031-01-01", backOn: "2031-01-15" }))).toMatchObject({
+        code: "invalid_input",
+        details: { field: "startsOn", rule: "day" },
+      });
+      expect(await refusal(ask({ backOn: "2027-02-31" }))).toMatchObject({
+        code: "invalid_input",
+        details: { field: "backOn", rule: "day" },
+      });
+    }
+    const { askId } = await run<{ askId: string }>(
+      "subscription.pauseAsk",
+      { id, special },
+      as(priya),
+    );
+    const answer = (days: Record<string, string>) =>
+      run("subscription.pauseAnswer", { id: askId, allow: true, ...days }, staff());
+    expect(await refusal(answer({ backOn: "9999-12-31" }))).toMatchObject({ details: far });
+    expect(await refusal(answer({ startsOn: "2027-02-31" }))).toMatchObject({
+      details: { rule: "day" },
+    });
+    await run("subscription.pauseAsk", { id, takeBack: true }, as(priya));
+    await pause(priya, id, { backOn: "2027-02-22" });
+    await schedule.hear();
+    expect(await refusal(until(priya, id, { backOn: "9999-12-31" }))).toMatchObject({
+      details: far,
+    });
+    expect(await refusal(read(priya, id, { backOn: "9999-12-31" }))).toMatchObject({
+      details: far,
+    });
+    expect(Date.now() - started).toBeLessThan(10_000);
+  });
+});
+
+describe("what the provider has not agreed to", () => {
+  const change = async (id: string) =>
+    must(
+      await rawSql.first<Record<string, unknown>>(
+        "SELECT * FROM core_subscription_change WHERE subscription_id = ? ORDER BY requested_at DESC LIMIT 1",
+        id,
+      ),
+    );
+
+  it("cancels nothing booked when it refuses, or until it has it", async () => {
+    const { id, schedule } = await join(priya, await newPlan({}, MONTHLY));
+    now = plusDays(now, 6);
+    gw.nextChange = "refused";
+    expect(await refusal(pause(priya, id, { backOn: "2027-02-22" }))).toMatchObject({
+      details: { rule: "provider_refused" },
+    });
+    expect(await runPauseReleases(db, deps())).toEqual({ released: 0 });
+    // Still to do, and never done: the pause is not there.
+    expect(await change(id)).toMatchObject({ state: "lapsed" });
+    expect((await change(id)).release_at).not.toBeNull();
+    // One that waits for approval: nothing until its event shows it has started.
+    now = plusDays(now, 0.01);
+    gw.nextChange = "pending";
+    await pause(priya, id, { backOn: "2027-02-22" });
+    await sweep();
+    expect((await change(id)).release_at).not.toBeNull();
+    await schedule.hear();
+    await sweep();
+    expect(await change(id)).toMatchObject({ state: "applied", release_at: null });
+  });
+
+  it("writes a new end only once it is approved, and keeps the old one when it isn't", async () => {
+    const { id, schedule } = await join(priya, await newPlan({}, CONTRACT));
+    const was = Date.parse(String((await row(id)).committed_until));
+    now = plusDays(now, 6);
+    await pause(priya, id, { backOn: "2027-02-22" });
+    await schedule.hear();
+    await sweep();
+    const decide = async (status: string) => {
+      await rawSql.run(
+        "UPDATE core_pending_action SET status = ? WHERE id = ?",
+        status,
+        (await change(id)).approval_id,
+      );
+      await sweep();
+    };
+    gw.nextChange = "pending";
+    expect(await until(priya, id, { backOn: "2027-03-08" })).toMatchObject({ asked: "pending" });
+    await decide("rejected");
+    expect((await read(priya, id)).pause).toMatchObject({ backOn: "2027-02-22", asked: "refused" });
+    gw.nextChange = "pending";
+    await until(priya, id, { backOn: "2027-03-08" });
+    // The queue keeps the real clock, this test its own.
+    await rawSql.run(
+      "UPDATE core_pending_action SET expires_at = ? WHERE id = ?",
+      plusDays(now, 7),
+      (await change(id)).approval_id,
+    );
+    await sweep();
+    expect(Date.parse(String((await row(id)).committed_until)) - was).toBe(14 * DAY);
+    await decide("applied");
+    expect((await read(priya, id)).pause).toMatchObject({ backOn: "2027-03-08", asked: "sent" });
+    expect(Date.parse(String((await row(id)).committed_until)) - was).toBe(28 * DAY);
+    await schedule.hear();
+    await live(schedule, "2027-03-08T00:00:00.000Z");
+    expect((await row(id)).state).toBe("active");
+  });
+});
+
+describe("a special reason while an ordinary pause runs", () => {
+  it("has no end, costs nothing and counts for nothing, from staff's yes", async () => {
+    const name = unique("Surgery");
+    const special = await create("reason", { name, free: true });
+    const { id, schedule } = await join(
+      priya,
+      await newPlan({ pauseFee: "week", pauseFeeAmount: 5 }, CONTRACT),
+    );
+    const was = Date.parse(String((await row(id)).committed_until));
+    now = plusDays(now, 6);
+    await pause(priya, id, { backOn: "2027-03-01" });
+    await live(schedule, plusDays(now, 7));
+    const { askId } = await run<{ askId: string }>(
+      "subscription.pauseAsk",
+      { id, special, why: "My shoulder" },
+      as(priya),
+    );
+    // Staff read it by the reason's rules, months past the plan's longest, and what it costs.
+    const shown = must((await read(null, id, { special, backOn: "2027-08-01" })).chosen);
+    expect(shown).toMatchObject({ refusals: [], fee: 500 });
+    expect(
+      await run("subscription.pauseAnswer", { id: askId, allow: true, noEnd: true }, staff()),
+    ).toMatchObject({ state: "agreed", backOn: null, asked: "sent" });
+    expect((await read(priya, id)).pause).toMatchObject({ backOn: null, special: name });
+    // How much later the contract ends is known when it is over.
+    expect(Date.parse(String((await row(id)).committed_until)) - was).toBe(21 * DAY);
+    for (let i = 0; i < 4; i++) {
+      await schedule.runTo(plusDays(now, 20));
+      await sweep();
+      await schedule.hear();
+    }
+    await back(priya, id);
+    await schedule.hear();
+    expect((await row(id)).state).toBe("active");
+    const later = Date.parse(String((await row(id)).committed_until)) - was;
+    expect(Math.round(later / DAY)).toBe(87);
+    const charges = await rawSql.all<{ amount: number }>(
+      "SELECT amount FROM core_pending_charge WHERE rule = 'pause' AND state != 'removed' AND person_id = ?",
+      priya.principal.personId,
+    );
+    // The first week, by the plan; none of the eleven after.
+    expect(charges.map((c) => Number(c.amount))).toEqual([500]);
+    expect((await read(priya, id)).left).toMatchObject({ length: 7 });
+  });
+
+  it("is free when staff say so in their answer", async () => {
+    const { id, schedule } = await join(
+      priya,
+      await newPlan({ pauseWho: "ask", pauseFee: "week", pauseFeeAmount: 5 }, MONTHLY),
+    );
+    now = plusDays(now, 6);
+    await pause(null, id, { backOn: "2027-02-22", reason: "Away" });
+    await live(schedule, plusDays(now, 6));
+    const { askId } = await run<{ askId: string }>(
+      "subscription.pauseAsk",
+      { id, backOn: "2027-03-08" },
+      as(priya),
+    );
+    await run("subscription.pauseAnswer", { id: askId, allow: true, free: true }, staff());
+    expect(must((await read(priya, id)).pause).atEnd).toMatchObject({
+      backOn: "2027-03-08",
+      fee: 500,
+    });
+  });
+});
+
+describe("what staff wrote, and what was sent", () => {
+  it("is on the pause and never in the audit log", async () => {
+    const said = unique("sprainedankle");
+    const reasonName = unique("Kneeoperation");
+    const special = await create("reason", { name: reasonName, free: true });
+    const { id, schedule } = await join(priya, await newPlan({ pauseMax: 2 }, MONTHLY));
+    now = plusDays(now, 6);
+    await pause(priya, id, { backOn: "2027-02-22" });
+    await schedule.hear();
+    const anyway = { rules: ["pause_length"], reason: said };
+    await until(null, id, { backOn: "2027-03-22", anyway });
+    expect(must((await read(null, id)).pause).pastRules).toMatchObject({ reason: said });
+    const { askId } = await run<{ askId: string }>(
+      "subscription.pauseAsk",
+      { id, special },
+      as(priya),
+    );
+    await run(
+      "subscription.pauseAnswer",
+      { id: askId, allow: true, backOn: "2027-04-05", anyway: { ...anyway, reason: said } },
+      staff(),
+    );
+    expect(must((await read(null, id)).pause).special).toBe(reasonName);
+    const kept = await rawSql.all<{ operation: string }>(
+      `SELECT operation FROM core_audit WHERE operation LIKE 'subscription.%'
+       AND (core_audit::text LIKE ? OR core_audit::text LIKE ?)`,
+      `%${said}%`,
+      `%${reasonName}%`,
+    );
+    expect(kept).toEqual([]);
+  });
+
+  it("goes with whoever it was about: a proof somebody else sent", async () => {
+    const special = await create("reason", { name: "Injury", free: true, proof: true });
+    const { id } = await join(priya, await newPlan({}, MONTHLY));
+    const holder = await createBuyer(admin, unique("holder"));
+    await rawSql.run(
+      "UPDATE core_subscription SET holder_person_id = ? WHERE id = ?",
+      holder.principal.personId,
+      id,
+    );
+    now = plusDays(now, 6);
+    const file = await proof(priya);
+    await run("subscription.pauseAsk", { id, special, proof: file }, as(priya));
+    const files = () => rawSql.all("SELECT id FROM core_member_file WHERE id = ?", file);
+    expect(await files()).toHaveLength(1);
+    await run("person.erase", { id: holder.principal.personId }, staff());
+    expect(await files()).toEqual([]);
+    expect(
+      await rawSql.all("SELECT id FROM core_subscription_pause_ask WHERE subscription_id = ?", id),
+    ).toEqual([]);
   });
 });
 

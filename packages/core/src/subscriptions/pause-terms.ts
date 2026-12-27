@@ -197,6 +197,8 @@ export interface KeptFee {
   fee: PauseFee | null;
   price: Paid;
   paidUntil: string;
+  /** Staff let them off the fee from this day (YYYY-MM-DD), while it was running. */
+  freeFrom?: string;
 }
 export function storedPauseFee(stored: unknown): KeptFee | null {
   const value = typeof stored === "string" ? (JSON.parse(stored) as unknown) : stored;
@@ -496,6 +498,12 @@ export function feeBy(fee: PauseFee | null, price: Paid, from: Day, day: Day): n
     return Math.round((priceOver(price, from, count, fee.unit) * fee.percent) / 100);
   }
   return fee.amount * wholeUnits(from, day, fee.how === "week" ? "weeks" : "months");
+}
+
+/** What the pause `kept` belongs to has cost by `day`: nothing after staff let them off the fee. */
+export function keptFeeBy(kept: KeptFee, from: Day, day: Day): number {
+  const last = kept.freeFrom ? Math.min(day, dayOf(kept.freeFrom)) : day;
+  return feeBy(kept.fee, kept.price, from, last);
 }
 
 /**

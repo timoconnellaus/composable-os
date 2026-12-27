@@ -11,8 +11,11 @@ import { LEAVING_BOOKINGS } from "./leaving.ts";
 import { readsWords } from "./leaving-read.ts";
 import { askStop, openPauseAsk } from "./pause-asks.ts";
 import {
+  dayIn,
   figuresOf,
   figuresToEnd,
+  holdDays,
+  judgedFrom,
   leftOf,
   momentsOf,
   type PauseFigures,
@@ -29,7 +32,6 @@ import {
   type Day,
   dateOf,
   dayAt,
-  dayOf,
   firstDay,
   LOOK_AHEAD_DAYS,
   lengthsFrom,
@@ -37,7 +39,7 @@ import {
   type PauseTerms,
   plusUnits,
 } from "./pause-terms.ts";
-import { chargedFor, reasonGiven, reasonOf, termsFor, whoStops } from "./pausing.ts";
+import { chargedFor, givenFor, reasonGiven, reasonOf, termsFor, whoStops } from "./pausing.ts";
 
 type Db = Kysely<CoreDatabase>;
 
@@ -99,9 +101,16 @@ export async function pausingAnswer(
   // A pause they could start.
   const from = terms
     ? question.startsOn
-      ? dayOf(question.startsOn)
+      ? dayIn(question.startsOn, "startsOn")
       : soonest(s, terms)
     : facts.today;
+  const back = question.backOn ? dayIn(question.backOn, "backOn") : null;
+  // While paused, the days are the running pause's: it started when it did.
+  holdDays(
+    running && pause ? { from: judgedFrom(pause, s.zone), back } : { from, back },
+    facts.today,
+    running,
+  );
   const lengths = terms && !stopped ? lengthsFrom(terms, from, facts) : [];
   const first = lengths[0];
   const tried: PauseSpan | null = terms
@@ -120,8 +129,7 @@ export async function pausingAnswer(
         ? // Nobody is sent to ask for a pause while they owe money.
           (refusals(tried).find((r) => r.rule === "pause_owes") ?? refusalOf(s, own, tried, who))
         : (refusals(tried)[0] ?? null)));
-  const chosen: PauseSpan | null =
-    terms && !stopped && question.backOn ? { from, back: dayOf(question.backOn) } : null;
+  const chosen: PauseSpan | null = terms && !stopped && back !== null ? { from, back } : null;
 
   const longest = lengths.at(-1) ?? null;
   const window = chosen ?? (longest ? { from, back: longest.back } : null);
@@ -178,8 +186,14 @@ export async function pausingAnswer(
           }))
         : [],
     chosen:
-      running && pause && own && question.backOn
-        ? await movedTo(ctx, s, own, pause, dayOf(question.backOn))
+      running && pause && own && back !== null
+        ? await movedTo(
+            ctx,
+            s,
+            own,
+            givenFor(s, pause, ctx.now, { reason, free: question.free }).pause,
+            back,
+          )
         : terms && chosen && chosen.back > chosen.from
           ? {
               ...told(figuresOf(s, terms, chosen, ctx.now)),
@@ -220,7 +234,7 @@ async function movedTo(
 ): Promise<SubscriptionPausing["chosen"]> {
   if (back <= s.facts.today) return null;
   const terms = termsFor(own, reasonGiven(s, pause));
-  const span = { from: dayAt(pauseStart(pause), s.zone), back };
+  const span = { from: judgedFrom(pause, s.zone), back };
   const { taken } = await chargedFor(ctx.db as Db, pause.id);
   return {
     ...told(await figuresToEnd(ctx, s, pause, back, taken)),

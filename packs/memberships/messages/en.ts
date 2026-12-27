@@ -210,6 +210,7 @@ export const WORDS: Record<string, string> = {
   "gym.memberships.pausing.longerDo": "Pause until {day}",
   "gym.memberships.pausing.notPause": "Don't pause",
   "gym.memberships.pausing.loading": "Working out your pause…",
+  "gym.memberships.pausing.yourPause": "your pause",
   "gym.memberships.pausing.notLoaded": "We could not work out your pause. Try again.",
   "gym.memberships.pausing.payFirst": "Pay {amount}",
   "gym.memberships.payment": "Payment",

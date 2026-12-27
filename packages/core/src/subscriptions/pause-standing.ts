@@ -4,11 +4,13 @@
 import { type CoreDatabase, flag } from "@composable-os/db";
 import { formatDay, formatMinor } from "@composable-os/sdk/display";
 import type { Kysely } from "kysely";
+import { ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import type { HandlerContext } from "../operation.ts";
 import { grantFieldValue, readGrantItem } from "../orders/grants.ts";
 import { debts } from "../owing/owed.ts";
 import { viewColumnOf } from "../records/columns.ts";
+import { parseLocalDate } from "../time/local.ts";
 import { type AnyRow, orgReader, visibleSource } from "../visibility/index.ts";
 import { type ChangeRow, heldUntil, isOpen, openChange, pauseBounds } from "./changes.ts";
 import type { SubscriptionRow } from "./events.ts";
@@ -18,11 +20,13 @@ import {
   type Day,
   dateOf,
   dayAt,
+  dayOf,
   dayRulesBroken,
   feeBy,
   feeMoments,
   firstDay,
   type KeptFee,
+  keptFeeBy,
   LOOK_AHEAD_DAYS,
   laterByDays,
   lengthBetween,
@@ -93,6 +97,47 @@ export function spanOf(change: ChangeRow, zone: string): PauseSpan {
   const over = change.over_at ?? (change.end_outcome === "sent" ? change.end_at : null);
   const until = over && at(over) < at(planned) ? over : planned;
   return { from: dayAt(pauseStart(change), zone), back: dayAt(until, zone) };
+}
+
+/** The days of a pause that count towards the most in a year, or null for none. */
+function countedSpan(change: ChangeRow, zone: string): PauseSpan | null {
+  if (!change.pause_counts) return null;
+  const span = spanOf(change, zone);
+  if (!change.counts_until) return span;
+  const back = Math.min(span.back, dayAt(change.counts_until, zone));
+  return back > span.from ? { from: span.from, back } : null;
+}
+
+/** The day a pause's length is judged from: its first, or the day its special reason began. */
+export const judgedFrom = (change: ChangeRow, zone: string): Day =>
+  dayAt(change.special_from ?? pauseStart(change), zone);
+
+/** A day somebody typed: a real one. */
+export function dayIn(value: string, field: string): Day {
+  if (!parseLocalDate(value)) throw new ValidationError("Choose a day", { field, rule: "day" });
+  return dayOf(value);
+}
+
+/**
+ * Refuses days no pause can have, before any rule is asked of them: a start after the last day one
+ * may be planned for, and one longer than the provider takes. `running`: counted from today.
+ */
+export function holdDays(span: { from: Day; back: Day | null }, today: Day, running = false): void {
+  const latest = today + LOOK_AHEAD_DAYS;
+  if (span.from > latest) {
+    throw new ValidationError(`Choose a day up to ${dateOf(latest)}`, {
+      field: "startsOn",
+      rule: "day",
+    });
+  }
+  const from = running ? Math.max(span.from, today) : span.from;
+  if (span.back !== null && span.back - from > MAX_PAUSE_DAYS) {
+    throw new ValidationError(`A pause is at most ${MAX_PAUSE_DAYS} days at a time`, {
+      field: "backOn",
+      rule: "pause_length",
+      max: MAX_PAUSE_DAYS,
+    });
+  }
 }
 
 /** The business's special reasons now, in its order. */
@@ -216,9 +261,8 @@ export async function pauseStanding(
       joined: dayAt(row.starts_at ?? row.created_at, zone),
       contract: contract && at(contract) > at(now) ? dayAt(contract, zone) : null,
       others: changes
-        .filter((c) => c.pause_counts && c.id !== pause?.id)
-        .filter((c) => c.state === "applied" || isOpen(c, now))
-        .map((c) => spanOf(c, zone)),
+        .filter((c) => c.id !== pause?.id && (c.state === "applied" || isOpen(c, now)))
+        .flatMap((c) => countedSpan(c, zone) ?? []),
       payments: [...moments.keys()],
     },
     moments,
@@ -373,19 +417,21 @@ export async function figuresToEnd(
   const until = today
     ? ctx.now
     : ((terms.starts === "payment" ? s.moments.get(back) : null) ?? startOfDay(back, zone));
-  const fee = kept ? feeBy(kept.fee, kept.price, span.from, back) : 0;
+  const fee = kept ? keptFeeBy(kept, span.from, back) : 0;
   const feeAt: PauseFigures["feeAt"] = [];
   let by = taken;
   if (kept && !today) {
     for (const moment of feeMoments(kept, pauseStart(pause), until)) {
       if (at(moment) <= at(ctx.now)) continue;
-      const due = feeBy(kept.fee, kept.price, span.from, dayAt(moment, zone));
+      const due = keptFeeBy(kept, span.from, dayAt(moment, zone));
       if (due > by) feeAt.push({ at: moment, amount: due - by });
       by = Math.max(by, due);
     }
   }
   const rest = Math.max(0, fee - by);
   const others = s.charges.reduce((sum, c) => sum + c.amount, 0);
+  // Of these days, the ones that count.
+  const counted = countedSpan({ ...pause, pause_until: until, end_moved_to: null }, zone);
   const was = pause.contract_was;
   const contractTo =
     pause.contract_to && was ? contractWith(was, true, span, pauseStart(pause), zone) : null;
@@ -404,7 +450,7 @@ export async function figuresToEnd(
     },
     contractEndsOn: contractTo ? dateOf(dayAt(contractTo, zone)) : null,
     contractTo,
-    left: pause.pause_counts ? leftOf(terms, span, facts.others, "after") : null,
+    left: counted ? leftOf(terms, counted, facts.others, "after") : null,
   };
 }
 

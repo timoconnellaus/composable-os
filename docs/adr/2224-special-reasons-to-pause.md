@@ -19,9 +19,12 @@ sometimes with a certificate. The reason is about somebody's health.
 3. **It is outside the yearly limit**, and of the plan's rules only money owed still applies.
 4. **No set end** is a year at the provider, which takes no pause without one. The host moves it on each
    month until somebody ends it.
-5. **Who reads the reason**: the member, whoever pays for them, and staff with `subscriptions:manage`.
+5. **Asked for while an ordinary pause runs**, it applies from staff's yes. The days before keep the
+   plan's fee and count towards the year; those after are the reason's. Let off the fee once, a pause
+   stays free.
+6. **Who reads the reason**: the member, whoever pays for them, and staff with `subscriptions:manage`.
    Any other staff read only that it is paused and until when. The audit log leaves it out, and it goes
-   when the person is erased.
+   when the person is erased, with the photo that proves it, whoever sent it.
 
 ## Consequences
 

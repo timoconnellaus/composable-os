@@ -9,6 +9,7 @@
 //   subscription.pauseAsks, .pauseAnswer
 //                             staff (subscriptions:manage): who waits for an answer, and the answer
 //   subscription.pauseSweep   the host's cron: fees, and pauses with no set end
+//   subscription.pauseRelease the host's follow-up: the bookings inside a pause the provider has
 //
 // None takes a price or moves a subscription: the provider's verified events do that. Going past a
 // rule, a special reason, no set end and an exact moment are a person's on the staff only.
@@ -32,6 +33,7 @@ import {
   takeBackPauseAsk,
 } from "../subscriptions/pause-asks.ts";
 import { pausingAnswer } from "../subscriptions/pause-read.ts";
+import { releaseInPause } from "../subscriptions/pause-release.ts";
 import { comeBack, movePause, startPause, sweepPauses } from "../subscriptions/pausing.ts";
 import { subscriptionForChange } from "../subscriptions/subscriptions.ts";
 
@@ -375,6 +377,8 @@ export const subscriptionPauseUntil = defineOperation({
     backOn: output.backOn,
     ...(input.anyway ? { anyway: input.anyway.rules } : {}),
   }),
+  // Why staff went past a rule (`anyway.reason`), as for subscription.pause.
+  auditRedact: ["reason"],
   async handler(input, ctx) {
     return movePause(ctx, await subscriptionForChange(ctx, input.id), input);
   },
@@ -475,7 +479,8 @@ export const subscriptionPauseAnswer = defineOperation({
   audiences: ["staff"],
   actors: ["human"],
   mcp: { expose: false },
-  auditRedact: ["answer"],
+  // What they are told, and why staff went past a rule (`anyway.reason`).
+  auditRedact: ["answer", "reason"],
   async handler(input, ctx) {
     return answerPauseAsk(ctx, input);
   },
@@ -503,6 +508,27 @@ export const subscriptionPauseSweep = defineOperation({
   },
 });
 
+export const subscriptionPauseRelease = defineOperation({
+  name: "subscription.pauseRelease",
+  description:
+    "The host's follow-up for a pause the payment provider has: cancels the next bookings inside it " +
+    "that the subscription pays for, as the business's, until none is left. The host's own cron only.",
+  input: z.object({ id: z.string().min(1).max(64).describe("The pause (its changeId)") }),
+  output: z.object({ released: z.number(), left: z.boolean() }),
+  permission: "subscriptions:manage",
+  risk: "write",
+  actors: ["automation"],
+  // The host carrying out what a person confirmed: never queued under a floor.
+  hostStep: true,
+  mcp: { expose: false },
+  async handler(input, ctx) {
+    if (ctx.origin.surface !== "system") {
+      throw new ForbiddenError("Only the host's own cron does this");
+    }
+    return releaseInPause(ctx, input.id);
+  },
+});
+
 export const subscriptionPausingOperations = [
   subscriptionPausing,
   subscriptionPause,
@@ -512,4 +538,5 @@ export const subscriptionPausingOperations = [
   subscriptionPauseAsks,
   subscriptionPauseAnswer,
   subscriptionPauseSweep,
+  subscriptionPauseRelease,
 ];

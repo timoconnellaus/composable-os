@@ -1190,6 +1190,7 @@ export async function queueEraseOrders(ctx: HandlerContext, s: StoreSubject): Pr
         end_error: null,
         pause_special: null,
         pause_let_past: null,
+        move_keep: null,
         updated_at: ctx.now,
       })
       .where("subscription_id", "in", (eb) =>
