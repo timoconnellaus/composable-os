@@ -183,7 +183,7 @@ export function SideSearch({
     Math.max(MAX_RECORDS_BESIDE_PAGES, MAX_RESULTS - pages.length),
   );
   const shownPages = pages.slice(0, MAX_RESULTS - shownRecords.length);
-  const listed = new Set(shownRecords.map((hit) => `${hit.object}:${hit.id}`));
+  const listed = new Set(found.map((hit) => `${hit.object}:${hit.id}`));
   const shownRelated =
     paused === typed && paused.length >= RELATED_MIN_CHARS
       ? (related.data ?? []).filter((hit) => !listed.has(`${hit.object}:${hit.id}`))
@@ -192,7 +192,10 @@ export function SideSearch({
   const waiting =
     records !== null &&
     typed !== "" &&
-    (hits.isFetching || related.isFetching || debounced !== typed);
+    (hits.isFetching ||
+      related.isFetching ||
+      debounced !== typed ||
+      (Boolean(records.related) && typed.length >= RELATED_MIN_CHARS && paused !== typed));
   const count = shownRecords.length + shownPages.length;
 
   const go = (href: string) => {
