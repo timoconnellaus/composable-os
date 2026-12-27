@@ -77,8 +77,6 @@ export function UserMenu({
   const [confirming, setConfirming] = useState(false);
 
   async function signOut() {
-    // What this tab kept for a refresh (a program's unsaved change) is this person's alone.
-    window.sessionStorage.clear();
     if (signOutUrl) {
       window.location.assign(signOutUrl);
       return;
