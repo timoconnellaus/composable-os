@@ -1,6 +1,6 @@
 // What members see of a challenge, beside the editor and live as it is typed (stage 184). A picture
 // from the pack's own words (`previewOf`): who may join and what counts is the host's.
-// Drawn from the mock-up .kim/mockups/gym/challenges/gym-screens.html, "New challenge".
+// Drawn from the mock-up .kim/mockups/gym/community/gym-screens.html, "New challenge".
 import type { previewOf } from "@composable-os/pack-community/client";
 import { t } from "@composable-os/pack-community/messages";
 import { TrophyIcon } from "lucide-react";

@@ -2,7 +2,7 @@
 // what they get, as sentences on one page, with what members see beside it. What is rarely set sits
 // behind a "+" link. It holds what is typed (the pack's challenge-form.ts) and saves it whole; what
 // is refused is the host's. Drawn from the mock-up
-// .kim/mockups/gym/challenges/gym-screens.html, "New challenge".
+// .kim/mockups/gym/community/gym-screens.html, "New challenge".
 import { formatMajor } from "@composable-os/client";
 import {
   type ChallengeForm,

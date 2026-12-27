@@ -426,6 +426,10 @@ describe("at the end", () => {
       staff(),
     );
     expect(credit.balance).toBe(2000);
+    // Written down as not given, it can be given again; the credit is staff's own to take back.
+    await tool("undoPrize", { entryId: entryIds[0] });
+    expect((await people(id))[0]?.prizeAt).toBeNull();
+    expect((await tool("givePrizes", { challengeId: id, entryIds })).given).toBe(1);
     await expect(tool("shoutOutChallenge", { challengeId: id })).rejects.toThrow("nobody");
     await tool("showMe", { inShoutOuts: true }, as(priya));
     await tool("showMe", { inShoutOuts: true }, as(tom));

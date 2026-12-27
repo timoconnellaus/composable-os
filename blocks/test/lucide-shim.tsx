@@ -36,6 +36,7 @@ export const Heart = (_: IconProps) => createElement("rn-icon", { "data-icon": "
 export const MessageCircle = (_: IconProps) =>
   createElement("rn-icon", { "data-icon": "message-circle" });
 export const SquarePen = (_: IconProps) => createElement("rn-icon", { "data-icon": "square-pen" });
+export const Trophy = (_: IconProps) => createElement("rn-icon", { "data-icon": "trophy" });
 export const Users = (_: IconProps) => createElement("rn-icon", { "data-icon": "users" });
 export const Download = (_: IconProps) => createElement("rn-icon", { "data-icon": "download" });
 export const FileText = (_: IconProps) => createElement("rn-icon", { "data-icon": "file-text" });

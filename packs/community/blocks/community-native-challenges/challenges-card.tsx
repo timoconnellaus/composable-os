@@ -3,7 +3,7 @@
 //
 //   communityPart({ …, cards: [challengesCard({ community, pay, photos, mediaUrl })] })
 //
-// Drawn from the mock-up .kim/mockups/gym/challenges/member-app.html (Home).
+// Drawn from the mock-up .kim/mockups/gym/community/member-app.html (Home).
 import {
   type Challenge,
   peopleWords,

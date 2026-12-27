@@ -2,7 +2,7 @@
 // get and what it costs, with Join along the foot; once in, a ring of how far along they are, the
 // board, what counted and what they added. Nobody is told they are behind. It holds no data:
 // challenge-page.tsx gives it. Drawn from the mock-up
-// .kim/mockups/gym/challenges/member-app.html.
+// .kim/mockups/gym/community/member-app.html.
 import { dateIn, formatDay, type ShownPhoto } from "@composable-os/client";
 import {
   amountWords,
