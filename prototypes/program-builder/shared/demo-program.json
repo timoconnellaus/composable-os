@@ -1,0 +1,8162 @@
+{
+ "note": "Made-up demo data.",
+ "exercises": [
+  {
+   "id": "back-squat",
+   "name": "Back squat",
+   "group": "Legs"
+  },
+  {
+   "id": "front-squat",
+   "name": "Front squat",
+   "group": "Legs"
+  },
+  {
+   "id": "goblet-squat",
+   "name": "Goblet squat",
+   "group": "Legs"
+  },
+  {
+   "id": "box-squat",
+   "name": "Box squat",
+   "group": "Legs"
+  },
+  {
+   "id": "split-squat",
+   "name": "Split squat",
+   "group": "Legs"
+  },
+  {
+   "id": "bulgarian-split-squat",
+   "name": "Bulgarian split squat",
+   "group": "Legs"
+  },
+  {
+   "id": "walking-lunge",
+   "name": "Walking lunge",
+   "group": "Legs"
+  },
+  {
+   "id": "reverse-lunge",
+   "name": "Reverse lunge",
+   "group": "Legs"
+  },
+  {
+   "id": "step-up",
+   "name": "Step-up",
+   "group": "Legs"
+  },
+  {
+   "id": "leg-press",
+   "name": "Leg press",
+   "group": "Legs"
+  },
+  {
+   "id": "leg-curl",
+   "name": "Leg curl",
+   "group": "Legs"
+  },
+  {
+   "id": "leg-extension",
+   "name": "Leg extension",
+   "group": "Legs"
+  },
+  {
+   "id": "calf-raise",
+   "name": "Calf raise",
+   "group": "Legs"
+  },
+  {
+   "id": "deadlift",
+   "name": "Deadlift",
+   "group": "Hinge"
+  },
+  {
+   "id": "romanian-deadlift",
+   "name": "Romanian deadlift",
+   "group": "Hinge"
+  },
+  {
+   "id": "trap-bar-deadlift",
+   "name": "Trap bar deadlift",
+   "group": "Hinge"
+  },
+  {
+   "id": "hip-thrust",
+   "name": "Hip thrust",
+   "group": "Hinge"
+  },
+  {
+   "id": "kettlebell-swing",
+   "name": "Kettlebell swing",
+   "group": "Hinge"
+  },
+  {
+   "id": "good-morning",
+   "name": "Good morning",
+   "group": "Hinge"
+  },
+  {
+   "id": "back-extension",
+   "name": "Back extension",
+   "group": "Hinge"
+  },
+  {
+   "id": "nordic-curl",
+   "name": "Nordic curl",
+   "group": "Hinge"
+  },
+  {
+   "id": "bench-press",
+   "name": "Bench press",
+   "group": "Push"
+  },
+  {
+   "id": "close-grip-bench-press",
+   "name": "Close-grip bench press",
+   "group": "Push"
+  },
+  {
+   "id": "incline-dumbbell-press",
+   "name": "Incline dumbbell press",
+   "group": "Push"
+  },
+  {
+   "id": "dumbbell-bench-press",
+   "name": "Dumbbell bench press",
+   "group": "Push"
+  },
+  {
+   "id": "overhead-press",
+   "name": "Overhead press",
+   "group": "Push"
+  },
+  {
+   "id": "push-press",
+   "name": "Push press",
+   "group": "Push"
+  },
+  {
+   "id": "dumbbell-shoulder-press",
+   "name": "Dumbbell shoulder press",
+   "group": "Push"
+  },
+  {
+   "id": "dip",
+   "name": "Dip",
+   "group": "Push"
+  },
+  {
+   "id": "push-up",
+   "name": "Push-up",
+   "group": "Push"
+  },
+  {
+   "id": "lateral-raise",
+   "name": "Lateral raise",
+   "group": "Push"
+  },
+  {
+   "id": "triceps-pushdown",
+   "name": "Triceps pushdown",
+   "group": "Push"
+  },
+  {
+   "id": "pull-up",
+   "name": "Pull-up",
+   "group": "Pull"
+  },
+  {
+   "id": "chin-up",
+   "name": "Chin-up",
+   "group": "Pull"
+  },
+  {
+   "id": "lat-pulldown",
+   "name": "Lat pulldown",
+   "group": "Pull"
+  },
+  {
+   "id": "barbell-row",
+   "name": "Barbell row",
+   "group": "Pull"
+  },
+  {
+   "id": "one-arm-dumbbell-row",
+   "name": "One-arm dumbbell row",
+   "group": "Pull"
+  },
+  {
+   "id": "seated-cable-row",
+   "name": "Seated cable row",
+   "group": "Pull"
+  },
+  {
+   "id": "ring-row",
+   "name": "Ring row",
+   "group": "Pull"
+  },
+  {
+   "id": "face-pull",
+   "name": "Face pull",
+   "group": "Pull"
+  },
+  {
+   "id": "band-pull-apart",
+   "name": "Band pull-apart",
+   "group": "Pull"
+  },
+  {
+   "id": "hammer-curl",
+   "name": "Hammer curl",
+   "group": "Pull"
+  },
+  {
+   "id": "biceps-curl",
+   "name": "Biceps curl",
+   "group": "Pull"
+  },
+  {
+   "id": "plank",
+   "name": "Plank",
+   "group": "Trunk"
+  },
+  {
+   "id": "side-plank",
+   "name": "Side plank",
+   "group": "Trunk"
+  },
+  {
+   "id": "hollow-hold",
+   "name": "Hollow hold",
+   "group": "Trunk"
+  },
+  {
+   "id": "dead-bug",
+   "name": "Dead bug",
+   "group": "Trunk"
+  },
+  {
+   "id": "pallof-press",
+   "name": "Pallof press",
+   "group": "Trunk"
+  },
+  {
+   "id": "hanging-knee-raise",
+   "name": "Hanging knee raise",
+   "group": "Trunk"
+  },
+  {
+   "id": "toes-to-bar",
+   "name": "Toes to bar",
+   "group": "Trunk"
+  },
+  {
+   "id": "sit-up",
+   "name": "Sit-up",
+   "group": "Trunk"
+  },
+  {
+   "id": "farmer-carry",
+   "name": "Farmer carry",
+   "group": "Carry"
+  },
+  {
+   "id": "suitcase-carry",
+   "name": "Suitcase carry",
+   "group": "Carry"
+  },
+  {
+   "id": "sled-push",
+   "name": "Sled push",
+   "group": "Carry"
+  },
+  {
+   "id": "run",
+   "name": "Run",
+   "group": "Engine"
+  },
+  {
+   "id": "row-erg",
+   "name": "Row erg",
+   "group": "Engine"
+  },
+  {
+   "id": "bike-erg",
+   "name": "Bike erg",
+   "group": "Engine"
+  },
+  {
+   "id": "ski-erg",
+   "name": "Ski erg",
+   "group": "Engine"
+  },
+  {
+   "id": "burpee",
+   "name": "Burpee",
+   "group": "Engine"
+  },
+  {
+   "id": "box-jump",
+   "name": "Box jump",
+   "group": "Engine"
+  },
+  {
+   "id": "wall-ball",
+   "name": "Wall ball",
+   "group": "Engine"
+  },
+  {
+   "id": "thruster",
+   "name": "Thruster",
+   "group": "Engine"
+  },
+  {
+   "id": "double-under",
+   "name": "Double under",
+   "group": "Engine"
+  },
+  {
+   "id": "power-clean",
+   "name": "Power clean",
+   "group": "Olympic"
+  },
+  {
+   "id": "hang-power-clean",
+   "name": "Hang power clean",
+   "group": "Olympic"
+  },
+  {
+   "id": "power-snatch",
+   "name": "Power snatch",
+   "group": "Olympic"
+  },
+  {
+   "id": "clean-and-jerk",
+   "name": "Clean and jerk",
+   "group": "Olympic"
+  },
+  {
+   "id": "hip-opener",
+   "name": "Hip opener",
+   "group": "Warm-up"
+  },
+  {
+   "id": "world-s-greatest-stretch",
+   "name": "World's greatest stretch",
+   "group": "Warm-up"
+  },
+  {
+   "id": "glute-bridge",
+   "name": "Glute bridge",
+   "group": "Warm-up"
+  },
+  {
+   "id": "bird-dog",
+   "name": "Bird dog",
+   "group": "Warm-up"
+  },
+  {
+   "id": "scapular-pull-up",
+   "name": "Scapular pull-up",
+   "group": "Warm-up"
+  },
+  {
+   "id": "ankle-rock",
+   "name": "Ankle rock",
+   "group": "Warm-up"
+  },
+  {
+   "id": "thoracic-rotation",
+   "name": "Thoracic rotation",
+   "group": "Warm-up"
+  }
+ ],
+ "phases": [
+  {
+   "id": "base",
+   "name": "Base"
+  },
+  {
+   "id": "build",
+   "name": "Build"
+  },
+  {
+   "id": "peak",
+   "name": "Peak"
+  },
+  {
+   "id": "deload",
+   "name": "Deload"
+  },
+  {
+   "id": "test",
+   "name": "Test"
+  }
+ ],
+ "progressions": [
+  {
+   "id": "pull-up",
+   "name": "Pull-up",
+   "levels": [
+    {
+     "exercise": "ring-row"
+    },
+    {
+     "exercise": "lat-pulldown"
+    },
+    {
+     "exercise": "chin-up"
+    },
+    {
+     "exercise": "pull-up"
+    }
+   ]
+  }
+ ],
+ "bests": {
+  "back-squat": 140,
+  "bench-press": 100,
+  "deadlift": 170,
+  "front-squat": 115,
+  "overhead-press": 62.5
+ },
+ "programs": [
+  {
+   "title": "Winter strength",
+   "kind": "client",
+   "layout": {
+    "weeks": [
+     {
+      "sessions": [
+       {
+        "name": "Squat day",
+        "focus": "Squat strength",
+        "warmup": {
+         "text": "5 min easy bike",
+         "exercises": [
+          {
+           "exercise": "hip-opener",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 8
+            }
+           ],
+           "eachSide": true
+          },
+          {
+           "exercise": "glute-bridge",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 12
+            }
+           ]
+          },
+          {
+           "exercise": "ankle-rock",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 10
+            }
+           ],
+           "eachSide": true
+          }
+         ]
+        },
+        "blocks": [
+         {
+          "label": "A",
+          "name": "Strength",
+          "items": [
+           {
+            "kind": "all",
+            "label": "A1",
+            "exercises": [
+             {
+              "exercise": "back-squat",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 8,
+                "percent": 67.5,
+                "load": 95,
+                "rest": 180,
+                "tempo": "31X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 8,
+                "percent": 67.5,
+                "load": 95,
+                "rest": 180,
+                "tempo": "31X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 8,
+                "percent": 67.5,
+                "load": 95,
+                "rest": 180,
+                "tempo": "31X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 8,
+                "percent": 67.5,
+                "load": 95,
+                "rest": 180,
+                "tempo": "31X1"
+               }
+              ],
+              "note": "Brace before you unrack"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "B",
+          "name": "Superset",
+          "format": {
+           "kind": "rounds",
+           "rounds": 3,
+           "rest": 90
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "B1",
+            "exercises": [
+             {
+              "exercise": "romanian-deadlift",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 8,
+                "repsMax": 10,
+                "load": 70,
+                "rpe": 7
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "B2",
+            "exercises": [
+             {
+              "exercise": "pull-up",
+              "sets": [
+               {
+                "kind": "max",
+                "of": "reps",
+                "rpe": 8
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "C",
+          "name": "Accessories",
+          "items": [
+           {
+            "kind": "all",
+            "label": "C1",
+            "exercises": [
+             {
+              "exercise": "bulgarian-split-squat",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 10,
+                "load": 14,
+                "rest": 60
+               },
+               {
+                "kind": "reps",
+                "reps": 10,
+                "load": 14,
+                "rest": 60
+               },
+               {
+                "kind": "reps",
+                "reps": 10,
+                "load": 14,
+                "rest": 60
+               }
+              ],
+              "eachSide": true
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "C2",
+            "exercises": [
+             {
+              "exercise": "side-plank",
+              "sets": [
+               {
+                "kind": "hold",
+                "seconds": 30,
+                "rest": 30
+               },
+               {
+                "kind": "hold",
+                "seconds": 30,
+                "rest": 30
+               },
+               {
+                "kind": "hold",
+                "seconds": 30,
+                "rest": 30
+               }
+              ],
+              "eachSide": true
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "name": "Bench day",
+        "focus": "Pressing strength",
+        "warmup": {
+         "text": "3 min easy row",
+         "exercises": [
+          {
+           "exercise": "band-pull-apart",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 15
+            }
+           ]
+          },
+          {
+           "exercise": "scapular-pull-up",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 8
+            }
+           ]
+          }
+         ]
+        },
+        "blocks": [
+         {
+          "label": "A",
+          "name": "Strength",
+          "items": [
+           {
+            "kind": "all",
+            "label": "A1",
+            "exercises": [
+             {
+              "exercise": "bench-press",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 8,
+                "percent": 67.5,
+                "load": 67.5,
+                "rest": 180,
+                "tempo": "21X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 8,
+                "percent": 67.5,
+                "load": 67.5,
+                "rest": 180,
+                "tempo": "21X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 8,
+                "percent": 67.5,
+                "load": 67.5,
+                "rest": 180,
+                "tempo": "21X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 8,
+                "percent": 67.5,
+                "load": 67.5,
+                "rest": 180,
+                "tempo": "21X1"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "B",
+          "name": "Superset",
+          "format": {
+           "kind": "rounds",
+           "rounds": 3,
+           "rest": 90
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "B1",
+            "exercises": [
+             {
+              "exercise": "barbell-row",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 8,
+                "load": 55,
+                "rpe": 7.5
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "B2",
+            "exercises": [
+             {
+              "exercise": "dumbbell-shoulder-press",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 10,
+                "repsMax": 12,
+                "load": 16
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "C",
+          "name": "Accessories",
+          "items": [
+           {
+            "kind": "all",
+            "label": "C1",
+            "exercises": [
+             {
+              "exercise": "face-pull",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 15,
+                "rest": 45
+               },
+               {
+                "kind": "reps",
+                "reps": 15,
+                "rest": 45
+               },
+               {
+                "kind": "reps",
+                "reps": 15,
+                "rest": 45
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "C2",
+            "exercises": [
+             {
+              "exercise": "triceps-pushdown",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 12,
+                "rpe": 8,
+                "rest": 45
+               },
+               {
+                "kind": "reps",
+                "reps": 12,
+                "rpe": 8,
+                "rest": 45
+               },
+               {
+                "kind": "reps",
+                "reps": 12,
+                "rpe": 8,
+                "rest": 45
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "C3",
+            "exercises": [
+             {
+              "exercise": "farmer-carry",
+              "sets": [
+               {
+                "kind": "distance",
+                "metres": 40,
+                "load": 24,
+                "rest": 60
+               },
+               {
+                "kind": "distance",
+                "metres": 40,
+                "load": 24,
+                "rest": 60
+               },
+               {
+                "kind": "distance",
+                "metres": 40,
+                "load": 24,
+                "rest": 60
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "name": "Deadlift day",
+        "focus": "Pulling strength",
+        "warmup": {
+         "exercises": [
+          {
+           "exercise": "bird-dog",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 8
+            }
+           ],
+           "eachSide": true
+          },
+          {
+           "exercise": "world-s-greatest-stretch",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 5
+            }
+           ],
+           "eachSide": true
+          }
+         ]
+        },
+        "blocks": [
+         {
+          "label": "A",
+          "name": "Strength",
+          "items": [
+           {
+            "kind": "all",
+            "label": "A1",
+            "exercises": [
+             {
+              "exercise": "deadlift",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 8,
+                "percent": 67.5,
+                "load": 115,
+                "rest": 180
+               },
+               {
+                "kind": "reps",
+                "reps": 8,
+                "percent": 67.5,
+                "load": 115,
+                "rest": 180
+               },
+               {
+                "kind": "reps",
+                "reps": 8,
+                "percent": 67.5,
+                "load": 115,
+                "rest": 180
+               },
+               {
+                "kind": "reps",
+                "reps": 8,
+                "percent": 67.5,
+                "load": 115,
+                "rest": 180
+               }
+              ],
+              "coachNote": {
+               "text": "Watch the lower back on the last reps. Stop the set if it rounds."
+              }
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "B",
+          "name": "Superset",
+          "format": {
+           "kind": "rounds",
+           "rounds": 3,
+           "rest": 75
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "B1",
+            "exercises": [
+             {
+              "exercise": "front-squat",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 6,
+                "load": 60,
+                "rpe": 7
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "B2",
+            "exercises": [
+             {
+              "exercise": "chin-up",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 5,
+                "repsMax": 8
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "C",
+          "name": "Finisher",
+          "format": {
+           "kind": "intervals",
+           "rounds": 6,
+           "work": 30,
+           "rest": 60
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "C1",
+            "exercises": [
+             {
+              "exercise": "bike-erg",
+              "sets": [
+               {
+                "kind": "time",
+                "seconds": 30,
+                "rpe": 8
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "sessions": [
+       {
+        "name": "Squat day",
+        "focus": "Squat strength",
+        "warmup": {
+         "text": "5 min easy bike",
+         "exercises": [
+          {
+           "exercise": "hip-opener",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 8
+            }
+           ],
+           "eachSide": true
+          },
+          {
+           "exercise": "glute-bridge",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 12
+            }
+           ]
+          },
+          {
+           "exercise": "ankle-rock",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 10
+            }
+           ],
+           "eachSide": true
+          }
+         ]
+        },
+        "blocks": [
+         {
+          "label": "A",
+          "name": "Strength",
+          "items": [
+           {
+            "kind": "all",
+            "label": "A1",
+            "exercises": [
+             {
+              "exercise": "back-squat",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 8,
+                "percent": 70,
+                "load": 97.5,
+                "rest": 180,
+                "tempo": "31X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 8,
+                "percent": 70,
+                "load": 97.5,
+                "rest": 180,
+                "tempo": "31X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 8,
+                "percent": 70,
+                "load": 97.5,
+                "rest": 180,
+                "tempo": "31X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 8,
+                "percent": 70,
+                "load": 97.5,
+                "rest": 180,
+                "tempo": "31X1"
+               }
+              ],
+              "note": "Brace before you unrack"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "B",
+          "name": "Superset",
+          "format": {
+           "kind": "rounds",
+           "rounds": 3,
+           "rest": 90
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "B1",
+            "exercises": [
+             {
+              "exercise": "romanian-deadlift",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 8,
+                "repsMax": 10,
+                "load": 72.5,
+                "rpe": 7
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "B2",
+            "exercises": [
+             {
+              "exercise": "pull-up",
+              "sets": [
+               {
+                "kind": "max",
+                "of": "reps",
+                "rpe": 8
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "C",
+          "name": "Accessories",
+          "items": [
+           {
+            "kind": "all",
+            "label": "C1",
+            "exercises": [
+             {
+              "exercise": "bulgarian-split-squat",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 10,
+                "load": 14,
+                "rest": 60
+               },
+               {
+                "kind": "reps",
+                "reps": 10,
+                "load": 14,
+                "rest": 60
+               },
+               {
+                "kind": "reps",
+                "reps": 10,
+                "load": 14,
+                "rest": 60
+               }
+              ],
+              "eachSide": true
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "C2",
+            "exercises": [
+             {
+              "exercise": "side-plank",
+              "sets": [
+               {
+                "kind": "hold",
+                "seconds": 35,
+                "rest": 30
+               },
+               {
+                "kind": "hold",
+                "seconds": 35,
+                "rest": 30
+               },
+               {
+                "kind": "hold",
+                "seconds": 35,
+                "rest": 30
+               }
+              ],
+              "eachSide": true
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "name": "Bench day",
+        "focus": "Pressing strength",
+        "warmup": {
+         "text": "3 min easy row",
+         "exercises": [
+          {
+           "exercise": "band-pull-apart",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 15
+            }
+           ]
+          },
+          {
+           "exercise": "scapular-pull-up",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 8
+            }
+           ]
+          }
+         ]
+        },
+        "blocks": [
+         {
+          "label": "A",
+          "name": "Strength",
+          "items": [
+           {
+            "kind": "all",
+            "label": "A1",
+            "exercises": [
+             {
+              "exercise": "bench-press",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 8,
+                "percent": 70,
+                "load": 70,
+                "rest": 180,
+                "tempo": "21X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 8,
+                "percent": 70,
+                "load": 70,
+                "rest": 180,
+                "tempo": "21X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 8,
+                "percent": 70,
+                "load": 70,
+                "rest": 180,
+                "tempo": "21X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 8,
+                "percent": 70,
+                "load": 70,
+                "rest": 180,
+                "tempo": "21X1"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "B",
+          "name": "Superset",
+          "format": {
+           "kind": "rounds",
+           "rounds": 3,
+           "rest": 90
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "B1",
+            "exercises": [
+             {
+              "exercise": "barbell-row",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 8,
+                "load": 57.5,
+                "rpe": 7.5
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "B2",
+            "exercises": [
+             {
+              "exercise": "dumbbell-shoulder-press",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 10,
+                "repsMax": 12,
+                "load": 16
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "C",
+          "name": "Accessories",
+          "items": [
+           {
+            "kind": "all",
+            "label": "C1",
+            "exercises": [
+             {
+              "exercise": "face-pull",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 15,
+                "rest": 45
+               },
+               {
+                "kind": "reps",
+                "reps": 15,
+                "rest": 45
+               },
+               {
+                "kind": "reps",
+                "reps": 15,
+                "rest": 45
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "C2",
+            "exercises": [
+             {
+              "exercise": "triceps-pushdown",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 12,
+                "rpe": 8,
+                "rest": 45
+               },
+               {
+                "kind": "reps",
+                "reps": 12,
+                "rpe": 8,
+                "rest": 45
+               },
+               {
+                "kind": "reps",
+                "reps": 12,
+                "rpe": 8,
+                "rest": 45
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "C3",
+            "exercises": [
+             {
+              "exercise": "farmer-carry",
+              "sets": [
+               {
+                "kind": "distance",
+                "metres": 40,
+                "load": 24,
+                "rest": 60
+               },
+               {
+                "kind": "distance",
+                "metres": 40,
+                "load": 24,
+                "rest": 60
+               },
+               {
+                "kind": "distance",
+                "metres": 40,
+                "load": 24,
+                "rest": 60
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "name": "Deadlift day",
+        "focus": "Pulling strength",
+        "warmup": {
+         "exercises": [
+          {
+           "exercise": "bird-dog",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 8
+            }
+           ],
+           "eachSide": true
+          },
+          {
+           "exercise": "world-s-greatest-stretch",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 5
+            }
+           ],
+           "eachSide": true
+          }
+         ]
+        },
+        "blocks": [
+         {
+          "label": "A",
+          "name": "Strength",
+          "items": [
+           {
+            "kind": "all",
+            "label": "A1",
+            "exercises": [
+             {
+              "exercise": "deadlift",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 8,
+                "percent": 70,
+                "load": 120,
+                "rest": 180
+               },
+               {
+                "kind": "reps",
+                "reps": 8,
+                "percent": 70,
+                "load": 120,
+                "rest": 180
+               },
+               {
+                "kind": "reps",
+                "reps": 8,
+                "percent": 70,
+                "load": 120,
+                "rest": 180
+               },
+               {
+                "kind": "reps",
+                "reps": 8,
+                "percent": 70,
+                "load": 120,
+                "rest": 180
+               }
+              ],
+              "coachNote": {
+               "text": "Watch the lower back on the last reps. Stop the set if it rounds."
+              }
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "B",
+          "name": "Superset",
+          "format": {
+           "kind": "rounds",
+           "rounds": 3,
+           "rest": 75
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "B1",
+            "exercises": [
+             {
+              "exercise": "front-squat",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 6,
+                "load": 62.5,
+                "rpe": 7
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "B2",
+            "exercises": [
+             {
+              "exercise": "chin-up",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 5,
+                "repsMax": 8
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "C",
+          "name": "Finisher",
+          "format": {
+           "kind": "intervals",
+           "rounds": 6,
+           "work": 30,
+           "rest": 60
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "C1",
+            "exercises": [
+             {
+              "exercise": "bike-erg",
+              "sets": [
+               {
+                "kind": "time",
+                "seconds": 30,
+                "rpe": 8
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "sessions": [
+       {
+        "name": "Squat day",
+        "focus": "Squat strength",
+        "warmup": {
+         "text": "5 min easy bike",
+         "exercises": [
+          {
+           "exercise": "hip-opener",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 8
+            }
+           ],
+           "eachSide": true
+          },
+          {
+           "exercise": "glute-bridge",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 12
+            }
+           ]
+          },
+          {
+           "exercise": "ankle-rock",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 10
+            }
+           ],
+           "eachSide": true
+          }
+         ]
+        },
+        "blocks": [
+         {
+          "label": "A",
+          "name": "Strength",
+          "items": [
+           {
+            "kind": "all",
+            "label": "A1",
+            "exercises": [
+             {
+              "exercise": "back-squat",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 8,
+                "percent": 72.5,
+                "load": 102.5,
+                "rest": 180,
+                "tempo": "31X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 8,
+                "percent": 72.5,
+                "load": 102.5,
+                "rest": 180,
+                "tempo": "31X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 8,
+                "percent": 72.5,
+                "load": 102.5,
+                "rest": 180,
+                "tempo": "31X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 8,
+                "percent": 72.5,
+                "load": 102.5,
+                "rest": 180,
+                "tempo": "31X1"
+               }
+              ],
+              "note": "Brace before you unrack"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "B",
+          "name": "Superset",
+          "format": {
+           "kind": "rounds",
+           "rounds": 3,
+           "rest": 90
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "B1",
+            "exercises": [
+             {
+              "exercise": "romanian-deadlift",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 8,
+                "repsMax": 10,
+                "load": 75,
+                "rpe": 7
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "B2",
+            "exercises": [
+             {
+              "exercise": "pull-up",
+              "sets": [
+               {
+                "kind": "max",
+                "of": "reps",
+                "rpe": 8
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "C",
+          "name": "Accessories",
+          "items": [
+           {
+            "kind": "all",
+            "label": "C1",
+            "exercises": [
+             {
+              "exercise": "bulgarian-split-squat",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 10,
+                "load": 14,
+                "rest": 60
+               },
+               {
+                "kind": "reps",
+                "reps": 10,
+                "load": 14,
+                "rest": 60
+               },
+               {
+                "kind": "reps",
+                "reps": 10,
+                "load": 14,
+                "rest": 60
+               }
+              ],
+              "eachSide": true
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "C2",
+            "exercises": [
+             {
+              "exercise": "side-plank",
+              "sets": [
+               {
+                "kind": "hold",
+                "seconds": 40,
+                "rest": 30
+               },
+               {
+                "kind": "hold",
+                "seconds": 40,
+                "rest": 30
+               },
+               {
+                "kind": "hold",
+                "seconds": 40,
+                "rest": 30
+               }
+              ],
+              "eachSide": true
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "name": "Bench day",
+        "focus": "Pressing strength",
+        "warmup": {
+         "text": "3 min easy row",
+         "exercises": [
+          {
+           "exercise": "band-pull-apart",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 15
+            }
+           ]
+          },
+          {
+           "exercise": "scapular-pull-up",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 8
+            }
+           ]
+          }
+         ]
+        },
+        "blocks": [
+         {
+          "label": "A",
+          "name": "Strength",
+          "items": [
+           {
+            "kind": "all",
+            "label": "A1",
+            "exercises": [
+             {
+              "exercise": "bench-press",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 8,
+                "percent": 72.5,
+                "load": 72.5,
+                "rest": 180,
+                "tempo": "21X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 8,
+                "percent": 72.5,
+                "load": 72.5,
+                "rest": 180,
+                "tempo": "21X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 8,
+                "percent": 72.5,
+                "load": 72.5,
+                "rest": 180,
+                "tempo": "21X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 8,
+                "percent": 72.5,
+                "load": 72.5,
+                "rest": 180,
+                "tempo": "21X1"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "B",
+          "name": "Superset",
+          "format": {
+           "kind": "rounds",
+           "rounds": 3,
+           "rest": 90
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "B1",
+            "exercises": [
+             {
+              "exercise": "barbell-row",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 8,
+                "load": 60,
+                "rpe": 7.5
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "B2",
+            "exercises": [
+             {
+              "exercise": "dumbbell-shoulder-press",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 10,
+                "repsMax": 12,
+                "load": 16
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "C",
+          "name": "Accessories",
+          "items": [
+           {
+            "kind": "all",
+            "label": "C1",
+            "exercises": [
+             {
+              "exercise": "face-pull",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 15,
+                "rest": 45
+               },
+               {
+                "kind": "reps",
+                "reps": 15,
+                "rest": 45
+               },
+               {
+                "kind": "reps",
+                "reps": 15,
+                "rest": 45
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "C2",
+            "exercises": [
+             {
+              "exercise": "triceps-pushdown",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 12,
+                "rpe": 8,
+                "rest": 45
+               },
+               {
+                "kind": "reps",
+                "reps": 12,
+                "rpe": 8,
+                "rest": 45
+               },
+               {
+                "kind": "reps",
+                "reps": 12,
+                "rpe": 8,
+                "rest": 45
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "C3",
+            "exercises": [
+             {
+              "exercise": "farmer-carry",
+              "sets": [
+               {
+                "kind": "distance",
+                "metres": 40,
+                "load": 24,
+                "rest": 60
+               },
+               {
+                "kind": "distance",
+                "metres": 40,
+                "load": 24,
+                "rest": 60
+               },
+               {
+                "kind": "distance",
+                "metres": 40,
+                "load": 24,
+                "rest": 60
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "name": "Deadlift day",
+        "focus": "Pulling strength",
+        "warmup": {
+         "exercises": [
+          {
+           "exercise": "bird-dog",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 8
+            }
+           ],
+           "eachSide": true
+          },
+          {
+           "exercise": "world-s-greatest-stretch",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 5
+            }
+           ],
+           "eachSide": true
+          }
+         ]
+        },
+        "blocks": [
+         {
+          "label": "A",
+          "name": "Strength",
+          "items": [
+           {
+            "kind": "all",
+            "label": "A1",
+            "exercises": [
+             {
+              "exercise": "deadlift",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 8,
+                "percent": 72.5,
+                "load": 122.5,
+                "rest": 180
+               },
+               {
+                "kind": "reps",
+                "reps": 8,
+                "percent": 72.5,
+                "load": 122.5,
+                "rest": 180
+               },
+               {
+                "kind": "reps",
+                "reps": 8,
+                "percent": 72.5,
+                "load": 122.5,
+                "rest": 180
+               },
+               {
+                "kind": "reps",
+                "reps": 8,
+                "percent": 72.5,
+                "load": 122.5,
+                "rest": 180
+               }
+              ],
+              "coachNote": {
+               "text": "Watch the lower back on the last reps. Stop the set if it rounds."
+              }
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "B",
+          "name": "Superset",
+          "format": {
+           "kind": "rounds",
+           "rounds": 3,
+           "rest": 75
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "B1",
+            "exercises": [
+             {
+              "exercise": "front-squat",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 6,
+                "load": 65,
+                "rpe": 7
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "B2",
+            "exercises": [
+             {
+              "exercise": "chin-up",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 5,
+                "repsMax": 8
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "C",
+          "name": "Finisher",
+          "format": {
+           "kind": "intervals",
+           "rounds": 6,
+           "work": 30,
+           "rest": 60
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "C1",
+            "exercises": [
+             {
+              "exercise": "bike-erg",
+              "sets": [
+               {
+                "kind": "time",
+                "seconds": 30,
+                "rpe": 8
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "sessions": [
+       {
+        "name": "Squat day",
+        "focus": "Squat strength",
+        "warmup": {
+         "text": "5 min easy bike",
+         "exercises": [
+          {
+           "exercise": "hip-opener",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 8
+            }
+           ],
+           "eachSide": true
+          },
+          {
+           "exercise": "glute-bridge",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 12
+            }
+           ]
+          },
+          {
+           "exercise": "ankle-rock",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 10
+            }
+           ],
+           "eachSide": true
+          }
+         ]
+        },
+        "blocks": [
+         {
+          "label": "A",
+          "name": "Strength",
+          "items": [
+           {
+            "kind": "all",
+            "label": "A1",
+            "exercises": [
+             {
+              "exercise": "back-squat",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 8,
+                "percent": 65,
+                "load": 90,
+                "rest": 180,
+                "tempo": "31X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 8,
+                "percent": 65,
+                "load": 90,
+                "rest": 180,
+                "tempo": "31X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 8,
+                "percent": 65,
+                "load": 90,
+                "rest": 180,
+                "tempo": "31X1"
+               }
+              ],
+              "note": "Brace before you unrack"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "B",
+          "name": "Superset",
+          "format": {
+           "kind": "rounds",
+           "rounds": 2,
+           "rest": 90
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "B1",
+            "exercises": [
+             {
+              "exercise": "romanian-deadlift",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 8,
+                "repsMax": 10,
+                "load": 77.5,
+                "rpe": 7
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "B2",
+            "exercises": [
+             {
+              "exercise": "pull-up",
+              "sets": [
+               {
+                "kind": "max",
+                "of": "reps",
+                "rpe": 8
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "C",
+          "name": "Accessories",
+          "items": [
+           {
+            "kind": "all",
+            "label": "C1",
+            "exercises": [
+             {
+              "exercise": "bulgarian-split-squat",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 10,
+                "load": 14,
+                "rest": 60
+               },
+               {
+                "kind": "reps",
+                "reps": 10,
+                "load": 14,
+                "rest": 60
+               }
+              ],
+              "eachSide": true
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "C2",
+            "exercises": [
+             {
+              "exercise": "side-plank",
+              "sets": [
+               {
+                "kind": "hold",
+                "seconds": 45,
+                "rest": 30
+               },
+               {
+                "kind": "hold",
+                "seconds": 45,
+                "rest": 30
+               }
+              ],
+              "eachSide": true
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "name": "Bench day",
+        "focus": "Pressing strength",
+        "warmup": {
+         "text": "3 min easy row",
+         "exercises": [
+          {
+           "exercise": "band-pull-apart",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 15
+            }
+           ]
+          },
+          {
+           "exercise": "scapular-pull-up",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 8
+            }
+           ]
+          }
+         ]
+        },
+        "blocks": [
+         {
+          "label": "A",
+          "name": "Strength",
+          "items": [
+           {
+            "kind": "all",
+            "label": "A1",
+            "exercises": [
+             {
+              "exercise": "bench-press",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 8,
+                "percent": 65,
+                "load": 65,
+                "rest": 180,
+                "tempo": "21X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 8,
+                "percent": 65,
+                "load": 65,
+                "rest": 180,
+                "tempo": "21X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 8,
+                "percent": 65,
+                "load": 65,
+                "rest": 180,
+                "tempo": "21X1"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "B",
+          "name": "Superset",
+          "format": {
+           "kind": "rounds",
+           "rounds": 2,
+           "rest": 90
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "B1",
+            "exercises": [
+             {
+              "exercise": "barbell-row",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 8,
+                "load": 62.5,
+                "rpe": 7.5
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "B2",
+            "exercises": [
+             {
+              "exercise": "dumbbell-shoulder-press",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 10,
+                "repsMax": 12,
+                "load": 16
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "C",
+          "name": "Accessories",
+          "items": [
+           {
+            "kind": "all",
+            "label": "C1",
+            "exercises": [
+             {
+              "exercise": "face-pull",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 15,
+                "rest": 45
+               },
+               {
+                "kind": "reps",
+                "reps": 15,
+                "rest": 45
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "C2",
+            "exercises": [
+             {
+              "exercise": "triceps-pushdown",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 12,
+                "rpe": 8,
+                "rest": 45
+               },
+               {
+                "kind": "reps",
+                "reps": 12,
+                "rpe": 8,
+                "rest": 45
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "C3",
+            "exercises": [
+             {
+              "exercise": "farmer-carry",
+              "sets": [
+               {
+                "kind": "distance",
+                "metres": 40,
+                "load": 24,
+                "rest": 60
+               },
+               {
+                "kind": "distance",
+                "metres": 40,
+                "load": 24,
+                "rest": 60
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "name": "Deadlift day",
+        "focus": "Pulling strength",
+        "warmup": {
+         "exercises": [
+          {
+           "exercise": "bird-dog",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 8
+            }
+           ],
+           "eachSide": true
+          },
+          {
+           "exercise": "world-s-greatest-stretch",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 5
+            }
+           ],
+           "eachSide": true
+          }
+         ]
+        },
+        "blocks": [
+         {
+          "label": "A",
+          "name": "Strength",
+          "items": [
+           {
+            "kind": "all",
+            "label": "A1",
+            "exercises": [
+             {
+              "exercise": "deadlift",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 8,
+                "percent": 65,
+                "load": 110,
+                "rest": 180
+               },
+               {
+                "kind": "reps",
+                "reps": 8,
+                "percent": 65,
+                "load": 110,
+                "rest": 180
+               },
+               {
+                "kind": "reps",
+                "reps": 8,
+                "percent": 65,
+                "load": 110,
+                "rest": 180
+               }
+              ],
+              "coachNote": {
+               "text": "Watch the lower back on the last reps. Stop the set if it rounds."
+              }
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "B",
+          "name": "Superset",
+          "format": {
+           "kind": "rounds",
+           "rounds": 2,
+           "rest": 75
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "B1",
+            "exercises": [
+             {
+              "exercise": "front-squat",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 6,
+                "load": 67.5,
+                "rpe": 7
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "B2",
+            "exercises": [
+             {
+              "exercise": "chin-up",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 5,
+                "repsMax": 8
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "C",
+          "name": "Finisher",
+          "format": {
+           "kind": "intervals",
+           "rounds": 4,
+           "work": 30,
+           "rest": 60
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "C1",
+            "exercises": [
+             {
+              "exercise": "bike-erg",
+              "sets": [
+               {
+                "kind": "time",
+                "seconds": 30,
+                "rpe": 8
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "sessions": [
+       {
+        "name": "Squat day",
+        "focus": "Squat strength",
+        "warmup": {
+         "text": "5 min easy bike",
+         "exercises": [
+          {
+           "exercise": "hip-opener",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 8
+            }
+           ],
+           "eachSide": true
+          },
+          {
+           "exercise": "glute-bridge",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 12
+            }
+           ]
+          },
+          {
+           "exercise": "ankle-rock",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 10
+            }
+           ],
+           "eachSide": true
+          }
+         ]
+        },
+        "blocks": [
+         {
+          "label": "A",
+          "name": "Strength",
+          "items": [
+           {
+            "kind": "all",
+            "label": "A1",
+            "exercises": [
+             {
+              "exercise": "back-squat",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 77.5,
+                "load": 107.5,
+                "rest": 180,
+                "tempo": "31X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 77.5,
+                "load": 107.5,
+                "rest": 180,
+                "tempo": "31X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 77.5,
+                "load": 107.5,
+                "rest": 180,
+                "tempo": "31X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 77.5,
+                "load": 107.5,
+                "rest": 180,
+                "tempo": "31X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 77.5,
+                "load": 107.5,
+                "rest": 180,
+                "tempo": "31X1"
+               }
+              ],
+              "note": "Brace before you unrack"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "B",
+          "name": "Superset",
+          "format": {
+           "kind": "rounds",
+           "rounds": 3,
+           "rest": 90
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "B1",
+            "exercises": [
+             {
+              "exercise": "romanian-deadlift",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 8,
+                "repsMax": 10,
+                "load": 75,
+                "rpe": 7
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "B2",
+            "exercises": [
+             {
+              "exercise": "pull-up",
+              "sets": [
+               {
+                "kind": "max",
+                "of": "reps",
+                "rpe": 8
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "C",
+          "name": "Accessories",
+          "items": [
+           {
+            "kind": "all",
+            "label": "C1",
+            "exercises": [
+             {
+              "exercise": "bulgarian-split-squat",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 10,
+                "load": 16,
+                "rest": 60
+               },
+               {
+                "kind": "reps",
+                "reps": 10,
+                "load": 16,
+                "rest": 60
+               },
+               {
+                "kind": "reps",
+                "reps": 10,
+                "load": 16,
+                "rest": 60
+               }
+              ],
+              "eachSide": true
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "C2",
+            "exercises": [
+             {
+              "exercise": "side-plank",
+              "sets": [
+               {
+                "kind": "hold",
+                "seconds": 30,
+                "rest": 30
+               },
+               {
+                "kind": "hold",
+                "seconds": 30,
+                "rest": 30
+               },
+               {
+                "kind": "hold",
+                "seconds": 30,
+                "rest": 30
+               }
+              ],
+              "eachSide": true
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "name": "Bench day",
+        "focus": "Pressing strength",
+        "warmup": {
+         "text": "3 min easy row",
+         "exercises": [
+          {
+           "exercise": "band-pull-apart",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 15
+            }
+           ]
+          },
+          {
+           "exercise": "scapular-pull-up",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 8
+            }
+           ]
+          }
+         ]
+        },
+        "blocks": [
+         {
+          "label": "A",
+          "name": "Strength",
+          "items": [
+           {
+            "kind": "all",
+            "label": "A1",
+            "exercises": [
+             {
+              "exercise": "bench-press",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 77.5,
+                "load": 77.5,
+                "rest": 180,
+                "tempo": "21X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 77.5,
+                "load": 77.5,
+                "rest": 180,
+                "tempo": "21X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 77.5,
+                "load": 77.5,
+                "rest": 180,
+                "tempo": "21X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 77.5,
+                "load": 77.5,
+                "rest": 180,
+                "tempo": "21X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 77.5,
+                "load": 77.5,
+                "rest": 180,
+                "tempo": "21X1"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "B",
+          "name": "Superset",
+          "format": {
+           "kind": "rounds",
+           "rounds": 3,
+           "rest": 90
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "B1",
+            "exercises": [
+             {
+              "exercise": "barbell-row",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 8,
+                "load": 60,
+                "rpe": 7.5
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "B2",
+            "exercises": [
+             {
+              "exercise": "dumbbell-shoulder-press",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 10,
+                "repsMax": 12,
+                "load": 18
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "C",
+          "name": "Accessories",
+          "items": [
+           {
+            "kind": "all",
+            "label": "C1",
+            "exercises": [
+             {
+              "exercise": "face-pull",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 15,
+                "rest": 45
+               },
+               {
+                "kind": "reps",
+                "reps": 15,
+                "rest": 45
+               },
+               {
+                "kind": "reps",
+                "reps": 15,
+                "rest": 45
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "C2",
+            "exercises": [
+             {
+              "exercise": "triceps-pushdown",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 12,
+                "rpe": 8,
+                "rest": 45
+               },
+               {
+                "kind": "reps",
+                "reps": 12,
+                "rpe": 8,
+                "rest": 45
+               },
+               {
+                "kind": "reps",
+                "reps": 12,
+                "rpe": 8,
+                "rest": 45
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "C3",
+            "exercises": [
+             {
+              "exercise": "farmer-carry",
+              "sets": [
+               {
+                "kind": "distance",
+                "metres": 40,
+                "load": 28,
+                "rest": 60
+               },
+               {
+                "kind": "distance",
+                "metres": 40,
+                "load": 28,
+                "rest": 60
+               },
+               {
+                "kind": "distance",
+                "metres": 40,
+                "load": 28,
+                "rest": 60
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "name": "Deadlift day",
+        "focus": "Pulling strength",
+        "warmup": {
+         "exercises": [
+          {
+           "exercise": "bird-dog",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 8
+            }
+           ],
+           "eachSide": true
+          },
+          {
+           "exercise": "world-s-greatest-stretch",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 5
+            }
+           ],
+           "eachSide": true
+          }
+         ]
+        },
+        "blocks": [
+         {
+          "label": "A",
+          "name": "Strength",
+          "items": [
+           {
+            "kind": "all",
+            "label": "A1",
+            "exercises": [
+             {
+              "exercise": "deadlift",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 77.5,
+                "load": 132.5,
+                "rest": 180
+               },
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 77.5,
+                "load": 132.5,
+                "rest": 180
+               },
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 77.5,
+                "load": 132.5,
+                "rest": 180
+               },
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 77.5,
+                "load": 132.5,
+                "rest": 180
+               }
+              ],
+              "coachNote": {
+               "text": "Watch the lower back on the last reps. Stop the set if it rounds."
+              }
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "B",
+          "name": "Superset",
+          "format": {
+           "kind": "rounds",
+           "rounds": 3,
+           "rest": 75
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "B1",
+            "exercises": [
+             {
+              "exercise": "front-squat",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 6,
+                "load": 65,
+                "rpe": 7
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "B2",
+            "exercises": [
+             {
+              "exercise": "chin-up",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 5,
+                "repsMax": 8
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "C",
+          "name": "Finisher",
+          "format": {
+           "kind": "intervals",
+           "rounds": 6,
+           "work": 30,
+           "rest": 60
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "C1",
+            "exercises": [
+             {
+              "exercise": "bike-erg",
+              "sets": [
+               {
+                "kind": "time",
+                "seconds": 30,
+                "rpe": 8
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "sessions": [
+       {
+        "name": "Squat day",
+        "focus": "Squat strength",
+        "warmup": {
+         "text": "5 min easy bike",
+         "exercises": [
+          {
+           "exercise": "hip-opener",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 8
+            }
+           ],
+           "eachSide": true
+          },
+          {
+           "exercise": "glute-bridge",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 12
+            }
+           ]
+          },
+          {
+           "exercise": "ankle-rock",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 10
+            }
+           ],
+           "eachSide": true
+          }
+         ]
+        },
+        "blocks": [
+         {
+          "label": "A",
+          "name": "Strength",
+          "items": [
+           {
+            "kind": "all",
+            "label": "A1",
+            "exercises": [
+             {
+              "exercise": "back-squat",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 80,
+                "load": 112.5,
+                "rest": 180,
+                "tempo": "31X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 80,
+                "load": 112.5,
+                "rest": 180,
+                "tempo": "31X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 80,
+                "load": 112.5,
+                "rest": 180,
+                "tempo": "31X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 80,
+                "load": 112.5,
+                "rest": 180,
+                "tempo": "31X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 80,
+                "load": 112.5,
+                "rest": 180,
+                "tempo": "31X1"
+               }
+              ],
+              "note": "Brace before you unrack"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "B",
+          "name": "Superset",
+          "format": {
+           "kind": "rounds",
+           "rounds": 3,
+           "rest": 90
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "B1",
+            "exercises": [
+             {
+              "exercise": "romanian-deadlift",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 8,
+                "repsMax": 10,
+                "load": 77.5,
+                "rpe": 7
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "B2",
+            "exercises": [
+             {
+              "exercise": "pull-up",
+              "sets": [
+               {
+                "kind": "max",
+                "of": "reps",
+                "rpe": 8
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "C",
+          "name": "Accessories",
+          "items": [
+           {
+            "kind": "all",
+            "label": "C1",
+            "exercises": [
+             {
+              "exercise": "bulgarian-split-squat",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 10,
+                "load": 16,
+                "rest": 60
+               },
+               {
+                "kind": "reps",
+                "reps": 10,
+                "load": 16,
+                "rest": 60
+               },
+               {
+                "kind": "reps",
+                "reps": 10,
+                "load": 16,
+                "rest": 60
+               }
+              ],
+              "eachSide": true
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "C2",
+            "exercises": [
+             {
+              "exercise": "side-plank",
+              "sets": [
+               {
+                "kind": "hold",
+                "seconds": 35,
+                "rest": 30
+               },
+               {
+                "kind": "hold",
+                "seconds": 35,
+                "rest": 30
+               },
+               {
+                "kind": "hold",
+                "seconds": 35,
+                "rest": 30
+               }
+              ],
+              "eachSide": true
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "name": "Bench day",
+        "focus": "Pressing strength",
+        "warmup": {
+         "text": "3 min easy row",
+         "exercises": [
+          {
+           "exercise": "band-pull-apart",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 15
+            }
+           ]
+          },
+          {
+           "exercise": "scapular-pull-up",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 8
+            }
+           ]
+          }
+         ]
+        },
+        "blocks": [
+         {
+          "label": "A",
+          "name": "Strength",
+          "items": [
+           {
+            "kind": "all",
+            "label": "A1",
+            "exercises": [
+             {
+              "exercise": "bench-press",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 80,
+                "load": 80,
+                "rest": 180,
+                "tempo": "21X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 80,
+                "load": 80,
+                "rest": 180,
+                "tempo": "21X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 80,
+                "load": 80,
+                "rest": 180,
+                "tempo": "21X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 80,
+                "load": 80,
+                "rest": 180,
+                "tempo": "21X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 80,
+                "load": 80,
+                "rest": 180,
+                "tempo": "21X1"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "B",
+          "name": "Superset",
+          "format": {
+           "kind": "rounds",
+           "rounds": 3,
+           "rest": 90
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "B1",
+            "exercises": [
+             {
+              "exercise": "barbell-row",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 8,
+                "load": 62.5,
+                "rpe": 7.5
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "B2",
+            "exercises": [
+             {
+              "exercise": "dumbbell-shoulder-press",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 10,
+                "repsMax": 12,
+                "load": 18
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "C",
+          "name": "Accessories",
+          "items": [
+           {
+            "kind": "all",
+            "label": "C1",
+            "exercises": [
+             {
+              "exercise": "face-pull",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 15,
+                "rest": 45
+               },
+               {
+                "kind": "reps",
+                "reps": 15,
+                "rest": 45
+               },
+               {
+                "kind": "reps",
+                "reps": 15,
+                "rest": 45
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "C2",
+            "exercises": [
+             {
+              "exercise": "triceps-pushdown",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 12,
+                "rpe": 8,
+                "rest": 45
+               },
+               {
+                "kind": "reps",
+                "reps": 12,
+                "rpe": 8,
+                "rest": 45
+               },
+               {
+                "kind": "reps",
+                "reps": 12,
+                "rpe": 8,
+                "rest": 45
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "C3",
+            "exercises": [
+             {
+              "exercise": "farmer-carry",
+              "sets": [
+               {
+                "kind": "distance",
+                "metres": 40,
+                "load": 28,
+                "rest": 60
+               },
+               {
+                "kind": "distance",
+                "metres": 40,
+                "load": 28,
+                "rest": 60
+               },
+               {
+                "kind": "distance",
+                "metres": 40,
+                "load": 28,
+                "rest": 60
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "name": "Deadlift day",
+        "focus": "Pulling strength",
+        "warmup": {
+         "exercises": [
+          {
+           "exercise": "bird-dog",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 8
+            }
+           ],
+           "eachSide": true
+          },
+          {
+           "exercise": "world-s-greatest-stretch",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 5
+            }
+           ],
+           "eachSide": true
+          }
+         ]
+        },
+        "blocks": [
+         {
+          "label": "A",
+          "name": "Strength",
+          "items": [
+           {
+            "kind": "all",
+            "label": "A1",
+            "exercises": [
+             {
+              "exercise": "deadlift",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 80,
+                "load": 135,
+                "rest": 180
+               },
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 80,
+                "load": 135,
+                "rest": 180
+               },
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 80,
+                "load": 135,
+                "rest": 180
+               },
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 80,
+                "load": 135,
+                "rest": 180
+               }
+              ],
+              "coachNote": {
+               "text": "Watch the lower back on the last reps. Stop the set if it rounds."
+              }
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "B",
+          "name": "Superset",
+          "format": {
+           "kind": "rounds",
+           "rounds": 3,
+           "rest": 75
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "B1",
+            "exercises": [
+             {
+              "exercise": "front-squat",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 6,
+                "load": 67.5,
+                "rpe": 7
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "B2",
+            "exercises": [
+             {
+              "exercise": "chin-up",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 5,
+                "repsMax": 8
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "C",
+          "name": "Finisher",
+          "format": {
+           "kind": "intervals",
+           "rounds": 6,
+           "work": 30,
+           "rest": 60
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "C1",
+            "exercises": [
+             {
+              "exercise": "bike-erg",
+              "sets": [
+               {
+                "kind": "time",
+                "seconds": 30,
+                "rpe": 8
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "sessions": [
+       {
+        "name": "Squat day",
+        "focus": "Squat strength",
+        "warmup": {
+         "text": "5 min easy bike",
+         "exercises": [
+          {
+           "exercise": "hip-opener",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 8
+            }
+           ],
+           "eachSide": true
+          },
+          {
+           "exercise": "glute-bridge",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 12
+            }
+           ]
+          },
+          {
+           "exercise": "ankle-rock",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 10
+            }
+           ],
+           "eachSide": true
+          }
+         ]
+        },
+        "blocks": [
+         {
+          "label": "A",
+          "name": "Strength",
+          "items": [
+           {
+            "kind": "all",
+            "label": "A1",
+            "exercises": [
+             {
+              "exercise": "back-squat",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 82.5,
+                "load": 115,
+                "rest": 180,
+                "tempo": "31X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 82.5,
+                "load": 115,
+                "rest": 180,
+                "tempo": "31X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 82.5,
+                "load": 115,
+                "rest": 180,
+                "tempo": "31X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 82.5,
+                "load": 115,
+                "rest": 180,
+                "tempo": "31X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 82.5,
+                "load": 115,
+                "rest": 180,
+                "tempo": "31X1"
+               }
+              ],
+              "note": "Brace before you unrack"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "B",
+          "name": "Superset",
+          "format": {
+           "kind": "rounds",
+           "rounds": 3,
+           "rest": 90
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "B1",
+            "exercises": [
+             {
+              "exercise": "romanian-deadlift",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 8,
+                "repsMax": 10,
+                "load": 80,
+                "rpe": 7
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "B2",
+            "exercises": [
+             {
+              "exercise": "pull-up",
+              "sets": [
+               {
+                "kind": "max",
+                "of": "reps",
+                "rpe": 8
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "C",
+          "name": "Accessories",
+          "items": [
+           {
+            "kind": "all",
+            "label": "C1",
+            "exercises": [
+             {
+              "exercise": "bulgarian-split-squat",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 10,
+                "load": 16,
+                "rest": 60
+               },
+               {
+                "kind": "reps",
+                "reps": 10,
+                "load": 16,
+                "rest": 60
+               },
+               {
+                "kind": "reps",
+                "reps": 10,
+                "load": 16,
+                "rest": 60
+               }
+              ],
+              "eachSide": true
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "C2",
+            "exercises": [
+             {
+              "exercise": "side-plank",
+              "sets": [
+               {
+                "kind": "hold",
+                "seconds": 40,
+                "rest": 30
+               },
+               {
+                "kind": "hold",
+                "seconds": 40,
+                "rest": 30
+               },
+               {
+                "kind": "hold",
+                "seconds": 40,
+                "rest": 30
+               }
+              ],
+              "eachSide": true
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "name": "Bench day",
+        "focus": "Pressing strength",
+        "warmup": {
+         "text": "3 min easy row",
+         "exercises": [
+          {
+           "exercise": "band-pull-apart",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 15
+            }
+           ]
+          },
+          {
+           "exercise": "scapular-pull-up",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 8
+            }
+           ]
+          }
+         ]
+        },
+        "blocks": [
+         {
+          "label": "A",
+          "name": "Strength",
+          "items": [
+           {
+            "kind": "all",
+            "label": "A1",
+            "exercises": [
+             {
+              "exercise": "bench-press",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 82.5,
+                "load": 82.5,
+                "rest": 180,
+                "tempo": "21X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 82.5,
+                "load": 82.5,
+                "rest": 180,
+                "tempo": "21X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 82.5,
+                "load": 82.5,
+                "rest": 180,
+                "tempo": "21X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 82.5,
+                "load": 82.5,
+                "rest": 180,
+                "tempo": "21X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 82.5,
+                "load": 82.5,
+                "rest": 180,
+                "tempo": "21X1"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "B",
+          "name": "Superset",
+          "format": {
+           "kind": "rounds",
+           "rounds": 3,
+           "rest": 90
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "B1",
+            "exercises": [
+             {
+              "exercise": "barbell-row",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 8,
+                "load": 65,
+                "rpe": 7.5
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "B2",
+            "exercises": [
+             {
+              "exercise": "dumbbell-shoulder-press",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 10,
+                "repsMax": 12,
+                "load": 18
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "C",
+          "name": "Accessories",
+          "items": [
+           {
+            "kind": "all",
+            "label": "C1",
+            "exercises": [
+             {
+              "exercise": "face-pull",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 15,
+                "rest": 45
+               },
+               {
+                "kind": "reps",
+                "reps": 15,
+                "rest": 45
+               },
+               {
+                "kind": "reps",
+                "reps": 15,
+                "rest": 45
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "C2",
+            "exercises": [
+             {
+              "exercise": "triceps-pushdown",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 12,
+                "rpe": 8,
+                "rest": 45
+               },
+               {
+                "kind": "reps",
+                "reps": 12,
+                "rpe": 8,
+                "rest": 45
+               },
+               {
+                "kind": "reps",
+                "reps": 12,
+                "rpe": 8,
+                "rest": 45
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "C3",
+            "exercises": [
+             {
+              "exercise": "farmer-carry",
+              "sets": [
+               {
+                "kind": "distance",
+                "metres": 40,
+                "load": 28,
+                "rest": 60
+               },
+               {
+                "kind": "distance",
+                "metres": 40,
+                "load": 28,
+                "rest": 60
+               },
+               {
+                "kind": "distance",
+                "metres": 40,
+                "load": 28,
+                "rest": 60
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "name": "Deadlift day",
+        "focus": "Pulling strength",
+        "warmup": {
+         "exercises": [
+          {
+           "exercise": "bird-dog",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 8
+            }
+           ],
+           "eachSide": true
+          },
+          {
+           "exercise": "world-s-greatest-stretch",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 5
+            }
+           ],
+           "eachSide": true
+          }
+         ]
+        },
+        "blocks": [
+         {
+          "label": "A",
+          "name": "Strength",
+          "items": [
+           {
+            "kind": "all",
+            "label": "A1",
+            "exercises": [
+             {
+              "exercise": "deadlift",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 82.5,
+                "load": 140,
+                "rest": 180
+               },
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 82.5,
+                "load": 140,
+                "rest": 180
+               },
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 82.5,
+                "load": 140,
+                "rest": 180
+               },
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 82.5,
+                "load": 140,
+                "rest": 180
+               }
+              ],
+              "coachNote": {
+               "text": "Watch the lower back on the last reps. Stop the set if it rounds."
+              }
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "B",
+          "name": "Superset",
+          "format": {
+           "kind": "rounds",
+           "rounds": 3,
+           "rest": 75
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "B1",
+            "exercises": [
+             {
+              "exercise": "front-squat",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 6,
+                "load": 70,
+                "rpe": 7
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "B2",
+            "exercises": [
+             {
+              "exercise": "chin-up",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 5,
+                "repsMax": 8
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "C",
+          "name": "Finisher",
+          "format": {
+           "kind": "intervals",
+           "rounds": 6,
+           "work": 30,
+           "rest": 60
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "C1",
+            "exercises": [
+             {
+              "exercise": "bike-erg",
+              "sets": [
+               {
+                "kind": "time",
+                "seconds": 30,
+                "rpe": 8
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "sessions": [
+       {
+        "name": "Squat day",
+        "focus": "Squat strength",
+        "warmup": {
+         "text": "5 min easy bike",
+         "exercises": [
+          {
+           "exercise": "hip-opener",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 8
+            }
+           ],
+           "eachSide": true
+          },
+          {
+           "exercise": "glute-bridge",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 12
+            }
+           ]
+          },
+          {
+           "exercise": "ankle-rock",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 10
+            }
+           ],
+           "eachSide": true
+          }
+         ]
+        },
+        "blocks": [
+         {
+          "label": "A",
+          "name": "Strength",
+          "items": [
+           {
+            "kind": "all",
+            "label": "A1",
+            "exercises": [
+             {
+              "exercise": "back-squat",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 72.5,
+                "load": 102.5,
+                "rest": 180,
+                "tempo": "31X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 72.5,
+                "load": 102.5,
+                "rest": 180,
+                "tempo": "31X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 72.5,
+                "load": 102.5,
+                "rest": 180,
+                "tempo": "31X1"
+               }
+              ],
+              "note": "Brace before you unrack"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "B",
+          "name": "Superset",
+          "format": {
+           "kind": "rounds",
+           "rounds": 2,
+           "rest": 90
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "B1",
+            "exercises": [
+             {
+              "exercise": "romanian-deadlift",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 8,
+                "repsMax": 10,
+                "load": 82.5,
+                "rpe": 7
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "B2",
+            "exercises": [
+             {
+              "exercise": "pull-up",
+              "sets": [
+               {
+                "kind": "max",
+                "of": "reps",
+                "rpe": 8
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "C",
+          "name": "Accessories",
+          "items": [
+           {
+            "kind": "all",
+            "label": "C1",
+            "exercises": [
+             {
+              "exercise": "bulgarian-split-squat",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 10,
+                "load": 16,
+                "rest": 60
+               },
+               {
+                "kind": "reps",
+                "reps": 10,
+                "load": 16,
+                "rest": 60
+               }
+              ],
+              "eachSide": true
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "C2",
+            "exercises": [
+             {
+              "exercise": "side-plank",
+              "sets": [
+               {
+                "kind": "hold",
+                "seconds": 45,
+                "rest": 30
+               },
+               {
+                "kind": "hold",
+                "seconds": 45,
+                "rest": 30
+               }
+              ],
+              "eachSide": true
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "name": "Bench day",
+        "focus": "Pressing strength",
+        "warmup": {
+         "text": "3 min easy row",
+         "exercises": [
+          {
+           "exercise": "band-pull-apart",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 15
+            }
+           ]
+          },
+          {
+           "exercise": "scapular-pull-up",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 8
+            }
+           ]
+          }
+         ]
+        },
+        "blocks": [
+         {
+          "label": "A",
+          "name": "Strength",
+          "items": [
+           {
+            "kind": "all",
+            "label": "A1",
+            "exercises": [
+             {
+              "exercise": "bench-press",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 72.5,
+                "load": 72.5,
+                "rest": 180,
+                "tempo": "21X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 72.5,
+                "load": 72.5,
+                "rest": 180,
+                "tempo": "21X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 72.5,
+                "load": 72.5,
+                "rest": 180,
+                "tempo": "21X1"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "B",
+          "name": "Superset",
+          "format": {
+           "kind": "rounds",
+           "rounds": 2,
+           "rest": 90
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "B1",
+            "exercises": [
+             {
+              "exercise": "barbell-row",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 8,
+                "load": 67.5,
+                "rpe": 7.5
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "B2",
+            "exercises": [
+             {
+              "exercise": "dumbbell-shoulder-press",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 10,
+                "repsMax": 12,
+                "load": 18
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "C",
+          "name": "Accessories",
+          "items": [
+           {
+            "kind": "all",
+            "label": "C1",
+            "exercises": [
+             {
+              "exercise": "face-pull",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 15,
+                "rest": 45
+               },
+               {
+                "kind": "reps",
+                "reps": 15,
+                "rest": 45
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "C2",
+            "exercises": [
+             {
+              "exercise": "triceps-pushdown",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 12,
+                "rpe": 8,
+                "rest": 45
+               },
+               {
+                "kind": "reps",
+                "reps": 12,
+                "rpe": 8,
+                "rest": 45
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "C3",
+            "exercises": [
+             {
+              "exercise": "farmer-carry",
+              "sets": [
+               {
+                "kind": "distance",
+                "metres": 40,
+                "load": 28,
+                "rest": 60
+               },
+               {
+                "kind": "distance",
+                "metres": 40,
+                "load": 28,
+                "rest": 60
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "name": "Deadlift day",
+        "focus": "Pulling strength",
+        "warmup": {
+         "exercises": [
+          {
+           "exercise": "bird-dog",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 8
+            }
+           ],
+           "eachSide": true
+          },
+          {
+           "exercise": "world-s-greatest-stretch",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 5
+            }
+           ],
+           "eachSide": true
+          }
+         ]
+        },
+        "blocks": [
+         {
+          "label": "A",
+          "name": "Strength",
+          "items": [
+           {
+            "kind": "all",
+            "label": "A1",
+            "exercises": [
+             {
+              "exercise": "deadlift",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 72.5,
+                "load": 122.5,
+                "rest": 180
+               },
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 72.5,
+                "load": 122.5,
+                "rest": 180
+               },
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 72.5,
+                "load": 122.5,
+                "rest": 180
+               }
+              ],
+              "coachNote": {
+               "text": "Watch the lower back on the last reps. Stop the set if it rounds."
+              }
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "B",
+          "name": "Superset",
+          "format": {
+           "kind": "rounds",
+           "rounds": 2,
+           "rest": 75
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "B1",
+            "exercises": [
+             {
+              "exercise": "front-squat",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 6,
+                "load": 72.5,
+                "rpe": 7
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "B2",
+            "exercises": [
+             {
+              "exercise": "chin-up",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 5,
+                "repsMax": 8
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "C",
+          "name": "Finisher",
+          "format": {
+           "kind": "intervals",
+           "rounds": 4,
+           "work": 30,
+           "rest": 60
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "C1",
+            "exercises": [
+             {
+              "exercise": "bike-erg",
+              "sets": [
+               {
+                "kind": "time",
+                "seconds": 30,
+                "rpe": 8
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "sessions": [
+       {
+        "name": "Squat day",
+        "focus": "Squat strength",
+        "warmup": {
+         "text": "5 min easy bike",
+         "exercises": [
+          {
+           "exercise": "hip-opener",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 8
+            }
+           ],
+           "eachSide": true
+          },
+          {
+           "exercise": "glute-bridge",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 12
+            }
+           ]
+          },
+          {
+           "exercise": "ankle-rock",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 10
+            }
+           ],
+           "eachSide": true
+          }
+         ]
+        },
+        "blocks": [
+         {
+          "label": "A",
+          "name": "Strength",
+          "items": [
+           {
+            "kind": "all",
+            "label": "A1",
+            "exercises": [
+             {
+              "exercise": "back-squat",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 3,
+                "percent": 85,
+                "load": 120,
+                "rest": 180,
+                "tempo": "31X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 3,
+                "percent": 85,
+                "load": 120,
+                "rest": 180,
+                "tempo": "31X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 3,
+                "percent": 85,
+                "load": 120,
+                "rest": 180,
+                "tempo": "31X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 3,
+                "percent": 85,
+                "load": 120,
+                "rest": 180,
+                "tempo": "31X1"
+               }
+              ],
+              "note": "Brace before you unrack"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "B",
+          "name": "Superset",
+          "format": {
+           "kind": "rounds",
+           "rounds": 3,
+           "rest": 90
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "B1",
+            "exercises": [
+             {
+              "exercise": "romanian-deadlift",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 8,
+                "repsMax": 10,
+                "load": 80,
+                "rpe": 7
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "B2",
+            "exercises": [
+             {
+              "exercise": "pull-up",
+              "sets": [
+               {
+                "kind": "max",
+                "of": "reps",
+                "rpe": 8
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "C",
+          "name": "Accessories",
+          "items": [
+           {
+            "kind": "all",
+            "label": "C1",
+            "exercises": [
+             {
+              "exercise": "bulgarian-split-squat",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 10,
+                "load": 18,
+                "rest": 60
+               },
+               {
+                "kind": "reps",
+                "reps": 10,
+                "load": 18,
+                "rest": 60
+               },
+               {
+                "kind": "reps",
+                "reps": 10,
+                "load": 18,
+                "rest": 60
+               }
+              ],
+              "eachSide": true
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "C2",
+            "exercises": [
+             {
+              "exercise": "side-plank",
+              "sets": [
+               {
+                "kind": "hold",
+                "seconds": 30,
+                "rest": 30
+               },
+               {
+                "kind": "hold",
+                "seconds": 30,
+                "rest": 30
+               },
+               {
+                "kind": "hold",
+                "seconds": 30,
+                "rest": 30
+               }
+              ],
+              "eachSide": true
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "name": "Bench day",
+        "focus": "Pressing strength",
+        "warmup": {
+         "text": "3 min easy row",
+         "exercises": [
+          {
+           "exercise": "band-pull-apart",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 15
+            }
+           ]
+          },
+          {
+           "exercise": "scapular-pull-up",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 8
+            }
+           ]
+          }
+         ]
+        },
+        "blocks": [
+         {
+          "label": "A",
+          "name": "Strength",
+          "items": [
+           {
+            "kind": "all",
+            "label": "A1",
+            "exercises": [
+             {
+              "exercise": "bench-press",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 3,
+                "percent": 85,
+                "load": 85,
+                "rest": 180,
+                "tempo": "21X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 3,
+                "percent": 85,
+                "load": 85,
+                "rest": 180,
+                "tempo": "21X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 3,
+                "percent": 85,
+                "load": 85,
+                "rest": 180,
+                "tempo": "21X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 3,
+                "percent": 85,
+                "load": 85,
+                "rest": 180,
+                "tempo": "21X1"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "B",
+          "name": "Superset",
+          "format": {
+           "kind": "rounds",
+           "rounds": 3,
+           "rest": 90
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "B1",
+            "exercises": [
+             {
+              "exercise": "barbell-row",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 8,
+                "load": 65,
+                "rpe": 7.5
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "B2",
+            "exercises": [
+             {
+              "exercise": "dumbbell-shoulder-press",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 10,
+                "repsMax": 12,
+                "load": 20
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "C",
+          "name": "Accessories",
+          "items": [
+           {
+            "kind": "all",
+            "label": "C1",
+            "exercises": [
+             {
+              "exercise": "face-pull",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 15,
+                "rest": 45
+               },
+               {
+                "kind": "reps",
+                "reps": 15,
+                "rest": 45
+               },
+               {
+                "kind": "reps",
+                "reps": 15,
+                "rest": 45
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "C2",
+            "exercises": [
+             {
+              "exercise": "triceps-pushdown",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 12,
+                "rpe": 8,
+                "rest": 45
+               },
+               {
+                "kind": "reps",
+                "reps": 12,
+                "rpe": 8,
+                "rest": 45
+               },
+               {
+                "kind": "reps",
+                "reps": 12,
+                "rpe": 8,
+                "rest": 45
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "C3",
+            "exercises": [
+             {
+              "exercise": "farmer-carry",
+              "sets": [
+               {
+                "kind": "distance",
+                "metres": 40,
+                "load": 32,
+                "rest": 60
+               },
+               {
+                "kind": "distance",
+                "metres": 40,
+                "load": 32,
+                "rest": 60
+               },
+               {
+                "kind": "distance",
+                "metres": 40,
+                "load": 32,
+                "rest": 60
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "name": "Deadlift day",
+        "focus": "Pulling strength",
+        "warmup": {
+         "exercises": [
+          {
+           "exercise": "bird-dog",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 8
+            }
+           ],
+           "eachSide": true
+          },
+          {
+           "exercise": "world-s-greatest-stretch",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 5
+            }
+           ],
+           "eachSide": true
+          }
+         ]
+        },
+        "blocks": [
+         {
+          "label": "A",
+          "name": "Strength",
+          "items": [
+           {
+            "kind": "all",
+            "label": "A1",
+            "exercises": [
+             {
+              "exercise": "deadlift",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 3,
+                "percent": 85,
+                "load": 145,
+                "rest": 180
+               },
+               {
+                "kind": "reps",
+                "reps": 3,
+                "percent": 85,
+                "load": 145,
+                "rest": 180
+               },
+               {
+                "kind": "reps",
+                "reps": 3,
+                "percent": 85,
+                "load": 145,
+                "rest": 180
+               },
+               {
+                "kind": "reps",
+                "reps": 3,
+                "percent": 85,
+                "load": 145,
+                "rest": 180
+               }
+              ],
+              "coachNote": {
+               "text": "Watch the lower back on the last reps. Stop the set if it rounds."
+              }
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "B",
+          "name": "Superset",
+          "format": {
+           "kind": "rounds",
+           "rounds": 3,
+           "rest": 75
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "B1",
+            "exercises": [
+             {
+              "exercise": "front-squat",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 6,
+                "load": 70,
+                "rpe": 7
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "B2",
+            "exercises": [
+             {
+              "exercise": "chin-up",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 5,
+                "repsMax": 8
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "C",
+          "name": "Finisher",
+          "format": {
+           "kind": "intervals",
+           "rounds": 6,
+           "work": 30,
+           "rest": 60
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "C1",
+            "exercises": [
+             {
+              "exercise": "bike-erg",
+              "sets": [
+               {
+                "kind": "time",
+                "seconds": 30,
+                "rpe": 8
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "sessions": [
+       {
+        "name": "Squat day",
+        "focus": "Squat strength",
+        "warmup": {
+         "text": "5 min easy bike",
+         "exercises": [
+          {
+           "exercise": "hip-opener",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 8
+            }
+           ],
+           "eachSide": true
+          },
+          {
+           "exercise": "glute-bridge",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 12
+            }
+           ]
+          },
+          {
+           "exercise": "ankle-rock",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 10
+            }
+           ],
+           "eachSide": true
+          }
+         ]
+        },
+        "blocks": [
+         {
+          "label": "A",
+          "name": "Strength",
+          "items": [
+           {
+            "kind": "all",
+            "label": "A1",
+            "exercises": [
+             {
+              "exercise": "back-squat",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 3,
+                "percent": 87.5,
+                "load": 122.5,
+                "rest": 180,
+                "tempo": "31X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 3,
+                "percent": 87.5,
+                "load": 122.5,
+                "rest": 180,
+                "tempo": "31X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 3,
+                "percent": 87.5,
+                "load": 122.5,
+                "rest": 180,
+                "tempo": "31X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 3,
+                "percent": 87.5,
+                "load": 122.5,
+                "rest": 180,
+                "tempo": "31X1"
+               }
+              ],
+              "note": "Brace before you unrack"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "B",
+          "name": "Superset",
+          "format": {
+           "kind": "rounds",
+           "rounds": 3,
+           "rest": 90
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "B1",
+            "exercises": [
+             {
+              "exercise": "romanian-deadlift",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 8,
+                "repsMax": 10,
+                "load": 82.5,
+                "rpe": 7
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "B2",
+            "exercises": [
+             {
+              "exercise": "pull-up",
+              "sets": [
+               {
+                "kind": "max",
+                "of": "reps",
+                "rpe": 8
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "C",
+          "name": "Accessories",
+          "items": [
+           {
+            "kind": "all",
+            "label": "C1",
+            "exercises": [
+             {
+              "exercise": "bulgarian-split-squat",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 10,
+                "load": 18,
+                "rest": 60
+               },
+               {
+                "kind": "reps",
+                "reps": 10,
+                "load": 18,
+                "rest": 60
+               },
+               {
+                "kind": "reps",
+                "reps": 10,
+                "load": 18,
+                "rest": 60
+               }
+              ],
+              "eachSide": true
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "C2",
+            "exercises": [
+             {
+              "exercise": "side-plank",
+              "sets": [
+               {
+                "kind": "hold",
+                "seconds": 35,
+                "rest": 30
+               },
+               {
+                "kind": "hold",
+                "seconds": 35,
+                "rest": 30
+               },
+               {
+                "kind": "hold",
+                "seconds": 35,
+                "rest": 30
+               }
+              ],
+              "eachSide": true
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "name": "Bench day",
+        "focus": "Pressing strength",
+        "warmup": {
+         "text": "3 min easy row",
+         "exercises": [
+          {
+           "exercise": "band-pull-apart",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 15
+            }
+           ]
+          },
+          {
+           "exercise": "scapular-pull-up",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 8
+            }
+           ]
+          }
+         ]
+        },
+        "blocks": [
+         {
+          "label": "A",
+          "name": "Strength",
+          "items": [
+           {
+            "kind": "all",
+            "label": "A1",
+            "exercises": [
+             {
+              "exercise": "bench-press",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 3,
+                "percent": 87.5,
+                "load": 87.5,
+                "rest": 180,
+                "tempo": "21X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 3,
+                "percent": 87.5,
+                "load": 87.5,
+                "rest": 180,
+                "tempo": "21X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 3,
+                "percent": 87.5,
+                "load": 87.5,
+                "rest": 180,
+                "tempo": "21X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 3,
+                "percent": 87.5,
+                "load": 87.5,
+                "rest": 180,
+                "tempo": "21X1"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "B",
+          "name": "Superset",
+          "format": {
+           "kind": "rounds",
+           "rounds": 3,
+           "rest": 90
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "B1",
+            "exercises": [
+             {
+              "exercise": "barbell-row",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 8,
+                "load": 67.5,
+                "rpe": 7.5
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "B2",
+            "exercises": [
+             {
+              "exercise": "dumbbell-shoulder-press",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 10,
+                "repsMax": 12,
+                "load": 20
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "C",
+          "name": "Accessories",
+          "items": [
+           {
+            "kind": "all",
+            "label": "C1",
+            "exercises": [
+             {
+              "exercise": "face-pull",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 15,
+                "rest": 45
+               },
+               {
+                "kind": "reps",
+                "reps": 15,
+                "rest": 45
+               },
+               {
+                "kind": "reps",
+                "reps": 15,
+                "rest": 45
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "C2",
+            "exercises": [
+             {
+              "exercise": "triceps-pushdown",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 12,
+                "rpe": 8,
+                "rest": 45
+               },
+               {
+                "kind": "reps",
+                "reps": 12,
+                "rpe": 8,
+                "rest": 45
+               },
+               {
+                "kind": "reps",
+                "reps": 12,
+                "rpe": 8,
+                "rest": 45
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "C3",
+            "exercises": [
+             {
+              "exercise": "farmer-carry",
+              "sets": [
+               {
+                "kind": "distance",
+                "metres": 40,
+                "load": 32,
+                "rest": 60
+               },
+               {
+                "kind": "distance",
+                "metres": 40,
+                "load": 32,
+                "rest": 60
+               },
+               {
+                "kind": "distance",
+                "metres": 40,
+                "load": 32,
+                "rest": 60
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "name": "Deadlift day",
+        "focus": "Pulling strength",
+        "warmup": {
+         "exercises": [
+          {
+           "exercise": "bird-dog",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 8
+            }
+           ],
+           "eachSide": true
+          },
+          {
+           "exercise": "world-s-greatest-stretch",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 5
+            }
+           ],
+           "eachSide": true
+          }
+         ]
+        },
+        "blocks": [
+         {
+          "label": "A",
+          "name": "Strength",
+          "items": [
+           {
+            "kind": "all",
+            "label": "A1",
+            "exercises": [
+             {
+              "exercise": "deadlift",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 3,
+                "percent": 87.5,
+                "load": 150,
+                "rest": 180
+               },
+               {
+                "kind": "reps",
+                "reps": 3,
+                "percent": 87.5,
+                "load": 150,
+                "rest": 180
+               },
+               {
+                "kind": "reps",
+                "reps": 3,
+                "percent": 87.5,
+                "load": 150,
+                "rest": 180
+               },
+               {
+                "kind": "reps",
+                "reps": 3,
+                "percent": 87.5,
+                "load": 150,
+                "rest": 180
+               }
+              ],
+              "coachNote": {
+               "text": "Watch the lower back on the last reps. Stop the set if it rounds."
+              }
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "B",
+          "name": "Superset",
+          "format": {
+           "kind": "rounds",
+           "rounds": 3,
+           "rest": 75
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "B1",
+            "exercises": [
+             {
+              "exercise": "front-squat",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 6,
+                "load": 72.5,
+                "rpe": 7
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "B2",
+            "exercises": [
+             {
+              "exercise": "chin-up",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 5,
+                "repsMax": 8
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "C",
+          "name": "Finisher",
+          "format": {
+           "kind": "intervals",
+           "rounds": 6,
+           "work": 30,
+           "rest": 60
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "C1",
+            "exercises": [
+             {
+              "exercise": "bike-erg",
+              "sets": [
+               {
+                "kind": "time",
+                "seconds": 30,
+                "rpe": 8
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "sessions": [
+       {
+        "name": "Squat day",
+        "focus": "Squat strength",
+        "warmup": {
+         "text": "5 min easy bike",
+         "exercises": [
+          {
+           "exercise": "hip-opener",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 8
+            }
+           ],
+           "eachSide": true
+          },
+          {
+           "exercise": "glute-bridge",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 12
+            }
+           ]
+          },
+          {
+           "exercise": "ankle-rock",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 10
+            }
+           ],
+           "eachSide": true
+          }
+         ]
+        },
+        "blocks": [
+         {
+          "label": "A",
+          "name": "Strength",
+          "items": [
+           {
+            "kind": "all",
+            "label": "A1",
+            "exercises": [
+             {
+              "exercise": "back-squat",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 2,
+                "percent": 92.5,
+                "load": 130,
+                "rest": 180,
+                "tempo": "31X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 2,
+                "percent": 92.5,
+                "load": 130,
+                "rest": 180,
+                "tempo": "31X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 2,
+                "percent": 92.5,
+                "load": 130,
+                "rest": 180,
+                "tempo": "31X1"
+               }
+              ],
+              "note": "Brace before you unrack"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "B",
+          "name": "Superset",
+          "format": {
+           "kind": "rounds",
+           "rounds": 3,
+           "rest": 90
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "B1",
+            "exercises": [
+             {
+              "exercise": "romanian-deadlift",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 8,
+                "repsMax": 10,
+                "load": 85,
+                "rpe": 7
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "B2",
+            "exercises": [
+             {
+              "exercise": "pull-up",
+              "sets": [
+               {
+                "kind": "max",
+                "of": "reps",
+                "rpe": 8
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "C",
+          "name": "Accessories",
+          "items": [
+           {
+            "kind": "all",
+            "label": "C1",
+            "exercises": [
+             {
+              "exercise": "bulgarian-split-squat",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 10,
+                "load": 18,
+                "rest": 60
+               },
+               {
+                "kind": "reps",
+                "reps": 10,
+                "load": 18,
+                "rest": 60
+               },
+               {
+                "kind": "reps",
+                "reps": 10,
+                "load": 18,
+                "rest": 60
+               }
+              ],
+              "eachSide": true
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "C2",
+            "exercises": [
+             {
+              "exercise": "side-plank",
+              "sets": [
+               {
+                "kind": "hold",
+                "seconds": 40,
+                "rest": 30
+               },
+               {
+                "kind": "hold",
+                "seconds": 40,
+                "rest": 30
+               },
+               {
+                "kind": "hold",
+                "seconds": 40,
+                "rest": 30
+               }
+              ],
+              "eachSide": true
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "name": "Bench day",
+        "focus": "Pressing strength",
+        "warmup": {
+         "text": "3 min easy row",
+         "exercises": [
+          {
+           "exercise": "band-pull-apart",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 15
+            }
+           ]
+          },
+          {
+           "exercise": "scapular-pull-up",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 8
+            }
+           ]
+          }
+         ]
+        },
+        "blocks": [
+         {
+          "label": "A",
+          "name": "Strength",
+          "items": [
+           {
+            "kind": "all",
+            "label": "A1",
+            "exercises": [
+             {
+              "exercise": "bench-press",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 2,
+                "percent": 92.5,
+                "load": 92.5,
+                "rest": 180,
+                "tempo": "21X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 2,
+                "percent": 92.5,
+                "load": 92.5,
+                "rest": 180,
+                "tempo": "21X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 2,
+                "percent": 92.5,
+                "load": 92.5,
+                "rest": 180,
+                "tempo": "21X1"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "B",
+          "name": "Superset",
+          "format": {
+           "kind": "rounds",
+           "rounds": 3,
+           "rest": 90
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "B1",
+            "exercises": [
+             {
+              "exercise": "barbell-row",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 8,
+                "load": 70,
+                "rpe": 7.5
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "B2",
+            "exercises": [
+             {
+              "exercise": "dumbbell-shoulder-press",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 10,
+                "repsMax": 12,
+                "load": 20
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "C",
+          "name": "Accessories",
+          "items": [
+           {
+            "kind": "all",
+            "label": "C1",
+            "exercises": [
+             {
+              "exercise": "face-pull",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 15,
+                "rest": 45
+               },
+               {
+                "kind": "reps",
+                "reps": 15,
+                "rest": 45
+               },
+               {
+                "kind": "reps",
+                "reps": 15,
+                "rest": 45
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "C2",
+            "exercises": [
+             {
+              "exercise": "triceps-pushdown",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 12,
+                "rpe": 8,
+                "rest": 45
+               },
+               {
+                "kind": "reps",
+                "reps": 12,
+                "rpe": 8,
+                "rest": 45
+               },
+               {
+                "kind": "reps",
+                "reps": 12,
+                "rpe": 8,
+                "rest": 45
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "C3",
+            "exercises": [
+             {
+              "exercise": "farmer-carry",
+              "sets": [
+               {
+                "kind": "distance",
+                "metres": 40,
+                "load": 32,
+                "rest": 60
+               },
+               {
+                "kind": "distance",
+                "metres": 40,
+                "load": 32,
+                "rest": 60
+               },
+               {
+                "kind": "distance",
+                "metres": 40,
+                "load": 32,
+                "rest": 60
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "name": "Deadlift day",
+        "focus": "Pulling strength",
+        "warmup": {
+         "exercises": [
+          {
+           "exercise": "bird-dog",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 8
+            }
+           ],
+           "eachSide": true
+          },
+          {
+           "exercise": "world-s-greatest-stretch",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 5
+            }
+           ],
+           "eachSide": true
+          }
+         ]
+        },
+        "blocks": [
+         {
+          "label": "A",
+          "name": "Strength",
+          "items": [
+           {
+            "kind": "all",
+            "label": "A1",
+            "exercises": [
+             {
+              "exercise": "deadlift",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 2,
+                "percent": 92.5,
+                "load": 157.5,
+                "rest": 180
+               },
+               {
+                "kind": "reps",
+                "reps": 2,
+                "percent": 92.5,
+                "load": 157.5,
+                "rest": 180
+               },
+               {
+                "kind": "reps",
+                "reps": 2,
+                "percent": 92.5,
+                "load": 157.5,
+                "rest": 180
+               }
+              ],
+              "coachNote": {
+               "text": "Watch the lower back on the last reps. Stop the set if it rounds."
+              }
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "B",
+          "name": "Superset",
+          "format": {
+           "kind": "rounds",
+           "rounds": 3,
+           "rest": 75
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "B1",
+            "exercises": [
+             {
+              "exercise": "front-squat",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 6,
+                "load": 75,
+                "rpe": 7
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "B2",
+            "exercises": [
+             {
+              "exercise": "chin-up",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 5,
+                "repsMax": 8
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "C",
+          "name": "Finisher",
+          "format": {
+           "kind": "intervals",
+           "rounds": 6,
+           "work": 30,
+           "rest": 60
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "C1",
+            "exercises": [
+             {
+              "exercise": "bike-erg",
+              "sets": [
+               {
+                "kind": "time",
+                "seconds": 30,
+                "rpe": 8
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "sessions": [
+       {
+        "name": "Squat day",
+        "focus": "Squat strength",
+        "warmup": {
+         "text": "5 min easy bike",
+         "exercises": [
+          {
+           "exercise": "hip-opener",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 8
+            }
+           ],
+           "eachSide": true
+          },
+          {
+           "exercise": "glute-bridge",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 12
+            }
+           ]
+          },
+          {
+           "exercise": "ankle-rock",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 10
+            }
+           ],
+           "eachSide": true
+          }
+         ]
+        },
+        "blocks": [
+         {
+          "label": "A",
+          "name": "Strength",
+          "items": [
+           {
+            "kind": "all",
+            "label": "A1",
+            "exercises": [
+             {
+              "exercise": "back-squat",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 60,
+                "load": 85,
+                "rest": 180,
+                "tempo": "31X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 60,
+                "load": 85,
+                "rest": 180,
+                "tempo": "31X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 60,
+                "load": 85,
+                "rest": 180,
+                "tempo": "31X1"
+               }
+              ],
+              "note": "Brace before you unrack"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "B",
+          "name": "Superset",
+          "format": {
+           "kind": "rounds",
+           "rounds": 2,
+           "rest": 90
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "B1",
+            "exercises": [
+             {
+              "exercise": "romanian-deadlift",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 8,
+                "repsMax": 10,
+                "load": 87.5,
+                "rpe": 7
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "B2",
+            "exercises": [
+             {
+              "exercise": "pull-up",
+              "sets": [
+               {
+                "kind": "max",
+                "of": "reps",
+                "rpe": 8
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "C",
+          "name": "Accessories",
+          "items": [
+           {
+            "kind": "all",
+            "label": "C1",
+            "exercises": [
+             {
+              "exercise": "bulgarian-split-squat",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 10,
+                "load": 18,
+                "rest": 60
+               },
+               {
+                "kind": "reps",
+                "reps": 10,
+                "load": 18,
+                "rest": 60
+               }
+              ],
+              "eachSide": true
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "C2",
+            "exercises": [
+             {
+              "exercise": "side-plank",
+              "sets": [
+               {
+                "kind": "hold",
+                "seconds": 45,
+                "rest": 30
+               },
+               {
+                "kind": "hold",
+                "seconds": 45,
+                "rest": 30
+               }
+              ],
+              "eachSide": true
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "name": "Bench day",
+        "focus": "Pressing strength",
+        "warmup": {
+         "text": "3 min easy row",
+         "exercises": [
+          {
+           "exercise": "band-pull-apart",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 15
+            }
+           ]
+          },
+          {
+           "exercise": "scapular-pull-up",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 8
+            }
+           ]
+          }
+         ]
+        },
+        "blocks": [
+         {
+          "label": "A",
+          "name": "Strength",
+          "items": [
+           {
+            "kind": "all",
+            "label": "A1",
+            "exercises": [
+             {
+              "exercise": "bench-press",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 60,
+                "load": 60,
+                "rest": 180,
+                "tempo": "21X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 60,
+                "load": 60,
+                "rest": 180,
+                "tempo": "21X1"
+               },
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 60,
+                "load": 60,
+                "rest": 180,
+                "tempo": "21X1"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "B",
+          "name": "Superset",
+          "format": {
+           "kind": "rounds",
+           "rounds": 2,
+           "rest": 90
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "B1",
+            "exercises": [
+             {
+              "exercise": "barbell-row",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 8,
+                "load": 72.5,
+                "rpe": 7.5
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "B2",
+            "exercises": [
+             {
+              "exercise": "dumbbell-shoulder-press",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 10,
+                "repsMax": 12,
+                "load": 20
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "C",
+          "name": "Accessories",
+          "items": [
+           {
+            "kind": "all",
+            "label": "C1",
+            "exercises": [
+             {
+              "exercise": "face-pull",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 15,
+                "rest": 45
+               },
+               {
+                "kind": "reps",
+                "reps": 15,
+                "rest": 45
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "C2",
+            "exercises": [
+             {
+              "exercise": "triceps-pushdown",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 12,
+                "rpe": 8,
+                "rest": 45
+               },
+               {
+                "kind": "reps",
+                "reps": 12,
+                "rpe": 8,
+                "rest": 45
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "C3",
+            "exercises": [
+             {
+              "exercise": "farmer-carry",
+              "sets": [
+               {
+                "kind": "distance",
+                "metres": 40,
+                "load": 32,
+                "rest": 60
+               },
+               {
+                "kind": "distance",
+                "metres": 40,
+                "load": 32,
+                "rest": 60
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "name": "Deadlift day",
+        "focus": "Pulling strength",
+        "warmup": {
+         "exercises": [
+          {
+           "exercise": "bird-dog",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 8
+            }
+           ],
+           "eachSide": true
+          },
+          {
+           "exercise": "world-s-greatest-stretch",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 5
+            }
+           ],
+           "eachSide": true
+          }
+         ]
+        },
+        "blocks": [
+         {
+          "label": "A",
+          "name": "Strength",
+          "items": [
+           {
+            "kind": "all",
+            "label": "A1",
+            "exercises": [
+             {
+              "exercise": "deadlift",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 60,
+                "load": 102.5,
+                "rest": 180
+               },
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 60,
+                "load": 102.5,
+                "rest": 180
+               },
+               {
+                "kind": "reps",
+                "reps": 5,
+                "percent": 60,
+                "load": 102.5,
+                "rest": 180
+               }
+              ],
+              "coachNote": {
+               "text": "Watch the lower back on the last reps. Stop the set if it rounds."
+              }
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "B",
+          "name": "Superset",
+          "format": {
+           "kind": "rounds",
+           "rounds": 2,
+           "rest": 75
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "B1",
+            "exercises": [
+             {
+              "exercise": "front-squat",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 6,
+                "load": 77.5,
+                "rpe": 7
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "B2",
+            "exercises": [
+             {
+              "exercise": "chin-up",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 5,
+                "repsMax": 8
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "C",
+          "name": "Finisher",
+          "format": {
+           "kind": "intervals",
+           "rounds": 4,
+           "work": 30,
+           "rest": 60
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "C1",
+            "exercises": [
+             {
+              "exercise": "bike-erg",
+              "sets": [
+               {
+                "kind": "time",
+                "seconds": 30,
+                "rpe": 8
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "phases": [
+     {
+      "phase": "base",
+      "from": 1,
+      "to": 4
+     },
+     {
+      "phase": "build",
+      "from": 5,
+      "to": 8
+     },
+     {
+      "phase": "peak",
+      "from": 9,
+      "to": 11
+     },
+     {
+      "phase": "deload",
+      "from": 12,
+      "to": 12
+     }
+    ],
+    "notes": [
+     {
+      "text": "Retest squat, bench and deadlift the week after this ends."
+     }
+    ]
+   }
+  },
+  {
+   "title": "Weeknight class",
+   "kind": "class",
+   "layout": {
+    "weeks": [
+     {
+      "sessions": [
+       {
+        "name": "Strength",
+        "warmup": {
+         "text": "Row 500 m, then two rounds:",
+         "exercises": [
+          {
+           "exercise": "goblet-squat",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 8
+            }
+           ]
+          },
+          {
+           "exercise": "band-pull-apart",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 15
+            }
+           ]
+          }
+         ]
+        },
+        "blocks": [
+         {
+          "label": "A",
+          "name": "Strength",
+          "roundsText": "About 4 rounds",
+          "rounds": 4,
+          "items": [
+           {
+            "kind": "all",
+            "label": "A1",
+            "exercises": [
+             {
+              "exercise": "front-squat",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 8,
+                "percent": 65,
+                "rpe": 7
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "progression",
+            "label": "A2",
+            "progression": "pull-up",
+            "from": 1,
+            "to": 4,
+            "levels": [
+             {
+              "level": 1,
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 10
+               }
+              ]
+             },
+             {
+              "level": 2,
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 8
+               }
+              ]
+             },
+             {
+              "level": 3,
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 5
+               }
+              ]
+             },
+             {
+              "level": 4,
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 8
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "B",
+          "name": "Conditioning",
+          "format": {
+           "kind": "amrap",
+           "minutes": 12
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "B1",
+            "exercises": [
+             {
+              "exercise": "kettlebell-swing",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 15
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "B2",
+            "exercises": [
+             {
+              "exercise": "box-jump",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 10
+               }
+              ],
+              "note": "Step down"
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "B3",
+            "exercises": [
+             {
+              "exercise": "run",
+              "sets": [
+               {
+                "kind": "distance",
+                "metres": 200
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "name": "Engine",
+        "warmup": {
+         "text": "5 min easy, build to a sweat"
+        },
+        "blocks": [
+         {
+          "label": "A",
+          "name": "Skill",
+          "format": {
+           "kind": "practice",
+           "minutes": 10
+          },
+          "items": [
+           {
+            "kind": "levels",
+            "label": "A1",
+            "name": "Inverted pull",
+            "levels": [
+             {
+              "level": 1,
+              "mode": "one",
+              "exercise": {
+               "exercise": "ring-row",
+               "sets": [
+                {
+                 "kind": "reps",
+                 "reps": 10
+                }
+               ]
+              }
+             },
+             {
+              "level": 3,
+              "mode": "alternatives",
+              "exercises": [
+               {
+                "exercise": "pull-up",
+                "sets": [
+                 {
+                  "kind": "reps",
+                  "reps": 5
+                 }
+                ]
+               },
+               {
+                "exercise": "chin-up",
+                "sets": [
+                 {
+                  "kind": "reps",
+                  "reps": 5
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "level": 5,
+              "mode": "together",
+              "exercises": [
+               {
+                "exercise": "toes-to-bar",
+                "sets": [
+                 {
+                  "kind": "reps",
+                  "reps": 5
+                 }
+                ]
+               },
+               {
+                "exercise": "pull-up",
+                "sets": [
+                 {
+                  "kind": "reps",
+                  "reps": 5
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "B",
+          "name": "Every 2 minutes",
+          "format": {
+           "kind": "everyMinute",
+           "every": 2,
+           "minutes": 12
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "B1",
+            "exercises": [
+             {
+              "exercise": "power-clean",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 3,
+                "percent": 65
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "B2",
+            "exercises": [
+             {
+              "exercise": "burpee",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 8
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "C",
+          "name": "Finish",
+          "format": {
+           "kind": "forTime",
+           "cap": 8
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "C1",
+            "exercises": [
+             {
+              "exercise": "wall-ball",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 50
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "C2",
+            "exercises": [
+             {
+              "exercise": "row-erg",
+              "sets": [
+               {
+                "kind": "distance",
+                "metres": 500
+               }
+              ]
+             }
+            ]
+           }
+          ],
+          "notes": [
+           {
+            "text": "Break the wall balls early",
+            "members": true
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "repeat": true,
+      "sessions": []
+     },
+     {
+      "repeat": true,
+      "sessions": []
+     },
+     {
+      "sessions": [
+       {
+        "name": "Strength",
+        "warmup": {
+         "text": "Row 500 m, then two rounds:",
+         "exercises": [
+          {
+           "exercise": "goblet-squat",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 8
+            }
+           ]
+          },
+          {
+           "exercise": "band-pull-apart",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 15
+            }
+           ]
+          }
+         ]
+        },
+        "blocks": [
+         {
+          "label": "A",
+          "name": "Strength",
+          "roundsText": "About 4 rounds",
+          "rounds": 4,
+          "loading": "Wave: round 1 = 6 reps, round 2 = 4, round 3 = 2, round 4 = 6",
+          "items": [
+           {
+            "kind": "all",
+            "label": "A1",
+            "exercises": [
+             {
+              "exercise": "front-squat",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 6,
+                "percent": 70
+               },
+               {
+                "kind": "reps",
+                "reps": 4,
+                "percent": 78
+               },
+               {
+                "kind": "reps",
+                "reps": 2,
+                "percent": 85
+               },
+               {
+                "kind": "reps",
+                "reps": 6,
+                "percent": 70
+               }
+              ],
+              "byRound": true
+             }
+            ]
+           },
+           {
+            "kind": "progression",
+            "label": "A2",
+            "progression": "pull-up",
+            "from": 1,
+            "to": 4,
+            "levels": [
+             {
+              "level": 1,
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 10
+               }
+              ]
+             },
+             {
+              "level": 2,
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 8
+               }
+              ]
+             },
+             {
+              "level": 3,
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 5
+               }
+              ]
+             },
+             {
+              "level": 4,
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 8
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "B",
+          "name": "Conditioning",
+          "format": {
+           "kind": "amrap",
+           "minutes": 15
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "B1",
+            "exercises": [
+             {
+              "exercise": "kettlebell-swing",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 15
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "B2",
+            "exercises": [
+             {
+              "exercise": "box-jump",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 10
+               }
+              ],
+              "note": "Step down"
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "B3",
+            "exercises": [
+             {
+              "exercise": "run",
+              "sets": [
+               {
+                "kind": "distance",
+                "metres": 200
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "name": "Engine",
+        "warmup": {
+         "text": "5 min easy, build to a sweat"
+        },
+        "blocks": [
+         {
+          "label": "A",
+          "name": "Skill",
+          "format": {
+           "kind": "practice",
+           "minutes": 10
+          },
+          "items": [
+           {
+            "kind": "levels",
+            "label": "A1",
+            "name": "Inverted pull",
+            "levels": [
+             {
+              "level": 1,
+              "mode": "one",
+              "exercise": {
+               "exercise": "ring-row",
+               "sets": [
+                {
+                 "kind": "reps",
+                 "reps": 10
+                }
+               ]
+              }
+             },
+             {
+              "level": 3,
+              "mode": "alternatives",
+              "exercises": [
+               {
+                "exercise": "pull-up",
+                "sets": [
+                 {
+                  "kind": "reps",
+                  "reps": 5
+                 }
+                ]
+               },
+               {
+                "exercise": "chin-up",
+                "sets": [
+                 {
+                  "kind": "reps",
+                  "reps": 5
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "level": 5,
+              "mode": "together",
+              "exercises": [
+               {
+                "exercise": "toes-to-bar",
+                "sets": [
+                 {
+                  "kind": "reps",
+                  "reps": 5
+                 }
+                ]
+               },
+               {
+                "exercise": "pull-up",
+                "sets": [
+                 {
+                  "kind": "reps",
+                  "reps": 5
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "B",
+          "name": "Every 2 minutes",
+          "format": {
+           "kind": "everyMinute",
+           "every": 2,
+           "minutes": 16
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "B1",
+            "exercises": [
+             {
+              "exercise": "power-clean",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 3,
+                "percent": 75
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "B2",
+            "exercises": [
+             {
+              "exercise": "burpee",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 8
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "C",
+          "name": "Finish",
+          "format": {
+           "kind": "forTime",
+           "cap": 8
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "C1",
+            "exercises": [
+             {
+              "exercise": "wall-ball",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 50
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "C2",
+            "exercises": [
+             {
+              "exercise": "row-erg",
+              "sets": [
+               {
+                "kind": "distance",
+                "metres": 500
+               }
+              ]
+             }
+            ]
+           }
+          ],
+          "notes": [
+           {
+            "text": "Break the wall balls early",
+            "members": true
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "repeat": true,
+      "sessions": []
+     },
+     {
+      "sessions": [
+       {
+        "name": "Strength",
+        "warmup": {
+         "text": "Row 500 m, then two rounds:",
+         "exercises": [
+          {
+           "exercise": "goblet-squat",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 8
+            }
+           ]
+          },
+          {
+           "exercise": "band-pull-apart",
+           "sets": [
+            {
+             "kind": "reps",
+             "reps": 15
+            }
+           ]
+          }
+         ]
+        },
+        "blocks": [
+         {
+          "label": "A",
+          "name": "Strength",
+          "roundsText": "About 4 rounds",
+          "rounds": 4,
+          "items": [
+           {
+            "kind": "all",
+            "label": "A1",
+            "exercises": [
+             {
+              "exercise": "front-squat",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 8,
+                "percent": 65,
+                "rpe": 7
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "progression",
+            "label": "A2",
+            "progression": "pull-up",
+            "from": 1,
+            "to": 4,
+            "levels": [
+             {
+              "level": 1,
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 10
+               }
+              ]
+             },
+             {
+              "level": 2,
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 8
+               }
+              ]
+             },
+             {
+              "level": 3,
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 5
+               }
+              ]
+             },
+             {
+              "level": 4,
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 8
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "B",
+          "name": "Conditioning",
+          "format": {
+           "kind": "amrap",
+           "minutes": 12
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "B1",
+            "exercises": [
+             {
+              "exercise": "kettlebell-swing",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 15
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "B2",
+            "exercises": [
+             {
+              "exercise": "box-jump",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 10
+               }
+              ],
+              "note": "Step down"
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "B3",
+            "exercises": [
+             {
+              "exercise": "run",
+              "sets": [
+               {
+                "kind": "distance",
+                "metres": 200
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "name": "Engine",
+        "warmup": {
+         "text": "5 min easy, build to a sweat"
+        },
+        "blocks": [
+         {
+          "label": "A",
+          "name": "Skill",
+          "format": {
+           "kind": "practice",
+           "minutes": 10
+          },
+          "items": [
+           {
+            "kind": "levels",
+            "label": "A1",
+            "name": "Inverted pull",
+            "levels": [
+             {
+              "level": 1,
+              "mode": "one",
+              "exercise": {
+               "exercise": "ring-row",
+               "sets": [
+                {
+                 "kind": "reps",
+                 "reps": 10
+                }
+               ]
+              }
+             },
+             {
+              "level": 3,
+              "mode": "alternatives",
+              "exercises": [
+               {
+                "exercise": "pull-up",
+                "sets": [
+                 {
+                  "kind": "reps",
+                  "reps": 5
+                 }
+                ]
+               },
+               {
+                "exercise": "chin-up",
+                "sets": [
+                 {
+                  "kind": "reps",
+                  "reps": 5
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "level": 5,
+              "mode": "together",
+              "exercises": [
+               {
+                "exercise": "toes-to-bar",
+                "sets": [
+                 {
+                  "kind": "reps",
+                  "reps": 5
+                 }
+                ]
+               },
+               {
+                "exercise": "pull-up",
+                "sets": [
+                 {
+                  "kind": "reps",
+                  "reps": 5
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "B",
+          "name": "Every 2 minutes",
+          "format": {
+           "kind": "everyMinute",
+           "every": 2,
+           "minutes": 12
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "B1",
+            "exercises": [
+             {
+              "exercise": "power-clean",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 3,
+                "percent": 65
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "B2",
+            "exercises": [
+             {
+              "exercise": "burpee",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 8
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "label": "C",
+          "name": "Finish",
+          "format": {
+           "kind": "forTime",
+           "cap": 8
+          },
+          "items": [
+           {
+            "kind": "all",
+            "label": "C1",
+            "exercises": [
+             {
+              "exercise": "wall-ball",
+              "sets": [
+               {
+                "kind": "reps",
+                "reps": 50
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "all",
+            "label": "C2",
+            "exercises": [
+             {
+              "exercise": "row-erg",
+              "sets": [
+               {
+                "kind": "distance",
+                "metres": 500
+               }
+              ]
+             }
+            ]
+           }
+          ],
+          "notes": [
+           {
+            "text": "Break the wall balls early",
+            "members": true
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "phases": [
+     {
+      "phase": "base",
+      "from": 1,
+      "to": 3
+     },
+     {
+      "phase": "build",
+      "from": 4,
+      "to": 5
+     },
+     {
+      "phase": "deload",
+      "from": 6,
+      "to": 6
+     }
+    ]
+   }
+  }
+ ]
+}
