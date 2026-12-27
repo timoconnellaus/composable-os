@@ -5,7 +5,7 @@ import { counterWrite } from "../capacity/records.ts";
 import { WAITLIST_FOR } from "../capacity/waitlist.ts";
 import { checklistRecordWritten } from "../checklists/writes.ts";
 import { foldCodeWords } from "../discounts/words.ts";
-import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
+import { ConflictError, NotFoundError, type OperationError, ValidationError } from "../errors.ts";
 import { objectTableOf } from "../extensions/schema.ts";
 import { isCoreObject } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
@@ -52,7 +52,7 @@ import {
 } from "../staffing/index.ts";
 import { assertPrivateWriter, isPrivateRecord } from "../visibility/index.ts";
 import { titleOf } from "./record-defaults.ts";
-import { loadRecord, snapshot } from "./record-shape.ts";
+import { loadRecord, requireObject, snapshot } from "./record-shape.ts";
 import {
   assertChoiceRequirements,
   assertDiffer,
@@ -582,6 +582,31 @@ async function assertStillIn(
   queueStillInState(ctx, object, id, current);
 }
 
+function changedMeanwhile(object: ObjectDefinition, updatedAt: string | null): ConflictError {
+  return new ConflictError(
+    `This ${object.label.toLowerCase()} was changed somewhere else after you opened it, so your change was not saved. Open it again to see what changed.`,
+    { reason: "changed_meanwhile", updatedAt },
+  );
+}
+
+/**
+ * What a `record.update { unchangedSince }` refused at commit says: the same as one refused when
+ * it read the record. Null when the record is as the caller read it, so something else refused it.
+ */
+export async function explainUnchangedSince(
+  error: OperationError,
+  input: { object: string; id: string; unchangedSince?: string | undefined },
+  ctx: HandlerContext,
+): Promise<OperationError | null> {
+  if (input.unchangedSince === undefined) return null;
+  if ((error.details as { reason?: unknown } | undefined)?.reason !== "moved_meanwhile")
+    return null;
+  const object = requireObject(input.object);
+  const now = await loadRecord(ctx, object, input.id);
+  if (!now) return new NotFoundError(object.name, input.id);
+  return now.updatedAt === input.unchangedSince ? null : changedMeanwhile(object, now.updatedAt);
+}
+
 /**
  * `record.update { unchangedSince }` (ADR 0865, amended): the record is as it was when the caller
  * read it, now and at commit. For an extension's records: a core record's stamp does not move when
@@ -599,12 +624,7 @@ function assertUnchangedSince(
       field: "unchangedSince",
     });
   }
-  if (updatedAt !== since) {
-    throw new ConflictError(
-      `${object.label} has changed since it was read, so nothing was saved. Look again.`,
-      { reason: "changed_meanwhile", updatedAt },
-    );
-  }
+  if (updatedAt !== since) throw changedMeanwhile(object, updatedAt);
   queueUnchangedSince(ctx, object, id, since);
 }
 

@@ -283,8 +283,27 @@ describe("`unchangedSince`: a write made from a copy someone read (ADR 0865, ame
       ),
     );
     expect(race.ran()).toBe(true);
-    expect(out.code).toBe("conflict");
+    expect(out).toMatchObject({ code: "conflict", details: { reason: "changed_meanwhile" } });
     expect((await read(id)).values.note).toBe("theirs");
+  });
+
+  it("is refused when the record is put in the Trash meanwhile, and after it is restored", async () => {
+    const id = await create(ITEM, { name: unique("Item") });
+    const { updatedAt } = await read(id);
+    const race = racing(() => invoke("record.delete", { object: ITEM, id }, context(admin)));
+    const values = { note: "mine" };
+    const out = await refusal(
+      invoke(
+        "record.update",
+        { object: ITEM, id, values, while: "open", unchangedSince: updatedAt },
+        race.ctx,
+      ),
+    );
+    expect(race.ran()).toBe(true);
+    expect(out.code).toBe("not_found");
+    await invoke("record.restore", { object: ITEM, id }, context(admin));
+    const later = await refusal(note(id, "mine", updatedAt));
+    expect(later).toMatchObject({ code: "conflict", details: { reason: "changed_meanwhile" } });
   });
 
   it("lets one of two writes made at once through, never both", async () => {

@@ -65,7 +65,7 @@ import {
   trashRecord,
   trashRecordAsHost,
 } from "./record-trash.ts";
-import { updateRecord } from "./record-update.ts";
+import { explainUnchangedSince, updateRecord } from "./record-update.ts";
 
 export { createRecord } from "./record-create.ts";
 export {
@@ -175,15 +175,16 @@ export const recordUpdate = defineOperation({
       .max(64)
       .optional()
       .describe(
-        "Only write if nobody has changed the record since you read it: the updatedAt it was read " +
-          "with. For a write that replaces a whole document made from that copy. An extension's " +
-          "records only. Refused as a conflict (reason changed_meanwhile or moved_meanwhile): " +
-          "read the record again, bring your change to it and write that.",
+        "Only write if nobody has changed the record since you read it: its updatedAt, exactly as " +
+          "it was returned. For a write that replaces a whole document made from that copy. An " +
+          "extension's records only. Refused as a conflict (reason changed_meanwhile): read the " +
+          "record again, bring your change to it and write that.",
       ),
   }),
   output: recordWriteSchema,
   permission: "records:write",
   risk: "write",
+  explainFailure: explainUnchangedSince,
   async handler(input, ctx) {
     const object = requireObject(input.object);
     await updateRecord(ctx, object, input.id, input.values, {
@@ -325,9 +326,10 @@ export const recordRestore = defineOperation({
     // Its documents may name a record put in the Trash meanwhile (ADR 1340): its replacement.
     const replaced = await restoredDocumentRefs(ctx, object, input.id);
     ctx.write(
-      CompiledQuery.raw(`UPDATE ${table} SET deleted_at = NULL, deleted_by = NULL WHERE id = ?`, [
-        input.id,
-      ]),
+      CompiledQuery.raw(
+        `UPDATE ${table} SET deleted_at = NULL, deleted_by = NULL, updated_at = ? WHERE id = ?`,
+        [ctx.now, input.id],
+      ),
       ...replaced,
       ...(await holderTrash(ctx, object, input.id)),
     );

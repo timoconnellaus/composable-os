@@ -68,11 +68,17 @@ retag test fails.
   that copy over what another tab or person has saved since. Refused as a conflict (`reason:
   "changed_meanwhile"`) when the record's `updatedAt` is another, writing nothing.
 - **Held at commit.** The batch locks the row and reads its stamp again, so of two such writes
-  made at once one is made and the other refused (`moved_meanwhile`, the `unmoved` guard's answer).
+  made at once one is made and the other refused, with the same answer. A record put in the Trash
+  meanwhile refuses it too (`not_found`).
 - **An extension's records only.** A core record's `updatedAt` does not move when only an
   extension's fields on it are written, so `unchangedSince` on one is refused (`invalid_input`).
 - It is asked for by the caller, not held on every write: a tool that sets one field should not
   fail because another was changed.
+- **What moves the stamp**: every `record.update`, and now a restore from the Trash (it may rewrite
+  what the record names). Merging two people or organisations, and the host's own bookkeeping on a
+  record (a series' next date), do not: they change no document.
+- The test host (`@composable-os/sdk/testing`) keeps no `updatedAt`, so it refuses `unchangedSince`
+  rather than let it pass.
 - Two writes in the same millisecond share a stamp, so a copy read between them is not told apart.
   No screen reads, edits and saves inside one.
 

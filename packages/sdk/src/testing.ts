@@ -655,6 +655,10 @@ export function createTestHost(extension: Extension, options: TestHostOptions = 
           );
         }
       }
+      if (input.unchangedSince !== undefined) {
+        // `unchangedSince` (ADR 0865): this host keeps no `updatedAt`, so it cannot judge one.
+        throw new Error("The test host keeps no updatedAt: test unchangedSince on a real host");
+      }
       if (typeof input.while === "string") {
         // `while` (ADR 0865): write only while the record is still in this state.
         const local = object.startsWith(`${manifest.id}.`)
