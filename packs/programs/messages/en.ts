@@ -1064,7 +1064,7 @@ export const WORDS: Record<string, string> = {
   "gym.programs.builder.notSaved": "Not saved",
   "gym.programs.builder.noConnection":
     "No connection. Your changes will save when you’re back online.",
-  "gym.programs.builder.tryingAgain": "Something went wrong. Trying again.",
+  "gym.programs.builder.tryingAgain": "The server didn’t answer. Trying again.",
   "gym.programs.builder.alsoChanged": "The same part of this program was changed somewhere else.",
   "gym.programs.builder.keepMine": "Keep my changes",
   "gym.programs.builder.useTheirs": "Use the other changes",
