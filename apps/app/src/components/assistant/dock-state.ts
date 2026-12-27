@@ -52,12 +52,15 @@ export function widthAfterDrag(startWidth: number, startX: number, x: number): n
   return clampWidth(startWidth + (startX - x));
 }
 
+/** How wide the side menu is beside the page (SideShell's `w-60`). */
+const MENU_WIDTH = "15rem";
+
 /**
  * The CSS width of the docked panel: the chosen width, but never so wide that the page beside it
  * gets narrower than MAIN_MIN (the panel then gives way, down to PANEL_MIN).
  */
-export function dockWidthCss(width: number, navWidth: string): string {
-  return `clamp(${PANEL_MIN}px, ${clampWidth(width)}px, calc(100vw - ${navWidth} - ${MAIN_MIN}px))`;
+export function dockWidthCss(width: number): string {
+  return `clamp(${PANEL_MIN}px, ${clampWidth(width)}px, calc(100vw - ${MENU_WIDTH} - ${MAIN_MIN}px))`;
 }
 
 type Store = Pick<Storage, "getItem" | "setItem">;
