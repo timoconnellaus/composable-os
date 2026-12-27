@@ -20,7 +20,6 @@ export const sideMenu: SideMenu = {
             { core: "tasks" },
             { core: "approvals", label: "Waiting for you" },
           ],
-          words: ["approvals"],
         },
       ],
     },
@@ -155,8 +154,29 @@ export const sideMenu: SideMenu = {
         {
           key: "overdue",
           label: "Overdue",
-          holds: [{ core: "owing" }, { screen: "memberships/queue" }],
-          words: ["owes money"],
+          views: true,
+          all: {
+            label: "Owed",
+            columns: [
+              { key: "name", label: "Customer" },
+              { key: "owes", label: "Owes" },
+              { key: "why", label: "Why" },
+              { key: "date", label: "Date" },
+            ],
+            oldest: true,
+          },
+          holds: [
+            {
+              core: "owing",
+              shown: "search",
+              row: {
+                kind: "Payment",
+                cells: { owes: "#amount", why: "#about", date: "#when" },
+              },
+            },
+            { screen: "memberships/queue" },
+          ],
+          words: ["owes money", "memberships"],
         },
         { key: "payments", label: "Payments", holds: [{ core: "orders" }] },
         { key: "recurring", label: "Recurring payments", holds: [{ core: "subscriptions" }] },

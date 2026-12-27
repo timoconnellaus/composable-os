@@ -108,6 +108,24 @@ test("a page made of several has one name and a button for each view", async ({ 
   await expect(byName(page, "part:side-page-allBookings")).toHaveAttribute("aria-current", "page");
 });
 
+test("who owes and the memberships to sort are one page", async ({ page }) => {
+  await open(page, "/");
+  const title = page.locator("main [data-page-title]:visible");
+  const views = byName(page, "part:page-views");
+  await byName(page, "part:side-area-money").click();
+  await byName(page, "part:side-page-overdue").click();
+  await expect(page).toHaveURL(/\/page\/overdue/);
+  await expect(title).toHaveText("Overdue");
+  await expect(views.getByRole("link", { name: "Owed" })).toHaveAttribute("aria-current", "page");
+  // Who owes is this list itself: it has no button of its own.
+  await expect(views.getByRole("link")).toHaveCount(2);
+  await expectReadable(page, "#main");
+  await views.getByRole("link", { name: "To sort" }).click();
+  await expect(page).toHaveURL(/\/s\/memberships\/queue/);
+  await expect(title).toHaveText("Overdue");
+  await expect(byName(page, "part:side-page-overdue")).toHaveAttribute("aria-current", "page");
+});
+
 test("the settings of an area are one press away, and one press back", async ({ page }) => {
   await open(page, "/people");
   const menu = byName(page, "part:side-menu");

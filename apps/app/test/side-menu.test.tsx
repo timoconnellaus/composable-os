@@ -65,6 +65,7 @@ const page = (
   views: false,
   columns: null,
   add: null,
+  oldest: false,
 });
 
 const area = (
@@ -363,7 +364,7 @@ describe("a page with views", () => {
     label,
     parts: [{ kind: "list", ref: route, label, route }],
     keywords: [],
-    view: { shown: "always", count: false, reads: null, row: null, ...view },
+    view: { shown: "always", count: false, reads: null, core: null, row: null, ...view },
   });
   const all = tab("All", "/x/gear.item");
   const open = tab("Faults", "/x/gear.fault?view=open", { count: true });
@@ -427,7 +428,7 @@ describe("a page with views", () => {
 });
 
 describe("several lists in one", () => {
-  const line = (id: string, day: number) => ({ id, createdAt: `2026-12-${day}` });
+  const line = (id: string, day: number) => ({ id, at: `2026-12-${day}` });
   const ids = (pages: MixedPage<ReturnType<typeof line>>[]) => mixedLines(pages).map((l) => l.id);
   const first = {
     lines: { post: [line("p1", 26), line("p2", 20)], form: [line("f1", 24), line("f2", 10)] },
@@ -442,6 +443,23 @@ describe("several lists in one", () => {
       "p2",
       "p3",
       "f2",
+    ]);
+  });
+
+  it("is oldest first where the page asks, held back the same way", () => {
+    const owed = {
+      lines: { room: [line("r1", 11), line("r2", 14)], owing: [line("o1", 10), line("o2", 20)] },
+      next: { room: "more" },
+    };
+    const read = (pages: MixedPage<ReturnType<typeof line>>[]) =>
+      mixedLines(pages, true).map((l) => l.id);
+    expect(read([owed])).toEqual(["o1", "r1", "r2"]);
+    expect(read([owed, { lines: { room: [line("r3", 30)] }, next: {} }])).toEqual([
+      "o1",
+      "r1",
+      "r2",
+      "o2",
+      "r3",
     ]);
   });
 
