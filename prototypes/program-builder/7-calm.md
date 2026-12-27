@@ -1,7 +1,11 @@
 # 7, the calm builder
 
-A fresh start on the look and the interaction. So far: three looks to choose from. The working demo
-is not built yet.
+**Stopped.** The look was too bare for a coach's work, so `8-cards.html` takes over, starting from one
+exercise card. The working parts here (undo, changing other weeks, search, dragging, saving) are to be
+reused there.
+
+A fresh start on the look and the interaction. Look 1 was built: `7-calm.html`, from `calm-src/`
+(`node build.mjs`). `7-calm-interim.html` is the earlier copy that was tried.
 
 ## What goes from the first screen of 6
 
