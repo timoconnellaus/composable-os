@@ -28,7 +28,7 @@ type Kind = z.infer<typeof kind>;
 const DAY_MS = 86_400_000;
 
 const is = (field: string, value: unknown) => ({ field, op: "eq", value });
-const all = (ctx: ExtensionContext, object: string, input: Record<string, unknown> = {}) =>
+export const all = (ctx: ExtensionContext, object: string, input: Record<string, unknown> = {}) =>
   ctx.ops.call<Page>("record.list", { object, ...input });
 
 const reported = z.object({
@@ -51,7 +51,7 @@ const item = z.object({
 type Item = z.infer<typeof item>;
 
 /** Names by id: of people, or of groups. */
-async function namesOf(
+export async function namesOf(
   ctx: ExtensionContext,
   of: "person" | typeof GROUP,
   ids: readonly (string | null)[],

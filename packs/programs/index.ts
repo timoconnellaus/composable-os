@@ -980,6 +980,13 @@ export default defineExtension({
           },
         ],
       },
+      // A workout done counts towards a challenge (stage 184, ADR 2440).
+      counted: {
+        as: "workout",
+        when: { field: "state", in: ["done"] },
+        at: "date",
+        title: "name",
+      },
       customer: {
         field: "person",
         read: [
@@ -1580,6 +1587,15 @@ export default defineExtension({
       },
       requireOneOf: [["test", "session"]],
       unique: [{ fields: ["person", "resultKey"] }],
+      // The best one in a test counts in a challenge about that test (stage 184, ADR 2440).
+      counted: {
+        as: "result",
+        at: "date",
+        kind: "test",
+        title: "label",
+        amount: "value",
+        better: "test.better",
+      },
       customer: {
         field: "person",
         read: [

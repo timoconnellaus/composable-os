@@ -13,7 +13,7 @@ const BOOKING = "bookings.booking";
 /** Bookings that put a person in a class type's group. */
 const BOOKED = ["booked", "attended"];
 /** The most people one filling of a group adds: a group made for a busy class type. */
-const FILL = 500;
+export const FILL = 500;
 
 const is = (field: string, value: unknown) => ({ field, op: "eq", value });
 
@@ -132,7 +132,7 @@ export const postDeleted = closeReports(POST, "post");
 export const commentDeleted = closeReports(COMMENT, "comment");
 
 /** Puts a person in a group once: whoever is in it, or left it, is left as they are. */
-async function add(ctx: ExtensionContext, group: string, person: string): Promise<boolean> {
+export async function add(ctx: ExtensionContext, group: string, person: string): Promise<boolean> {
   const { items } = await ctx.ops.call<Page>("record.list", {
     object: MEMBER,
     filter: { and: [is("group", group), is("person", person)] },

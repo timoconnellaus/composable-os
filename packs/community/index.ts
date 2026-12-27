@@ -28,6 +28,33 @@ import {
   postDeleted,
   tellOfReport,
 } from "./automations.ts";
+import { challengeEntered, fillChallengeGroup, giveProgram } from "./challenge-automations.ts";
+import {
+  CHALLENGE_OBJECTS,
+  CLASS_FIELDS,
+  PLAN_FIELDS,
+  PROGRAM_FIELDS,
+} from "./challenge-objects.ts";
+import {
+  addToChallenge,
+  callOffChallenge,
+  challengeList,
+  challengePeople,
+  givePrizes,
+  messageChallenge,
+  putCountRight,
+  saveChallenge,
+  shoutOutChallenge,
+  takeOutOfChallenge,
+} from "./challenge-staff.ts";
+import {
+  challenge,
+  challenges,
+  joinChallenge,
+  leaveChallenge,
+  logNumber,
+  takeOffNumber,
+} from "./challenge-tools.ts";
 import {
   checkItem,
   endPause,
@@ -112,16 +139,24 @@ export default defineExtension({
     // person: the names of who wrote and who reported, for whoever checks. circle.*: whether the
     // caller takes part, counts, and the pictures beside posts. settings.get: the business's name
     // and time zone, for its own posts. content.list and public.list: the news in the feed, as the
-    // public reads it, where the Content pack is on; without it there is none.
+    // public reads it, where the Content pack is on; without it there is none. tally.*: how people
+    // are doing in a challenge; order.*: a place in one paid for in the app; credit.give: its prize,
+    // when a person on the staff gives it.
     read: ["person"],
     operations: [
       "circle.pictures",
       "circle.replies",
       "circle.standing",
       "content.list",
+      "credit.give",
       "notification.send",
+      "order.letGo",
+      "order.startHeld",
       "public.list",
       "settings.get",
+      "tally.board",
+      "tally.list",
+      "tally.mine",
     ],
     modules: ["ops"],
   },
@@ -547,6 +582,8 @@ export default defineExtension({
       },
       indexes: [["person"]],
     },
+    // Challenges (stage 184): on whether or not people's posts are.
+    ...CHALLENGE_OBJECTS,
   },
   parts: {
     classGroups: {
@@ -565,6 +602,34 @@ export default defineExtension({
       },
       permissions: { read: ["bookings.booking", "bookings.classtype"] },
       automations: { addBooked, fillGroup },
+    },
+    // What a challenge counts or is given from other packs (stage 184), each while that pack is on.
+    challengeClasses: {
+      label: "Challenges for some classes",
+      description: "A challenge can count only the class types you pick.",
+      needs: ["bookings"],
+      fields: CLASS_FIELDS,
+      permissions: { read: ["bookings.classtype"] },
+    },
+    challengePrograms: {
+      label: "Challenges with a test or a program",
+      description:
+        "A challenge can count the best result in a test, and give whoever joins a program.",
+      needs: ["programs"],
+      fields: PROGRAM_FIELDS,
+      permissions: {
+        read: ["programs.program", "programs.test", "programs.assignment"],
+        write: ["programs.assignment", "programs.session"],
+        operations: ["x.programs.assign"],
+      },
+      automations: { giveProgram },
+    },
+    challengePlans: {
+      label: "Challenges for people on some plans",
+      description: "A challenge can be only for people on the plans you pick.",
+      needs: ["memberships"],
+      fields: PLAN_FIELDS,
+      permissions: { read: ["memberships.plan"] },
     },
   },
   views: {
@@ -612,8 +677,32 @@ export default defineExtension({
     removeAndPause,
     endPause,
     starterWords,
+    challenges,
+    challenge,
+    joinChallenge,
+    leaveChallenge,
+    logNumber,
+    takeOffNumber,
+    challengeList,
+    challengePeople,
+    saveChallenge,
+    callOffChallenge,
+    addToChallenge,
+    takeOutOfChallenge,
+    putCountRight,
+    messageChallenge,
+    givePrizes,
+    shoutOutChallenge,
   },
-  automations: { tellOfReport, postAskedAgain, commentAskedAgain, postDeleted, commentDeleted },
+  automations: {
+    tellOfReport,
+    postAskedAgain,
+    commentAskedAgain,
+    postDeleted,
+    commentDeleted,
+    challengeEntered,
+    fillChallengeGroup,
+  },
   screens: {
     check: {
       label: "To check",
@@ -633,6 +722,27 @@ export default defineExtension({
       skeleton: "list",
       onToday: { order: 40 },
       opens: ["toCheck"],
+    },
+    // Challenges (stage 184): the list, one being set up, and who is in it.
+    challenges: {
+      label: "Challenges",
+      block: "community-challenges",
+      export: "ChallengesScreen",
+      width: "standard",
+      skeleton: "list",
+      place: { key: "community", order: 12 },
+      opens: [
+        "challengeList",
+        "challengePeople",
+        "saveChallenge",
+        "callOffChallenge",
+        "addToChallenge",
+        "takeOutOfChallenge",
+        "putCountRight",
+        "messageChallenge",
+        "givePrizes",
+        "shoutOutChallenge",
+      ],
     },
     // The business posts to Home (stage 156).
     posts: {

@@ -32,6 +32,7 @@ export * from "./discount.ts";
 // display helper from `/display`.)
 export {
   addDays,
+  currencyDigits,
   dateIn,
   everyWords,
   formatClock,
@@ -48,6 +49,7 @@ export * from "./document-rules.ts";
 export * from "./field-types.ts";
 export * from "./file-fields.ts";
 export * from "./gives.ts";
+export * from "./held-order.ts";
 export * from "./intake.ts";
 export * from "./journey-signals.ts";
 export * from "./keeps-hours.ts";
@@ -76,6 +78,7 @@ export * from "./recurring.ts";
 export * from "./renamed.ts";
 export * from "./repeats.ts";
 export * from "./restricted-fields.ts";
+export * from "./result-words.ts";
 export * from "./rich-text.ts";
 export * from "./rich-text-fixture.ts";
 export * from "./routine-mail.ts";

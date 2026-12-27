@@ -25,7 +25,7 @@ import { viewColumnOf } from "../records/columns.ts";
 import { jsonList } from "../records/common.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { addLocalDays, localDateStart, parseLocalDate } from "../time/local.ts";
-import { col, idOf, mine, ownerOf, shortName, table } from "./circle.ts";
+import { col, holdsPlan, idOf, mine, ownerOf, shortName, table } from "./circle.ts";
 import { unknownObject } from "./customer.ts";
 import { orgReader, type Reader, visibleSource } from "./index.ts";
 import { apart, customerOf, grown, listing, pictureOf, saidYes } from "./may-show.ts";
@@ -350,6 +350,8 @@ export interface OwnTally {
   id: string;
   /** Whether they are in it. */
   in: boolean;
+  /** They hold a live plan or pass: what a member pays, not what anybody else does. */
+  member: boolean;
   /** How many people are. */
   people: number;
   value: number;
@@ -370,7 +372,10 @@ export async function ownTallies(
   const t = talliedOf(name);
   const me = customerOf(reader);
   if (!me) return [];
-  const counts = await countsOf(reader.db, t, await readable(reader, t, ids));
+  const [counts, member] = await Promise.all([
+    readable(reader, t, ids).then((found) => countsOf(reader.db, t, found)),
+    holdsPlan(reader.db, me),
+  ]);
   return Promise.all(
     counts.map(async (count) => {
       const self = sql`${me}`;
@@ -390,6 +395,7 @@ export async function ownTallies(
       return {
         id: count.id,
         in: people.rows[0]?.me === true,
+        member,
         people: Number(people.rows[0]?.n ?? 0),
         value: value?.value ?? 0,
         has: value !== undefined,
@@ -556,8 +562,8 @@ export interface StaffTally {
   person: string;
   value: number;
   last: string | null;
-  /** They said yes to shout-outs, and are no child. */
-  shoutOut: boolean;
+  /** First name and last initial, for a shout-out: null for a child, and until they say yes to them. */
+  shoutOut: string | null;
 }
 
 /** How everybody in one target is doing, for staff who read who is in it. */
@@ -577,7 +583,7 @@ export async function staffTallies(
   const rows = (await (reader.db as Kysely<any>)
     .selectFrom(visibleSource(reader, t.object, "e"))
     .innerJoin("core_person as p", "p.id", ownColumn(t.object, "e"))
-    .select(["p.id as person"])
+    .select(["p.id as person", "p.given_name", "p.family_name", "p.display_name"])
     .select(
       list
         ? sql<boolean>`${grown(sql`p`)} AND ${saidYes(list, sql`p.id`)}`.as("yes")
@@ -585,14 +591,20 @@ export async function staffTallies(
     )
     .where(sql<boolean>`p.id IN (${inIt(t, id)})`)
     .distinct()
-    .execute()) as { person: string; yes: boolean }[];
+    .execute()) as {
+    person: string;
+    given_name: string | null;
+    family_name: string | null;
+    display_name: string | null;
+    yes: boolean;
+  }[];
   const values = await valuesFor(reader.db, t, count, inIt(t, id));
   return {
     people: rows.map((row) => ({
       person: row.person,
       value: values.get(row.person)?.value ?? 0,
       last: values.get(row.person)?.last ?? null,
-      shoutOut: row.yes,
+      shoutOut: row.yes ? shortName(row.given_name, row.family_name, row.display_name) : null,
     })),
     ways,
     ends: count.ends || null,

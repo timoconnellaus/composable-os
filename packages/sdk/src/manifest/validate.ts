@@ -302,7 +302,13 @@ export function validateManifest(
   for (const names of sets) {
     const withParts = mergeParts(declared, names);
     for (const issue of withParts.issues) push({ code: "contract", ...issue });
-    const result = validateWhole({ ...withParts.manifest, parts: undefined }, options);
+    // The parts that are off stay declared: a declaration may name a field one of them adds
+    // (`fieldInPart`), and says nothing more until that part is on.
+    const off = Object.entries(declared.parts).filter(([name]) => !names.includes(name));
+    const result = validateWhole(
+      { ...withParts.manifest, parts: off.length ? Object.fromEntries(off) : undefined },
+      options,
+    );
     for (const issue of result.issues) {
       if (whole.issues.some((w) => w.path === issue.path && w.message === issue.message)) continue;
       const at = declaredPath(withParts.origins, issue.path);

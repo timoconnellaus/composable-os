@@ -12,14 +12,16 @@ import {
   agesRefusalOf,
   defineTool,
   type ExtensionContext,
+  heldFields,
+  holdToPay,
   needsRefusal,
   needsRefusalOf,
   OpsCallError,
+  payNowInput,
   z,
 } from "@composable-os/sdk";
 import { gearIn, gearValues } from "./gear-said.ts";
 import { needsLine, needsLines } from "./needs.ts";
-import { heldFields, holdToPay, payNowInput } from "./pay-now.ts";
 import {
   byIds,
   detailsOf,

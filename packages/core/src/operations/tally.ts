@@ -35,6 +35,7 @@ export const tallyMine = defineOperation({
       z.object({
         id: target,
         in: z.boolean().describe("They are in it"),
+        member: z.boolean().describe("They hold a plan or pass that is running"),
         people: z.number().int().describe("How many people are in it"),
         value,
         has: z.boolean().describe("Something of theirs counted"),
@@ -109,7 +110,7 @@ export const tallyList = defineOperation({
   name: "tally.list",
   description:
     "From a tool called by staff: how everybody in one challenge is doing, worked out now, with " +
-    "the last time something counted and whether they said yes to shout-outs; and `ways`, what " +
+    "the last time something counted and, for whoever said yes to shout-outs, the name to use; and `ways`, what " +
     "this business can count. Someone's private workout is in their number and is not told of. " +
     "Read-only.",
   input: z.object({
@@ -122,7 +123,10 @@ export const tallyList = defineOperation({
         person: z.string(),
         value,
         last: z.string().nullable().describe("The moment, or the day (YYYY-MM-DD)"),
-        shoutOut: z.boolean(),
+        shoutOut: z
+          .string()
+          .nullable()
+          .describe("The name to say in a shout-out; null: never name them, they did not say yes"),
       }),
     ),
     ways: z.array(z.string()),

@@ -30,6 +30,34 @@ async function ownPost(ctx: ExtensionContext, postId: string): Promise<HostRecor
   return record;
 }
 
+/** A post under the business's name, now or from `at`: what gymPost writes, and a challenge's news. */
+export async function postAsBusiness(
+  ctx: ExtensionContext,
+  post: {
+    words: string;
+    photos?: readonly string[];
+    group?: string | undefined;
+    at?: string | undefined;
+    pinnedUntil?: string | undefined;
+  },
+): Promise<string> {
+  const { orgName } = await ctx.ops.call<{ orgName?: string | null }>("settings.get", {});
+  const made = await ctx.ops.call<HostRecord>("record.create", {
+    object: POST,
+    values: {
+      ...(post.words ? { words: post.words } : {}),
+      ...photoValues(post.photos ?? []),
+      kind: "business",
+      state: "shown",
+      at: (post.at ? new Date(post.at) : new Date()).toISOString(),
+      ...(post.pinnedUntil ? { pinnedUntil: post.pinnedUntil } : {}),
+      ...(orgName ? { shownName: orgName } : {}),
+      ...(post.group ? { group: post.group } : {}),
+    },
+  });
+  return made.id;
+}
+
 export const gymPost = defineTool({
   description:
     "Posts to the community as the {term:business}: news for everyone, or for one group, with up " +
@@ -49,21 +77,14 @@ export const gymPost = defineTool({
   personApproves: true,
   async handler(input, ctx) {
     assertSaysSomething(input);
-    const { orgName } = await ctx.ops.call<{ orgName?: string | null }>("settings.get", {});
-    const made = await ctx.ops.call<HostRecord>("record.create", {
-      object: POST,
-      values: {
-        ...(input.words ? { words: input.words } : {}),
-        ...photoValues(input.photos),
-        kind: "business",
-        state: "shown",
-        at: input.at ? new Date(input.at).toISOString() : new Date().toISOString(),
-        ...(input.pinUntil ? { pinnedUntil: await endOf(ctx, input.pinUntil) } : {}),
-        ...(orgName ? { shownName: orgName } : {}),
-        ...(input.group ? { group: input.group } : {}),
-      },
+    const made = await postAsBusiness(ctx, {
+      words: input.words,
+      photos: input.photos,
+      group: input.group,
+      at: input.at,
+      pinnedUntil: input.pinUntil ? await endOf(ctx, input.pinUntil) : undefined,
     });
-    return { id: made.id };
+    return { id: made };
   },
 });
 

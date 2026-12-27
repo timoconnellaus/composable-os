@@ -42,3 +42,48 @@ export interface Page {
   items: HostRecord[];
   nextCursor: string | null;
 }
+
+// --- Challenges (stage 184, ADR 2440) ------------------------------------------------------------
+
+export const CHALLENGE = "community.challenge";
+export const ENTRY = "community.entry";
+export const LOG = "community.log";
+
+/** What a challenge counts. Body weight and body fat are not here and never may be (ADR 2440). */
+export const COUNTS = [
+  { value: "classes", label: "Classes" },
+  { value: "visits", label: "Visits" },
+  { value: "workouts", label: "Their own workouts" },
+  { value: "log", label: "A number they log" },
+  { value: "test", label: "A result in a test" },
+] as const;
+export type Counts = (typeof COUNTS)[number]["value"];
+export const COUNT_VALUES = COUNTS.map((c) => c.value) as [Counts, ...Counts[]];
+
+/** What a number people log is of. */
+export const UNITS = [
+  { value: "km", label: "Kilometres" },
+  { value: "miles", label: "Miles" },
+  { value: "metres", label: "Metres" },
+  { value: "minutes", label: "Minutes" },
+  { value: "hours", label: "Hours" },
+  { value: "steps", label: "Steps" },
+  { value: "reps", label: "Reps" },
+] as const;
+export type Unit = (typeof UNITS)[number]["value"];
+export const UNIT_VALUES = UNITS.map((u) => u.value) as [Unit, ...Unit[]];
+
+/** What someone who makes it gets, beside a shout-out. */
+export const PRIZES = [
+  { value: "none", label: "Nothing extra" },
+  { value: "credit", label: "Credit" },
+  { value: "product", label: "Something you hand over" },
+  { value: "draw", label: "An entry in a draw" },
+] as const;
+export type Prize = (typeof PRIZES)[number]["value"];
+export const PRIZE_VALUES = PRIZES.map((p) => p.value) as [Prize, ...Prize[]];
+
+/** The most one log adds, in any unit: a day of steps, with room. */
+export const LOG_MOST = 200_000;
+/** Days a finished challenge stays on the Home of those who were in it. */
+export const SHOWN_AFTER = 14;
