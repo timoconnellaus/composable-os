@@ -112,3 +112,4 @@ the host. None uses a unit.
 - Feedback: its tools, on a test environment and refused on a live one.
 - Forms: its tools for staff, members and visitors, and both automations; the low rating message gets its
   first runner test.
+- Offers: its tools and the approvals they wait for.

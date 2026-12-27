@@ -10,7 +10,15 @@
 import ts from "typescript";
 
 /** Pack ids. */
-export const IN_HOST_PACKS = ["deals", "leads", "lifecycle", "knowledge", "feedback", "forms"];
+export const IN_HOST_PACKS = [
+  "deals",
+  "leads",
+  "lifecycle",
+  "knowledge",
+  "feedback",
+  "forms",
+  "offers",
+];
 
 /** The globals a pack may name: values worked out from their arguments, and nothing that reaches out. */
 const GLOBALS = new Set([
