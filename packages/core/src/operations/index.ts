@@ -70,6 +70,7 @@ import { fileOperations } from "./file.ts";
 import { financeOperations } from "./finance.ts";
 import { followUpOperations } from "./follow-up.ts";
 import { giftCardOperations } from "./gift-card.ts";
+import { healthOperations } from "./health.ts";
 import { homeLocationOperations } from "./home-location.ts";
 import { importOperations } from "./import.ts";
 import { importRecordsOperations } from "./import-records.ts";
@@ -90,6 +91,7 @@ import { meAttentionOperations } from "./me-attention.ts";
 import { meCalendarOperations } from "./me-calendar.ts";
 import { meCalendarFeedOperations } from "./me-calendar-feed.ts";
 import { meDocumentsOperations } from "./me-documents.ts";
+import { meHealthOperations } from "./me-health.ts";
 import { mePhoneOperations } from "./me-phone.ts";
 import { mePortalOperations } from "./me-portal.ts";
 import { mediaOperations } from "./media.ts";
@@ -290,6 +292,8 @@ export const coreOperations = [
   ...familyOperations,
   ...owingOperations,
   ...personHoldOperations,
+  ...healthOperations,
+  ...meHealthOperations,
   ...proofOperations,
   ...doorOperations,
   ...noteOperations,

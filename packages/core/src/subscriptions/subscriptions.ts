@@ -17,6 +17,7 @@ import { enforceSignedPurchase } from "../family/signed.ts";
 import { getObject } from "../fields/index.ts";
 import type { SubscriptionState } from "../fields/subscription.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
+import { paymentWaits } from "../health/purchase.ts";
 import { newId } from "../ids.ts";
 import { joiningHome } from "../locations/home-move.ts";
 import { enforceNeedsPurchase } from "../needs/enforce.ts";
@@ -27,7 +28,7 @@ import {
   type SubscriptionCheckoutRequest,
 } from "../orders/gateway.ts";
 import { resolveBuyer } from "../orders/guests.ts";
-import { priceLines } from "../orders/orders.ts";
+import { formatMoney, priceLines } from "../orders/orders.ts";
 import {
   isAllowedReturnUrl,
   loadOrderTax,
@@ -45,6 +46,7 @@ import { enforceWhoPurchase, WHO_RULES } from "../who-can/enforce.ts";
 import { callOutcomeOf, POLICY_DENIED } from "./changes.ts";
 import { coolingOffDaysNow, coolOffOpen, endedAtProvider } from "./cooling-off.ts";
 import {
+  agreedPrice,
   dealTerms,
   freeByOffer,
   type JoiningDeal,
@@ -57,6 +59,7 @@ import {
 import { refuseWithoutBoth } from "./erase.ts";
 import { loadSubscriptionRow, type SubscriptionRow } from "./events.ts";
 import { feesFor, feesTotal, type JoiningFee } from "./fees.ts";
+import { isWaiting, keepWait, waitAtMost } from "./health-wait.ts";
 import { holdOfferStatements, prepareOfferTake } from "./offers.ts";
 import { type PlanPrice, priceItem } from "./prices.ts";
 import {
@@ -97,6 +100,8 @@ export interface StartedSubscription {
   freeUntil: string | null;
   /** Why the plan's trial was not given: a guest (`sign_in`), or the holder had one (`used`). */
   noTrial: NoTrial | null;
+  /** Nothing is charged until a hold on the holder is over (stage 177): then it starts. */
+  waits: boolean;
   expiresAt: string | null;
 }
 
@@ -251,6 +256,13 @@ export async function startSubscription(
     input.agreements,
   );
   const guestRows = await agreed.guestRows({ subscriptionCheckout: id, email });
+  // Joining can always finish (stage 177, ADR 2373): somebody a health answer holds from everything
+  // joins now, and the first payment waits for the day they can train.
+  const waits = await paymentWaits(ctx, {
+    guest: caller.kind === "public",
+    personId: holderPersonId,
+    agreements: input.agreements,
+  });
   if (agreed.guards.length) ctx.write(...agreed.guards);
   // The payer's provider customer, when they have one already: one card and one portal for them.
   // Only for a caller who has proved who they are: a signed-in customer starting their own, or
@@ -331,6 +343,7 @@ export async function startSubscription(
       trialDays: null,
       freeUntil: offer.open.freeUntil,
       noTrial: null,
+      waits: await isWaiting(ctx.db, offer.open.checkoutId),
       expiresAt: offer.open.expiresAt,
     };
   }
@@ -377,6 +390,8 @@ export async function startSubscription(
         plan.recurring.trialDays,
       );
   if ("open" in decision) {
+    const openWaits = await isWaiting(ctx.db, decision.open.checkoutId);
+    const openFees = openWaits ? [] : decision.open.fees;
     // The caller's own page for this plan, with its trial, is still open at the provider: that
     // page again, with the terms it was opened with, so a second page cannot give a second trial.
     return {
@@ -386,12 +401,13 @@ export async function startSubscription(
       currency,
       interval: decision.open.interval,
       intervalCount: decision.open.intervalCount,
-      today: feesTotal(decision.open.fees),
-      fees: decision.open.fees,
+      today: feesTotal(openFees),
+      fees: openFees,
       committedUntil: decision.open.committedUntil,
       trialDays: decision.open.trialDays,
       freeUntil: null,
       noTrial: null,
+      waits: openWaits,
       expiresAt: decision.open.expiresAt,
     };
   }
@@ -407,14 +423,19 @@ export async function startSubscription(
   const coolingOffDays = await coolingOffDaysNow(ctx, plan.object);
   const offered = offer && "offerId" in offer ? offer.trialEnd : null;
   // Everything agreed now, worked out once and kept with the checkout (ADRs 2111 and 2112).
-  const terms = dealTerms(joined, {
-    now: ctx.now,
+  const agreedOn = {
+    ...agreedPrice(joined),
     trialDays,
     freeUntil: offered,
     payDay: plan.payDay ?? null,
+  };
+  const terms = dealTerms(agreedOn, {
+    ...agreedOn,
+    now: ctx.now,
     timeZone: (await loadGeneralSettings(ctx.db)).timezone || "UTC",
     fees: feesTotal(fees),
   });
+  const waitsUntil = waits ? waitAtMost(ctx.now) : null;
   // A trial that runs on to the shared payment day is given its date; any other, its days.
   const trialEnd = plan.payDay || freeByOffer(joined) ? terms.freeUntil : offered;
   const { next, length } = charged;
@@ -424,7 +445,7 @@ export async function startSubscription(
     currency,
     interval,
     intervalCount: count,
-    ...(terms.first
+    ...(terms.first && !waits
       ? {
           firstPart: {
             ...terms.first,
@@ -432,7 +453,8 @@ export async function startSubscription(
           },
         }
       : {}),
-    ...(fees.length
+    // One that waits pays its fees with its first payment too (health-wait.ts).
+    ...(fees.length && !waits
       ? {
           fees: fees.map((fee) => ({
             ref: fee.id,
@@ -441,13 +463,23 @@ export async function startSubscription(
           })),
         }
       : {}),
-    description: plan.title.slice(0, 200) || id,
+    description: waits
+      ? `${plan.title.slice(0, 100) || id}. Your first payment starts when you can train${
+          fees.length ? `, with ${formatMoney(feesTotal(fees), currency)} to join` : ""
+        }.`
+      : plan.title.slice(0, 200) || id,
     returnUrl: input.returnUrl,
     // The address too: the gatekeeper starts a new customer from it if the earlier one is gone.
     ...(earlier ? { customerRef: earlier } : {}),
     customerEmail: email,
-    ...(trialDays && !trialEnd ? { trialDays } : {}),
-    ...(trialEnd ? { trialEnd } : {}),
+    // The provider is told a date far ahead, and a nearer one once they can train.
+    ...(waitsUntil
+      ? { trialEnd: waitsUntil }
+      : trialEnd
+        ? { trialEnd }
+        : trialDays
+          ? { trialDays }
+          : {}),
     idempotencyKey: id,
     ...(taxCode ? { tax: { behavior: "inclusive" as const, taxCode } } : {}),
   };
@@ -485,7 +517,7 @@ export async function startSubscription(
       interval,
       interval_count: count,
       price_id: price?.id ?? null,
-      committed_until: terms.committedUntil,
+      committed_until: waits ? null : terms.committedUntil,
       // When it moves is counted from the start the provider confirms (events.ts), not from now.
       ...(next?.every && length
         ? {
@@ -497,8 +529,8 @@ export async function startSubscription(
             then_interval_count: next.every.count,
           }
         : {}),
-      first_amount: terms.first?.amount ?? null,
-      first_until: terms.first?.until ?? null,
+      first_amount: waits ? null : (terms.first?.amount ?? null),
+      first_until: waits ? null : (terms.first?.until ?? null),
       fees: fees.length ? JSON.stringify(fees) : null,
       trial_days: trialDays,
       trial_end: trialEnd,
@@ -510,6 +542,7 @@ export async function startSubscription(
     // After the row: a guest's acceptance names a checkout that must exist (migration 0851).
     ...guestRows,
   );
+  if (waits) keepWait(ctx, id, { ...agreedOn, fees });
   // Read defensively: a moment that is not one is reported as none, never thrown on after the
   // page was opened (the gatekeeper validates it too).
   const expiresAt = readableInstant(opened.expiresAt);
@@ -561,12 +594,13 @@ export async function startSubscription(
     currency,
     interval,
     intervalCount: count,
-    today: terms.today,
-    fees,
-    committedUntil: terms.committedUntil,
+    today: waits ? 0 : terms.today,
+    fees: waits ? [] : fees,
+    committedUntil: waits ? null : terms.committedUntil,
     trialDays,
-    freeUntil: trialEnd,
+    freeUntil: waits ? null : trialEnd,
     noTrial: decision.give ? null : decision.reason,
+    waits,
     expiresAt,
   };
 }
@@ -660,7 +694,9 @@ export async function cancelAtPeriodEnd(
       { subscription: row.id, cancelAt: row.cancel_at },
     );
   }
-  return askToEndOrKeep(ctx, row, "cancelSubscription", { when: "period_end", reason });
+  // Nothing of it was ever paid or used while it waits for a health answer: it ends at once.
+  const when = (await isWaiting(ctx.db, row.id)) ? "now" : "period_end";
+  return askToEndOrKeep(ctx, row, "cancelSubscription", { when, reason });
 }
 
 /** States a subscription can be ended from at once: every one but the final two. */

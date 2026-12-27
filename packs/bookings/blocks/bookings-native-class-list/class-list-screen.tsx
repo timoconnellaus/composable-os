@@ -130,7 +130,7 @@ function ClassRoster({
                   <View key={booking.id}>
                     <Row
                       title={name}
-                      detail={`${STATE_LABEL[booking.state ?? ""]}${booking.markedBy ? ` (${booking.markedBy})` : ""}${booking.onHold ? " · On hold" : ""}${booking.missing ? ` · ${missingLabel(list.data?.needs, booking)}` : ""}${booking.healthNote ? " · Health note" : ""}${gearToHandOver(
+                      detail={`${STATE_LABEL[booking.state ?? ""]}${booking.markedBy ? ` (${booking.markedBy})` : ""}${booking.onHold ? " · On hold" : ""}${booking.missing ? ` · ${missingLabel(list.data?.needs, booking)}` : ""}${booking.healthNote ? ` · Health note${booking.healthLine ? `: ${booking.healthLine}` : ""}` : ""}${gearToHandOver(
                         booking.gear,
                       )
                         .map((line) => ` · ${line}`)

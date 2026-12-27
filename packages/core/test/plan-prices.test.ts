@@ -461,12 +461,14 @@ describe("a plan paid once, upfront (criterion 4)", () => {
       asked: 0,
       ended: 0,
       repriced: 0,
+      started: 0,
     });
     now = plusDays(end.toISOString(), 1);
     expect(await runPlanPriceSweep(db, { integrations: runtime, events, clock })).toEqual({
       asked: 0,
       ended: 1,
       repriced: 0,
+      started: 0,
     });
     expect((await membershipsOf(ana.principal.personId))[0]?.values.status).toBe("ended");
   });
@@ -487,6 +489,7 @@ describe("a plan paid once, upfront (criterion 4)", () => {
       asked: 0,
       ended: 1,
       repriced: 0,
+      started: 0,
     });
     expect((await membershipsOf(ana.principal.personId))[0]?.values.status).toBe("ended");
     // Theirs are still there to end once it is back.

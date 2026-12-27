@@ -176,6 +176,11 @@ describe("default closed (criterion 1)", () => {
       // Getting in (stage 169, ADRs 2291 and 2292): may they come in now, and the door code.
       "me.getIn",
       "me.getIn.code",
+      // Stage 177 (ADR 2372): what a health form asks of the caller, or of a child they answer for,
+      // and the letter they send. It never reads back what was answered.
+      "me.health",
+      "me.health.letterForm",
+      "me.health.send",
       // Stage 168 (ADR 2282): their own home location, or that of someone they act for.
       "me.location.get",
       "me.location.set",
@@ -755,6 +760,11 @@ describe("the closed handler context (ADR 0413)", () => {
       // core tables, and the door's code, which only this operation opens.
       "me.getIn",
       "me.getIn.code",
+      // Stage 177 (ADR 2372): the checks have no records behind them for the seam to filter, so each
+      // reads by whom the caller acts for (health/checks.ts).
+      "me.health",
+      "me.health.letterForm",
+      "me.health.send",
       // Stage 168 (ADR 2282): a home location is a core table, read and written for the caller,
       // or someone they act for, only.
       "me.location.get",

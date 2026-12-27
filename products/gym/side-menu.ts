@@ -571,6 +571,11 @@ export const sideMenu: SideMenu = {
           { setting: "gettingIn", label: "Getting in", words: ["door", "access"] },
           { setting: "routineEmail", label: "Messages we send" },
           { setting: "agreements", label: "Agreements" },
+          {
+            setting: "health",
+            label: "Health and waivers",
+            words: ["health questions", "doctor's letter", "injury"],
+          },
         ],
       },
       {

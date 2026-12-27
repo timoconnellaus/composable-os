@@ -40,7 +40,7 @@ import { notifyStatements } from "../notifications/send.ts";
 import { assertThingBookable } from "../occupies/open.ts";
 import { type HandlerContext, type RecordChange, recordHostChange } from "../operation.ts";
 import { createRecord, updateRecord } from "../operations/record.ts";
-import { enforceHold } from "../person-stops/enforce.ts";
+import { bookedThing, enforceHold } from "../person-stops/enforce.ts";
 import { personMay } from "../person-stops/may.ts";
 import { type Principal, placedAs } from "../principals.ts";
 import { viewColumnOf } from "../records/columns.ts";
@@ -519,6 +519,7 @@ export async function startHeld(ctx: HandlerContext, input: StartHeldInput): Pro
     personId: payer,
     // Who it is for: the booking's Person (a child a guardian buys for), not only who pays.
     participantId: holder,
+    books: (await bookedThing(ctx, object, after)).what,
     email,
     placedAs: placedAs(caller),
     // Where it is held (a class at Harbour Road), for the money by location (ADR 2284).

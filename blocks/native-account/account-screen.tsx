@@ -35,6 +35,8 @@ import {
   type CalendarHooks,
   type CreditHooks,
   type FamilyHooks,
+  healthPeople,
+  healthStatus,
   portalSections,
 } from "@composable-os/client";
 import { type ComponentType, createElement, type ReactNode, useMemo, useState } from "react";
@@ -63,6 +65,7 @@ import { theme } from "../native-base/theme.ts";
 import { useBack } from "../native-base/use-back.ts";
 import { useWholeScreen } from "../native-base/whole-screen.ts";
 import { CalendarLink } from "../native-calendar/calendar-link.tsx";
+import { type HealthParts, HealthScreen } from "../native-health/health-screen.tsx";
 import { MyAgreementsScreen } from "../native-my-agreements/my-agreements-screen.tsx";
 
 /** What the shell gives a pack's screen: "Manage on the website" opens the website account page. */
@@ -137,6 +140,8 @@ export function AccountScreen({
   agreements,
   credit,
   calendarLink,
+  health,
+  onBook,
   sections = [],
   rows = [],
   websiteUrl,
@@ -169,6 +174,13 @@ export function AccountScreen({
     >;
     hostUrl: string;
   };
+  /**
+   * Your health (native-health): a doctor's letter to send, and until when they are OK to train.
+   * Its row is there only while there is something to say.
+   */
+  health?: HealthParts;
+  /** Once they are OK to train: the way to book, in the app's words. */
+  onBook?: { label: string; onPress: () => void };
   /** The packs' sections the app has (`usePackSections`); the host says which of them show. */
   sections?: readonly PackSection[];
   /** The app's own rows, after the sections. */
@@ -199,6 +211,7 @@ export function AccountScreen({
 }) {
   const me = account.useMe();
   const portal = account.usePortal();
+  const asked = healthPeople(health?.health.useHealth().data);
   const family = useFamilyOf(account);
   const [open, setOpen] = useState<string | null>(null);
   // Where Family opens: its own page, a child, Add a child.
@@ -261,6 +274,16 @@ export function AccountScreen({
     "family",
   ]);
 
+  if (open === "row:health" && health) {
+    return (
+      <HealthScreen
+        {...health}
+        back={title}
+        onBack={toList}
+        {...(onBook ? { book: onBook } : {})}
+      />
+    );
+  }
   const row = rows.find((r) => `row:${r.key}` === open);
   if (row) return row.render({ onBack: toList });
   if (open === "family") {
@@ -344,6 +367,15 @@ export function AccountScreen({
             }}
           />
         ))}
+        {asked.length ? (
+          <ItemRow
+            key="row:health"
+            title="Your health"
+            detail={healthStatus(asked)}
+            hasStatus={false}
+            onPress={() => setOpen("row:health")}
+          />
+        ) : null}
         {rows.map((r) => (
           <ItemRow
             key={`row:${r.key}`}

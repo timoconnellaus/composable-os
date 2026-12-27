@@ -10,6 +10,7 @@ import {
   CopyIcon,
   DoorOpenIcon,
   HandCoinsIcon,
+  HeartPulseIcon,
   HomeIcon,
   IdCardIcon,
   InboxIcon,
@@ -70,6 +71,7 @@ export interface NavItem {
     | "/settings/locations"
     | "/settings/opening-hours"
     | "/settings/getting-in"
+    | "/settings/health"
     | "/settings/orders"
     | "/settings/inbox"
     | "/status";
@@ -266,6 +268,12 @@ export const SETTINGS_NAV: NavItem[] = [
     label: "Getting in",
     icon: DoorOpenIcon,
     keywords: ["door", "door code", "access", "after hours", "check in", "off-peak", "settings"],
+  },
+  {
+    to: "/settings/health",
+    label: "Health and waivers",
+    icon: HeartPulseIcon,
+    keywords: ["health questions", "doctor's letter", "medical", "injury", "pregnant", "settings"],
   },
   {
     to: "/settings/orders",

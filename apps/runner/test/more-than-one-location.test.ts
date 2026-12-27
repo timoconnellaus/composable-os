@@ -223,16 +223,20 @@ describe("when booking opens", () => {
     );
     return ids.map((id) => {
       const klass = classes.find((c) => c.id === id);
-      // The classes were made moments apart: when they open is compared to the minute.
-      return Math.round(Date.parse(klass?.opensAt ?? "") / 60_000) * 60_000;
+      return Date.parse(klass?.opensAt ?? "");
     });
   };
 
   it("on one page, each class opens as its own location says", async () => {
     const type = await create("bookings.classtype", { name: unique("Rowing ") });
-    const starts = 30 * DAY;
-    const main = await klass(type, MAIN_LOCATION_ID, starts);
-    const there = await klass(type, harbour, starts);
+    // One start for both: made a moment apart, they would open a moment apart too.
+    const starts = Date.now() + 30 * DAY;
+    const times = {
+      startsAt: new Date(starts).toISOString(),
+      endsAt: new Date(starts + HOUR).toISOString(),
+    };
+    const main = await klass(type, MAIN_LOCATION_ID, undefined, times);
+    const there = await klass(type, harbour, undefined, times);
     const who = await member("opens");
     const [usual, same] = await opening(who, [main, there]);
     expect(same).toBe(usual);

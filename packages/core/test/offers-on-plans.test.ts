@@ -12,7 +12,7 @@
 import { jsonColumn } from "@composable-os/db";
 import { type ExtensionManifest, validateManifest } from "@composable-os/sdk";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { type ActingUser, memoryEventSink, runPlanPriceSweep } from "../src/index.ts";
+import { type ActingUser, memoryEventSink, newId, runPlanPriceSweep } from "../src/index.ts";
 import { rawSql } from "./database.ts";
 import { extId, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
@@ -562,6 +562,56 @@ describe("an offer on a plan (criteria 3 and 5)", () => {
     await schedule.renew();
     expect(now).toBe("2027-03-01T00:00:00.000Z");
     expect(await paid(started.subscriptionId)).toEqual([6000]);
+  });
+
+  it("is kept while a health answer holds them, and starts the day they can train", async () => {
+    await run("health.settings.set", { on: true }, staff());
+    const check = newId("healthCheck");
+    /** Held as they join on `START`, and cleared ten days later. */
+    const joinHeld = async (planId: string, priceId: string) => {
+      await rawSql.run(
+        `INSERT INTO core_health_check (id, person_id, source, need, state, opened_at)
+         VALUES (?, ?, 'hurt', 'letter', 'open', ?)
+         ON CONFLICT (id) DO UPDATE SET state = 'open'`,
+        check,
+        idOf(ana),
+        START,
+      );
+      now = START;
+      const joined = await join(ana, planId, priceId);
+      expect(joined.started.today).toBe(0);
+      now = plusDays(START, 10);
+      await minutes(joined.schedule);
+      expect(await paid(joined.started.subscriptionId)).toEqual([]);
+      now = plusDays(START, 10);
+      await rawSql.run("UPDATE core_health_check SET state = 'ok' WHERE id = ?", check);
+      await minute();
+      await joined.schedule.asked();
+      return joined;
+    };
+    try {
+      const half = await plan("Unlimited", 50);
+      await offer("Half price start", {
+        kind: "percent",
+        percent: 50,
+        payments: 3,
+        plans: [half.id],
+      });
+      const first = await joinHeld(half.id, half.price);
+      await first.schedule.renew();
+      expect(now.slice(0, 10)).toBe("2027-02-11");
+      await first.schedule.run(4);
+      expect(await paid(first.started.subscriptionId)).toEqual([2500, 2500, 2500, 5000, 5000]);
+
+      const free = await plan("Fight club", 60);
+      await offer("Two free", { kind: "percent", percent: 100, payments: 2, plans: [free.id] });
+      const second = await joinHeld(free.id, free.price);
+      await second.schedule.renew();
+      expect(now.slice(0, 10)).toBe("2027-03-11");
+      expect(await paid(second.started.subscriptionId)).toEqual([6000]);
+    } finally {
+      await run("health.settings.set", { on: false }, staff());
+    }
   });
 
   it("takes nothing off a joining fee, by itself or by a code", async () => {

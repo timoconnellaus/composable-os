@@ -32,6 +32,7 @@ import {
 } from "../agreements/retention.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
 import { escapeLike } from "../filter.ts";
+import { healthErasePreview } from "../health/people.ts";
 import { defineOperation } from "../operation.ts";
 import { holdsPermission } from "../principals.ts";
 import { jsonList } from "../records/common.ts";
@@ -393,6 +394,17 @@ export const agreementErasePreview = defineOperation({
     kept: z.number(),
     until: z.string().nullable().describe("When the purge deletes them; null: nothing is purged"),
     healthAnswers: z.number().describe("Health forms whose answers are deleted at once"),
+    healthKept: z
+      .object({
+        answers: z.number().describe("Health forms whose answers are kept, without their name"),
+        letters: z.number().describe("Doctors' letters kept"),
+        until: z.string(),
+      })
+      .nullable()
+      .describe(
+        "Kept because staff decided by them whether this person could train: evidence for the " +
+          "business, deleted on that day. Null: nothing is",
+      ),
     buyerDeleted: z
       .number()
       .describe("A buyer's acceptances on an unpaid order or unconfirmed checkout: deleted"),
@@ -425,10 +437,15 @@ export const agreementErasePreview = defineOperation({
     const buyers = await buyerAcceptances(ctx, ids, addresses);
     const kept =
       Number(rows[0]?.kept ?? 0) + buyers.filter((b) => !b.unpaid && b.paidUnsettled).length;
+    const health = await healthErasePreview(ctx.db, ids, ctx.now);
     return {
       kept,
       until: kept ? keptUntil(ctx.now, await loadKeepYears(ctx.db)) : null,
-      healthAnswers: Number(rows[0]?.answers ?? 0),
+      healthAnswers: Math.max(0, Number(rows[0]?.answers ?? 0) - health.answers),
+      healthKept:
+        health.checks && health.until
+          ? { answers: health.answers, letters: health.letters, until: health.until }
+          : null,
       buyerDeleted: buyers.filter((b) => b.unpaid).length,
     };
   },

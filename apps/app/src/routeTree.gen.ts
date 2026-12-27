@@ -44,6 +44,7 @@ import { Route as AppAutomationsIndexRouteImport } from './routes/_app/automatio
 import { Route as AppAutomationsIdRouteImport } from './routes/_app/automations/$id'
 import { Route as AppDashboardsIndexRouteImport } from './routes/_app/dashboards/index'
 import { Route as AppDashboardsIdRouteImport } from './routes/_app/dashboards/$id'
+import { Route as AppHealthIdRouteImport } from './routes/_app/health.$id'
 import { Route as AppInboxIndexRouteImport } from './routes/_app/inbox/index'
 import { Route as AppInboxIdRouteImport } from './routes/_app/inbox/$id'
 import { Route as AppInboxSavedMessagesRouteImport } from './routes/_app/inbox/saved-messages'
@@ -75,6 +76,7 @@ import { Route as AppSettingsDuplicatesRouteImport } from './routes/_app/setting
 import { Route as AppSettingsExtensionsRouteImport } from './routes/_app/settings/extensions'
 import { Route as AppSettingsGeneralRouteImport } from './routes/_app/settings/general'
 import { Route as AppSettingsGettingInRouteImport } from './routes/_app/settings/getting-in'
+import { Route as AppSettingsHealthRouteImport } from './routes/_app/settings/health'
 import { Route as AppSettingsInboxRouteImport } from './routes/_app/settings/inbox'
 import { Route as AppSettingsIntegrationsRouteImport } from './routes/_app/settings/integrations'
 import { Route as AppSettingsNotesRouteImport } from './routes/_app/settings/notes'
@@ -98,6 +100,7 @@ import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiBuildChatRouteImport } from './routes/api/build/chat'
 import { Route as ApiBuildTurnRouteImport } from './routes/api/build/turn'
 import { Route as AppPeopleIdHoldRouteImport } from './routes/_app/people/$id_.hold'
+import { Route as AppPeopleIdHurtRouteImport } from './routes/_app/people/$id_.hurt'
 import { Route as AppSPackScreenRouteImport } from './routes/_app/s.$pack.$screen'
 import { Route as AppSettingsAgreementsIndexRouteImport } from './routes/_app/settings/agreements.index'
 import { Route as AppSettingsAgreementsIdRouteImport } from './routes/_app/settings/agreements.$id'
@@ -292,6 +295,11 @@ const AppDashboardsIdRoute = AppDashboardsIdRouteImport.update({
   path: '/dashboards/$id',
   getParentRoute: () => AppRoute,
 } as any)
+const AppHealthIdRoute = AppHealthIdRouteImport.update({
+  id: '/health/$id',
+  path: '/health/$id',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppInboxIndexRoute = AppInboxIndexRouteImport.update({
   id: '/inbox/',
   path: '/inbox/',
@@ -452,6 +460,11 @@ const AppSettingsGettingInRoute = AppSettingsGettingInRouteImport.update({
   path: '/settings/getting-in',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSettingsHealthRoute = AppSettingsHealthRouteImport.update({
+  id: '/settings/health',
+  path: '/settings/health',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSettingsInboxRoute = AppSettingsInboxRouteImport.update({
   id: '/settings/inbox',
   path: '/settings/inbox',
@@ -569,6 +582,11 @@ const ApiBuildTurnRoute = ApiBuildTurnRouteImport.update({
 const AppPeopleIdHoldRoute = AppPeopleIdHoldRouteImport.update({
   id: '/people/$id_/hold',
   path: '/people/$id/hold',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPeopleIdHurtRoute = AppPeopleIdHurtRouteImport.update({
+  id: '/people/$id_/hurt',
+  path: '/people/$id/hurt',
   getParentRoute: () => AppRoute,
 } as any)
 const AppSPackScreenRoute = AppSPackScreenRouteImport.update({
@@ -711,6 +729,7 @@ export interface FileRoutesByFullPath {
   '/assistant/cards': typeof AppAssistantCardsRoute
   '/automations/$id': typeof AppAutomationsIdRoute
   '/dashboards/$id': typeof AppDashboardsIdRoute
+  '/health/$id': typeof AppHealthIdRoute
   '/inbox/$id': typeof AppInboxIdRoute
   '/inbox/saved-messages': typeof AppInboxSavedMessagesRoute
   '/inbox/saved-replies': typeof AppInboxSavedRepliesRoute
@@ -737,6 +756,7 @@ export interface FileRoutesByFullPath {
   '/settings/extensions': typeof AppSettingsExtensionsRoute
   '/settings/general': typeof AppSettingsGeneralRoute
   '/settings/getting-in': typeof AppSettingsGettingInRoute
+  '/settings/health': typeof AppSettingsHealthRoute
   '/settings/inbox': typeof AppSettingsInboxRoute
   '/settings/integrations': typeof AppSettingsIntegrationsRoute
   '/settings/notes': typeof AppSettingsNotesRoute
@@ -767,6 +787,7 @@ export interface FileRoutesByFullPath {
   '/settings/': typeof AppSettingsIndexRoute
   '/subscriptions/': typeof AppSubscriptionsIndexRoute
   '/people/$id/hold': typeof AppPeopleIdHoldRoute
+  '/people/$id/hurt': typeof AppPeopleIdHurtRoute
   '/s/$pack/$screen': typeof AppSPackScreenRoute
   '/settings/agreements/$id': typeof AppSettingsAgreementsIdRoute
   '/settings/agreements/acceptances': typeof AppSettingsAgreementsAcceptancesRoute
@@ -820,6 +841,7 @@ export interface FileRoutesByTo {
   '/assistant/cards': typeof AppAssistantCardsRoute
   '/automations/$id': typeof AppAutomationsIdRoute
   '/dashboards/$id': typeof AppDashboardsIdRoute
+  '/health/$id': typeof AppHealthIdRoute
   '/inbox/$id': typeof AppInboxIdRoute
   '/inbox/saved-messages': typeof AppInboxSavedMessagesRoute
   '/inbox/saved-replies': typeof AppInboxSavedRepliesRoute
@@ -846,6 +868,7 @@ export interface FileRoutesByTo {
   '/settings/extensions': typeof AppSettingsExtensionsRoute
   '/settings/general': typeof AppSettingsGeneralRoute
   '/settings/getting-in': typeof AppSettingsGettingInRoute
+  '/settings/health': typeof AppSettingsHealthRoute
   '/settings/inbox': typeof AppSettingsInboxRoute
   '/settings/integrations': typeof AppSettingsIntegrationsRoute
   '/settings/notes': typeof AppSettingsNotesRoute
@@ -876,6 +899,7 @@ export interface FileRoutesByTo {
   '/settings': typeof AppSettingsIndexRoute
   '/subscriptions': typeof AppSubscriptionsIndexRoute
   '/people/$id/hold': typeof AppPeopleIdHoldRoute
+  '/people/$id/hurt': typeof AppPeopleIdHurtRoute
   '/s/$pack/$screen': typeof AppSPackScreenRoute
   '/settings/agreements/$id': typeof AppSettingsAgreementsIdRoute
   '/settings/agreements/acceptances': typeof AppSettingsAgreementsAcceptancesRoute
@@ -931,6 +955,7 @@ export interface FileRoutesById {
   '/_app/assistant_/cards': typeof AppAssistantCardsRoute
   '/_app/automations/$id': typeof AppAutomationsIdRoute
   '/_app/dashboards/$id': typeof AppDashboardsIdRoute
+  '/_app/health/$id': typeof AppHealthIdRoute
   '/_app/inbox/$id': typeof AppInboxIdRoute
   '/_app/inbox/saved-messages': typeof AppInboxSavedMessagesRoute
   '/_app/inbox/saved-replies': typeof AppInboxSavedRepliesRoute
@@ -957,6 +982,7 @@ export interface FileRoutesById {
   '/_app/settings/extensions': typeof AppSettingsExtensionsRoute
   '/_app/settings/general': typeof AppSettingsGeneralRoute
   '/_app/settings/getting-in': typeof AppSettingsGettingInRoute
+  '/_app/settings/health': typeof AppSettingsHealthRoute
   '/_app/settings/inbox': typeof AppSettingsInboxRoute
   '/_app/settings/integrations': typeof AppSettingsIntegrationsRoute
   '/_app/settings/notes': typeof AppSettingsNotesRoute
@@ -987,6 +1013,7 @@ export interface FileRoutesById {
   '/_app/settings/': typeof AppSettingsIndexRoute
   '/_app/subscriptions/': typeof AppSubscriptionsIndexRoute
   '/_app/people/$id_/hold': typeof AppPeopleIdHoldRoute
+  '/_app/people/$id_/hurt': typeof AppPeopleIdHurtRoute
   '/_app/s/$pack/$screen': typeof AppSPackScreenRoute
   '/_app/settings/agreements/$id': typeof AppSettingsAgreementsIdRoute
   '/_app/settings/agreements/acceptances': typeof AppSettingsAgreementsAcceptancesRoute
@@ -1042,6 +1069,7 @@ export interface FileRouteTypes {
     | '/assistant/cards'
     | '/automations/$id'
     | '/dashboards/$id'
+    | '/health/$id'
     | '/inbox/$id'
     | '/inbox/saved-messages'
     | '/inbox/saved-replies'
@@ -1068,6 +1096,7 @@ export interface FileRouteTypes {
     | '/settings/extensions'
     | '/settings/general'
     | '/settings/getting-in'
+    | '/settings/health'
     | '/settings/inbox'
     | '/settings/integrations'
     | '/settings/notes'
@@ -1098,6 +1127,7 @@ export interface FileRouteTypes {
     | '/settings/'
     | '/subscriptions/'
     | '/people/$id/hold'
+    | '/people/$id/hurt'
     | '/s/$pack/$screen'
     | '/settings/agreements/$id'
     | '/settings/agreements/acceptances'
@@ -1151,6 +1181,7 @@ export interface FileRouteTypes {
     | '/assistant/cards'
     | '/automations/$id'
     | '/dashboards/$id'
+    | '/health/$id'
     | '/inbox/$id'
     | '/inbox/saved-messages'
     | '/inbox/saved-replies'
@@ -1177,6 +1208,7 @@ export interface FileRouteTypes {
     | '/settings/extensions'
     | '/settings/general'
     | '/settings/getting-in'
+    | '/settings/health'
     | '/settings/inbox'
     | '/settings/integrations'
     | '/settings/notes'
@@ -1207,6 +1239,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/subscriptions'
     | '/people/$id/hold'
+    | '/people/$id/hurt'
     | '/s/$pack/$screen'
     | '/settings/agreements/$id'
     | '/settings/agreements/acceptances'
@@ -1261,6 +1294,7 @@ export interface FileRouteTypes {
     | '/_app/assistant_/cards'
     | '/_app/automations/$id'
     | '/_app/dashboards/$id'
+    | '/_app/health/$id'
     | '/_app/inbox/$id'
     | '/_app/inbox/saved-messages'
     | '/_app/inbox/saved-replies'
@@ -1287,6 +1321,7 @@ export interface FileRouteTypes {
     | '/_app/settings/extensions'
     | '/_app/settings/general'
     | '/_app/settings/getting-in'
+    | '/_app/settings/health'
     | '/_app/settings/inbox'
     | '/_app/settings/integrations'
     | '/_app/settings/notes'
@@ -1317,6 +1352,7 @@ export interface FileRouteTypes {
     | '/_app/settings/'
     | '/_app/subscriptions/'
     | '/_app/people/$id_/hold'
+    | '/_app/people/$id_/hurt'
     | '/_app/s/$pack/$screen'
     | '/_app/settings/agreements/$id'
     | '/_app/settings/agreements/acceptances'
@@ -1609,6 +1645,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppDashboardsIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/health/$id': {
+      id: '/_app/health/$id'
+      path: '/health/$id'
+      fullPath: '/health/$id'
+      preLoaderRoute: typeof AppHealthIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/inbox/': {
       id: '/_app/inbox/'
       path: '/inbox'
@@ -1826,6 +1869,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsGettingInRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/settings/health': {
+      id: '/_app/settings/health'
+      path: '/settings/health'
+      fullPath: '/settings/health'
+      preLoaderRoute: typeof AppSettingsHealthRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/settings/inbox': {
       id: '/_app/settings/inbox'
       path: '/settings/inbox'
@@ -1987,6 +2037,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPeopleIdHoldRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/people/$id_/hurt': {
+      id: '/_app/people/$id_/hurt'
+      path: '/people/$id/hurt'
+      fullPath: '/people/$id/hurt'
+      preLoaderRoute: typeof AppPeopleIdHurtRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/s/$pack/$screen': {
       id: '/_app/s/$pack/$screen'
       path: '/s/$pack/$screen'
@@ -2141,6 +2198,7 @@ interface AppRouteChildren {
   AppAssistantCardsRoute: typeof AppAssistantCardsRoute
   AppAutomationsIdRoute: typeof AppAutomationsIdRoute
   AppDashboardsIdRoute: typeof AppDashboardsIdRoute
+  AppHealthIdRoute: typeof AppHealthIdRoute
   AppInboxIdRoute: typeof AppInboxIdRoute
   AppInboxSavedMessagesRoute: typeof AppInboxSavedMessagesRoute
   AppInboxSavedRepliesRoute: typeof AppInboxSavedRepliesRoute
@@ -2167,6 +2225,7 @@ interface AppRouteChildren {
   AppSettingsExtensionsRoute: typeof AppSettingsExtensionsRoute
   AppSettingsGeneralRoute: typeof AppSettingsGeneralRoute
   AppSettingsGettingInRoute: typeof AppSettingsGettingInRoute
+  AppSettingsHealthRoute: typeof AppSettingsHealthRoute
   AppSettingsInboxRoute: typeof AppSettingsInboxRoute
   AppSettingsIntegrationsRoute: typeof AppSettingsIntegrationsRoute
   AppSettingsNotesRoute: typeof AppSettingsNotesRoute
@@ -2192,6 +2251,7 @@ interface AppRouteChildren {
   AppSettingsIndexRoute: typeof AppSettingsIndexRoute
   AppSubscriptionsIndexRoute: typeof AppSubscriptionsIndexRoute
   AppPeopleIdHoldRoute: typeof AppPeopleIdHoldRoute
+  AppPeopleIdHurtRoute: typeof AppPeopleIdHurtRoute
   AppSPackScreenRoute: typeof AppSPackScreenRoute
   AppSettingsAgreementsIdRoute: typeof AppSettingsAgreementsIdRoute
   AppSettingsAgreementsAcceptancesRoute: typeof AppSettingsAgreementsAcceptancesRoute
@@ -2227,6 +2287,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAssistantCardsRoute: AppAssistantCardsRoute,
   AppAutomationsIdRoute: AppAutomationsIdRoute,
   AppDashboardsIdRoute: AppDashboardsIdRoute,
+  AppHealthIdRoute: AppHealthIdRoute,
   AppInboxIdRoute: AppInboxIdRoute,
   AppInboxSavedMessagesRoute: AppInboxSavedMessagesRoute,
   AppInboxSavedRepliesRoute: AppInboxSavedRepliesRoute,
@@ -2253,6 +2314,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSettingsExtensionsRoute: AppSettingsExtensionsRoute,
   AppSettingsGeneralRoute: AppSettingsGeneralRoute,
   AppSettingsGettingInRoute: AppSettingsGettingInRoute,
+  AppSettingsHealthRoute: AppSettingsHealthRoute,
   AppSettingsInboxRoute: AppSettingsInboxRoute,
   AppSettingsIntegrationsRoute: AppSettingsIntegrationsRoute,
   AppSettingsNotesRoute: AppSettingsNotesRoute,
@@ -2278,6 +2340,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSettingsIndexRoute: AppSettingsIndexRoute,
   AppSubscriptionsIndexRoute: AppSubscriptionsIndexRoute,
   AppPeopleIdHoldRoute: AppPeopleIdHoldRoute,
+  AppPeopleIdHurtRoute: AppPeopleIdHurtRoute,
   AppSPackScreenRoute: AppSPackScreenRoute,
   AppSettingsAgreementsIdRoute: AppSettingsAgreementsIdRoute,
   AppSettingsAgreementsAcceptancesRoute: AppSettingsAgreementsAcceptancesRoute,

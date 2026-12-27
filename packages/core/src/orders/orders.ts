@@ -38,6 +38,8 @@ import { creditNoteObject, invoiceObject } from "../fields/invoice.ts";
 import { type OrderState, orderObject } from "../fields/order.ts";
 import type { FieldDefinition, ObjectDefinition } from "../fields/types.ts";
 import type { Guesses } from "../guesses.ts";
+import type { HeldThing } from "../health/checks.ts";
+import { enforceHealthPurchase } from "../health/purchase.ts";
 import { newId } from "../ids.ts";
 import { mulDivHalfUp } from "../invoices/tax.ts";
 import { homeOf } from "../locations/home.ts";
@@ -691,6 +693,8 @@ export interface NewOrder {
    * dependant (`order.startHeld`). Left out, the order's Person.
    */
   participantId?: string | null;
+  /** What a record made in this same batch books, which cannot be read yet (`order.startHeld`). */
+  books?: readonly HeldThing[];
   /**
    * Who holds what it grants, when not the order's Person (ADR 2231): the child a parent buys it
    * for, already checked (`heldBy`). They are its participant too.
@@ -895,6 +899,18 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
   }
 
   const id = input.id ?? newId("order");
+  // Nobody pays for what a health answer keeps them from (stage 177, ADR 2373): first, as a hold is
+  // wherever someone books.
+  await enforceHealthPurchase(
+    ctx,
+    lines.map((line) => ({ object: line.object, id: line.recordId })),
+    {
+      guest: input.placedAs === "public",
+      personId: participant,
+      agreements: input.agreements,
+      books: input.books,
+    },
+  );
   // Nobody buys what is not for their age (stage 144, ADR 2041), before anything they must agree
   // to. A visitor is nobody the host knows, whoever the address matches: they sign in first.
   await enforceAgesPurchase(

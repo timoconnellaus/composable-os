@@ -15,6 +15,7 @@ import {
   formatMinor,
   formatMinuteOfDay,
   formatMajor as formatPrice,
+  NOT_STARTED_WORDS,
   type OrderQuoteOperation,
   type PackClient,
   packHooks,
@@ -556,6 +557,7 @@ export function subscriptionStatus(sub: MembershipSubscription): string {
   const ends = sub.cancelAtPeriodEnd ? sub.currentPeriodEnd : sub.cancelAt;
   switch (sub.state) {
     case "trialing":
+      if (!(ends ?? sub.trialEnd ?? sub.currentPeriodEnd)) return NOT_STARTED_WORDS;
       return ends
         ? `Free, ending on ${day(ends)}: nothing will be charged`
         : `Free until ${day(sub.trialEnd ?? sub.currentPeriodEnd)}, then charged ${chargedWords(sub)}`;
