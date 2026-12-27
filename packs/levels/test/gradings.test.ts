@@ -339,6 +339,15 @@ describe("on the day", () => {
     expect(await sent(quiet.resultId)).toEqual(["notYet"]);
     await run(g.host, "undoGrade", { resultId: leo.resultId });
     expect(await sent(leo.resultId)).toEqual([]);
+    // One put in from last year's book is dated then, and is no news.
+    const old = await run<{ resultId: string }>(g.host, "grade", {
+      personId: "per_sam",
+      levelId: g.yellow,
+      outcome: "passed",
+      on: "2026-11-20",
+    });
+    expect((await levelOf(g, "per_sam"))?.level?.since).toBe("2026-11-20");
+    expect(await sent(old.resultId)).toEqual([]);
   });
 });
 

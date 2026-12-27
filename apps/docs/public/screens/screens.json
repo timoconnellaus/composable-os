@@ -447,43 +447,49 @@
     "skin": "web",
     "width": 1100,
     "height": 808,
-    "fingerprint": "2a0213b6a7dd8f86"
+    "fingerprint": "fae3973c51aa029d"
+  },
+  "levels-grading": {
+    "skin": "web",
+    "width": 640,
+    "height": 657,
+    "fingerprint": "144aaab31b06e5b5"
   },
   "levels-mine": {
     "skin": "web",
     "width": 640,
-    "height": 1034,
-    "fingerprint": "b3122d57a15eb376"
+    "height": 1490,
+    "fingerprint": "654a0c58fb6d7a93"
   },
   "levels-native-mine": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "3233cfbb7f156923"
+    "fingerprint": "392db15ddc04d96e"
   },
   "levels-parts": {
     "skin": "web",
     "width": 480,
-    "height": 741,
-    "fingerprint": "435c44509cb06753"
+    "height": 1022,
+    "fingerprint": "93d5f9d4d686729b"
   },
   "levels-people": {
     "skin": "web",
     "width": 1024,
     "height": 741,
-    "fingerprint": "b0b97071bc3f6047"
+    "fingerprint": "da15d1b61ebdfea1"
   },
   "levels-person": {
     "skin": "web",
     "width": 640,
-    "height": 873,
-    "fingerprint": "e5de5ed61a8ef017"
+    "height": 1136,
+    "fingerprint": "415bd42500c902ce"
   },
   "levels-setup": {
     "skin": "web",
     "width": 1100,
     "height": 1097,
-    "fingerprint": "316a3ac9918e8ee9"
+    "fingerprint": "4f277c66acc53732"
   },
   "memberships-mine": {
     "skin": "web",

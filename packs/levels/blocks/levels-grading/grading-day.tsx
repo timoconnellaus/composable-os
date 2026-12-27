@@ -167,9 +167,7 @@ export function GradingDay({ levels, eventId }: { levels: GradingHooks; eventId:
         outcome,
         gradingId: grading.id,
       });
-      if (answer.result === "not_found" || answer.result === "no_grading") {
-        throw new Error(answer.result);
-      }
+      if (!("resultId" in answer)) throw new Error(answer.result);
       const { resultId } = answer;
       const said = { name: nameOf(one), level: one.level.name };
       return {
@@ -209,33 +207,35 @@ export function GradingDay({ levels, eventId }: { levels: GradingHooks; eventId:
 
   return (
     <section className="grid gap-6" aria-label={t("levels.gradingFor")}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="grid gap-0.5">
-          <h2 className="font-medium">
-            {[grading.set.name, ...graded.map((level) => level.name)].join(" · ")}
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            {[
-              t(grading.open ? "levels.everybody" : "levels.onlyInvited"),
-              begun && booked.length
-                ? t("levels.hereOf", {
-                    here: booked.filter((one) => one.ticket === "here").length,
-                    all: booked.length,
-                  })
-                : null,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
-          {grading.invitesItself ? (
-            <p className="text-sm text-muted-foreground">{t("levels.invitesItself")}</p>
-          ) : null}
+      <div className="grid gap-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="grid gap-0.5">
+            <h2 className="font-medium">
+              {[grading.set.name, ...graded.map((level) => level.name)].join(" · ")}
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              {[
+                t(grading.open ? "levels.everybody" : "levels.onlyInvited"),
+                begun && booked.length
+                  ? t("levels.hereOf", {
+                      here: booked.filter((one) => one.ticket === "here").length,
+                      all: booked.length,
+                    })
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+            {grading.invitesItself ? (
+              <p className="text-sm text-muted-foreground">{t("levels.invitesItself")}</p>
+            ) : null}
+          </div>
+          <Button variant="outline" size="touch" onClick={() => setAsking({ kind: "for" })}>
+            {t("levels.change")}
+          </Button>
         </div>
-        <Button variant="outline" size="touch" onClick={() => setAsking({ kind: "for" })}>
-          {t("levels.change")}
-        </Button>
+        <SaidNote said={said} busy={busy} />
       </div>
-      <SaidNote said={said} busy={busy} />
       {failed ? <FieldError>{t("levels.failed")}</FieldError> : null}
 
       {event.day === "coming" && !event.takesPeople ? (

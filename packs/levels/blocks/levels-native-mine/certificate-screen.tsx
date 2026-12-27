@@ -4,6 +4,7 @@
 // the dark too: it is the page that will be printed.
 import { certificatePath, type LevelsHooks } from "@composable-os/pack-levels/client";
 import { t } from "@composable-os/pack-levels/messages";
+import { Award } from "lucide-react-native";
 import { useState } from "react";
 import { Image, StyleSheet, View, Text as Words } from "react-native";
 import { BackHeader } from "../native-base/back-header.tsx";
@@ -61,12 +62,14 @@ export function CertificateScreen({
           <View style={styles.paper}>
             {drawn(logo) ? (
               <Image source={{ uri: logo }} style={styles.logo} resizeMode="contain" alt="" />
-            ) : null}
+            ) : (
+              <Award size={44} strokeWidth={1.6} color={INK} />
+            )}
             <Words style={styles.strong}>{says.business}</Words>
             <Words style={styles.name}>{says.name}</Words>
             <Words style={styles.words}>{says.says}</Words>
             <Words style={styles.what}>{says.what}</Words>
-            {says.colour ? <Mark paint={says.colour} stripes={0} look={look} /> : null}
+            {says.colour ? <Mark paint={says.colour} stripes={0} look={look} wide /> : null}
             <Words style={styles.on}>{says.on}</Words>
             {says.by ? <Words style={styles.strong}>{says.by}</Words> : null}
           </View>

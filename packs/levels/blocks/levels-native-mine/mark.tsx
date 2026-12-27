@@ -6,14 +6,21 @@ export function Mark({
   paint,
   stripes,
   look,
+  wide = false,
 }: {
   paint: string;
   stripes: number;
   look: "belt" | "mark";
+  /** A belt as a certificate has it. */
+  wide?: boolean;
 }) {
   return (
     <View
-      style={[look === "belt" ? styles.belt : styles.mark, { backgroundColor: paint }]}
+      style={[
+        look === "belt" ? styles.belt : styles.mark,
+        wide && look === "belt" ? styles.wide : null,
+        { backgroundColor: paint },
+      ]}
       importantForAccessibility="no-hide-descendants"
       accessibilityElementsHidden
     >
@@ -38,6 +45,7 @@ const styles = StyleSheet.create({
     gap: 2,
     paddingRight: 4,
   },
+  wide: { width: 160, height: 16 },
   mark: {
     width: 24,
     height: 24,

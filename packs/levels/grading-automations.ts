@@ -71,11 +71,15 @@ export const tellInvited = defineAutomation({
   },
 });
 
+/** How long after its day a result is still news. */
+const NEWS_MS = 31 * 86_400_000;
+
 export const tellResult = defineAutomation({
   label: "Told how a grading went",
   description:
     "Two minutes after somebody passes, tells them and their parents, unless it was undone. A not " +
-    "yet is told only when the {term:staffmember} shared a note. Routine email: Grading results.",
+    "yet is told only when the {term:staffmember} shared a note, and one over a month old is not. " +
+    "Routine email: Grading results.",
   trigger: { type: "record", object: RESULT, on: ["created"] },
   rails: { debounceSeconds: 0 },
   connections: [MAIL],
@@ -93,6 +97,8 @@ export const tellResult = defineAutomation({
         filter: { and: [is("id", id), is("state", "given")] },
       });
       if (!result) return null;
+      // One of long ago, put in to keep: they heard then.
+      if (Date.parse(text(result.values.on) ?? "") < Date.now() - NEWS_MS) return null;
       if (result.values.outcome === "passed") return "passed";
       return text(result.values.said) ? "notYet" : null;
     });

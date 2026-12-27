@@ -743,7 +743,11 @@ async function removeOne(
     if (typeof value !== "string" || !rule.from.includes(value)) continue;
     if (rule.call) {
       const input = Object.fromEntries(
-        Object.entries(rule.call.input).map(([k, v]) => [k, v === "$id" ? id : v]),
+        Object.entries(rule.call.input).map(([k, v]) => {
+          if (v === "$id") return [k, id];
+          const field = typeof v === "string" ? /^\$values\.(\w+)$/.exec(v)?.[1] : undefined;
+          return [k, field ? record.values[field] : v];
+        }),
       );
       await ctx.pipeline.invoke(rule.call.op, input, nested);
     } else if (rule.to) {

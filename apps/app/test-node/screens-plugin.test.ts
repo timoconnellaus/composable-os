@@ -140,6 +140,7 @@ describe("the screens registry (ADR 0660)", () => {
       "knowledge/readStatus",
       "knowledge/toRead",
       "levels/classLevels",
+      "levels/grading",
       "levels/people",
       "levels/person",
       "levels/setup",

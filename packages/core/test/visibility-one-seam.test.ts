@@ -370,6 +370,9 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // Stage 53 step 7 (ADR 0803): the caller's own birthday (the Person the principal names).
   "operations/me.ts": [1, WHY.birthday],
   "operations/person-code.ts": [2, WHY.codes],
+  // Stage 175 (ADR 2351): the name today of whoever a certificate is for, once the seam has given
+  // the caller its record.
+  "operations/record-certificate.ts": [1, WHY.part],
   "operations/setup.ts": [1, WHY.write],
   "operations/suggestions.ts": [6, WHY.write],
   "orders/checkout.ts": [1, WHY.host],

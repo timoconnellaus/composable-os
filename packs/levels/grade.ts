@@ -22,7 +22,7 @@ import {
 } from "./read.ts";
 import { type Result, resultsOf } from "./results.ts";
 import { type Day, type LevelSet, levelOf } from "./rules.ts";
-import { COACH } from "./tools.ts";
+import { COACH, day } from "./tools.ts";
 
 const id = z.string().min(1).max(64);
 /** The longest note: a few sentences, that fit an email the host sends by itself. */
@@ -52,8 +52,8 @@ async function missed(ctx: Ctx, personId: string, levelId: string): Promise<stri
 const dayOf = (grading: HostRecord, today: Day): Day => {
   const startsAt = text(grading.values.startsAt);
   if (!startsAt) return today;
-  const day = dateIn(startsAt, text(grading.values.timezone) ?? "UTC");
-  return day < today ? day : today;
+  const on = dateIn(startsAt, text(grading.values.timezone) ?? "UTC");
+  return on < today ? on : today;
 };
 
 /** Takes back a result, and the level it gave. */
@@ -73,7 +73,7 @@ const levelOut = z.object({ id: z.string(), name: z.string() });
 export const grade = defineTool({
   description:
     "Record that a person passed a level, or not yet. A pass puts them at the level, dated the " +
-    "grading's day, and they or their parents are told. Give `gradingId` on a grading day; leave " +
+    "grading's day, and they or their parents are told, unless it was over a month ago. Give `gradingId` on a grading day; leave " +
     "it out for somebody who missed the day and passes later, in a class. `share` lets the " +
     "person and their parents read the note. The same result twice changes nothing; the other " +
     "result replaces it. Take it back with undoGrade.",
@@ -83,6 +83,7 @@ export const grade = defineTool({
     outcome: z.enum(["passed", "not_yet"]),
     gradingId: id.optional(),
     note: z.string().trim().max(NOTE_MAX).optional(),
+    on: day.optional().describe("The day it was. Left out: the grading's, or today"),
     share: z.boolean().default(false).describe("The person and their parents can read the note"),
   }),
   output: z.union([
@@ -135,7 +136,9 @@ export const grade = defineTool({
       await takeBackResult(ctx, before);
     }
 
-    const on = grading && input.gradingId ? dayOf(grading, today) : today;
+    const usual = grading && input.gradingId ? dayOf(grading, today) : today;
+    // Never a day to come.
+    const on = input.on && input.on < today ? input.on : usual;
     let standingId: string | null = null;
     if (input.outcome === "passed") {
       const who = { people: [input.personId], sets: [set.id] };

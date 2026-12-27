@@ -363,12 +363,39 @@ export async function installShop(): Promise<void> {
             band: { type: "relation", label: "Band", to: `${SHOP}.band` },
             badge: { type: "relation", label: "Badge", to: `${SHOP}.badge` },
             staffNote: { type: "text", label: "Staff note" },
+            on: { type: "date", label: "On" },
+            how: {
+              type: "select",
+              label: "How",
+              default: "passed",
+              options: [{ value: "passed", label: "Passed" }],
+            },
+            state: {
+              type: "select",
+              label: "State",
+              options: [
+                { value: "given", label: "Given" },
+                { value: "undone", label: "Undone" },
+              ],
+            },
+          },
+          states: {
+            field: "state",
+            initial: "given",
+            moves: [{ from: "given", to: "undone", by: ["staff"], final: true }],
           },
           customer: {
             field: "person",
             read: ["person", "label", "badge"],
             write: [],
             guardians: { when: { via: "band", field: "see", in: ["yes"] } },
+          },
+          // A certificate its customer keeps (stage 175, ADR 2351), in a band shown or not.
+          certificate: {
+            what: "label",
+            on: "on",
+            states: ["given"],
+            says: { field: "how", words: { passed: "has passed" } },
           },
         },
         kit: {

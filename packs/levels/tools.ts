@@ -51,7 +51,7 @@ export const COACH = "levels:coach";
 export const SETUP = "levels:setup";
 
 const id = z.string().min(1).max(64);
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "A date, YYYY-MM-DD");
+export const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "A date, YYYY-MM-DD");
 const color = z.string().regex(/^#[0-9a-f]{6}$/i, "A colour, #rrggbb");
 const movedBy = z
   .enum(["coach", "grading", "itself"])

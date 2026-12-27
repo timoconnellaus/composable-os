@@ -525,6 +525,204 @@ describe("what may be asked for", () => {
   });
 });
 
+/** A gym with its gradings and its events: another pack's event can need this one's invitation. */
+const gradings = (id: string) =>
+  manifest(id, {
+    objects: {
+      grading: {
+        label: "Grading",
+        plural: "Gradings",
+        titleField: "name",
+        fields: { name: { type: "text", label: "Name", required: true } },
+        needed: {
+          by: `${id}.invitation`,
+          as: "grading",
+          person: "person",
+          states: ["given"],
+          called: "an invitation",
+        },
+      },
+      invitation: {
+        label: "Invitation",
+        plural: "Invitations",
+        titleField: "name",
+        fields: {
+          name: { type: "text", label: "Name" },
+          person: { type: "relation", label: "Person", to: "person" },
+          grading: { type: "relation", label: "Grading", to: `${id}.grading` },
+          state: { type: "select", label: "State", options: options("given", "undone") },
+        },
+        states: {
+          field: "state",
+          initial: "given",
+          moves: [{ from: "given", to: "undone", by: ["staff"], final: true }],
+        },
+      },
+    },
+  } as never);
+/** An event, and its places by type: `via` asks what the event needs of whoever takes one. */
+const events = (id: string) =>
+  manifest(id, {
+    objects: {
+      event: {
+        label: "Event",
+        plural: "Events",
+        titleField: "name",
+        fields: {
+          name: { type: "text", label: "Name", required: true },
+          note: { type: "text", label: "Note" },
+          ...needsField(),
+        },
+        needs: NEEDS,
+      },
+      kind: {
+        label: "Kind",
+        plural: "Kinds",
+        titleField: "name",
+        fields: {
+          name: { type: "text", label: "Name", required: true },
+          event: { type: "relation", label: "Event", to: `${id}.event` },
+          ...needsField(),
+        },
+        needs: { ...NEEDS, via: "event" },
+      },
+      place: {
+        label: "Place",
+        plural: "Places",
+        titleField: "name",
+        fields: {
+          name: { type: "text", label: "Name" },
+          kind: { type: "relation", label: "Kind", to: `${id}.kind` },
+          person: { type: "relation", label: "Person", to: "person" },
+          state: { type: "select", label: "State", options: options("booked", "off") },
+        },
+        states: {
+          field: "state",
+          initial: "booked",
+          moves: [{ from: "booked", to: "off", by: ["staff"], final: true }],
+        },
+        agesOf: { person: "person", of: "kind", enter: ["booked"] },
+      },
+    },
+  } as never);
+
+describe("what an event needs (stage 175, ADR 2350)", () => {
+  const gr = extId("gr");
+  const ev = extId("ev");
+  const [GRADING, INVITATION] = [`${gr}.grading`, `${gr}.invitation`];
+  const [EVENT, KIND, PLACE] = [`${ev}.event`, `${ev}.kind`, `${ev}.place`];
+  let grading: string;
+  beforeAll(async () => {
+    await reconcile(gradings(gr));
+    await reconcile(events(ev));
+  }, 60_000);
+  beforeEach(async () => {
+    grading = await make(GRADING, { name: "Autumn" });
+  });
+  const invited = () => ({ of: GRADING, id: grading });
+  const needsOf = async (id: string) =>
+    ((await staff("record.get", { object: EVENT, id })).values as { needs: unknown }).needs;
+
+  it("is asked of whoever takes a place of any kind, beside what the kind needs", async () => {
+    const event = await make(EVENT, { name: "Grading day", needs: { items: [invited()] } });
+    const open = await make(KIND, { name: "Grading", event });
+    const strict = await make(KIND, {
+      name: "Black belts",
+      event,
+      needs: { items: [skill(intro)] },
+    });
+    const free = await make(KIND, { name: "Fun day", event: await make(EVENT, { name: "Fun" }) });
+    const leo = await person("Leo");
+    const take = (kind: string) =>
+      staff("record.create", { object: PLACE, values: { kind, person: leo } });
+    await take(free);
+    expect((await refusal(take(open))).message).toBe("Grading day needs an invitation first.");
+    const check = async () =>
+      (
+        (await staff("needs.check", { object: KIND, ids: [open, strict], personIds: [leo] })) as {
+          items: { words: string; needs: unknown[]; people: { met: boolean }[] }[];
+        }
+      ).items;
+    expect(await check()).toMatchObject([
+      {
+        words: "Needs an invitation",
+        needs: [{ of: GRADING, id: grading }],
+        people: [{ met: false }],
+      },
+      { words: "Needs Reformer Intro. Needs an invitation", people: [{ met: false }] },
+    ]);
+    const given = await make(INVITATION, { name: "Leo", person: leo, grading });
+    await take(open);
+    expect((await refusal(take(strict))).message).toContain("Reformer Intro");
+    await has(leo, intro);
+    expect((await check()).map((one) => one.people[0]?.met)).toEqual([true, true]);
+    await staff("record.update", { object: INVITATION, id: given, values: { state: "undone" } });
+    expect((await refusal(take(strict))).message).toContain("an invitation");
+    // An invitation is the grading's to ask for: nobody picks it from the list of what is needed.
+    const { lists } = (await staff("needs.choices", {})) as { lists: { of: string }[] };
+    expect(lists.some((list) => list.of === GRADING)).toBe(false);
+  });
+
+  /** The grading's own tool, as a person pressed it, or somebody else did. */
+  const byTool = (over: Record<string, unknown> = {}, more: Record<string, unknown> = {}) =>
+    at(NOW, {
+      actor: "extension",
+      extension: {
+        id: gr,
+        permissions: { read: [EVENT], write: [EVENT], operations: [], modules: ["ops"] },
+        tool: {
+          name: "setGrading",
+          humanOnly: false,
+          personApproves: true,
+          permission: `${gr}:setup`,
+          calledBy: { account: admin.id, actor: "human" },
+          ...over,
+        },
+      },
+      ...more,
+    });
+  const write = (id: string, values: object, ctx = byTool()) =>
+    invoke("record.update", { object: EVENT, id, values } as never, ctx);
+
+  it("a person's tool of the grading's pack asks for its invitation, and takes only that back", async () => {
+    const other = skill(induction);
+    const event = await make(EVENT, { name: "Day", needs: { match: "all", items: [other] } });
+    await write(event, { needs: { match: "all", items: [other, invited()] } });
+    expect(await needsOf(event)).toMatchObject({ items: [other, invited()] });
+    await write(event, { needs: { match: "all", items: [other] } });
+    const plain = await make(EVENT, { name: "Plain", needs: { items: [invited()] } });
+    await write(plain, { needs: null });
+    expect(await needsOf(plain)).toBeNull();
+    const waits = async (values: object, ctx = byTool()) =>
+      expect((await refusal(write(event, values, ctx))).code).toMatch(/approval/);
+    // Anything else it needs is the business's own, and so is every other field.
+    await waits({ needs: null });
+    await waits({ needs: { match: "any", items: [other, invited()] } });
+    await waits({ needs: { match: "all", under: 18, items: [other, invited()] } });
+    await waits({ needs: { match: "all", items: [other, invited()] }, note: "Moved" });
+    // Not in a run an AI started, wrote or approved nobody's behalf.
+    const asked = { needs: { match: "all", items: [other, invited()] } };
+    await waits(asked, byTool({ calledBy: { account: admin.id, actor: "assistant" } }));
+    await waits(asked, byTool({}, { markStanding: "ai" }));
+    await waits(asked, byTool({ personApproves: false }));
+    await waits(asked, byTool({ permission: null }));
+    expect(await needsOf(event)).toMatchObject({ items: [other] });
+  });
+
+  it("names a mistake in `via`", () => {
+    const paths = (via: string, change?: (objects: Record<string, { needs?: object }>) => void) => {
+      const broken = events("badvia");
+      const objects = broken.objects as Record<string, { needs?: object }>;
+      objects.kind = { ...objects.kind, needs: { field: "needs", via } };
+      change?.(objects);
+      return validateManifest(broken).issues.map((issue) => issue.path);
+    };
+    expect(paths("event")).toEqual([]);
+    expect(paths("name")).toContain("objects.kind.needs.via");
+    expect(paths("event", ({ event }) => delete event?.needs)).toContain("objects.kind.needs.via");
+  });
+});
+
 describe("the declarations", () => {
   it("pass the contract, and their mistakes are named", () => {
     expect(validateManifest(levels("okneeds")).issues).toEqual([]);

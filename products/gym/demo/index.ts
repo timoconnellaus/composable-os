@@ -25,6 +25,7 @@ import {
 import { communitySteps } from "./community.ts";
 import { doorSteps } from "./door.ts";
 import { familySteps } from "./family.ts";
+import { gradingSteps } from "./grading.ts";
 import { levelSteps } from "./levels.ts";
 import { holdSteps, memberSteps, members } from "./members.ts";
 import { needSteps } from "./needs.ts";
@@ -66,6 +67,7 @@ function steps(o: DemoOptions): DemoStep[] {
     ...familySteps(o, classes),
     ...roomSteps(o, random(o.seed + 2), people),
     ...levelSteps(o),
+    ...gradingSteps(o),
     ...needSteps(o, people),
     ...duplicateSteps(o),
     ...waitingSteps(),
@@ -80,7 +82,7 @@ export const gym: DemoDataset = {
   summary:
     "About 180 members with memberships and passes, a weekly timetable with eight weeks of " +
     "classes and attendance and two weeks booked ahead, a parent with two children, children " +
-    "working through their belts, a class that needs Barbell Basics first and one that is asked " +
+    "working through their belts with a grading day coming up, a class that needs Barbell Basics first and one that is asked " +
     "for, programs, courses, an event, a shop, " +
     "the team's roster, equipment, procedures, a form and tasks, and offers with a price for " +
     "students; and memberships, orders and " +
@@ -109,6 +111,14 @@ export const gym: DemoDataset = {
     ],
     // Stopped first, so that nothing more is booked while the demo is cleared.
     "bookings.repeat": [{ field: "state", from: ["active", "asking"], to: "ended" }],
+    // Its event stops asking for the grading's invitation first, which would keep the grading.
+    "levels.grading": [
+      {
+        field: "state",
+        from: ["on"],
+        call: { op: "x.levels.setGrading", input: { eventId: "$values.event", setId: null } },
+      },
+    ],
     "bookings.appointment": [{ field: "state", from: ["booked"], to: "cancel" }],
     "memberships.pass": [
       {
