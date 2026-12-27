@@ -19,6 +19,7 @@ import { checklistsManifestSchema } from "../checklists.ts";
 import { circleManifestSchema } from "../circle.ts";
 import { STAGE_TYPES } from "../contract.ts";
 import { discountManifestSchema } from "../discount.ts";
+import { freeFirstManifestSchema } from "../free-first.ts";
 import { givesManifestSchema } from "../gives.ts";
 import { intakeManifestSchema } from "../intake.ts";
 import { keepsHoursManifestSchema } from "../keeps-hours.ts";
@@ -202,6 +203,7 @@ export const objectManifestSchema = z.object({
   bringOf: bringOfManifestSchema.optional(),
   whoCan: whoCanManifestSchema.optional(),
   joined: joinedManifestSchema.optional(),
+  freeFirst: freeFirstManifestSchema.optional(),
   needs: needsManifestSchema.optional(),
   needed: neededManifestSchema.optional(),
   healthNotes: healthNotesManifestSchema.optional(),

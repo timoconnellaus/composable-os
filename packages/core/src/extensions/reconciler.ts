@@ -226,6 +226,7 @@ export function planFromState(
       ...(object.bringOf ? { bringOf: object.bringOf } : {}),
       ...(object.whoCan ? { whoCan: object.whoCan } : {}),
       ...(object.joined ? { joined: object.joined } : {}),
+      ...(object.freeFirst ? { freeFirst: object.freeFirst } : {}),
       ...(object.needs ? { needs: object.needs } : {}),
       ...(object.needed ? { needed: object.needed } : {}),
       ...(object.healthNotes ? { healthNotes: object.healthNotes } : {}),

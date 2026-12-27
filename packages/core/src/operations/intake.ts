@@ -11,7 +11,16 @@
 // purchase: opening it is a reviewed change (ADR 0402), and `open-operations.json` lists it.
 import { INTAKE_VIAS } from "@composable-os/sdk";
 import { z } from "zod";
-import { ConflictError, NotFoundError } from "../errors.ts";
+import { birthDateOf } from "../ages/store.ts";
+import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
+import {
+  FREE_FIRST_IDS,
+  freeFirstOf,
+  freeOnes,
+  mayHaveFree,
+  offersWords,
+  takeFree,
+} from "../free-first/index.ts";
 import { formIdBySlug, openForm } from "../intake/forms.ts";
 import { NO_INTAKE_RUNTIME } from "../intake/runtime.ts";
 import {
@@ -19,6 +28,7 @@ import {
   assertCalledByOwner,
   linkOfCall,
   openLinkedForm,
+  passDoor,
   type RECEIVED,
   submitIntake,
 } from "../intake/submit.ts";
@@ -184,4 +194,118 @@ export const intakeSubmit = defineOperation({
   },
 });
 
-export const intakeOperations = [intakeOpen, intakeSubmit] as const;
+const firstId = z.string().min(1).max(64);
+
+export const intakeFirstOpen = defineOperation({
+  name: "intake.firstOpen",
+  description:
+    "From a pack's tool: whether somebody new may book one of its records free (stage 187, ADR " +
+    "2470), and which of `ids` still have a free one to give. `on` is whether the business offers " +
+    "it, `mine` whether a signed-in customer can still have theirs, `postcode` whether the form " +
+    "asks for one (it is for people nearby), `offers` the words of the question about offers. For " +
+    "a caller who is not signed in, `shown` is what intake.firstBook needs. Read-only.",
+  input: z.object({ object: objectName, ids: z.array(firstId).max(FREE_FIRST_IDS) }),
+  output: z.object({
+    on: z.boolean(),
+    mine: z.boolean(),
+    ids: z.array(z.string()),
+    postcode: z.boolean(),
+    birthDate: z.boolean().describe("Whether the form asks for a date of birth"),
+    offers: z.string(),
+    turnstile: z.boolean(),
+    shown: z.string().nullable(),
+  }),
+  permission: "records:read",
+  risk: "read",
+  audiences: ["customer", "public"],
+  toolOnly: true,
+  hostInternal: true,
+  mcp: { expose: false },
+  async handler(input, ctx) {
+    assertCalledByOwner(ctx, "intake.firstOpen", input.object);
+    const free = await freeFirstOf(ctx.db, input.object);
+    const visitor = ctx.principal.kind === "public";
+    const runtime = ctx.intake ?? NO_INTAKE_RUNTIME;
+    const mine = free.on && (await mayHaveFree(ctx, free));
+    const held =
+      ctx.principal.kind === "customer" ? await birthDateOf(ctx.db, ctx.principal.personId) : null;
+    return {
+      on: free.on,
+      mine,
+      ids: [...(await freeOnes(ctx.db, free, input.ids))],
+      postcode: free.postcodes !== null,
+      birthDate: held === null,
+      offers: await offersWords(ctx.db),
+      turnstile: visitor,
+      shown: visitor && free.on ? await runtime.signShown(input.object, ctx.now) : null,
+    };
+  },
+});
+
+export const intakeFirstBook = defineOperation({
+  name: "intake.firstBook",
+  description:
+    "From a pack's tool: books somebody who has never been one of its records free, once (the " +
+    "public-write door, ADR 2470). A visitor gives their name, email, mobile and date of birth " +
+    "and passes the same checks as a form (Turnstile, the shown time, the hidden field); a " +
+    "signed-in customer books as themselves. Refused (rule free_first) when anyone with the same " +
+    "address, the same mobile, or the same name and date of birth has been before or had one; a " +
+    "visitor is told only that it is for a first visit. No card is asked for and nothing is owed.",
+  input: z.object({
+    object: objectName,
+    id: firstId.describe("What is booked, e.g. the class"),
+    name: z.string().max(200).optional(),
+    email: z.string().max(320).optional(),
+    mobile: z.string().max(50).optional(),
+    birthDate: z.string().date().optional(),
+    postcode: z.string().max(20).optional(),
+    offers: z
+      .boolean()
+      .optional()
+      .describe("Their yes or no to offers by text; left out, not asked"),
+    turnstileToken: z.string().max(4096).optional().describe("A visitor's Turnstile token"),
+    shown: z.string().max(200).optional().describe("intake.firstOpen's shown token"),
+    honeypot: z.string().max(1000).optional().describe("The hidden field a person leaves empty"),
+  }),
+  output: z.object({ booked: z.literal(true) }),
+  permission: "records:write",
+  risk: "write",
+  audiences: ["customer", "public"],
+  publicLimit: { tier: "write", perCaller: {}, group: "intake.firstBook" },
+  toolOnly: true,
+  hostInternal: true,
+  mcp: { expose: false },
+  // Who they are is on their Person, never in the audit row's input.
+  redact: ["name", "email", "mobile", "birthDate", "postcode", "honeypot", "shown"],
+  // Two at once: the lock let the other in first, and the count refused this one whole.
+  async explainFailure(error) {
+    if (error.code !== "conflict") return null;
+    // A class filled by another booking says so in its own words.
+    if ((error.details as { rule?: string } | undefined)?.rule !== "limit_at_once") return null;
+    return new ConflictError("Somebody took that place first. Choose a class again.", {
+      rule: "free_first",
+      reason: "again",
+    });
+  },
+  async handler(input, ctx) {
+    assertCalledByOwner(ctx, "intake.firstBook", input.object);
+    const verdict = await passDoor(ctx, input.object, input);
+    // The hidden field is a script's: it is told it worked. A person who was only quick is asked
+    // to press again, since a place they think they have would be worse.
+    if (verdict === "honeypot") return { booked: true as const };
+    if (verdict === "too_fast") {
+      throw new ValidationError("That was quick. Check your details and press Book again.", {
+        rule: "intake_again",
+      });
+    }
+    await takeFree(ctx, input);
+    return { booked: true as const };
+  },
+});
+
+export const intakeOperations = [
+  intakeOpen,
+  intakeSubmit,
+  intakeFirstOpen,
+  intakeFirstBook,
+] as const;

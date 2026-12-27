@@ -269,7 +269,7 @@ export const classOutput = z.object({
         "hold (ISO 8601); in the past once it is open, null when not known.",
     ),
 });
-type ClassOut = z.infer<typeof classOutput>;
+export type ClassOut = z.infer<typeof classOutput>;
 
 /** The ids a relation to many holds. */
 const ids = (value: unknown): string[] =>

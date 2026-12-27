@@ -19,6 +19,7 @@ import type { DiscountSpec } from "./discount.ts";
 import type { DocumentObjectNode, DocumentPathSpec, DocumentSchema } from "./document.ts";
 import type { DocumentRuleSpec } from "./document-rules.ts";
 import type { FieldTypeName } from "./field-types.ts";
+import type { FreeFirstSpec } from "./free-first.ts";
 import type { GivesSpec } from "./gives.ts";
 import type { IntakeSpec } from "./intake.ts";
 import type { JourneySignalSpec } from "./journey-signals.ts";
@@ -485,6 +486,10 @@ export interface ObjectSpec {
    * a class attended. New and coming back are read from it.
    */
   joined?: JoinedSpec;
+  /**
+   * Somebody new may book one free, once (see FreeFirstSpec, ADR 2470). Shipped extensions only.
+   */
+  freeFirst?: FreeFirstSpec;
   /**
    * What someone must have first (see NeedsSpec, ADR 2170): the field that holds it. Checked when
    * someone buys it, and on the records that name it with `agesOf`.

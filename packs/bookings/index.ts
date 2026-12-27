@@ -97,6 +97,12 @@ import {
 } from "./cancelling.ts";
 import { coachPageTools } from "./coach-pages.ts";
 import { bookingsDashboards } from "./dashboards.ts";
+import {
+  FREE_CLASS_FIELDS,
+  FREE_CLASS_SPEC,
+  freeClassSettings,
+  freeClassTools,
+} from "./free-class.ts";
 import { makeUpTools } from "./make-up-tools.ts";
 import { MAKE_UP_FIELDS, MAKE_UP_SPEC, makeUpObjects, makeUpSettings } from "./make-ups.ts";
 import { missTools } from "./misses.ts";
@@ -525,6 +531,9 @@ export default defineExtension({
       // Make-ups (stage 182): what saying they can't come gives, whose are still to use, and the
       // business's days for one staff add.
       "allowance.makeUp",
+      // A free first class (stage 187), taken at the public-write door.
+      "intake.firstOpen",
+      "intake.firstBook",
       "allowance.list",
       "settings.timezone",
       "staffing.qualify",
@@ -718,6 +727,7 @@ export default defineExtension({
           personApproves: true,
         },
         ...MAKE_UP_FIELDS,
+        ...FREE_CLASS_FIELDS,
         // Who may book its classes, by age on the day of the class (stage 144, ADR 2041).
         ...ageFields(),
         // An adult with a child, and the gym's own words to tick (stage 167, ADRs 2270 and 2272).
@@ -1439,6 +1449,13 @@ export default defineExtension({
             "Paid at the desk (a walk-in staff booked) or as a drop-in on the website: it " +
             "spends no use. Set when it is made.",
         },
+        free: {
+          type: "boolean",
+          label: "Free first class",
+          readOnly: true,
+          description:
+            "Booked free by someone who had never been (stage 187). Set by the host when it is made.",
+        },
         // A drop-in (ADR 0560): what it cost and its order, written by the host at the buy.
         dropInPrice: {
           type: "number",
@@ -1659,7 +1676,10 @@ export default defineExtension({
       // health note beside each Person on it, asked for by the class's id only.
       healthNotes: { list: "class", person: "person" },
       // Someone who came to a class has been here (stage 170, ADR 2300).
-      joined: { person: "person", states: ["attended"] },
+      // Their free first class doesn't count: an offer for new people is still theirs after it.
+      joined: { person: "person", states: ["attended"], unless: "free" },
+      // Someone who has never been may book one free, once (stage 187, ADR 2470).
+      freeFirst: FREE_CLASS_SPEC,
       // The class type's ages (stage 144, ADR 2041): how old they are on the day of the class.
       agesOf: {
         person: "person",
@@ -1829,6 +1849,7 @@ export default defineExtension({
           "passedOverReason",
           ...WAITLIST_READ,
           "paidOtherwise",
+          "free",
           "dropInPrice",
           "dropInOrder",
           "repeat",
@@ -3360,6 +3381,7 @@ export default defineExtension({
       byLocation: true,
     },
     ...makeUpSettings,
+    ...freeClassSettings,
     ...cancelSettings,
     promotionMinutes: {
       type: "number",
@@ -3723,6 +3745,7 @@ export default defineExtension({
     repeatStopFor,
     // Make-up classes (stage 182).
     ...makeUpTools,
+    ...freeClassTools,
     // Which of what they hold pays for a class, for them to change (stage 182).
     payWith,
     withAdult,

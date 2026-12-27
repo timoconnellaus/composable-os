@@ -186,13 +186,13 @@ const chainOf = (event: AutomationEvent) => event.originalRunId ?? event.runId;
 export function bookedKind(
   change: { action: string; diff: Record<string, { before: unknown; after: unknown }> } | undefined,
   values: Record<string, unknown>,
-): "booked" | "moved" | "changed" | "paid" | "promoted" | null {
+): "booked" | "free" | "moved" | "changed" | "paid" | "promoted" | null {
   if (!change || change.action === "created") {
     // Staff who move one are named on it; a member changing their own names nobody.
     if (text(values.movedFrom)) return text(values.bookedBy) ? "moved" : "changed";
     // Made waiting and moved in since (the host records when), or held while its order was paid.
     if (text(values.promotedAt) || text(values.toldAt) || text(values.dropInOrder)) return null;
-    return "booked";
+    return values.free === true ? "free" : "booked";
   }
   const state = change.diff.state;
   if (state?.after !== "booked") return null;

@@ -25,6 +25,7 @@ import {
   documentSchemaOf,
   type FieldManifest,
   type FieldTypeName,
+  type FreeFirstManifest,
   formulaTypeOf,
   type GearManifest,
   type GivesManifest,
@@ -148,6 +149,8 @@ export interface ObjectDefinitionJson {
   /** Who can have it, and records that mean someone has been here (stage 170, ADR 2300). */
   whoCan?: WhoCanManifest;
   joined?: JoinedManifest;
+  /** Somebody new may book one free, once (stage 187, ADR 2470), as declared. */
+  freeFirst?: FreeFirstManifest;
   /** What someone must have first, and what can be needed (stage 157, ADR 2170). */
   needs?: NeedsManifest;
   needed?: NeededManifest;
@@ -1940,6 +1943,7 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
       ...(object.definition.bringOf ? { bringOf: object.definition.bringOf } : {}),
       ...(object.definition.whoCan ? { whoCan: object.definition.whoCan } : {}),
       ...(object.definition.joined ? { joined: object.definition.joined } : {}),
+      ...(object.definition.freeFirst ? { freeFirst: object.definition.freeFirst } : {}),
       ...(object.definition.needs ? { needs: object.definition.needs } : {}),
       ...(object.definition.needed ? { needed: object.definition.needed } : {}),
       ...(object.definition.healthNotes ? { healthNotes: object.definition.healthNotes } : {}),

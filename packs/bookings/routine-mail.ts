@@ -518,6 +518,7 @@ export const bookingsRoutineMail = {
     ...PHONE,
     slots: {
       ...CLASS_SLOTS,
+      ...BRING_SLOTS,
       oldClass: { field: "movedFrom.class.title", optional: true },
       oldWhen: {
         field: "movedFrom.class.startsAt",
@@ -556,6 +557,32 @@ export const bookingsRoutineMail = {
           ].join("\n"),
           textMessage: "{member} is booked into {class}, {day} at {time}.",
           push: { title: "Booked for {day}", body: "{member}: {short} at {time}." },
+        },
+        calendar: CALENDAR,
+      },
+      // A free first class (stage 187): somebody who has never been, so it says more.
+      free: {
+        subject: "Your free class: {class}",
+        text: [
+          "You are booked into {class} on {when}[, in {room}]. It's free: there is nothing to pay.",
+          "",
+          ...BRING_LINES,
+          "Before you come, sign in[: {link}] to read and sign anything we need. Use this email address.",
+          "",
+          "The attached file adds it to your calendar. If you can't come, cancel it when you sign in, or contact us.",
+        ].join("\n"),
+        textMessage: "Your free class is booked: {class}, {day} at {time}.",
+        push: { title: "Free class on {day}", body: "{class} at {time}." },
+        guardian: {
+          subject: "Free class: {class} ({member})",
+          text: [
+            "{member} is booked into {class} on {when}[, in {room}]. It's free: there is nothing to pay.",
+            "",
+            ...THEIR_BRING_LINES,
+            "Before they come, sign in[: {link}] to read and sign anything we need.",
+          ].join("\n"),
+          textMessage: "{member} has a free class: {short}, {day} at {time}.",
+          push: { title: "Free class on {day}", body: "{member}: {short} at {time}." },
         },
         calendar: CALENDAR,
       },

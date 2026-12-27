@@ -285,10 +285,13 @@ export interface ObjectDefinition {
   joined?: {
     person: string;
     states?: readonly string[];
+    unless?: string;
     live?: readonly string[];
     until?: string;
     plan?: string;
   };
+  /** Extension objects: somebody new may book one free, once (stage 187, ADR 2470), as declared. */
+  freeFirst?: import("@composable-os/sdk").FreeFirstManifest;
   /** Extension objects: what someone must have first (stage 157, ADR 2170), its document field. */
   needs?: { field: string };
   /** Extension objects: a record is something that can be needed (ADR 2170), as declared. */

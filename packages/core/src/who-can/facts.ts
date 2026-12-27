@@ -46,6 +46,20 @@ async function joinedRows(db: Db, people: () => PeopleIds, now: string): Promise
   return (await Promise.all(declared.map((object) => joinedOf(db, object, people(), now)))).flat();
 }
 
+/** Whether any of these people have been here: a record that means it, or a plan's subscription. */
+export async function hasBeenHere(db: Db, people: readonly string[], now: string) {
+  if (!people.length) return false;
+  if ((await joinedRows(db, () => [...people], now)).length) return true;
+  const plan = await db
+    .selectFrom("core_subscription")
+    .select("id")
+    .where("holder_person_id", "in", [...people])
+    .where("state", "not in", ["incomplete", "expired"])
+    .limit(1)
+    .executeTakeFirst();
+  return plan !== undefined;
+}
+
 type PeopleIds = ReturnType<typeof samePeople> | string[];
 
 async function joinedOf(
@@ -79,6 +93,8 @@ async function joinedOf(
     ])
     .where(person, "in", people);
   if (state && spec.states) query = query.where(state, "in", [...spec.states]);
+  const unless = column(spec.unless);
+  if (unless) query = query.where(sql<boolean>`${sql.ref(unless)} IS NOT TRUE`);
   const rows = (await query.execute()) as {
     id: string;
     person: string;
