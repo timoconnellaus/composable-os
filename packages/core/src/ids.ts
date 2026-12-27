@@ -112,6 +112,10 @@ export const ID_PREFIXES = {
   /** A hold on a Person, and one email of it (stage 146, ADR 2060). */
   personStop: "pst",
   personStopMail: "psm",
+  /** A warning, a message about it and an email of it (stage 180, ADR 2400). */
+  warning: "wrn",
+  warningMessage: "wms",
+  warningMail: "wml",
   /** What a parent asked of their family, a parent's signing, a birthday too old for a plan, and one email about them (stage 163). */
   familyRequest: "fmr",
   guardianSigning: "gsg",
@@ -224,6 +228,8 @@ export const ID_PREFIXES = {
   accountingReadback: "acr",
   /** A conversation in the shared inbox (stage 36, ADR 0740). */
   conversation: "cnv",
+  chatOpening: "cho",
+  chatReport: "crp",
   /** A saved reply in the shared inbox, a staff member's own or shared (stage 36, ADR 0749). */
   savedReply: "svr",
   /** A journey: steps the host takes for one Person at a time (stage 53, ADR 0800). */

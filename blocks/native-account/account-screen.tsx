@@ -1,6 +1,6 @@
 // My account (stage 48), for the mobile app's Account tab: the signed-in customer's own area, a
 // list of sections, each opening on its own screen. The base sections come with it: Orders, credit,
-// Agreements, Family, Payment method (only for someone who pays a subscription), Your details,
+// warnings (only for someone given one), Agreements, Family, Payment method (only for someone who pays a subscription), Your details,
 // Contact preferences (stage 30), Phone calendar (the link a calendar app follows) and Sign-in and
 // devices. The packs' sections are passed in `sections`, each the pack's own screen,
 // and take their place by `order` (a pack's come first).
@@ -38,6 +38,7 @@ import {
   healthPeople,
   healthStatus,
   portalSections,
+  type WarningsHooks,
 } from "@composable-os/client";
 import { type ComponentType, createElement, type ReactNode, useMemo, useState } from "react";
 import { Linking, SafeAreaView, StyleSheet, Text, View } from "react-native";
@@ -56,6 +57,7 @@ import {
 } from "../native-account-family/family.tsx";
 import { YourOrders } from "../native-account-orders/orders.tsx";
 import { PaymentMethod } from "../native-account-payment/payment.tsx";
+import { YourWarnings } from "../native-account-warnings/warnings.tsx";
 import { Button } from "../native-base/button.tsx";
 import { ItemRow } from "../native-base/item-row.tsx";
 import { List } from "../native-base/list.tsx";
@@ -82,6 +84,8 @@ export interface PackSection extends AccountSection {
 export interface AccountRow {
   key: string;
   label: string;
+  /** A line under the label: what there is to know without opening it. */
+  detail?: string;
   render: (screen: { onBack: () => void }) => ReactNode;
 }
 
@@ -145,6 +149,7 @@ export function AccountScreen({
   account,
   agreements,
   credit,
+  warnings,
   calendarLink,
   health,
   onBook,
@@ -168,6 +173,8 @@ export function AccountScreen({
     Partial<Pick<AgreementsHooks, "useAsked" | "useAsk" | "useAskBusiness">>;
   /** The credit hooks (`createCreditHooks`). Without them the credit section is not shown. */
   credit?: Pick<CreditHooks, "useCredit" | "useAddGiftCard">;
+  /** The warning hooks (`createWarningsHooks`). Without them the section is not shown. */
+  warnings?: WarningsHooks;
   /**
    * The link the phone's own calendar app follows (`createCalendarHooks`), and the host's address it
    * starts with. Left out, the account has no Phone calendar. The calendar itself is a tab or a
@@ -254,6 +261,7 @@ export function AccountScreen({
     ...(calendarLink ? { calendarLink: () => <CalendarLink {...calendarLink} /> } : {}),
     orders: () => <YourOrders account={account} openUrl={openUrl} onManage={manage} />,
     ...(credit ? { credit: () => <YourCredit credit={credit} /> } : {}),
+    ...(warnings ? { warnings: () => <YourWarnings warnings={warnings} /> } : {}),
     payment: () => <PaymentMethod account={account} onManage={manage} />,
     details: () => <YourDetails account={account} signIn={signIn} />,
     contact: () => <ContactPreferences account={account} alerts={alerts} />,
@@ -386,7 +394,8 @@ export function AccountScreen({
           <ItemRow
             key={`row:${r.key}`}
             title={r.label}
-            hasDetail={false}
+            hasDetail={Boolean(r.detail)}
+            detail={r.detail}
             hasStatus={false}
             onPress={() => setOpen(`row:${r.key}`)}
           />

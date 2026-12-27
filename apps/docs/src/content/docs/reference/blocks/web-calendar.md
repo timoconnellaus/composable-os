@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | the base layer |
 | Add it | `cos add web-calendar` |
 | Files | `calendar.tsx`, `calendar-view.tsx`, `calendar-link.tsx`, `LICENSE` |
-| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-field](/reference/blocks/ui-field/), [ui-toggle](/reference/blocks/ui-toggle/), [ui-utils](/reference/blocks/ui-utils/) |
+| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-field](/reference/blocks/ui-field/), [ui-toggle](/reference/blocks/ui-toggle/), [ui-utils](/reference/blocks/ui-utils/), [ui-page-skeleton](/reference/blocks/ui-page-skeleton/) |
 | Packages | `@composable-os/client`, `lucide-react` |
 
 ## Operations it calls

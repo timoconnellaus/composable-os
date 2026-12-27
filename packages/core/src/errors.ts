@@ -416,6 +416,14 @@ const REFUSALS: Refusal[] = [
         reason: "conversation_changed",
       }),
   },
+  // A private chat's message (migration 2390) that is not private to its account, or on a record.
+  {
+    rules: ["core_activity_direct"],
+    refuse: () =>
+      new ConflictError("A private chat's messages stay between its two people", {
+        reason: "chat_private",
+      }),
+  },
   {
     rules: ["core_saved_reply_stale"],
     refuse: () =>
@@ -1533,6 +1541,9 @@ export interface AllowanceRefusalDetails {
   uses?: number;
   used?: number;
   at?: string;
+  /** The holder's own title, and for `not_covered` what on sale does cover it (ADR 2423). */
+  title?: string;
+  covers?: string[];
   /** What a member could buy that works there (`not_at_location`). */
   plans?: { object: string; id: string; title: string }[];
 }
@@ -1542,6 +1553,9 @@ const ALLOWANCE_MESSAGES = ALLOWANCE_REASON_WORDS;
 /** The message for an allowance refusal, with the numbers when it has them. */
 export function allowanceMessage(details: AllowanceRefusalDetails): string {
   const base = ALLOWANCE_MESSAGES[details.reason] ?? "The allowance refused this";
+  if (details.reason === "not_covered" && details.title && details.covers?.length) {
+    return `${details.title} does not cover this. What does: ${details.covers.join(", ")}`;
+  }
   return details.reason === "no_uses_left" && details.uses !== undefined
     ? `${base}: ${details.used ?? details.uses} of ${details.uses} spent`
     : details.plans?.length

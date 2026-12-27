@@ -190,7 +190,7 @@ test("a member books a class from the timetable and cancels it in time", async (
 
     // Cancel: the host says it is in time, then cancels it, and the use is back.
     await timetable.getByRole("button", { name: `Cancel ${klass.name}` }).click();
-    await expect(timetable.getByText("Cancelling now is in time")).toBeVisible();
+    await expect(timetable.getByText("Cancelling now is free")).toBeVisible();
     await timetable.getByRole("button", { name: "Confirm cancel" }).click();
     await expect(timetable.getByRole("status")).toContainText("The class is back");
     await expect.poll(left).toBe(3);
@@ -305,6 +305,45 @@ test("a class for 16 and over asks a member their date of birth once, and the de
       anywayReason: "Coach has seen them lift",
     }),
   ]);
+});
+
+// Stage 167: a child under a class's age is asked who comes with them, at the desk as everywhere.
+test("staff book a child into a class with the adult who stays, and the class's list names both", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await setUp(page);
+  const klass = await oneOff(page, 48 * HOUR, { adultUnder: 13 });
+  const leo = unique("Leo");
+  const child = await op<{ id: string }>(page.request, "person.create", { givenName: leo });
+  const born = new Date();
+  born.setUTCFullYear(born.getUTCFullYear() - 9);
+  born.setUTCDate(1);
+  await op(page.request, "person.birthDate.set", {
+    personId: child.id,
+    birthDate: born.toISOString().slice(0, 10),
+  });
+  await open(page, "/s/bookings/desk");
+  const zone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
+  await page
+    .getByLabel("Day", { exact: true })
+    .fill(new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(new Date(klass.startsAt)));
+  const desk = page.getByRole("region", { name: "Front desk" });
+  const form = desk.getByRole("form", { name: "Book someone in" });
+  await choose(form.getByLabel("Class"), new RegExp(klass.name));
+  await form.getByLabel("Find someone on file").fill(leo);
+  await form.getByRole("radio", { name: new RegExp(leo) }).click();
+  await form.getByRole("button", { name: "Book them in" }).click();
+  const asked = desk.getByRole("region", { name: `Who is staying with ${leo}?` });
+  await asked.getByRole("radio", { name: "Someone else" }).click();
+  await asked.getByLabel("Their name").fill("Priya");
+  await asked.getByRole("button", { name: "Book them in" }).click();
+  await expect(form.getByRole("status")).toHaveText("Booked in.");
+  await open(page, `/x/bookings.class/${klass.id}`);
+  await page.getByRole("tab", { name: "Bookings" }).click();
+  await expect(page.getByRole("region", { name: "Class list" })).toContainText(
+    `${leo}, with Priya`,
+  );
 });
 
 // Stage 47: the desk in the admin, opened from its navigation (no `/blocks`); and the class's list
@@ -467,7 +506,7 @@ test("the desk cancels a place from a class's sheet, and books someone onto its 
   await sheet.getByRole("button", { name: `${booked.name}: move or cancel` }).click();
   await page.getByRole("menuitem", { name: "Cancel place" }).click();
   const ask = page.getByRole("alertdialog", { name: `Cancel ${booked.name}'s place?` });
-  await expect(ask).toContainText(`goes to ${first.name}, 1st on the waitlist`);
+  await expect(ask).toContainText(`${first.name} is next in line`);
   await ask.getByRole("button", { name: "Cancel place" }).click();
   await expect(ask).toHaveCount(0);
   // The host gives the place to the first waiting on its minute cron (local dev has no ticks).
@@ -572,11 +611,13 @@ test("a coach's day: their places, ticking today's names, booking someone in on 
     }
     const routes = mine.places.flatMap((p) => p.tabs.flatMap((t) => t.parts.map((x) => x.route)));
     // No record list (a small shell has none, ADR 0660). Programs holds only what a coach uses,
-    // the bank and the builder (ADR 1001).
+    // the bank, the builder (ADR 1001) and their clients' weekly updates (ADR 2364).
     expect(routes.filter((r) => r.startsWith("/x/"))).toEqual([]);
     expect(routes.filter((r) => r.startsWith("/s/programs/")).sort()).toEqual([
       "/s/programs/bank",
       "/s/programs/builder",
+      "/s/programs/updates",
+      "/s/programs/updatesToday",
     ]);
     const at = (route: string) => {
       for (const place of mine.places) {

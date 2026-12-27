@@ -1,6 +1,7 @@
 import { type CoreDatabase, flag, jsonColumn } from "@composable-os/db";
 import { essentialOf, ROUTINE_DAILY_CAP } from "@composable-os/sdk";
 import { sql, type Updateable } from "kysely";
+import { CHAT_ALERT, chatAlertKind } from "../chat/alerts.ts";
 import { registerRefusal } from "../contact/decide.ts";
 import { addressHash, suppressed } from "../contact/suppression.ts";
 import { ensureLink, linkToken, personalLinkUrl, withdrawLink } from "../intake/links.ts";
@@ -601,7 +602,7 @@ export async function releaseWaitingRoutineMessages(
     const held: string[] = [];
     const ready: { id: string; channel: "text" | "push" }[] = [];
     for (const row of due) {
-      const kind = kinds.get(row.kind);
+      const kind = row.kind === CHAT_ALERT ? chatAlertKind : kinds.get(row.kind);
       const channel = row.channel === "text" || row.channel === "push" ? row.channel : null;
       if (!channel || !kind?.on || !kind.packOn || !kind.channels[channel]) off.push(row.id);
       else if (row.until_at !== null && row.until_at <= now) late.push(row.id);

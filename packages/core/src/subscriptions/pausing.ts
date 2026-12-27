@@ -35,10 +35,13 @@ import { loadOrderTax } from "../orders/settings.ts";
 import { addPendingCharge, giveCharge, removePendingCharge } from "../owing/charges.ts";
 import type { NextPayment } from "../owing/next.ts";
 import { letPast } from "../records/anyway.ts";
+import { approvalState } from "../warnings/approvals.ts";
+import { standing } from "../warnings/standing.ts";
 import {
   type ChangeRow,
   dropMovedEnd,
   keptWithMove,
+  movedBySuspension,
   movePauseEnd,
   pauseToEnd,
   type RequestedPause,
@@ -65,6 +68,7 @@ import {
   refusalOf,
   rulesBroken,
   stateStop,
+  suspendedStop,
 } from "./pause-standing.ts";
 import {
   type Day,
@@ -330,6 +334,12 @@ function requireOwn(ctx: HandlerContext, s: PauseStanding): void {
   }
 }
 
+/** A suspension (stage 180) says how long payments stay stopped, for staff too. */
+function requireNotSuspended(s: PauseStanding): void {
+  const stop = suspendedStop(s);
+  if (stop) throw refuse(s.row, stop);
+}
+
 /** Why a charge that waited is taken off to be counted again. */
 const SHORTER = "The pause is shorter";
 /**
@@ -401,13 +411,17 @@ async function settleFee(
   return charge.state === "waiting" ? charge.id : null;
 }
 
+/** The day a pause has cost up to: today, or its own end when a suspension keeps it going. */
+const costsUntil = (pause: ChangeRow, now: string, zone: string): Day =>
+  Math.min(dayAt(now, zone), dayAt(plannedEnd(pause), zone));
+
 /** What the pause `row` is in has cost by today and nothing has charged yet. */
 export async function feeToday(db: Db, row: Row, now: string, zone: string): Promise<number> {
   const pause = await lastPause(db, row.id);
   const kept = storedPauseFee(pause?.pause_fee);
   if (!pause || !kept?.fee) return 0;
   const { taken } = await chargedFor(db, pause.id);
-  const due = keptFeeBy(kept, dayAt(pauseStart(pause), zone), dayAt(now, zone));
+  const due = keptFeeBy(kept, dayAt(pauseStart(pause), zone), costsUntil(pause, now, zone));
   return Math.max(0, due - taken);
 }
 
@@ -420,7 +434,12 @@ export async function pausedNextPayment(
   const pause = await lastPause(db, row.id);
   if (!pause || pause.over_at || pause.pause_no_end) return null;
   const end = plannedEnd(pause);
-  if (at(end) <= at(now)) return null;
+  // A suspension keeps payments stopped past the pause's own end, until its own when it has one.
+  const holder = pause.suspended ? row.holder_person_id : null;
+  const suspension = holder ? await standing(db, holder, now) : null;
+  if (suspension && !suspension.until) return null;
+  const again = pause.suspended ? (pause.pause_until as string) : end;
+  if (at(again) <= at(now)) return null;
   const zone = await zoneOf(db);
   const kept = storedPauseFee(pause.pause_fee);
   const [{ taken }, waiting, credit] = await Promise.all([
@@ -441,7 +460,7 @@ export async function pausedNextPayment(
   return {
     subscriptionId: row.id,
     title: row.plan_title,
-    at: end,
+    at: again,
     currency: row.currency,
     plan,
     charges,
@@ -461,8 +480,10 @@ export async function endPause(
   const ask = await pauseToEnd(ctx, row);
   if (row.state !== "paused") return ask;
   const pause = await lastPause(ctx.db as Db, row.id);
-  const today = dayAt(ctx.now, await zoneOf(ctx.db as Db));
-  const charge = pause ? await settleFee(ctx, row, pause, today, true) : null;
+  const zone = await zoneOf(ctx.db as Db);
+  const charge = pause
+    ? await settleFee(ctx, row, pause, costsUntil(pause, ctx.now, zone), true)
+    : null;
   return async (reason) => {
     if (charge) await giveCharge(ctx, charge).catch(() => false);
     return ask(reason);
@@ -489,6 +510,7 @@ export async function comeBack(
   refuseWithoutBoth(row);
   const s = await pauseStanding(ctx, row);
   requireOwn(ctx, s);
+  requireNotSuspended(s);
   if (s.running && s.pause && input.seen) {
     const { taken } = await chargedFor(ctx.db as Db, s.pause.id);
     holdTo(row, input.seen, await figuresToEnd(ctx, s, s.pause, s.facts.today, taken));
@@ -550,6 +572,7 @@ export async function movePause(
   if (stops) throw refuse(row, stops);
   const { pause, changes } = givenFor(s, runningPause(s), ctx.now, input);
   requireOwn(ctx, s);
+  requireNotSuspended(s);
   if (row.cancel_at !== null)
     throw refuse(row, stateStop({ ...s, running: false }, ctx.now) as PauseRefusal);
   const own = s.terms as PauseTerms;
@@ -737,26 +760,32 @@ export async function duePauses(db: Db, now: string): Promise<PauseDue> {
       )
       .execute();
     const byId = new Map(rows.map((r) => [r.id, r] as const));
-    const approvals = await approvalsOf(db, running, now);
     for (const pause of running) {
       const row = byId.get(pause.subscription_id);
       if (!row) continue;
       const end = plannedEnd(pause);
-      const approval = approvals.get(pause.id);
+      const keep = keptWithMove(pause);
+      // A new end a suspension asked for is its own to follow (warnings/payments.ts).
+      const theirs = !movedBySuspension(keep);
+      const approval =
+        theirs && pause.move_outcome === "pending" && pause.approval_id
+          ? await approvalState(db, pause.approval_id, now)
+          : null;
       if (approval && approval !== "waiting") {
         // What it comes to is worked out from the new end the next time.
         out.decided.push({ row, pause, given: approval === "given" });
         continue;
       }
-      const moved = pause.move_outcome === "unknown" ? pause.end_moved_to : null;
+      const moved = theirs && pause.move_outcome === "unknown" ? pause.end_moved_to : null;
       if (moved && at(moved) > at(now) && askAgain(pause, now)) {
-        out.renew.push({ row, pause, until: moved, keep: keptWithMove(pause) });
+        out.renew.push({ row, pause, until: moved, keep });
       } else if (
         pause.pause_no_end &&
         at(end) - at(now) < RENEW_WITHIN_MS &&
         askAgain(pause, now)
       ) {
-        out.renew.push({ row, pause, until: plus(now, NO_END_MS), keep: {} });
+        const until = plus(now, NO_END_MS);
+        out.renew.push({ row, pause, until, keep: pause.suspended ? { own_until: until } : {} });
       }
       const kept = storedPauseFee(pause.pause_fee);
       if (!kept?.fee) continue;
@@ -791,32 +820,6 @@ export async function duePauses(db: Db, now: string): Promise<PauseDue> {
     if (row.customer_ref) out.cards.push({ orderId: order.order_id, row });
   }
   return out;
-}
-
-/** What became of the approval each new end waits for, by its pause; only those that wait for one. */
-async function approvalsOf(
-  db: Db,
-  pauses: readonly ChangeRow[],
-  now: string,
-): Promise<Map<string, "waiting" | "given" | "gone">> {
-  const waiting = pauses.filter((p) => p.move_outcome === "pending" && p.approval_id);
-  if (!waiting.length) return new Map();
-  const rows = await db
-    .selectFrom("core_pending_action")
-    .select(["id", "status", "expires_at"])
-    .where(
-      "id",
-      "in",
-      waiting.map((p) => p.approval_id as string),
-    )
-    .execute();
-  const states = new Map(
-    rows.map((r) => {
-      const open = r.status === "pending" && at(r.expires_at) > at(now);
-      return [r.id, r.status === "applied" ? "given" : open ? "waiting" : "gone"] as const;
-    }),
-  );
-  return new Map(waiting.map((p) => [p.id, states.get(p.approval_id as string) ?? "gone"]));
 }
 
 /** A move that got no clear answer is asked for again after an hour. */

@@ -2,7 +2,13 @@
   "name": "programs-coach-client",
   "pack": "programs",
   "skin": "web",
-  "operations": ["record.list"],
+  "operations": [
+    "record.list",
+    "x.programs.clientScanAdd",
+    "x.programs.clientScanRemove",
+    "x.programs.clientTargetSave",
+    "x.programs.clientTargetRemove"
+  ],
   "files": [
     "coach-client.tsx",
     "client-session-view.tsx",

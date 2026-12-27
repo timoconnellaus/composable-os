@@ -35,6 +35,7 @@ import {
   runDuplicateCron,
   runFollowUpsDue,
   runHealthSweep,
+  runMissesDue,
   runOutsideListsDue,
   runOwingDue,
   runPayoutsDue,
@@ -61,6 +62,7 @@ import {
   sendReadyTexts,
   sendScheduledTexts,
   sendSubscriptionMail,
+  sendWarningMail,
   setDeployedProduct,
   setDeployedTestEnvironment,
   type WorkingCopy,
@@ -598,6 +600,7 @@ export async function minuteTick(env: Env, at: Date) {
       waitlist: null,
       repeats: null,
       timedMoves: null,
+      misses: null,
       acknowledgements: null,
       agreements: null,
       agreementCopies: null,
@@ -608,6 +611,7 @@ export async function minuteTick(env: Env, at: Date) {
       offerMail: null,
       familyMail: null,
       owing: null,
+      warningMail: null,
       subscriptionMail: null,
       quotes: null,
       customerSignup: null,
@@ -686,6 +690,15 @@ export async function minuteTick(env: Env, at: Date) {
   // host (a booking still booked after its class, on a class whose list was taken, a no-show).
   const timedMoves = await minuteStep("timed moves", () =>
     runTimedMovesDue(env.DB, {
+      floor: parseFloor(env.APPROVAL_FLOOR),
+      events: jobsEventSink(jobScopeOf(env)),
+    }),
+  );
+  // Late cancels and no-shows (stage 164, ADR 2240): each that is due comes to what it costs, once.
+  // After the timed moves, which make the no-shows. A quiet minute is one read for each kind of
+  // booking with a cancel rule.
+  const misses = await minuteStep("misses", () =>
+    runMissesDue(env.DB, {
       floor: parseFloor(env.APPROVAL_FLOOR),
       events: jobsEventSink(jobScopeOf(env)),
     }),
@@ -789,6 +802,13 @@ export async function minuteTick(env: Env, at: Date) {
       { waiting: hostMail?.owing },
     ),
   );
+  // The emails about warnings and set fees (stage 180, ADR 2400).
+  const warningMail = await minuteStep("warning emails", () =>
+    sendWarningMail(
+      { db: env.DB.query, integrations: integrationRuntime(env), clock: () => at },
+      { waiting: hostMail?.warnings },
+    ),
+  );
   // What somebody joined on, a contract about to end, and leaving (stage 161, ADR 2215).
   const subscriptionMail = await minuteStep("membership emails", () =>
     sendSubscriptionMail(
@@ -864,6 +884,7 @@ export async function minuteTick(env: Env, at: Date) {
     waitlist,
     repeats,
     timedMoves,
+    misses,
     staffing,
     checklists,
     bookingSystemLists,
@@ -877,6 +898,7 @@ export async function minuteTick(env: Env, at: Date) {
     offerMail,
     familyMail,
     owing,
+    warningMail,
     subscriptionMail,
     quotes,
     customerSignup,

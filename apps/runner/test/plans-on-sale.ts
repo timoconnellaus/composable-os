@@ -124,11 +124,22 @@ export const orders = (id: string) =>
   );
 
 /** A member who joined `plan` at `price` and paid on the provider's page. */
-export async function join(label: string, plan: string, priceId: string) {
-  const member = (await newCustomer(staff(), label)).principal;
+/** `family`: somebody already on file, who joins their child. */
+export async function join(
+  label: string,
+  plan: string,
+  priceId: string,
+  family?: { member: CustomerPrincipal; holderPersonId: string },
+) {
+  const member = family?.member ?? (await newCustomer(staff(), label)).principal;
   const started = await run<{ subscriptionId: string; url: string }>(
     "subscription.start",
-    { plan: { object: PLAN, id: plan }, priceId, returnUrl: RETURN },
+    {
+      plan: { object: PLAN, id: plan },
+      priceId,
+      returnUrl: RETURN,
+      ...(family ? { holderPersonId: family.holderPersonId } : {}),
+    },
     outside(member),
   );
   await pay(started.url);

@@ -5,19 +5,26 @@
 // works out every window and limit; nothing here decides either.
 //
 // A section is one entry of SECTIONS: another part of Bookings adds its own there.
-import type { ScreenLinks } from "@composable-os/client";
+import { formatMajor, type ScreenLinks } from "@composable-os/client";
 import {
   type BookingSettings,
   type BookingsHooks,
   choicesOf,
+  DROP_FREE_MINUTES,
+  freeOnesOf,
+  type MakeUpClassType,
+  makeUpClassTypes,
   minutesWords,
+  minuteWords,
   numberOf,
+  OPENS_AT,
   type PlanWindow,
   planWindows,
   previewOf,
   type SettingChanges,
   todayIn,
   viewerTimeZone,
+  wayOf,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { PlusIcon } from "lucide-react";
@@ -34,23 +41,32 @@ import {
 import { Field, FieldDescription, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
-import { SelectItem } from "../ui-select/select.tsx";
-import {
-  SettingChoice,
-  SettingLine,
-  SettingSentence,
-} from "../ui-setting-sentence/setting-sentence.tsx";
+import { SettingLine, SettingSentence } from "../ui-setting-sentence/setting-sentence.tsx";
 import { type AtLocations, type LocationHooks, RulesAt, useAtLocations } from "./at-locations.tsx";
-import { RulePick } from "./rule-choice.tsx";
 import {
+  AfterLine,
+  FeeLines,
+  FreeOnesLine,
+  NightLine,
+  NotTheirsLine,
+  PerClassLine,
+  TooManyLines,
+} from "./cancel-rules.tsx";
+import { MakeUpRules, type MakeUpRulesProps } from "./make-up-rules.tsx";
+import { RulePick, WordPick } from "./rule-choice.tsx";
+import {
+  AnswerLine,
   BeforePick,
   beforeWord,
   CancelLine,
+  MostWaitingLine,
   OpensAtPick,
   OpensPick,
   PriceLine,
   ReminderLine,
-  WaitlistLine,
+  StopsAt,
+  StopsPick,
+  WayPick,
 } from "./rule-lines.tsx";
 
 type Hooks = Pick<
@@ -62,6 +78,8 @@ type Hooks = Pick<
   | "useFirstClassType"
   | "useSaveRecord"
   | "useCurrency"
+  | "useClassTypes"
+  | "useTerms"
 > &
   LocationHooks;
 
@@ -75,6 +93,8 @@ export interface SectionProps {
     values: Partial<Pick<PlanWindow, "opensDays" | "closesMinutes" | "repeatsClasses">>,
   ) => void;
   currency: string | null;
+  /** What Make-up classes needs besides (stage 182). */
+  makeUps: Omit<MakeUpRulesProps, "values" | "save">;
   /** What differs at a location (ADR 2280). */
   at: AtLocations;
 }
@@ -104,7 +124,7 @@ function AddRule({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="-ml-3 text-primary max-md:h-11">
+        <Button variant="ghost" className="-ml-3 self-start text-primary max-md:h-11">
           <PlusIcon />
           {label}
         </Button>
@@ -481,7 +501,19 @@ function Repeats({
   );
 }
 
-function Cancelling({ values, save, at }: SectionProps) {
+function Cancelling({ values, save, at, currency }: SectionProps) {
+  const early = numberOf(values.nightBeforeMinute);
+  const fees = numberOf(values.lateFee) !== null || numberOf(values.noShowFee) !== null;
+  const free = numberOf(values.freeMisses) !== null || fees;
+  const tooMany = numberOf(values.missedMost) !== null;
+  // Opened on this visit and holding nothing of its own yet.
+  const [opened, setOpened] = useState<readonly string[]>([]);
+  const open = (key: string) => () => setOpened((all) => [...all, key]);
+  const perClass =
+    opened.includes("perClass") ||
+    Boolean(values.payPerClassAfterFree) ||
+    numberOf(values.payPerClassCredit) !== null;
+  const notTheirs = opened.includes("notTheirs") || values.exemptGivesBack === false;
   return (
     <Section label={t("gym.classSettings.section.cancelling")}>
       <CancelLine
@@ -491,21 +523,201 @@ function Cancelling({ values, save, at }: SectionProps) {
           onPick: (value) => save({ lateMinutes: value }),
         }}
       />
-      <p className="py-1.5 text-sm">{t("gym.classSettings.cancel.uses")}</p>
+      {early !== null && (
+        <NightLine
+          before={{
+            value: early,
+            // Both or neither: one without the other is no rule at all.
+            onPick: (value) =>
+              save({
+                nightBeforeMinute: value,
+                ...(value === null ? { nightCutoffMinute: null } : {}),
+              }),
+          }}
+          at={{
+            value: numberOf(values.nightCutoffMinute),
+            onPick: (value) => save({ nightCutoffMinute: value }),
+          }}
+        />
+      )}
+      <AfterLine
+        value={values.afterFree === "no" ? "no" : "uses"}
+        onPick={(value) => save({ afterFree: value })}
+      />
+      {perClass && <PerClassLine values={values} save={save} />}
+      {fees && <FeeLines values={values} save={save} currency={currency} />}
+      {free && <FreeOnesLine values={values} save={save} />}
+      {notTheirs && <NotTheirsLine values={values} save={save} />}
+      {tooMany && <TooManyLines values={values} save={save} />}
+      <div>
+        <AddRule
+          label={t("gym.classSettings.cancel.add")}
+          rules={[
+            {
+              key: "night",
+              here: early !== null,
+              label: t("gym.classSettings.night.add"),
+              onAdd: () => save({ nightBeforeMinute: 600, nightCutoffMinute: 1260 }),
+            },
+            {
+              key: "fees",
+              here: fees,
+              label: t("gym.classSettings.fee.add"),
+              onAdd: () => save({ lateFee: 10, noShowFee: 20 }),
+            },
+            {
+              key: "free",
+              here: free,
+              label: t("gym.classSettings.free.label"),
+              onAdd: () => save({ freeMisses: 1 }),
+            },
+            {
+              key: "tooMany",
+              here: tooMany,
+              label: t("gym.classSettings.tooMany.add"),
+              onAdd: () => save({ missedMost: 3 }),
+            },
+            {
+              key: "perClass",
+              here: perClass,
+              label: t("gym.classSettings.plan.perClass"),
+              onAdd: open("perClass"),
+            },
+            {
+              key: "notTheirs",
+              here: notTheirs,
+              label: t("gym.classSettings.notTheirs.add"),
+              onAdd: open("notTheirs"),
+            },
+          ].filter((rule) => !rule.here)}
+        />
+      </div>
     </Section>
   );
 }
 
+function MakeUps({ values, save, makeUps }: SectionProps) {
+  return (
+    <Section label={t("gym.classSettings.section.makeUps")}>
+      <MakeUpRules values={values} save={save} {...makeUps} />
+    </Section>
+  );
+}
+
+/** The waitlist's rules that few businesses use, each with what it starts at when it is added. */
+const WAITLIST_EXTRAS = [
+  { name: "waitlistMost", label: "gym.classSettings.waitlist.mostLabel", start: 10 },
+  { name: "dropFreeMinutes", label: "gym.classSettings.waitlist.dropLabel", start: 30 },
+] as const;
+
 function Waitlist({ values, save, at }: SectionProps) {
+  const way = wayOf(values.waitlistWay) ?? "next";
+  const quiet = {
+    from: numberOf(values.askQuietFrom) ?? 0,
+    until: numberOf(values.askQuietUntil) ?? 0,
+  };
+  const hasQuiet = quiet.from !== quiet.until;
+  const dropFree = numberOf(values.dropFreeMinutes);
+  const most = numberOf(values.waitlistMost);
   return (
     <Section label={t("gym.classSettings.section.waitlist")}>
-      <WaitlistLine
-        at={at}
-        says={t("gym.classSettings.waitlist.after")}
-        rule={{
-          value: numberOf(values.promotionMinutes) ?? 0,
-          onPick: (value) => save({ promotionMinutes: value }),
-        }}
+      <SettingLine says={t("gym.classSettings.waitlist.after")}>
+        <span>{t("gym.classSettings.waitlist.place")}</span>
+        <WayPick rule={{ value: way, onPick: (value) => save({ waitlistWay: value }) }} />
+        <span>{t("gym.classSettings.waitlist.until")}</span>
+        <StopsPick
+          rule={{
+            value: numberOf(values.promotionMinutes) ?? 0,
+            onPick: (value) => save({ promotionMinutes: value }),
+          }}
+        />
+      </SettingLine>
+      <StopsAt rule={{ value: numberOf(values.promotionMinutes) ?? 0, onPick: () => {} }} at={at} />
+      {way === "ask" && (
+        <AnswerLine
+          before={t("gym.classSettings.waitlist.answer")}
+          rule={{
+            value: numberOf(values.answerMinutes) ?? 60,
+            onPick: (value) => save({ answerMinutes: value }),
+          }}
+        />
+      )}
+      {way !== "next" && hasQuiet && (
+        <SettingLine says={t("gym.classSettings.waitlist.quietSays")}>
+          <span>
+            {t(
+              way === "ask"
+                ? "gym.classSettings.waitlist.quietAsk"
+                : "gym.classSettings.waitlist.quietTell",
+            )}
+          </span>
+          <RulePick
+            label={t("gym.classSettings.waitlist.quietFrom")}
+            value={quiet.from}
+            choices={choicesOf(OPENS_AT, quiet.from, minuteWords)}
+            none={t("gym.classSettings.waitlist.quietNone")}
+            noneLast
+            onPick={(value) =>
+              save(value === null ? { askQuietFrom: 0, askQuietUntil: 0 } : { askQuietFrom: value })
+            }
+          />
+          <span>{t("gym.classSettings.waitlist.quietAnd")}</span>
+          <RulePick
+            label={t("gym.classSettings.waitlist.quietUntil")}
+            value={quiet.until}
+            choices={choicesOf(OPENS_AT, quiet.until, minuteWords)}
+            onPick={(value) => save({ askQuietUntil: value })}
+          />
+        </SettingLine>
+      )}
+      {most !== null && (
+        <MostWaitingLine
+          rule={{
+            value: most,
+            none: t("gym.classSettings.waitlist.mostNone"),
+            onPick: (value) => save({ waitlistMost: value }),
+          }}
+        />
+      )}
+      {dropFree !== null && (
+        <SettingLine>
+          <span>{t("gym.classSettings.waitlist.drop")}</span>
+          <RulePick
+            label={t("gym.classSettings.waitlist.dropLabel")}
+            value={dropFree}
+            choices={choicesOf(DROP_FREE_MINUTES, dropFree, minutesWords)}
+            none={t("gym.classSettings.waitlist.dropNone")}
+            noneLast
+            other={{
+              title: t("gym.classSettings.waitlist.dropLabel"),
+              unit: "minutes",
+              min: 1,
+              max: 1440,
+            }}
+            onPick={(value) => save({ dropFreeMinutes: value })}
+          />
+        </SettingLine>
+      )}
+      <AddRule
+        label={t("gym.classSettings.waitlist.add")}
+        rules={[
+          ...WAITLIST_EXTRAS.filter(({ name }) => numberOf(values[name]) === null).map(
+            ({ name, label, start }) => ({
+              key: name,
+              label: t(label),
+              onAdd: () => save({ [name]: start }),
+            }),
+          ),
+          ...(way !== "next" && !hasQuiet
+            ? [
+                {
+                  key: "quiet",
+                  label: t("gym.classSettings.waitlist.quietAdd"),
+                  onAdd: () => save({ askQuietFrom: 21 * 60, askQuietUntil: 7 * 60 }),
+                },
+              ]
+            : []),
+        ]}
       />
     </Section>
   );
@@ -533,29 +745,6 @@ function OnTheDay({ values, save, at }: SectionProps) {
         }}
       />
     </Section>
-  );
-}
-
-/** A choice of words inside a sentence, for a setting that holds one of a few. */
-function WordPick({
-  label,
-  value,
-  choices,
-  onPick,
-}: {
-  label: string;
-  value: string;
-  choices: readonly { value: string; label: string }[];
-  onPick: (value: string) => void;
-}) {
-  return (
-    <SettingChoice aria-label={label} value={value} onValueChange={onPick}>
-      {choices.map((choice) => (
-        <SelectItem key={choice.value} value={choice.value}>
-          {choice.label}
-        </SelectItem>
-      ))}
-    </SettingChoice>
   );
 }
 
@@ -886,6 +1075,7 @@ function Emails({ values, save }: SectionProps) {
 export const SECTIONS: readonly { key: string; Section: ComponentType<SectionProps> }[] = [
   { key: "booking", Section: Booking },
   { key: "cancelling", Section: Cancelling },
+  { key: "makeUps", Section: MakeUps },
   { key: "waitlist", Section: Waitlist },
   { key: "onTheDay", Section: OnTheDay },
   { key: "timetable", Section: TimetableShows },
@@ -904,11 +1094,34 @@ function PreviewLine({ label, value }: { label: string; value: string }) {
   );
 }
 
+/** What a member with a plan reads before a late cancel, on their first one of the year. */
+function lateSays(values: BookingSettings, currency: string | null): string {
+  if (values.afterFree === "no") return t("gym.classSettings.preview.late.no");
+  const fee = numberOf(values.lateFee) ?? 0;
+  const next = fee > 0 ? { fee: formatMajor(fee, currency) } : null;
+  if (freeOnesOf(values) > 0) {
+    return next
+      ? t("gym.classSettings.preview.late.freeFee", next)
+      : t("gym.classSettings.preview.late.free");
+  }
+  return next ? t("gym.classSettings.preview.late.fee", next) : t("gym.classSettings.preview.late");
+}
+
 /** What a member sees of a class with the rules as they are, on their phone. */
-function Preview({ values, title }: { values: BookingSettings; title: string }) {
+function Preview({
+  values,
+  title,
+  currency,
+}: {
+  values: BookingSettings;
+  title: string;
+  currency: string | null;
+}) {
   const seen = previewOf(values, todayIn(viewerTimeZone()));
   const atOnce = numberOf(values.mostAtOnce);
   const inDay = numberOf(values.mostInDay);
+  const makeUps = values.makeUps === "all" || values.makeUps === "chosen";
+  const late = lateSays(values, currency);
   return (
     <aside
       aria-label={t("gym.classSettings.preview")}
@@ -926,6 +1139,18 @@ function Preview({ values, title }: { values: BookingSettings; title: string }) 
           value={seen.closes ?? t("gym.classSettings.preview.whenStarts")}
         />
         <PreviewLine label={t("gym.classSettings.preview.cancel")} value={seen.cancel} />
+        {makeUps && (
+          <PreviewLine
+            label={t("gym.classSettings.preview.makeUp")}
+            value={t("gym.classSettings.preview.makeUpBefore", {
+              time: minutesWords(numberOf(values.makeUpMinutes) ?? 0),
+            })}
+          />
+        )}
+        <PreviewLine
+          label={t("gym.classSettings.preview.full")}
+          value={t(`gym.classSettings.preview.full.${wayOf(values.waitlistWay) ?? "next"}`)}
+        />
         {atOnce !== null && (
           <PreviewLine label={t("gym.classSettings.preview.atOnce")} value={classes(atOnce)} />
         )}
@@ -933,6 +1158,7 @@ function Preview({ values, title }: { values: BookingSettings; title: string }) 
           <PreviewLine label={t("gym.classSettings.preview.inDay")} value={classes(inDay)} />
         )}
       </dl>
+      <p className="mt-2 rounded-lg bg-muted px-3 py-2.5 text-sm">{late}</p>
     </aside>
   );
 }
@@ -940,7 +1166,7 @@ function Preview({ values, title }: { values: BookingSettings; title: string }) 
 /** Whose values differ: the pack's own settings. */
 const OWNER = { extension: "bookings" };
 
-export function ClassSettings({ bookings }: { bookings: Hooks; links?: ScreenLinks }) {
+export function ClassSettings({ bookings, links }: { bookings: Hooks; links?: ScreenLinks }) {
   const settings = bookings.useSettings();
   const save = bookings.useSaveSettings();
   // Without Memberships there are no plans to differ: the reads are refused, and none are offered.
@@ -949,6 +1175,8 @@ export function ClassSettings({ bookings }: { bookings: Hooks; links?: ScreenLin
   const savePlan = bookings.useSaveRecord();
   const type = bookings.useFirstClassType();
   const currency = bookings.useCurrency();
+  const classTypes = bookings.useClassTypes();
+  const terms = bookings.useTerms(todayIn(viewerTimeZone()));
   const at = useAtLocations(bookings, OWNER);
   // What was picked here and not read again yet: the page never shows the old number after a pick.
   const [picked, setPicked] = useState<Record<string, Record<string, unknown>>>({});
@@ -959,6 +1187,17 @@ export function ClassSettings({ bookings }: { bookings: Hooks; links?: ScreenLin
     ...planWindows("memberships.plan", plans.data?.items ?? []),
     ...planWindows("memberships.passtype", passes.data?.items ?? []),
   ].map((plan): PlanWindow => ({ ...plan, ...picked[plan.id] }));
+  const types = makeUpClassTypes(classTypes.data?.items ?? []).map(
+    (one): MakeUpClassType => ({ ...one, ...picked[one.id] }),
+  );
+  const change = async (object: string, id: string, values: Record<string, unknown>) => {
+    try {
+      await savePlan.mutateAsync({ object, id, values });
+      setPicked((all) => ({ ...all, [id]: { ...all[id], ...values } }));
+    } catch {
+      // Said above the rules (`savePlan.error`); the sentence keeps what is saved.
+    }
+  };
   const failed = save.error ?? savePlan.error ?? at.error;
   return (
     <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
@@ -970,21 +1209,21 @@ export function ClassSettings({ bookings }: { bookings: Hooks; links?: ScreenLin
             values={current.values}
             save={(values) => save.mutate({ extension: "bookings", values })}
             plans={windows}
-            savePlan={async (plan, values) => {
-              try {
-                await savePlan.mutateAsync({ object: plan.object, id: plan.id, values });
-                setPicked((all) => ({ ...all, [plan.id]: { ...all[plan.id], ...values } }));
-              } catch {
-                // Said above the rules (`savePlan.error`); the sentence keeps what is saved.
-              }
-            }}
+            savePlan={(plan, values) => void change(plan.object, plan.id, values)}
             currency={currency.data?.baseCurrency ?? null}
+            makeUps={{
+              classTypes: types,
+              saveClassType: (one, values) => void change("bookings.classtype", one.id, values),
+              terms: (terms.data?.items ?? []).map((term) => textOf(term.values.name)),
+              ...(links ? { links } : {}),
+            }}
             at={at}
           />
         ))}
       </div>
       <Preview
         values={current.values}
+        currency={currency.data?.baseCurrency ?? null}
         title={textOf(type.data?.items[0]?.values.name) || t("gym.classSettings.preview.className")}
       />
     </div>

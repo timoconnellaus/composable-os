@@ -6,10 +6,13 @@
 // stage-3 extension fields must be generated from validated identifiers.
 import type {
   AcknowledgeNotices,
+  AgesManifest,
+  AgesOfManifest,
   ArchetypeMark,
   BringManifest,
   BringOfManifest,
   CalendarWord,
+  CancelRuleManifest,
   DocumentRuleSpec,
   FirstChoice,
   GearManifest,
@@ -269,16 +272,9 @@ export interface ObjectDefinition {
   /** Extension objects: records that are discounts, priced by the host (stage 34, ADR 0693). */
   discount?: DiscountDefinition;
   /** Extension objects: who it is for by age (stage 144, ADR 2041), local field names. */
-  ages?: { from: string; to: string; in: string };
+  ages?: AgesManifest;
   /** Extension objects: what a record is checked against by age (ADR 2041), as declared. */
-  agesOf?: {
-    person: string;
-    of: string;
-    on?: string;
-    zone?: string;
-    enter: readonly string[];
-    anyway?: string;
-  };
+  agesOf?: AgesOfManifest;
   /** Extension objects: a thing people need, and what a record asks for (stage 179, ADR 2390). */
   gear?: GearManifest;
   bring?: BringManifest;
@@ -306,6 +302,8 @@ export interface ObjectDefinition {
   healthNotes?: { list: string; person: string };
   /** Extension objects of a shipped pack: records that book a Person (stage 146, ADR 2060). */
   personRules?: PersonRulesManifest;
+  /** Extension objects: its records are the business's house rules (stage 180, ADR 2400). */
+  houseRules?: true;
   /**
    * Extension objects: restricted fields (stage 54 step 2, ADR 0811). Never in `fields`: their
    * values are kept in core_restricted_value, in no view, list, filter, search or export. The
@@ -349,6 +347,8 @@ export interface ObjectDefinition {
   unique?: readonly UniqueDefinition[];
   /** Limits on how many one Person holds (ADR 2131). */
   limits?: LimitsDefinition;
+  /** What a late cancel and a no-show cost (ADR 2240). */
+  cancelRule?: CancelRuleManifest;
   /** Extension objects: a place at one weekday and time every week, booked by the host (ADR 2260). */
   repeats?: RepeatsDefinition;
   /** Extension objects: a weekly schedule generating records of another object (ADR 0500). */
@@ -588,6 +588,20 @@ export interface CustomerDeclaration {
     | "alone"
     | { readonly field: string; readonly in: readonly string[] }
     | undefined;
+  /** Beside `private`: a person who looks after the customer now writes them too (ADR 2320). */
+  readonly teamWrites?: boolean | undefined;
+  /** Beside `private`: none is made for a child (ADR 2320). */
+  readonly adults?: boolean | undefined;
+  /**
+   * What the staff who look after them may do with a private record (ADR 2360): `named` are the
+   * user fields one of which must name the account that reads it, `write` the fields it changes.
+   */
+  readonly carers?:
+    | {
+        readonly named?: readonly string[] | undefined;
+        readonly write?: readonly string[] | undefined;
+      }
+    | undefined;
 }
 
 /** Who on the staff looks after the Person a record is about (`team`, ADR 0831). */
@@ -693,6 +707,8 @@ export type AllowanceDefinition =
         readonly when: readonly AllowanceConditionDefinition[];
         /** Counted on its own, against this number of the holder's (ADR 2182). */
         readonly apart?: { readonly uses: string; readonly per: "week" | "month" } | undefined;
+        /** How many uses one takes, a number of the holder's (ADR 2421). */
+        readonly takes?: string | undefined;
       }[];
       readonly from?: string | undefined;
       readonly until?: string | undefined;
@@ -703,6 +719,10 @@ export type AllowanceDefinition =
       readonly emptyIsUnlimited: boolean;
       /** Numbers it gives a window of what it pays for: a name and a path (ADR 2130). */
       readonly windows?: Readonly<Record<string, string>> | undefined;
+      /** When its days begin, and how many there are (ADR 2420). */
+      readonly starts?: { readonly on: string; readonly days: string } | undefined;
+      /** Pays only for what starts within this many hours, a number of its own (ADR 2424). */
+      readonly within?: string | undefined;
     }
   | {
       readonly kind: "spender";
@@ -737,6 +757,10 @@ export type AllowanceDefinition =
       readonly owed?: { readonly field: string; readonly when: string } | undefined;
       /** The return state the host moves it into when its holder is cooled off (ADR 0647). */
       readonly released?: string | undefined;
+      /** States that mean its Person came (ADR 2420). */
+      readonly came: readonly string[];
+      /** What saying in time that they can't come gives (ADR 2422), with registry object names. */
+      readonly makeUp?: import("@composable-os/sdk").MakeUpSpec | undefined;
     };
 
 /** The capacity behaviour as the host enforces it (the SDK's CapacitySpec, validated). */
@@ -980,7 +1004,15 @@ export interface GrantDefinition {
   void: string;
   /** The granted object's from and until fields the host writes, and its days (ADR 0511). */
   valid?:
-    | { from?: string | undefined; until?: string | undefined; days?: string | undefined }
+    | {
+        from?: string | undefined;
+        until?: string | undefined;
+        days?: string | undefined;
+        /** When its days begin, how long it can wait to, and how far ahead a first day (ADR 2420). */
+        starts?: string | undefined;
+        startWithin?: string | undefined;
+        firstDay?: string | undefined;
+      }
     | undefined;
 }
 
@@ -1087,8 +1119,23 @@ export type WindowBoundDefinition =
       /** The local time of that day, minutes from midnight; empty, the same time (ADR 2130). */
       atMinute?: WindowNumberDefinition | undefined;
       minutesBefore?: WindowNumberDefinition | undefined;
+      /** Something early in the day has its moment the evening before (ADR 2241). */
+      nightBefore?:
+        | {
+            startsBefore: NightNumberDefinition;
+            at: NightNumberDefinition;
+            unless?: string | undefined;
+          }
+        | undefined;
       zone?: string | undefined;
+      /** A datetime that is the moment when it is later than the one worked out (ADR 2253). */
+      orLater?: string | undefined;
     };
+
+export interface NightNumberDefinition {
+  field?: string | undefined;
+  setting?: string | undefined;
+}
 
 /** When a customer may make a move or a create (the SDK's MoveWindow). */
 export interface WindowDefinition {
@@ -1118,6 +1165,29 @@ export interface WaitlistDefinition {
   promotedAt?: string | undefined;
   passedOverAt?: string | undefined;
   passedOverReason?: string | undefined;
+  /** The datetime that says who is next where it is set, else when each was made (ADR 2252). */
+  order?: string | undefined;
+  /** The most who may wait, by a customer's own join; no number, no limit (ADR 2252). */
+  most?: WindowNumberDefinition | undefined;
+  drop?:
+    | { until: string; minutes: WindowNumberDefinition; late: WindowBoundDefinition }
+    | undefined;
+  offers?: WaitlistOffersDefinition | undefined;
+}
+
+/** The SDK's WaitlistOffers, with registry names. */
+export interface WaitlistOffersDefinition {
+  way: { field?: string | undefined; setting: string };
+  minutes: WindowNumberDefinition;
+  quiet?: { from: string; until: string; zone?: string | undefined } | undefined;
+  askedAt: string;
+  answerBy: string;
+  answer: string;
+  answeredAt: string;
+  toldAt: string;
+  watch?:
+    | { object: string; on: string; person: string; active: string; toldAt: string }
+    | undefined;
 }
 
 /** The limits behaviour as the host enforces it (the SDK's LimitsSpec, validated, ADR 2131). */
@@ -1248,6 +1318,9 @@ export interface CalendarEntryDefinition {
   live: readonly string[];
   zone?: string | undefined;
   who?: string | undefined;
+  /** Who comes with them, the adult with a child, and that person (stage 167). */
+  with?: string | undefined;
+  withPerson?: string | undefined;
   /** What each state is called in the customer's own list (ADR 2020). */
   says?: Readonly<Record<string, CalendarWord>> | undefined;
 }

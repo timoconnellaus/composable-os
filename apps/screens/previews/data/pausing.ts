@@ -112,6 +112,7 @@ export const pausedItem: SubscriptionPausing = {
     startsOn: dayAfter(-7),
     backOn: dayAfter(14),
     special: null,
+    suspended: false,
     pastRules: null,
     asked: "sent",
     atEnd: figures(dayAfter(-7), 3),

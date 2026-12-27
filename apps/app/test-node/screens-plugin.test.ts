@@ -111,6 +111,9 @@ describe("the screens registry (ADR 0660)", () => {
       // A coach's own one to ones, and what there is to book (stage 152).
       "bookings/oneToOnes",
       "bookings/oneToOneSetup",
+      "bookings/personMakeUps",
+      // What someone was charged for or let off, and what is left to sort (stage 164).
+      "bookings/personMisses",
       "bookings/personWeekly",
       // Rooms members book: the desk's day and their set-up (stage 158).
       "bookings/roomDay",
@@ -118,7 +121,10 @@ describe("the screens registry (ADR 0660)", () => {
       "bookings/settings",
       "bookings/timetable",
       "bookings/today",
+      "bookings/toSort",
+      "community/chats",
       "community/check",
+      "community/people",
       "community/posts",
       "community/settings",
       "community/today",
@@ -161,6 +167,8 @@ describe("the screens registry (ADR 0660)", () => {
       "programs/library",
       "programs/online",
       "programs/plan",
+      "programs/updates",
+      "programs/updatesToday",
       // Certificates: what is asked for, who holds what, and a person's own (stage 186).
       "rostering/certificates",
       "rostering/certificateSetup",
@@ -218,6 +226,9 @@ describe("the screens registry (ADR 0660)", () => {
     expect(own).toContain("bookings/timetable");
     // One whose block draws no header of its own keeps the page's.
     expect(own).not.toContain("knowledge/procedures");
+    // A part of Today that can be empty: the page draws the title, or there would be none.
+    expect(own).toContain("programs/updates");
+    expect(own).not.toContain("programs/updatesToday");
     expect(registrySource(screens)).toContain(`export const OWN_HEADER = ${JSON.stringify(own)};`);
   });
 

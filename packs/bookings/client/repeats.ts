@@ -10,6 +10,7 @@ import {
   signingRefusal,
 } from "@composable-os/client";
 import { t } from "../messages/en.ts";
+import { type AdultAnswer, type AdultRefused, adultAsk } from "./adults.ts";
 import type { Bring } from "./bring.ts";
 import type { BookingsHooks, BookingsOperations } from "./index.ts";
 import { nearDay } from "./index.ts";
@@ -211,7 +212,9 @@ export function useWeeklyBooking(
     },
     /**
      * Every week from this class on. `name` is the class's, for what is said. `gear`: what they
-     * picked on its page, kept for each week; one booked already keeps what was said on it.
+     * picked on its page, kept for each week; one booked already keeps what was said on it. With
+     * `onAdult`, a refusal until they say which adult comes with a child is theirs to ask about, not
+     * a problem.
      */
     set: (
       classId: string,
@@ -219,13 +222,21 @@ export function useWeeklyBooking(
       zone: string | null,
       forPersonId?: string,
       gear: Bring["gear"] = {},
+      comes: AdultAnswer = {},
+      onAdult?: (asked: AdultRefused) => void,
     ) =>
       step(async () => {
         const answer = await setting.mutateAsync({
           classId,
           ...(forPersonId ? { forPersonId } : {}),
+          ...comes,
           ...gear,
         });
+        const asked = adultAsk(answer);
+        if (asked && onAdult) {
+          onAdult(asked);
+          return null;
+        }
         if (answer.result === "refused") return answer.message;
         const missed = answer.dates.filter((d) => d.result === "refused");
         on.said(

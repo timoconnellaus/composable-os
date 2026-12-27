@@ -28,6 +28,7 @@ import { GroupHeading } from "../native-base/group-heading.tsx";
 import { ItemRow } from "../native-base/item-row.tsx";
 import { List } from "../native-base/list.tsx";
 import { Notice } from "../native-base/notice.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Row } from "../native-base/row.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
@@ -97,9 +98,7 @@ export function CoachPageScreen({
         ) : read.data ? (
           <EmptyState title={t("gym.coachPage.gone")} line={t("gym.coachPage.goneLine")} />
         ) : (
-          <Text tone="muted" accessibilityRole="progressbar">
-            {t("gym.oneToOne.loading")}
-          </Text>
+          <PageSkeleton shape="record" label="this person" />
         )}
       </Screen>
     );

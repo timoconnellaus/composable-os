@@ -40,6 +40,8 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
 | `weekdays` | `multiSelect` | Days |   | one of `1`, `2`, `3`, `4`, `5`, `6`, `7` | Empty: every day. |
 | `fromMinute` | `number` | Classes from |   | min 0; max 1440 | A class must start at or after this time of day (minutes after local midnight: 540 is 09:00). Empty: any. |
 | `untilMinute` | `number` | Classes before |   | min 1; max 1440 | A class must start before this time of day (minutes after local midnight: 960 is 16:00, 1440 the end of the day). Empty: any. |
+| `sessionUses` | `number` | A one to one takes |   | min 1; max 100 | How many of its classes one one-to-one session takes: 2, and two classes a week is two classes or one session. Empty: as many as the service says. |
+| `makeUps` | `boolean` | Missed classes can be made up |   | a person's to change | Where the Class settings give make-ups. Off: customers on it never get one. Empty: they do. |
 | `worksAt` | `select` | Where it works |   | one of `every`, `home`, `chosen`; a person's to change | Every location, the location the person calls home, or the ones chosen. Empty: every location. |
 | `locations` | `relation` | Locations |   | to `location`, many; a person's to change | The locations it works at, when they are chosen. |
 | `opensDays` | `number` | Booking opens (days before) |   | min 0; max 56; a person's to change | People on it may book this many days before a class. Empty: the usual number. Someone holding more than one gets the longest. |
@@ -305,6 +307,7 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
           "subscription": "subscription",
           "title": "item.title",
           "uses": "item.uses",
+          "sessionUses": "item.sessionUses",
           "per": "item.per",
           "covers": "item.covers",
           "services": "item.services",
@@ -543,6 +546,7 @@ A member's membership: granted by the host when their subscription to a plan sta
 | `weekdays` | `multiSelect` | Days |   | one of `1`, `2`, `3`, `4`, `5`, `6`, `7`; read-only | Empty: every day. |
 | `fromMinute` | `number` | Classes from |   | min 0; max 1440; read-only | A class must start at or after this time of day (minutes after local midnight: 540 is 09:00). Empty: any. |
 | `untilMinute` | `number` | Classes before |   | min 0; max 1440; read-only | A class must start before this time of day (minutes after local midnight: 960 is 16:00, 1440 the end of the day). Empty: any. |
+| `sessionUses` | `number` | A one to one takes |   | min 1; max 100; read-only | How many of its classes one one-to-one session takes: 2, and two classes a week is two classes or one session. Empty: as many as the service says. |
 | `worksAt` | `select` | Where it works |   | one of `every`, `home`, `chosen`; read-only | Every location, the location the person calls home, or the ones chosen. Empty: every location. |
 | `locations` | `relation` | Locations |   | to `location`, many; read-only | The locations it works at, when they are chosen. |
 | `from` | `datetime` | From |   | read-only |   |
@@ -730,6 +734,7 @@ A member's membership: granted by the host when their subscription to a plan sta
         },
         {
           "object": "bookings.appointment",
+          "takes": "sessionUses",
           "when": [
             {
               "value": "sessions",
@@ -780,7 +785,8 @@ A member's membership: granted by the host when their subscription to a plan sta
       "windows": {
         "opensDays": "plan.opensDays",
         "closesMinutes": "plan.closesMinutes",
-        "repeats": "plan.repeatsClasses"
+        "repeats": "plan.repeatsClasses",
+        "makeUps": "plan.makeUps"
       }
     }
   }
@@ -791,7 +797,7 @@ A member's membership: granted by the host when their subscription to a plan sta
 
 ## Pass type (`memberships.passtype`)
 
-A pass bought once: a class pack of N that expires, a drop-in (a pass of one), or an intro offer, one per person.
+A pass bought once: a class pack of N that expires, a day pass for so many days in a row, a drop-in (a pass of one), or an intro offer, one per person.
 
 |  |  |
 | --- | --- |
@@ -809,16 +815,22 @@ A pass bought once: a class pack of N that expires, a drop-in (a pass of one), o
 | `summary` | `text` | What it gives, in a line |   |   |   |
 | `description` | `text` | Description |   |   |   |
 | `price` | `currency` | Price | yes |   |   |
-| `uses` | `number` | Classes | yes | min 1; max 1000 |   |
-| `validDays` | `number` | Valid for (days) |   | min 1; max 3650 | From the day it is bought. Empty: it does not expire. |
-| `covers` | `multiSelect` | Pays for |   | one of `classes`, `sessions` | Classes, one-to-one sessions (Bookings' appointments), or both. Empty: classes only. |
+| `uses` | `number` | Classes |   | min 1; max 1000 | Empty: as many as they like, for its days. |
+| `validDays` | `number` | Valid for (days) |   | min 1; max 3650 | Counted from when its days start. Empty: it does not expire. |
+| `startsOn` | `select` | Its days start |   | one of `bought`, `booking`, `visit`, `staff` | The day it's bought, or picked; the first booking; the first visit; or the day staff start it. It ends at the end of its last day. Empty: from the minute it is bought. |
+| `startWithinMonths` | `number` | Must start within (months) |   | min 1; max 60 | When its days start later than the day it's bought. Empty: no limit. |
+| `firstDayAhead` | `number` | They pick the first day, up to (days ahead) |   | min 0; max 365 | When its days start the day it's bought. Empty: it starts that day. |
+| `covers` | `multiSelect` | Pays for |   | one of `classes`, `sessions`, `rooms` | Classes, one-to-one sessions (Bookings' appointments), or both. Empty: classes only. |
 | `services` | `relation` | Services |   | to `bookings.service`, many | The one-to-one sessions it pays for, when it pays for sessions. Empty: every one. |
 | `classTypes` | `relation` | Class types |   | to `bookings.classtype`, many | Empty: every class type. |
 | `weekdays` | `multiSelect` | Days |   | one of `1`, `2`, `3`, `4`, `5`, `6`, `7` | Empty: every day. |
 | `fromMinute` | `number` | Classes from |   | min 0; max 1440 | A class must start at or after this time of day (minutes after local midnight: 540 is 09:00). Empty: any. |
 | `untilMinute` | `number` | Classes before |   | min 1; max 1440 | A class must start before this time of day (minutes after local midnight: 960 is 16:00, 1440 the end of the day). Empty: any. |
+| `rooms` | `relation` | Rooms |   | to `bookings.room`, many | The rooms it pays for, when it pays for rooms. Empty: every one. |
 | `worksAt` | `select` | Where it works |   | one of `every`, `home`, `chosen`; a person's to change | Every location, the location the person calls home, or the ones chosen. Empty: every location. |
 | `locations` | `relation` | Locations |   | to `location`, many; a person's to change | The locations it works at, when they are chosen. |
+| `sessionUses` | `number` | A one to one takes |   | min 1; max 100 | How many of its classes one one-to-one session takes: 2, and two classes a week is two classes or one session. Empty: as many as the service says. |
+| `makeUps` | `boolean` | Missed classes can be made up |   | a person's to change | Where the Class settings give make-ups. Off: customers on it never get one. Empty: they do. |
 | `opensDays` | `number` | Booking opens (days before) |   | min 0; max 56; a person's to change | People on it may book this many days before a class. Empty: the usual number. Someone holding more than one gets the longest. |
 | `closesMinutes` | `number` | Booking closes (minutes before) |   | min 0; max 10080; a person's to change | People on it may book until this many minutes before a class (0: until it starts). Empty: the usual time. |
 | `repeatsClasses` | `boolean` | Can repeat a class every week |   | a person's to change | Asked only when the Class settings let chosen plans repeat a class. Then people on it can have the same class booked for them every week. |
@@ -839,6 +851,7 @@ A pass bought once: a class pack of N that expires, a drop-in (a pass of one), o
 
 - `services` → `bookings.service` (many)
 - `classTypes` → `bookings.classtype` (many)
+- `rooms` → `bookings.room` (many)
 - `locations` → `location` (many)
 - `whoProofs` → `proof` (many)
 - `whoPlans` → `memberships.plan` (many)
@@ -887,7 +900,11 @@ A pass bought once: a class pack of N that expires, a drop-in (a pass of one), o
       "price",
       "uses",
       "validDays",
+      "startsOn",
+      "startWithinMonths",
+      "firstDayAhead",
       "covers",
+      "sessionUses",
       "classTypes",
       "weekdays",
       "fromMinute",
@@ -929,6 +946,9 @@ A pass bought once: a class pack of N that expires, a drop-in (a pass of one), o
         "weekdays": "item.weekdays",
         "fromMinute": "item.fromMinute",
         "untilMinute": "item.untilMinute",
+        "sessionUses": "item.sessionUses",
+        "starts": "item.startsOn",
+        "days": "item.validDays",
         "worksAt": "item.worksAt",
         "locations": "item.locations"
       },
@@ -936,7 +956,10 @@ A pass bought once: a class pack of N that expires, a drop-in (a pass of one), o
       "valid": {
         "from": "from",
         "until": "until",
-        "days": "item.validDays"
+        "days": "item.validDays",
+        "starts": "item.startsOn",
+        "startWithin": "item.startWithinMonths",
+        "firstDay": "item.firstDayAhead"
       }
     },
     "onePerPerson": "onePerPerson",
@@ -986,7 +1009,7 @@ A customer's pass: granted by a paid order (or given by staff), with its classes
 | `passtype` | `relation` | Pass type |   | to `memberships.passtype`; read-only |   |
 | `order` | `text` | Order |   | read-only |   |
 | `uses` | `number` | Classes |   | read-only |   |
-| `covers` | `multiSelect` | Pays for |   | one of `classes`, `sessions`; read-only | Classes, one-to-one sessions (Bookings' appointments), or both. Empty: classes only. |
+| `covers` | `multiSelect` | Pays for |   | one of `classes`, `sessions`, `rooms`; read-only | Classes, one-to-one sessions (Bookings' appointments), or both. Empty: classes only. |
 | `services` | `relation` | Services |   | to `bookings.service`, many; read-only | The one-to-one sessions it pays for, when it pays for sessions. Empty: every one. |
 | `classTypes` | `relation` | Class types |   | to `bookings.classtype`, many; read-only | Empty: every class type. |
 | `weekdays` | `multiSelect` | Days |   | one of `1`, `2`, `3`, `4`, `5`, `6`, `7`; read-only | Empty: every day. |
@@ -994,11 +1017,15 @@ A customer's pass: granted by a paid order (or given by staff), with its classes
 | `untilMinute` | `number` | Classes before |   | min 0; max 1440; read-only | A class must start before this time of day (minutes after local midnight: 960 is 16:00, 1440 the end of the day). Empty: any. |
 | `worksAt` | `select` | Where it works |   | one of `every`, `home`, `chosen`; read-only | Every location, the location the person calls home, or the ones chosen. Empty: every location. |
 | `locations` | `relation` | Locations |   | to `location`, many; read-only | The locations it works at, when they are chosen. |
-| `from` | `datetime` | From |   | read-only |   |
-| `until` | `datetime` | Expires |   | read-only |   |
+| `sessionUses` | `number` | A one to one takes |   | min 1; max 100; read-only | How many of its classes one one-to-one session takes: 2, and two classes a week is two classes or one session. Empty: as many as the service says. |
+| `starts` | `select` | Its days start |   | one of `bought`, `booking`, `visit`, `staff`; read-only |   |
+| `days` | `number` | Days |   | read-only |   |
+| `from` | `datetime` | From |   | read-only | Empty until its days start. |
+| `until` | `datetime` | Expires |   | read-only | Its last day. Before its days start: the last day they can. |
+| `movedReason` | `text` | Why its days were moved |   | read-only |   |
 | `source` | `select` | Where it came from |   | one of `purchase`, `staff`; default `"purchase"`; read-only |   |
 | `reason` | `text` | Why it was given or voided |   | read-only |   |
-| `anywayRules` | `multiSelect` | Let past |   | one of `ages`, `birth_date_needed`, `needs`, `person_on_hold`, `person_limited`, `who_can`, `not_open`, `closed`, `overlap`, `in_row`, `most_in_day`, `most_at_once`; read-only | What staff let them past when they were booked. |
+| `anywayRules` | `multiSelect` | Let past |   | one of `ages`, `birth_date_needed`, `adult_needed`, `adult_full`, `adult_place`, `tick_needed`, `needs`, `person_on_hold`, `person_limited`, `who_can`, `not_open`, `closed`, `overlap`, `in_row`, …; read-only | What staff let them past when they were booked. |
 | `anywayReason` | `text` | Why they were let past |   | read-only | The reason given, if any. |
 | `status` | `select` | Status |   | one of `active`, `void` |   |
 
@@ -1084,6 +1111,10 @@ A customer's pass: granted by a paid order (or given by staff), with its classes
       "weekdays",
       "fromMinute",
       "untilMinute",
+      "covers",
+      "sessionUses",
+      "starts",
+      "days",
       "worksAt",
       "locations",
       "from",
@@ -1103,6 +1134,11 @@ A customer's pass: granted by a paid order (or given by staff), with its classes
       "live": [
         "active"
       ],
+      "emptyIsUnlimited": true,
+      "starts": {
+        "on": "starts",
+        "days": "days"
+      },
       "spendsOn": [
         {
           "object": "bookings.booking",
@@ -1135,6 +1171,7 @@ A customer's pass: granted by a paid order (or given by staff), with its classes
         },
         {
           "object": "bookings.appointment",
+          "takes": "sessionUses",
           "when": [
             {
               "value": "sessions",
@@ -1162,12 +1199,27 @@ A customer's pass: granted by a paid order (or given by staff), with its classes
               "below": "untilMinute"
             }
           ]
+        },
+        {
+          "object": "bookings.roombooking",
+          "when": [
+            {
+              "value": "rooms",
+              "in": "covers",
+              "empty": "none"
+            },
+            {
+              "field": "roomId",
+              "in": "passtype.rooms"
+            }
+          ]
         }
       ],
       "windows": {
         "opensDays": "passtype.opensDays",
         "closesMinutes": "passtype.closesMinutes",
-        "repeats": "passtype.repeatsClasses"
+        "repeats": "passtype.repeatsClasses",
+        "makeUps": "passtype.makeUps"
       }
     }
   }

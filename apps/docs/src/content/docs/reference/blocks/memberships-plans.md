@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [memberships](/packs/memberships/screens/) |
 | Add it | `cos add memberships-plans` |
 | Files | `plans.tsx`, `LICENSE` |
-| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-hooks](/reference/blocks/ui-hooks/), [ui-input](/reference/blocks/ui-input/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-pressable](/reference/blocks/ui-pressable/), [ui-radio-group](/reference/blocks/ui-radio-group/), [web-agree](/reference/blocks/web-agree/), [web-birth-date](/reference/blocks/web-birth-date/), [web-who-can](/reference/blocks/web-who-can/), [ui-alert](/reference/blocks/ui-alert/), [web-family](/reference/blocks/web-family/) |
+| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-hooks](/reference/blocks/ui-hooks/), [ui-input](/reference/blocks/ui-input/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-pressable](/reference/blocks/ui-pressable/), [ui-radio-group](/reference/blocks/ui-radio-group/), [web-agree](/reference/blocks/web-agree/), [web-birth-date](/reference/blocks/web-birth-date/), [web-who-can](/reference/blocks/web-who-can/), [ui-alert](/reference/blocks/ui-alert/), [web-family](/reference/blocks/web-family/), [ui-page-skeleton](/reference/blocks/ui-page-skeleton/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-memberships`, `lucide-react` |
 
 ## Operations it calls

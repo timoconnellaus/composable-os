@@ -27,6 +27,7 @@ import {
   refusalOf,
   rulesBroken,
   stateStop,
+  suspendedStop,
 } from "./pause-standing.ts";
 import { type Day, dateOf, dayOf, type PauseTerms, plusUnits } from "./pause-terms.ts";
 import { movePause, reasonOf, startPause, termsFor } from "./pausing.ts";
@@ -55,7 +56,7 @@ const stop = (row: SubscriptionRow, { rule, message, liftsOn, owed }: PauseRefus
 
 /** Why nobody can ask now: what stops any pause, but for the one they are in, which may be longer. */
 export function askStop(s: PauseStanding, now: string): PauseRefusal | null {
-  return s.running && s.pause && s.terms ? null : stateStop(s, now);
+  return s.running && s.pause && s.terms ? suspendedStop(s) : stateStop(s, now);
 }
 
 export interface AskInput {

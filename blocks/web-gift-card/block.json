@@ -18,7 +18,8 @@
     "ui-input",
     "ui-radio-group",
     "ui-textarea",
-    "web-pay"
+    "web-pay",
+    "ui-page-skeleton"
   ],
   "packages": {
     "@composable-os/client": "*"

@@ -94,8 +94,10 @@ export const sideMenu: SideMenu = {
             { screen: "bookings/desk", label: "Book someone in" },
             { list: "bookings.booking" },
             { list: "bookings.series", label: "Weekly classes" },
+            // Named by what it holds: "To sort" is the memberships that need someone, in Overdue.
+            { screen: "bookings/toSort", label: "Missed and late" },
           ],
-          words: ["calendar", "bookings", "weekly classes"],
+          words: ["calendar", "bookings", "weekly classes", "late cancels", "no-shows", "let off"],
         },
         {
           key: "oneToOnes",
@@ -172,6 +174,7 @@ export const sideMenu: SideMenu = {
             { screen: "community/posts" },
             { list: "community.post", label: "Posts" },
             { list: "community.group", label: "Groups" },
+            { screen: "community/chats", label: "Chats" },
             { screen: "community/settings", label: "Settings" },
           ],
         },
@@ -190,6 +193,13 @@ export const sideMenu: SideMenu = {
           words: ["programs", "plan"],
         },
         { key: "clients", label: "Clients", holds: [{ screen: "programs/clients" }] },
+        // What clients answer their coach each week, and who has missed a few (stage 176).
+        {
+          key: "weeklyUpdates",
+          label: "Weekly updates",
+          holds: [{ screen: "programs/updates" }],
+          words: ["questions", "answers", "missed"],
+        },
         {
           key: "onlinePrograms",
           label: "Online programs",
@@ -555,8 +565,9 @@ export const sideMenu: SideMenu = {
       areas: [
         "today",
         { key: "classes", pages: ["timetable", "oneToOnes", "myPage"] },
-        { key: "members", pages: ["everyone"] },
-        { key: "programs", pages: ["classPrograms", "clients", "exercises"] },
+        // Of Community, a coach opens Chats alone: every group's, and their own private ones.
+        { key: "members", pages: ["everyone", "community"] },
+        { key: "programs", pages: ["classPrograms", "clients", "weeklyUpdates", "exercises"] },
         "myShifts",
       ],
       bar: ["today", "classes", "members", "programs", "myShifts"],

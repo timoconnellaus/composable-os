@@ -43,6 +43,24 @@ import {
   workoutDelete,
   workoutSave,
 } from "./own-tools.ts";
+import { BODY_NUMBER_SEEDS, RESULT_MEASURE_OPTIONS, SCAN_NUMBERS_SCHEMA } from "./results.ts";
+import {
+  clientScanAdd,
+  clientScanRemove,
+  clientTargetRemove,
+  clientTargetSave,
+  resultRemove,
+  resultSave,
+  scanAdd,
+  scanRemove,
+  scans,
+  targetRemove,
+  targetSave,
+  targets,
+  tests,
+  workoutResult,
+} from "./results-tools.ts";
+import { programsRoutineMail } from "./routine-mail.ts";
 import { PHASE_COLOUR_OPTIONS, PHASE_SEEDS } from "./timetable.ts";
 import {
   assign,
@@ -80,6 +98,28 @@ import {
   today,
 } from "./tools.ts";
 import { areaOptions, typeOptions } from "./training.ts";
+import {
+  ANSWERS_SCHEMA,
+  DUE_HOURS,
+  hourWords,
+  NOTE_MAX,
+  QUESTIONS_SCHEMA,
+  REPLY_MAX,
+} from "./updates.ts";
+import { updatesAutomations } from "./updates-automations.ts";
+import { planUpdateSetUp, planUpdatesDaily, updatePlanSave, updatePlans } from "./updates-plans.ts";
+import {
+  updateExcuse,
+  updateHistory,
+  updateMessage,
+  updateReply,
+  updateSave,
+  updateSend,
+  updateSetUps,
+  updates,
+  updatesMine,
+  updatesShare,
+} from "./updates-tools.ts";
 
 export {
   type Item,
@@ -131,6 +171,30 @@ const changedAt = {
   description: "The phone's clock when the member last changed it, in milliseconds.",
 } as const;
 
+/** How often an update is asked for (stage 176). */
+const everyOptions = [
+  { value: "day", label: "Every day" },
+  { value: "week", label: "Every week" },
+  { value: "fortnight", label: "Every 2 weeks" },
+  { value: "month", label: "Every month" },
+] as const;
+const weekdayOptions = [
+  { value: "mon", label: "Monday" },
+  { value: "tue", label: "Tuesday" },
+  { value: "wed", label: "Wednesday" },
+  { value: "thu", label: "Thursday" },
+  { value: "fri", label: "Friday" },
+  { value: "sat", label: "Saturday" },
+  { value: "sun", label: "Sunday" },
+] as const;
+const questions = {
+  type: "document",
+  label: "Questions",
+  description: "What is asked, in order: 1 to 5, a number, yes or no, words, a photo.",
+  schema: QUESTIONS_SCHEMA,
+  maxBytes: 16_384,
+} as const;
+
 const kind = {
   type: "select",
   label: "For",
@@ -169,8 +233,22 @@ export default defineExtension({
     // phaseDelete before it writes anything (ADR 1340, the review of the class builder).
     // extensionSettings.mine: this pack's own settings, for a member's call (ADR 2031): whether
     // members make their own workouts and the weekly goal they begin with.
-    operations: ["settings.timezone", "record.usedBy", "extensionSettings.mine"],
-    modules: ["ops", "ai"],
+    // settings.helpLine: the crisis line of the business's country, under a weekly update's last
+    // question (ADR 2362). subscription.list and staffing.now: whether a week counts, by a paused
+    // membership or a coach on leave, and the coach's name (ADR 2361). record.adultMayKeep: no scan
+    // is kept for anyone under 18 (ADR 2320), and none is asked for an update (ADR 2360).
+    // notification.send: the coach told once.
+    operations: [
+      "settings.timezone",
+      "record.usedBy",
+      "extensionSettings.mine",
+      "settings.helpLine",
+      "subscription.list",
+      "staffing.now",
+      "record.adultMayKeep",
+      "notification.send",
+    ],
+    modules: ["ops", "ai", "routine-mail", "email-send"],
   },
   // The session number each weekly class runs of its class type's current program (stage 93 step
   // 20, ADR 1290). Programs' own field on Bookings' series: absent where Programs is not
@@ -796,6 +874,8 @@ export default defineExtension({
           "waitingName",
           // Who gave them the program: `today` names them on a day with nothing planned.
           "assignedByName",
+          // Who coaches them now: who a weekly update of theirs is sent to (stage 176).
+          "coach",
         ],
         write: [],
       },
@@ -1439,8 +1519,529 @@ export default defineExtension({
       },
       indexes: [["person"]],
     },
+    // The gym's tests (stage 172): what it measures people in, and how often.
+    test: {
+      label: "Test",
+      plural: "Tests",
+      icon: "timer",
+      titleField: "name",
+      byHand: { label: "New test", fields: ["name", "measure", "better", "againEvery"] },
+      description:
+        "Something the gym tests people on (2 km row, max pull-ups): how it is measured, whether " +
+        "a higher or a lower result is better, and how often it is done again.",
+      place: { key: "programs", order: 30 },
+      fields: {
+        name: { type: "text", label: "Name", required: true },
+        measure: {
+          type: "select",
+          label: "Measured in",
+          required: true,
+          options: RESULT_MEASURE_OPTIONS,
+        },
+        better: {
+          type: "select",
+          label: "Which is better",
+          required: true,
+          default: "higher",
+          options: [
+            { value: "higher", label: "Higher" },
+            { value: "lower", label: "Lower" },
+          ],
+        },
+        againEvery: {
+          type: "number",
+          label: "Again every (weeks)",
+          description: "Left empty, no next test is shown.",
+          min: 1,
+          max: 104,
+          step: 1,
+        },
+        coachesOnly: {
+          type: "boolean",
+          label: "Only coaches add results",
+          default: false,
+        },
+      },
+      unique: [{ fields: ["name"] }],
+      signedIn: { read: ["name", "measure", "better", "againEvery", "coachesOnly"] },
+    },
+    // One person's result in a test, or of a whole workout (stage 172). Read as a logged set is.
+    result: {
+      label: "Result",
+      plural: "Results",
+      icon: "medal",
+      titleField: "label",
+      description:
+        "What a person got in one of the gym's tests, or for a whole workout done for time or " +
+        "for rounds: the number, the weight used and whether it was done as written.",
+      place: { key: "programs", order: 31 },
+      fields: {
+        label: { type: "text", label: "Result", required: true },
+        person: { type: "relation", label: "Person", to: "person", required: true },
+        test: { type: "relation", label: "Test", to: "programs.test" },
+        session: { type: "relation", label: "Session", to: "programs.session" },
+        workoutName: { type: "text", label: "Workout" },
+        workoutKey: {
+          type: "text",
+          label: "Workout key",
+          internal: true,
+          description: "Names the work itself, so the same workout finds its last result.",
+        },
+        measure: {
+          type: "select",
+          label: "Measured in",
+          required: true,
+          description: "The test's when it was done.",
+          options: RESULT_MEASURE_OPTIONS,
+        },
+        value: {
+          type: "number",
+          label: "Number",
+          required: true,
+          description:
+            "In the measure's unit: kilograms, reps, seconds, metres. Rounds and reps are kept " +
+            "as rounds times 1,000 plus the reps.",
+          min: 0,
+          max: 1_000_000,
+        },
+        weightUsed: { type: "text", label: "Weight used" },
+        scaling: {
+          type: "select",
+          label: "How it was done",
+          options: [
+            { value: "written", label: "As written" },
+            { value: "changed", label: "Changed" },
+          ],
+        },
+        date: { type: "date", label: "Date", required: true },
+        note: { type: "text", label: "Note" },
+        recordedAs: {
+          type: "select",
+          label: "Recorded by",
+          options: [
+            { value: "self", label: "Themselves" },
+            { value: "staff", label: "A coach" },
+          ],
+        },
+        recordedBy: { type: "user", label: "Recorded by (coach)" },
+        recordedByName: {
+          type: "text",
+          label: "Recorded by (coach)",
+          snapshotOf: "recordedBy",
+        },
+        resultKey: {
+          type: "text",
+          label: "Result key",
+          internal: true,
+          description: "One result a test a day, and one a session, however many saves arrive.",
+        },
+      },
+      requireOneOf: [["test", "session"]],
+      unique: [{ fields: ["person", "resultKey"] }],
+      customer: {
+        field: "person",
+        read: [
+          "label",
+          "test",
+          "session",
+          "workoutName",
+          "workoutKey",
+          "measure",
+          "value",
+          "weightUsed",
+          "scaling",
+          "date",
+          "note",
+          "recordedAs",
+          "recordedByName",
+          "resultKey",
+        ],
+        // Written by the pack's tools alone, which hold a test only coaches add to.
+        write: [],
+        delete: true,
+      },
+      timelineLinks: ["person"],
+      indexes: [["person", "date"], ["person", "workoutKey", "date"], ["test"], ["session"]],
+    },
+    // The numbers a gym takes from a body scan (stage 172): it ticks the ones it uses.
+    bodynumber: {
+      label: "Body number",
+      plural: "Body scan numbers",
+      icon: "ruler",
+      titleField: "name",
+      byHand: { label: "New number", fields: ["name", "unit", "used"] },
+      description:
+        "A number read off a body scan (weight, body fat, muscle), with its unit. A gym ticks " +
+        "the ones it uses and adds its own.",
+      place: { key: "programs", order: 32 },
+      fields: {
+        name: { type: "text", label: "Name", required: true },
+        unit: {
+          type: "text",
+          label: "Unit",
+          description: "kg, %, cm. Left empty for a plain number.",
+        },
+        used: { type: "boolean", label: "We use this", default: true },
+        order: { type: "number", label: "Order", min: 0, step: 1, internal: true },
+      },
+      unique: [{ fields: ["name"] }],
+      signedIn: { read: ["name", "unit", "used", "order"] },
+      seed: BODY_NUMBER_SEEDS,
+    },
+    // A person's body scan (stage 172, ADR 2321): seen by them and the coach they are with now,
+    // and by nobody else, ever. Its file goes with it.
+    scan: {
+      label: "Body scan",
+      plural: "Body scans",
+      icon: "scan-line",
+      titleField: "label",
+      description:
+        "One body scan: its day, the numbers a person read off it and, if they kept it, the file. " +
+        "Read by the person and the coach they are with now alone.",
+      navigation: "none",
+      fields: {
+        label: { type: "text", label: "Name", required: true },
+        person: { type: "relation", label: "Person", to: "person", required: true },
+        date: { type: "date", label: "Date", required: true },
+        numbers: {
+          type: "document",
+          label: "Numbers",
+          required: true,
+          description: "Each with its name and unit as they were that day.",
+          schema: SCAN_NUMBERS_SCHEMA,
+          maxBytes: 16_384,
+        },
+        file: { type: "file", label: "File", members: "private" },
+        addedAs: {
+          type: "select",
+          label: "Added by",
+          options: [
+            { value: "self", label: "Themselves" },
+            { value: "staff", label: "A coach" },
+          ],
+        },
+        addedByName: { type: "text", label: "Added by (coach)" },
+        scanKey: { type: "text", label: "Key", internal: true },
+      },
+      unique: [{ fields: ["person", "scanKey"] }],
+      customer: {
+        field: "person",
+        read: ["label", "date", "numbers", "file", "addedAs", "addedByName", "scanKey"],
+        write: ["file"],
+        createOnly: ["file"],
+        delete: "private",
+        private: true,
+        teamWrites: true,
+        adults: true,
+      },
+      indexes: [["person", "date"]],
+    },
+    // Something a person is working towards (stage 172). `goal` is the weekly goal's.
+    target: {
+      label: "Goal",
+      plural: "Goals",
+      icon: "flag",
+      titleField: "words",
+      description:
+        "A goal of one person's: in words, or a number to reach in an exercise or a test, perhaps " +
+        "by a day. Read by the person and the coach they are with now alone.",
+      navigation: "none",
+      fields: {
+        words: { type: "text", label: "Goal", required: true },
+        person: { type: "relation", label: "Person", to: "person", required: true },
+        exercise: { type: "relation", label: "Exercise", to: "programs.exercise" },
+        test: { type: "relation", label: "Test", to: "programs.test" },
+        measure: { type: "select", label: "Measured in", options: RESULT_MEASURE_OPTIONS },
+        better: {
+          type: "select",
+          label: "Which is better",
+          options: [
+            { value: "higher", label: "Higher" },
+            { value: "lower", label: "Lower" },
+          ],
+        },
+        target: { type: "number", label: "Number to reach", min: 0, max: 1_000_000 },
+        start: { type: "number", label: "Best when it was set", min: 0, max: 1_000_000 },
+        by: { type: "date", label: "By" },
+        doneOn: {
+          type: "date",
+          label: "Done on",
+          description: "A goal in words, once it is done.",
+        },
+        setAs: {
+          type: "select",
+          label: "Set by",
+          options: [
+            { value: "self", label: "Themselves" },
+            { value: "staff", label: "A coach" },
+          ],
+        },
+        setByName: { type: "text", label: "Set by (coach)" },
+        setOn: { type: "date", label: "Set on" },
+        targetKey: { type: "text", label: "Key", internal: true },
+      },
+      unique: [{ fields: ["person", "targetKey"] }],
+      customer: {
+        field: "person",
+        read: [
+          "words",
+          "exercise",
+          "test",
+          "measure",
+          "better",
+          "target",
+          "start",
+          "by",
+          "doneOn",
+          "setAs",
+          "setByName",
+          "setOn",
+          "targetKey",
+        ],
+        write: [],
+        delete: "private",
+        private: true,
+        teamWrites: true,
+      },
+      indexes: [["person"]],
+    },
+    // A coach's few questions, how often and by when (stage 176): one client's, or everyone's on a
+    // membership plan (the part below). It holds no answer.
+    update: {
+      label: "Update asked for",
+      plural: "Updates asked for",
+      icon: "message-circle-question",
+      titleField: "label",
+      description:
+        "The questions a coach asks a client every day, week, 2 weeks or month, and the day and " +
+        "hour the answers are due.",
+      navigation: "none",
+      fields: {
+        label: { type: "text", label: "Name", required: true },
+        person: { type: "relation", label: "Person", to: "person" },
+        every: { type: "select", label: "How often", required: true, options: everyOptions },
+        day: { type: "select", label: "Due on", required: true, options: weekdayOptions },
+        hour: {
+          type: "number",
+          label: "Due by (hour)",
+          required: true,
+          min: 9,
+          max: 22,
+          step: 1,
+          description: "The hour of the business's day: 18 is 6:00 pm.",
+        },
+        from: {
+          type: "date",
+          label: "Set on",
+          internal: true,
+          description: "Which weeks one asked for every 2 weeks falls on is counted from here.",
+        },
+        questions,
+        on: { type: "boolean", label: "On" },
+      },
+      timelineLinks: ["person"],
+      indexes: [["person"], ["on"]],
+    },
+    // One update, due on a day: what was asked, whether it was sent, and nothing of what was
+    // answered. So what happens by itself may read it, and no automation reads an answer.
+    updatedue: {
+      label: "Update due",
+      plural: "Updates due",
+      icon: "calendar-clock",
+      titleField: "title",
+      description:
+        "An update a client was asked for on a day: sent, missed or excused. Never what they " +
+        "answered.",
+      navigation: "none",
+      fields: {
+        title: { type: "text", label: "Name", required: true },
+        update: { type: "relation", label: "Asked for by", to: "programs.update", readOnly: true },
+        person: {
+          type: "relation",
+          label: "Person",
+          to: "person",
+          required: true,
+        },
+        personName: { type: "text", label: "Person's name", snapshotOf: "person", readOnly: true },
+        // Written by this pack's automations: who asks, and the names as they were.
+        coach: { type: "user", label: "Coach", readOnly: true },
+        coachName: { type: "text", label: "Coach's name", snapshotOf: "coach", readOnly: true },
+        every: { type: "select", label: "How often", readOnly: true, options: everyOptions },
+        day: { type: "date", label: "Day", required: true },
+        opensAt: { type: "datetime", label: "Asked at", readOnly: true, zoneField: "timezone" },
+        dueAt: { type: "datetime", label: "Due", readOnly: true, zoneField: "timezone" },
+        timezone: { type: "timezone", label: "Time zone", readOnly: true },
+        questions: { ...questions, readOnly: true },
+        state: {
+          type: "select",
+          label: "State",
+          options: [
+            { value: "waiting", label: "Not sent yet" },
+            { value: "sent", label: "Sent" },
+            { value: "missed", label: "Missed" },
+            { value: "excused", label: "Excused" },
+          ],
+        },
+        repliedAt: { type: "datetime", label: "Replied at", readOnly: true, zoneField: "timezone" },
+        note: {
+          type: "text",
+          label: "Coach's message",
+          readOnly: true,
+          maxLength: NOTE_MAX,
+          description: "What the coach wrote after several were missed.",
+        },
+        noteAt: {
+          type: "datetime",
+          label: "Message sent at",
+          readOnly: true,
+          zoneField: "timezone",
+        },
+        notice: {
+          type: "text",
+          label: "Notice",
+          readOnly: true,
+          maxLength: NOTE_MAX,
+          description: "The business's own words, sent after several were missed.",
+        },
+        noticeAt: {
+          type: "datetime",
+          label: "Notice sent at",
+          readOnly: true,
+          zoneField: "timezone",
+        },
+      },
+      unique: [{ fields: ["update", "person", "day"] }],
+      states: {
+        field: "state",
+        initial: "waiting",
+        moves: [
+          // Late ones too, and one that did not count: a client may always send the newest.
+          { from: ["waiting", "missed", "excused"], to: "sent", by: ["customer"], final: true },
+          { from: ["waiting", "excused"], to: "missed", by: ["staff"] },
+          { from: ["waiting", "missed"], to: "excused", by: ["staff"] },
+          { from: "excused", to: "waiting", by: ["staff"] },
+        ],
+      },
+      customer: {
+        field: "person",
+        read: [
+          "title",
+          "update",
+          "coach",
+          "coachName",
+          "every",
+          "day",
+          "opensAt",
+          "dueAt",
+          "timezone",
+          "questions",
+          "state",
+          "repliedAt",
+          "note",
+          "noteAt",
+          "notice",
+          "noticeAt",
+        ],
+        write: [],
+      },
+      indexes: [
+        ["person", "dueAt"],
+        ["coach", "dueAt"],
+        ["update", "dueAt"],
+        ["opensAt"],
+        ["dueAt"],
+      ],
+    },
+    // What a client answered, read by them and the coach they sent it to while they are their
+    // coach (ADR 2360): never other staff, an assistant, search or an export.
+    updateanswer: {
+      label: "Update",
+      plural: "Updates",
+      icon: "message-circle",
+      titleField: "label",
+      description:
+        "What a client answered their coach, with the reply. Read by the two of them alone.",
+      navigation: "none",
+      fields: {
+        label: { type: "text", label: "Name", required: true },
+        due: { type: "relation", label: "Update due", to: "programs.updatedue", required: true },
+        person: { type: "relation", label: "Person", to: "person", required: true },
+        day: { type: "date", label: "Day" },
+        coach: { type: "user", label: "Sent to" },
+        sentAt: { type: "datetime", label: "Sent at", readOnly: true },
+        shownTo: {
+          type: "user",
+          label: "Also shown to",
+          description: "A later coach the client chose to show it to.",
+        },
+        answers: {
+          type: "document",
+          label: "Answers",
+          description: "Each question as it was asked, with its answer.",
+          schema: ANSWERS_SCHEMA,
+          maxBytes: 65_536,
+        },
+        photo: { type: "file", label: "Photo", members: "private" },
+        reply: { type: "text", label: "Reply", multiline: true, maxLength: REPLY_MAX },
+        repliedAt: { type: "datetime", label: "Replied at" },
+      },
+      unique: [{ fields: ["due"] }],
+      customer: {
+        field: "person",
+        read: [
+          "label",
+          "due",
+          "day",
+          "coach",
+          "shownTo",
+          "sentAt",
+          "answers",
+          "photo",
+          "reply",
+          "repliedAt",
+        ],
+        write: [],
+        private: true,
+        // Only a coach reads it: a parent or the gym could not, so nobody under 18 is asked.
+        adults: true,
+        carers: { named: ["coach", "shownTo"], write: ["reply", "repliedAt"] },
+      },
+      indexes: [["person"], ["due"]],
+    },
   },
   settings: {
+    plateStep: {
+      type: "select",
+      label: "Round weights to",
+      description:
+        "A set written as a percentage of someone's best shows in kilos, to the nearest weight " +
+        "your plates make.",
+      options: [
+        { value: "1", label: "1 kg" },
+        { value: "2.5", label: "2.5 kg" },
+        { value: "5", label: "5 kg" },
+      ],
+      default: "2.5",
+    },
+    // Off for a real gym until a lawyer has looked at scans as health information (issue #1155),
+    // so a person turns either on: an assistant's change waits for one (ADR 2321).
+    bodyScans: {
+      type: "boolean",
+      label: "Body scans",
+      description:
+        "Body scans are health information, and the law has rules about keeping it. Talk to a " +
+        "lawyer before you turn this on. Only the {term:customer} and their coach see one, and " +
+        "nobody under 18 has any.",
+      default: false,
+      personApproves: true,
+    },
+    memberScans: {
+      type: "boolean",
+      label: "{Term:customers} add their own scans",
+      description: "Off, only their coach adds them.",
+      default: false,
+      personApproves: true,
+    },
     ownWorkouts: {
       type: "boolean",
       label: "{Term:customers} can make their own workouts",
@@ -1463,8 +2064,60 @@ export default defineExtension({
       min: 1,
       max: 7,
     },
+    // Weekly updates (stage 176): off until the business turns them on.
+    updates: {
+      type: "boolean",
+      label: "Weekly updates",
+      description:
+        "A {term:staffmember} asks their {term:customers} a few questions each week and answers " +
+        "them. Only the two of them read the answers.",
+      default: false,
+    },
+    updatesEvery: {
+      type: "select",
+      label: "How often",
+      description: "What a new one starts with. The {term:staffmember} can change it.",
+      options: everyOptions,
+      default: "week",
+    },
+    updatesDay: { type: "select", label: "Due on", options: weekdayOptions, default: "sun" },
+    updatesHour: {
+      type: "select",
+      label: "Due by",
+      options: DUE_HOURS.map((h) => ({ value: String(h), label: hourWords(h) })),
+      default: "18",
+    },
+    updatesTellAfter: {
+      type: "number",
+      label: "Tell the {term:staffmember} after this many missed in a row",
+      default: 2,
+      min: 1,
+      max: 10,
+    },
+    updatesNotice: {
+      type: "boolean",
+      label: "Send a notice after more are missed",
+      default: false,
+    },
+    updatesNoticeAfter: {
+      type: "number",
+      label: "Send it after this many missed in a row",
+      default: 4,
+      min: 1,
+      max: 20,
+    },
+    updatesNoticeWords: {
+      type: "text",
+      label: "What the notice says",
+      // Sent as it stands, with nobody asked: a person's words (ADR 0590).
+      personApproves: true,
+      description: "Up to 300 letters, with no links or phone numbers.",
+      default:
+        "You've missed your last few updates. Send one in the next 7 days, or tell us why you can't.",
+    },
   },
   settingsPlace: "programs",
+  routineMail: programsRoutineMail,
   views: {
     // A theme is a category, not something an exercise moves through: a table sorted by it, not
     // a board (ADR 1051).
@@ -1604,7 +2257,8 @@ export default defineExtension({
       description:
         "Clients: sees the clients they coach (an active program naming them their coach), " +
         "their sessions, sets, history and progress, and logs sets and marks sessions for " +
-        "them; sets and moves their levels on progressions; builds and changes client programs " +
+        "them; asks them for updates and answers them; sets and moves their levels on progressions; " +
+        "adds their test results, body scans and goals; builds and changes client programs " +
         "(shared templates) and assigns them to their clients, and adds to the exercise bank " +
         "and the progressions; no other clients, and no class programs.",
       permissions: ["programs:coach", "programs:assign", "programs:bank"],
@@ -1615,13 +2269,23 @@ export default defineExtension({
         "programs.progression",
         "programs.phase",
         "programs.warmup",
+        "programs.test",
+        "programs.bodynumber",
+        "programs.update",
+        "programs.updatedue",
       ],
       looksAfter: {
+        "programs.update": "person",
+        "programs.updatedue": "person",
+        "programs.updateanswer": "person",
         "programs.assignment": "person",
         "programs.session": "person",
         "programs.log": "person",
         "programs.position": "person",
         "programs.move": "person",
+        "programs.result": "person",
+        "programs.scan": "person",
+        "programs.target": "person",
       },
       writes: {
         "programs.program": {
@@ -1636,7 +2300,7 @@ export default defineExtension({
       },
     },
   },
-  automations: programsAutomations,
+  automations: { ...programsAutomations, ...updatesAutomations },
   tools: {
     assign,
     today,
@@ -1689,6 +2353,54 @@ export default defineExtension({
     workoutSave,
     workoutDelete,
     goalSet,
+    // Tests, results of whole workouts, body scans and goals (stage 172).
+    tests,
+    resultSave,
+    resultRemove,
+    workoutResult,
+    scans,
+    scanAdd,
+    clientScanAdd,
+    scanRemove,
+    clientScanRemove,
+    targets,
+    targetSave,
+    clientTargetSave,
+    targetRemove,
+    clientTargetRemove,
+    // Weekly updates (stage 176).
+    updatesMine,
+    updateSend,
+    updatesShare,
+    updates,
+    updateHistory,
+    updateReply,
+    updateExcuse,
+    updateMessage,
+    updateSetUps,
+    updateSave,
+  },
+  parts: {
+    // Weekly updates for everyone on a membership plan (stage 176), on whenever Memberships is: a
+    // business without memberships asks its clients one by one.
+    planUpdates: {
+      label: "Updates for a whole plan",
+      description: "Asks everyone on a membership plan who has a coach for the same updates.",
+      needs: ["memberships"],
+      fields: {
+        update: {
+          plan: {
+            type: "relation",
+            label: "Membership plan",
+            to: "memberships.plan",
+            description: "Everyone on it who has a coach is asked.",
+          },
+        },
+      },
+      permissions: { read: ["memberships.plan", "memberships.membership"] },
+      tools: { updatePlans, updatePlanSave },
+      automations: { planUpdatesDaily, planUpdateSetUp },
+    },
   },
   // Staff screens in the product's admin (stage 47, ADR 0660), each gated by what it writes or
   // calls: the bank its exercises and the builder its programs (core record writes: any member,
@@ -1763,6 +2475,34 @@ export default defineExtension({
       place: { key: "programs", order: 9 },
       writes: ["programs.program"],
       opens: ["onlineList", "onlineStartWaiting", "keyDateSet"],
+    },
+    // Their clients' weekly updates (stage 176): answers to read and reply to, who missed several,
+    // and what each is asked.
+    updates: {
+      label: "Weekly updates",
+      block: "programs-updates",
+      export: "UpdatesScreen",
+      width: "standard",
+      skeleton: "list",
+      place: { key: "programs", order: 9 },
+      opens: [
+        "updates",
+        "updateReply",
+        "updateExcuse",
+        "updateMessage",
+        "updateSetUps",
+        "updateSave",
+      ],
+    },
+    // On Today: once for each client who has missed several, and how many wait for a reply.
+    updatesToday: {
+      label: "Weekly updates",
+      block: "programs-updates",
+      export: "UpdatesToday",
+      width: "standard",
+      skeleton: "list",
+      onToday: { order: 35 },
+      opens: ["updates"],
     },
     client: {
       label: "Programs",

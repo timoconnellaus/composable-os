@@ -33,10 +33,17 @@ import { ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { LatePaymentSettings } from "#/components/orders/late-payment-settings";
 import { fromMajorInput, toMajorInput } from "#/lib/money";
+import { opensWith, read } from "#/lib/page-reads";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/orders")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "form" },
+  loader: (page) =>
+    opensWith(page, [
+      page.context.isAdmin && read("order.settings.get", {}),
+      page.context.isAdmin && read("person.hold.settings.get", {}),
+      page.context.isAdmin && read("owing.settings.get", {}),
+    ]),
   component: OrderSettingsPage,
 });
 

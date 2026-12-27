@@ -103,8 +103,8 @@ async function plansHeld(
     const plan = link ? text(holder.values[link.name]) : null;
     if (!plan) continue;
     // Good on the day is enough: a plan that covers no more classes this week still lends a towel.
-    const why = cannotPay(holder, object, values, at, places);
-    if (why === null || why === "not_covered") out.add(plan);
+    const why = cannotPay(holder, object, values, at, ctx.now, places);
+    if (why === null || why === "not_covered" || why === "too_early") out.add(plan);
   }
   return out;
 }

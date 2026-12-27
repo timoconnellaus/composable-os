@@ -10,7 +10,7 @@
     "order.removeGiftCard"
   ],
   "files": ["orders.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "ui-field", "web-pay"],
+  "dependsOn": ["ui-button", "ui-field", "web-pay", "ui-page-skeleton"],
   "packages": {
     "@composable-os/client": "*"
   }

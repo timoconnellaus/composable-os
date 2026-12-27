@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { Agree, GuardianAgrees } from "../web-agree/agree.tsx";
 
 /** No account page to go on to (the block mounted on its own): stay here. */
@@ -34,7 +35,7 @@ export function BeforeYouGoOn({
     if (nothingAtAll) onDone();
   }, [nothingAtAll, onDone]);
 
-  if (due.isPending) return <p aria-busy="true">Loading…</p>;
+  if (due.isPending) return <PageSkeleton inPage shape="form" label="what to agree to" />;
   if (nothingAtAll) return <EmptyState role="status" title="Nothing to agree to." />;
   if (due.error || !steps) {
     return (

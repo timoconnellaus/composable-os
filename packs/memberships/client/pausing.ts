@@ -71,6 +71,8 @@ export interface SubscriptionPausing {
     changeId: string;
     state: "planned" | "paused";
     startsOn: string;
+    /** A suspension keeps it paused. */
+    suspended: boolean;
     backOn: string | null;
     special: string | null;
     pastRules: { rules: string[]; reason: string } | null;
@@ -421,6 +423,10 @@ export function pausingNow(
       : pause.asked === "unknown" || pause.asked === "refused"
         ? t("gym.memberships.pausing.notConfirmed")
         : null;
+  // Their payments start again with the end of it, which their warnings say.
+  if (pause.suspended) {
+    return { title: t("gym.memberships.pausing.suspended"), says: [], lines: [] };
+  }
   return {
     title: paused
       ? back
@@ -467,7 +473,8 @@ export const reasonSays = (reason: PauseReason): string =>
 type Refused = { message?: unknown; details?: { rule?: unknown } } | null;
 
 /** Whether the host says why in a sentence of its own: a rule of the plan's. */
-const RULE = /^(?:pause_|no_pause$|pause$|paused_already$|not_paused$|ending$|proof$|special$)/;
+const RULE =
+  /^(?:pause_|no_pause$|pause$|paused_already$|not_paused$|ending$|suspended$|proof$|special$)/;
 
 /** What to say when the host refused: its own sentence for a rule, else that it did not work. */
 export function pauseErrorWords(error: unknown): string {

@@ -2,7 +2,7 @@ import { CompiledQuery } from "kysely";
 import { sortedJson } from "../ai/sorted-json.ts";
 import { followSpenders, holderWrite, spenderWrite } from "../allowance/records.ts";
 import { counterWrite } from "../capacity/records.ts";
-import { WAITLIST_FOR } from "../capacity/waitlist.ts";
+import { takenPlaceValues, WAITLIST_FOR } from "../capacity/waitlist.ts";
 import { checklistRecordWritten } from "../checklists/writes.ts";
 import { foldCodeWords } from "../discounts/words.ts";
 import { ConflictError, NotFoundError, type OperationError, ValidationError } from "../errors.ts";
@@ -50,7 +50,9 @@ import {
   staffedWritten,
   warningsOf,
 } from "../staffing/index.ts";
-import { assertPrivateWriter, isPrivateRecord } from "../visibility/index.ts";
+import { assertNoChildJoins } from "../visibility/circle.ts";
+import { assertPrivateWriter, isPrivateRecord, writesAsCarer } from "../visibility/index.ts";
+import { adultWithChange } from "./record-adult.ts";
 import { titleOf } from "./record-defaults.ts";
 import { loadRecord, requireObject, snapshot } from "./record-shape.ts";
 import {
@@ -126,6 +128,8 @@ export async function updateRecord(
   values: Record<string, unknown>,
   options: {
     by?: Mover;
+    /** Whose own word the host acts on: see `TransitionOptions.asks`. */
+    asks?: Mover | undefined;
     from?: string | undefined;
     /** Write only while the record is still in this state, without moving it (ADR 0865). */
     while?: string | undefined;
@@ -149,15 +153,21 @@ export async function updateRecord(
     imported?: boolean;
     /** Host facts platform code withdraws without moving the record (ADR 0757). */
     withdraws?: readonly string[];
-    // Read-only fields the customer's tool lists (its customerFields): set on an update only of a
+    // Read-only fields the customer's tool lists (its customerFields): set on an update only to
+    // empty a message its writer takes back (`takenBack`, judged by the visibility seam), or on a
     // private record (`ownPrivate`, ADR 2030).
     toolSet?: ReadonlySet<string>;
+    takenBack?: boolean;
+    /** Fields the visibility seam sets itself, as on a create: never what a caller sent. */
+    seamSet?: ReadonlySet<string>;
   } = {},
 ): Promise<boolean> {
   const before = await loadRecord(ctx, object, id);
   if (!before) throw new NotFoundError(object.name, id);
-  // A private record is its customer's to change (ADR 2030): a coach who reads it does not.
-  assertPrivateWriter(ctx, object, before.values);
+  // A private record is its customer's to change (ADR 2030): a coach who reads it does not, unless
+  // the object lets them (ADR 2320), or lets them answer in these fields (ADR 2360).
+  const answering = writesAsCarer(ctx, object, Object.keys(values));
+  if (!answering) await assertPrivateWriter(ctx, object, before.values);
   const by = options.by ?? callerMover(ctx);
   // A move asked for by name (`cancel`) becomes the state the host picks (ADR 0503).
   // A located record moved takes the new location's zone, unless its zone was set by hand or
@@ -234,7 +244,12 @@ export async function updateRecord(
     "write",
   );
   // Nor does a record become private, or a private one everyone's.
-  assertPrivateWriter(ctx, object, before.values, { ...before.values, ...valuesOf(prepared) });
+  if (!answering) {
+    await assertPrivateWriter(ctx, object, before.values, {
+      ...before.values,
+      ...valuesOf(prepared),
+    });
+  }
   await assertNeeds(
     ctx.db,
     object,
@@ -242,6 +257,7 @@ export async function updateRecord(
   );
   const outcome = await applyTransition(ctx, object, id, before.values, valuesOf(prepared), {
     by,
+    asks: options.asks,
     imported: options.imported,
     withdraws: by === "host" ? options.withdraws : undefined,
   });
@@ -257,7 +273,15 @@ export async function updateRecord(
       movedInto: options.movedInto,
     },
   );
-  prepared = withHostValues(prepared, withValues(outcome, spent.values), object);
+  // A waiter who takes a free place themselves, close to the start (ADR 2253).
+  const taken = await takenPlaceValues(
+    ctx,
+    object,
+    before.values,
+    { ...before.values, ...valuesOf(prepared) },
+    by,
+  );
+  prepared = withHostValues(prepared, withValues(outcome, { ...spent.values, ...taken }), object);
   // A record a series made, changed by anyone but the host: the fields changed are its own, or
   // the whole record when its time or state changed (ADRs 0500 and 0620).
   const edited = await generatedRecordEdited(
@@ -277,6 +301,7 @@ export async function updateRecord(
   // One live record per declared key (ADR 0502); the database's index refuses a race.
   if (object.unique)
     await assertUnique(ctx, object, id, { ...before.values, ...valuesOf(prepared) });
+  await assertNoChildJoins(ctx.db, object, valuesOf(prepared));
   // Not moved to a closed location; paths that agree still name one location; a room a live
   // record agrees with keeps its location (ADR 0911). The database's triggers refuse a race.
   await assertLocationRules(ctx, object, id, before.values, {
@@ -426,6 +451,11 @@ export async function updateRecord(
     },
     ...(warnings.length ? { warnings } : {}),
   });
+  // The adult who comes with a child: their place follows (ADR 2271). One moved to another time is
+  // followed by the record made there.
+  if (options.movedInto === undefined) {
+    await adultWithChange(ctx, object, id, before.values, after, outcome, by, options.asks);
+  }
   return true;
 }
 

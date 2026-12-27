@@ -56,6 +56,8 @@ export interface CalendarEntry {
   /** Who runs it: a coach's name. */
   who: string | null;
   person: { id: string; self: boolean; name: string | null };
+  /** Who comes with them, the adult with a child: the customer (`self`) or another, by first name. */
+  with?: { self: boolean; name: string } | null;
   state: CalendarState;
   /** The section of My account its pack shows it in (`bookings.mine`), or null. */
   section: string | null;
@@ -258,6 +260,13 @@ export function childrenKey(children: CalendarAnswer["children"]): string | null
   return children.length ? namesInWords(children.map((c) => c.name)) : null;
 }
 
+/** Whose an entry is, on its row: "Ava", or "Ava, with you". Null for the customer's own. */
+export function entryWhose(entry: CalendarEntry): string | null {
+  const { person, with: by } = entry;
+  if (!by) return person.self ? null : person.name;
+  return `${person.name ?? CALENDAR_SAYS.you}, with ${by.self ? "you" : by.name}`;
+}
+
 // --- The list -------------------------------------------------------------------------------------
 
 export interface CalendarDay {
@@ -363,7 +372,6 @@ export const CALENDAR_SAYS = {
   previous: "Previous month",
   next: "Next month",
   nothing: "Nothing booked",
-  loading: "Loading your calendar…",
   failed: "We could not load your calendar.",
   again: "Try again",
   whose: "For",
@@ -441,7 +449,6 @@ export function calendarLinkOpen(url: string): string {
 export const CALENDAR_LINK_SAYS = {
   about:
     "Get a private link for your phone's calendar app. What you and your children have booked then shows there, and stays right when it changes.",
-  loading: "Loading…",
   make: "Get my link",
   open: "Open in my calendar",
   copy: "Copy the link",

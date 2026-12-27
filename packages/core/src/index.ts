@@ -329,6 +329,7 @@ export * from "./operations/me-portal.ts";
 export * from "./operations/media.ts";
 export * from "./operations/media-video.ts";
 export * from "./operations/memory.ts";
+export { type MissesDueOptions, runMissesDue } from "./operations/misses.ts";
 export * from "./operations/my.ts";
 export * from "./operations/notification.ts";
 export * from "./operations/notification-delivery.ts";
@@ -452,7 +453,6 @@ export {
   productHasBuild,
   productIdOf,
   setDeployedProduct,
-  sideMenuOn,
 } from "./product.ts";
 export * from "./proof/index.ts";
 export * from "./public-limits.ts";
@@ -600,4 +600,6 @@ export * from "./visibility/index.ts";
 export { getVisible, listVisible, type VisibleRecord } from "./visibility/records.ts";
 export * from "./visibility/stock.ts";
 export { assertVisibleWrites } from "./visibility/writes.ts";
+export { sendWarningMail } from "./warnings/mail.ts";
+export { runWarningSweep } from "./warnings/sweep.ts";
 export * from "./who-can/index.ts";

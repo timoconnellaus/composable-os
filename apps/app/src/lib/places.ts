@@ -1,5 +1,5 @@
 // The caller's menu (stage 79 steps 5 and 6, ADR 1000): `places.mine`, the host's answer, read
-// once per account and shared by the sidebar and a place's tab strip. Nothing here decides what
+// once per account and shared by the side menu and a place's tab strip. Nothing here decides what
 // a person sees; it only finds which place and tab the current page is.
 import type { MyPlaces } from "@composable-os/core";
 import { DEFAULT_GLOSSARY, type Glossary } from "@composable-os/sdk/messages";
@@ -130,25 +130,16 @@ export function placeIcon(name: string | null): LucideIcon {
   return (name && PLACE_ICONS[name]) || LayoutGridIcon;
 }
 
-/**
- * The person's one side menu (ADR 2700), when its product has one: `loading` until the
- * menu is read, null when the frame is the slices' (a product with none, or the answer kept from
- * before it had one has none).
- */
-export function useSide(): NonNullable<MyPlaces["side"]> | "loading" | null {
-  // A page the shell refuses is drawn before its context is made: no person, and no switch.
-  const { sideMenu, user }: { sideMenu?: boolean; user?: { id: string } } = useRouteContext({
-    from: "/_app",
-  });
-  const on = Boolean(sideMenu && user);
+/** The person's side menu (ADR 2700). Null until it is read, or where nobody is signed in. */
+export function useSide(): NonNullable<MyPlaces["side"]> | null {
+  // A page the shell refuses is drawn before its context is made: no person.
+  const { user }: { user?: { id: string } } = useRouteContext({ from: "/_app" });
   const { data } = useQuery({
     ...myPlacesQuery(user?.id ?? ""),
-    enabled: on,
+    enabled: user !== undefined,
     notifyOnChangeProps: ["data"],
   });
-  if (!on) return null;
-  // A menu that could not be read is still to be read: the frame stays, and a page in it is kept.
-  return data ? (data.side ?? null) : "loading";
+  return data?.side ?? null;
 }
 
 /**
@@ -162,7 +153,7 @@ export function usePlaceWhere(): Where | null {
 }
 
 /**
- * The same, in the menu the person sees: with the one side menu on, a page of an area stands where
+ * The same, in the menu the person sees: a page of an area of the side menu stands where
  * a place does (its tabs over the page). A page this role's menu leaves out keeps its own name,
  * with no tabs over it.
  */
@@ -171,7 +162,7 @@ export function useWhere(): Where | null {
   const side = useSide();
   const find = useFindWhere();
   const places = mine.data?.places ?? [];
-  if (!side || side === "loading") return find(places);
+  if (!side) return find(places);
   const here = find(side.areas.flatMap((area) => area.pages));
   if (here?.exact) return here;
   const left = find(places);
@@ -281,7 +272,7 @@ export interface PlaceCommand {
 }
 
 /**
- * What the palette offers to open (stage 79 step 7): every place, every tab of a place of more
+ * What search offers to open (stage 79 step 7): every place, every tab of a place of more
  * than one, and every settings page and set-up list `places.mine` files by place, each by the
  * names it had before. Only what the host gave this person: a coach's are the coach's places.
  */

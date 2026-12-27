@@ -457,11 +457,17 @@ describe("the app's tabs (stage 141)", () => {
     expect(read("blocks.lock.json")).toContain('"levels-native-mine"');
     expect(read("blocks.lock.json")).toContain('"bookings-native-one-to-ones"');
     expect(read("blocks.lock.json")).toContain('"bookings-native-rooms"');
-    // A doctor's letter, from the phone's camera or files (stage 177), with the words it asks by.
+    expect(read("blocks.lock.json")).toContain('"community-native-chats"');
+    // A doctor's letter (stage 177) and the file kept with a body scan (stage 172), from the
+    // phone's camera or files, with the words it asks by.
     expect(read("apps/mobile/package.json")).toContain('"expo-image-picker"');
     // Paying by card in the app (stage 171).
     expect(read("blocks.lock.json")).toContain('"native-pay"');
     expect(read("blocks.lock.json")).toContain('"memberships-native-plans"');
+    // A coach's update may ask for a photo too: the phone is told why.
+    expect(read("blocks.lock.json")).toContain('"native-photos"');
+    const config = await appConfig({ COS_ENV: "live", COS_APP_BUILD: "9" });
+    expect(JSON.stringify(config.plugins)).toContain("To take a photo you want to add.");
     expect((await cos(["client", "generate"])).code).toBe(0);
     expect(typeErrors()).toEqual([]);
   }, 120_000);

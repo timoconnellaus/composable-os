@@ -17,6 +17,7 @@ import {
 } from "@composable-os/ui/components/dialog";
 import { Field, FieldError, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
+import { PageSkeleton } from "@composable-os/ui/components/page-skeleton";
 import { RadioGroup, RadioGroupItem } from "@composable-os/ui/components/radio-group";
 import { Textarea } from "@composable-os/ui/components/textarea";
 import { type FormEvent, type ReactNode, useState } from "react";
@@ -333,9 +334,7 @@ function EndForm({
           then. Bookings it pays for after that day are cancelled.
         </DialogDescription>
       </DialogHeader>
-      {isPending ? (
-        <p className="text-sm text-muted-foreground">Working out the last day…</p>
-      ) : null}
+      {isPending ? <PageSkeleton inPage shape="form" label="the last day" /> : null}
       {item ? (
         <RadioGroup
           value={how}

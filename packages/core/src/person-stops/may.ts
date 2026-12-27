@@ -279,6 +279,11 @@ export function heldWords(
       : `${start}.`;
   const told = toldOf(reasons, options);
   if (!told.length && !options.why) return first;
+  // Too many missed (stage 164): why first, then when it is over by itself. Nothing to do about it.
+  const missed = told.length && reasons.every((r) => r.kind === "missed") ? told[0]?.words : null;
+  if (missed?.trim() && until && !door) {
+    return `${sentence(missed.trim())} You can book ahead again on ${untilDay(until, options.now, options.zone)}.`;
+  }
   return inProductWords([first, ...(told.length ? because(told) : [STEP_WORDS.message])].join(" "));
 }
 

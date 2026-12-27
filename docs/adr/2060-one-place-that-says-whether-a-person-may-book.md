@@ -73,10 +73,20 @@ children too.
 [ADR 2291](2291-may-they-come-in-now.md) asks this question first, for a hold that covers the door,
 then adds the place and the time.
 
+## Amended 2026-12-25: too many late cancels or no-shows (stage 164)
+
+The host itself may now start a hold (kind `missed`, no `set_by`), when a business's own rule says how many
+in how many days ([ADR 2240](2240-what-a-late-cancel-or-a-no-show-costs.md)). It is refused, emailed and
+ended as any other. A free place on the day may still be booked where the business allows it.
+
 ## Amended 2026-12-25 (stage 157, ADR 2171)
 
 Needs (a level, a skill) come after ages and before agreements in the order of refusals. `needs` is a rule
 staff may pass with "Book anyway", with or without a reason, as ages are.
+
+Amended 2026-12-26 (stage 180, [ADR 2400](2400-a-warning-is-a-record-and-the-steps-are-the-businesss.md)):
+a hold of the kind `suspended` is made and ended by its warning, never by `person.hold.start` and
+`person.hold.end`.
 
 ## Note, 2026-12-25: a health check is a reason (stage 177)
 

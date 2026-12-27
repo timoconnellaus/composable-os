@@ -249,6 +249,16 @@ const q = (name: string) => {
  */
 const quoted = (name: string) => sql.raw(q(name));
 
+/** What a many-relation's column names beside `gone`. */
+function othersIn(rel: unknown, gone: readonly string[]): string[] {
+  if (rel === null || rel === undefined) return [];
+  try {
+    return jsonColumn<string[]>(rel).filter((id) => !gone.includes(id));
+  } catch {
+    return [];
+  }
+}
+
 interface FieldRow {
   object: string;
   table_name: string;
@@ -413,8 +423,15 @@ export async function queueEraseExtensions(ctx: HandlerContext, s: StoreSubject)
       const circleAbout =
         (part?.role === "block" || part?.role === "report") &&
         claimant?.fields.find((f) => f.name === part.who)?.column === column;
+      // A place in a group held for them alone (ADR 2191) goes too: emptied, it would read as the
+      // member's own.
+      const placeFor =
+        part?.role === "member" &&
+        part.for !== undefined &&
+        fieldStorage(object as string, part.for)?.column === column &&
+        othersIn(row.rel, s.recordIds).length === 0;
       const goes = def.required || guestOwner || theirs || circleMaker || circleAbout;
-      if (goes && !def.many && object) {
+      if (((goes && !def.many) || placeFor) && object) {
         gone.add(key);
         deleted.push({ object, id });
         ctx.write(CompiledQuery.raw(`DELETE FROM ${q(table)} WHERE id = ?`, [id]));
@@ -422,12 +439,8 @@ export async function queueEraseExtensions(ctx: HandlerContext, s: StoreSubject)
       }
       let rel: string | null = null;
       if (def.many && row.rel !== null && row.rel !== undefined) {
-        try {
-          const kept = jsonColumn<string[]>(row.rel).filter((v) => !s.recordIds.includes(v));
-          rel = kept.length ? JSON.stringify(kept) : null;
-        } catch {
-          rel = null;
-        }
+        const kept = othersIn(row.rel, s.recordIds);
+        rel = kept.length ? JSON.stringify(kept) : null;
       }
       const sets = [`${q(column)} = ?`];
       const params: unknown[] = [rel];

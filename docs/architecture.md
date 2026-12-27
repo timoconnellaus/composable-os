@@ -709,14 +709,13 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   key maps onto its places (`absorbs`), and the order and labels of record-page tab keys
   (`recordTabs`). It may name the host's own pages its kind of business does not have
   (`without`, [ADR 1440](adr/1440-a-product-leaves-out-a-host-page.md): the gym's Suggested
-  contacts), which the menu puts in no place and the command palette does not offer;
+  contacts), which the menu puts in no place and search does not offer;
   `places.mine` returns their addresses in `leftOut`. A menu may group its places into slices (`slices`, `landing`, `across`; stage 86,
-  ADR 1080), which `places.mine` gives each person and the staff app's frame shows as links across
-  the top (`apps/app/src/components/frame/slice-frame.tsx`). A menu may also have one side menu
-  (`sideMenu`: areas, each with pages; [ADR 2700](adr/2700-one-side-menu-behind-a-switch.md)), which
-  `places.mine` adds as `side` for every client of that product
-  (`packages/core/src/side-menu.ts`); it rearranges the places and opens nothing more, and the app draws
-  it in place of the slices (`apps/app/src/components/frame/side-frame.tsx`, chosen in `useSide`). A
+  ADR 1080), which `places.mine` gives each person: they group Settings and name the app's pages. The
+  menu staff see is the side menu (`sideMenu`: areas, each with pages; [ADR 2700](adr/2700-one-side-menu-behind-a-switch.md)), which
+  `places.mine` gives as `side` (`packages/core/src/side-menu.ts`), a plain one for a product that
+  wrote none; it rearranges the places and opens nothing more, and the app draws it
+  (`apps/app/src/components/frame/side-frame.tsx`). A
   page may join several lists in one, which the app reads and draws at `/page/<page>`
   (`apps/app/src/components/places/mixed-list.tsx`). `gym` (an owner's 19 places in eight
   slices, a coach's 6) and `crm` (no slices) ship; [the products
@@ -815,7 +814,7 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   counted by the dry run first: Deals' participants moved this way. Jobs declares agency, property
   manager, landlord and tenant.
 - **`places.mine`** (stage 79 step 5; `packages/core/src/operations/places.ts`, the arranging in
-  `packages/core/src/places.ts`): the caller's menu, the one answer the sidebar, a place's tab
+  `packages/core/src/places.ts`): the caller's menu, the one answer the side menu, a place's tab
   strip, search, Settings → Your business and the fixed-role shell render. Places in the preset's
   order for the caller's role (`menus[role key]`; a pack role the preset gives no menu gets every
   place holding something it passes), each with tabs of parts (`screen`, `list`, `core`) carrying
@@ -2305,6 +2304,15 @@ claim made, whatever the move spends spent), passes over a waiter whose spend is
 (`hostStep`): from it the gate never queues them. The last waiter leaving gives the holds back in
 its batch; an erase hands on the places it gives back; a waiter cannot change its record, and may
 take a free place itself where its object declares that customer move (never a hold). `waitlist.position` reads a waiter's place (a customer's own only).
+With `claims.waitlist.offers` (ADRs [2250](adr/2250-a-free-place-is-given-asked-about-or-anyones.md) to
+[2253](adr/2253-a-place-that-comes-late-can-be-given-back-free.md), `capacity/waitlist-offers.ts`,
+`operations/waitlist-offers.ts`) a business chooses `next` (the above), `ask` or `all`. An ask is a
+waiter with an `answerBy`, its place kept by the waitlist's hold, never more asks than holds
+(`waitlist.ask`, host only; `waitlist.offer` by staff; `waitlist.answer` by the waiter; no ask in quiet
+hours or past `until`). `all` keeps no place: `waitlist.tell` notes who is told, and a waiter moves
+themselves in. `watch` is an object of the pack for somebody who only wants to be told. `order`
+(`waitlist.moveUp`), `most` (`list_full`) and `drop` (a set time to cancel for free, which the cancel's
+windows read as `orLater`) are the rest of a business's choices.
 
 **`gives`** ([ADR 2141](adr/2141-a-link-only-people-booked-are-given.md),
 `packages/sdk/src/gives.ts`, `packages/core/src/visibility/gives.ts`). A value kept on the record a
@@ -2326,6 +2334,31 @@ windows, and the batch guards what it read. A person on the staff passes with `a
 kept on the record. `person.hold.*` and `person.limit.*` need `people:hold` and a person;
 `person.may` answers other staff, packs and an AI without why; `me.may` answers a customer. The
 runner's minute step sends the emails of a hold, and nothing else waits for it.
+
+**Warnings** ([ADRs 2400](adr/2400-a-warning-is-a-record-and-the-steps-are-the-businesss.md) to 2402,
+`packages/core/src/warnings/`). `warning.give` writes a `core_warning` and does what staff chose: a hold
+of the kind `suspended`, the end of a membership, or neither. `warning.preview` says first what that
+does, and which of the business's steps comes next. `personRules` also names how the object's bookings
+are lost (`lose`) and made again (`again`), and an object with `houseRules` is what a warning can be
+about. `warning.takeBack` undoes the hold, the paused payments and the fee. While any suspension that
+stops payments stands, `warnings/payments.ts` keeps what the person holds paused, and `warning.sweep`
+checks it each hour, one person to a save. A set fee is a waiting charge.
+Suspending, ending and taking back are for an owner unless the setting lets managers (`isManager`). Leaving
+a plan whose payments a suspension stopped ends it at once (`subscriptions/leaving.ts`). The private note
+and photo go to staff with `people:hold` alone; `me.warnings` gives a customer, or a child's parent, the
+message and the answers.
+
+**What a late cancel or a no-show costs** ([ADRs 2240](adr/2240-what-a-late-cancel-or-a-no-show-costs.md)
+to 2242, `packages/core/src/misses/`). An object with `states` and `personRules` may declare `cancelRule`
+(a shipped pack's only): its late and missed states, where each goes when the visit comes back, and one to
+four steps, each from a window's moment and naming the pack's settings for what a cancel then costs.
+`rule.ts` is the one reading of it, for `misses.preview`, for the write (which keeps the fee that was
+quoted, and refuses a customer once a step says so) and for the settling. The minute cron's
+`runMissesDue` settles a late cancel when what was booked starts and a no-show 30 minutes after it ends,
+one batch each, once: a free one, `addPendingCharge` with the miss as its occasion, credit, or nothing with
+its reason; then a hold of kind `missed` when it is one too many. Counts are read from the bookings, so
+there is no table. `misses.letOff` (a person, from a pack's tool) takes the fee, the visit and the count
+back in one batch. Only the host writes the fields of `cancelRuleFields()`.
 
 **Health answers that hold** ([ADRs 2370](adr/2370-a-yes-on-a-health-form-opens-a-check.md) to 2374,
 `packages/core/src/health/`; stage 177, migration 2570; off until a human admin turns it on). What a
@@ -2869,6 +2902,13 @@ type) and a record someone is on declares `agesOf`; `enforceAgesEntry` (beside `
 `enforceAgesPurchase` (beside `enforcePurchase`) check them for every caller, a class on its own day
 and in its own zone. The setting `age_join_from` is the youngest age where a thing gives none. A
 person on the staff may let one person past with `anyway` (`records/anyway.ts`), kept on the record.
+`ages.adult` and `agesOf.adult` (stage 167, ADRs [2270](adr/2270-an-adult-with-a-child.md) and
+[2271](adr/2271-the-adults-place-is-made-with-the-childs.md), `ages/adults.ts`) want an adult with
+somebody under an age: `enforceAgesEntry` asks for one, counts the children each brings under the
+limits' guard, and makes the adult's own record in the same batch where they need a place. The
+business's settings are `adult_under`, `adult_most` and `adult_place`; `ages.adults` tells a screen
+what is asked and who can come. `ages.tick` holds words to tick first
+([ADR 2272](adr/2272-words-to-tick-and-people-who-watch.md)).
 
 **Who can have it, proof and offers on memberships** (stage 170, ADRs
 [2300](adr/2300-one-rule-for-who-can-have-something.md) to [2303](adr/2303-once-each-is-by-person.md),
@@ -2881,6 +2921,14 @@ that counts. A membership's offer is a row beside its subscription (`core_subscr
 `subscriptions/deals.ts`): the host works out the price and asks the provider for it, and a daily sweep
 works out again the ones that stand on a family, proof or a plan, after telling the payer
 (`core_offer_mail`).
+
+**When a pass starts, and make-ups** (stage 182, ADRs [2420](adr/2420-when-a-pass-starts.md) to
+[2424](adr/2424-a-holder-that-pays-close-to-the-time.md), migration 2620). A holder with
+`allowance.holds.starts` waits, with an empty `from`, until the first booking, the first visit or staff begin its
+days (`packages/core/src/allowance/starts.ts`; at a door, `allowance/visits.ts`). A spender with
+`allowance.spends.makeUp` gives a make-up, another holder of the same extension, in place of the use when
+someone cancels in time (`allowance/make-ups.ts`); `allowance.makeUp` says beforehand what a cancel would give. A
+refusal for something a pass does not cover names what on sale would (`allowance/covers.ts`).
 
 **Needs** (stage 157, ADRs [2170](adr/2170-a-thing-says-what-it-needs-and-a-pack-says-what-can-be-needed.md)
 and [2171](adr/2171-needs-are-asked-where-ages-are.md), `packages/core/src/needs/`). An object declares
@@ -2963,9 +3011,19 @@ the seam reads. So lists, search, dashboards, exports, automations and jobs neve
 customer reads them, and a staff account that looks after that customer now, by the `team` of a live
 record of the same pack, asked at every read (`looks-after.ts`); an admin has no other way in, and only a person reads them,
 never an assistant or MCP client working for that account (`StaffPrincipal.person`).
-Only their customer writes them, through the pack's tools. The audit log keeps their changes with no
+Only their customer writes them, through the pack's tools; with `teamWrites`
+([ADR 2320](adr/2320-a-private-record-their-coach-may-write.md)) the staff who look after them do too, never
+held for approval, and with `adults` none is made for a child. A private file on an object whose every
+record is private is opened by the record's readers alone and deleted with it. The audit log keeps their changes with no
 values and shows them to no staff. Erasing the person deletes them. Merging two people moves them;
-where a uniqueness rule allows one, the survivor's stays (`records/relations.ts`).
+where a uniqueness rule allows one, the survivor's stays (`records/relations.ts`). With `customer.carers`
+([ADR 2360](adr/2360-a-private-record-sent-to-someone-who-may-answer.md)) a record is sent to somebody:
+`named` user fields narrow its staff reader to the account they name, and `write` lists what that person may
+change (a reply). Their change is audited with no values and raises nothing else (`pipeline.ts`). A private
+file on a record that is always private is opened by whoever reads the record (`photos/store.ts`). With
+`customer.adults` none is made for someone under 18, by the host's one answer to who is a child; a pack's
+tool, or a shipped pack's automation, asks `record.adultMayKeep` before it offers one
+(`operations/record-private.ts`).
 
 **Through their own records** ([ADR 0439](adr/0439-what-a-customer-reads-through-their-own-records.md),
 `packages/core/src/visibility/via.ts`). `customerVia: { from, field, read }` on an object: a
@@ -3004,6 +3062,21 @@ names a `capacity.going`, while it is still to end: how many said yes, and five 
 short name, to someone who holds a place or could book. `circle.pictures` gives the makers' pictures beside posts.
 Never a child, nor anybody to one, and never someone blocked. `photo.open` opens a picture only
 where its person is shown to the caller.
+
+A group may chat ([ADR 2190](adr/2190-a-groups-people-chat.md)): its `message` records follow a post's
+rules, and only their writer empties one. A child is never a member: their parent is, for them
+([ADR 2191](adr/2191-a-childs-place-in-a-chat-is-their-parents.md)). `circle.tell` alerts whoever may
+read a message, asking for each person what their own app would ask
+([ADR 2192](adr/2192-alerts-for-a-chat.md)).
+
+**A person's own chats** ([ADR 2193](adr/2193-a-persons-chat-with-the-business-is-in-the-inbox.md),
+[ADR 2194](adr/2194-a-private-chat-lasts-while-they-look-after-you.md), `packages/core/src/chat/`,
+migration 2390). `core_conversation.kind` is `inbox`, `app` (a person's one chat with the business,
+answered in the inbox) or `direct` (private, with one staff account). A `direct` chat's messages are
+`private_to` that account and linked to nothing, held by two triggers, so views, search, embeddings
+and summaries leave them out. Only the `chat.*` operations read one: a person only, never MCP, and
+only while the account looks after the person now. `chat.open` lets an admin read one for a day, for a
+reason both people see.
 
 **For a dependant** ([ADR 0540](adr/0540-the-family-link.md), `packages/core/src/visibility/guardians.ts`,
 `core_person_link`, migration 0650). Staff with `people:link`, a person only (`person.link.add`,
@@ -3641,6 +3714,24 @@ twice or late changes nothing. `ownTraining`, `ownBank`, `ownDelete`, `workoutSa
 and `goalSet` are the rest. A tool the member calls reads the pack's settings with
 `extensionSettings.mine` ([ADR 2031](adr/2031-a-packs-settings-in-a-customers-call.md)).
 
+**Tests, results, body scans and goals** (stage 172, `packs/programs/results.ts` and
+`results-tools.ts`; ADRs [2321](adr/2321-body-scans.md) and [2322](adr/2322-tests-results-and-goals.md)).
+A result is an ordinary record, one number for a test's day or a session's whole workout, found
+again by the work in it. A scan (`programs.scan`) and a goal (`programs.target`) are private records
+the coach may write. Whether a goal is reached, a best and the kilos of a percentage are worked out when
+read, by one function for the member and the coach.
+
+**Weekly updates** (stage 176, [ADR 2364](adr/2364-weekly-updates.md)): a coach's few questions, due on a day.
+`programs.update` is what is asked of a client or of a membership plan, `programs.updatedue` one asked for on
+a day (waiting, sent, missed, excused; no answer on it), and `programs.updateanswer` the answers and the
+reply, private to the client and the coach it was sent to. `updates-automations.ts` makes the next ones each
+night, tells the client, marks the missed ones and tells the coach once; it asks the host who is on leave with
+`staffing.now` ([ADR 2361](adr/2361-a-packs-automation-asks-who-is-away.md)) and reads no answer. Nobody under 18 is asked,
+and an update goes to the coach its client has when they send it.
+`updates-tools.ts` holds what the client and the coach call; `updates-plans.ts` a whole plan's. The crisis line
+under the last question is the host's, by country: `settings.helpLine`
+([ADR 2362](adr/2362-a-crisis-line-for-the-businesss-country.md)).
+
 **Bookings** (`packs/bookings`, stage 31a, step 3 the spine, steps 4 and 5 spending and the
 waitlist; [ADRs 0504](adr/0504-the-bookings-pack.md) and [0520](adr/0520-a-waitlist-on-a-claimant.md)):
 rooms, coaches, series (`recurring`, making classes in local time, the horizon at least the
@@ -3662,8 +3753,8 @@ desk, [ADR 0506](adr/0506-a-spender-paid-another-way.md); `released: "cancelled_
 bookings ahead when a membership ends by cooling off, ADR 0647). It requires no other pack. Its tools:
 `timetable` (filtered by the host over the whole window, ADR 2145), `classGet` (public), `joinLink`
 (the online link, to someone booked, from the setting's minutes before, ADR 2141), `book` (joins a full class's waitlist unless asked not to),
-`cancel` (with `state.resolve`'s preview), `leaveWaitlist`, `mine` (with a waiter's position)
-(customers), `bookFor`, `cancelFor`, `day`, `classList` (staff). Hooks, web blocks (the timetable,
+`cancel` (with `state.resolve`'s preview), `leaveWaitlist`, `answerFreePlace`, `tellMeIfPlaceOpens` (stage 165), `mine` (with a waiter's position and any place to answer)
+(customers), `offerPlace`, `moveUpWaitlist`, `bookFor`, `cancelFor`, `day`, `classList` (staff). Hooks, web blocks (the timetable,
 the desk) and a native timetable marked `noPurchase`. The booking declares its waitlist
 (`claims.waitlist`, ADR 0520): joined by a member or staff, promoted by the host. Step 7
 ([ADR 0553](adr/0553-attendance-the-coach-role-moves-and-cancelling-a-class.md)): the coach role
@@ -4728,11 +4819,10 @@ reached by links and search only, and a pack's settings name the place they are 
 (`settingsPlace`). The contract check refuses what this replaced (`nav` on a screen,
 `navigation: "main"` and `navigationOrder` on an object) by name. `screens.mine` and
 `schema.objects` carry the suggestion (`place`), and a screen's placement is not part of its gate
-fingerprint. The admin's sidebar renders `places.mine` (step 6, `components/app-sidebar.tsx`):
-one entry per place in the order of the role's menu (a shipped preset's follows its places'), a place of several tabs showing them as a strip over
+fingerprint. The side menu renders `places.mine` (`components/frame/side-frame.tsx`, ADR 2700): a place of several tabs shows them as a strip over
 the page (`components/places/place-tabs.tsx`, links to today's routes, so URLs do not change; a
-list opened on a saved view by `?view=` applies that view), the approvals count on the place
-holding Approvals and the duplicates count on the place holding Duplicates, and no entry for the
+list opened on a saved view by `?view=` applies that view), the approvals count is on the page
+holding Approvals and the duplicates count on the page holding Duplicates (`components/places/place-badges.ts`), and no entry for the
 machinery (Assistant: the header's Ask AI; Automations, Trash, System status: their addresses and
 search; Installed features: Settings, all in Settings → Platform). Settings → Platform is the
 product's too ([ADR 1430](adr/1430-settings-platform-pages-from-the-product.md)): its 13 pages are
@@ -4740,16 +4830,16 @@ written once (`PLATFORM_PAGES` in `products/src/platform-pages.ts`), a menu name
 (`menu.platform`; left out, all of them), `places.mine` gives them to an admin (`platform`) with
 the addresses a product leaves out (`leftOut`, which search does not offer; one list with the pages of ADR 1440), and the
 settings page draws that answer. A page left out is hidden, never forbidden. The fixed-role shell draws the
-same places (`PlacesSidebar`, step 12): a coach's are the preset's coach menu, each holding only
+same menu (`components/screens/fixed-role-shell.tsx`, step 12): a coach's are the preset's coach menu, each holding only
 what the role may open and no record list, and the route guard opens only the routes its places
 give.
 
-**Search over places** (stage 79 step 7): the command palette's Navigate group is built from
+**Search over places** (stage 79 step 7): the menu's search (`components/frame/side-search.tsx`) lists the side menu's pages and, from
 `places.mine` (`placeCommands`, `apps/app/src/lib/places.ts`): every place, every tab of a place
 of more than one (with its place beside it) and every pack settings page and set-up list
 Settings → Your business files by place, each found by its label and by the names its parts had
 before (the tabs' `keywords`, and the older words of a core page). Only what the host gave the
-person, so a role's palette offers only its places. Pages no place holds stay in the palette from
+person, so a role finds only its places. Pages no place holds are found too, from
 the app's own list: the machinery (Assistant, Automations, Trash, System status), Notifications
 and Settings' pages. A tab of several parts shows them one under another on its first part's page,
 under the tab's name (`components/places/later-parts.tsx`): the "To review" tab is Suggested
@@ -4879,7 +4969,7 @@ client's copy of its block exports what the release declares, says which copy is
 | Bookings | `recurring`, `capacity` and `claims` with a waitlist, `unique`, `staffed` (a class is its coach's shift, stage 45), `occupies` (a class takes a room marked "one booking at a time", stage 49 step 2, [ADR 0765](adr/0765-occupies-the-claim-on-a-thing.md)), `states` with windows, staff-only rules and a requested cancel, `allowance` (spender, `waived`), `public`, `customer` with `guardians`, `customerVia`, `bookings.classtype` its own (it requires no other pack, stage 78, ADR 0980) | stage 31a: steps 1 to 6 built (the behaviours, the pack's spine, [ADR 0504](adr/0504-the-bookings-pack.md); spending with the Memberships pack's memberships and passes, and the waitlist with promotion, [ADR 0520](adr/0520-a-waitlist-on-a-claimant.md); parents booking for their children, [ADR 0540](adr/0540-the-family-link.md)); step 7, attendance, moves and cancelling a class; step 8, drop-ins with `sellable.moves`, [ADR 0560](adr/0560-a-paid-line-moves-a-record-that-exists.md)); step 9, messages, the reminder, the dashboard and the coach's app screen, [ADR 0572](adr/0572-bookings-messages-the-dashboard-and-the-coachs-app-screen.md); step 10 to come. Stage 29 step 5: feedback after a class (`bookings.feedback`, a personal link to a Forms form, [ADR 0724](adr/0724-the-receipt-and-the-form-link-slot.md)) |
 | Rostering | `recurring` (duty series, a horizon from its setting), `staffed` (a duty shift is its person's shift), `states`, a pack role (`rostering.team`), grantable and restricted permissions, the roster's rules (`staffing`), the host's tool-only `staffing.*` operations | stage 45: step 4 built (duties, duty series and shifts, the team role, the roster's tools, settings, [ADR 0626](adr/0626-the-rostering-pack-and-bookings-additions.md)); step 6 built (pay periods: `rostering:pay`, restricted and a person's only, who is counted, totals, the not-worked mark, lock, reopen and export, [ADR 0627](adr/0627-pay-periods-the-basis-the-totals-the-lock-and-the-export.md)); step 5 built (each person's private calendar feed: `feed`, `feedRotate`, `feedRevoke`, [ADR 0628](adr/0628-the-staff-calendar-feed-and-the-shared-calendar-writer.md)); step 7 built (the screens as blocks over `@composable-os/pack-rostering/client`, my calendar among them, role clients with grants, `cos rostering import`, [ADR 0629](adr/0629-the-rosters-screens-role-clients-with-grants-and-the-roster-import.md)); checklists (4b) built (a duty's checklist, [ADR 0650](adr/0650-checklists-templates-runs-ticks-and-a-done-run-kept-unchanged.md)) |
 | Daily checklists | no objects: screens and tools over the host's tool-only day-run operations (`checklist.today`, `.day`, `.dayTick`, `.dayDone`, `.days`), tools open to every staff account (`anyStaff`) or held to `checklists:write` (`corePermission`) | built (checklists on their own, [ADR 0651](adr/0651-checklists-on-their-own-a-schedule-a-run-a-day-and-who-may-do-it.md), [ADR 0652](adr/0652-a-tool-for-every-staff-account-and-a-tool-held-to-a-core-permission.md)): Today's checklists (web and the app) and Checklist history; requires nothing |
-| Community | `circle` over posts, comments, likes, groups, reports, blocks and pauses ([ADR 2090](adr/2090-records-people-make-for-each-other.md)), a restricted permission to answer reports (`community:check`, `humanOnly` tools), settings a person approves, a screen on Today | stage 149: the pack, the app's feed and the staff's To check and settings built; members' posts start off for every business; requires nothing. Stage 156: one feed on Home with the Content pack's news, photos, pinned and later posts, What others see, and the staff's Your posts |
+| Community | `circle` over posts, comments, likes, groups, chats, reports, blocks and pauses ([ADR 2090](adr/2090-records-people-make-for-each-other.md)), a restricted permission to answer reports (`community:check`, `humanOnly` tools), settings a person approves, a screen on Today | stage 149: the pack, the app's feed and the staff's To check and settings built; members' posts start off for every business; requires nothing. Stage 156: one feed on Home with the Content pack's news, photos, pinned and later posts, What others see, and the staff's Your posts. Stage 159: group chats and staff's Chats |
 | Invoicing | no objects: the Invoices screen and two reads (`x.invoicing.invoices`, `x.invoicing.invoice`) over the host's `invoice.list`, `invoice.get` and `invoice.settings.get`; the screen calls the host's `invoice.issue`, `invoice.send` and `invoice.recordPayment` as the person at it | in progress (stage 35 step 10): To send, Unpaid and Paid, one invoice as its sheet, a payment recorded; the price list, editor, quotes and credit notes not built; requires nothing |
 | Forms | `publishable` with a slug and no public half, `intake` (form and submission), `states` (moves into and out of spam only by `personApproves` tools), a status, dates, cap and address a person approves, an old address that redirects, a setting a person approves, a low-rating automation, routine mail (the receipt) | stage 29: step 3 built (forms and submissions, the inbox's tools, views among them "Asked to hear from us", the hourly cap setting, the low-rating notice, the staff form kind, [ADR 0726](adr/0726-the-forms-pack-forms-submissions-and-who-reads-them.md)); step 5 built (personal links, answered with `link` or `linkId`, and the receipt, ADRs 0723 and 0724); step 4 built (the form page `/f/<slug>` and `/form` on the host and through the binding, the `forms-form` and `forms-native-form` blocks and the headless entry, ADR 0728); Leads as a destination, erase, and the screens and dashboard to come |
 | Shop | `sellable.goods` (sold where its item says) with `stock` and a reorder level told to `shop:stock`, `sellable.delivery` with seeded options and a shipment `grants`, `publishable` items, `public` with a list of conditions and `via` alone, a buyer's `customer` read of their shipments, prices a person approves, supplier fields on Organisation, a pack role (`shop.stockroom`), grantable permissions | stage 37: step 5 built (items, variants, delivery options, shipments, supplier fields, the stockroom role, the country setting, views, the Shop dashboard, the stock and shipment tools, [ADR 0689](adr/0689-the-shop-pack-and-public-reads-through-a-public-record.md)); purchase orders, receipts, counts and write-offs, recorded returns and routine mail, blocks and screens, and the import to come |

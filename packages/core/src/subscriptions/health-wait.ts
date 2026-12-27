@@ -24,6 +24,7 @@ import {
 import { JOINING_FEE } from "../owing/charges.ts";
 import { jsonList } from "../records/common.ts";
 import { loadGeneralSettings } from "../settings.ts";
+import { paymentsStopped } from "../warnings/standing.ts";
 import { NO_MOVE, readFromProvider } from "./changes.ts";
 import { type AgreedPrice, dealTerms } from "./deals.ts";
 import { askEraseEnd } from "./erase.ts";
@@ -333,6 +334,15 @@ async function startOne(ctx: Asking, row: Waiting, now: string): Promise<boolean
   }
 }
 
+/** Those whose first payment may not start: held by a health answer, or suspended (ADR 2400). */
+async function heldBack(db: Db, personIds: readonly string[], now: string): Promise<Set<string>> {
+  const [health, stopped] = await Promise.all([
+    loadHealthHolds(db, personIds, now),
+    paymentsStopped(db, personIds, now),
+  ]);
+  return new Set([...health.keys(), ...stopped]);
+}
+
 /** Starts what one Person's memberships waited for, if they can train now. After a commit only. */
 export async function startWaitingFor(
   ctx: Asking,
@@ -340,7 +350,7 @@ export async function startWaitingFor(
   now: string,
 ): Promise<boolean> {
   const rows = await waitingRows(ctx.db, personId);
-  if (!rows.length || (await loadHealthHolds(ctx.db, [personId], now)).has(personId)) return false;
+  if (!rows.length || (await heldBack(ctx.db, [personId], now)).has(personId)) return false;
   let started = false;
   for (const row of rows) {
     if (row.sub.state === "trialing" && (await startOne(ctx, row, now))) started = true;
@@ -362,7 +372,7 @@ export async function sweepHealthWaits(
 ): Promise<AfterCommit<{ started: number }>> {
   const rows = await waitingRows(ctx.db);
   const holders = rows.flatMap((r) => (r.sub.holder_person_id ? [r.sub.holder_person_id] : []));
-  const held = await loadHealthHolds(ctx.db, holders, ctx.now);
+  const held = await heldBack(ctx.db, holders, ctx.now);
   const start: Waiting[] = [];
   const over: Waiting[] = [];
   const closed = { over: [] as string[], started: [] as string[] };

@@ -1,8 +1,8 @@
 // One conversation (stage 36 step 3): its messages and staff notes in order (conversation.get),
 // the reply box, and beside them who has it (take, assign), its status, category and private mark,
 // who it is with (an unknown sender is linked to a Person here), what it is about, and the
-// person's other conversations. Asked again every 15 seconds while open, so two staff on one
-// conversation see who took it; a write carries the version it read and is refused when the
+// person's other conversations. Asked again every 15 seconds while open (a chat
+// from the app every 5), so two staff on one conversation see who took it; a write carries the version it read and is refused when the
 // conversation changed meanwhile.
 //
 // Messages are what people wrote: shown as plain text (React escapes it), never as HTML, and the
@@ -54,12 +54,20 @@ import { PageLayout } from "#/components/layout/page-layout";
 import { RecordPicker } from "#/components/record-picker";
 import { formatDateTime, formatRelative } from "#/lib/format";
 import { callOp, OperationCallError } from "#/lib/operations";
+import { opensWith, read } from "#/lib/page-reads";
 import { errorMessage, invalidateOps, useOp, useOpMutation } from "#/lib/query";
 import { recordHref } from "#/lib/schema";
 import { ALL_USERS_INPUT } from "#/lib/users-adapter";
 
 export const Route = createFileRoute("/_app/inbox/$id")({
-  staticData: { pageWidth: "standard" },
+  staticData: { pageWidth: "standard", skeleton: "record" },
+  loader: (page) =>
+    opensWith(page, [
+      page.context.navPermissions.includes("inbox:read") &&
+        read("conversation.get", { id: page.params.id }),
+      page.context.navPermissions.includes("inbox:read") && read("user.list", ALL_USERS_INPUT),
+      page.context.navPermissions.includes("inbox:read") && read("inbox.categories", {}),
+    ]),
   component: ConversationPage,
 });
 
@@ -70,7 +78,14 @@ function ConversationPage() {
   const { id } = Route.useParams();
   const { user } = Route.useRouteContext();
   const { reads, works } = useInboxAccess();
-  const read = useOp("conversation.get", { id }, { refetchInterval: 15_000, enabled: reads });
+  const read = useOp(
+    "conversation.get",
+    { id },
+    {
+      refetchInterval: (query) => (query.state.data?.conversation.app ? 5_000 : 15_000),
+      enabled: reads,
+    },
+  );
   const users = useOp("user.list", ALL_USERS_INPUT, { staleTime: 60_000, enabled: reads });
   // Who may have a conversation: staff who work the inbox (the host checks again).
   const workers: StaffOption[] = useMemo(
@@ -139,7 +154,7 @@ function ConversationPage() {
       description={
         <span className="flex items-center gap-1">
           <ChannelIcon channel={conversation.channel} />
-          {conversation.subject ?? "(no subject)"}
+          {conversation.subject ?? (conversation.app ? "Chat from the app" : "(no subject)")}
         </span>
       }
       back={{ to: "/inbox", label: "Inbox" }}
@@ -160,6 +175,7 @@ function ConversationPage() {
               key={`composer:${conversation.id}`}
               conversationId={conversation.id}
               channel={conversation.channel}
+              app={conversation.app}
               staff={readers}
             />
           )}

@@ -23,11 +23,12 @@ import { Fact } from "../native-base/fact.tsx";
 import { GroupHeading } from "../native-base/group-heading.tsx";
 import { List } from "../native-base/list.tsx";
 import { Notice } from "../native-base/notice.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Sheet } from "../native-base/sheet.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
 import { BirthDateStep } from "../native-birth-date/birth-date-step.tsx";
-import { CouldNotLoad, Loading, Times } from "./book-one-to-one.tsx";
+import { CouldNotLoad, Times } from "./book-one-to-one.tsx";
 import { Page } from "./page.tsx";
 
 export function MyOneToOnePage({
@@ -106,7 +107,7 @@ export function MyOneToOnePage({
         {run.times.error ? (
           <CouldNotLoad onAgain={() => void run.times.refetch?.()} />
         ) : run.times.isPending ? (
-          <Loading />
+          <PageSkeleton shape="list" label="the times" />
         ) : days.length ? (
           days.map((day) => (
             <Fragment key={day.date}>

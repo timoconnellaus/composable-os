@@ -5,7 +5,7 @@
 import { runPauseReleases, type SubscriptionPausing } from "@composable-os/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setPreset } from "./automation-fixture.ts";
-import { db, run, unique } from "./helpers.ts";
+import { db, newCustomer, run, unique } from "./helpers.ts";
 import { waitDelivered } from "./jobs.ts";
 import { gymHost } from "./pack-files.ts";
 import { DAY, join, openBusiness, outside, staff, subscription, WAIT } from "./plans-on-sale.ts";
@@ -27,10 +27,10 @@ const stateOf = async (id: string) =>
       staff(),
     )
   ).values.state;
-const klass = (inDays: number) => {
+const klass = (inDays: number, classType = yoga) => {
   const startsAt = new Date(Date.now() + inDays * DAY).toISOString();
   return create("bookings.class", {
-    classType: yoga,
+    classType,
     startsAt,
     endsAt: new Date(Date.parse(startsAt) + 3_600_000).toISOString(),
     timezone: "UTC",
@@ -153,4 +153,84 @@ describe("a gym member's classes", () => {
     await waitDelivered(async () => expect(await stateOf(after)).toBe("cancelled_by_us"), WAIT);
     expect(await stateOf(before)).toBe("booked");
   }, 60_000);
+
+  it("of a child, in a pause or after their last day, give the adult's place back too", async () => {
+    const { planId, priceIds } = await run<{ planId: string; priceIds: string[] }>(
+      "x.memberships.savePlan",
+      {
+        title: unique("Kids "),
+        status: "on_sale",
+        prices: [{ amount: 20, unit: "week", count: 1 }],
+        pausing: { who: "members" },
+      },
+      staff(),
+    );
+    const kids = await create("bookings.classtype", {
+      name: unique("Kids "),
+      opensDays: 60,
+      adultUnder: 13,
+      adultPlace: "place",
+    });
+    const passTypeId = await create("memberships.passtype", {
+      title: unique("Ten classes "),
+      price: 50,
+      uses: 10,
+      validDays: 120,
+      status: "on_sale",
+    });
+    const parent = (await newCustomer(staff(), "parent")).principal;
+    const as = outside(parent);
+    const born = (years: number) => `${new Date().getUTCFullYear() - years}-01-01`;
+    await run("person.birthDate.set", { personId: parent.personId, birthDate: born(40) }, staff());
+    const { id: child } = await run<{ id: string }>(
+      "person.create",
+      { givenName: "Leo", familyName: unique("Nair") },
+      staff(),
+    );
+    await run("person.birthDate.set", { personId: child, birthDate: born(9) }, staff());
+    await run("person.link.add", { guardianId: parent.personId, dependantId: child }, staff());
+    await run(
+      "x.memberships.givePass",
+      { personId: parent.personId, passTypeId, reason: "Integration test" },
+      staff(),
+    );
+    const { id } = await join("kids", planId, priceIds[0] as string, {
+      member: parent,
+      holderPersonId: child,
+    });
+    const both = async (inDays: number) => {
+      const classId = await klass(inDays, kids);
+      const booked = await run<Out>(
+        "x.bookings.book",
+        { classId, forPersonId: child, adult: { personId: parent.personId } },
+        as,
+      );
+      expect(booked.result, JSON.stringify(booked)).toBe("booked");
+      return classId;
+    };
+    const statesOn = async (classId: string) =>
+      (
+        await run<{ items: { values: { state: string } }[] }>(
+          "record.list",
+          { object: "bookings.booking", filter: { field: "class", op: "eq", value: classId } },
+          staff(),
+        )
+      ).items.map((b) => b.values.state);
+    const [inside, after] = [await both(2), await both(12)];
+    expect(await statesOn(inside)).toEqual(["booked", "booked"]);
+    const backOn = new Date(Date.now() + 8 * DAY).toISOString().slice(0, 10);
+    await run("subscription.pause", { id, backOn }, as);
+    const gone = async (classId: string) => {
+      const states = await statesOn(classId);
+      expect(states).toHaveLength(2);
+      expect(states).not.toContain("booked");
+    };
+    await waitDelivered(() => gone(inside), WAIT);
+    expect(await statesOn(after)).toEqual(["booked", "booked"]);
+    // Leaving is the parent's own call, which may change neither booking by itself.
+    await run("subscription.unpause", { id }, as);
+    await waitDelivered(async () => expect((await subscription(id))?.state).toBe("active"), WAIT);
+    await run("subscription.cancel", { id }, as);
+    await gone(after);
+  }, 120_000);
 });

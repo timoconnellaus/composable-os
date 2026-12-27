@@ -698,6 +698,23 @@ export type KeptPause = Partial<
 >;
 
 /**
+ * Why `row` can't be paused now, in a few words for staff; null when it can. Asked before a
+ * suspension starts (stage 180), so nobody is told payments stop when they won't.
+ */
+export async function whyNotPaused(
+  ctx: Pick<HandlerContext, "db" | "now">,
+  row: SubscriptionRow,
+): Promise<string | null> {
+  if (row.state === "paused") return "it is already paused";
+  if (row.state === "trialing") return "its free time isn't over";
+  if (row.state !== "active") return "a payment is owed";
+  if (flag(row.cancel_at_period_end) || row.cancel_at !== null) return "it is already ending";
+  if (await heldUntil(ctx, row)) return "its regular payments haven't started";
+  const { open } = await openChange(ctx.db, row.id, ctx.now);
+  return open ? "another change to it is waiting" : null;
+}
+
+/**
  * Asks the provider to pause `row` from now (or `from`) until `until`. The business's own rules are
  * judged before this (pausing.ts); here the host refuses what the provider would (on trial, unpaid,
  * paused, set to end, or held until a shared payment day, which the provider calls a trial) before
@@ -706,7 +723,17 @@ export type KeptPause = Partial<
 export async function requestPause(
   ctx: HandlerContext,
   row: SubscriptionRow,
-  input: { from: string | null; until: string; reason: string; kept?: KeptPause },
+  input: {
+    from?: string | null | undefined;
+    until: string;
+    reason: string;
+    kept?: KeptPause;
+    /**
+     * The business suspends them (stage 180, ADR 2400): it is no break of theirs, so it takes none of
+     * the days or times a year they may have, and has no fee.
+     */
+    suspension?: boolean;
+  },
 ): Promise<AfterCommit<RequestedPause>> {
   row = await requireActive(ctx, row, "paused");
   const held = await heldUntil(ctx, row);
@@ -717,7 +744,8 @@ export async function requestPause(
       { subscription: row.id, rule: "before_payment_day", until: held },
     );
   }
-  const { from, until } = input;
+  const { until } = input;
+  const from = input.from ?? null;
   const days = (Date.parse(until) - Date.parse(from ?? ctx.now)) / DAY;
   if (!(days > 0 && days <= MAX_PAUSE_DAYS + 1 / 12)) {
     throw new ValidationError(
@@ -741,6 +769,7 @@ export async function requestPause(
       to_amount: null,
       pause_from: from,
       pause_until: until,
+      suspended: input.suspension ?? false,
       effective_at: from ?? ctx.now,
       // A day after it was due to start, never shown paused: lapsed.
       expires_at: plus(from ?? ctx.now, ASKED_LIFE_MS),
@@ -755,6 +784,7 @@ export async function requestPause(
       requested_at: ctx.now,
       applied_at: null,
       updated_at: ctx.now,
+      ...(input.suspension ? { pause_counts: false } : {}),
       ...input.kept,
     }),
   );
@@ -828,9 +858,47 @@ export async function pauseToEnd(
   };
 }
 
+/** Ends `row`'s pause now, or withdraws one that has not started (`pauseToEnd`). */
+export async function requestUnpause(
+  ctx: HandlerContext,
+  row: SubscriptionRow,
+  reason: string,
+): Promise<AfterCommit<{ asked: "sent" | "pending" | "unknown" }>> {
+  const ask = await pauseToEnd(ctx, row);
+  return afterCommit(async () => ({ asked: await ask(reason) }));
+}
+
 /**
- * Moves the end of `row`'s running pause to `until`. Nothing is charged by it. `keep` is written with
- * the new end, once the provider has it.
+ * Asks again for a pause from now whose answer was lost (stage 180). The provider is read first: one
+ * it shows paused is done, and its event is on the way. The same id is asked for, so a call that did
+ * land is not made twice.
+ */
+export async function askPauseAgain(
+  ctx: HandlerContext,
+  row: SubscriptionRow,
+  change: ChangeRow,
+): Promise<"sent" | "pending" | "unknown"> {
+  const read = await readFromProvider(ctx, row);
+  if (read?.status === "paused") {
+    await recordOutcome(ctx, change.id, "call", { call_outcome: "sent", call_error: null }, [
+      "requested",
+    ]);
+    return "sent";
+  }
+  return askProvider(ctx, row, change.id, "call", "pauseSubscription", {
+    subscriptionId: row.id,
+    subscriptionRef: row.provider_ref,
+    pauseId: change.id,
+    from: null,
+    until: change.pause_until,
+    reason: change.reason,
+  });
+}
+
+/**
+ * Moves the end of `row`'s running pause to `until`: they are back sooner or later, or a suspension
+ * keeps payments stopped for as long as it stands (stage 180) and gives a break of their own its end
+ * back after. Nothing is charged by it. `keep` is written with the new end, once the provider has it.
  */
 export async function movePauseEnd(
   ctx: HandlerContext,
@@ -873,12 +941,16 @@ export const writeMovedEnd = (
       pause_until: until,
       move_outcome: "sent",
       move_keep: null,
-      // Bookings inside the longer pause go now (pause-release.ts).
-      release_at: ctx.now,
+      // Bookings inside a longer pause of theirs go now (pause-release.ts). A suspension has taken its
+      // own already.
+      ...(movedBySuspension(keep) ? {} : { release_at: ctx.now }),
       ...keep,
     },
     ["requested", "applied"],
   );
+
+/** Whether a new end is a suspension's doing (stage 180): warnings/payments.ts sees to it, not the sweep. */
+export const movedBySuspension = (keep: Partial<ChangeRow>): boolean => "suspended" in keep;
 
 /** What waits to be written with a pause's new end. */
 export function keptWithMove(change: ChangeRow): Partial<ChangeRow> {

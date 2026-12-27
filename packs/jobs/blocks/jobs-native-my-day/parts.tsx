@@ -11,6 +11,7 @@ import { BackHeader } from "../native-base/back-header.tsx";
 import { Button } from "../native-base/button.tsx";
 import { EmptyState } from "../native-base/empty-state.tsx";
 import { Notice } from "../native-base/notice.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { PickRow } from "../native-base/pick-row.tsx";
 import { StockRow } from "../native-base/stock-row.tsx";
 import { Text } from "../native-base/text.tsx";
@@ -189,11 +190,7 @@ export function PartsUsedScreen({
   return (
     <>
       <BackHeader back="Visit" onBack={onBack} title="Parts used" />
-      {job.isPending ? (
-        <Text tone="muted" accessibilityRole="progressbar">
-          Loading the parts…
-        </Text>
-      ) : null}
+      {job.isPending ? <PageSkeleton shape="list" label="the parts" /> : null}
       {job.error && !job.data ? <Text tone="danger">{whyNot(job.error)}</Text> : null}
       {job.data && used.length === 0 && waiting.length === 0 ? (
         <EmptyState title="No parts used yet" />

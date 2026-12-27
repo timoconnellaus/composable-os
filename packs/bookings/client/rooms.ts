@@ -13,7 +13,6 @@ import {
   formatDay,
   minutesHeld,
   momentAt,
-  purchaseErrorWords,
   type RefusedDocument,
   type SigningRefusal,
   signingRefusal,
@@ -22,6 +21,7 @@ import {
   withAgreements,
 } from "@composable-os/client";
 import { t } from "../messages/en.ts";
+import { type AdultAnswer, type AdultRefused, adultAsk } from "./adults.ts";
 import { useBring } from "./bring.ts";
 import type { BookingsHooks, BookingsOperations } from "./index.ts";
 import { agesLine, cancelByLabel, nearDay } from "./index.ts";
@@ -30,6 +30,7 @@ import {
   cardWays,
   dayAndTime,
   type HeldToPay,
+  noAnswer,
   type PaysByCard,
   readCardWay,
   shortPrice,
@@ -276,9 +277,6 @@ export function dayItemLine(item: RoomDayItem, currency: string | null): string 
     .join(" · ");
 }
 
-const noAnswer = (error: unknown): string =>
-  signingRefusal(error)?.message || (purchaseErrorWords(error) ?? t("gym.oneToOne.offline"));
-
 // --- Booking one ------------------------------------------------------------------------------------
 
 type BookHooks = Pick<
@@ -334,6 +332,9 @@ export function useRoomBooking(
   const [birth, setBirth] = useState<BirthDateAsked | null>(null);
   const [held, setHeld] = useState<HeldToPay | null>(null);
   const [sign, setSign] = useState<SigningRefusal | null>(null);
+  // Which adult comes with a child, or a tick (stage 167): asked for, and what was answered.
+  const [adult, setAdult] = useState<AdultRefused | null>(null);
+  const [comes, setComes] = useState<AdultAnswer>({});
 
   const child = everyone.find((p) => p.personId === personId && !p.self) ?? null;
   const length = room.lengths.find((l) => l.id === lengthId) ?? room.lengths[0];
@@ -377,16 +378,19 @@ export function useRoomBooking(
     what();
   };
 
-  async function confirm(): Promise<void> {
+  async function confirm(answered: AdultAnswer = {}): Promise<void> {
     if (!told || !pay || book.isPending) return;
     setProblem(null);
     if (!bring.ready()) return;
     const byCard = readCardWay(pay);
+    const given = { ...comes, ...answered };
+    setComes(given);
     let outcome: AgreementsOutcome<Out<"x.bookings.bookRoom">>;
     try {
       outcome = await withAgreements(() =>
         book.mutateAsync({
           ...asked,
+          ...given,
           startsAt: told.startsAt,
           ...bring.gear,
           ...(pay === "there"
@@ -404,6 +408,7 @@ export function useRoomBooking(
     } catch (error) {
       setDue(null);
       setBirth(null);
+      setAdult(null);
       const signs = signingRefusal(error);
       setSign(signs);
       if (!signs) setProblem(noAnswer(error));
@@ -412,6 +417,7 @@ export function useRoomBooking(
     // Whatever the answer, a date of birth or a signature given a moment ago is behind them.
     setBirth(null);
     setSign(null);
+    setAdult(null);
     if (outcome.kind === "due") {
       setDue(outcome.documents);
       return;
@@ -437,6 +443,11 @@ export function useRoomBooking(
     const age = ageRefusal(answer);
     if (asksBirthDate(age)) {
       setBirth(age);
+      return;
+    }
+    const who = adultAsk(answer);
+    if (who) {
+      setAdult(who);
       return;
     }
     setProblem(answer.message);
@@ -488,6 +499,8 @@ export function useRoomBooking(
     birth,
     /** Who a parent or guardian signs for first (stage 163): in place, then `confirm` again. */
     sign,
+    /** Which adult comes, or what must be ticked (stage 167): asked in place, then `confirm`. */
+    adult,
     booking: book.isPending,
     /** What they need to bring, and how they have it (stage 179). */
     bring,
@@ -497,6 +510,7 @@ export function useRoomBooking(
       change(() => {
         setPersonId(id);
         setStartsAt(null);
+        setComes({});
       }),
     howMany: (count: number) =>
       change(() => setPeople(Math.min(Math.max(count, 1), room.most ?? 1))),
@@ -523,6 +537,7 @@ export function useRoomBooking(
       setDue(null);
       setBirth(null);
       setSign(null);
+      setAdult(null);
     },
     back: () => change(() => setStep("pick")),
   };

@@ -13,7 +13,6 @@
 import type { CrmDb } from "@composable-os/db";
 import { REPEAT_ALLOWED } from "@composable-os/sdk";
 import { z } from "zod";
-import { enforceAgesEntry } from "../ages/enforce.ts";
 import { enforceEntry } from "../agreements/enforce.ts";
 import { heldTerms } from "../allowance/held.ts";
 import { openUse } from "../allowance/records.ts";
@@ -153,6 +152,10 @@ export const repeatTake = defineOperation({
     if (gear && values[gear] && (await hasMade(ctx.db, t, repeat.id))) {
       values[gear] = boughtOnce(values[gear]);
     }
+    const adultGear = t.makes.agesOf?.adult?.gear;
+    if (adultGear && values[adultGear] && (await hasMade(ctx.db, t, repeat.id))) {
+      values[adultGear] = boughtOnce(values[adultGear]);
+    }
     const { opens } = await bookingTimes(ctx.db, t, values, ctx.now, readCache());
     // Judged as at the moment booking opens: the host is a little ahead of it, so that nobody who
     // presses Book as it opens is before someone whose place is kept every week.
@@ -172,10 +175,9 @@ export const repeatTake = defineOperation({
       }
     }
     await assertCreateRules(early, t.makes, values, "customer");
-    // The host's own records are not asked for ages, needs, a parent's signature (ADR 2232) or
+    // The host's own records are not asked for needs, a parent's signature (ADR 2232) or
     // agreements; this one is the Person's, so each week is asked them again: a skill may have run
-    // out, and a child grown too old, since the last.
-    await enforceAgesEntry(early, t.makes, null, values, "customer", { written: values });
+    // out since the last. Ages, and the adult with a child, are asked as it is made (`asPerson`).
     await enforceNeedsEntry(early, t.makes, null, values, "customer", { written: values });
     await requireSigned(early, bookedPerson(t.makes, null, values));
     await enforceEntry(early, t.makes, null, values, "customer");
@@ -187,6 +189,8 @@ export const repeatTake = defineOperation({
     const madeBy = t.makes.customer?.guardians?.madeBy;
     const id = await createRecord(ctx, t.makes, values, {
       by: "host",
+      // Their age that day, and the adult with them, are asked as they would be of their own press.
+      asPerson: true,
       ...(madeBy ? { seamSet: new Set([madeBy]) } : {}),
     });
     await updateRecord(

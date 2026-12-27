@@ -5,6 +5,7 @@ import type { CoursesHooks } from "@composable-os/pack-courses/client";
 import { subscriptionStatus } from "@composable-os/pack-courses/client";
 import { MySubscriptions } from "../native-account-subscriptions/subscriptions.tsx";
 import { List } from "../native-base/list.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Row } from "../native-base/row.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
@@ -63,11 +64,7 @@ function CourseRows({
   const { data, isPending, error } = courses.useMyCourses();
   return (
     <>
-      {isPending ? (
-        <Text tone="muted" accessibilityRole="progressbar">
-          Loading your courses…
-        </Text>
-      ) : null}
+      {isPending ? <PageSkeleton shape="list" label="your courses" /> : null}
       {error ? <Text accessibilityRole="alert">We could not load your courses.</Text> : null}
       {data ? (
         <List empty="You have no courses yet.">

@@ -27,9 +27,10 @@ import { doorSteps } from "./door.ts";
 import { familySteps } from "./family.ts";
 import { healthSteps } from "./health.ts";
 import { levelSteps } from "./levels.ts";
-import { holdSteps, memberSteps, members } from "./members.ts";
+import { holdSteps, memberSteps, members, warningSteps } from "./members.ts";
 import { needSteps } from "./needs.ts";
 import { offerSteps } from "./offers.ts";
+import { passSteps } from "./passes.ts";
 import { paymentSteps } from "./payments.ts";
 import { roomSteps } from "./rooms.ts";
 import { calledOff, plannedClasses, thisWeekSteps, timetableSteps } from "./timetable.ts";
@@ -72,7 +73,9 @@ function steps(o: DemoOptions): DemoStep[] {
     ...duplicateSteps(o),
     ...waitingSteps(),
     ...paymentSteps(o, random(o.seed + 1), people),
+    ...warningSteps(o, people),
     ...offerSteps(o),
+    ...passSteps(o),
   ];
 }
 
@@ -83,16 +86,18 @@ export const gym: DemoDataset = {
     "About 180 members with memberships and passes, a weekly timetable with eight weeks of " +
     "classes and attendance and two weeks booked ahead, a parent with two children, children " +
     "working through their belts, a class that needs Barbell Basics first and one that is asked " +
-    "for, programs, courses, an event, a shop, " +
-    "the team's roster, equipment, procedures, a form and tasks, and offers with a price for " +
-    "students; and memberships, orders and " +
+    "for, programs and test results, courses, an event, a shop, " +
+    "the team's roster, equipment, procedures, a form and tasks, offers with a price for " +
+    "students, and day passes; and memberships, orders and " +
     "tickets paid through a pretend payment provider when no real one is connected.",
   gaps: [
     "The Inbox is empty: it fills from email the business receives.",
     "Community shows the gym's own posts: members' posts are off until you turn them on, and only a member can write one.",
+    "Nobody has a body scan or a goal: scans are off until you turn them on, and both are private to a member and their own coach, who are the only ones who can add one.",
+    "Weekly updates asks three clients and has no answers yet: only a member can send one.",
   ],
   paidGap:
-    "Members → Memberships, Events → Tickets, Shop → To send, and Payments → Orders and Recurring payments are empty: this business has a real payment provider connected, and the demo pays for nothing for real. Members hold class packs given at the desk instead, and pay for other classes at the desk.",
+    "Memberships, Tickets, Orders to send, Payments and Recurring payments are empty: this business has a real payment provider connected, and the demo pays for nothing for real. Members hold class packs given at the desk instead, and pay for other classes at the desk.",
   release: {
     // An offer on sale goes in the Trash once it has ended.
     "offers.discount": [
@@ -111,6 +116,16 @@ export const gym: DemoDataset = {
     ],
     // Stopped first, so that nothing more is booked while the demo is cleared.
     "bookings.repeat": [{ field: "state", from: ["active", "asking"], to: "ended" }],
+    "bookings.makeup": [
+      {
+        field: "state",
+        from: ["ready"],
+        call: {
+          op: "x.bookings.makeUpTakeOff",
+          input: { makeUpId: "$id", reason: "Demo data cleared" },
+        },
+      },
+    ],
     "bookings.appointment": [{ field: "state", from: ["booked"], to: "cancel" }],
     "memberships.pass": [
       {

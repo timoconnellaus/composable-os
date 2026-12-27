@@ -31,8 +31,8 @@ import { Field } from "../native-base/field.tsx";
 import { GroupHeading } from "../native-base/group-heading.tsx";
 import { List } from "../native-base/list.tsx";
 import { OptionRow } from "../native-base/option-row.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Screen } from "../native-base/screen.tsx";
-import { Skeleton } from "../native-base/skeleton.tsx";
 import { Stepper } from "../native-base/stepper.tsx";
 import { Text } from "../native-base/text.tsx";
 import { type AddProof, LeavingLines } from "./cancel-screen.tsx";
@@ -125,7 +125,10 @@ export function PauseMembershipScreen({
   );
 }
 
-const Loading = () => <Skeleton label={t("gym.memberships.pausing.yourPause")} />;
+const Loading = () => (
+  <PageSkeleton inPage shape="record" label={t("gym.memberships.pausing.yourPause")} />
+);
+
 function Problem({ children }: { children: string }) {
   return (
     <Text tone="danger" accessibilityRole="alert">

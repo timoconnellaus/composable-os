@@ -19,6 +19,7 @@ import {
   runOwingDue,
   runPauseReleases,
   runPlanPriceSweep,
+  runWarningSweep,
   type SubscriptionPausing,
   sendSubscriptionMail,
 } from "../src/index.ts";
@@ -58,6 +59,7 @@ const deps = () => ({ crm: db, integrations: runtime, events, clock });
 const sweep = async () => {
   await runPauseReleases(db, { integrations: runtime, events, clock });
   await runPlanPriceSweep(db, { integrations: runtime, events, clock });
+  await runWarningSweep(db, { integrations: runtime, events, clock });
 };
 
 const Schedule = scheduleDouble(payments, {
@@ -1148,5 +1150,166 @@ describe("asking staff", () => {
       pause: { state: "paused", backOn: "2027-02-17" },
       answered: null,
     });
+  });
+});
+
+// Stage 180 keeps payments stopped with the same pause: what is theirs of it ends when they said.
+describe("while they are suspended", () => {
+  const suspend = (more: Record<string, unknown> = {}) =>
+    run<{ id: string }>(
+      "warning.give",
+      { personId: priya.principal.personId, does: "suspend", message: "Told.", ...more },
+      staff(),
+    );
+  const over = (id: string) => run("warning.end", { id }, staff());
+  const pauseRow = async (id: string) =>
+    must(
+      await rawSql.first<Record<string, unknown>>(
+        "SELECT * FROM core_subscription_change WHERE subscription_id = ? ORDER BY requested_at DESC LIMIT 1",
+        id,
+      ),
+    );
+
+  it("costs, counts and moves the contract by the days they chose, however long it stands", async () => {
+    const { id, schedule } = await join(
+      priya,
+      await newPlan({ pauseFee: "week", pauseFeeAmount: 5 }, CONTRACT),
+    );
+    const was = Date.parse(String((await row(id)).committed_until));
+    now = plusDays(now, 6);
+    await pause(priya, id, { backOn: "2027-02-22" });
+    await schedule.hear();
+    await sweep();
+    const { id: warning } = await suspend({ until: "2027-03-15" });
+    await live(schedule, "2027-02-27T09:00:00.000Z");
+    expect((await row(id)).state).toBe("paused");
+    // Nobody ends it, makes it longer or asks for more, and nothing offers to.
+    expect((await read(priya, id)).pause).toMatchObject({
+      suspended: true,
+      backOn: null,
+      canEnd: false,
+      endNow: null,
+      atEnd: null,
+      longer: [],
+    });
+    for (const who of [priya, null]) {
+      expect(await refusal(back(who, id))).toMatchObject({ details: { rule: "suspended" } });
+      expect(await refusal(until(who, id, { backOn: "2027-03-20" }))).toMatchObject({
+        details: { rule: "suspended" },
+      });
+    }
+    const before = schedule.taken.length;
+    now = plusDays(now, 1);
+    await over(warning);
+    await live(schedule, "2027-03-02T09:00:00.000Z");
+    expect((await row(id)).state).toBe("active");
+    // Two weeks of the three they were away: $10.00, once.
+    expect(schedule.taken.slice(before)).toHaveLength(1);
+    const fee = await rawSql.all<{ amount: number }>(
+      "SELECT amount FROM core_pending_charge WHERE rule = 'pause' AND state <> 'removed' AND occasion LIKE ?",
+      `pause:${(await pauseRow(id)).id}:%`,
+    );
+    expect(fee.map((f) => Number(f.amount))).toEqual([1000]);
+    expect(Date.parse(String((await row(id)).committed_until)) - was).toBe(14 * DAY);
+    expect((await read(priya, id)).left).toMatchObject({ length: 6 });
+  });
+
+  it("is no pause of theirs: free, counted for nothing, and they can't start one", async () => {
+    const { id, schedule } = await join(
+      priya,
+      await newPlan({ pauseFee: "week", pauseFeeAmount: 5 }, CONTRACT),
+    );
+    const was = (await row(id)).committed_until;
+    now = plusDays(now, 6);
+    const { id: warning } = await suspend({ until: "2027-03-01" });
+    for (const who of [priya, null]) {
+      expect(await refusal(pause(who, id, { backOn: "2027-02-22" }))).toMatchObject({
+        details: { rule: "suspended" },
+      });
+    }
+    await live(schedule, "2027-02-20T09:00:00.000Z");
+    expect(await read(priya, id)).toMatchObject({
+      can: false,
+      canAsk: false,
+      pause: { suspended: true, backOn: null, canEnd: false },
+    });
+    await over(warning);
+    await live(schedule, "2027-02-21T09:00:00.000Z");
+    expect(await row(id)).toMatchObject({ state: "active", committed_until: was });
+    expect((await read(priya, id)).left).toMatchObject({ length: 8 });
+    expect(
+      await rawSql.all(
+        "SELECT id FROM core_pending_charge WHERE rule = 'pause' AND occasion LIKE ?",
+        `pause:${(await pauseRow(id)).id}:%`,
+      ),
+    ).toEqual([]);
+  });
+
+  it("can't pause though their payments go on; nor can anyone who is leaving", async () => {
+    await run("warning.settings.update", { payments: "go" }, context(admin));
+    const { id } = await join(priya, await newPlan({}, MONTHLY));
+    now = plusDays(now, 6);
+    const { id: warning } = await suspend({ until: "2027-02-22", payments: "go" });
+    expect(await refusal(pause(priya, id, { backOn: "2027-02-22" }))).toMatchObject({
+      details: { rule: "suspended" },
+    });
+    await over(warning);
+    // The provider's answer about their last day was lost: they are leaving all the same.
+    await rawSql.run(
+      `INSERT INTO core_subscription_leaving (id, subscription_id, person_id, state, how, asked_at,
+        asked_by, ends_at, fee, created_at, updated_at)
+       VALUES (?, ?, ?, 'leaving', 'notice', ?, 'staff', ?, 0, ?, ?)`,
+      newId("subscriptionLeaving"),
+      id,
+      priya.principal.personId,
+      now,
+      plusDays(now, 30),
+      now,
+      now,
+    );
+    expect(await refusal(pause(priya, id, { backOn: "2027-02-22" }))).toMatchObject({
+      details: { rule: "ending" },
+    });
+  });
+
+  it("leaves an end the suspension asked for to it, and keeps what their own brings", async () => {
+    gw.approvalsUntil = "2027-12-31T00:00:00.000Z";
+    const { id, schedule } = await join(priya, await newPlan({}, CONTRACT));
+    const was = Date.parse(String((await row(id)).committed_until));
+    now = plusDays(now, 6);
+    await pause(priya, id, { backOn: "2027-02-22" });
+    await schedule.hear();
+    const decide = async (status: string) =>
+      rawSql.run(
+        "UPDATE core_pending_action SET status = ? WHERE id = ?",
+        status,
+        (await pauseRow(id)).approval_id,
+      );
+    const asks = () => gw.changes.filter((c) => c.request.subscriptionId === id).length;
+    // Longer, by them: approved while they are suspended for less, it is written with its contract.
+    gw.nextChange = "pending";
+    await until(priya, id, { backOn: "2027-03-08" });
+    await decide("applied");
+    const { id: short } = await suspend({ until: "2027-03-01" });
+    await sweep();
+    expect(await pauseRow(id)).toMatchObject({ suspended: false, move_outcome: "sent" });
+    expect(Date.parse(String((await row(id)).committed_until)) - was).toBe(28 * DAY);
+    await over(short);
+    // Longer, by a suspension: turned down, it is not asked for again, and their end stands.
+    gw.nextChange = "pending";
+    await suspend({ until: "2027-04-05" });
+    const before = asks();
+    await decide("rejected");
+    // The provider's answers keep the real clock, this test its own.
+    await rawSql.run(
+      "UPDATE core_subscription_change SET updated_at = ? WHERE subscription_id = ?",
+      now,
+      id,
+    );
+    await sweep();
+    await sweep();
+    expect(asks()).toBe(before);
+    expect(await pauseRow(id)).toMatchObject({ suspended: false, move_outcome: "pending" });
+    expect(Date.parse(String((await row(id)).committed_until)) - was).toBe(28 * DAY);
   });
 });

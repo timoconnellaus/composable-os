@@ -55,3 +55,15 @@ Two things must stay true: the payment provider runs the pause (ADR 0531), and o
   how much first.
 - The drawing shows the next payment a few days after the day they are back. The provider starts a new
   period on the day itself, so the screen says that day and the amount less what was already paid.
+
+**Amended 2026-12-27**, when this met suspensions (stage 180, ADR 2400):
+
+- **A suspended member can't start a pause of their own**, move one or come back from one: the rule
+  `suspended`. They are told their payments are stopped, and staff see that the pause is a suspension's.
+  Somebody leaving on a set day can't pause either.
+- **A suspension over a pause of their own keeps both ends.** The provider holds the later one. The fee,
+  the yearly limit and the contract's new end are worked out from the member's own end, so nobody pays
+  for, or uses up, the time the business stopped them.
+- **A suspension's pause is never counted, charged for, or added to a contract**, and it is not what
+  cancels bookings: the suspension does that itself (ADR 2401).
+- Bookings cancelled in a pause give back the place kept for an adult who comes with a child (ADR 2271).

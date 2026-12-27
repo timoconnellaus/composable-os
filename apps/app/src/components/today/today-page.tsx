@@ -69,8 +69,7 @@ export function TodayPage({
   const { screens, isPending: screensPending } = useTodayScreens();
 
   // A fixed-role account with nothing on Today (no number, no checklist) keeps its screens page.
-  if (fixedRole) {
-    if (today.isPending || screensPending) return <Skeleton className="m-6 h-48" />;
+  if (fixedRole && !today.isPending && !screensPending) {
     if (!today.data?.items.length && !screens.length) return <FixedRoleHome />;
   }
 
@@ -130,7 +129,7 @@ function HealthToRead() {
 /** The changes waiting for a person's say-so, approved or rejected here. */
 function Waiting({ isAdmin }: { isAdmin: boolean }) {
   const list = useAwaitingReview();
-  // Changes, as the tile and the sidebar count them: each is approved or rejected on its own.
+  // Changes, as the tile and the menu count them: each is approved or rejected on its own.
   const waiting = list.data?.pendingCount;
   return (
     <TodaySection

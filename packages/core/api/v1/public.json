@@ -156,6 +156,114 @@
       "invalidates": []
     },
     {
+      "name": "ages.adults",
+      "description": "What some records with ages (class types, rooms) ask of an adult with a child: under what age one must be with them (null for no age), how many children one adult can bring, whether the adult needs a place of their own, and the business's own words ticked before booking. With personId and day, for a customer about themselves or someone they act for, or a person on the staff: whether that person needs one that day (null with no date of birth), and the adults linked to them who can be named. Read-only.",
+      "risk": "read",
+      "audiences": ["public"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 81,
+            "description": "The object, e.g. x.bookings.classtype"
+          },
+          "ids": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "personId": {
+            "description": "Who it is for",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "description": "The day it is on, YYYY-MM-DD, as its own clock has it"
+          }
+        },
+        "required": ["object", "ids"]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "under": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "most": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "place": {
+                  "type": "boolean"
+                },
+                "tick": {
+                  "type": ["string", "null"]
+                },
+                "needed": {
+                  "description": "They need one that day; null when not known",
+                  "type": ["boolean", "null"]
+                }
+              },
+              "required": ["id", "under", "most", "place", "tick", "needed"],
+              "additionalProperties": false
+            }
+          },
+          "adults": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "personId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "self": {
+                  "type": "boolean"
+                }
+              },
+              "required": ["personId", "name", "self"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["items", "adults"],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "agreement.guestVersions",
       "description": "The words a visitor buying without an account is asked to agree to: each version named (by the versionId of an agreements_due refusal from a buying call), as it will be recorded: its title, body, tick label, health questions and how it is agreed to. Only the version in effect of a live document attached somewhere and asked of everyone; any other id (an older version, one scheduled for later) is left out. The business's text, never anyone's personal data. Read-only.",
       "risk": "read",
@@ -509,6 +617,23 @@
               "closesAt": {
                 "description": "When the waitlist stops moving people in (ISO 8601); null when it cannot be worked out",
                 "type": ["string", "null"]
+              },
+              "way": {
+                "description": "What happens to a place that comes free before then: next (the next person is moved in), ask (they are asked, and it is kept while they decide), all (everyone waiting is told, and the first to take it has it)",
+                "type": "string",
+                "enum": ["next", "ask", "all"]
+              },
+              "answerMinutes": {
+                "description": "With ask: how long somebody has to say yes, in minutes",
+                "type": ["number", "null"]
+              },
+              "most": {
+                "description": "The most who may wait; null for no limit",
+                "type": ["number", "null"]
+              },
+              "freeMinutes": {
+                "description": "How long somebody moved in close to the start may still cancel for free, in minutes; null when no longer than anyone",
+                "type": ["number", "null"]
               }
             },
             "required": ["waiting", "closesAt"],
@@ -1065,6 +1190,11 @@
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 64
+                },
+                "firstDay": {
+                  "description": "The first day of a pass whose buyer picks it (YYYY-MM-DD): from today, up to as many days ahead as the pass allows. Left out: today",
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
                 }
               },
               "required": ["object", "id"]
@@ -3376,6 +3506,11 @@
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 64
+                },
+                "firstDay": {
+                  "description": "The first day of a pass whose buyer picks it (YYYY-MM-DD): from today, up to as many days ahead as the pass allows. Left out: today",
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
                 }
               },
               "required": ["object", "id"]
@@ -4241,6 +4376,11 @@
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 64
+                },
+                "firstDay": {
+                  "description": "The first day of a pass whose buyer picks it (YYYY-MM-DD): from today, up to as many days ahead as the pass allows. Left out: today",
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
                 }
               },
               "required": ["object", "id"]
@@ -6928,7 +7068,7 @@
     },
     {
       "name": "x.bookings.buy",
-      "description": "Pay for one class (a drop-in), on the website: for a visitor, or a customer with nothing to spend on it. The host makes the booking held while it is paid for (a place kept), prices it from the class's drop-in price, and starts its order; nothing is paid here. The buyer then calls order.checkout with the order's id (and a guest's token) to pay on the provider's page: the verified payment books them; an order left unpaid expires after a few minutes and the place goes back. The same rules as booking hold (when booking opens and closes, booked by the business only, one booking per person per class); a full class is refused (only customers with a membership or pass wait for a place). A signed-in customer buys as themselves, or for a child the business linked to them (forPersonId; they pay, it is the child's booking); a guest gives their email address. Cancelled in time, or by the business, the money goes back to the card once a member of staff approves the refund; cancelled late, it is kept. What they borrow or buy for it (gear) is added to the one price. Amounts in the currency's minor unit. (Extension tool from Bookings 0.1.0.)",
+      "description": "Pay for one class (a drop-in), on the website: for a visitor, or a customer with nothing to spend on it. The host makes the booking held while it is paid for (a place kept), prices it from the class's drop-in price, and starts its order; nothing is paid here. The buyer then calls order.checkout with the order's id (and a guest's token) to pay on the provider's page: the verified payment books them; an order left unpaid expires after a few minutes and the place goes back. The same rules as booking hold (when booking opens and closes, booked by the business only, one booking per person per class); a full class is refused (only customers with a membership or pass wait for a place). A signed-in customer buys as themselves, or for a child the business linked to them (forPersonId; they pay, it is the child's booking); a guest gives their email address. Cancelled in time, or by the business, the money goes back to the card once a member of staff approves the refund; cancelled late, it is kept. A child with an adult who needs a place is one order for two places. What they borrow or buy for it (gear) is added to the one price. Amounts in the currency's minor unit. (Extension tool from Bookings 0.1.0.)",
       "risk": "write",
       "audiences": ["public"],
       "kind": "mutation",
@@ -6968,6 +7108,51 @@
             "default": false,
             "description": "Join online, taking no place in the room: only for a class that is here or online (its online, not only). Everyone in an online-only class joins online, with it or without.",
             "type": "boolean"
+          },
+          "adult": {
+            "type": "object",
+            "properties": {
+              "personId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "The adult on file: the caller, or another adult linked to that child"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "description": "An adult not on file, by name"
+              },
+              "gear": {
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "item": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "way": {
+                      "type": "string",
+                      "enum": ["own", "borrow", "buy", "none"]
+                    }
+                  },
+                  "required": ["item", "way"],
+                  "additionalProperties": {}
+                },
+                "description": "How the adult has each thing they need, where they need a place of their own"
+              }
+            },
+            "additionalProperties": false,
+            "description": "The adult coming with a child who is under the age one is needed at"
+          },
+          "ticked": {
+            "type": "string",
+            "maxLength": 300,
+            "description": "The business's own words they ticked, exactly as given (tick)"
           },
           "gear": {
             "maxItems": 20,
@@ -7065,6 +7250,9 @@
                   "person_exists",
                   "possible_duplicates",
                   "waitlist_closed",
+                  "waitlist_full",
+                  "gone",
+                  "not_waiting",
                   "no_drop_in",
                   "not_in_app",
                   "being_paid",
@@ -7078,6 +7266,13 @@
                   "most_at_once",
                   "ages",
                   "birth_date_needed",
+                  "adult_needed",
+                  "adult_is_child",
+                  "adult_full",
+                  "adult_place",
+                  "tick_needed",
+                  "adult_has_children",
+                  "adult_gear",
                   "needs",
                   "ask_first",
                   "said_no",
@@ -7085,7 +7280,7 @@
                   "limited",
                   "gear"
                 ],
-                "description": "needs: they need a level or a skill first (see needs: what, and where they get it). ask_first: nobody books it themselves; ask for a place with askPlace. said_no: they asked for a place in this class and staff said no. gear: it needs something they have not said how they have (see whatToBring), or a way that is no longer offered: ask again with gear. used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). not_in_app: it is not paid for in the app (used online, or the business has that turned off). being_paid: their payment for it is going through. ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail, and offers: what on sale covers it). not_in_plan: what they hold does not work at the class's location (see plans, what they could have that does). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "needs: they need a level or a skill first (see needs: what, and where they get it). ask_first: nobody books it themselves; ask for a place with askPlace. said_no: they asked for a place in this class and staff said no. gear: it needs something they have not said how they have (see whatToBring), or a way that is no longer offered: ask again with gear. used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. adult_needed: they are under the age an adult must be with them at (see adult: who can come); ask who, then book with adult. adult_is_child: the one named is under 18. adult_full: that adult has as many children in the class as one can bring. adult_place: the adult needs a place too and cannot have one, so neither is booked. tick_needed: the business's words (adult.tick) are to be ticked first; book with ticked. adult_has_children: children are there with them (adult.children): cancel those too, or choose another adult first. adult_gear: the adult (adult.personId) has a place too and has not said how they have what it needs (see whatToBring): book again with adult.gear. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). not_in_app: it is not paid for in the app (used online, or the business has that turned off). being_paid: their payment for it is going through. ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). waitlist_full: as many wait as may. gone: the place that came free went to someone else; they are still on the waitlist. not_waiting: they are not on its waitlist now. not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail, and offers: what on sale covers it). not_in_plan: what they hold does not work at the class's location (see plans, what they could have that does). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -7205,6 +7400,89 @@
                 "required": ["personId", "name", "self", "title", "words", "signIn"],
                 "additionalProperties": false,
                 "description": "For ages and birth_date_needed: who it is about, and the ages"
+              },
+              "adult": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who it is for: the child",
+                    "type": ["string", "null"]
+                  },
+                  "name": {
+                    "type": ["string", "null"]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "under": {
+                    "description": "Under this age an adult comes with them",
+                    "type": ["number", "null"]
+                  },
+                  "most": {
+                    "description": "How many children one adult can bring",
+                    "type": ["number", "null"]
+                  },
+                  "place": {
+                    "type": "boolean",
+                    "description": "The adult needs a place of their own"
+                  },
+                  "adults": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "personId": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "self": {
+                          "type": "boolean",
+                          "description": "The one asking"
+                        }
+                      },
+                      "required": ["personId", "name", "self"],
+                      "additionalProperties": false
+                    },
+                    "description": "Who can come with them; anyone else is named"
+                  },
+                  "tick": {
+                    "description": "For tick_needed: the words to tick",
+                    "type": ["string", "null"]
+                  },
+                  "children": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "bookingId": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["bookingId", "name"],
+                      "additionalProperties": false
+                    },
+                    "description": "For adult_has_children: the children there with them"
+                  }
+                },
+                "required": [
+                  "personId",
+                  "name",
+                  "self",
+                  "under",
+                  "most",
+                  "place",
+                  "adults",
+                  "tick",
+                  "children"
+                ],
+                "additionalProperties": false,
+                "description": "For the refusals about the adult with a child, and a tick"
               },
               "plans": {
                 "type": "array",
@@ -7489,6 +7767,23 @@
                       "closesAt": {
                         "description": "When the waitlist stops moving people in (ISO 8601); null when not known",
                         "type": ["string", "null"]
+                      },
+                      "way": {
+                        "type": "string",
+                        "enum": ["next", "ask", "all"],
+                        "description": "What happens to a place that comes free before then. next: the next person is booked in. ask: they are asked, and it is kept while they decide. all: everyone waiting is told, and the first to say yes has it"
+                      },
+                      "answerMinutes": {
+                        "description": "With ask: how many minutes someone asked has to say yes",
+                        "type": ["number", "null"]
+                      },
+                      "most": {
+                        "description": "The most who may wait; null for no limit",
+                        "type": ["number", "null"]
+                      },
+                      "freeMinutes": {
+                        "description": "Moved in late, for how many minutes they may still cancel for free, if set",
+                        "type": ["number", "null"]
                       }
                     },
                     "required": ["waiting", "closesAt"],
@@ -7502,6 +7797,45 @@
               },
               "ages": {
                 "description": "Who it is for by age: \"Ages 6 to 12\", \"16 and over\"; null when for everyone",
+                "type": ["string", "null"]
+              },
+              "adult": {
+                "type": "object",
+                "properties": {
+                  "under": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Under this age an adult is with them; null: none"
+                  },
+                  "most": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "How many children one adult can bring"
+                  },
+                  "place": {
+                    "type": "boolean",
+                    "description": "The adult needs a place too, booked with the child's"
+                  },
+                  "tick": {
+                    "description": "The business's own words, ticked before booking",
+                    "type": ["string", "null"]
+                  }
+                },
+                "required": ["under", "most", "place", "tick"],
+                "additionalProperties": false,
+                "description": "What it asks of an adult with a child, and what is ticked before booking"
+              },
+              "watching": {
+                "description": "Anyone may come and watch, in the business's words; null when nothing is said",
                 "type": ["string", "null"]
               },
               "needs": {
@@ -7724,6 +8058,8 @@
               "places",
               "waitlist",
               "ages",
+              "adult",
+              "watching",
               "needs",
               "askFirst",
               "asked",
@@ -9080,6 +9416,23 @@
                         "closesAt": {
                           "description": "When the waitlist stops moving people in (ISO 8601); null when not known",
                           "type": ["string", "null"]
+                        },
+                        "way": {
+                          "type": "string",
+                          "enum": ["next", "ask", "all"],
+                          "description": "What happens to a place that comes free before then. next: the next person is booked in. ask: they are asked, and it is kept while they decide. all: everyone waiting is told, and the first to say yes has it"
+                        },
+                        "answerMinutes": {
+                          "description": "With ask: how many minutes someone asked has to say yes",
+                          "type": ["number", "null"]
+                        },
+                        "most": {
+                          "description": "The most who may wait; null for no limit",
+                          "type": ["number", "null"]
+                        },
+                        "freeMinutes": {
+                          "description": "Moved in late, for how many minutes they may still cancel for free, if set",
+                          "type": ["number", "null"]
                         }
                       },
                       "required": ["waiting", "closesAt"],
@@ -9093,6 +9446,45 @@
                 },
                 "ages": {
                   "description": "Who it is for by age: \"Ages 6 to 12\", \"16 and over\"; null when for everyone",
+                  "type": ["string", "null"]
+                },
+                "adult": {
+                  "type": "object",
+                  "properties": {
+                    "under": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Under this age an adult is with them; null: none"
+                    },
+                    "most": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "How many children one adult can bring"
+                    },
+                    "place": {
+                      "type": "boolean",
+                      "description": "The adult needs a place too, booked with the child's"
+                    },
+                    "tick": {
+                      "description": "The business's own words, ticked before booking",
+                      "type": ["string", "null"]
+                    }
+                  },
+                  "required": ["under", "most", "place", "tick"],
+                  "additionalProperties": false,
+                  "description": "What it asks of an adult with a child, and what is ticked before booking"
+                },
+                "watching": {
+                  "description": "Anyone may come and watch, in the business's words; null when nothing is said",
                   "type": ["string", "null"]
                 },
                 "needs": {
@@ -9315,6 +9707,8 @@
                 "places",
                 "waitlist",
                 "ages",
+                "adult",
+                "watching",
                 "needs",
                 "askFirst",
                 "asked",
@@ -10465,6 +10859,11 @@
             "minLength": 1,
             "maxLength": 64
           },
+          "firstDay": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Its first day, where they pick it (YYYY-MM-DD); left out: today"
+          },
           "code": {
             "type": "string",
             "minLength": 1,
@@ -10618,7 +11017,7 @@
     },
     {
       "name": "x.memberships.passTypes",
-      "description": "The passes on sale, bought once: class packs, drop-ins and intro offers. Each one's title, a line on what it gives, description, price (in the major unit of `currency`), its classes, how many days it is valid for from the day it is bought (null: it does not expire), the class types, days and times it allows, and whether it is an intro offer (one per person, bought signed in; the host refuses a second). Each says who it is for by age, and whether it is for the signed-in customer, or the child of theirs named by personId, who else it is for (`who`) and the offer on it. Read-only. (Extension tool from Memberships 0.1.0.)",
+      "description": "The passes on sale, bought once: class packs, drop-ins and intro offers. Each one's title, a line on what it gives, description, price (in the major unit of `currency`), its classes, how many days it is valid for (null: it does not expire) and when they start, the class types, days and times it allows, and whether it is an intro offer (one per person, bought signed in; the host refuses a second). Each says who it is for by age, and whether it is for the signed-in customer, or the child of theirs named by personId, who else it is for (`who`) and the offer on it. Read-only. (Extension tool from Memberships 0.1.0.)",
       "risk": "read",
       "audiences": ["public"],
       "kind": "query",
@@ -10697,10 +11096,42 @@
                 "price": {
                   "type": ["number", "null"]
                 },
+                "covers": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "classes, sessions, rooms; empty: classes"
+                },
                 "uses": {
+                  "description": "Null: as many as they like, for its days",
+                  "type": ["number", "null"]
+                },
+                "sessionUses": {
+                  "description": "How many of them a one to one takes",
                   "type": ["number", "null"]
                 },
                 "validDays": {
+                  "type": ["number", "null"]
+                },
+                "starts": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": ["bought", "booking", "visit", "staff"]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "What starts its days: bought (or the first day they pick), their first booking, their first visit, or staff; null: the minute it is bought"
+                },
+                "startWithinMonths": {
+                  "description": "It must start by then; null: no limit",
+                  "type": ["number", "null"]
+                },
+                "firstDayAhead": {
+                  "description": "They pick the first day, up to so many days ahead; null: they do not",
                   "type": ["number", "null"]
                 },
                 "onePerPerson": {
@@ -10867,8 +11298,13 @@
                 "summary",
                 "description",
                 "price",
+                "covers",
                 "uses",
+                "sessionUses",
                 "validDays",
+                "starts",
+                "startWithinMonths",
+                "firstDayAhead",
                 "onePerPerson",
                 "ages",
                 "fits",

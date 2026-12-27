@@ -1,5 +1,5 @@
 // "New task" quick-add, from anywhere: `c` on Tasks, "+ Task" on a record page, the record's
-// Tasks card, or the command palette. Creates via task.create, linked to the record it was
+// Tasks card, or search. Creates via task.create, linked to the record it was
 // opened from (if any), assigned to the chosen user (default: you).
 import { Button } from "@composable-os/ui/components/button";
 import {

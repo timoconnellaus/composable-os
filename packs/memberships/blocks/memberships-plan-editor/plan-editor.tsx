@@ -55,7 +55,7 @@ type Hooks = Pick<
 >;
 
 /** A part of the plan, with a line over it. Its heading is left out for the "+" links. */
-function Section({ title, children }: { title?: string; children: ReactNode }) {
+export function Section({ title, children }: { title?: string; children: ReactNode }) {
   return (
     <section className="flex flex-col items-start gap-3 border-t border-border pt-5 first:border-t-0 first:pt-0">
       {title ? <h2 className="text-base font-semibold">{title}</h2> : null}
@@ -114,8 +114,46 @@ const usesChoices = (form: PlanForm): Choice[] => {
   ];
 };
 
+/** Where a plan or a pass works, for a business with more than one location (ADR 2281). */
+export function WorksAt({
+  locations,
+  value,
+  problem,
+  onChange,
+}: {
+  locations: readonly { id: string; name: string }[];
+  value: Pick<PlanForm, "worksAt" | "locations">;
+  problem?: string | undefined;
+  onChange: (change: Partial<Pick<PlanForm, "worksAt" | "locations">>) => void;
+}) {
+  if (locations.length < 2) return null;
+  return (
+    <>
+      <Sentence
+        before={t("gym.memberships.plans.worksAt")}
+        choices={[
+          { value: "every", label: t("gym.memberships.plans.worksAtEvery") },
+          { value: "home", label: t("gym.memberships.plans.worksAtHome") },
+          { value: "chosen", label: t("gym.memberships.plans.worksAtChosen") },
+        ]}
+        value={value.worksAt}
+        onPick={(worksAt) => onChange({ worksAt: worksAt as PlanForm["worksAt"] })}
+      />
+      {value.worksAt === "chosen" ? (
+        <Chips
+          label={t("gym.memberships.plans.locations")}
+          choices={locations.map((l) => ({ value: l.id, label: l.name }))}
+          value={value.locations}
+          onChange={(chosen) => onChange({ locations: chosen })}
+        />
+      ) : null}
+      {problem ? <FieldError>{problem}</FieldError> : null}
+    </>
+  );
+}
+
 /** Names of an object's records, to choose from. */
-function useChoices(memberships: Hooks, of: PlanChoiceOf): Choice[] {
+export function useChoices(memberships: Pick<Hooks, "usePlanChoices">, of: PlanChoiceOf): Choice[] {
   const { data } = memberships.usePlanChoices(of);
   return (data?.items ?? []).map((r) => ({
     value: r.id,
@@ -184,6 +222,8 @@ function TooOldChoice({
 }
 
 type Extra =
+  | "session"
+  | "makeUps"
   | "who"
   | "ages"
   | "needs"
@@ -256,6 +296,10 @@ export function PlanEditor({
   const open = (extra: Extra) => setOpened((was) => new Set([...was, extra]));
   const shows: Record<Extra, boolean> = {
     who: opened.has("who") || form.who.whoCan.length > 0,
+    // Two uses of one count (stage 182): a one to one may take two of the classes.
+    session:
+      form.sessions && form.uses !== "" && (opened.has("session") || form.sessionUses !== ""),
+    makeUps: form.classes && (opened.has("makeUps") || !form.makeUps),
     ages: opened.has("ages") || form.agesFrom !== "" || form.agesTo !== "",
     needs: opened.has("needs") || form.needs !== null,
     pausing: opened.has("pausing") || form.pausing !== null,
@@ -452,29 +496,54 @@ export function PlanEditor({
                 />
               </>
             ) : null}
-            {locations.length > 1 ? (
-              <>
-                <Sentence
-                  before={t("gym.memberships.plans.worksAt")}
-                  choices={[
-                    { value: "every", label: t("gym.memberships.plans.worksAtEvery") },
-                    { value: "home", label: t("gym.memberships.plans.worksAtHome") },
-                    { value: "chosen", label: t("gym.memberships.plans.worksAtChosen") },
-                  ]}
-                  value={form.worksAt}
-                  onPick={(value) => set({ worksAt: value as PlanForm["worksAt"] })}
-                />
-                {form.worksAt === "chosen" ? (
-                  <Chips
-                    label={t("gym.memberships.plans.locations")}
-                    choices={locations.map((l) => ({ value: l.id, label: l.name }))}
-                    value={form.locations}
-                    onChange={(value) => set({ locations: value })}
-                  />
-                ) : null}
-                {problems?.locations ? <FieldError>{problems.locations}</FieldError> : null}
-              </>
+            <WorksAt
+              locations={locations}
+              value={form}
+              problem={problems?.locations}
+              onChange={set}
+            />
+            {shows.session ? (
+              <Sentence
+                before={t("gym.memberships.passes.sessionTakes")}
+                after={t("gym.memberships.passes.sessionTakesAfter")}
+                choices={[...new Set([1, 2, 3, 4, 5, Number(form.sessionUses) || 1])]
+                  .sort((a, b) => a - b)
+                  .map((n) => ({ value: String(n), label: String(n) }))}
+                value={form.sessionUses || "1"}
+                onPick={(value) => {
+                  open("session");
+                  set({ sessionUses: value === "1" ? "" : value });
+                }}
+              />
             ) : null}
+            {shows.makeUps ? (
+              <SettingSentence
+                control="switch"
+                before={t("gym.memberships.passes.makeUps")}
+                hasAfter={false}
+                hasSays
+                says={t("gym.memberships.passes.makeUpsSays")}
+                switchProps={{
+                  checked: form.makeUps,
+                  onCheckedChange: (makeUps) => {
+                    open("makeUps");
+                    set({ makeUps });
+                  },
+                }}
+              />
+            ) : null}
+            <div className="flex flex-wrap gap-x-4 empty:hidden">
+              {!form.sessions || !form.uses || shows.session ? null : (
+                <AddLink onClick={() => open("session")}>
+                  {t("gym.memberships.passes.sessionTakesAdd")}
+                </AddLink>
+              )}
+              {!form.classes || shows.makeUps ? null : (
+                <AddLink onClick={() => open("makeUps")}>
+                  {t("gym.memberships.passes.makeUpsAdd")}
+                </AddLink>
+              )}
+            </div>
           </Section>
 
           <Section title={t("gym.memberships.plans.price")}>

@@ -35,6 +35,7 @@ import {
   coolOffProgressWords,
   coolOffRefusalWords,
   day,
+  daysOf,
   declinedWords,
   everyOf,
   formatMinor,
@@ -56,6 +57,7 @@ import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
 import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import {
   Select,
   SelectContent,
@@ -126,7 +128,7 @@ export function MyMemberships({
     sub: MembershipSubscription;
     asked: AgeRefusal & { personId: string };
   } | null>(null);
-  if (mine.isPending) return <p aria-busy="true">Loading your memberships…</p>;
+  if (mine.isPending) return <PageSkeleton inPage shape="stack" label="your memberships" />;
   if (mine.error || !mine.data) return <FieldError>We could not load your memberships.</FieldError>;
   const statusOf = (id: string): CoolingOffStatus | undefined =>
     cooling.data?.items.find((c) => c.subscriptionId === id);
@@ -565,9 +567,7 @@ function Holdings({ holdings }: { holdings: readonly Holding[] }) {
       </CardHeader>
       <CardContent className="grid gap-1">
         <p data-testid="holding-left">{leftWords(h)}</p>
-        {h.until ? (
-          <p className="text-sm">{`${h.kind === "pass" ? "Expires" : "Until"} ${day(h.until)}`}</p>
-        ) : null}
+        {daysOf(h) ? <p className="text-sm">{daysOf(h)}</p> : null}
       </CardContent>
     </Card>
   ));

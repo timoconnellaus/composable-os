@@ -25,6 +25,7 @@ import { useEffect, useState } from "react";
 import { AppState, View } from "react-native";
 import { Button } from "../native-base/button.tsx";
 import { Field } from "../native-base/field.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
 
@@ -64,11 +65,7 @@ export function TodaysChecklistsScreen({
   const items = data?.items.filter((item) => item.mayDo) ?? [];
   return (
     <Screen title="Today's checklists">
-      {answer.isPending || hidden ? (
-        <Text tone="muted" accessibilityRole="progressbar">
-          Loading today's checklists…
-        </Text>
-      ) : null}
+      {answer.isPending || hidden ? <PageSkeleton shape="list" label="today's checklists" /> : null}
       {answer.error ? (
         <Text tone="danger" accessibilityRole="alert">
           {dayRefusal(answer.error).message}

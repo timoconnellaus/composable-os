@@ -28,6 +28,7 @@ import { Button } from "../ui-button/button.tsx";
 import { Field, FieldDescription, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { PageBack, PageBackMark } from "../ui-page-layout/page-layout.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { RadioGroup, RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
 import {
   Select,
@@ -36,7 +37,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../ui-select/select.tsx";
-import { Skeleton } from "../ui-skeleton/skeleton.tsx";
 import { Textarea } from "../ui-textarea/textarea.tsx";
 import { LeavingLines } from "./cancel-membership.tsx";
 import { Proof } from "./proof.tsx";
@@ -148,17 +148,9 @@ export function PauseMembership({
   );
 }
 
-/** While the host works out the figures: the shape of them, and what is loading for a screen reader. */
-function Working() {
-  return (
-    <Skeleton
-      className="h-64"
-      role="status"
-      aria-busy="true"
-      aria-label={t("gym.memberships.pausing.loading")}
-    />
-  );
-}
+const Working = () => (
+  <PageSkeleton inPage shape="form" label={t("gym.memberships.pausing.yourPause")} />
+);
 
 type Part = {
   item: SubscriptionPausing;

@@ -48,6 +48,7 @@ const PAUSE_STOPS = [
   "ending",
   "change_open",
   "paused_already",
+  "suspended",
   "over",
 ] as const;
 
@@ -171,7 +172,12 @@ const pausingSchema = z.object({
       changeId: z.string(),
       state: z.enum(["planned", "paused"]),
       startsOn: day,
-      backOn: day.nullable().describe("Null: no set end"),
+      suspended: z
+        .boolean()
+        .describe(
+          "A suspension keeps it paused: nobody ends it or moves its end until that is over",
+        ),
+      backOn: day.nullable().describe("Null: no set end, or the suspension's"),
       special: z
         .string()
         .nullable()
@@ -320,7 +326,8 @@ export const subscriptionUnpause = defineOperation({
     "End a subscription's pause now, before its date: the payment provider resumes it and charges " +
     "a new period from today, less what was paid for and not used, with the fee for the days it was " +
     "paused; what it gives starts again once the provider confirms. Or withdraw a pause that has " +
-    "not started. A signed-in customer ends their own; staff any, with subscriptions:manage. " +
+    "not started. Refused while a suspension stops their payments. A signed-in customer ends their " +
+    "own; staff any, with subscriptions:manage. " +
     PERSON,
   input: z.object({
     id: subscriptionId,

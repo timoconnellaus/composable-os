@@ -84,10 +84,18 @@ export async function requestDueRefund(
           ?.refundable ?? 0)
       : null;
     // With an amount and no payment, what goes back of the whole order (a joining fee is kept, ADR
-    // 2214), less what has gone back already.
-    const whole = !due.payment_ref && due.amount ? due.amount - Number(order.refunded) : null;
+    // 2214; part came back as credit, ADR 2242), less what has gone back or been asked for
+    // already of the payments the order counted (a duplicate is owed on its own).
+    const whole =
+      !due.payment_ref && due.amount
+        ? due.amount -
+          (await refundablePayments(ctx, order.id, "applied")).reduce(
+            (sum, p) => sum + p.paid - p.refundable,
+            0,
+          )
+        : null;
     if (whole !== null && whole <= 0) {
-      const note = "Already refunded";
+      const note = "Everything owed on this order has been refunded or asked for";
       mark("skipped", note);
       return { state: "skipped", refunds: [], note };
     }
@@ -98,6 +106,7 @@ export async function requestDueRefund(
       credit: true,
       refundId: (n) => `${prefix}${n}`,
       ...(due.payment_ref ? { paymentRef: due.payment_ref } : {}),
+      ...(whole === null ? {} : { outcome: "applied" as const }),
       ...(amount ? { amount } : {}),
     });
     if (asked.refunds.some((r) => r.pendingActionId === null)) {

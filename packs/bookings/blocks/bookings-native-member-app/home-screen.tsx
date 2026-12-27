@@ -6,9 +6,12 @@
 import type { BookingsHooks, MyBooking } from "@composable-os/pack-bookings/client";
 import { hasPlace, startsLabel } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
+import type { ComponentProps } from "react";
 import { StyleSheet, View } from "react-native";
+import { MakeUpsPart } from "../bookings-native-make-ups/make-ups-part.tsx";
 import { Button } from "../native-base/button.tsx";
 import { Hero } from "../native-base/hero.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { TabScreen } from "../native-base/tab-parts.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
@@ -30,11 +33,14 @@ export function HomeScreen({
   bookings,
   onOpenBooking,
   onBook,
+  show,
   bookLabel = t("gym.app.home.bookAClass"),
 }: {
-  bookings: Pick<BookingsHooks, "useMyBookings">;
+  bookings: Pick<BookingsHooks, "useMyBookings"> & ComponentProps<typeof MakeUpsPart>["bookings"];
   onOpenBooking: (bookingId: string) => void;
   onBook: () => void;
+  /** Opens a screen over Home. */
+  show: ComponentProps<typeof MakeUpsPart>["context"]["show"];
   /** What "Nothing booked" offers. */
   bookLabel?: string;
 }) {
@@ -64,12 +70,9 @@ export function HomeScreen({
           <Button quiet label={t("gym.app.home.tryAgain")} onPress={() => void mine.refetch?.()} />
         </View>
       ) : (
-        <View style={styles.none}>
-          <Text tone="muted" accessibilityRole="progressbar">
-            {t("gym.app.home.loading")}
-          </Text>
-        </View>
+        <PageSkeleton inPage shape="cards" label="your next booking" />
       )}
+      <MakeUpsPart bookings={bookings} context={{ from: t("gym.app.titleHome"), show }} />
     </TabScreen>
   );
 }

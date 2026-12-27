@@ -44,8 +44,8 @@
     "native-agree",
     "native-base",
     "native-birth-date",
-    "native-family",
     "native-calendar",
+    "native-family",
     "native-pay"
   ],
   "packages": {

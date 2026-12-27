@@ -9,12 +9,28 @@ import { getObject } from "../fields/index.ts";
 import type { HandlerContext } from "../operation.ts";
 import { grantFieldValue, readGrantItem } from "../orders/grants.ts";
 import { debts } from "../owing/owed.ts";
+import { personMay } from "../person-stops/may.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { parseLocalDate } from "../time/local.ts";
 import { type AnyRow, orgReader, visibleSource } from "../visibility/index.ts";
-import { type ChangeRow, heldUntil, isOpen, openChange, pauseBounds } from "./changes.ts";
+import { standing as standingSuspension } from "../warnings/standing.ts";
+import {
+  type ChangeRow,
+  heldUntil,
+  isOpen,
+  keptWithMove,
+  openChange,
+  pauseBounds,
+} from "./changes.ts";
 import type { SubscriptionRow } from "./events.ts";
-import { pauseCredit, type Standing, standingOf, waitingCharges, zoneOf } from "./leaving.ts";
+import {
+  openLeaving,
+  pauseCredit,
+  type Standing,
+  standingOf,
+  waitingCharges,
+  zoneOf,
+} from "./leaving.ts";
 import { paymentsUntil } from "./leaving-terms.ts";
 import {
   type Day,
@@ -79,16 +95,31 @@ export interface PauseStanding {
   charges: { title: string; amount: number }[];
   /** Its regular payments start then: until that day the provider can't pause it. */
   heldUntil: string | null;
+  /** A suspension keeps these payments stopped; for the member, any suspension of theirs. */
+  suspended: boolean;
+  /** Leaving on a day the provider may not have yet. */
+  leaving: boolean;
 }
 
 /** When a pause started, or starts. */
 export const pauseStart = (change: ChangeRow): string => change.pause_from ?? change.requested_at;
 
+/**
+ * The end of a pause that is theirs: a suspension (stage 180) keeps payments stopped past it, and those
+ * days are neither counted nor charged for. One that only a suspension made has the suspension's.
+ */
+export const ownEnd = (change: ChangeRow): string =>
+  (change.suspended ? (change.own_until ?? change.pause_until) : change.pause_until) as string;
+
 /** The end it has now: the one it was moved to, while the provider's answer to that is not known. */
 export function plannedEnd(change: ChangeRow): string {
-  const until = change.pause_until as string;
+  const end = ownEnd(change);
   const moving = change.move_outcome === "pending" || change.move_outcome === "unknown";
-  return moving && change.end_moved_to ? later(until, change.end_moved_to) : until;
+  if (!moving || !change.end_moved_to) return end;
+  return later(
+    end,
+    ownEnd({ ...change, pause_until: change.end_moved_to, ...keptWithMove(change) }),
+  );
 }
 
 /** The days a pause really took, or takes. */
@@ -179,6 +210,16 @@ export async function pauseReasons(db: Db, planObject: string): Promise<PauseRea
     .map(({ order: _order, ...reason }) => reason);
 }
 
+/** Whether a suspension is in the way (stage 180): one that stops payments, and for a member any. */
+async function suspendedNow(ctx: ReadContext, row: SubscriptionRow): Promise<boolean> {
+  const holder = row.holder_person_id;
+  if (!holder) return false;
+  if (await standingSuspension(ctx.db, holder, ctx.now)) return true;
+  if (ctx.principal.kind === "staff") return false;
+  const { reasons } = await personMay(ctx.db, holder, ctx.now);
+  return reasons.some((r) => r.kind === "suspended");
+}
+
 /** What `row` agreed to about pausing: kept on it, or else its plan's as it is now (ADR 2220). */
 async function termsOfRow(ctx: ReadContext, row: SubscriptionRow): Promise<PauseTerms | null> {
   const object = getObject(row.plan_object);
@@ -212,22 +253,25 @@ export async function pauseStanding(
   const db = ctx.db as Db;
   const { now } = ctx;
   const zone = await zoneOf(db);
-  const [terms, reasons, standing, held, changes, waiting, owes] = await Promise.all([
-    termsOfRow(ctx, row),
-    pauseReasons(db, row.plan_object),
-    standingOf(db, row, now),
-    heldUntil(ctx, row),
-    db
-      .selectFrom("core_subscription_change")
-      .selectAll()
-      .where("subscription_id", "=", row.id)
-      .where("kind", "=", "pause")
-      .where("state", "in", ["requested", "applied"])
-      .orderBy("requested_at", "desc")
-      .execute(),
-    waitingCharges(db, row.id, null),
-    row.payer_person_id ? debts(db, now, [row.payer_person_id]) : [],
-  ]);
+  const [terms, reasons, standing, held, changes, waiting, owes, suspended, leaving] =
+    await Promise.all([
+      termsOfRow(ctx, row),
+      pauseReasons(db, row.plan_object),
+      standingOf(db, row, now),
+      heldUntil(ctx, row),
+      db
+        .selectFrom("core_subscription_change")
+        .selectAll()
+        .where("subscription_id", "=", row.id)
+        .where("kind", "=", "pause")
+        .where("state", "in", ["requested", "applied"])
+        .orderBy("requested_at", "desc")
+        .execute(),
+      waitingCharges(db, row.id, null),
+      row.payer_person_id ? debts(db, now, [row.payer_person_id]) : [],
+      suspendedNow(ctx, row),
+      openLeaving(db, row.id),
+    ]);
   const { open } = await openChange(db, row.id, now);
   const running = row.state === "paused";
   // The one they are in: the last that started. None: it was paused at the provider.
@@ -277,6 +321,8 @@ export async function pauseStanding(
       : null,
     charges: waiting,
     heldUntil: held,
+    suspended,
+    leaving: leaving?.state === "leaving",
   };
 }
 
@@ -464,6 +510,7 @@ export type PauseStop =
   | "ending"
   | "change_open"
   | "paused_already"
+  | "suspended"
   | "over";
 
 export interface PauseRefusal {
@@ -500,6 +547,19 @@ export function lengthWords(terms: PauseTerms): string {
   return `${min} to ${count(max, unit)} at a time${steps}`;
 }
 
+/** Why a pause can't be started, ended or moved while they are suspended; null when they aren't. */
+export const suspendedStop = (s: PauseStanding): PauseRefusal | null =>
+  s.suspended
+    ? {
+        rule: "suspended",
+        message: s.you
+          ? "You can't change this while you're suspended. Message us about it."
+          : "They are suspended, which stops these payments. End the suspension on their page first.",
+        liftsOn: null,
+        owed: null,
+      }
+    : null;
+
 /** Why it can't be paused by anybody now, whatever the business's rules: what the provider refuses. */
 export function stateStop(s: PauseStanding, now: string): PauseRefusal | null {
   const { row, zone, terms } = s;
@@ -511,8 +571,10 @@ export function stateStop(s: PauseStanding, now: string): PauseRefusal | null {
   });
   const day = (iso: string) => formatDay(iso, { zone, weekday: "short", year: false });
   if (row.state === "ended" || row.state === "expired") return stop("over", "This has ended.");
+  const suspended = suspendedStop(s);
+  if (suspended) return suspended;
   if (!terms) return stop("no_pause", "This plan doesn't include pausing.");
-  if (flag(row.cancel_at_period_end) || row.cancel_at !== null) {
+  if (s.leaving || flag(row.cancel_at_period_end) || row.cancel_at !== null) {
     return stop("ending", "This is set to end. Keep it going first, then you can pause it.");
   }
   if (s.running || s.pause) return stop("paused_already", "This is paused already.");

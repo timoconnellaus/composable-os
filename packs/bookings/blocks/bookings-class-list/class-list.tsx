@@ -1,5 +1,5 @@
 // A class's list, for its coach and the desk (stage 31a step 7; stage 96 step 7): who is booked
-// and who waits, drawn by the generated ClassListView. On the class's own day it is the check-in:
+// and who waits (and who was asked about a place, and what they said), drawn by the generated ClassListView. On the class's own day it is the check-in:
 // a box to tick each name, which the host answers (who ticked first when two coaches tick at once,
 // whether the list is open yet). Nothing here shows what anyone paid with. "Health note" marks a
 // yes on someone's current health form (stage 44, decision 18), with the line written for coaches
@@ -16,9 +16,12 @@ import {
   ordinal,
   todayIn,
   viewerTimeZone,
+  waiterLine,
+  withAdultLine,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { useState } from "react";
+import { ClassMisses, type ClassMissHooks } from "../bookings-misses/class-misses.tsx";
 import { ClassGear } from "../bookings-one-to-one-parts/class-gear.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
@@ -26,7 +29,8 @@ import { FieldError } from "../ui-field/field.tsx";
 import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { ClassListView, type ClassListViewProps } from "./class-list-view.tsx";
 
-type Hooks = Pick<BookingsHooks, "useRoster" | "useMarkAttended" | "useUndoAttended">;
+type Hooks = Pick<BookingsHooks, "useRoster" | "useMarkAttended" | "useUndoAttended"> &
+  ClassMissHooks;
 type Roster = NonNullable<ReturnType<BookingsHooks["useRoster"]>["data"]>;
 
 /**
@@ -98,12 +102,12 @@ function TodayClasses({
 }
 
 /** The states of a booking on the list a coach ticks; cancelled and moved ones are not on it. */
-const ON_LIST = new Set(["booked", "attended", "no_show"]);
+const ON_LIST = new Set(["booked", "attended", "no_show", "no_show_excused"]);
 
 /** What a row says of a booking beside the name: came, did not come; nothing while booked. */
 function stateWords({ state, online }: { state: string | null; online: boolean }): string {
   if (state === "attended") return "Came";
-  if (state === "no_show") return "Did not come";
+  if (state === "no_show" || state === "no_show_excused") return "Did not come";
   // They are not in the room: nobody waits for them there (stage 154).
   return online ? t("gym.classes.joiningOnline") : "";
 }
@@ -127,7 +131,9 @@ export function classListProps(
   const zone = klass.timeZone;
   const booked = list.bookings.filter((b) => ON_LIST.has(b.state ?? ""));
   const waiting = list.bookings.filter((b) => b.state === "waiting");
-  const name = (b: Roster["bookings"][number]) => b.person?.name ?? "No name";
+  // "Leo, with Priya": the coach sees which adult is there for a child (stage 167).
+  const name = (b: Roster["bookings"][number]) =>
+    withAdultLine(b.person?.name ?? "No name", b.adult);
   const checkIn = dateIn(klass.startsAt, zone) === todayIn(zone) && klass.state !== "cancelled";
   return {
     checkIn,
@@ -148,6 +154,7 @@ export function classListProps(
           onHold: b.onHold === true,
           missing: missingLabel(list.needs, b),
           ...healthOf(b),
+          line: b.healthLine ?? undefined,
         })),
       },
       ...(waiting.length
@@ -164,6 +171,7 @@ export function classListProps(
                 onHold: b.onHold === true,
                 missing: missingLabel(list.needs, b),
                 ...healthOf(b),
+                line: [waiterLine(b, zone), b.healthLine].filter(Boolean).join(" · ") || undefined,
               })),
             },
           ]
@@ -234,6 +242,9 @@ export function ClassList({
         </Button>
       ) : null}
       <ClassListView {...props} />
+      <div className="px-4 pb-4 empty:hidden">
+        <ClassMisses bookings={bookings} classId={classId} />
+      </div>
       <div className="px-4 pb-4 empty:hidden">
         <ClassGear list={list.data} />
       </div>

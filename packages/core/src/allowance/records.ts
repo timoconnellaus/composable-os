@@ -17,7 +17,7 @@
 // against the counters as they are plus what the same call has already spent or given back.
 
 import { flag } from "@composable-os/db";
-import { CompiledQuery } from "kysely";
+import { CompiledQuery, sql } from "kysely";
 import { sortedJson } from "../ai/sorted-json.ts";
 import {
   type AllowanceRefusalDetails,
@@ -32,13 +32,13 @@ import { FIELD_TYPE_REGISTRY, formulaFromStorage } from "../fields/field-types.t
 import { getObject, listObjects } from "../fields/index.ts";
 import type { AllowanceDefinition, ObjectDefinition } from "../fields/types.ts";
 import { homeOf, mainLocation } from "../locations/home.ts";
-import type { HandlerContext, RecordRef } from "../operation.ts";
+import { asHostChange, type HandlerContext, type RecordRef } from "../operation.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { jsonList } from "../records/common.ts";
 import type { Mover, TransitionOutcome } from "../records/transitions.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { pausesPlanned } from "../subscriptions/pauses-planned.ts";
-import { localParts } from "../time/local.ts";
+import { localDay, localParts } from "../time/local.ts";
 import { buyableSource, orgReader, scopeOf, visibleSource } from "../visibility/index.ts";
 import {
   type HolderStorage,
@@ -57,6 +57,7 @@ import {
   isApart,
   periodOf,
 } from "./periods.ts";
+import { daysFrom, type Waiting, waitingOf, waitingStops } from "./starts.ts";
 
 type HolderDefinition = Extract<AllowanceDefinition, { kind: "holder" }>;
 type SpenderDefinition = Extract<AllowanceDefinition, { kind: "spender" }>;
@@ -204,6 +205,7 @@ export function holderStorage(object: ObjectDefinition): HolderStorage {
         ? { column: column(object.states.field), states: def.live }
         : undefined,
     emptyIsUnlimited: def.emptyIsUnlimited,
+    waitsForStaff: def.starts && def.from ? column(def.starts.on) : undefined,
   };
 }
 
@@ -379,7 +381,10 @@ export function holderTerms(object: ObjectDefinition): ReadonlySet<string> {
       }
     }
     if (target.apart) out.add(target.apart.uses.split(".")[0] as string);
+    if (target.takes) out.add(target.takes);
   }
+  if (def.starts) out.add(def.starts.on).add(def.starts.days);
+  if (def.within) out.add(def.within);
   return out;
 }
 
@@ -406,7 +411,7 @@ export async function holderTrash(
 // --- Spenders ------------------------------------------------------------------------------------
 
 /** A spender's open use: the holder, period and zone it counts in. */
-interface OpenUse {
+export interface OpenUse {
   id: string;
   object: string;
   record: string;
@@ -447,6 +452,11 @@ export async function assertSpenderDeletable(
 ): Promise<void> {
   const def = spenderOf(object);
   if (!def || !def.returnIn.length) return;
+  // One cancelled for a make-up keeps its use on purpose (ADR 2422): it may go.
+  if (def.makeUp) {
+    const state = (await readValues(ctx, object, id))?.[object.states?.field ?? ""];
+    if (def.returnIn.includes(String(state))) return;
+  }
   if (await openUse(ctx, { object: object.name, id })) {
     throw new ValidationError(
       `${object.label} holds a use of an allowance: move it to a state that gives the use back before deleting it`,
@@ -479,20 +489,67 @@ export interface Candidate {
   terms: StoredTerms;
   /** A pause of the subscription behind it that has not started: it pays for nothing in it. */
   away?: { from: string; until: string } | undefined;
+  /** Its days have not begun (ADR 2420). */
+  waiting: Waiting | null;
+}
+
+/**
+ * What a waiting holder already pays for that can still begin its days, by its times: where they
+ * will have to reach. Only what is still to come: something its person missed, or left too late to
+ * have it back, keeps its use and starts nothing. `except`: a use this write gives back.
+ */
+async function waitingFor(
+  ctx: DbContext,
+  def: HolderDefinition,
+  holder: RecordRef,
+  values: Values,
+  except: string | null,
+): Promise<Waiting | null> {
+  const waiting = waitingOf(def, values);
+  if (!waiting) return null;
+  const times: string[] = [];
+  for (const name of new Set(def.spendsOn.map((s) => s.object))) {
+    const spender = getObject(name);
+    const state = spender?.fields.find((f) => f.name === spender.states?.field);
+    const column = state ? viewColumnOf(state) : null;
+    const spends = spender ? spenderOf(spender) : null;
+    if (!spender || !spends || !column) continue;
+    const { rows } = await sql<{ first: string | null; last: string | null }>`
+      SELECT min(u.at) AS first, max(u.at) AS last FROM core_allowance_use u
+      JOIN ${sql.raw(spender.source)} s ON s.id = u.spender_id
+      WHERE u.object_type = ${holder.object} AND u.record_id = ${holder.id}
+        AND u.returned_at IS NULL AND u.spender_type = ${name}
+        AND u.id IS DISTINCT FROM CAST(${except} AS text)
+        AND s.${sql.raw(column)} IN (${sql.join(spends.spendIn)})`.execute(ctx.db);
+    for (const time of [iso(rows[0]?.first), iso(rows[0]?.last)]) if (time) times.push(time);
+  }
+  times.sort();
+  return { ...waiting, first: times[0] ?? null, last: times.at(-1) ?? null };
 }
 
 /**
  * The Person's holders that may pay for `spender`: one indexed query of their terms (by Person
  * and object), then each holder's record by id for its conditions. Any state: the reasons are
- * wanted.
+ * wanted. `except`: a use this write gives back, so it holds a waiting one to nothing.
  */
 export async function holdersOf(
   ctx: DbContext,
   spender: ObjectDefinition,
   personId: string,
+  except: string | null = null,
 ): Promise<Candidate[]> {
   const objects = payingObjects(spender);
-  if (!objects.length) return [];
+  return objects.length ? theirHolders(ctx, objects, personId, spender, except) : [];
+}
+
+/** The Person's holders of these objects, whatever they are for. */
+export async function theirHolders(
+  ctx: DbContext,
+  objects: readonly ObjectDefinition[],
+  personId: string,
+  spender?: ObjectDefinition,
+  except: string | null = null,
+): Promise<Candidate[]> {
   const rows = (await ctx.db
     .selectFrom("core_allowance")
     .selectAll()
@@ -513,7 +570,7 @@ export async function holdersOf(
     const values = row.trashed ? {} : await readValues(ctx, object, row.record_id);
     if (!values) continue;
     const def = holderOf(object) as HolderDefinition;
-    const on = def.spendsOn.filter((s) => s.object === spender.name);
+    const on = def.spendsOn.filter((s) => s.object === spender?.name);
     out.push({
       object,
       def,
@@ -521,6 +578,13 @@ export async function holdersOf(
       values: { ...values, ...(await relatedTerms(ctx, object, on, values)) },
       terms: fromTermsRow(row),
       away: away.get(`${object.name}:${row.record_id}`),
+      waiting: await waitingFor(
+        ctx,
+        def,
+        { object: object.name, id: row.record_id },
+        values,
+        except,
+      ),
     });
   }
   return out;
@@ -615,9 +679,18 @@ export function cannotPay(
   spender: ObjectDefinition,
   values: Values,
   at: string,
+  now: string,
   places: Places,
 ): AllowanceRefusalReason | null {
-  const { terms } = candidate;
+  const { terms, waiting } = candidate;
+  if (waiting && !terms.trashed && (terms.live || waiting.mode === "staff")) {
+    const stops = waitingStops(waiting, terms.validUntil, at, now, terms.zone);
+    // Told what it does not cover first: starting it would not help.
+    if (!coveringOf(candidate, spender, values, places)) {
+      return whyNotCovered(candidate, spender, values, places);
+    }
+    return stops;
+  }
   if (!terms.live || terms.trashed) return "not_live";
   const atDate = localParts(at, terms.zone).date;
   if ((terms.validFrom && at < terms.validFrom) || (terms.fromDate && atDate < terms.fromDate)) {
@@ -633,7 +706,20 @@ export function cannotPay(
   if (away && Date.parse(at) >= Date.parse(away.from) && Date.parse(at) < Date.parse(away.until)) {
     return "paused";
   }
-  if (coveringOf(candidate, spender, values, places)) return null;
+  if (coveringOf(candidate, spender, values, places)) {
+    const within = candidate.def.within ? Number(candidate.values[candidate.def.within] ?? 0) : 0;
+    return within > 0 && Date.parse(at) - Date.parse(now) > within * 3_600_000 ? "too_early" : null;
+  }
+  return whyNotCovered(candidate, spender, values, places);
+}
+
+/** Why none of its declarations covers the record: where it is, or what it is. */
+function whyNotCovered(
+  candidate: Candidate,
+  spender: ObjectDefinition,
+  values: Values,
+  places: Places,
+): AllowanceRefusalReason {
   // Only where it is stands in the way: said as such, with what does work there.
   return coveringOf(candidate, spender, values, places, { anywhere: true })
     ? "not_at_location"
@@ -723,23 +809,32 @@ async function plansThatCover(
     }));
 }
 
-/** The first of the holder's declarations that covers the record. */
-const coveringOf = (
-  candidate: Candidate,
+/** The first of a holder's declarations that covers the record, by the holder's own values. */
+export const covers = (
+  def: HolderDefinition,
   spender: ObjectDefinition,
   values: Values,
+  holder: { object: ObjectDefinition; values: Values },
   places: Places,
   { anywhere = false } = {},
 ) =>
-  candidate.def.spendsOn
+  def.spendsOn
     .filter((s) => s.object === spender.name)
     .find((s) =>
       s.when.every(
         (clause) =>
           (anywhere && clause.worksAt === true) ||
-          meets(clause, values, candidate.values, candidate.object, places),
+          meets(clause, values, holder.values, holder.object, places),
       ),
     );
+
+const coveringOf = (
+  candidate: Candidate,
+  spender: ObjectDefinition,
+  values: Values,
+  places: Places,
+  options: { anywhere?: boolean } = {},
+) => covers(candidate.def, spender, values, candidate, places, options);
 
 /** What the record is counted against when the holder counts its kind on its own (ADR 2182). */
 interface Apart {
@@ -748,7 +843,7 @@ interface Apart {
   uses: number | null;
 }
 
-function apartOf(
+export function apartOf(
   candidate: Candidate,
   spender: ObjectDefinition,
   values: Values,
@@ -805,17 +900,32 @@ function unitsOf(def: SpenderDefinition, values: Values): number {
   return Number.isFinite(n) && n > 0 ? n : 1;
 }
 
+/** How many of this holder's uses it takes: the holder's own number for its kind, else that. */
+function takesOf(
+  candidate: Candidate,
+  spender: ObjectDefinition,
+  values: Values,
+  places: Places,
+  units: number,
+): number {
+  const takes = coveringOf(candidate, spender, values, places)?.takes;
+  const n = takes ? Math.trunc(Number(candidate.values[takes] ?? 0)) : 0;
+  return Number.isFinite(n) && n > 0 ? n : units;
+}
+
 const END = "9999-12-31T23:59:59.999Z";
 
 /**
- * The order holders are spent in, when the host chooses (ADR 0494): an unlimited one first (it
- * costs nothing); then the one whose use would lapse first, the end of its period for a week or a
+ * The order holders are spent in, when the host chooses (ADR 0494): one whose days have begun
+ * before one still waiting to start (ADR 2420); an unlimited one first (it costs nothing); then the one whose use would lapse first, the end of its period for a week or a
  * month, its end for a total; then by object and id, so the choice is always the same.
  */
 function precedence(
   a: Candidate & { lapse: string; room: Room },
   b: Candidate & { lapse: string; room: Room },
 ) {
+  const waiting = Number(a.waiting !== null) - Number(b.waiting !== null);
+  if (waiting !== 0) return waiting;
   const unlimited = Number(b.room.uses === null) - Number(a.room.uses === null);
   if (unlimited !== 0) return unlimited;
   if (a.lapse !== b.lapse) return a.lapse < b.lapse ? -1 : 1;
@@ -823,7 +933,7 @@ function precedence(
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
-function lapseOf(candidate: Candidate, at: string, apart: Apart | null): string {
+export function lapseOf(candidate: Candidate, at: string, apart: Apart | null): string {
   const { terms } = candidate;
   const until =
     terms.validUntil ??
@@ -949,6 +1059,15 @@ const changedIn = (written: Values, before: Values | null, field: string) =>
   Object.hasOwn(written, field) &&
   sortedJson(written[field] ?? null) !== sortedJson(before?.[field] ?? null);
 
+/** Whether a repeat (ADR 2260) made this record, not its person. */
+const madeByRepeat = (object: ObjectDefinition, values: Values) =>
+  listObjects().some(
+    ({ extension, repeats }) =>
+      repeats !== undefined &&
+      `${extension}.${repeats.makes}` === object.name &&
+      present(values[repeats.link]),
+  );
+
 /**
  * Chooses the holder that pays and queues its spend (ADR 0494). `named` is the holder the spender
  * names (written now or stored); `prefer` one to try first and fall back from (a re-spend's).
@@ -979,8 +1098,14 @@ async function spendFor(
     .where("deleted_at", "is", null)
     .executeTakeFirst();
   if (!alive) throw refusal({ rule: "allowance", reason: "not_live" });
-  const units = unitsOf(def, values);
-  const candidates = await holdersOf(ctx, object, person);
+  const asked = unitsOf(def, values);
+  const held = await holdersOf(ctx, object, person, options.movedFrom);
+  // A make-up is spent on a class its person picks: a weekly booking never takes one by itself, on
+  // the class or on its waitlist (ADR 2422).
+  const candidates =
+    def.makeUp && !options.named && madeByRepeat(object, values)
+      ? held.filter((c) => c.object.name !== def.makeUp?.object)
+      : held;
   const places = await placesFor(ctx, person, candidates);
   const judged = await Promise.all(
     candidates.map(async (c) => {
@@ -988,22 +1113,13 @@ async function spendFor(
       return {
         ...c,
         apart,
-        reason: cannotPay(c, object, values, at, places),
+        units: takesOf(c, object, values, places, asked),
+        reason: cannotPay(c, object, values, at, ctx.now, places),
         room: await roomAt(ctx, c, at, apart),
         lapse: lapseOf(c, at, apart),
       };
     }),
   );
-  const cannot = async (c: (typeof judged)[number], reason: AllowanceRefusalReason) =>
-    refusal({
-      rule: "allowance",
-      reason,
-      object: c.object.name,
-      record: c.id,
-      ...(reason === "not_at_location"
-        ? { plans: await plansThatCover(ctx, person, c, object, values, places) }
-        : {}),
-    });
   // Every plan that would pay for it, where it is: the caller offers the one with more in it.
   const full = async (c: (typeof judged)[number]) =>
     refusal({
@@ -1018,28 +1134,50 @@ async function spendFor(
         ? { plans: await plansThatCover(ctx, person, c, object, values, places, PLANS_READ) }
         : {}),
     });
+  /** Refused by one of theirs, which is named, with what would pay when it does not cover this. */
+  const stopped = async (c: (typeof judged)[number], reason: AllowanceRefusalReason) => {
+    const title = c.values[c.object.titleField ?? ""];
+    return refusal({
+      rule: "allowance",
+      reason,
+      object: c.object.name,
+      record: c.id,
+      ...(typeof title === "string" && title ? { title } : {}),
+      ...(reason === "not_covered"
+        ? { covers: await (await import("./covers.ts")).whatCovers(ctx, object, values, person) }
+        : {}),
+      ...(reason === "not_at_location"
+        ? { plans: await plansThatCover(ctx, person, c, object, values, places) }
+        : {}),
+    });
+  };
   let chosen: (typeof judged)[number] | undefined;
   if (options.named) {
     chosen = judged.find((c) => c.id === options.named);
     if (!chosen) throw refusal({ rule: "allowance", reason: await notTheirs(ctx, options.named) });
-    if (chosen.reason) throw await cannot(chosen, chosen.reason);
-    if (!hasRoom(chosen.room, units)) throw await full(chosen);
+    if (chosen.reason) throw await stopped(chosen, chosen.reason);
+    if (!hasRoom(chosen.room, chosen.units)) throw await full(chosen);
   } else {
     const ordered = judged.sort(precedence);
     const covering = ordered.filter((c) => c.reason === null);
     if (!covering.length) {
-      const first = ordered[0];
-      throw first?.reason
-        ? await cannot(first, first.reason)
-        : refusal({ rule: "allowance", reason: "no_holder" });
+      // One that would do but for its days or its start says more than one for something else.
+      const first =
+        ordered.find((c) => c.reason !== "not_covered" && (c.terms.live || c.waiting)) ??
+        ordered[0];
+      if (first?.reason) throw await stopped(first, first.reason);
+      throw refusal({ rule: "allowance", reason: "no_holder" });
     }
-    const preferred = covering.find((c) => c.id === options.prefer && hasRoom(c.room, units));
-    chosen = preferred ?? covering.find((c) => hasRoom(c.room, units));
+    const preferred = covering.find((c) => c.id === options.prefer && hasRoom(c.room, c.units));
+    chosen = preferred ?? covering.find((c) => hasRoom(c.room, c.units));
     // Every holder that covers it is full: refused here, with the first's real numbers, never
     // left to the database (the dry run and the real run then agree).
     if (!chosen) throw await full(covering[0] as (typeof covering)[number]);
   }
   const holder = { object: chosen.object.name, id: chosen.id };
+  const { units } = chosen;
+  // Its first booking begins its days (ADR 2420), in this batch and before the use is written.
+  if (chosen.waiting?.mode === "booking") await startHolder(ctx, chosen, ctx.now);
   addPending(
     ctx,
     pendingKey(holder.object, holder.id, chosen.room.period.key, chosen.room.zone),
@@ -1064,6 +1202,28 @@ async function spendFor(
   return { holder: chosen.id, statements };
 }
 
+/** Begins a holder's days on the local day of `at`: its `from`, and its end, as the host. */
+export async function startHolder(ctx: HandlerContext, holder: Candidate, at: string) {
+  const { def, waiting } = holder;
+  if (!waiting || !def.from || !def.until) return;
+  if (!recordUpdate) throw new Error("allowance: the record writer is not set");
+  const span = daysFrom(at, waiting.days, holder.terms.zone);
+  const stored = (field: string, instant: string, offset: number) =>
+    holder.object.fields.find((f) => f.name === field)?.fieldType === "date"
+      ? localDay(at, holder.terms.zone, offset).date
+      : instant;
+  await recordUpdate(
+    asHostChange(ctx, { object: holder.object.name, id: holder.id }),
+    holder.object,
+    holder.id,
+    {
+      [def.from]: stored(def.from, span.from, 0),
+      [def.until]: stored(def.until, span.until, waiting.days - 1),
+    },
+    { by: "host" },
+  );
+}
+
 /** One of a Person's holders, as something that might pay for a spender not made yet. */
 export interface PayOption {
   object: string;
@@ -1072,6 +1232,10 @@ export interface PayOption {
   reason: AllowanceRefusalReason | null;
   /** Uses left in the period of the spender's time; null is unlimited. */
   left: number | null;
+  /** How many of its uses this one takes (ADR 2421). */
+  uses: number;
+  /** Its days have not begun: what begins them (ADR 2420). */
+  starts: Waiting["mode"] | null;
 }
 
 /**
@@ -1096,10 +1260,11 @@ export async function payOptions(
     candidates.map(async (c) => {
       const apart = apartOf(c, object, merged, places);
       const room = await roomAt(ctx, c, read.at, apart);
+      const uses = takesOf(c, object, merged, places, units);
       const reason =
-        cannotPay(c, object, merged, read.at, places) ??
-        (hasRoom(room, units) ? null : "no_uses_left");
-      return { ...c, reason, room, lapse: lapseOf(c, read.at, apart) };
+        cannotPay(c, object, merged, read.at, ctx.now, places) ??
+        (hasRoom(room, uses) ? null : "no_uses_left");
+      return { ...c, uses, reason, room, lapse: lapseOf(c, read.at, apart) };
     }),
   );
   return {
@@ -1111,6 +1276,8 @@ export async function payOptions(
         id: c.id,
         reason: c.reason,
         left: c.room.uses === null ? null : Math.max(c.room.uses - c.room.used, 0),
+        uses: c.uses,
+        starts: c.waiting?.mode ?? null,
       })),
   };
 }
@@ -1301,7 +1468,12 @@ export async function spenderWrite(
   }
   const owes = sourceOwed || isOwed(after);
   const spending = entering && !open && !isWaived(after) && !sourceWaived && !owes;
-  const respending = open !== null && !returning && repointed;
+  const holding = to ?? before?.[state];
+  const respending =
+    open !== null &&
+    !returning &&
+    repointed &&
+    !(def.makeUp && def.returnIn.includes(String(holding)));
   const fill = before === null || entering || repointed;
   const read = fill
     ? await readSpender(ctx, object, def, after, {
@@ -1345,7 +1517,26 @@ export async function spenderWrite(
   }
   const spenderValues = { ...after, ...values };
 
-  if (returning && open) statements.push(...giveBack(ctx, ref, open, by));
+  if (open && to !== undefined) {
+    // Someone who said in time that they can't come may get a make-up in its place (ADR 2422).
+    const back = def.makeUp
+      ? await (await import("./make-ups.ts")).settleMakeUp(ctx, object, ref, spenderValues, {
+          open,
+          to,
+          returning,
+        })
+      : returning;
+    if (back) statements.push(...giveBack(ctx, ref, open, by));
+    // The first time they come begins the days of a pass that waits for it (ADR 2420).
+    if (def.came.includes(to)) {
+      const person = String(spenderValues[def.person] ?? "");
+      const paid = (await holdersOf(ctx, object, person)).find((c) => c.id === open.record);
+      if (paid?.waiting?.mode === "visit") {
+        const { at } = await readSpender(ctx, object, def, spenderValues, { needAt: false });
+        await startHolder(ctx, paid, at < ctx.now ? at : ctx.now);
+      }
+    }
+  }
 
   // A holder named on a write that does not spend is checked now (ADR 0494): the Person's own.
   const namedNow =
@@ -1442,6 +1633,8 @@ export async function followSpenders(
         const ref = { object: spender.name, id: String(row.id) };
         const open = await openUse(ctx, ref);
         if (!open) continue;
+        // Cancelled for a make-up: the use it keeps is for the class as it was (ADR 2422).
+        if (def.returnIn.includes(String(values[spender.states.field]))) continue;
         const read = await readSpender(ctx, spender, def, values, {
           needAt: true,
           overrides: new Map([[id, after]]),

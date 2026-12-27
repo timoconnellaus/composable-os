@@ -117,7 +117,13 @@ export function PausingCard({ subscription: s }: { subscription: SubscriptionDat
           {pause && (
             <>
               <Line label="Paused from">{day(pause.startsOn)}</Line>
-              <Line label="Back on">{pause.backOn ? day(pause.backOn) : "No set end"}</Line>
+              <Line label="Back on">
+                {pause.backOn
+                  ? day(pause.backOn)
+                  : pause.suspended
+                    ? "When their suspension is over"
+                    : "No set end"}
+              </Line>
               {pause.special && <Line label="Reason">{pause.special}</Line>}
               {pause.pastRules && (
                 <Line label="Let past">{`The plan's rules said no. ${pause.pastRules.reason}`}</Line>

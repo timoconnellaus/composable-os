@@ -29,18 +29,32 @@ import {
 } from "@composable-os/client";
 import type { BookingsHooks, RulePassed } from "@composable-os/pack-bookings/client";
 import {
+  type AdultAnswer,
+  type AdultRefused,
+  adultAsk,
+  adultRule,
+  agreeFirstWords,
   classTime,
   missingLabel,
   ordinal,
   streamHex,
   takenLabel,
   viewerTimeZone,
+  waiterLine,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { type ReactNode, useEffect, useState } from "react";
 import { DeskGear } from "../bookings-one-to-one-parts/class-gear.tsx";
+import { AdultStep } from "../bookings-parts/adult-step.tsx";
 import { Button } from "../ui-button/button.tsx";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui-dialog/dialog.tsx";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "../ui-dialog/dialog.tsx";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -250,7 +264,7 @@ export type Sheet =
   | { dialog: "book" }
   | { dialog: "cancelClass" };
 
-const BOOKED = new Set(["booked", "attended", "no_show"]);
+const BOOKED = new Set(["booked", "attended", "no_show", "no_show_excused"]);
 const nameOf = (b: Booking) => b.person?.name ?? "No name";
 const firstName = (name: string) => name.split(" ")[0] ?? name;
 
@@ -295,7 +309,10 @@ export function sheetProps(
       ? {
           role: "button",
           tabIndex: 0,
-          "aria-label": `${nameOf(b)}: move or cancel`,
+          "aria-label":
+            b.state === "waiting"
+              ? t("gym.waitlist.rowMenu", { name: nameOf(b) })
+              : `${nameOf(b)}: move or cancel`,
           className: "self-stretch cursor-pointer",
           onClick: (event: { clientX: number; clientY: number }) =>
             on.rowMenu?.(b, { x: event.clientX, y: event.clientY }),
@@ -311,21 +328,30 @@ export function sheetProps(
           },
         }
       : undefined;
-  const row = (b: Booking, i: number, fact1: string) => ({
+  const row = (b: Booking, i: number, fact1: string, fact2 = "") => ({
     id: b.id,
     title: nameOf(b),
     fact1,
-    // When they booked is not on the host's list yet (stage 96 step 7's Status).
-    fact2: "",
+    // When they booked is not on the host's list yet (stage 96 step 7's Status). For a waiter,
+    // whether they were asked about a place, and what they said (stage 165).
+    fact2,
     onHold: b.onHold === true,
     missing: missingLabel(list.needs, b),
     divider: i > 0,
-    ...(BOOKED.has(b.state ?? "") && press(b) ? { workRowPress: press(b) } : {}),
+    ...((BOOKED.has(b.state ?? "") || b.state === "waiting") && press(b)
+      ? { workRowPress: press(b) }
+      : {}),
   });
   const bookedRows = booked.map((b, i) =>
-    row(b, i, b.state === "attended" ? "Came" : b.state === "no_show" ? "Did not come" : ""),
+    row(
+      b,
+      i,
+      b.state === "attended" ? "Came" : b.state?.startsWith("no_show") ? "Did not come" : "",
+    ),
   );
-  const waitingRows = waiting.map((b, i) => row(b, i, ordinal(i + 1)));
+  const waitingRows = waiting.map((b, i) =>
+    row(b, i, ordinal(i + 1), waiterLine(b, klass.timeZone)),
+  );
   const when = klass.startsAt ? classTime({ ...klass, endsAt: null }) : "";
   const next = waiting[0] ? nameOf(waiting[0]) : null;
   const dialog = sheet.dialog;
@@ -333,8 +359,7 @@ export function sheetProps(
   const chosen = on.member?.options.find((p) => p.id === on.member?.value);
   const cancelBy = dialog === "cancelPlace" ? sheet.booking.cancelBy : null;
   const late = dialog === "cancelPlace" && (!cancelBy || Date.parse(cancelBy) <= now);
-  const gives = (whose: string) =>
-    next ? ` ${whose}'s place goes to ${next}, 1st on the waitlist.` : "";
+  const gives = (whose: string) => (next ? ` ${next} is next in line for ${whose}'s place.` : "");
   return {
     open: dialog === null,
     // Late once the host's in-time point (cancelBy) has passed; the host still decides on the cancel.
@@ -378,10 +403,10 @@ export function sheetProps(
     summary:
       dialog === "cancelPlace"
         ? late
-          ? `${name} starts ${when}, so this is a late cancel: it still counts against ${firstName(who)}'s week.${gives(firstName(who))}`
-          : `${firstName(who)} gets the class back.${gives(firstName(who))}`
+          ? `${name} starts ${when}, so this is a late cancel. ${sheet.booking.lateSays ?? `It still counts against ${firstName(who)}'s week.`}${gives(firstName(who))}`
+          : `${firstName(who)} gets ${sheet.booking.makeUpIfCancelled ? "a make-up class" : "the class back"}.${gives(firstName(who))}`
         : dialog === "move"
-          ? `From ${name}, ${when}.${next ? ` The place there goes to ${next}, 1st on the waitlist.` : ""}`
+          ? `From ${name}, ${when}.${next ? ` ${next} is next in line for the place.` : ""}`
           : dialog === "book"
             ? `${when}. The class is full, so ${chosen?.name ?? "they"} join${chosen ? "s" : ""} the waitlist, ${ordinal(waiting.length + 1)}.`
             : `The ${booked.length} people booked and the ${waiting.length} waiting are cancelled with the class and told. Their places count against no one's week.`,
@@ -492,6 +517,8 @@ type SheetHooks = Pick<
   | "useFindPeople"
   | "useCancelClass"
   | "useAddBirthDate"
+  | "useOfferPlace"
+  | "useMoveUp"
   | "useGearPaid"
   | "useCurrency"
 >;
@@ -510,7 +537,10 @@ interface Aged {
   rules: AnywayRule[];
   tried: AnywayCall | undefined;
   action: string;
-  again: (anyway?: AnywayCall) => void;
+  again: (anyway?: AnywayCall, comes?: AdultAnswer) => void;
+  /** They can say here which adult comes with a child, or tick what is asked (stage 167). */
+  asksAdult?: boolean;
+  adult?: AdultRefused | null;
 }
 
 /** The week with a class's sheet open over it (the desk): the class's list, read from the host. */
@@ -551,6 +581,8 @@ function WeekWithSheet({
   const move = bookings.useMove();
   const bookFor = bookings.useBookFor();
   const cancelClass = bookings.useCancelClass();
+  const offerPlace = bookings.useOfferPlace();
+  const moveUp = bookings.useMoveUp();
   const [sheet, setSheet] = useState<Sheet>({ dialog: null });
   const [menu, setMenu] = useState<{ booking: Booking; x: number; y: number } | null>(null);
   const [reason, setReason] = useState("");
@@ -562,6 +594,8 @@ function WeekWithSheet({
   // Refused for their age, or for want of a date of birth: staff add it, or let them past.
   const [aged, setAged] = useState<Aged | null>(null);
   const [ageProblem, setAgeProblem] = useState<string | null>(null);
+  // An adult children are there with: cancelling theirs asks about the children's too.
+  const [leaving, setLeaving] = useState<{ booking: Booking; message: string } | null>(null);
   const addBirthDate = bookings.useAddBirthDate();
   const found = bookings.useFindPeople({ query });
   const refused = Boolean(list.error) && Boolean(onRefused);
@@ -577,6 +611,7 @@ function WeekWithSheet({
       </>
     );
   }
+  const firstWaiting = list.data.bookings.find((b) => b.state === "waiting");
   const ask = (next: Sheet) => {
     setMessage(null);
     setSheet(next);
@@ -588,16 +623,18 @@ function WeekWithSheet({
       message?: string;
       anyway?: AnywayRule | null;
       rules?: RulePassed[];
+      reason?: string;
+      adult?: Parameters<typeof adultAsk>[0]["adult"];
     }>,
     said: string,
     /** For what staff may do anyway: the dialog's title and button, and the call again. */
-    past?: Pick<Aged, "title" | "action" | "again" | "tried">,
+    past?: Pick<Aged, "title" | "action" | "again" | "tried" | "asksAdult">,
   ) => {
     setAgeProblem(null);
     try {
       const out = await answer;
       const refusal = ageRefusal(out);
-      const one = refusal?.rule ?? out.anyway;
+      const one = refusal?.rule ?? out.anyway ?? adultRule(out);
       // One rule that refused, or the gym's own rules the host says this passes (stage 153).
       const shown = out.result === "confirm" ? (out.rules ?? []) : [];
       const rules = one ? [one] : shown.map((rule) => rule.code);
@@ -611,14 +648,15 @@ function WeekWithSheet({
           personId: refusal && asksBirthDate(refusal) ? refusal.personId : null,
           name: refusal?.name ?? null,
           rules,
+          adult: past.asksAdult ? adultAsk(out) : null,
         });
         return;
       }
       setAged(null);
       setMessage("message" in out && out.message ? out.message : said);
       setSheet({ dialog: null });
-    } catch {
-      setMessage("That did not work. Try again.");
+    } catch (error) {
+      setMessage(agreeFirstWords(error) ?? "That did not work. Try again.");
     }
     await list.refetch?.();
   };
@@ -633,17 +671,55 @@ function WeekWithSheet({
         again: (past) => moveIt(b, toClassId, past),
       },
     );
-  const addToWaitlist = (personId: string, anyway?: AnywayCall): void =>
+  const offerTo = (b: Booking) =>
     void done(
-      bookFor.mutateAsync({ classId, personId, waitlist: true, ...(anyway ? { anyway } : {}) }),
+      offerPlace.mutateAsync({ bookingId: b.id }),
+      t("gym.waitlist.offered", { name: nameOf(b) }),
+    );
+  const putFirst = (b: Booking) =>
+    void done(
+      moveUp.mutateAsync({ bookingId: b.id }),
+      t("gym.waitlist.isFirst", { name: nameOf(b) }),
+    );
+  const addToWaitlist = (personId: string, anyway?: AnywayCall, comes: AdultAnswer = {}): void =>
+    void done(
+      bookFor.mutateAsync({
+        classId,
+        personId,
+        waitlist: true,
+        ...comes,
+        ...(anyway ? { anyway } : {}),
+      }),
       "On the waitlist.",
       {
         title: "Add to the waitlist",
         action: "Add anyway",
         tried: anyway,
-        again: (past) => addToWaitlist(personId, past),
+        asksAdult: true,
+        again: (past, more) => addToWaitlist(personId, past, { ...comes, ...more }),
       },
     );
+  // An adult's place children can't stay without (stage 167): both, or neither.
+  const cancelPlace = async (b: Booking, withChildren = false) => {
+    setLeaving(null);
+    const cancelling = cancelFor.mutateAsync({
+      bookingId: b.id,
+      ...(withChildren ? { withChildren } : {}),
+    });
+    const answer = await cancelling.catch(() => null);
+    if (answer?.result === "refused" && answer.reason === "adult_has_children") {
+      setSheet({ dialog: null });
+      // What each child's late cancel costs is said before the yes, as the adult's own is.
+      const costs = (list.data?.bookings ?? []).flatMap((child) =>
+        child.lateSays && child.person && child.adult?.personId === b.person?.id
+          ? [`${firstName(nameOf(child))}: ${child.lateSays}`]
+          : [],
+      );
+      setLeaving({ booking: b, message: [answer.message, ...costs].join(" ") });
+      return;
+    }
+    await done(cancelling, `${nameOf(b)}'s place is cancelled.`);
+  };
   const addDate = async (who: Aged, date: string) => {
     if (!who.personId) return;
     setAgeProblem(null);
@@ -668,8 +744,7 @@ function WeekWithSheet({
       busy,
       rowMenu: (booking, at) => setMenu({ booking, ...at }),
       ...(onDesk ? { bookSomeoneIn: onDesk } : {}),
-      cancelPlace: (b) =>
-        void done(cancelFor.mutateAsync({ bookingId: b.id }), `${nameOf(b)}'s place is cancelled.`),
+      cancelPlace: (b) => void cancelPlace(b),
       move: (b) => moveTo && moveIt(b, moveTo),
       book: () => member && addToWaitlist(member),
       cancelClass: () =>
@@ -713,15 +788,30 @@ function WeekWithSheet({
             <span aria-hidden="true" style={{ position: "fixed", left: menu.x, top: menu.y }} />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
-            <DropdownMenuItem onSelect={() => ask({ dialog: "move", booking: menu.booking })}>
-              Move to another class
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              variant="destructive"
-              onSelect={() => ask({ dialog: "cancelPlace", booking: menu.booking })}
-            >
-              Cancel place
-            </DropdownMenuItem>
+            {menu.booking.state === "waiting" ? (
+              <>
+                <DropdownMenuItem onSelect={() => offerTo(menu.booking)}>
+                  {t("gym.waitlist.offer")}
+                </DropdownMenuItem>
+                {menu.booking.id === firstWaiting?.id ? null : (
+                  <DropdownMenuItem onSelect={() => putFirst(menu.booking)}>
+                    {t("gym.waitlist.putFirst")}
+                  </DropdownMenuItem>
+                )}
+              </>
+            ) : (
+              <>
+                <DropdownMenuItem onSelect={() => ask({ dialog: "move", booking: menu.booking })}>
+                  Move to another class
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  variant="destructive"
+                  onSelect={() => ask({ dialog: "cancelPlace", booking: menu.booking })}
+                >
+                  Cancel place
+                </DropdownMenuItem>
+              </>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       ) : null}
@@ -747,7 +837,48 @@ function WeekWithSheet({
               problem={ageProblem}
               busy={busy || addBirthDate.isPending}
               onLetPast={(reason) => aged.again(passAlso(aged.tried, aged.rules, reason))}
-            />
+            >
+              {aged.adult ? (
+                <AdultStep
+                  key={aged.adult.reason}
+                  inside
+                  asked={aged.adult}
+                  busy={busy}
+                  continueLabel={t("gym.adult.andAdd")}
+                  onAnswer={(answer) => aged.again(aged.tried, answer)}
+                />
+              ) : null}
+            </LetPast>
+          </DialogContent>
+        </Dialog>
+      ) : null}
+      {leaving ? (
+        <Dialog open onOpenChange={(open) => (open ? null : setLeaving(null))}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>
+                {t("gym.adult.cancelTitle", { name: nameOf(leaving.booking) })}
+              </DialogTitle>
+              <DialogDescription>{leaving.message}</DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button
+                variant="outline"
+                className="max-md:h-11"
+                disabled={busy}
+                onClick={() => setLeaving(null)}
+              >
+                {t("gym.adult.keepBoth")}
+              </Button>
+              <Button
+                variant="destructive"
+                className="max-md:h-11"
+                disabled={busy}
+                onClick={() => void cancelPlace(leaving.booking, true)}
+              >
+                {t("gym.adult.cancelBoth")}
+              </Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
       ) : null}

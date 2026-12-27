@@ -53,6 +53,7 @@ function hostClient(
       mutationKey: [name],
       mutationFn: (input: unknown) => run(name, input, ctx),
     })) as ProgramsClient["mutation"],
+    call: ((name: string, input: unknown) => run(name, input, ctx)) as ProgramsClient["call"],
   };
 }
 
@@ -278,6 +279,18 @@ describe("the hooks against the host", () => {
         "useSalesPage",
         "useCreateExercise",
         "useCreateProgram",
+        // A client's tests and results, body scans with their file, and goals (stage 172); the
+        // host refuses a coach the private ones of anyone they are not with (ADR 2320).
+        "useGoals",
+        "useGoalWrites",
+        "useRemoveResult",
+        "useSaveResult",
+        "useScanFile",
+        "useScans",
+        "useScanWrites",
+        "useSendScanFile",
+        "useTests",
+        "useWorkoutResult",
         "useExercises",
         // The gym's day (settings.timezone, every pack role's since 2026-12-22).
         "useGymToday",
@@ -306,6 +319,17 @@ describe("the hooks against the host", () => {
         "useUpdateSet",
         "useVersions",
         "useWorkingCopy",
+        // A coach's clients' updates (stage 176): read, answered, excused and set up; not a whole
+        // plan's, which asks for programs:clients.
+        "useClientUpdates",
+        "useCoachUpdates",
+        "useExcuseUpdates",
+        "useMessageAboutUpdates",
+        "useMissedUpdates",
+        "useReplyToUpdate",
+        "useSaveUpdateSetUp",
+        "useUpdatePhoto",
+        "useUpdateSetUps",
       ].sort(),
     );
     // The bank is read whole; changing an exercise is refused (it only adds to it).

@@ -38,6 +38,9 @@ const router = createRouter({
   history: createHashHistory(),
   context: { screenHost },
   scrollRestoration: true,
+  // A link hovered or focused fetches its page's code, and asks again when it is opened.
+  defaultPreload: "intent",
+  defaultPreloadStaleTime: 0,
 });
 
 /** Shown over every screen once the host asks for newer screens (ADR 0417's upgrade_required). */

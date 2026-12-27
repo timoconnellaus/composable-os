@@ -6,8 +6,8 @@ import { StyleSheet, View } from "react-native";
 import { BackHeader } from "../native-base/back-header.tsx";
 import { Button } from "../native-base/button.tsx";
 import { Banner, Notice } from "../native-base/notice.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Screen } from "../native-base/screen.tsx";
-import { Skeleton } from "../native-base/skeleton.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
 
@@ -82,7 +82,7 @@ export function GroupsView({
           <BackHeader back={back} onBack={onBack} title={t("community.app.groups")} />
           {problem ? <Banner tone="attention" message={problem} /> : null}
           {groups === null ? (
-            <Skeleton label={t("community.app.groups")} />
+            <PageSkeleton shape="list" label={t("community.app.groups")} />
           ) : groups.length ? (
             <View style={styles.list}>
               {groups.map((group, i) => (

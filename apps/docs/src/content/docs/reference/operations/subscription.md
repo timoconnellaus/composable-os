@@ -67,8 +67,8 @@ Move a subscription to another plan of the same kind (a membership from 3 a week
 | `planId` | string | yes | min length 1, max length 64 | The plan to move to (a record of the same object) |
 | `priceId` | string |   | min length 1, max length 64 | Which of that plan's prices; needed when it has several |
 | `reason` | string |   | min length 1, max length 500, default `"Changed by the payer"` | Why |
-| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
-| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 12 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, no adult with a child, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"adult_needed"`, `"adult_full"`, `"adult_place"`, `"tick_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 16 | The rules you were shown: each refusal's code. Any other rule still refuses |
 | `anyway.reason` | string |   | max length 300 | Why, in your words |
 
 ### Output
@@ -1082,7 +1082,7 @@ What pausing a subscription takes, before anybody asks: whether it can be paused
 | `items[].terms.adds` | boolean | yes |   |   |
 | `items[].can` | boolean | yes |   | Whether the caller can pause it now, on `startsOn` |
 | `items[].refusal` | object or null | yes |   | What stops them, and when it lifts |
-| `items[].refusal.rule` | `"no_pause"`, `"pause_special"`, `"pause_owes"`, `"pause_first"`, `"pause_notice"`, `"pause_day"`, `"pause_length"`, `"pause_times"`, `"pause_limit"`, `"pause_staff"`, `"pause_not_started"`, `"ending"`, `"change_open"`, `"paused_already"`, `"over"` | yes |   |   |
+| `items[].refusal.rule` | `"no_pause"`, `"pause_special"`, `"pause_owes"`, `"pause_first"`, `"pause_notice"`, `"pause_day"`, `"pause_length"`, `"pause_times"`, `"pause_limit"`, `"pause_staff"`, `"pause_not_started"`, `"ending"`, `"change_open"`, `"paused_already"`, `"suspended"`, `"over"` | yes |   |   |
 | `items[].refusal.message` | string | yes |   | The rule, said to the person |
 | `items[].refusal.liftsOn` | string or null | yes |   | The first day the same pause could start |
 | `items[].refusal.owed` | object or null | yes |   |   |
@@ -1136,7 +1136,7 @@ What pausing a subscription takes, before anybody asks: whether it can be paused
 | `items[].chosen.left.length` | number or null | yes |   |   |
 | `items[].chosen.left.times` | number or null | yes |   |   |
 | `items[].chosen.refusals` | array of object | yes |   | Every rule these days break |
-| `items[].chosen.refusals[].rule` | `"no_pause"`, `"pause_special"`, `"pause_owes"`, `"pause_first"`, `"pause_notice"`, `"pause_day"`, `"pause_length"`, `"pause_times"`, `"pause_limit"`, `"pause_staff"`, `"pause_not_started"`, `"ending"`, `"change_open"`, `"paused_already"`, `"over"` | yes |   |   |
+| `items[].chosen.refusals[].rule` | `"no_pause"`, `"pause_special"`, `"pause_owes"`, `"pause_first"`, `"pause_notice"`, `"pause_day"`, `"pause_length"`, `"pause_times"`, `"pause_limit"`, `"pause_staff"`, `"pause_not_started"`, `"ending"`, `"change_open"`, `"paused_already"`, `"suspended"`, `"over"` | yes |   |   |
 | `items[].chosen.refusals[].message` | string | yes |   | The rule, said to the person |
 | `items[].chosen.refusals[].liftsOn` | string or null | yes |   | The first day the same pause could start |
 | `items[].chosen.refusals[].owed` | object or null | yes |   |   |
@@ -1152,7 +1152,8 @@ What pausing a subscription takes, before anybody asks: whether it can be paused
 | `items[].pause.changeId` | string | yes |   |   |
 | `items[].pause.state` | `"planned"`, `"paused"` | yes |   |   |
 | `items[].pause.startsOn` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` |   |
-| `items[].pause.backOn` | string or null | yes |   | Null: no set end |
+| `items[].pause.suspended` | boolean | yes |   | A suspension keeps it paused: nobody ends it or moves its end until that is over |
+| `items[].pause.backOn` | string or null | yes |   | Null: no set end, or the suspension's |
 | `items[].pause.special` | string or null | yes |   | The special reason, for the person and staff with subscriptions:manage |
 | `items[].pause.pastRules` | object or null | yes |   | What staff went past for it, and why |
 | `items[].pause.pastRules.rules` | array of string | yes |   |   |
@@ -1424,8 +1425,8 @@ Start a subscription to a plan (a record of an object sold every week, month or 
 | `agreements[].answers[].yes` | boolean | yes |   |   |
 | `agreements[].answers[].note` | string |   | max length 1000 |   |
 | `code` | string |   | min length 1, max length 64 | A promo code: refused when it does not apply to this plan for this person |
-| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
-| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 12 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, no adult with a child, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"adult_needed"`, `"adult_full"`, `"adult_place"`, `"tick_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 16 | The rules you were shown: each refusal's code. Any other rule still refuses |
 | `anyway.reason` | string |   | max length 300 | Why, in your words |
 | `leaveOutFees` | array of string |   | at most 10 | Staff only: joining fees not charged to this person, by id |
 | `startsOn` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | Start on a later day than today, within the days the business allows (`startChoice` of the quote): joining fees are taken now, and the first payment on that day |
@@ -1504,7 +1505,7 @@ Start a plan from the phone app, as the signed-in customer: as subscription.star
 
 ## subscription.unpause
 
-End a subscription's pause now, before its date: the payment provider resumes it and charges a new period from today, less what was paid for and not used, with the fee for the days it was paused; what it gives starts again once the provider confirms. Or withdraw a pause that has not started. A signed-in customer ends their own; staff any, with subscriptions:manage. A person decides, not an AI assistant.
+End a subscription's pause now, before its date: the payment provider resumes it and charges a new period from today, less what was paid for and not used, with the fee for the days it was paused; what it gives starts again once the provider confirms. Or withdraw a pause that has not started. Refused while a suspension stops their payments. A signed-in customer ends their own; staff any, with subscriptions:manage. A person decides, not an AI assistant.
 
 |  |  |
 | --- | --- |

@@ -33,9 +33,9 @@
     "ui-alert",
     "ui-page-layout",
     "ui-radio-group",
-    "ui-skeleton",
     "ui-textarea",
-    "web-birth-date"
+    "web-birth-date",
+    "ui-page-skeleton"
   ],
   "packages": {
     "@composable-os/client": "*",

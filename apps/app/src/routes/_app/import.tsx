@@ -1,12 +1,14 @@
 // CSV import (`/import?object=person|organisation`), reachable from the People and Organisations
-// list menus and the command palette.
+// list menus and search.
 import { createFileRoute } from "@tanstack/react-router";
 import { type ImportObject, ImportWizard } from "#/components/import/import-wizard";
+import { readsNothing } from "#/lib/page-reads";
 
 export const Route = createFileRoute("/_app/import")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "form" },
   validateSearch: (search: Record<string, unknown>): { object?: ImportObject } =>
     search.object === "person" || search.object === "organisation" ? { object: search.object } : {},
+  loader: readsNothing("the file to import is not chosen yet"),
   component: ImportPage,
 });
 

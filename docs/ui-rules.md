@@ -420,8 +420,7 @@ may not change them still see them.
 **Check:** each menu item other than Settings opens on the day's work; no set-up form sits in the
 menu; an area's line in Settings has the area's name; each day-to-day screen that has set-up links to
 it at the top right, and, signed in as each role, the link shows only to those allowed to change
-that set-up. In a product with no side menu (ADR 2700), a slice has a settings link of its
-own beside its places, and Settings lists the same pages.
+that set-up.
 
 **Example:** set-up is membership and pass types, class types, areas, booking rules, products and
 ticket types; the day's work is who holds what, today's classes, orders and this week's roster. A
@@ -521,10 +520,8 @@ reached from another has a link back that names it.
 while you are on any of them. A menu that shows other areas once Shop is opened breaks it, and so
 does a third level under Stock.
 
-**A product with no side menu** ([ADR 2700](adr/2700-one-side-menu-behind-a-switch.md)) may have its
-menu in slices, links across the top each with a sidebar of its own: what one person sees of a
-slice's menu is five items or fewer, a product with one slice shows no links, and a pack's screen
-names its slice (ADR 1080). A new screen has a place in both.
+**Every product has it** ([ADR 2700](adr/2700-one-side-menu-behind-a-switch.md)). One that wrote no
+side menu gets a plain one, an area for each of its places. A new screen has a place and a page.
 
 **Source:** the owner, 2026-12-26 (ADR 2700); before that, ADR 1080.
 
@@ -1037,17 +1034,24 @@ Tailwind reads as no file, so no class a block alone used was in the app.
 ### U54. A page opens finished, or as a skeleton in its own shape
 
 **Rule:** a page opens with its data in it, or shows a skeleton with the shape of what is coming
-(`PageSkeleton`; on a phone `Skeleton`, in `native-base`), in the same place and at the same width. It never shows waiting words
-("Loading…", "Please wait"), an empty area, or a body that moves when the data comes. A button that
-fetches more keeps its own words while it does.
+(`PageSkeleton`, on the web and on a phone), in the same place and at the same width. It never shows
+waiting words ("Loading…", "Please wait"), an empty area, or a body that moves when the data comes.
+A button that fetches more keeps its own words while it does.
+Words for what a person's own press is doing ("Saving…", "Opening the payment page…") stay.
 
 **Why:** a word on an empty page says nothing about what is coming, and the page then jumps into
 place around it. A skeleton shows what will be where.
 
 **Check:** `pnpm lint` refuses waiting words, and any words in an element always marked `aria-busy`
-(`scripts/rules/waiting.mjs`); a button that fetches more is `LoadMore`. A pack's screen names its
-shape (`screens.<key>.skeleton`): the extension check and the app's build refuse one without it. With the host slowed, open the page from the menu, with and
-without hovering first.
+or, on a phone, drawn as a progress bar, and "Checking…" and its like drawn while a read is pending
+(`scripts/rules/waiting.mjs`). A website's block uses
+`ui-page-skeleton`, a phone's `native-base/page-skeleton.tsx`; a button that fetches more is `LoadMore`. One of the app's own pages
+names its shape and what it reads as it opens on its route (`skeleton`, `opensWith`;
+`apps/app/src/lib/page-reads.ts`), and `pnpm lint` refuses one that doesn't (`scripts/rules/pages.mjs`).
+A pack's screen names its shape (`screens.<key>.skeleton`): the extension check and the app's build
+refuse one without it. `apps/app/e2e/pages-open.spec.ts` opens every page in the menu on a slowed
+host: it fails on waiting words, an empty page, a body that jumps, or a page that still waits after
+a hover has fetched it.
 
 **Example:** Pipelines opening as columns of grey cards that fill in passes. A page with only
 "Loading…" on it breaks this.

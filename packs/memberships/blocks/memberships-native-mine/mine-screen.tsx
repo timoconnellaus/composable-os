@@ -25,7 +25,7 @@ import {
   contractLeftWords,
   coolingOffClosedWords,
   coolOffProgressWords,
-  day,
+  daysOf,
   declinedWords,
   isLive,
   leavingNow,
@@ -45,6 +45,7 @@ import { useState } from "react";
 import { MySubscriptions } from "../native-account-subscriptions/subscriptions.tsx";
 import { Button } from "../native-base/button.tsx";
 import { List } from "../native-base/list.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Row } from "../native-base/row.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
@@ -208,11 +209,7 @@ export function MyMembershipsScreen({
   };
   return (
     <Screen title="My memberships">
-      {isPending ? (
-        <Text tone="muted" accessibilityRole="progressbar">
-          Loading your memberships…
-        </Text>
-      ) : null}
+      {isPending ? <PageSkeleton shape="list" label="your memberships" /> : null}
       {error ? <Text accessibilityRole="alert">We could not load your memberships.</Text> : null}
       {data ? (
         <List empty="You have no membership or pass yet.">{holdingRows(data.holdings)}</List>
@@ -363,14 +360,7 @@ function holdingRows(holdings: readonly Holding[]) {
     <Row
       key={h.id}
       title={h.title ?? ""}
-      detail={[
-        leftWords(h),
-        allowsWords(h),
-        worksWhere(h),
-        h.until ? `until ${day(h.until)}` : null,
-      ]
-        .filter(Boolean)
-        .join(" · ")}
+      detail={[leftWords(h), allowsWords(h), worksWhere(h), daysOf(h)].filter(Boolean).join(" · ")}
     />
   ));
 }

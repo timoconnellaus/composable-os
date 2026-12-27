@@ -232,7 +232,7 @@ async function movedTo(
   pause: NonNullable<PauseStanding["pause"]>,
   back: Day,
 ): Promise<SubscriptionPausing["chosen"]> {
-  if (back <= s.facts.today) return null;
+  if (back <= s.facts.today || s.suspended) return null;
   const terms = termsFor(own, reasonGiven(s, pause));
   const span = { from: judgedFrom(pause, s.zone), back };
   const { taken } = await chargedFor(ctx.db as Db, pause.id);
@@ -256,7 +256,7 @@ async function pauseTold(
   const from = dayAt(pauseStart(pause), zone);
   const end = dayAt(plannedEnd(pause), zone);
   const { taken } = await chargedFor(ctx.db as Db, pause.id);
-  const own = terms !== null && (staff || terms.who !== "staff");
+  const own = terms !== null && !s.suspended && (staff || terms.who !== "staff");
   // Whoever agreed to a special reason's days agrees to more of them.
   const lengths =
     running && terms && own && !pause.pause_special && !pause.pause_no_end
@@ -267,12 +267,15 @@ async function pauseTold(
     changeId: pause.id,
     state: running ? "paused" : "planned",
     startsOn: dateOf(from),
-    backOn: pause.pause_no_end ? null : dateOf(end),
+    // When payments start again is the suspension's to say, whatever day they had chosen.
+    suspended: pause.suspended,
+    backOn: pause.pause_no_end || pause.suspended ? null : dateOf(end),
     special: words ? pause.pause_special : null,
     pastRules: staff && words ? pastRules(pause.pause_let_past) : null,
     // What came of asking for it, for its end, and for another end.
     asked: pause.end_outcome ?? pause.move_outcome ?? pause.call_outcome,
-    atEnd: running && own && !pause.pause_no_end ? told(await figures(end)) : null,
+    atEnd:
+      running && own && !pause.pause_no_end && !pause.suspended ? told(await figures(end)) : null,
     endNow: running && own ? told(await figures(facts.today)) : null,
     canEnd: own,
     longer: await Promise.all(

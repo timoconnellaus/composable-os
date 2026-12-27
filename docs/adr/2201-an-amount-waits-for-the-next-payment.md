@@ -43,6 +43,11 @@ webhook is delivered.
 
 Money off a next payment (a negative amount) and paying one amount in several parts.
 
+## Note, 2026-12-25: the first rule that uses it (stage 164)
+
+A late cancel's and a no-show's fee is added with the rule `cancel_rule`, its occasion the booking and the
+moment it was missed ([ADR 2242](2242-settled-once-and-taken-back-whole.md)).
+
 ## Amended 2026-12-27 (stage 162)
 A pause's fee waits on a subscription that is paused, and is given to the provider before it starts
 again ([ADR 2222](2222-a-pauses-fee.md)).

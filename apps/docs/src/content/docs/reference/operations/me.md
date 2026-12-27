@@ -538,6 +538,9 @@ Everything booked for you and the children you act for, as a signed-in customer,
 | `entries[].person.id` | string | yes |   |   |
 | `entries[].person.self` | boolean | yes |   | Yours; otherwise a child's you act for |
 | `entries[].person.name` | string or null | yes |   | The child's first name; null for yours |
+| `entries[].with` | object or null | yes |   | Who comes with them, the adult with a child; null when nobody has to |
+| `entries[].with.self` | boolean | yes |   | You |
+| `entries[].with.name` | string | yes |   | Their first name |
 | `entries[].state` | `"booked"`, `"waiting"`, `"to_pay"`, `"came"`, `"missed"`, `"cancelled"`, `"called_off"` | yes |   | booked; waiting (on the waitlist); to_pay (held until paid); came; missed; cancelled (by you, shown once its time has passed); called_off (by the business) |
 | `entries[].section` | string or null | yes |   | The section of your account it is under (me.portal) |
 | `more` | boolean | yes |   | There were more than one answer holds: ask for fewer days |
@@ -1273,7 +1276,7 @@ Whether you, a signed-in customer, may come in right now, and if not the first r
 | `button` | boolean | yes |   |   |
 | `comeIn` | boolean | yes |   |   |
 | `reason` | object or null | yes |   |   |
-| `reason.code` | `"on_hold"`, `"paused"`, `"no_plan"`, `"not_here"`, `"closed"`, `"plan_hours"`, `"bookings_only"`, `"staffed_only"`, `"needs"`, `"birth_date_needed"`, `"too_young"`, `"sign_alone"`, `"sign"`, `"owing"` | yes |   |   |
+| `reason.code` | `"on_hold"`, `"paused"`, `"no_plan"`, `"not_here"`, `"closed"`, `"plan_hours"`, `"bookings_only"`, `"staffed_only"`, `"needs"`, `"birth_date_needed"`, `"too_young"`, `"with_adult"`, `"sign_alone"`, `"sign"`, `"owing"` | yes |   |   |
 | `reason.words` | string | yes |   |   |
 | `reason.step` | `"message"`, `"pay"`, `"sign"`, `"birth_date"`, `"book"`, `"plans"`, `"wait"`, `"health"` | yes |   |   |
 | `reason.from` | string or null | yes |   |   |
@@ -1314,7 +1317,7 @@ The door code, as a signed-in customer who may come in right now; otherwise the 
 | `showFor` | number or null | yes |   | Seconds |
 | `warning` | string or null | yes |   |   |
 | `reason` | object or null | yes |   |   |
-| `reason.code` | `"on_hold"`, `"paused"`, `"no_plan"`, `"not_here"`, `"closed"`, `"plan_hours"`, `"bookings_only"`, `"staffed_only"`, `"needs"`, `"birth_date_needed"`, `"too_young"`, `"sign_alone"`, `"sign"`, `"owing"` | yes |   |   |
+| `reason.code` | `"on_hold"`, `"paused"`, `"no_plan"`, `"not_here"`, `"closed"`, `"plan_hours"`, `"bookings_only"`, `"staffed_only"`, `"needs"`, `"birth_date_needed"`, `"too_young"`, `"with_adult"`, `"sign_alone"`, `"sign"`, `"owing"` | yes |   |   |
 | `reason.words` | string | yes |   |   |
 | `reason.step` | `"message"`, `"pay"`, `"sign"`, `"birth_date"`, `"book"`, `"plans"`, `"wait"`, `"health"` | yes |   |   |
 | `reason.from` | string or null | yes |   |   |
@@ -1933,3 +1936,72 @@ Change your own name or primary phone, as a signed-in customer. Only the fields 
 | `familyName` | string or null | yes |   |   |
 | `primaryEmail` | string or null | yes |   |   |
 | `primaryPhone` | string or null | yes |   |   |
+
+## me.warning.answer
+
+Tell the business your side of a warning you were given, or a child linked to you was. Staff who may put people on hold read it and can answer.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 | The warning (wrn_…) |
+| `words` | string | yes | min length 1, max length 2000 |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+
+## me.warnings
+
+The warnings, suspensions and set fees you were given, as a signed-in customer, or a child linked to you was, the newest first: which house rule, what you were told, until when, whether it was taken back, and what you and the business said since. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `customer` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `items` | array of object | yes |   |   |
+| `items[].id` | string | yes |   |   |
+| `items[].person` | object | yes |   |   |
+| `items[].person.id` | string | yes |   |   |
+| `items[].person.name` | string | yes |   |   |
+| `items[].person.self` | boolean | yes |   |   |
+| `items[].does` | `"warn"`, `"suspend"`, `"end"`, `"fee"` | yes |   |   |
+| `items[].about` | string or null | yes |   | The house rule, or the fee's name |
+| `items[].told` | string or null | yes |   |   |
+| `items[].at` | string | yes |   |   |
+| `items[].from` | string or null | yes |   |   |
+| `items[].until` | string or null | yes |   | When a suspension ends; null: when staff say |
+| `items[].live` | boolean | yes |   | It stops them booking and coming in now |
+| `items[].over` | boolean | yes |   | A suspension that has ended |
+| `items[].fee` | object or null | yes |   |   |
+| `items[].fee.amount` | number | yes |   |   |
+| `items[].fee.currency` | string | yes |   |   |
+| `items[].takenBackAt` | string or null | yes |   |   |
+| `items[].mayAnswer` | boolean | yes |   |   |
+| `items[].messages` | array of object | yes |   |   |
+| `items[].messages[].mine` | boolean | yes |   | You wrote it |
+| `items[].messages[].name` | string or null | yes |   | Who else on your side wrote it; null: you, or the business |
+| `items[].messages[].words` | string | yes |   |   |
+| `items[].messages[].at` | string | yes |   |   |

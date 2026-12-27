@@ -47,6 +47,8 @@ export interface Gateway {
   nextResume: "applied" | "refused" | "unknown" | "throw" | "pending" | "retryable" | "denied";
   /** Stage 44 step 7: how the next cancelSubscription goes at the gatekeeper (as nextChange). */
   nextCancel: "applied" | "refused" | "unknown" | "throw" | "pending" | "retryable" | "denied";
+  /** Until when an approval may be given, for a test whose clock is ahead of today. */
+  approvalsUntil?: string | undefined;
   /** The subscription whose cancel is refused, whatever `nextCancel` says, until it is cleared. */
   refuseCancelOf?: string | undefined;
   /** Stage 32b second review: what the provider's subscription reads as (getSubscription). */
@@ -294,7 +296,7 @@ export function paymentsDouble(events: () => Events, crm: () => CrmDb = () => db
           actionKind: `payments.${input.method}`,
           title: "x",
         };
-        // A cancel waiting for a person: submitted to the approval queue as the integration host
+        // A call waiting for a person: submitted to the approval queue as the integration host
         // submits one, so a test can reject it or let it expire.
         const waiting =
           how === "pending"
@@ -306,12 +308,12 @@ export function paymentsDouble(events: () => Events, crm: () => CrmDb = () => db
                 resourceTitle: "Payments with Fake provider",
                 action: gw.changes.length + 1000,
                 description: {
-                  title: "End a subscription now",
-                  description: "Cancel a subscription.",
+                  title: "Change a subscription",
+                  description: "Change a subscription.",
                   fields: [],
                   actionKind: {
-                    tag: "payments.subscription.cancel",
-                    label: "Cancel a subscription",
+                    tag: `payments.subscription.${input.method.replace("Subscription", "")}`,
+                    label: "Change a subscription",
                   },
                   autoApprovable: false,
                   descriptionIsComplete: true,
@@ -321,6 +323,13 @@ export function paymentsDouble(events: () => Events, crm: () => CrmDb = () => db
                 origin: { surface: "system", automationId: "system.orders" },
               })
             : null;
+        if (waiting?.decision === "review" && gw.approvalsUntil) {
+          await rawSql.run(
+            "UPDATE core_pending_action SET expires_at = ? WHERE id = ?",
+            gw.approvalsUntil,
+            waiting.pending.actionId,
+          );
+        }
         return {
           value:
             input.method === "openPortal"

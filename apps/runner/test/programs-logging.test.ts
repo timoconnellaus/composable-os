@@ -300,6 +300,7 @@ describe("the session log against the host", () => {
           return out;
         },
       })) as ProgramsClient["mutation"],
+      call: ((name: string, input: unknown) => run(name, input, ctx)) as ProgramsClient["call"],
     };
     return createProgramsHooks(
       {

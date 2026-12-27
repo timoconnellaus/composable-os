@@ -88,6 +88,9 @@ describe("default closed (criterion 1)", () => {
       // customer types an address. Nothing of the business is read.
       "address.pick",
       "address.suggest",
+      // Stage 167 (ADR 2270): what a class type or a room asks of an adult with a child, as the
+      // business published it; who may be named only for the caller or their child.
+      "ages.adults",
       // Stage 44 step 5 (ADR 0644 amended): the words of what a visitor is asked, no Person read.
       "agreement.guestVersions",
       // Stage 32b (ADR 0493): a customer's own pass or membership, its uses spent and left.
@@ -97,6 +100,12 @@ describe("default closed (criterion 1)", () => {
       // Stage 153 (ADR 2130): when they may take a place, and the limits they would pass.
       "capacity.entry",
       "capacity.get",
+      // Stage 159 (ADRs 2193 and 2194): their chat with the business, and with who looks after them.
+      "chat.get",
+      "chat.markRead",
+      "chat.mine",
+      "chat.report",
+      "chat.send",
       // Stage 30 step 5 (ADR 0675): the one-tap stop a stoppable email links to; turns off only.
       "contact.stop",
       // Stage 28 (ADR 0442): what the public reads of content, a customer reads too.
@@ -206,6 +215,9 @@ describe("default closed (criterion 1)", () => {
       "me.sessions.revoke",
       "me.signOut",
       "me.update",
+      // Stage 180 (ADR 2400): their own warnings and a child's, and their side of one.
+      "me.warning.answer",
+      "me.warnings",
       // Stage 42 (ADR 0476): a token for a video a record they may read shows them.
       "media.play",
       // Stage 28 (ADR 0444): a picture published content shows.
@@ -262,6 +274,8 @@ describe("default closed (criterion 1)", () => {
       "quote.view",
       // Stage 166 (ADR 2260): whether one of theirs may have a class every week.
       "repeat.may",
+      // Stage 176 (ADR 2362): a crisis line of the business's country, public already.
+      "settings.helpLine",
       // Stage 141 (ADR 0402, amended 2026-12-25): whether the business's phone app is light or dark.
       "settings.memberApp",
       // Stage 100 (ADR 0402, amended 2026-12-22): the organisation's time zone alone, its day.
@@ -298,8 +312,10 @@ describe("default closed (criterion 1)", () => {
       "subscription.quote",
       "subscription.resume",
       "subscription.start",
+      // Stage 165 (ADR 2250): a waiter's own yes or no to a place that came free.
       "subscription.startInApp",
       "subscription.unpause",
+      "waitlist.answer",
       // Stage 31a step 5 (ADR 0520): a waiter's own place in the queue.
       "waitlist.position",
       // Stage 179 (ADR 2392): numbers the business states in its own words (free cancel time).
@@ -310,6 +326,9 @@ describe("default closed (criterion 1)", () => {
       // ADR 1690: the same two for a visitor, on a public form or the shop checkout.
       "address.pick",
       "address.suggest",
+      // Stage 167 (ADR 2270): what a class type or a room asks of an adult with a child, as the
+      // business published it. A visitor may name nobody and is told no names.
+      "ages.adults",
       // Stage 44 step 5 (ADR 0644 amended): the words of what a visitor is asked to agree to.
       "agreement.guestVersions",
       // Stage 153 (ADR 2130): when a place may be taken by someone holding nothing.
@@ -648,18 +667,31 @@ describe("the closed handler context (ADR 0413)", () => {
       // ADR 1690: the day's count of lookups, in the business's own core table.
       "address.pick",
       "address.suggest",
+      // Stage 167 (ADR 2270): the business's age settings and a child's linked adults, first names
+      // only, once the caller is the child, their parent or staff who see them.
+      "ages.adults",
       // Stage 44 step 5 (ADR 0644 amended): the versions a guest may be asked, from core tables.
       "agreement.guestVersions",
       // Stage 32b (ADR 0493): it reads a holder's counters once the seam shows the holder.
       "allowance.get",
       // Stage 32b review (ADR 0513): allowance.get for up to 50 of a customer's own holders at once.
       "allowance.list",
+      // Stage 182 (ADR 2422): the make-up of a booking the seam showed them first.
+      "allowance.makeUp",
       // Stage 152 (ADR 2122): the counters of what a person holds, before a booking is made; the
       // person is the caller or their child, and the seam decides which holders are shown.
       "allowance.options",
       // Stage 179 (ADR 2390): what the caller, or their child, said last time and the plans they
       // hold that make a thing free, for a record the seam shows them.
       "bring.options",
+      // Stage 159 (ADRs 2193 and 2194): a person's own chats, each asked again who may read it; and
+      // how a group's chats stand, for a pack's tool.
+      "chat.get",
+      "chat.markRead",
+      "chat.mine",
+      "chat.report",
+      "chat.send",
+      "circle.chats",
       // Stage 149 (ADR 2090): plans, the child mark and replies nobody lists.
       "circle.going",
       "circle.pictures",
@@ -800,9 +832,15 @@ describe("the closed handler context (ADR 0413)", () => {
       "me.sessions.list",
       "me.sessions.revoke",
       "me.signOut",
+      "me.warning.answer",
+      "me.warnings",
       // Stage 42 (ADR 0476) and stage 28 (ADR 0444): they read which records show an item.
       "media.play",
       "media.serve",
+      // Stage 164 (ADR 2240): the free ones and the misses are counted from core tables, for the
+      // caller, or a child they act for, only.
+      "misses.mine",
+      "misses.preview",
       // Stage 157 (ADR 2170): what something needs, and whether they or their child have it.
       "needs.check",
       // Stage 145 (ADR 2050): the hours and the closed dates; rooms go through the seam.
@@ -854,6 +892,8 @@ describe("the closed handler context (ADR 0413)", () => {
       "quote.decline",
       // Stage 35 step 8 (ADR 1640): the quote read by its link, without an account.
       "quote.view",
+      // Stage 172 (ADR 2320): whether the caller is an adult to keep a private record for.
+      "record.adultMayKeep",
       // Stage 166 (ADR 2260): whether one of theirs may have a class every week.
       "repeat.may",
       // Stage 158 (ADR 2181): a room's free times read its hours, claims and closures, core tables.
@@ -867,6 +907,8 @@ describe("the closed handler context (ADR 0413)", () => {
       // A picture of the library for a slide (issue #851), read org-wide as media.serve reads it.
       "screen.picture",
       "screen.select",
+      // Stage 176 (ADR 2362): one row of core_settings, the country, for its crisis line.
+      "settings.helpLine",
       // Stage 141 (ADR 2011): one row of core_settings, the phone app's look, and what is offered.
       "settings.memberApp",
       // Stage 100 (ADR 0402, amended 2026-12-22): one row of core_settings, the time zone.
@@ -909,6 +951,8 @@ describe("the closed handler context (ADR 0413)", () => {
       "subscription.unpause",
       // The check-in tablet (stage 169, ADR 2293): who a code is, their visit and their booking.
       "visit.arrive",
+      // Stage 165 (ADR 2250): writes as the host, after the seam shows the waiter's own booking.
+      "waitlist.answer",
       // Stage 31a step 5 (ADR 0520): counts the class's waiters after the seam shows the booking.
       "waitlist.position",
       // Stage 179 (ADR 2392): the settings a pack lets its business's words state, read as words.

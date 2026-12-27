@@ -1,5 +1,5 @@
 // `places.mine` (stage 79 step 5, ADR 1000): the caller's menu, decided by the host. The app's
-// sidebar, a place's tab strip, the command palette (step 7), Settings → Your business (step 11)
+// side menu, a place's tab strip, search (step 7), Settings → Your business (step 11)
 // and the fixed-role shell (step 12) render this answer and nothing else.
 //
 // It reads the client's preset (`currentProduct`, code: no statement), the account's rights and
@@ -60,6 +60,7 @@ import { suggestedContactList } from "./suggestions.ts";
 import { taskCreate, taskListMine } from "./task.ts";
 import { todayGet } from "./today.ts";
 import { isManager } from "./user-places.ts";
+import { warningSettingsGet, warningSettingsUpdate } from "./warning.ts";
 
 const partOut = z.object({
   kind: z.enum(["screen", "list", "core"]),
@@ -187,14 +188,13 @@ const placesOut = z.object({
    */
   glossary: z.record(z.string(), z.object({ one: z.string(), other: z.string() })),
   /**
-   * The place everyone lands on (Today), the first link across the top, in a product with slices
+   * The place everyone lands on (Today), in a product with slices
    * (stage 86 Part B, ADR 1080); null in one without.
    */
   landing: z.string().nullable(),
   /**
    * The caller's slices, in the product's order: each the keys of the caller's places in it, its
-   * settings link and the packs its places hold. Empty in a product without slices. Two or more
-   * are links across the top; with one, there are none (U29).
+   * settings link and the packs its places hold. Empty in a product without slices.
    */
   slices: z.array(
     z.object({
@@ -246,8 +246,8 @@ const placesOut = z.object({
    */
   leftOut: z.array(z.string()),
   /**
-   * The one side menu (ADR 2700), for a business whose switch is on: `places` arranged into areas
-   * and pages, opening nothing they do not. Absent while the switch is off.
+   * The one side menu (ADR 2700): `places` arranged into areas and pages, opening nothing they do
+   * not. Absent for anyone but a person.
    */
   side: sideOut.optional(),
 });
@@ -304,6 +304,10 @@ const CORE_SETTINGS_GATES: Readonly<Record<string, { reads: AnyOperation; writes
     },
     ages: { reads: agesSettings as AnyOperation, writes: agesUpdateSettings as AnyOperation },
     proof: { reads: proofKinds as AnyOperation, writes: proofKindSave as AnyOperation },
+    warnings: {
+      reads: warningSettingsGet as AnyOperation,
+      writes: warningSettingsUpdate as AnyOperation,
+    },
     notes: { reads: noteKindsList as AnyOperation, writes: noteKindsSave as AnyOperation },
     duplicates: {
       reads: duplicateSettings as AnyOperation,
@@ -401,6 +405,7 @@ function offersOf(
   let anyAges = false;
   let anyWho = false;
   let anyDoor = false;
+  let anyRules = false;
   for (const row of rows) {
     let manifest: ExtensionManifest;
     try {
@@ -412,6 +417,7 @@ function offersOf(
     for (const [name, object] of Object.entries(manifest.objects ?? {})) {
       const ref = `${row.id}.${name}`;
       if (object.ages) anyAges = true;
+      if (object.houseRules) anyRules = true;
       if (object.whoCan) anyWho = true;
       if (hasDoor(object)) anyDoor = true;
       if (object.navigation === "settings") {
@@ -490,11 +496,12 @@ function offersOf(
     }
   }
   // Ages, and proof for a price, are for a business with something to set them on (ADRs 2041 and
-  // 2301), and getting in is for one people come to (ADR 2290), as health holds are (stage 177): a
-  // trades business has none of them.
+  // 2301), and getting in is for one people come to (ADR 2290), as health holds are (stage 177).
+  // Warnings are for one with house rules (ADR 2400). A trades business has none of them.
   if (!anyWho) offers.delete("proofs");
   const none = new Set([
     ...(anyAges ? [] : ["ages"]),
+    ...(anyRules ? [] : ["warnings"]),
     ...(anyWho ? [] : ["proof"]),
     ...(anyDoor ? [] : ["gettingIn", "health"]),
   ]);
@@ -509,8 +516,8 @@ export const placesMine = defineOperation({
   description:
     "The signed-in person's menu in the admin: the places their role sees, in the business's " +
     "order and words, each with its tabs (a pack screen, a list or a core page, with its route), " +
-    "how they group into the business's slices (the links across the top: each slice's places, " +
-    "its settings link and its packs; the landing place; the places across every slice), " +
+    "how they group into the business's slices (each slice's places, its settings link and its " +
+    "packs; the landing place; the places across every slice), the side menu made of them, " +
     "Settings → Your business grouped by the same places, and for an admin the pages of " +
     "Settings → Platform the product shows, with the addresses of the host's own pages the " +
     "product leaves out. Only what is installed and the " +
@@ -568,12 +575,11 @@ export const placesMine = defineOperation({
     const isAdmin = ctx.user.role === "admin" && !packRole;
     const places = buildPlaces({ menu, role, packRole, offers });
     const platform = buildPlatform(menu, isAdmin, ai);
-    const sideMenu = menu?.sideMenu;
     // A manager is a member with more granted (ADR 2461): the side menu may arrange theirs its own way.
     const manager =
       !packRole &&
       ctx.user.role === "member" &&
-      sideMenu?.roles[SIDE_MANAGER] !== undefined &&
+      menu?.sideMenu?.roles[SIDE_MANAGER] !== undefined &&
       (await isManager(ctx.db, ctx.user.id));
     return {
       preset: product?.id ?? null,
@@ -584,29 +590,25 @@ export const placesMine = defineOperation({
       settings: business,
       platform,
       leftOut: pagesLeftOut(menu, ai),
-      ...(menu && sideMenu
-        ? {
-            side: buildSideMenu({
-              menu: { ...menu, sideMenu },
-              role: manager ? SIDE_MANAGER : role,
-              packRole,
-              offers,
-              places,
-              settings: business,
-              platform,
-              isAdmin,
-              mayCreate: (what) => {
-                const own = CREATES[what as keyof typeof CREATES];
-                return own
-                  ? personMayCall(own as AnyOperation, ctx.user, rights)
-                  : personMayCall(recordCreate as AnyOperation, ctx.user, rights, {
-                      object: what,
-                      values: {},
-                    });
-              },
-            }),
-          }
-        : {}),
+      side: buildSideMenu({
+        menu,
+        role: manager ? SIDE_MANAGER : role,
+        packRole,
+        offers,
+        places,
+        settings: business,
+        platform,
+        isAdmin,
+        mayCreate: (what) => {
+          const own = CREATES[what as keyof typeof CREATES];
+          return own
+            ? personMayCall(own as AnyOperation, ctx.user, rights)
+            : personMayCall(recordCreate as AnyOperation, ctx.user, rights, {
+                object: what,
+                values: {},
+              });
+        },
+      }),
     };
   },
 });

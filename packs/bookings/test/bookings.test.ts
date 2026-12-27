@@ -5,9 +5,11 @@
 // should and passes on what the host answered. The host's rules themselves (windows by its clock,
 // places refused by the database, a spend and its give-back) are tested against the real host in
 // apps/runner/test/bookings.test.ts, which runs this same pack in the sandbox.
+
 import { createTestHost, ExtensionToolError } from "@composable-os/sdk/testing";
 import { describe, expect, it } from "vitest";
 import bookings from "../index.ts";
+import { MAKE_UP_SPEC } from "../make-ups.ts";
 import { localMidnight } from "../tools.ts";
 
 const STAFF = { kind: "staff", userId: "usr_desk", name: "Desk" } as const;
@@ -162,6 +164,11 @@ describe("bookings pack (test host)", () => {
       "class",
       "closure",
       "booking",
+      // Stage 182: a class to use in place of one they missed, and the terms one may end with.
+      "makeup",
+      "term",
+      // Stage 165: somebody who asked to be told if a place opens in a full class.
+      "placebell",
       // Stage 166 (ADR 2260): the same class every week.
       "repeat",
       // Stage 157 (ADR 2172): somebody asking for a place, in a class type that is asked for.
@@ -187,16 +194,35 @@ describe("bookings pack (test host)", () => {
       "opensMinute",
       "closesMinutes",
       "lateMinutes",
+      "nightBeforeMinute",
+      "nightCutoffMinute",
+      "afterFree",
+      "lateFee",
+      "noShowFee",
       "promotionMinutes",
+      // Stage 165: what happens to a place that comes free.
+      "waitlistWay",
+      "answerMinutes",
+      "waitlistMost",
       "reminderMinutes",
       "dropInPrice",
       "staffOnly",
       // Whose places are asked for (stage 157, ADR 2172).
       "askFirst",
+      // Missed classes made up (stage 182).
+      "makeUps",
+      "makeUpIn",
       // Who it is for (stage 144, ADR 2041).
       "agesFrom",
       "agesTo",
       "agesIn",
+      // An adult with a child, what is ticked, and people who only watch (stage 167, ADR 2270).
+      "adultUnder",
+      "adultMost",
+      "adultPlace",
+      "bookingTick",
+      "watchers",
+      "watchersNote",
       // What to bring (stage 179).
       "gear",
       "goodToKnow",
@@ -233,7 +259,7 @@ describe("bookings pack (test host)", () => {
     expect(booking?.claims).toMatchObject({
       on: "class",
       held: ["pending"],
-      confirmed: ["booked", "attended", "no_show"],
+      confirmed: ["booked", "attended", "no_show", "no_show_excused"],
     });
     expect(booking?.unique).toEqual([
       {
@@ -274,7 +300,7 @@ describe("bookings pack (test host)", () => {
     expect(states?.follows).toEqual({
       relation: "class",
       when: { cancelled: "cancelled_by_us" },
-      from: ["booked", "waiting", "pending", "attended", "no_show", "late_cancelled"],
+      from: ["booked", "waiting", "pending", "attended", "no_show", "late_cancelled", "lost"],
     });
     // A member joins a waitlist (step 5, the host checks the class is full); nothing a customer
     // does creates a booking held while paying (step 8).
@@ -319,12 +345,16 @@ describe("bookings pack (test host)", () => {
         person: "person",
         holder: "holder",
         spendIn: ["booked"],
-        returnIn: ["cancelled", "excused", "cancelled_by_us", "moved"],
+        returnIn: ["cancelled", "excused", "no_show_excused", "cancelled_by_us", "moved"],
         at: "class.startsAt",
         copy: { classType: "class.classType", location: "class.location" },
         local: { weekday: "weekday", minute: "minute", zone: "class.timezone" },
         movedFrom: { field: "movedFrom", state: "moved" },
-        paidBy: ["memberships.membership", "memberships.pass"],
+        // Its own make-up classes too (stage 182).
+        paidBy: ["memberships.membership", "memberships.pass", "bookings.makeup"],
+        // Coming is what starts a pass that starts at the first visit.
+        came: ["attended"],
+        makeUp: MAKE_UP_SPEC,
         waived: "paidOtherwise",
         // A membership ended by cooling off cancels its bookings ahead as the gym's (ADR 0647).
         released: "cancelled_by_us",
@@ -333,9 +363,20 @@ describe("bookings pack (test host)", () => {
     // A member writes the class, the state (a cancel) and the holder they choose; never what
     // pays for it or whether it spends.
     // And what they say about the gear it needs (stage 179); the host prices it.
-    expect(booking?.customer?.write).toEqual(["class", "state", "holder", "online", "gear"]);
+    expect(booking?.customer?.write).toEqual([
+      "class",
+      "state",
+      "holder",
+      "online",
+      "gear",
+      // Who comes with a child, their gear, and what was ticked (stage 167): the host checks each.
+      "adult",
+      "adultName",
+      "adultGear",
+      "ticked",
+    ]);
     // Which class and which holder are set when it is made, never after (ADR 0507).
-    expect(booking?.customer?.createOnly).toEqual(["class", "holder", "online"]);
+    expect(booking?.customer?.createOnly).toEqual(["class", "holder", "online", "ticked"]);
   });
 
   it("grants record and my operations by object only, and keeps the booking rules a person's", () => {
@@ -355,6 +396,9 @@ describe("bookings pack (test host)", () => {
       "repeat.left",
       "duplicate.check",
       "waitlist.position",
+      "waitlist.answer",
+      "waitlist.offer",
+      "waitlist.moveUp",
       "me.family",
       // The messages (step 9): a child's live guardians, a drop-in's order, the pack's settings,
       // and the staff notice. No record.* or my.* operation (granted by object).
@@ -366,10 +410,17 @@ describe("bookings pack (test host)", () => {
       "agreement.listHealthNotes",
       // Its "On hold" mark (stage 146).
       "person.may",
+      // What a class or a room asks of an adult with a child, and who can come (stage 167).
+      "ages.adults",
       "staffing.free",
       "staffing.week",
       // One to ones (stage 152): what would pay, and who gives one, on its set-up screen.
       "allowance.options",
+      // Make-ups (stage 182): what saying they can't come gives, whose are still to use, and the
+      // business's own clock for a last day.
+      "allowance.makeUp",
+      "allowance.list",
+      "settings.timezone",
       "staffing.qualify",
       "staffing.qualifications",
       "staffing.hours.list",
@@ -395,6 +446,10 @@ describe("bookings pack (test host)", () => {
       "rooms.passes",
       "rooms.week",
       "rooms.check",
+      "misses.preview",
+      "misses.mine",
+      "misses.letOff",
+      "order.settings.get",
     ]);
     const rules = m.objects.classtype?.fields ?? {};
     for (const name of [
@@ -448,9 +503,13 @@ describe("bookings pack (test host)", () => {
       ["buy", ["customer", "public"], "write"],
       ["cancel", ["customer"], "write"],
       ["leaveWaitlist", ["customer"], "write"],
+      // Stage 165: yes or no to a place, and the bell on a full class.
+      ["answerFreePlace", ["customer"], "write"],
+      ["tellMeIfPlaceOpens", ["customer"], "write"],
       ["mine", ["customer"], "read"],
       ["going", ["customer"], "read"],
       ["joinLink", ["customer"], "read"],
+      ["myMisses", ["customer"], "read"],
       ["family", ["customer"], "read"],
       // One to ones a member books (stage 152).
       ["oneToOnes", ["customer", "public"], "read"],
@@ -490,6 +549,13 @@ describe("bookings pack (test host)", () => {
       ["repeatFollow", ["customer"], "write"],
       ["changeOptions", ["customer"], "read"],
       ["change", ["customer"], "write"],
+      // Stage 182: their make-up classes, the classes that take one, and what pays for a class.
+      ["makeUps", ["customer"], "read"],
+      ["makeUpClasses", ["customer"], "read"],
+      ["payWith", ["customer"], "read"],
+      // Stage 167: the adult with a child, asked for and changed.
+      ["withAdult", ["staff", "customer"], "read"],
+      ["setAdult", ["staff", "customer"], "write"],
     ]);
     // A parent or guardian staff linked reads and books for the child (ADR 0540).
     expect(m.objects.booking?.customer?.guardians).toEqual({ write: true, madeBy: "madeBy" });
@@ -557,7 +623,8 @@ describe("bookings pack (test host)", () => {
 
   it("declares a waitlist on the booking's place, stopping at the class type's or the org's time", () => {
     const m = host().manifest;
-    expect(m.objects.booking?.claims?.waitlist).toEqual({
+    // What a business chooses about it is in waitlist-ways.test.ts.
+    expect(m.objects.booking?.claims?.waitlist).toMatchObject({
       state: "waiting",
       promote: "booked",
       until: {
@@ -672,16 +739,23 @@ describe("bookings pack (test host)", () => {
     const free = host({
       "my.create": () => dup(),
       "my.list": () => ({ items: [{ id: "bkg_w", values: { class: "cls_1", state: "waiting" } }] }),
+      // Nobody asked them about it: it is a place free to anyone.
+      "waitlist.answer": () => refusal("waitlist", { reason: "not_asked" }),
       "my.update": (input) => {
         writes.push(input);
         return { id: "bkg_w", values: { state: "booked", holder: "pass_1" } };
       },
+      "my.get": () => ({
+        id: "bkg_w",
+        values: { class: "cls_1", state: "booked", holder: "pass_1" },
+      }),
     });
     expect(await free.runTool("book", { classId: "cls_1" }, { caller: MEMBER })).toEqual({
       result: "booked",
       bookingId: "bkg_w",
       classId: "cls_1",
       holderId: "pass_1",
+      freeUntil: null,
     });
     expect(writes).toEqual([
       { object: "bookings.booking", id: "bkg_w", from: "waiting", values: { state: "booked" } },
@@ -743,6 +817,8 @@ describe("bookings pack (test host)", () => {
         classType: "ct_1",
         stream: null,
         ages: null,
+        adult: { under: null, most: 1, place: false, tick: null },
+        watching: null,
         needs: null,
         askFirst: false,
         asked: null,
@@ -872,7 +948,7 @@ describe("bookings pack (test host)", () => {
         held: "pending",
         paid: "booked",
         expired: "expired",
-        refund: ["cancelled", "excused", "cancelled_by_us"],
+        refund: ["cancelled", "excused", "no_show_excused", "cancelled_by_us"],
         price: { field: "class.classType.dropInPrice", setting: "dropInPrice" },
         title: "class.title",
         order: "dropInOrder",
@@ -956,12 +1032,29 @@ describe("bookings pack (test host)", () => {
     }
   });
 
+  /** What the host says a cancel now costs (misses.preview), a plain late one unless told. */
+  const cost = (values: Record<string, unknown> = {}) => ({
+    cost: "used",
+    freeUntil: "2098-12-31T23:00:00.000Z",
+    fee: null,
+    feeAfterFree: null,
+    credit: null,
+    paidEach: false,
+    currency: "AUD",
+    why: null,
+    givesBack: true,
+    free: null,
+    tooMany: null,
+    ...values,
+  });
+
   it("cancel previews the host's pick, then cancels into what the member was told", async () => {
     const writes: Record<string, unknown>[] = [];
     const own = { "my.get": () => ({ id: "bkg_1", values: { state: "booked" } }) };
     const h = host({
       ...own,
       "state.resolve": () => ({ state: "late_cancelled", label: "Cancelled late", from: "booked" }),
+      "misses.preview": () => cost(),
       "my.update": (input) => {
         writes.push(input);
         return { id: "bkg_1", values: { state: (input.values as { state: string }).state } };
@@ -1047,6 +1140,7 @@ describe("bookings pack (test host)", () => {
               until: "2098-12-31T23:00:00.000Z",
             }
           : { state: "late_cancelled", label: "Cancelled late", from: "booked", until: null },
+      "misses.preview": () => cost({ cost: "refused" }),
     });
     const out = await h.runTool<{ bookings: Record<string, unknown>[] }>(
       "mine",
@@ -1066,7 +1160,12 @@ describe("bookings pack (test host)", () => {
         bookedAt: "2098-12-30T09:00:00.000Z",
         cancelBy: "2098-12-31T23:00:00.000Z",
       }),
-      expect.objectContaining({ id: "bkg_2", cancelBy: null }),
+      expect.objectContaining({
+        id: "bkg_2",
+        cancelBy: null,
+        freeEnded: "2098-12-31T23:00:00.000Z",
+        cannotCancel: true,
+      }),
     ]);
     expect(h.calls.some((c) => c.operation === "record.list")).toBe(false);
     // Their own by default; a child's with personId (the seam decides whether they may).
@@ -1118,6 +1217,7 @@ describe("bookings pack (test host)", () => {
       "my.list": (input) =>
         input.object === "bookings.booking" ? page(input) : { items: classes, nextCursor: null },
       "state.resolve": () => ({ state: "cancelled", from: "booked", until: null }),
+      "ages.adults": () => ({ items: [], adults: [] }),
     });
     const out = await h.runTool<{ bookings: { id: string }[] }>("mine", {}, { caller: MEMBER });
     expect(out.bookings.map((b) => b.id)).toEqual(["bkg_999"]);
@@ -1204,7 +1304,12 @@ describe("bookings pack (test host)", () => {
     const h = host();
     expect(
       await h.runTool("cancelFor", { bookingId: "bkg_1", keepUse: true }, { caller: STAFF }),
-    ).toEqual({ result: "late_cancelled", bookingId: "bkg_1", late: true });
+    ).toEqual({
+      result: "late_cancelled",
+      bookingId: "bkg_1",
+      late: true,
+      makeUp: null,
+    });
     const update = h.calls.find((c) => c.operation === "record.update");
     expect(update?.input).toMatchObject({ from: "booked", values: { state: "late_cancelled" } });
     // Already moved on: the host's conflict, reported as changed.
@@ -1306,7 +1411,13 @@ describe("bookings pack (test host)", () => {
         healthLine: "No jumping until 1 May",
         onHold: false,
         passedOver: null,
+        waitlist: null,
+        lateSays: null,
+        makeUpIfCancelled: false,
+        miss: null,
         online: false,
+        adult: null,
+        withChild: false,
         gear: [],
         gearDue: 0,
         gearPaid: null,
@@ -1554,10 +1665,13 @@ describe("bookings pack (test host)", () => {
         markedAt: null,
         markedBy: null,
         promotedAt: null,
+        passedOver: null,
+        waitlist: null,
         healthNote: true,
         healthLine: "No jumping until 1 May",
         online: false,
         onHold: false,
+        adult: null,
         gear: [],
         missing: false,
       },
@@ -1595,6 +1709,46 @@ describe("bookings pack (test host)", () => {
       throw new ExtensionToolError("forbidden", "Only staff");
     });
     expect(untold.map((l) => l.bookings[0]?.onHold)).toEqual([null, null]);
+  });
+
+  it("a coach reads that a waiter was passed over, and only the front desk why", async () => {
+    const read = async (tool: string, reason: string, held: boolean) => {
+      const h = host({
+        "record.list": (input) =>
+          input.object === "bookings.booking"
+            ? {
+                items: [
+                  {
+                    id: "bkg_1",
+                    values: {
+                      class: "cls_1",
+                      person: "per_ann",
+                      state: "waiting",
+                      passedOverReason: reason,
+                    },
+                  },
+                ],
+                nextCursor: null,
+              }
+            : { items: [], nextCursor: null },
+        "person.may": () => ({
+          items: [{ personId: "per_ann", book: !held, comeIn: true, words: null }],
+        }),
+      });
+      const list = await h.runTool<{ bookings: { passedOver: string | null }[] }>(
+        tool,
+        { classId: "cls_1" },
+        { caller: STAFF },
+      );
+      return list.bookings[0]?.passedOver;
+    };
+    for (const reason of ["no_uses_left", "not_covered", "no_holder", "limited", "ages"]) {
+      expect(await read("roster", reason, false)).toBe("other");
+      expect(await read("classList", reason, false)).toBe(reason);
+    }
+    expect(await read("roster", "on_hold", true)).toBe("on_hold");
+    // The hold has ended since: the list no longer says it, so neither does this.
+    expect(await read("roster", "on_hold", false)).toBe("other");
   });
 
   it("move makes the new booking naming the old one, so the host moves both in one batch", async () => {
@@ -1700,6 +1854,8 @@ describe("bookings pack (test host)", () => {
       "attended",
       "no_show",
       "late_cancelled",
+      // Lost in a suspension (stage 180): the class's cancel gives it back all the same.
+      "lost",
     ]);
     // A late cancel is not final: the class's cancel gives its kept use back.
     expect(states?.moves.find((x) => x.to === "late_cancelled")?.final).toBeUndefined();

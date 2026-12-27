@@ -427,6 +427,7 @@ it("staff on a person's page are told the plan's rule, and go past it with why",
           useSubscriptionsOf: () => answered({ items: [PRIYAS] }),
           useGivePass: does("give"),
           useVoidPass: does("void"),
+          useMovePass: does("move"),
           useAddBirthDate: does("birthDate"),
         } as unknown as MembershipsHooks
       }

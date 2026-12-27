@@ -81,6 +81,7 @@ export const paused = (
       startsOn: START,
       backOn: "2027-03-04",
       special: null,
+      suspended: false,
       pastRules: null,
       asked: "sent",
       atEnd: figures(3),

@@ -21,15 +21,24 @@ import { EmptyState, ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { localDay } from "#/lib/format";
 import { formatMoney } from "#/lib/money";
+import { opensWith, read, readFirst } from "#/lib/page-reads";
 import { useInfiniteOp, useOp } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/orders/credit")({
-  staticData: { pageWidth: "wide" },
+  staticData: { pageWidth: "wide", skeleton: "cards" },
+  loader: (page) =>
+    opensWith(page, [
+      page.context.navPermissions.includes("finance:read") &&
+        read("credit.report", { from: daysAgo("30") }),
+      readFirst("giftCard.list", GIFT_CARDS),
+    ]),
   component: CreditPage,
 });
 
 const PERIODS = { "30": "Last 30 days", "90": "Last 90 days", "365": "Last 12 months" } as const;
 type Period = keyof typeof PERIODS;
+const daysAgo = (period: Period) => localDay(new Date(Date.now() - Number(period) * 86_400_000));
+const GIFT_CARDS = { limit: 50 };
 
 function CreditPage() {
   const { reports } = useCreditAccess();
@@ -49,8 +58,7 @@ function CreditPage() {
 
 function Report() {
   const [period, setPeriod] = useState<Period>("30");
-  const from = localDay(new Date(Date.now() - Number(period) * 86_400_000));
-  const report = useOp("credit.report", { from });
+  const report = useOp("credit.report", { from: daysAgo(period) });
   if (report.isError) {
     return (
       <ErrorState
@@ -138,7 +146,7 @@ function Figure({
 }
 
 function GiftCards() {
-  const cards = useInfiniteOp("giftCard.list", { limit: 50 });
+  const cards = useInfiniteOp("giftCard.list", GIFT_CARDS);
   const items = cards.data?.pages.flatMap((page) => page.items) ?? [];
   return (
     <section aria-labelledby="gift-cards" className="grid grid-cols-1 gap-3">

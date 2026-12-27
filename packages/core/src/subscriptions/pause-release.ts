@@ -18,7 +18,7 @@ import { SYSTEM_USER } from "../users.ts";
 import { releaseBookingsAhead } from "./cooling-off.ts";
 import { loadSubscriptionRow } from "./events.ts";
 import { LEAVING_BOOKINGS } from "./leaving.ts";
-import { pauseStart } from "./pause-standing.ts";
+import { ownEnd, pauseStart } from "./pause-standing.ts";
 
 const HOUR = 3_600_000;
 /** The most pauses one look acts on. */
@@ -53,7 +53,7 @@ export async function releaseInPause(
     row,
     LEAVING_BOOKINGS,
     Date.parse(start) > Date.parse(ctx.now) ? start : ctx.now,
-    pause.pause_no_end ? null : pause.pause_until,
+    pause.pause_no_end ? null : ownEnd(pause),
   );
   ctx.write(
     ctx.db
