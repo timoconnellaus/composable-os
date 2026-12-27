@@ -2,6 +2,7 @@
 // area's pages in a row under the bar, and Menu, which holds everything; for each role.
 import { expect, type Page, test } from "@playwright/test";
 import { expectNoHorizontalScroll, open, staffAccount, unique, watchRefusals } from "../helpers.ts";
+import { seedChangeSet } from "../mcp.ts";
 import { byName } from "../names.ts";
 import { expectReadable, made, mine, words } from "./frame.ts";
 
@@ -25,7 +26,10 @@ async function expectBar(page: Page): Promise<void> {
 
 test("an owner has the main places along the foot, and everything in Menu", {
   tag: "@phone",
-}, async ({ page }) => {
+}, async ({ page, baseURL }) => {
+  // Something waits, so Today has its count in Menu.
+  await open(page, "/");
+  await seedChangeSet(page, baseURL ?? "");
   await open(page, "/");
   await expectBar(page);
   const { side } = await mine(page);
@@ -61,6 +65,9 @@ test("an owner has the main places along the foot, and everything in Menu", {
       await expect(byName(everything, `part:${name}`), label).toHaveCount(1);
     }
   }
+  await expect(byName(everything, "part:menu-area-today")).toHaveAccessibleName(
+    /^Today, \d+\+? waiting$/,
+  );
   await expectReadable(page, '[data-cos="part:phone-menu"]');
   await expectReadable(page, '[data-cos="part:foot-bar"]');
   await expectNoHorizontalScroll(page);
