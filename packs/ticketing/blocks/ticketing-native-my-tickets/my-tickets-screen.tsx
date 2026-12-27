@@ -22,7 +22,7 @@ export function MyTicketsScreen({
   const { data, isPending, error } = ticketing.useMyTickets();
   return (
     <Screen title="Tickets">
-      {isPending ? <PageSkeleton shape="cards" label="your tickets" /> : null}
+      {isPending ? <PageSkeleton shape="list" label="your tickets" /> : null}
       {error ? <Text accessibilityRole="alert">We could not load your tickets.</Text> : null}
       {data ? (
         <List empty="You have no tickets yet.">

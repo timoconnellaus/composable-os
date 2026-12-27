@@ -66,7 +66,7 @@ export function MemberAgreementStep({
   }
   const step = steps[0];
   if (!step) {
-    if (agreedHere.current) return <PageSkeleton inPage shape="form" label="the next step" />;
+    if (agreedHere.current) return <p role="status">Carrying on…</p>;
     return (
       <div className="grid gap-2">
         <p role="status">There is nothing left here for you to agree to.</p>
@@ -162,7 +162,7 @@ export function GuestAgreementStep({
     );
   }
   const next = found.find((v) => !agreed.some((a) => a.versionId === v.id));
-  if (!next) return <PageSkeleton inPage shape="form" label="the next step" />;
+  if (!next) return <p role="status">Carrying on…</p>;
   const toGo = found.length - agreed.length;
   return (
     <section className="grid gap-3" aria-label="Before you pay" data-agreement-step="guest">

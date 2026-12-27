@@ -23,7 +23,7 @@ export function SubscriptionScreen({
   const offer = offers.data?.offers.find((o) => o.planObject === PLAN);
   return (
     <Screen title="My subscription">
-      {isPending ? <PageSkeleton inPage shape="cards" label="your subscription" /> : null}
+      {isPending ? <PageSkeleton inPage shape="list" label="your subscription" /> : null}
       {error ? <Text accessibilityRole="alert">We could not load your subscription.</Text> : null}
       {data ? (
         <List empty="You have no course subscription.">

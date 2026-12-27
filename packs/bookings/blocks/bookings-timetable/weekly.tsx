@@ -264,7 +264,7 @@ export function ChangeDialog({
             {change.failed ? (
               <FieldError>{t("gym.repeat.noAnswer")}</FieldError>
             ) : change.loading ? (
-              <PageSkeleton inPage shape="list" label={t("gym.repeat.changeTime")} />
+              <PageSkeleton inPage shape="list" label="other times" />
             ) : change.classes.length ? (
               <ul className="grid divide-y rounded-lg border">
                 {change.classes.map((klass) => {

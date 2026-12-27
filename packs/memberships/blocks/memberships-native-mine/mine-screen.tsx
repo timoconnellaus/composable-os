@@ -142,7 +142,7 @@ export function MyMembershipsScreen({
   };
   return (
     <Screen title="My memberships">
-      {isPending ? <PageSkeleton shape="cards" label="your memberships" /> : null}
+      {isPending ? <PageSkeleton shape="list" label="your memberships" /> : null}
       {error ? <Text accessibilityRole="alert">We could not load your memberships.</Text> : null}
       {data ? (
         <List empty="You have no membership or pass yet.">{holdingRows(data.holdings)}</List>

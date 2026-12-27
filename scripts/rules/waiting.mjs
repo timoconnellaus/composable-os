@@ -75,7 +75,9 @@ function isNoWait(element) {
  */
 function isBusy(element) {
   const role = attribute(element, "accessibilityRole");
-  if (role && /^\W*progressbar\W*$/.test(role.getText())) return true;
+  // One that says how far along it is ("3 of 10") is measuring, not waiting.
+  if (role && /^\W*progressbar\W*$/.test(role.getText()))
+    return !attribute(element, "accessibilityValue");
   return element.openingElement.attributes.properties.some((p) => {
     if (!ts.isJsxAttribute(p) || p.name.getText() !== "aria-busy") return false;
     const value = p.initializer;
@@ -83,6 +85,37 @@ function isBusy(element) {
     if (ts.isStringLiteral(value)) return value.text === "true";
     return ts.isJsxExpression(value) && value.expression?.kind === ts.SyntaxKind.TrueKeyword;
   });
+}
+
+/** "Checking whether this is yours…": what is going on, said while it goes on. */
+const GOING_ON = /^\s*[A-Z][a-z]+ing\b[^.?!]*(?:…|\.\.\.)\s*$/;
+
+/** Whether a condition asks if an answer is still to come: not a write's (`save.mutate`), a press's. */
+function asksPending(condition) {
+  const source = condition.getSourceFile().text;
+  return [
+    ...condition.getText().matchAll(/(?:\b(\w+)\??\.)?\bis(?:Pending|Loading|Fetching)\b/g),
+  ].some(([, of]) => !of || !new RegExp(`\\b${of}\\.mutate`).test(source));
+}
+
+/**
+ * Whether words are drawn because an answer is still to come: in what an `isPending` picks. A
+ * button's stay ("Saving…"), and a write's: they say what the person's own press is doing.
+ */
+function whilePending(node) {
+  let pending = false;
+  for (let at = node, p = node.parent; p; at = p, p = p.parent) {
+    if (ts.isJsxElement(p) && /(?:button|item|action)$/i.test(p.openingElement.tagName.getText()))
+      return false;
+    if (ts.isJsxAttribute(p)) return false;
+    const asks =
+      (ts.isIfStatement(p) && at === p.thenStatement && p.expression) ||
+      (ts.isConditionalExpression(p) && at === p.whenTrue && p.condition) ||
+      (ts.isBinaryExpression(p) && at === p.right && p.left);
+    if (asks && asksPending(asks)) pending = true;
+    if (ts.isFunctionLike(p)) break;
+  }
+  return pending;
 }
 
 /** Whether a person reads words in an element, written there or asked for (`t("…")`). */
@@ -109,7 +142,8 @@ function isWords(node) {
 
 /** The waiting words one file shows: `{ line, say }`. */
 export function waitingIn(file, source) {
-  if (!NEAR.test(source) && !/aria-busy|progressbar/.test(source)) return [];
+  if (!NEAR.test(source) && !/aria-busy|progressbar|is(?:Pending|Loading|Fetching)/.test(source))
+    return [];
   const kind = file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
   const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, kind);
   const found = [];
@@ -123,6 +157,8 @@ export function waitingIn(file, source) {
         ? node.text
         : "";
     if (WAITS.test(words) && !isCode(node) && !onlyHeard(node)) {
+      add(node, `"${words.trim().replace(/\s+/g, " ").slice(0, 80)}" is waiting words`);
+    } else if (GOING_ON.test(words) && !onlyHeard(node) && whilePending(node)) {
       add(node, `"${words.trim().replace(/\s+/g, " ").slice(0, 80)}" is waiting words`);
     }
     // "Searching…", or words from a pack's messages: whatever they say, a person reads them and waits.

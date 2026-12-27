@@ -138,7 +138,7 @@ function ConfirmPanel({
       </View>
     );
   }
-  if (mine.isPending) return <Text tone="muted">Checking whether this is yours to confirm…</Text>;
+  if (mine.isPending) return <PageSkeleton inPage shape="cards" label="whether to confirm it" />;
   if (mine.error) {
     return (
       <Text tone="danger" accessibilityRole="alert">
@@ -224,7 +224,12 @@ export function ProcedureScreen({
   const scroll = useRef<ComponentRef<typeof ScrollView> | null>(null);
   const bodyY = useRef(0);
   const data = answer.data;
-  if (answer.isPending) return <PageSkeleton shape="record" label="the procedure" />;
+  if (answer.isPending)
+    return (
+      <View style={styles.page}>
+        <PageSkeleton shape="record" label="the procedure" />
+      </View>
+    );
   if (answer.error || !data || data.version === undefined) {
     const refusal = knowledgeRefusal(answer.error);
     return (

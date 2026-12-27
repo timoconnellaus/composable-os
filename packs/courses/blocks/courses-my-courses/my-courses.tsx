@@ -29,7 +29,7 @@ export function MyCourses({
   onContinue?: (courseId: string, lessonKey: string | null) => void;
 }) {
   const { data, isPending, error } = courses.useMyCourses();
-  if (isPending) return <PageSkeleton inPage shape="cards" label="your courses" />;
+  if (isPending) return <PageSkeleton inPage shape="list" label="your courses" />;
   if (error || !data) return <FieldError>We could not load your courses.</FieldError>;
   if (!data.courses.length) return <p>You have no courses yet.</p>;
   return (

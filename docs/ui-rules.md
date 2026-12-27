@@ -1040,12 +1040,14 @@ Tailwind reads as no file, so no class a block alone used was in the app.
 (`PageSkeleton`, on the web and on a phone), in the same place and at the same width. It never shows
 waiting words ("Loading…", "Please wait"), an empty area, or a body that moves when the data comes.
 A button that fetches more keeps its own words while it does.
+Words for what a person's own press is doing ("Saving…", "Opening the payment page…") stay.
 
 **Why:** a word on an empty page says nothing about what is coming, and the page then jumps into
 place around it. A skeleton shows what will be where.
 
 **Check:** `pnpm lint` refuses waiting words, and any words in an element always marked `aria-busy`
-or, on a phone, drawn as a progress bar (`scripts/rules/waiting.mjs`). A website's block uses
+or, on a phone, drawn as a progress bar, and "Checking…" and its like drawn while a read is pending
+(`scripts/rules/waiting.mjs`). A website's block uses
 `ui-page-skeleton`, a phone's `native-base/page-skeleton.tsx`; a button that fetches more is `LoadMore`. One of the app's own pages
 names its shape and what it reads as it opens on its route (`skeleton`, `opensWith`;
 `apps/app/src/lib/page-reads.ts`), and `pnpm lint` refuses one that doesn't (`scripts/rules/pages.mjs`).

@@ -90,9 +90,11 @@ export function HelpSearch({
           onChange={(e) => setQ(e.target.value)}
         />
       </Field>
+      {settled && found.isPending ? (
+        <PageSkeleton inPage shape="list" label="what matches" />
+      ) : null}
       {settled ? (
         <div aria-live="polite">
-          {found.isPending ? <PageSkeleton inPage shape="list" label="what matches" /> : null}
           {found.error ? (
             <FieldError>We could not search just now. Try again in a moment.</FieldError>
           ) : null}

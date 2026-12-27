@@ -56,6 +56,23 @@ test("reads packs' message files, blocks and the apps a client starts from", () 
     assert.equal(count(source, file), 1, file);
 });
 
+test("refuses what is going on, said while an answer is still to come", () => {
+  for (const source of [
+    "const a = () => { if (mine.isPending) return <Text>Checking whether this is yours…</Text>; };",
+    "const a = leaving.isPending ? <p>Working out the last day…</p> : null;",
+    "const a = used.isLoading && <span>Measuring...</span>;",
+  ])
+    assert.equal(count(source), 1, source);
+  for (const source of [
+    'const a = <Button>{save.isPending ? "Saving…" : "Save"}</Button>;',
+    'const a = <Button label={pay.isPending ? "Opening the payment page…" : "Pay"} />;',
+    "save.mutate(); const a = save.isPending ? <p>Checking them in…</p> : null;",
+    "const a = opening ? <p>Opening the payment page…</p> : null;",
+    'const a = <Text accessibilityRole="progressbar" accessibilityValue={{ now: 3 }}>3 of 10</Text>;',
+  ])
+    assert.equal(count(source), 0, source);
+});
+
 test("refuses words in an element marked busy, whatever they say", () => {
   for (const source of [
     'const a = <p aria-busy="true">Searching…</p>;',

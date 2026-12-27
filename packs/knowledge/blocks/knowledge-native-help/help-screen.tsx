@@ -239,7 +239,12 @@ export function HelpPageScreen({
   useEffect(() => {
     if (movedTo !== null) onRedirect(movedTo);
   }, [movedTo, onRedirect]);
-  if (isPending) return <PageSkeleton shape="record" label="the page" />;
+  if (isPending)
+    return (
+      <View style={styles.page}>
+        <PageSkeleton shape="record" label="the page" />
+      </View>
+    );
   if (error || !data) {
     return (
       <Text tone="danger" accessibilityRole="alert">

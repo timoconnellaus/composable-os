@@ -48,7 +48,7 @@ export function PostList({
     ...(category ? { filter: { field: "category", op: "eq", value: category } } : {}),
     ...(after ? { cursor: after } : {}),
   });
-  if (isPending) return <PageSkeleton inPage shape="cards" label="posts" />;
+  if (isPending) return <PageSkeleton inPage shape="list" label="posts" />;
   if (error) return <FieldError>We could not load the posts. Try again in a moment.</FieldError>;
   if (!data?.items.length) return <EmptyState title="Nothing has been posted yet." />;
   return (

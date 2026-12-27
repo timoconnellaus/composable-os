@@ -49,7 +49,12 @@ export function ToReadScreen({
       />
     );
   }
-  if (mine.isPending) return <PageSkeleton shape="list" label="what you have to read" />;
+  if (mine.isPending)
+    return (
+      <View style={styles.page}>
+        <PageSkeleton shape="list" label="what you have to read" />
+      </View>
+    );
   if (mine.error) {
     return (
       <Text tone="danger" accessibilityRole="alert">

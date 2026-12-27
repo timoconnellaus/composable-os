@@ -20,7 +20,7 @@ export function CatalogueScreen({
   const { data, isPending, error } = courses.useCatalogue({});
   return (
     <Screen title="Courses">
-      {isPending ? <PageSkeleton shape="cards" label="courses" /> : null}
+      {isPending ? <PageSkeleton shape="list" label="courses" /> : null}
       {error ? <Text accessibilityRole="alert">We could not load the courses.</Text> : null}
       {data ? (
         <List empty="No courses yet.">

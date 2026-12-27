@@ -109,7 +109,7 @@ export function PayOrder({
         </div>
       </div>
     ) : (
-      <PageSkeleton inPage shape="form" label="the payment page" />
+      <p role="status">Opening the payment page…</p>
     );
   }
 

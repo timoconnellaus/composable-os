@@ -134,9 +134,14 @@ export function MyAvailabilityScreen({
     }
   }
 
+  if (me.isPending)
+    return (
+      <Screen title="My availability">
+        <PageSkeleton shape="form" label="your availability" />
+      </Screen>
+    );
   return (
     <Screen title="My availability">
-      {me.isPending ? <PageSkeleton shape="form" label="your availability" /> : null}
       {me.error ? <Text accessibilityRole="alert">{rosterRefusal(me.error).message}</Text> : null}
       <Text>Times are in {zone}. Only you and whoever rosters see this.</Text>
       {said ? <Text accessibilityRole="alert">{said}</Text> : null}

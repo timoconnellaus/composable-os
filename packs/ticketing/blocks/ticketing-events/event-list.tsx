@@ -23,7 +23,7 @@ export function EventList({
   onOpen: (event: EventOnSale) => void;
 }) {
   const { data, isPending, error } = ticketing.useEventsOnSale();
-  if (isPending) return <PageSkeleton inPage shape="cards" label="events" />;
+  if (isPending) return <PageSkeleton inPage shape="list" label="events" />;
   if (error) return <FieldError>We could not load the events. Try again in a moment.</FieldError>;
   if (!data?.events.length) return <EmptyState title="Nothing is on sale right now." />;
   return (

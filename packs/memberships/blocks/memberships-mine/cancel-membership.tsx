@@ -130,7 +130,7 @@ export function CancelMembership({
         {picture?.sub ? <p className="text-muted-foreground">{picture.sub}</p> : null}
       </div>
       {leaving.isPending ? (
-        <PageSkeleton inPage shape="form" label={t("gym.memberships.cancelMembership")} />
+        <PageSkeleton inPage shape="form" label="your last day" />
       ) : !item || !picture ? (
         <FieldError>{t("gym.memberships.leaving.notLoaded")}</FieldError>
       ) : (
