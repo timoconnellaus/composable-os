@@ -92,7 +92,7 @@ and nothing stronger than the repository shows:
   referrals (stage 34 step 10; offers on memberships, stage 170, are in the Memberships card), the
   Shop (stage 37 step 9, once built end to end), Equipment (stage 59 step 8), Jobs
   (stage 39 step 7), texts and pushes (stage 30 step 7), Community, the Home feed and challenges (stages 149,
-  156 and 184, until a lawyer has looked at members' posts), outside practitioners (stage 43) and Levels and skills (stage
+  156, 159 and 184, until a lawyer has looked at members' posts and chats), outside practitioners (stage 43) and Levels and skills (stage
   147, once the member's screen has been tried on a phone). The member's
   contact preferences in My account (stage 30 step 5) go on G4's "Members' own account" once an
   e2e journey drives them (stage 30 step 7).

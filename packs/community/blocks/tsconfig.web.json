@@ -17,7 +17,9 @@
   "include": [
     "community-challenges/*.ts",
     "community-challenges/*.tsx",
+    "community-chats/*.tsx",
     "community-check/*.tsx",
+    "community-people/*.tsx",
     "community-posts/*.tsx",
     "community-settings/*.tsx"
   ]

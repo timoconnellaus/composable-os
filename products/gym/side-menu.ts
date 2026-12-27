@@ -175,6 +175,7 @@ export const sideMenu: SideMenu = {
             { screen: "community/posts" },
             { list: "community.post", label: "Posts" },
             { list: "community.group", label: "Groups" },
+            { screen: "community/chats", label: "Chats" },
             { screen: "community/settings", label: "Settings" },
           ],
         },
@@ -558,7 +559,8 @@ export const sideMenu: SideMenu = {
       areas: [
         "today",
         { key: "classes", pages: ["timetable", "oneToOnes", "myPage"] },
-        { key: "members", pages: ["everyone"] },
+        // Of Community, a coach opens Chats alone: every group's, and their own private ones.
+        { key: "members", pages: ["everyone", "community"] },
         { key: "programs", pages: ["classPrograms", "clients", "exercises"] },
         "myShifts",
       ],

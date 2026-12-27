@@ -371,6 +371,14 @@ export const PROGRAM_FIELDS = {
       ...shown,
     },
   },
+  entry: {
+    programFrom: {
+      type: "date",
+      label: "Program from",
+      readOnly: true,
+      description: "The day the challenge's program starts for them, once they were given it.",
+    },
+  },
 } as const satisfies Record<string, Record<string, FieldSpec>>;
 export const PLAN_FIELDS = {
   challenge: byTool(whoPlansField("memberships.plan")),

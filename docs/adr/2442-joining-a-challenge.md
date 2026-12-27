@@ -21,6 +21,14 @@ Status: accepted, 2026-12-27 (stage 184). Builds on
    change.
 6. **A prize is given by a person, after they look**, once each, written down before it is given so two
    presses give one ([ADR 2443](2443-credit-from-a-packs-tool.md) for credit). A draw is run by hand.
+7. **Its group and chat follow who is in it.** Joining puts someone in the group and leaving takes them
+   out. The chat is that group's ([ADR 2190](2190-a-groups-people-chat.md)), with its rules: a child's
+   parent is there for them, never the child
+   ([ADR 2191](2191-a-childs-place-in-a-chat-is-their-parents.md)), and it is closed until the business
+   turns chats on. Someone who leaves only the group is not put back.
+8. **Its program is given by Programs' own tool**, once, and the day it starts from is kept with their
+   place. Community reads no assignments: a coach sees only their own clients', and Community's tools,
+   which a coach may use, would pass that limit.
 
 ## Considered
 

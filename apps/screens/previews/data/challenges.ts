@@ -65,6 +65,7 @@ const base: Page = {
   test: null,
   program: false,
   group: null,
+  chat: null,
   last: [],
   logs: [],
   boardOf: null,
@@ -84,6 +85,7 @@ const row = (place: number, name: string, value: number, more = {}) => ({
 export const joined: Page = {
   ...base,
   group: "20 classes in 8 weeks",
+  chat: { id: "grp_run", unread: 3 },
   last: [
     { title: "Reformer", at: at("18:20", dayAfter(-1)), amount: 1 },
     { title: "Mat", at: at("06:50", dayAfter(-3)), amount: 1 },
@@ -215,7 +217,7 @@ export const challengePeople: People = {
     whoProofs: [],
     whoPlans: [],
   },
-  group: { id: "grp_20", name: "20 classes in 8 weeks" },
+  group: { id: "grp_20", name: "20 classes in 8 weeks", chat: true },
   shoutOut: { words: "Ana R and Tom F did it: 20 classes in 8 weeks.", postedAt: null },
   people: [
     person(1, "Ana Rossi", 22, at("18:20", dayAfter(-1)), { prizeAt: at("09:00"), shoutOut: true }),

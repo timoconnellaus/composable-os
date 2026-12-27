@@ -577,6 +577,14 @@ export function ChallengeEditor({
               on={form.group}
               onChange={(group) => set({ group })}
             />
+            {form.group ? (
+              <Switched
+                label={t("community.staffChallenges.chat")}
+                says={t("community.staffChallenges.chatSays")}
+                on={form.chat}
+                onChange={(chat) => set({ chat })}
+              />
+            ) : null}
             {shows("program", form.program) && choices.programs.length ? (
               <SettingLine>
                 <span>{t("community.staffChallenges.program")}</span>

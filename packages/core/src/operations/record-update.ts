@@ -50,6 +50,7 @@ import {
   staffedWritten,
   warningsOf,
 } from "../staffing/index.ts";
+import { assertNoChildJoins } from "../visibility/circle.ts";
 import { assertPrivateWriter, isPrivateRecord } from "../visibility/index.ts";
 import { titleOf } from "./record-defaults.ts";
 import { loadRecord, requireObject, snapshot } from "./record-shape.ts";
@@ -151,9 +152,13 @@ export async function updateRecord(
     imported?: boolean;
     /** Host facts platform code withdraws without moving the record (ADR 0757). */
     withdraws?: readonly string[];
-    // Read-only fields the customer's tool lists (its customerFields): set on an update only of a
+    // Read-only fields the customer's tool lists (its customerFields): set on an update only to
+    // empty a message its writer takes back (`takenBack`, judged by the visibility seam), or on a
     // private record (`ownPrivate`, ADR 2030).
     toolSet?: ReadonlySet<string>;
+    takenBack?: boolean;
+    /** Fields the visibility seam sets itself, as on a create: never what a caller sent. */
+    seamSet?: ReadonlySet<string>;
   } = {},
 ): Promise<boolean> {
   const before = await loadRecord(ctx, object, id);
@@ -292,6 +297,7 @@ export async function updateRecord(
   // One live record per declared key (ADR 0502); the database's index refuses a race.
   if (object.unique)
     await assertUnique(ctx, object, id, { ...before.values, ...valuesOf(prepared) });
+  await assertNoChildJoins(ctx.db, object, valuesOf(prepared));
   // Not moved to a closed location; paths that agree still name one location; a room a live
   // record agrees with keeps its location (ADR 0911). The database's triggers refuse a race.
   await assertLocationRules(ctx, object, id, before.values, {

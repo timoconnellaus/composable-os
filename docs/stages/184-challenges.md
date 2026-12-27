@@ -30,6 +30,8 @@ makes it gets what the gym promised.
   "About 4 a week gets you there" shows only while that can be done. Nothing says anyone is behind,
   and there is no streak to lose.
 - **The board**: "Priya N", with a switch under it to come off. Off to start with.
+- **Its chat**, where the business gave its group one: a row that opens it, with how many messages are
+  new. For someone under 18, their parent is in the group and its chat, never the child.
 - **A number they add** (km, minutes, steps), for any day of it up to today. They can delete it.
 
 ## What counts
@@ -58,13 +60,13 @@ the shout-out, print the list, edit, call it off.
 | Prize | none, credit, a product, an entry in a draw | none |
 | Shout-out | on, off | off |
 | Group | on, off | off |
+| Chat in the group | on, off; it also needs Chat in groups, in Community settings | off |
 | Program for whoever joins | one of the gym's | none |
 
 ## Not here
 
 Teams, points tables, awards such as most improved, before and after photos, heart rate, a parent
-joining for a child, challenges on the member's website, and a chat for a challenge: its group's posts
-are on Home, and a group chat joins it once stage 159's chats are in.
+joining for a child, and challenges on the member's website.
 
 ## Acceptance criteria
 
@@ -77,7 +79,9 @@ are on Home, and a group chat joins it once stage 159's chats are in.
    someone gets in.
 7. A prize is given once, by a person, however many press.
 8. No message tells anyone they are behind.
-9. It works in a business with none of Bookings, Programs or Memberships.
+9. Whoever joins is in its group and its chat, a child's parent in the child's place, and out of both
+   when they leave. While chats are off, nobody is shown one.
+10. It works in a business with none of Bookings, Programs or Memberships.
 
 ## Migrations and numbers
 

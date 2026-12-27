@@ -5,7 +5,7 @@
 import { ageRefusal, asksBirthDate, minutesHeld, type PayInApp } from "@composable-os/client";
 import { type CommunityHooks, priceWords, refusalOf } from "@composable-os/pack-community/client";
 import { t } from "@composable-os/pack-community/messages";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { type FeedPhotos, NO_PHOTOS } from "../community-native-feed/photos.tsx";
 import { Button } from "../native-base/button.tsx";
 import { BirthDateStep } from "../native-birth-date/birth-date-step.tsx";
@@ -30,6 +30,8 @@ export interface ChallengeProps {
   photos?: Pick<FeedPhotos, "hooks"> | undefined;
   /** Where a picture of the host's media library is, at a width. */
   mediaUrl?: ((id: string, width: number) => string) | undefined;
+  /** Its group's chat (`chatsPart(…).group`). Without it the chat opens from Chats alone. */
+  chat?: ((at: { id: string; back: string; onBack: () => void }) => ReactNode) | undefined;
 }
 
 export function ChallengePageScreen({
@@ -37,6 +39,7 @@ export function ChallengePageScreen({
   pay,
   photos,
   mediaUrl,
+  chat,
   id,
   back,
   onBack,
@@ -56,6 +59,7 @@ export function ChallengePageScreen({
   const [said, setSaid] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [held, setHeld] = useState<HeldOrder | null>(null);
+  const [chatting, setChatting] = useState<string | null>(null);
   const [asked, setAsked] = useState<ReturnType<typeof ageRefusal>>(null);
 
   /** Calls the host and reads the page again; false when it said no, in words. */
@@ -97,6 +101,16 @@ export function ChallengePageScreen({
       }
     }, null);
 
+  if (chatting && chat) {
+    return chat({
+      id: chatting,
+      back: name,
+      onBack: () => {
+        setChatting(null);
+        void read.refetch?.();
+      },
+    });
+  }
   if (held && pay) {
     const after = (words: string) => {
       setHeld(null);
@@ -167,6 +181,7 @@ export function ChallengePageScreen({
       onShowMe={(on) => void run(() => show.mutateAsync({ onChallengeBoards: on }), null)}
       onLog={(amount, date) => run(() => log.mutateAsync({ challengeId: id, amount, date }), null)}
       onDelete={(logId) => void run(() => takeOff.mutateAsync({ logId }), null)}
+      onChat={chat ? setChatting : undefined}
       onLeave={() =>
         void run(
           () => leave.mutateAsync({ challengeId: id }),

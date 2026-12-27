@@ -72,6 +72,8 @@ export interface ChallengeForm {
   prizeText: string;
   shoutOut: boolean;
   group: boolean;
+  /** Its people chat in the group. */
+  chat: boolean;
   program: string;
   ages: AgeRange | null;
   who: WhoPick;
@@ -104,6 +106,7 @@ export const blankChallenge = (ways: readonly Counts[], today: string): Challeng
     prizeText: "",
     shoutOut: false,
     group: false,
+    chat: false,
     program: "",
     ages: null,
     who: anyone(),
@@ -138,6 +141,7 @@ export function challengeFormOf({ challenge: c, setUp, group }: ChallengePeople)
     prizeText: c.prizeText ?? "",
     shoutOut: c.shoutOut,
     group: group !== null,
+    chat: group?.chat ?? false,
     program: setUp.program ?? "",
     ages: ageRange(setUp.agesFrom, setUp.agesTo, setUp.agesIn),
     who: whoPickOf(setUp),
@@ -223,6 +227,7 @@ export function challengeInput(form: ChallengeForm, onHome: boolean): ChallengeI
     prizeText: prize === "product" || prize === "draw" ? form.prizeText.trim() || null : null,
     shoutOut: form.shoutOut,
     group: form.group,
+    chat: form.group && form.chat,
     classTypes: counts === "classes" ? form.classTypes : [],
     test: counts === "test" ? form.test || null : null,
     program: form.program || null,

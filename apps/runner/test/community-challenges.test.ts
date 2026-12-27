@@ -7,7 +7,8 @@
 //     off, or taken out, their money is owed back;
 //   - a prize is given once, however many press; credit is on their account;
 //   - body weight and body fat are refused by name, and by a test's name;
-//   - whoever joins is put in its group and out of it when they leave.
+//   - whoever joins is put in its group and its chat, a child's parent for them, and out of both when
+//     they leave.
 import {
   type ActingUser,
   type CustomerPrincipal,
@@ -441,6 +442,60 @@ describe("at the end", () => {
   }, 90_000);
 });
 
+describe("its program", () => {
+  it("is given once to whoever joins, from the day they joined", async () => {
+    const pike = await create("programs.exercise", { name: unique("Pike "), measure: "reps" });
+    const sets = [{ kind: "reps", reps: 5 }];
+    const items = [{ kind: "all", label: "A1", exercises: [{ exercise: pike, sets }] }];
+    const program = await create("programs.program", {
+      title: unique("Base "),
+      kind: "client",
+      layout: {
+        weeks: [{ sessions: [{ name: "Press", day: 1, blocks: [{ label: "A", items }] }] }],
+      },
+    });
+    await run("record.publish", { object: "programs.program", id: program }, staff());
+    const id = await save({ program });
+    const mei = await member("Mei", "Zhou");
+    const enters = async (name: string, input: object) => {
+      const { result, messages } = await withEvents<{ entryId: string }>(
+        admin,
+        `x.community.${name}`,
+        input as Record<string, unknown>,
+        { extensionHost, integrations },
+      );
+      await runWorkflows(() => dispatch(messages));
+      return result;
+    };
+    const { entryId } = await enters("addToChallenge", {
+      challengeId: id,
+      personId: mei.personId,
+    });
+    const given = async () =>
+      (
+        await run<{ items: { values: Record<string, unknown> }[] }>(
+          "record.list",
+          {
+            object: "programs.assignment",
+            filter: { field: "person", op: "eq", value: mei.personId },
+          },
+          staff(),
+        )
+      ).items.map((one) => one.values);
+    expect(await given()).toMatchObject([{ program, startDate: day(0) }]);
+    expect(await get("community.entry", entryId)).toMatchObject({ programFrom: day(0) });
+    // Out and back another day: she has it already.
+    await rawSql.run(
+      "UPDATE x_community_entry SET program_from = ? WHERE id = ?",
+      day(-3),
+      entryId,
+    );
+    await enters("takeOutOfChallenge", { entryId });
+    await enters("addToChallenge", { challengeId: id, personId: mei.personId });
+    expect(await given()).toHaveLength(1);
+  }, 90_000);
+});
+
 describe("its group", () => {
   it("has whoever is in the challenge, and a message only they read", async () => {
     await run("automation.enable", { id: "community.challengeEntered" }, staff()).catch(() => null);
@@ -479,4 +534,75 @@ describe("its group", () => {
     expect((await places()).items.map((one) => one.values.state)).toEqual(["left"]);
     expect(await join(tom, id)).toMatchObject({ result: "refused", reason: "out" });
   }, 90_000);
+
+  it("has a chat for whoever is in it, once chats are on, and a child's parent in the child's place", async () => {
+    const [priya, leo, mei] = [
+      await member("Priya", "Nair"),
+      await member("Leo", "Nair", `${new Date().getUTCFullYear() - 9}-01-02`),
+      await member("Mei", "Zhou"),
+    ];
+    await run(
+      "person.link.add",
+      { guardianId: priya.personId, dependantId: leo.personId },
+      staff(),
+    );
+    const id = await save({ group: true, chat: true });
+    const group = (await tool("challengePeople", { challengeId: id })).group;
+    expect(group).toMatchObject({ chat: true });
+    /** Runs a tool and what follows from it. */
+    const does = async (name: string, input: object) => {
+      const { result, messages } = await withEvents<{ entryId: string }>(
+        admin,
+        `x.community.${name}`,
+        input as Record<string, unknown>,
+        { extensionHost, integrations },
+      );
+      await runWorkflows(() => dispatch(messages));
+      return result;
+    };
+    const add = (who: CustomerPrincipal) =>
+      does("addToChallenge", { challengeId: id, personId: who.personId });
+    const places = async () =>
+      (
+        await run<{ items: { values: Record<string, unknown> }[] }>(
+          "record.list",
+          { object: "community.member", filter: { field: "group", op: "eq", value: group.id } },
+          staff(),
+        )
+      ).items.map(({ values: { person, state, forChild } }) => ({ person, state, forChild }));
+    const child = await add(leo);
+    expect(await places()).toEqual([
+      { person: priya.personId, state: "in", forChild: [leo.personId] },
+    ]);
+    await add(mei);
+    // Chats ship off, and are for people with a plan or pass until the business says otherwise.
+    expect((await page(mei, id)).chat).toBeNull();
+    await run(
+      "extensionSettings.update",
+      { extension: "community", values: { chats: true, holders: false } },
+      staff(),
+    );
+    await tool("staffSay", { chatId: group.id, key: "challenge-1", words: "Halfway there" });
+    expect((await page(mei, id)).chat).toEqual({ id: group.id, unread: 1 });
+    expect((await tool("chat", { chatId: group.id }, as(mei))).messages).toHaveLength(1);
+    expect((await page(leo, id)).chat).toBeNull();
+    await expect(tool("chat", { chatId: group.id }, as(leo))).rejects.toThrow();
+    // In it herself as well: Leo leaving doesn't take her out.
+    const own = await add(priya);
+    expect(await places()).toContainEqual({
+      person: priya.personId,
+      state: "in",
+      forChild: null,
+    });
+    await does("takeOutOfChallenge", { entryId: child.entryId });
+    expect((await places()).every((one) => one.state === "in")).toBe(true);
+    await does("takeOutOfChallenge", { entryId: own.entryId });
+    await expect(tool("chat", { chatId: group.id }, as(priya))).rejects.toThrow();
+    // Saved without saying, the chat stays; turned off, it closes for everyone.
+    const again = { challengeId: id, name: "Spring", from: day(-20), until: day(20), group: true };
+    await tool("saveChallenge", again);
+    expect((await page(mei, id)).chat).not.toBeNull();
+    await tool("saveChallenge", { ...again, chat: false });
+    expect((await page(mei, id)).chat).toBeNull();
+  }, 120_000);
 });

@@ -1,6 +1,7 @@
 // The demo gym's community: two groups and the gym's own posts. Members' posts stay off, as a gym
-// starts; only a member writes one, so the demo has none. And a challenge half way through (stage
-// 184): what its people have counted is the classes the demo ticked them into.
+// starts; only a member writes one, so the demo has none. Run Club has its chat on (stage 159), so
+// turning on "Chat in groups" in Settings opens one. And a challenge half way through (stage 184):
+// what its people have counted is the classes the demo ticked them into.
 import {
   addDays,
   type DemoOptions,
@@ -95,7 +96,10 @@ export function communitySteps(o: DemoOptions, people: readonly Member[]): DemoS
     ...imports(
       "community.group",
       [
-        { key: "community:run", values: { name: "Run Club", lead: "Mei", people: "join" } },
+        {
+          key: "community:run",
+          values: { name: "Run Club", lead: "Mei", people: "join", chat: true },
+        },
         {
           key: "community:handstands",
           values: { name: "Handstands", lead: "Dana", people: "join" },

@@ -1,9 +1,9 @@
 ---
 title: Community
-summary: People and the business post, like and comment, to everyone or to one group. Anything reported is hidden until someone on the team looks. People's posts are switched off until the business turns them on. It runs challenges too, such as 20 classes in 8 weeks.
+summary: People and the business post, like and comment, to everyone or to one group, and a group can chat. Anything reported is hidden until someone on the team looks. People's posts and chats are switched off until the business turns them on. It runs challenges too, such as 20 classes in 8 weeks.
 stage: 184
 spec: docs/stages/184-challenges.md
-adrs: [2090, 2160, 2161, 2440, 2441, 2442, 0402, 0404, 0414]
+adrs: [2090, 2160, 2161, 2190, 2191, 2192, 2440, 2441, 2442, 0402, 0404, 0414]
 ---
 
 ## What it is for
@@ -23,7 +23,10 @@ Bookings, a group can fill with whoever books a class type, and a class shows wh
   like on a post, however often they press.
 - **Group** (`community.group`): a name, who runs it, and who is in it: everyone, whoever joins, or
   the people staff add and the people who book a class type.
-- **Report** (`community.report`): one person's report of one post or comment, with why. It is open
+- **Chat**: a group can have one, which the business turns on for it. A **message**
+  (`community.message`) is words, a photo, or both, and can answer another. How far each person has
+  read, and which alerts they want, is a **chat mark** (`community.chatmark`).
+- **Report** (`community.report`): one person's report of one post, comment or message, with why. It is open
   until someone on the team answers it.
 - **Block** (`community.block`): neither person sees the other's posts and comments.
 - **What others see**: where a person chose to be shown by picture and short name: on class lists, on
@@ -59,8 +62,18 @@ Bookings, a group can fill with whoever books a class type, and a class shows wh
   test results from Programs. Visits, and numbers people add, need no pack. Body weight and body fat
   never count.
 - **Challenges are on whether or not people's posts are.** Its group's posts are the business's.
+  Its people are put in the group as they join and taken out as they leave; for a child, their parent
+  is. The group can chat too, once chats are on.
 - **The business's own posts** show whether or not customers' posts are on, and no number of
   reports hides them. A report of one still waits under To check.
+- **A group's chat has the readers of its posts** (ADR 2190). Anyone may leave a chat, unless the
+  group is everyone's: then they can turn its alerts off. Turned off, a chat closes for everyone and
+  what was said is kept.
+- **A child is never in a group** (ADR 2191). Their parent is, and it says which child for. Staff who
+  look for a child to add are offered the parents. The chat of a children's class says at the top who
+  is in it.
+- **Alerts** (ADR 2192) go to whoever can read the message, as each person chose for that chat. An
+  alert has the chat's name and who wrote, never what they said.
 
 ## Main flows
 
@@ -69,6 +82,12 @@ Bookings, a group can fill with whoever books a class type, and a class shows wh
   any of them can have its words changed or be taken down.
 - **Post.** The first time, someone reads the house rules. After that a post shows at once, with
   Undo for ten seconds. They can delete their own at any time.
+- **Chat.** Someone opens a group's chat and writes. It shows at once, waits on their phone with no
+  signal, and is sent once. They can take it back: the chat then says a message was deleted. An open
+  chat is read again every few seconds.
+- **Staff in a chat.** Community, Chats lists every group's chat. Staff write under their first name,
+  marked Staff. Anyone who checks reports can remove a message from there.
+- **Who is in a group.** On the group's page, staff add someone by name or take them out.
 - **Report and answer.** The admins are told something was reported, without the words. Under To
   check, someone reads it with what is around it, then removes it, puts it back, or removes it and
   pauses its author for seven days.
@@ -88,20 +107,29 @@ Bookings, a group can fill with whoever books a class type, and a class shows wh
 ## Before you turn it on
 
 Have a lawyer look at two things first: the age people can join in from, and who answers for what
-people post. The setting says so, and it is off in every product.
+people post. The setting says so, and it is off in every product. Chats, deleting old messages and
+photos in a children's chat each have their own switch and their own warning, and start off too.
+
+## Taking a chat out
+
+Open Messages in the admin, filter by the group and export it as a file. It holds the messages of a
+chat that is closed too.
 
 ## What is built
 
-Built (stages 149, 156 and 184): the objects above, the tools, the notices to admins, the app's feed with
-news, photos, groups, reporting and blocking, What others see, challenges with
-their board, and the staff screens To check, Challenges, Your posts and Community settings. The app opens on the last posts it read when there is no signal.
+Built (stages 149, 156, 159 and 184): the objects above, the tools, the notices to admins, the app's feed
+with news, photos, groups, reporting and blocking, group chats, What others see, challenges with their board, and the staff
+screens To check, Challenges, Your posts, Chats, who is in a group and Community settings. The app opens on the
+last posts it read when there is no signal.
 
 Not built, and why:
 
-- **An age rule.** Until ages and families are built, the host's own mark of a child is used, and
-  someone whose age isn't known counts as an adult.
-- **Group chats**: a piece of its own. A challenge has a group, whose posts are on Home.
+- **An age rule of the business's own.** The host's age for a child is used. Someone whose age isn't
+  known counts as an adult.
 - **A challenge a parent joins for their child, or on the website.** Someone joins their own, in the
   app; staff can add anyone.
+- **One person messaging another**: left out on purpose. A chat with the business, and a private one
+  with whoever looks after you, are the platform's (stage 85), beside the groups on the same screen.
+- **A photo from staff** in a chat.
 - **Telling everyone who may check.** Notices go to the admins; an automation cannot yet address
   everyone who holds a permission.

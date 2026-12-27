@@ -44,6 +44,7 @@ import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
 import { TimerDial } from "../native-base/timer-dial.tsx";
 import { useWholeScreen } from "../native-base/whole-screen.ts";
+import { ChatRow } from "../native-chat/chat-row.tsx";
 
 const RING = 112;
 const PICTURE_WIDTH = 800;
@@ -69,6 +70,8 @@ export interface ChallengeViewProps {
   /** Adds a number for a day; false when it was refused. */
   onLog: (amount: number, date: string) => Promise<boolean>;
   onDelete: (logId: string) => void;
+  /** Opens its group's chat, where the app has chats. */
+  onChat?: ((id: string) => void) | undefined;
   onLeave: () => void;
 }
 
@@ -168,6 +171,7 @@ function Joined({
   onShowMe,
   onLog,
   onDelete,
+  onChat,
   onLeave,
 }: ChallengeViewProps & { page: ChallengePage }) {
   const c = page.challenge;
@@ -175,6 +179,7 @@ function Joined({
   const [adding, setAdding] = useState(false);
   const prize = prizeWords(c, c.currency);
   const own = page.logs.filter((one) => one.yours);
+  const { chat } = page;
   const canAdd = c.counts === "log" && c.started && !c.over;
   return (
     <>
@@ -184,6 +189,16 @@ function Joined({
           label={t("community.challenges.add", { noun: nounOf(c, 2) })}
           onPress={() => setAdding(true)}
         />
+      ) : null}
+      {chat && onChat ? (
+        <List>
+          <ChatRow
+            name={page.group ?? c.name}
+            line={t("community.challenges.chat")}
+            unread={chat.unread}
+            onPress={() => onChat(chat.id)}
+          />
+        </List>
       ) : null}
       {page.boardOf ? (
         <BoardPart page={page} board={page.boardOf} faces={faces} busy={busy} onShowMe={onShowMe} />

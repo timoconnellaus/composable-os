@@ -29,6 +29,7 @@ import {
   LOG,
   LOG_MOST,
   MAX_WORDS,
+  type Page,
   PRIZE_VALUES,
   UNIT_VALUES,
 } from "./names.ts";
@@ -180,7 +181,13 @@ export const challengePeople = defineTool({
   output: z.object({
     challenge: row,
     setUp: settingsShape,
-    group: z.object({ id: z.string(), name: z.string() }).nullable(),
+    group: z
+      .object({
+        id: z.string(),
+        name: z.string(),
+        chat: z.boolean().describe("Its people may chat in it, once chats are on"),
+      })
+      .nullable(),
     shoutOut: z
       .object({
         words: z.string().nullable().describe("What it would say; null: nobody to name yet"),
@@ -207,7 +214,13 @@ export const challengePeople = defineTool({
         "person",
         live.map((one) => text(one.values.person)),
       ),
-      namesOf(ctx, GROUP, [groupId]),
+      groupId
+        ? ctx.ops.call<Page>("record.list", {
+            object: GROUP,
+            filter: { field: "id", op: "eq", value: groupId },
+            limit: 1,
+          })
+        : { items: [] },
     ]);
     const c = challengeOf(record);
     const counts = new Map(tally.people.map((one) => [one.person, one]));
@@ -251,7 +264,13 @@ export const challengePeople = defineTool({
         whoProofs: list(v.whoProofs),
         whoPlans: list(v.whoPlans),
       },
-      group: groupId ? { id: groupId, name: groups.get(groupId) ?? c.name } : null,
+      group: groupId
+        ? {
+            id: groupId,
+            name: text(groups.items[0]?.values.name) ?? c.name,
+            chat: groups.items[0]?.values.chat === true,
+          }
+        : null,
       shoutOut: { words: shoutOutOf(c, tally.people), postedAt: text(v.shoutedAt) },
       people: people.sort((a, b) => b.value - a.value || a.name.localeCompare(b.name)),
       fixed: places.length > 0,
@@ -289,6 +308,10 @@ export const saveChallenge = defineTool({
     prizeText: z.string().trim().max(120).nullable().default(null),
     shoutOut: z.boolean().default(false),
     group: z.boolean().default(false).describe("A group for whoever joins"),
+    chat: z
+      .boolean()
+      .optional()
+      .describe("They chat in it. It also needs Chat in groups, in Community settings"),
     classTypes: z.array(id).max(50).optional(),
     test: id.nullable().optional(),
     program: id.nullable().optional(),
@@ -306,7 +329,7 @@ export const saveChallenge = defineTool({
   risk: "write",
   personApproves: true,
   async handler(input, ctx) {
-    const { challengeId, onHome, bands, group, ...given } = input;
+    const { challengeId, onHome, bands, group, chat, ...given } = input;
     const held = challengeId ? await read(ctx, CHALLENGE, challengeId) : null;
     if (held?.values.state === "off") {
       throw wrong("This one was called off. Make a new one.", "challengeId", "off");
@@ -338,7 +361,7 @@ export const saveChallenge = defineTool({
     const lacks = live ? await lacking(ctx, { ...given, unit, test }) : null;
     if (lacks) throw wrong(lacks.message, lacks.field, "lacks");
 
-    const groupId = await groupFor(ctx, held, given.name, group);
+    const groupId = await groupFor(ctx, held, given.name, group, chat);
     const values: Record<string, unknown> = {
       name: given.name,
       about: given.about,
@@ -389,7 +412,9 @@ type Terms = z.output<typeof saveChallenge.input>;
 /** What a challenge people can join still lacks, in words, and where. */
 async function lacking(
   ctx: ExtensionContext,
-  t: Omit<Terms, "challengeId" | "onHome" | "bands" | "group" | "test"> & { test: string | null },
+  t: Omit<Terms, "challengeId" | "onHome" | "bands" | "group" | "chat" | "test"> & {
+    test: string | null;
+  },
 ): Promise<{ field: string; message: string } | null> {
   const no = (field: string, message: string) => ({ field, message });
   if (!t.from) return no("from", "Choose the day it starts");
@@ -415,20 +440,22 @@ async function groupFor(
   held: HostRecord | null,
   name: string,
   wanted: boolean,
+  chat: boolean | undefined,
 ): Promise<string | null> {
+  const chats = chat === undefined ? {} : { chat };
   const has = text(held?.values.group);
   if (has) {
     await ctx.ops.call("record.update", {
       object: GROUP,
       id: has,
-      values: wanted ? { name, state: "active" } : { state: "archived" },
+      values: wanted ? { name, state: "active", ...chats } : { state: "archived" },
     });
     return wanted ? has : null;
   }
   if (!wanted) return null;
   const made = await ctx.ops.call<HostRecord>("record.create", {
     object: GROUP,
-    values: { name, people: "rule", posts: true, state: "active" },
+    values: { name, people: "rule", posts: true, state: "active", ...chats },
   });
   return made.id;
 }

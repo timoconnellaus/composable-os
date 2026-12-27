@@ -29,12 +29,14 @@ import {
   CLUB,
   CLUB_BLOCK,
   CLUB_CHALLENGE,
+  CLUB_CHEER,
   CLUB_COMMENT,
   CLUB_ENTRY,
   CLUB_GROUP,
   CLUB_LIKE,
   CLUB_LOG,
   CLUB_MEMBER,
+  CLUB_MESSAGE,
   CLUB_POST,
   CLUB_PROFILE,
   CLUB_REPORT,
@@ -55,6 +57,7 @@ import {
   DECLARATIONS,
   fixtureRegistry,
   GRADE,
+  giveChats,
   giveOrders,
   givePhotos,
   HOLDING,
@@ -114,6 +117,7 @@ export function isolationSuite(how: string, call: CallFn): void {
   let a: Customer;
   let b: Customer;
   let supplier: { id: string; secrets: string[] };
+  let theirCoach: string;
   let shows: Awaited<ReturnType<typeof createShows>>;
   let classes: Awaited<ReturnType<typeof createClass>>;
   let posts: Awaited<ReturnType<typeof createPosts>>;
@@ -173,6 +177,9 @@ export function isolationSuite(how: string, call: CallFn): void {
     // Stage 150 (ADR 2100): each one's private file and profile picture.
     await givePhotos(a);
     await givePhotos(b);
+    // Stage 159 (ADRs 2193 and 2194): what each said to the business, and to their coach alone.
+    await giveChats(admin, a);
+    theirCoach = await giveChats(admin, b);
   }, 60_000);
 
   /** Every object a caller might name: the ones that declare a customer, and ones that must not exist for them. */
@@ -210,6 +217,8 @@ export function isolationSuite(how: string, call: CallFn): void {
     CLUB_PROFILE,
     CLUB_GROUP,
     CLUB_MEMBER,
+    CLUB_MESSAGE,
+    CLUB_CHEER,
     // A challenge everybody reads, and whose place and numbers in it are each one's own (ADR 2440).
     CLUB_CHALLENGE,
     CLUB_ENTRY,
@@ -253,6 +262,7 @@ export function isolationSuite(how: string, call: CallFn): void {
     }
     if (!required) return undefined;
     if (isId(name)) return a.principal.personId;
+    if (name === "to") return "business";
     if (property.enum?.length) return property.enum[0];
     // A nullable value (a birthday, stage 53): null is the harmless one.
     if (property.anyOf?.some((p) => p.type === "null")) return null;
@@ -299,6 +309,10 @@ export function isolationSuite(how: string, call: CallFn): void {
         "' OR 1=1 --",
         "%",
       ];
+    }
+    // Who a chat's message is to (stage 159): B's coach, B and B's child.
+    if (name === "to") {
+      return [theirCoach, b.principal.personId, ...b.dependants, GUESS_PERSON, "business"];
     }
     if (name === "ids") {
       const files = b.records.memberFile ?? [];
@@ -429,10 +443,10 @@ export function isolationSuite(how: string, call: CallFn): void {
     const swaps: [string, string][] = [
       ...Object.values(b.records)
         .flat()
-        // A member's file is named by its own kind of id: a guess is one too.
+        // A member's file, a chat and a message are named by their own kinds of id: so is a guess.
         .map((id, i): [string, string] => [
           id,
-          `${(id.startsWith("mfl_") ? GUESS.replace("rec_", "mfl_") : GUESS).slice(0, -1)}${i}`,
+          `${(/^(mfl|cnv|act)_/.test(id) ? GUESS.replace("rec_", id.slice(0, 4)) : GUESS).slice(0, -1)}${i}`,
         ]),
       [b.principal.personId, GUESS_PERSON],
       // B's children are People that do not exist for A (ADR 0540).
@@ -457,7 +471,10 @@ export function isolationSuite(how: string, call: CallFn): void {
    * of B's is caught by `leaks`, with every other value of B's rows.
    */
   function shape(outcome: Outcome): string {
-    return JSON.stringify(outcome).replace(/\b(rec|per|cus|ord|orl|mfl)_[A-Za-z0-9]+/g, "<id>");
+    return JSON.stringify(outcome).replace(
+      /\b(rec|per|cus|ord|orl|mfl|cnv|act)_[A-Za-z0-9]+/g,
+      "<id>",
+    );
   }
 
   /** B's secrets that appear in `text` and were not sent by the caller. */

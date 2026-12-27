@@ -20,6 +20,7 @@ import {
   z,
 } from "@composable-os/sdk";
 import { RESULT_MEASURES } from "@composable-os/sdk/result-words";
+import { chatStates } from "./chat.ts";
 import {
   CHALLENGE,
   COUNT_VALUES,
@@ -291,6 +292,10 @@ export const challenge = defineTool({
       .nullable(),
     program: z.boolean().describe("Whoever joins is given a program"),
     group: z.string().nullable().describe("The name of its group"),
+    chat: z
+      .object({ id: z.string(), unread: z.number() })
+      .nullable()
+      .describe("Its group's chat, while chats are on and they are in it"),
     last: z.array(z.object({ title: z.string().nullable(), at: z.string(), amount: z.number() })),
     logs: z
       .array(
@@ -326,7 +331,7 @@ export const challenge = defineTool({
     const own = entries.get(record.id) ?? [];
     const shown = cardOf(record, tally, own, today, record.currency ?? null);
     const testId = shown.counts === "test" ? text(v.test) : null;
-    const [classes, test, groups, logs, board] = await Promise.all([
+    const [classes, test, groups, logs, board, { chats }] = await Promise.all([
       shown.counts === "classes"
         ? titlesOf(ctx, "bookings.classtype", "name", idsIn(v.classTypes))
         : [],
@@ -347,7 +352,10 @@ export const challenge = defineTool({
             of: record.id,
           })
         : { board: null },
+      // Which chats someone is in is the host's answer: none when chats are off, or for a child.
+      text(v.group) && shown.state === "in" ? chatStates(ctx) : { chats: [] },
     ]);
+    const chat = chats.find((one) => one.group === text(v.group));
     return {
       challenge: shown,
       classes,
@@ -360,6 +368,7 @@ export const challenge = defineTool({
         : null,
       program: Boolean(text(v.program)),
       group: groups[0] ?? null,
+      chat: chat ? { id: chat.group, unread: chat.unread } : null,
       last: tally?.last ?? [],
       logs: logs.items.map((one) => ({
         id: one.id,

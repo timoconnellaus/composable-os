@@ -1,9 +1,10 @@
 import { expect } from "vitest";
-import { create, get, type Journey, list } from "./journey.ts";
+import { create, get, type Journey, list, person } from "./journey.ts";
 
 /**
- * The business posts to everyone, to one group and for later, and nothing waits to be looked at.
- * And it runs a challenge of its own: a number people log needs no other pack (stage 184).
+ * The business posts to everyone, to one group and for later, puts someone in the group and talks in
+ * its chat, and nothing waits to be looked at. And it runs a challenge of its own: a number people
+ * log needs no other pack (stage 184).
  */
 export const community: Journey = async ({ admin }) => {
   const group = await create(admin, "community.group", { name: "Regulars" });
@@ -50,6 +51,31 @@ export const community: Journey = async ({ admin }) => {
   expect(items[0]?.values).toMatchObject({ on: false });
   expect(await admin.call("x.community.toCheck", {})).toEqual({ items: [], more: false });
 
+  // A group's chat (stage 159): closed until the business turns chats on, then said once.
+  const personId = await person(admin, "Robin");
+  const at = { groupId: group.id };
+  await admin.call("x.community.addPerson", { ...at, personId });
+  expect(await admin.call("x.community.groupPeople", at)).toMatchObject({
+    people: [{ personId, name: "Robin Journey", forChild: null }],
+  });
+  await admin.call("record.update", {
+    object: "community.group",
+    id: group.id,
+    values: { chat: true },
+  });
+  const say = { chatId: group.id, key: "module-journey-1", words: "Open at six on Monday" };
+  await expect(admin.call("x.community.staffSay", say)).rejects.toThrow(/closed/);
+  await admin.call("extensionSettings.update", {
+    extension: "community",
+    values: { chats: true },
+  });
+  await admin.call("x.community.staffSay", say);
+  await admin.call("x.community.staffSay", say);
+  expect(await admin.call("x.community.staffChatOpen", { chatId: group.id })).toMatchObject({
+    chat: { name: "Regulars", people: 1, parents: false },
+    messages: [{ words: "Open at six on Monday", staff: true, likes: { count: 0 } }],
+  });
+
   type Saved = { id: string; onHome: boolean };
   type List = { challenges: { id: string; phase: string; people: number }[]; ways: string[] };
   const { ways } = await admin.call<List>("x.community.challengeList", {});
@@ -63,10 +89,9 @@ export const community: Journey = async ({ admin }) => {
     until: "2099-01-31",
     onHome: true,
   });
-  const person = await admin.call<{ id: string }>("person.create", { givenName: "Priya" });
   const { entryId } = await admin.call<{ entryId: string }>("x.community.addToChallenge", {
     challengeId: walk.id,
-    personId: person.id,
+    personId: await person(admin, "Priya"),
   });
   await admin.call("x.community.putCountRight", { entryId, amount: 50, note: "On paper" });
   const inIt = await admin.call<{ people: { value: number; made: boolean }[] }>(

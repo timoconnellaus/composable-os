@@ -82,6 +82,7 @@ export function PageFrame({
       onShowMe={none}
       onLog={async () => true}
       onDelete={none}
+      onChat={none}
       onLeave={none}
     />
   );

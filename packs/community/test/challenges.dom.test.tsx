@@ -5,6 +5,7 @@
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Text } from "../../../blocks/native-base/text.tsx";
 import { inputs } from "../../../blocks/test/react-native-shim.tsx";
 import { ChallengesScreen } from "../blocks/community-challenges/challenges-screen.tsx";
 import { ChallengePageScreen } from "../blocks/community-native-challenges/challenge-page.tsx";
@@ -118,6 +119,7 @@ const page = (challenge: Partial<Challenge> = {}, more: Partial<ChallengePage> =
     test: null,
     program: false,
     group: null,
+    chat: null,
     last: [],
     logs: [],
     boardOf: null,
@@ -188,6 +190,22 @@ describe("the member's app", () => {
     expect(read).toHaveBeenCalled();
   });
 
+  it("opens its group's chat, where there is one", async () => {
+    const answer = page({ state: "in" }, { group: "Spring", chat: { id: "grp_1", unread: 2 } });
+    const { hooks } = hooksOf({ useChallenge: answer });
+    await draw(
+      <ChallengePageScreen
+        community={hooks}
+        id="chl_1"
+        back="Home"
+        onBack={() => {}}
+        chat={({ id, back }) => <Text>{`The chat ${id}, back to ${back}`}</Text>}
+      />,
+    );
+    await press("Spring, 2 new, Chat with everyone in it");
+    expect(words()).toContain("The chat grp_1, back to 20 classes in 8 weeks");
+  });
+
   it("asks before someone leaves", async () => {
     const { hooks, made } = hooksOf({ useChallenge: page({ state: "in" }) });
     await draw(screen(hooks));
@@ -256,21 +274,33 @@ const answers = {
   useGivePrizes: { given: 1, waiting: 0, not: [] },
 };
 
+async function nameIt(value: string) {
+  const name = document.querySelector<HTMLInputElement>("input[maxlength='80']");
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(name, value);
+    name?.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
 describe("the staff's screen", () => {
+  it("offers a chat once it has a group, and saves none without one", async () => {
+    const { hooks, made } = hooksOf(answers);
+    await draw(<ChallengesScreen community={hooks} recordId="new" />);
+    expect(words()).not.toContain("They can chat in it");
+    await nameIt("Spring");
+    await press("A group for it");
+    await press("They can chat in it");
+    await press("Save draft");
+    expect(made[0]?.[1]).toMatchObject({ group: true, chat: true });
+  });
+
   it("puts a new one on Home, and says first what is missing", async () => {
     const { hooks, made } = hooksOf(answers);
     await draw(<ChallengesScreen community={hooks} recordId="new" />);
     await press("Put it on Home");
     expect(made).toEqual([]);
     expect(words()).toContain("Add a name");
-    const name = document.querySelector<HTMLInputElement>("input[maxlength='80']");
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(
-        name,
-        "Spring",
-      );
-      name?.dispatchEvent(new Event("input", { bubbles: true }));
-    });
+    await nameIt("Spring");
     await fill("How many", "30");
     expect(words()).toContain("30 classes by");
     await press("Put it on Home");

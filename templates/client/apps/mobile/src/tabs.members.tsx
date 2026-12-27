@@ -8,6 +8,7 @@
 // exercise's video and buzz. `storage` (getItem and setItem, for example AsyncStorage) keeps what a
 // member filters classes by; without it the filter lasts while the app is open.
 import {
+  createChatsHooks,
   createDoorHooks,
   createHealthHooks,
   createLocationHooks,
@@ -16,7 +17,11 @@ import {
   createPhotosHooks,
 } from "@composable-os/client";
 import { createBookingsHooks } from "@composable-os/pack-bookings/client";
-import { createCommunityHooks } from "@composable-os/pack-community/client";
+import {
+  createCommunityHooks,
+  createGroupChatHooks,
+  sendToGroup,
+} from "@composable-os/pack-community/client";
 import { createContentHooks } from "@composable-os/pack-content/client";
 import { createLevelsHooks } from "@composable-os/pack-levels/client";
 import { createMembershipsHooks } from "@composable-os/pack-memberships/client";
@@ -34,6 +39,7 @@ import { useOneToOnesPart } from "./blocks/bookings-native-one-to-ones/one-to-on
 import { roomOpener } from "./blocks/bookings-native-rooms/calendar-opener.tsx";
 import { useRoomsPart } from "./blocks/bookings-native-rooms/rooms-part.tsx";
 import { challengesCard } from "./blocks/community-native-challenges/challenges-card.tsx";
+import { chatsPart } from "./blocks/community-native-chats/chats-part.tsx";
 import { communityPart } from "./blocks/community-native-feed/feed-screen.tsx";
 import { useSeenRow } from "./blocks/community-native-seen/seen-screen.tsx";
 import { newsOpener } from "./blocks/content-native-news/news-part.tsx";
@@ -45,6 +51,7 @@ import { photoDevice, savePhoto } from "./blocks/native-photos/device.ts";
 import { openFile } from "./blocks/native-photos/open-file.ts";
 import { TrainingTab } from "./blocks/programs-native-training/training-tab.tsx";
 import { addToPhone } from "./calendar.ts";
+import { chatOutbox } from "./chats.ts";
 import { keptAs } from "./kept.ts";
 import { lastLocation } from "./last-location.ts";
 import { paySheet } from "./pay-sheet.ts";
@@ -69,6 +76,14 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
       // Home opens on the last posts it read when there is no signal.
       community: createCommunityHooks(react, session.api, keptAs("home")),
       content: createContentHooks(react, session.api),
+      chats: {
+        chats: {
+          ...createCommunityHooks(react, session.api),
+          ...createGroupChatHooks(react, session.api),
+        },
+        own: createChatsHooks(react, session.api),
+        outbox: chatOutbox(session, { group: sendToGroup(session.api) }),
+      },
       levels: createLevelsHooks(react, session.api),
       memberships: createMembershipsHooks(react, session.api),
       programs: createProgramsHooks(react, session.api),
@@ -123,6 +138,8 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
     }),
     [hooks, session, hostUrl],
   );
+  // The groups, the business and their coach, across from Home's title; one group's from what it is for.
+  const chats = useMemo(() => chatsPart({ ...hooks.chats, photos: hooks.photos }), [hooks]);
   return useMemo(
     () =>
       memberTabs({
@@ -141,6 +158,7 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
                 pay: hooks.pay,
                 photos: hooks.photos,
                 mediaUrl,
+                chat: chats.group,
               }),
             ],
             openNews: newsOpener({
@@ -153,6 +171,8 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
         ],
         coaches,
         book: oneToOnes ? (rooms ? [oneToOnes, rooms] : [oneToOnes]) : rooms ? [rooms] : [],
+        // Their groups' chats, the business and whoever looks after them, from Home's title.
+        chats,
         calendar: calendarTab({
           calendar: account.calendarLink.calendar,
           bookings: hooks.bookings,
@@ -199,6 +219,18 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
         // The shell signs this phone out once the account is deleted.
         onDeleted: () => {},
       }),
-    [account, files, health, hooks, mediaUrl, app.websiteUrl, coaches, oneToOnes, rooms, seen],
+    [
+      account,
+      files,
+      health,
+      hooks,
+      mediaUrl,
+      app.websiteUrl,
+      coaches,
+      oneToOnes,
+      rooms,
+      seen,
+      chats,
+    ],
   );
 }

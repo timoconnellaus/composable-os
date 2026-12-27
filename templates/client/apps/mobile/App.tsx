@@ -14,6 +14,7 @@ import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-cont
 import { phoneAlerts, tookAPlace } from "./src/alerts.ts";
 import { AppShell } from "./src/blocks/native-app/app-shell.tsx";
 import { theme } from "./src/blocks/native-base/theme.ts";
+import { forgetChats } from "./src/chats.ts";
 import { hostSession, mediaUrlFor } from "./src/host.ts";
 import { forgetKept } from "./src/kept.ts";
 import { useAppLink } from "./src/link.ts";
@@ -60,6 +61,8 @@ function forget(): void {
   } catch {
     // A file the phone is still writing goes with the next sign-in, before anything is read.
   }
+  // Messages not sent yet are theirs too.
+  void forgetChats().catch(() => undefined);
 }
 
 export default function App() {
