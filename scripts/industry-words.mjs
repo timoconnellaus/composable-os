@@ -2,6 +2,10 @@
 // file, with the words (the check's own keys) it may use. Only words the module is about belong
 // here; an old word nobody has moved yet is counted in industry-words-left.json instead.
 export const ALLOWED = {
+  "packs/community": {
+    words: ["workout"],
+    why: "A challenge that counts the workouts somebody finishes in the app: offered only where Programs is on (stage 184).",
+  },
   "packs/memberships": {
     words: ["member"],
     why: "A membership has members, in any business that sells one. Who bought a pass or signed in is {term:customer}.",

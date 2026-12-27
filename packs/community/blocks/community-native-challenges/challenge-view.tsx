@@ -423,13 +423,13 @@ function AddNumber({
   const [date, setDate] = useState(page.today);
   const [wrong, setWrong] = useState(false);
   const save = async () => {
-    const amount = Number(typed.trim().replace(",", "."));
-    if (!typed.trim() || !Number.isFinite(amount) || amount <= 0) {
+    const many = Number(typed.trim().replace(",", "."));
+    if (!typed.trim() || !Number.isFinite(many) || many <= 0) {
       setWrong(true);
       return;
     }
     // Refused or not, the page behind says what happened.
-    await onLog(Math.round(amount * 100) / 100, date);
+    await onLog(Math.round(many * 100) / 100, date);
     onClose();
   };
   return (

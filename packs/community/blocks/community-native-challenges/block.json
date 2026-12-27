@@ -24,8 +24,7 @@
     "native-base",
     "native-birth-date",
     "native-chat",
-    "native-pay",
-    "native-photos"
+    "native-pay"
   ],
   "packages": {
     "@composable-os/client": "*",

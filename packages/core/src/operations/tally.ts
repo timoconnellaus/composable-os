@@ -111,7 +111,7 @@ export const tallyList = defineOperation({
   description:
     "From a tool called by staff: how everybody in one challenge is doing, worked out now, with " +
     "the last time something counted and, for whoever said yes to shout-outs, the name to use; and `ways`, what " +
-    "this business can count. Someone's private workout is in their number and is not told of. " +
+    "this business can count. What someone did in private is in their number and is not told of. " +
     "Read-only.",
   input: z.object({
     object,
