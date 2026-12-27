@@ -79,8 +79,8 @@ a yes from somebody on file who did not sign in stays on the submission for staf
 
 ## Screens
 
-A gym whose switch is on (`COS_SIDE_MENU`, off for everyone; ADR 2700) has the one side menu the
-owner agreed on 2026-12-26 instead of what follows: `products/gym/side-menu.ts` has its areas and
+Every gym has the one side menu (ADR 2700) the owner agreed on 2026-12-26 instead of the slices
+that follow: `products/gym/side-menu.ts` has its areas and
 pages for the owner, the front desk (the `member` role), a manager and a coach. It opens the same pages by the
 same addresses. A screen or list added to a place goes on a page there too; the product check says
 when it is missing. A coach's Clients is listed for when a coach may write a client; today it may

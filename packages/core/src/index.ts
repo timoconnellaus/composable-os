@@ -450,10 +450,8 @@ export {
   productDefinitionOf,
   productHasBuild,
   productIdOf,
-  SIDE_MENU_VAR,
   setDeployedProduct,
   sideMenuOn,
-  sideMenuSwitch,
 } from "./product.ts";
 export * from "./proof/index.ts";
 export * from "./public-limits.ts";

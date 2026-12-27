@@ -1,4 +1,4 @@
-// The one side menu's frame (ADR 2700), for a business whose switch is on: packages/ui's side shell
+// The one side menu's frame (ADR 2700), for a business whose product has one: packages/ui's side shell
 // (packages/ui/src/components/side-shell.tsx) with the person's menu in it.
 //
 // - Down the side: the areas. Pressing one opens its first page and shows its pages under it; its

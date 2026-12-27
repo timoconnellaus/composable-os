@@ -1,7 +1,7 @@
 // The one side menu (ADR 2700): a product's areas, each with its pages, in place of the slices
-// across the top, for a business whose switch is on (`COS_SIDE_MENU`). It is written beside the
+// across the top, for every business of the product. It is written beside the
 // menu it rearranges and takes nothing from it: `menu.places`, `menu.slices` and `menu.menus` stay
-// as they are, decide what each role may reach, and are the whole menu while the switch is off.
+// as they are, decide what each role may reach, and are the whole menu of a product with no side menu.
 //
 // - An area is a line of the side menu; it opens in place to show its pages. Two levels, never a
 //   third. An area with one page has no pages to show: it is the page.

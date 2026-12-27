@@ -420,7 +420,7 @@ may not change them still see them.
 **Check:** each menu item other than Settings opens on the day's work; no set-up form sits in the
 menu; an area's line in Settings has the area's name; each day-to-day screen that has set-up links to
 it at the top right, and, signed in as each role, the link shows only to those allowed to change
-that set-up. Until a business has the one side menu (ADR 2700), a slice has a settings link of its
+that set-up. In a product with no side menu (ADR 2700), a slice has a settings link of its
 own beside its places, and Settings lists the same pages.
 
 **Example:** set-up is membership and pass types, class types, areas, booking rules, products and
@@ -521,8 +521,8 @@ reached from another has a link back that names it.
 while you are on any of them. A menu that shows other areas once Shop is opened breaks it, and so
 does a third level under Stock.
 
-**Until a business is moved** (`COS_SIDE_MENU`, [ADR 2700](adr/2700-one-side-menu-behind-a-switch.md)) its
-menu is in slices, links across the top each with a sidebar of its own: what one person sees of a
+**A product with no side menu** ([ADR 2700](adr/2700-one-side-menu-behind-a-switch.md)) may have its
+menu in slices, links across the top each with a sidebar of its own: what one person sees of a
 slice's menu is five items or fewer, a product with one slice shows no links, and a pack's screen
 names its slice (ADR 1080). A new screen has a place in both.
 

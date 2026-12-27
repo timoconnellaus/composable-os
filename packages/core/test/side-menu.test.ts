@@ -1,6 +1,5 @@
-// The one side menu (ADR 2700). Off, `places.mine` answers exactly as it did before there was one.
-// On, it says the same and adds the side menu, in which no role finds an address its places do not
-// already open. Checked for the fixture and for the gym, with every pack of each installed.
+// The one side menu (ADR 2700). `places.mine` adds it for every business whose product has one, and
+// no role finds an address in it that its places do not already open. Checked for the fixture and for the gym, with every pack of each installed.
 import { AsyncLocalStorage } from "node:async_hooks";
 import { databaseOf } from "@composable-os/db";
 import { ACCESS_PAGES, type Product, SIDE_SETTINGS } from "@composable-os/products";
@@ -18,12 +17,11 @@ import {
   setBuiltScreens,
   setDeployedProduct,
   sideMenuOn,
-  sideMenuSwitch,
 } from "../src/index.ts";
 import type { MyPlaces } from "../src/operations/places.ts";
 import { managerGrants } from "../src/operations/user-places.ts";
 import { CORE_SETTINGS } from "../src/places.ts";
-import { meterDatabase, rawSql } from "./database.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db } from "./helpers.ts";
 import { releasePackExtensions } from "./release-packs.ts";
 
@@ -152,32 +150,20 @@ afterAll(() => {
 describe.each(["fixture", "gym"] as const)("the %s's side menu", (product) => {
   beforeAll(() => install(packsOf(product)));
 
-  it.each(ROLES)("off, or misspelt, a $name's answer has nothing new", async (who) => {
+  it.each(ROLES)("a $name has it, whatever the old setting says", async (who) => {
     const user = await account(who);
     await use(product);
-    const before = await mine(user);
-    expect(before).not.toHaveProperty("side");
-    for (const value of ["off", "", "ON", "true", "1"]) {
+    const answer = await mine(user);
+    expect(answer.side).toBeDefined();
+    for (const value of ["off", "", "on"]) {
       await use(product, value);
-      expect(await mine(user), value).toEqual(before);
+      expect(await mine(user), value).toEqual(answer);
     }
   });
 
-  it.each(ROLES)("on, a $name's places are the same and turn back cleanly", async (who) => {
+  it.each(ROLES)("a $name finds nothing the places do not open", async (who) => {
     const user = await account(who);
     await use(product);
-    const before = await mine(user);
-    await use(product, "on");
-    const { side, ...rest } = await mine(user);
-    expect(rest).toEqual(before);
-    expect(side).toBeDefined();
-    await use(product);
-    expect(await mine(user)).toEqual(before);
-  });
-
-  it.each(ROLES)("on, a $name finds nothing the places do not open", async (who) => {
-    const user = await account(who);
-    await use(product, "on");
     const answer = await mine(user);
     const side = sideOf(answer);
     const open = new Set(routes(answer.places));
@@ -254,7 +240,7 @@ describe.each(["fixture", "gym"] as const)("the %s's side menu", (product) => {
   // that starts as the area's first page does, reads as the same row twice.
   it.each(ROLES)("on, a $name reads no page's name again in its tabs", async (who) => {
     const user = await account(who);
-    await use(product, "on");
+    await use(product);
     const first = (label?: string) => label?.toLowerCase().split(" ")[0];
     for (const { pages } of sideOf(await mine(user)).areas.filter((a) => a.pages.length > 1)) {
       for (const page of pages.filter((p) => p.tabs.length > 1)) {
@@ -265,13 +251,13 @@ describe.each(["fixture", "gym"] as const)("the %s's side menu", (product) => {
   });
 
   it("has no way to the assistant with AI off", async () => {
-    await use(product, "on");
+    await use(product);
     const answer = await mine(owner, { aiEnv: { COS_AI: "off" } });
     expect(routes(pagesOf(answer))).not.toContain("/assistant");
   });
 
   it("shows the owner everything the places hold, each once", async () => {
-    await use(product, "on");
+    await use(product);
     const answer = await mine(owner);
     const shown = routes(pagesOf(answer));
     expect(new Set(shown).size).toBe(shown.length);
@@ -295,7 +281,7 @@ describe("the gym's menu, by role", () => {
   // Clients is in the agreed menu for a coach, whose role may not write a client: until it may, it
   // is not there (`programs/clients`' gate).
   it("gives a coach the five areas, along the foot of the phone too", async () => {
-    await use("gym", "on");
+    await use("gym");
     const answer = await mine(await account(ROLES[3]));
     expect(drawn(answer)).toEqual({
       Today: ["Today"],
@@ -313,7 +299,7 @@ describe("the gym's menu, by role", () => {
 
   // A manager is a member with more granted (ADR 2461), which no role of the menu says.
   it("gives a manager the roster, refunds and reports, and the front desk none of them", async () => {
-    await use("gym", "on");
+    await use("gym");
     const desk = drawn(await mine(await account(ROLES[1])));
     for (const area of ["Money", "Team", "Reports"]) expect(desk).not.toHaveProperty(area);
     const manager = await account(ROLES[1]);
@@ -334,7 +320,7 @@ describe("the gym's menu, by role", () => {
   });
 
   it("gives the owner the agreed areas and one Settings, with its own menu", async () => {
-    await use("gym", "on");
+    await use("gym");
     const answer = await mine(owner);
     expect(Object.keys(drawn(answer))).toEqual([
       "Today",
@@ -369,7 +355,7 @@ describe("the gym's Inbox and Overdue", () => {
     onPage(answer, key)?.columns?.map((c) => c.key);
 
   it("lists what is written in and what is owed with a pack's records, the oldest owed first", async () => {
-    await use("gym", "on");
+    await use("gym");
     const answer = await mine(owner);
     expect(lists(answer, "inboxPage")).toEqual(["inbox", "forms.submission", "community.report"]);
     expect(onPage(answer, "inboxPage")?.oldest).toBe(false);
@@ -383,7 +369,7 @@ describe("the gym's Inbox and Overdue", () => {
   });
 
   it.each(ROLES)("lists for a $name only what they may open", async (who) => {
-    await use("gym", "on");
+    await use("gym");
     const answer = await mine(await account(who));
     const open = new Set(routes(answer.places));
     for (const page of pagesOf(answer)) {
@@ -404,7 +390,7 @@ describe.each(["fixture", "gym"] as const)("what Add offers in the %s", (product
 
   it.each(ROLES)("is what a $name may make, on a page they have", async (who) => {
     const user = await account(who);
-    await use(product, "on");
+    await use(product);
     const answer = await mine(user);
     const { add } = sideOf(answer);
     const open = new Set(routes(answer.places));
@@ -425,7 +411,7 @@ describe("the gym's Add", () => {
     sideOf(await mine(await account(who))).add.map((line) => line.label);
 
   it("differs by role", async () => {
-    await use("gym", "on");
+    await use("gym");
     expect(await said(ROLES[0])).toEqual(["Member", "Booking", "Class", "Task"]);
     expect(await said(ROLES[1])).toEqual(["Member", "Booking", "Task"]);
     expect(await said(ROLES[3])).toEqual(["Booking", "Program"]);
@@ -438,7 +424,7 @@ describe("what a side menu does not name", () => {
 
   it.each(ROLES)("is in a $name's side menu when it is in their places", async (who) => {
     const user = await account(who);
-    await use("fixture", "on");
+    await use("fixture");
     const answer = await mine(user);
     const own = routes(answer.places).filter((route) => route.includes("studio."));
     const lines = sideOf(answer).settings?.groups.flatMap((g) => g.entries.map((e) => e.route));
@@ -448,53 +434,31 @@ describe("what a side menu does not name", () => {
   });
 
   it("is a page of the area its place went to, or an area of its own", async () => {
-    await use("fixture", "on");
+    await use("fixture");
     const answer = await mine(owner);
     expect(drawn(answer).Bookings?.at(-1)).toBe("Private lessons");
     expect(drawn(answer).Garden).toHaveLength(1);
   });
 
   it("goes by its own name when it is the one thing of its area", async () => {
-    await use("fixture", "on");
+    await use("fixture");
     const answer = await mine(await account(ROLES[1]));
     const kilns = pagesOf(answer).filter((p) => routes([p]).includes("/x/studio.kiln"));
     expect(kilns.map((p) => p.label)).toEqual(["Kilns"]);
     expect(drawn(answer).Garden).toEqual(["Garden plots"]);
   });
-
-  it("reads nothing more than the menu did", async () => {
-    const counted = async (side: string) => {
-      await use("fixture", side);
-      const m = meterDatabase();
-      await mine(owner, { db: m.db });
-      return m.statements;
-    };
-    expect(await counted("on")).toBe(await counted("off"));
-  });
 });
 
-describe("the switch and the shape", () => {
-  it("is on for exactly 'on'", () => {
-    expect(sideMenuSwitch({ COS_SIDE_MENU: "on" })).toBe(true);
-    for (const value of [undefined, "", "off", "On", " on", "true", 1, true]) {
-      expect(sideMenuSwitch({ COS_SIDE_MENU: value }), String(value)).toBe(false);
-    }
-  });
-
-  it("is each business's own: one client's, or the deployment's, never reaches another", async () => {
-    await use("fixture", "on");
+describe("who has it, and its shape", () => {
+  it("is each client's own product's, on a host of many", async () => {
+    await use("fixture");
     const database = databaseOf(db);
-    const as = (client: string, sideMenu?: boolean) =>
-      runInClientScope(
-        { database, client, product: "fixture", ...(sideMenu === undefined ? {} : { sideMenu }) },
-        sideMenuOn,
-      );
+    const as = (client: string, product: string) =>
+      runInClientScope({ database, client, product }, sideMenuOn);
     provideClientScope(new AsyncLocalStorage<ClientScope>(), { unscoped: "refuse" });
     try {
-      expect(as("one", true)).toBe(true);
-      expect(as("two")).toBe(false);
-      expect(as("two", false)).toBe(false);
-      expect(as("one", true)).toBe(true);
+      expect(as("one", "fixture")).toBe(true);
+      expect(as("two", "crm")).toBe(false);
     } finally {
       provideClientScope(null);
     }
@@ -502,7 +466,7 @@ describe("the switch and the shape", () => {
   });
 
   it("does nothing for a product without a side menu", async () => {
-    await use("crm", "on");
+    await use("crm");
     expect(await mine(owner)).not.toHaveProperty("side");
   });
 
