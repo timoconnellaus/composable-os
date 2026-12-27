@@ -21,7 +21,7 @@ import { defaultRandomKey, isRetryable } from "@composable-os/client";
 import type { Layout } from "../layout.ts";
 import { t } from "../messages/en.ts";
 import { faultsOf } from "./faults.ts";
-import { equal, mergePrograms } from "./merge.ts";
+import { equal, mergePrograms, sameShape } from "./merge.ts";
 
 /** How long the builder waits after the last edit before it saves the working copy. */
 export const SAVE_AFTER_MS = 800;
@@ -124,7 +124,7 @@ interface Sent {
 interface Exchanged {
   from: Base;
   /** What they may have started from instead: the host does not say which. */
-  or?: Base;
+  or?: Sent | null;
   now: Base;
 }
 
@@ -183,14 +183,19 @@ const retryAfter = (tries: number) => Math.min(30_000, 2000 * 2 ** (tries - 1));
 const KEY_KNOWN_MS = 23 * 3600 * 1000;
 /**
  * The host's copy as it is `now`, and what this one had in common with it, where the host does not
- * say whether `out` landed. Nothing of another's in the way, the copy itself says: it has what was
- * sent, or not. Where someone wrote over the same thing, it may have (`or`).
+ * say which of `outs` landed, the newest first. Nothing of another's in the way, the copy itself
+ * says: it has what was sent, or not. Where someone wrote over the same thing, it may have (`or`).
  */
-function startOf(out: Sent, since: Base, now: Base): Exchanged {
-  const landed = { doc: out.doc, stamp: out.since };
-  const had = mergePrograms(since.doc, out.doc, now.doc);
-  if (had.clash) return { from: since, or: landed, now };
-  return { from: equal(had.value, now.doc) ? landed : since, now };
+function startOf(outs: (Sent | null)[], since: Base, now: Base): Exchanged {
+  let or: Sent | null = null;
+  for (const out of outs) {
+    // One that put everything back to `since` says nothing: the copy has that anyway.
+    if (!out || equal(out.doc, since.doc)) continue;
+    const had = mergePrograms(since.doc, out.doc, now.doc);
+    if (had.clash) or ??= out;
+    else if (equal(had.value, now.doc)) return { from: { doc: out.doc, stamp: out.since }, now };
+  }
+  return { from: since, or, now };
 }
 /** How often one save is put together with another's before it waits its turn. */
 const ROUNDS = 5;
@@ -217,7 +222,10 @@ export function createWorkingCopy({ key, read, send, storage, page }: WorkingCop
   let setup: Record<string, unknown> | null = null;
   let sent: Sent | null = null;
   let setupSent: SetupSent | null = null;
-  /** A save let go of as not landed, on the word of the program: it may have landed since. */
+  /**
+   * A save let go of as not landed, on the word of the program: it may have landed since. While a
+   * clash waits, the one that is not known to be in `theirs`.
+   */
   let doubted: Sent | null = null;
   /** How often this store let go of what it had: a save out from before is not its own any more. */
   let retired = 0;
@@ -466,8 +474,8 @@ export function createWorkingCopy({ key, read, send, storage, page }: WorkingCop
       if (isStale(error)) {
         const now = baseOf(await read());
         // A host that has forgotten the key does not say whether this save landed.
-        const asked = Date.now() - out.at > KEY_KNOWN_MS ? out : doubted;
-        return asked ? startOf(asked, since, now) : { from: since, now };
+        const forgotten = Date.now() - out.at > KEY_KNOWN_MS;
+        return startOf(forgotten ? [out, doubted] : [doubted], since, now);
       }
       const broken = isBroken(error);
       if (mayPass(error)) {
@@ -486,7 +494,8 @@ export function createWorkingCopy({ key, read, send, storage, page }: WorkingCop
       } catch {
         throw error;
       }
-      if (equal(now.doc, out.doc) || now.stamp !== out.since) return startOf(out, since, now);
+      if (equal(now.doc, out.doc) || now.stamp !== out.since)
+        return startOf([out, doubted], since, now);
       // It is not there. What broke on this may not on a save made anew.
       sent = null;
       doubted = out;
@@ -501,6 +510,8 @@ export function createWorkingCopy({ key, read, send, storage, page }: WorkingCop
     /** Another store has what this was saving; what was changed here since is saved by itself. */
     const letGo = () => {
       if (!owned()) retire();
+      sent = null;
+      doubted = null;
       if (pending()) plan(SAVE_AFTER_MS);
       return false;
     };
@@ -532,17 +543,18 @@ export function createWorkingCopy({ key, read, send, storage, page }: WorkingCop
         const { from, or, now } = await exchange(base, doc);
         if (!ours()) return letGo();
         sent = null;
-        doubted = null;
+        doubted = or ?? null;
         const both = mergePrograms(from.doc, state.doc, now.doc);
         const other = or && mergePrograms(or.doc, state.doc, now.doc);
         // Not known which, and it matters: the coach says.
         const unclear = Boolean(other && !both.clash && !equal(other.value, both.value));
         if (both.clash || unclear) {
           theirs = now;
-          base = unclear && or ? or : from;
+          base = from;
           keep();
           break;
         }
+        doubted = null;
         base = now;
         if (equal(both.value, now.doc)) saved = made;
         if (!equal(both.value, state.doc)) set({ doc: both.value });
@@ -654,9 +666,22 @@ export function createWorkingCopy({ key, read, send, storage, page }: WorkingCop
         return null;
       }
       const now = theirs;
-      const mine = mergePrograms(base.doc, state.doc, now.doc).value;
-      const doc = whose === "mine" ? mine : mergePrograms(base.doc, now.doc, state.doc).value;
+      const [coach, start] = [state.doc, base.doc];
+      /** With the coach's kept over the other's, or the other way round. */
+      const both = (coachFirst: boolean) => {
+        const from = (then: WorkingDoc, at: WorkingDoc) =>
+          (coachFirst ? mergePrograms(then, coach, at) : mergePrograms(then, at, coach)).value;
+        const first = from(start, now.doc);
+        if (!doubted) return first;
+        // What the coach put back since a save that may have landed is theirs too: values only,
+        // as a block missing from one copy may as well be one the other person added.
+        const second = from(doubted.doc, first);
+        return sameShape(first.layout, second.layout) ? second : first;
+      };
+      const mine = both(true);
+      const doc = whose === "mine" ? mine : both(false);
       base = now;
+      doubted = null;
       if (equal(doc, now.doc)) {
         state = { ...state, doc: now.doc };
         settled();

@@ -35,6 +35,7 @@ import {
 import { type RosteringHooks, rosterRefusal } from "@composable-os/pack-rostering/client";
 import { useEffect, useState } from "react";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { HourRow, NowLine, RunHead, VisitBlock } from "../ui-schedule/schedule.tsx";
 import { DayByPersonView } from "./day-view.tsx";
 import { type Moved, MoveVisit, type MovingVisit } from "./move.tsx";
@@ -264,7 +265,7 @@ export function ScheduleDay({
     void week.refetch?.();
     void visits?.refetch?.();
   }, [turn]);
-  if (me.isPending) return <p aria-busy="true">Loading the day…</p>;
+  if (me.isPending) return <PageSkeleton inPage shape="calendar" label="the day" />;
   if (me.error || !me.data) return <FieldError>{rosterRefusal(me.error).message}</FieldError>;
   if (week.error) return <FieldError>{rosterRefusal(week.error).message}</FieldError>;
   const zone = week.data?.zone ?? me.data.zone;

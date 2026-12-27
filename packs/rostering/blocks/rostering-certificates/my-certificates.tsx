@@ -4,6 +4,7 @@
 import { type RosteringHooks, rosterRefusal } from "@composable-os/pack-rostering/client";
 import { t } from "@composable-os/pack-rostering/messages";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { PersonCertificatesPage, type PersonHooks } from "./person.tsx";
 
 export function MyCertificates({
@@ -12,7 +13,7 @@ export function MyCertificates({
   rostering: PersonHooks & Pick<RosteringHooks, "useMe">;
 }) {
   const me = rostering.useMe();
-  if (me.isPending) return <p aria-busy="true">{t("rostering.certificates.loading")}</p>;
+  if (me.isPending) return <PageSkeleton shape="list" label={t("rostering.certificates.mine")} />;
   if (me.error || !me.data) return <FieldError>{rosterRefusal(me.error).message}</FieldError>;
   return (
     <PersonCertificatesPage

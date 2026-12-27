@@ -226,6 +226,7 @@ A block is a screen, or part of one, for a pack or the base layer, in a web or a
 | [ui-kbd](/reference/blocks/ui-kbd/) | web | base layer |   |
 | [ui-label](/reference/blocks/ui-label/) | web | base layer |   |
 | [ui-let-past](/reference/blocks/ui-let-past/) | web | base layer | "Book anyway" (stage 144, ADR 2041; agreed mock-up: .kim/mockups/gym/ages/gym.html, "Book someone in"): the host said no to someone, and a person on the staff may let them past it. |
+| [ui-load-more](/reference/blocks/ui-load-more/) | web | base layer | The button that fetches the rest of what is already on the screen: the next page of a list, the earlier messages, the whole of an email (docs/ui-rules.md, U54). |
 | [ui-message-writer](/reference/blocks/ui-message-writer/) | web | base layer |   |
 | [ui-messages](/reference/blocks/ui-messages/) | web | base layer | A text message as it was sent or received, and a message drafted for someone, with who it goes to and what is attached. |
 | [ui-needs-pick](/reference/blocks/ui-needs-pick/) | web | base layer | What someone must have first, as staff set it (stage 157; agreed mock-up: .kim/mockups/gym/classes, "Who can book": "Needs Reformer Intro"): nothing until "Needs" is pressed, then a sentence with its choices in it. |

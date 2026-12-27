@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [bookings](/packs/bookings/screens/) |
 | Add it | `cos add bookings-one-to-one-parts` |
 | Files | `parts.tsx`, `what-to-bring.tsx`, `class-gear.tsx`, `LICENSE` |
-| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-field](/reference/blocks/ui-field/), [ui-radio-group](/reference/blocks/ui-radio-group/), [ui-toggle-group](/reference/blocks/ui-toggle-group/) |
+| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-field](/reference/blocks/ui-field/), [ui-page-skeleton](/reference/blocks/ui-page-skeleton/), [ui-radio-group](/reference/blocks/ui-radio-group/), [ui-toggle-group](/reference/blocks/ui-toggle-group/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-bookings`, `lucide-react` |
 
 ## Operations it calls

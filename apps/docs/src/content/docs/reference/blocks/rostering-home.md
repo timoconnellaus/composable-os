@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [rostering](/packs/rostering/screens/) |
 | Add it | `cos add rostering-home` |
 | Files | `home.tsx`, `home-view.tsx`, `LICENSE` |
-| Depends on | [ui-field](/reference/blocks/ui-field/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-queue](/reference/blocks/ui-queue/), [ui-today](/reference/blocks/ui-today/) |
+| Depends on | [ui-field](/reference/blocks/ui-field/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-page-skeleton](/reference/blocks/ui-page-skeleton/), [ui-queue](/reference/blocks/ui-queue/), [ui-today](/reference/blocks/ui-today/) |
 | Packages | `@composable-os/pack-rostering` |
 
 ## Operations it calls

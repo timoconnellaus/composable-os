@@ -1303,3 +1303,180 @@ describe("a store let go of while its save is out", () => {
     expect(h.title).toBe("Power");
   });
 });
+
+describe("a clash where it is not known whether an earlier save landed", () => {
+  /** (6,7) broke on the host, someone wrote 8 in the first, and the coach put their 6 back to 5. */
+  const unclear = async () => {
+    const h = host();
+    const t = tab(h);
+    const { store } = t.open();
+    const { send } = h;
+    h.send = async () => {
+      throw internal();
+    };
+    store.change({ layout: program(6, 7) });
+    await pause();
+    h.send = send;
+    h.elsewhere({ layout: program(8, 5) });
+    store.change({ layout: program(5, 7) });
+    await pause();
+    expect(store.getState().clash).toBe(true);
+    return { h, t, store };
+  };
+
+  it.each([
+    ["mine", [5, 7]],
+    ["theirs", [8, 7]],
+  ] as const)("keeps the coach's other change, whichever they choose: %s", async (whose, reps) => {
+    const { h, store } = await unclear();
+    store.settle(whose);
+    await pause();
+    expect(h.reps).toEqual(reps);
+    expect(store.getState()).toMatchObject({ state: "saved", clash: false });
+  });
+
+  it("is asked again after a refresh", async () => {
+    const { h, t } = await unclear();
+    const { store } = t.open();
+    await pause();
+    expect(store.getState().clash).toBe(true);
+    store.settle("mine");
+    await pause();
+    expect(h.reps).toEqual([5, 7]);
+  });
+
+  it("keeps a change made beside one that clashes anyway", async () => {
+    const h = host();
+    const { store } = tab(h).open();
+    h.lose = "one";
+    h.after = () => h.elsewhere({ layout: program(8, 7) });
+    store.change({ layout: program(6, 7) });
+    await pause();
+    const { send } = h;
+    h.send = async () => {
+      throw signedOut();
+    };
+    store.change({ layout: program(9, 5) });
+    await pause();
+    h.send = send;
+    expect(store.getState().clash).toBe(true);
+    store.settle("theirs");
+    await pause();
+    expect(h.reps).toEqual([8, 5]);
+  });
+});
+
+describe("a clash beside blocks added and taken away, after a save that broke", () => {
+  /** Blocks by their exercise's letter, each with its reps. */
+  const blocks = (...of: [string, number][]): Layout => {
+    const layout = program(...of.map(([, reps]) => reps)) as ReturnType<typeof JSON.parse>;
+    of.forEach(([letter], i) => {
+      layout.weeks[0].sessions[0].blocks[i].items[0].exercises[0].exercise = `exc_${letter}`;
+    });
+    return layout;
+  };
+  const lettersOf = (layout: unknown) =>
+    (layout as ReturnType<typeof JSON.parse>).weeks[0].sessions[0].blocks
+      .map((b: ReturnType<typeof JSON.parse>) => b.items[0].exercises[0].exercise.slice(4))
+      .join("");
+  type Block = [string, number];
+  const a: Block = ["a", 5];
+  const b: Block = ["b", 5];
+  const c: Block = ["c", 5];
+  const d: Block = ["d", 5];
+
+  const run = async (first: Layout, theirs: Layout, last: Layout, whose: "mine" | "theirs") => {
+    const h = host();
+    h.elsewhere({ layout: blocks(a, b, c, d) });
+    const { store } = tab(h).open();
+    const { send } = h;
+    h.send = async () => {
+      throw internal();
+    };
+    store.change({ layout: first });
+    await pause();
+    h.send = send;
+    h.elsewhere({ layout: theirs });
+    store.change({ layout: last });
+    await pause();
+    if (store.getState().clash) store.settle(whose);
+    await pause();
+    expect(store.getState()).toMatchObject({ state: "saved", clash: false });
+    return lettersOf(h.record().values.layout);
+  };
+
+  it.each([["at the top"], ["at the end"]])("keeps the block the other added %s", async (where) => {
+    const theirs: [string, number][] = [["a", 6], b, c, d];
+    const o: [string, number] = ["o", 5];
+    const out = await run(
+      blocks(b, c, d),
+      where === "at the top" ? blocks(o, ...theirs) : blocks(...theirs, o),
+      blocks(b, c),
+      "mine",
+    );
+    expect(out).toBe(where === "at the top" ? "obc" : "bco");
+  });
+
+  it.each([["mine"], ["theirs"]] as const)("does not double one put back: %s", async (whose) => {
+    const theirs = blocks(a, b, ["d", 6]);
+    expect(await run(blocks(b, c), theirs, blocks(b, c, d), whose)).toBe("bd");
+  });
+});
+
+describe("two saves that broke, the first of which lands late", () => {
+  it("does not take back the second", async () => {
+    const h = host();
+    const { store } = tab(h).open();
+    const { send, read } = h;
+    let late: Parameters<typeof send> | null = null;
+    h.send = async (...of) => {
+      late ??= of;
+      throw internal();
+    };
+    store.change({ layout: program(6, 5) });
+    await pause();
+    h.read = async () => {
+      h.read = read;
+      h.send = send;
+      await send(...(late as unknown as Parameters<typeof send>));
+      return read();
+    };
+    store.change({ layout: program(5, 5) });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(h.reps).toEqual([5, 5]);
+    expect(store.getState()).toMatchObject({ state: "saved", clash: false });
+  });
+});
+
+describe("a store let go of while it reads what a broken save came to", () => {
+  it("does not undo the save the other store then made", async () => {
+    const h = host();
+    const t = tab(h);
+    const a = t.open().store;
+    const { send, read } = h;
+    let answer = () => undefined as unknown;
+    h.send = async () => {
+      throw internal();
+    };
+    h.read = async () => {
+      const out = await read();
+      await new Promise((resolve) => {
+        answer = () => resolve(undefined);
+      });
+      return out;
+    };
+    a.change({ layout: program(6, 5) });
+    await pause();
+    h.send = send;
+    h.read = read;
+    const b = t.open().store;
+    a.change({ title: "Not A’s any more" });
+    answer();
+    await settle();
+    await b.saveNow();
+    a.change({ title: "Power" });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(h.reps).toEqual([6, 5]);
+    expect(h.title).toBe("Power");
+  });
+});

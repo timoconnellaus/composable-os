@@ -12,11 +12,12 @@
   "files": ["my-availability.tsx", "LICENSE"],
   "dependsOn": [
     "ui-button",
-    "ui-input",
-    "ui-radio-group",
     "ui-field",
-    "ui-toggle-group",
-    "ui-hooks"
+    "ui-hooks",
+    "ui-input",
+    "ui-page-skeleton",
+    "ui-radio-group",
+    "ui-toggle-group"
   ],
   "packages": {
     "@composable-os/pack-rostering": "*"

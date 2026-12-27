@@ -3,6 +3,7 @@
 import type { ScreenLinks } from "@composable-os/client";
 import { type JobsHooks, jobInvoiceOf } from "@composable-os/pack-jobs/client";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import {
   Table,
   TableBody,
@@ -24,7 +25,7 @@ export function JobInvoices({
 }) {
   const held = jobs.useJobInvoices(jobId);
   if (held.error) return <FieldError>We could not load the invoices.</FieldError>;
-  if (!held.data) return <p aria-busy="true">Loading…</p>;
+  if (!held.data) return <PageSkeleton inPage shape="table" label="the invoices" />;
   const invoices = held.data.items.map(jobInvoiceOf);
   if (!invoices.length) return <p className="text-sm text-muted-foreground">No invoices yet</p>;
   return (

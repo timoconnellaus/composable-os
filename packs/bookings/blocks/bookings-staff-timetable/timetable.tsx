@@ -56,6 +56,7 @@ import {
   LetPast,
   passAlso,
 } from "../ui-let-past/let-past.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import {
   Select,
   SelectContent,
@@ -892,7 +893,8 @@ export function StaffTimetable({
       </section>
     );
   }
-  if (reads.some((r) => r.isPending)) return <p aria-busy="true">Loading the timetable…</p>;
+  if (reads.some((r) => r.isPending))
+    return <PageSkeleton shape="calendar" label="the timetable" />;
   if (reads.some((r) => r.error)) return <FieldError>We could not load the timetable.</FieldError>;
   const move = (days: number) => {
     const next = addDays(monday, days);
