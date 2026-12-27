@@ -85,6 +85,11 @@ export interface RecordChange {
    * rows. Its diff names fields, never their text (the handler redacts it).
    */
   restricted?: true | undefined;
+  /**
+   * Things the host's own code says this change was for a Person (stage 187, ADR 2472), beside
+   * what the object declares: ids of `HOST_SIGNALS` (journeys/host-signals.ts).
+   */
+  signals?: readonly { id: string; person: string }[] | undefined;
 }
 
 /** A link from an activity or task to a record. */

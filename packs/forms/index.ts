@@ -32,6 +32,15 @@ import { enter, form, linkedForm, markSpam, move, notSpam, submit, submitLinked 
 
 const INBOX_COLUMNS = ["title", "person", "certainty", "rating", "via", "owner", "createdAt"];
 
+/** What a form is for. An answer keeps its form's, as an enquiry starts what a survey doesn't. */
+const KINDS = [
+  { value: "enquiry", label: "Enquiry" },
+  { value: "signup", label: "Sign-up" },
+  { value: "survey", label: "Survey" },
+  { value: "feedback", label: "Feedback" },
+  { value: "staff", label: "Staff form" },
+];
+
 export default defineExtension({
   id: "forms",
   version: "0.1.0",
@@ -76,13 +85,7 @@ export default defineExtension({
           type: "select",
           label: "Kind",
           default: "enquiry",
-          options: [
-            { value: "enquiry", label: "Enquiry" },
-            { value: "signup", label: "Sign-up" },
-            { value: "survey", label: "Survey" },
-            { value: "feedback", label: "Feedback" },
-            { value: "staff", label: "Staff form" },
-          ],
+          options: KINDS,
           description:
             "What the form is for. A staff form (an incident report) is answered by staff only: " +
             "set who may answer to Staff.",
@@ -201,6 +204,7 @@ export default defineExtension({
         dailyCap: "dailyCap",
         notify: "notify",
         hourlyCap: "hourlyCap",
+        kind: "kind",
       },
       indexes: [["status"], ["kind"]],
     },
@@ -286,6 +290,12 @@ export default defineExtension({
           label: "About (kind)",
           description: "What kind of record that is (bookings.booking), set by the host.",
         },
+        kind: {
+          type: "select",
+          label: "Kind",
+          options: KINDS,
+          description: "What the form was for when it was answered, set by the host.",
+        },
         owner: { type: "user", label: "Owner" },
         notes: { type: "longText", label: "Notes" },
         status: {
@@ -326,6 +336,7 @@ export default defineExtension({
         marketing: "marketing",
         about: "about",
         aboutObject: "aboutObject",
+        kind: "kind",
       },
       // The door's caps count by form and time (ADR 0722); the inbox lists by state and time.
       indexes: [
@@ -427,6 +438,19 @@ export default defineExtension({
   },
   automations: formsAutomations,
   routineMail: formsRoutineMail,
+  // What an answer means about whoever sent it: a card on a board starts by it (ADR 2472). One kept
+  // as spam is nobody's enquiry, until a person says it isn't spam.
+  journeySignals: {
+    enquired: {
+      label: "Enquiry sent",
+      description: "They answer an enquiry form, or staff enter their answers.",
+      object: "submission",
+      person: "person",
+      enters: ["new"],
+      from: ["spam"],
+      only: { field: "kind", in: ["enquiry"] },
+    },
+  },
   // What a business's rules are built from (stage 82, ADR 1020): a person's latest answer to a
   // choice question a form marks a fact ("Experience"), which the host keeps on submit.
   measures: {

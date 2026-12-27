@@ -179,7 +179,7 @@ export interface ObjectSignal {
   day?: string;
   /** Base objects only: the field `enters` and `from` read, on an object with no `states`. */
   state?: string;
-  /** Base objects only: counts only while this field holds one of these (an invoice's kind). */
+  /** Counts only while this field holds one of these (an invoice's kind, a form's). */
   only?: { field: string; in: readonly string[] };
   /**
    * Base objects only: the field naming the record of the same object this one takes the place

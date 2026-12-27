@@ -70,6 +70,8 @@ export interface IntakeFormSpec {
   dailyCap?: string;
   notify?: string;
   hourlyCap?: string;
+  /** What the form is for: a select, which the host copies to a submission that keeps it. */
+  kind?: string;
 }
 
 /**
@@ -107,6 +109,8 @@ export interface IntakeSubmissionSpec {
   marketing?: string;
   about?: string;
   aboutObject?: string;
+  /** The form's `kind` as it was when it was answered: a select with the same choices. */
+  kind?: string;
 }
 
 /**
@@ -144,6 +148,7 @@ export const intakeManifestSchema = z.discriminatedUnion("role", [
       dailyCap: fieldName.optional(),
       notify: fieldName.optional(),
       hourlyCap: fieldName.optional(),
+      kind: fieldName.optional(),
     })
     .strict(),
   z
@@ -160,6 +165,7 @@ export const intakeManifestSchema = z.discriminatedUnion("role", [
       marketing: fieldName.optional(),
       about: fieldName.optional(),
       aboutObject: fieldName.optional(),
+      kind: fieldName.optional(),
     })
     .strict(),
   z
@@ -258,6 +264,7 @@ export function checkObjectIntake(
     need("closesAt", intake.closesAt, ["datetime"], "a datetime");
     need("dailyCap", intake.dailyCap, ["number"], "a number");
     need("notify", intake.notify, ["user"], "a user");
+    need("kind", intake.kind, ["select"], "a select");
     if (intake.hourlyCap !== undefined) {
       const setting = Object.hasOwn(m.settings, intake.hourlyCap)
         ? m.settings[intake.hourlyCap]
@@ -300,6 +307,18 @@ export function checkObjectIntake(
       }
     }
     need("version", intake.version, ["number"], "a number");
+    if (intake.kind !== undefined) {
+      need("kind", intake.kind, ["select"], "a select");
+      const source = formObject?.intake?.role === "form" ? formObject.intake.kind : undefined;
+      const theirs = source ? (formObject?.fields[source]?.options ?? []).map((o) => o.value) : [];
+      const mine = options(intake.kind);
+      if (!theirs.length || theirs.some((o) => !mine.includes(o))) {
+        contract(
+          `${at}.kind`,
+          `"${intake.kind}" needs a form with a kind, and every choice it has`,
+        );
+      }
+    }
     if (!isPlatformSchema(own(intake.answers), ANSWERS_SCHEMA)) {
       contract(
         `${at}.answers`,

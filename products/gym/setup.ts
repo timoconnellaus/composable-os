@@ -184,6 +184,20 @@ export const setup = [
       },
     },
   },
+  {
+    key: "pipelines:move:getInTouch",
+    upgrade: true,
+    record: {
+      object: "pipelines.move",
+      find: { key: "getInTouch" },
+      values: {
+        key: "getInTouch",
+        name: "when they send an enquiry or a first message",
+        signals: { items: ["forms.enquired", "chat.started"] },
+        position: 7,
+      },
+    },
+  },
   // The pipelines a gym may start from. A step's `move` is the key of what moves a card to it.
   {
     key: "pipelines:template:enquiries",
@@ -198,6 +212,7 @@ export const setup = [
           steps: [
             {
               name: "New",
+              move: "getInTouch",
               quietDays: 2,
               followUps: [
                 {

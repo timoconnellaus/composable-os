@@ -495,6 +495,10 @@ export async function submitIntake(
     ...(submitter ? { [declared.certainty]: submitter.certainty } : {}),
     ...(declared.via && via ? { [declared.via]: via } : {}),
     ...(declared.rating ? { [declared.rating]: firstRating(answers) } : {}),
+    // What the form is for, as it is now: what an answer to it starts (stage 187, ADR 2472).
+    ...(declared.kind && form.object.intake.kind
+      ? { [declared.kind]: form.values[form.object.intake.kind] ?? null }
+      : {}),
     ...(declared.marketing
       ? { [declared.marketing]: !child && yesToMarketing(form.questions, answers) }
       : {}),

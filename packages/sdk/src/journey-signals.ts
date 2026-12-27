@@ -67,6 +67,11 @@ export interface JourneySignalSpec {
    * moves the person's card whatever brought it.
    */
   sameRecord?: boolean;
+  /**
+   * It counts only while this field of the object holds one of these (stage 187, ADR 2472): an
+   * answer to an enquiry form, and not to a survey.
+   */
+  only?: { field: string; in: readonly string[] };
 }
 
 const NAME = /^[a-z][a-zA-Z0-9]{0,39}$/;
@@ -87,6 +92,10 @@ export const journeySignalSchema = z
     says: z.string().min(1).max(40).optional(),
     startsOver: z.boolean().optional(),
     sameRecord: z.boolean().optional(),
+    only: z
+      .object({ field: z.string().min(1).max(40), in: z.array(state).min(1).max(20) })
+      .strict()
+      .optional(),
   })
   .strict();
 export type JourneySignalManifest = z.infer<typeof journeySignalSchema>;
@@ -121,7 +130,11 @@ interface CheckManifest {
 
 /** The values a states field can hold: its select's options. */
 function stateValues(object: CheckObject): Set<string> | null {
-  const field = object.states ? object.fields[object.states.field] : undefined;
+  return optionValues(object.states ? object.fields[object.states.field] : undefined);
+}
+
+/** The values a select can hold; null for a field that is none. */
+function optionValues(field: { type: string } | undefined): Set<string> | null {
   const options = (field as { options?: readonly unknown[] } | undefined)?.options;
   if (!options) return null;
   return new Set(
@@ -190,6 +203,18 @@ export function journeySignalIssues(manifest: CheckManifest): { path: string; me
     }
     if (signal.says && object.fields[signal.says]?.type !== "text") {
       contract(`${base}.says`, `"${signal.says}" must be a text field of ${signal.object}`);
+    }
+    if (signal.only) {
+      const values = optionValues(object.fields[signal.only.field]);
+      const unknown = signal.only.in.find((value) => !values?.has(value));
+      if (!values) {
+        contract(
+          `${base}.only.field`,
+          `"${signal.only.field}" must be a select of ${signal.object}`,
+        );
+      } else if (unknown !== undefined) {
+        contract(`${base}.only.in`, `"${unknown}" is not a choice of "${signal.only.field}"`);
+      }
     }
     if (signal.leaves && !signal.counted) {
       contract(`${base}.leaves`, "leaves takes one off a tally: it needs counted");
