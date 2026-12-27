@@ -2,16 +2,20 @@
 // Bookings, Memberships and Levels in the real host, with real Postgres and the fake payment
 // provider: a free pass taken by its holder with no card, once each or once every so many months;
 // a starter course that opens the group classes the moment it is finished; a first assessment
-// that people already here do not need; and what comes with a plan.
+// that people already here do not need; what comes with a plan; and the gym's own messages, which
+// stop when somebody joins or leaves.
 import {
   type ActingUser,
+  beginProductSetup,
   type CustomerPrincipal,
   type InvocationContext,
   type OutsideInvocationContext,
   refreshSchemaRegistry,
+  runProductSetup,
 } from "@composable-os/core";
 import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
+import { setup } from "../../../products/gym/setup.ts";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import Runner from "../src/runner.ts";
 import { dispatch, runWorkflows, setPreset, withEvents } from "./automation-fixture.ts";
@@ -28,8 +32,10 @@ import {
   unique,
 } from "./helpers.ts";
 import { waitDelivered } from "./jobs.ts";
-import { levelsHost } from "./pack-files.ts";
+import { hostWith } from "./pack-files.ts";
 
+const PACKS = ["bookings", "memberships", "levels", "pipelines"];
+const gymWithPipelines = hostWith(...PACKS);
 const integrations = integrationRuntime(env);
 const runner = new Runner(executionContext(), env as unknown as Env);
 const RETURN = "https://gym.test/account";
@@ -41,7 +47,7 @@ const PASS = "memberships.pass";
 const SKILL = "levels.skill";
 
 let admin: ActingUser;
-const base = { db, integrations, extensionHost: levelsHost };
+const base = { db, integrations, extensionHost: gymWithPipelines };
 const staff = (extra: Partial<InvocationContext> = {}): InvocationContext => ({
   actor: "human",
   user: admin,
@@ -73,7 +79,7 @@ const take = (who: CustomerPrincipal, passTypeId: string, more: Record<string, u
 
 /** As staff, with every automation it sets off run to its end. */
 async function heard(name: string, input: unknown): Promise<void> {
-  const { messages } = await withEvents(admin, name, input, { extensionHost: levelsHost });
+  const { messages } = await withEvents(admin, name, input, { extensionHost: gymWithPipelines });
   await runWorkflows(() => dispatch(messages));
 }
 
@@ -134,7 +140,7 @@ beforeAll(async () => {
   admin = await createAdmin();
   await setPreset("balanced");
   await refreshSchemaRegistry(db.query);
-  for (const id of ["bookings", "memberships", "levels"]) {
+  for (const id of PACKS) {
     await run("extension.install", { id, shipped: true }, staff());
   }
   await refreshSchemaRegistry(db.query);
@@ -154,7 +160,12 @@ beforeAll(async () => {
     { id: payments.connection.id, url: "payments://merchant/fake" },
     staff(),
   );
-}, 120_000);
+  // The gym's own moves and pipelines to start from, as a new gym gets them.
+  const product = { id: "first-weeks", setup: setup.filter((e) => e.key.startsWith("pipelines:")) };
+  await beginProductSetup(db, product.id, { as: "new" });
+  const made = await runProductSetup({ db, product, extensionHost: gymWithPipelines });
+  expect(made.results.filter((r) => r.outcome !== "applied")).toEqual([]);
+}, 180_000);
 
 describe("a free pass, taken by its holder", { timeout: 60_000 }, () => {
   it("is theirs at once with no order, and a second is refused kindly", async () => {
@@ -439,5 +450,117 @@ describe("what comes with a plan", { timeout: 60_000 }, () => {
       { principal: { kind: "public" }, ...base },
     );
     expect(plans.find((p) => p.id === planId)?.comesWith).toBe("Free assessment and a gym T-shirt");
+  });
+});
+
+/** A pipeline made from one of the gym's templates, as the setup page makes it. */
+async function fromTemplate(name: string) {
+  type Step = {
+    name: string;
+    move?: string;
+    ownMatter?: boolean;
+    followUps?: { after: number; kind: "text" | "task"; words: string }[];
+  };
+  const [{ items: templates }, { items: moves }] = await Promise.all([
+    run<{ items: { name: string; steps: Step[]; ends: (Step & { type: "won" | "lost" })[] }[] }>(
+      "x.pipelines.templates",
+      {},
+      staff(),
+    ),
+    run<{ items: { id: string; key: string | null }[] }>("x.pipelines.moves", {}, staff()),
+  ]);
+  const template = templates.find((t) => t.name === name);
+  if (!template) throw new Error(`No template ${name}`);
+  const movesOn = (step: Step) => {
+    const id = moves.find((m) => m.key === step.move)?.id;
+    return step.move && id ? { movesOn: id } : {};
+  };
+  const made = await run<{ id: string; steps: { id: string; name: string }[] }>(
+    "x.pipelines.pipelineSave",
+    {
+      name: unique(name),
+      steps: template.steps.map((s) => ({ name: s.name, ...movesOn(s) })),
+      ends: template.ends.map((e) => ({ name: e.name, type: e.type, ...movesOn(e) })),
+    },
+    staff(),
+  );
+  const stepId = (step: string) => made.steps.find((s) => s.name === step)?.id as string;
+  for (const step of template.steps) {
+    if (!step.followUps) continue;
+    await run(
+      "followUp.plan.save",
+      {
+        key: `pipelines.step:${stepId(step.name)}`,
+        items: step.followUps.map((f, i) => ({ id: `f${i}`, ...f })),
+        ...(step.ownMatter ? { marketing: false } : {}),
+      },
+      staff(),
+    );
+  }
+  return { stepId };
+}
+
+/** Every message and task lined up for a person, on any of their cards, by days from now. */
+const linedUp = async (personId: string) =>
+  (
+    await rawSql.all<{ words: string; status: string; due_at: string }>(
+      `SELECT words, status, due_at FROM core_follow_up WHERE person_id = ? ORDER BY due_at, seq`,
+      personId,
+    )
+  ).map((f) => ({
+    words: f.words,
+    status: f.status,
+    days: Math.round((Date.parse(f.due_at) - Date.now()) / DAY),
+  }));
+
+describe("the messages of the first weeks", { timeout: 90_000 }, () => {
+  it("somebody who joins on day 3 is not asked on day 7 if they are ready to join", async () => {
+    const enquiries = await fromTemplate("Enquiries");
+    await fromTemplate("First weeks");
+    const who = await member("dayThree");
+    await run(
+      "x.pipelines.cardAdd",
+      { personId: who.personId, stepId: enquiries.stepId("Came to trial") },
+      staff(),
+    );
+    const ready = (await linedUp(who.personId)).filter((f) => f.words.startsWith("Ready to join"));
+    expect(ready).toEqual([expect.objectContaining({ status: "due", days: 7 })]);
+
+    // They join. Everything still due on the enquiry stops, and their first weeks begin.
+    const plan = await createMonthlyPlan(staff(), {
+      title: unique("Everything "),
+      price: 60,
+      status: "on_sale",
+    });
+    await join(who, plan);
+    await waitDelivered(
+      async () => {
+        const due = (await linedUp(who.personId)).filter((f) => f.status === "due");
+        expect(due.map((f) => [f.days, f.words.slice(0, 40)])).toEqual([
+          [1, "Hi {first name}, it's good to have you w"],
+          [7, "Hi {first name}, how was your first week"],
+          [30, "Hi {first name}, that's a month with us."],
+          [30, "Ask {first name} how their first month w"],
+        ]);
+      },
+      { timeout: 30_000 },
+    );
+  });
+
+  it("a free pass moves nobody to Joined", async () => {
+    const enquiries = await fromTemplate("Enquiries");
+    const who = await member("stillNew");
+    await run(
+      "x.pipelines.cardAdd",
+      { personId: who.personId, stepId: enquiries.stepId("Came to trial") },
+      staff(),
+    );
+    await take(who, await passType({ title: "Free first visit" }));
+    const said = await rawSql.all<{ signal: string }>(
+      "SELECT signal FROM core_person_signal WHERE person_id = ?",
+      who.personId,
+    );
+    expect(said.map((s) => s.signal)).not.toContain("memberships.passStarted");
+    expect((await linedUp(who.personId)).some((f) => f.status === "due")).toBe(true);
   });
 });

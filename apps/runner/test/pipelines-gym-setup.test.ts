@@ -1,7 +1,7 @@
 // Stage 103 (ADR 1370 as amended 2026-12-22): what a gym's Pipelines start from is the gym
 // product's setup, not the pack. The gym's own entries (`products/gym/setup.ts`) run in the real
 // host beside Bookings and Memberships:
-//   - they make the gym's seven moves, four pipelines to start from and six sources;
+//   - they make the gym's eight moves, five pipelines to start from and six sources;
 //   - every signal a move names is one an installed pack declares, so none waits for nothing;
 //   - a pipeline made from the Enquiries outline waits for a trial booking where the gym's did.
 import {
@@ -83,6 +83,7 @@ describe("the gym's Pipelines start from the gym product's setup", () => {
       "when they start a membership or buy a pass",
       "when their membership ends",
       "when they send an enquiry or a first message",
+      "when they start a membership",
     ]);
     // Every signal a move waits for is declared by a pack the gym has.
     const declared = new Set(
@@ -100,6 +101,7 @@ describe("the gym's Pipelines start from the gym product's setup", () => {
       "Online coaching",
       "Win back",
       "Member check-in",
+      "First weeks",
     ]);
     expect(templates.items[0]?.steps.map((s) => [s.name, s.move ?? null])).toEqual([
       ["New", "getInTouch"],

@@ -198,6 +198,20 @@ export const setup = [
       },
     },
   },
+  {
+    key: "pipelines:move:membershipStarted",
+    upgrade: true,
+    record: {
+      object: "pipelines.move",
+      find: { key: "membershipStarted" },
+      values: {
+        key: "membershipStarted",
+        name: "when they start a membership",
+        signals: { items: ["memberships.started"] },
+        position: 8,
+      },
+    },
+  },
   // The pipelines a gym may start from. A step's `move` is the key of what moves a card to it.
   {
     key: "pipelines:template:enquiries",
@@ -256,6 +270,11 @@ export const setup = [
                   after: 2880,
                   kind: "task",
                   words: "Call {first name} about joining",
+                },
+                {
+                  after: 10080,
+                  kind: "text",
+                  words: "Ready to join, {first name}? Reply here and we'll help you pick a plan.",
                 },
               ],
             },
@@ -385,6 +404,65 @@ export const setup = [
             {
               name: "Not coming back",
               type: "lost",
+            },
+          ],
+        },
+      },
+    },
+  },
+  // A new member's first weeks (stage 187, ADR 2475). Nothing is sent until a gym makes the
+  // pipeline from it and reads its messages; leaving stops what is left.
+  {
+    key: "pipelines:template:firstWeeks",
+    upgrade: true,
+    record: {
+      object: "pipelines.template",
+      find: { name: "First weeks" },
+      values: {
+        name: "First weeks",
+        position: 5,
+        outline: {
+          steps: [
+            {
+              name: "New member",
+              move: "membershipStarted",
+              ownMatter: true,
+              followUps: [
+                {
+                  after: 1440,
+                  kind: "text",
+                  words:
+                    "Hi {first name}, it's good to have you with us. Not sure what to book next? Reply here and we'll help.",
+                },
+                {
+                  after: 10080,
+                  kind: "text",
+                  words:
+                    "Hi {first name}, how was your first week? If anything wasn't clear, reply here and we'll sort it out.",
+                },
+                {
+                  after: 43200,
+                  kind: "text",
+                  words:
+                    "Hi {first name}, that's a month with us. How is it going? Reply here any time.",
+                },
+                {
+                  after: 43200,
+                  kind: "task",
+                  words: "Ask {first name} how their first month went",
+                },
+              ],
+            },
+          ],
+          ends: [
+            {
+              name: "Settled in",
+              type: "won",
+            },
+            {
+              name: "Left",
+              type: "lost",
+              move: "membershipEnded",
             },
           ],
         },
