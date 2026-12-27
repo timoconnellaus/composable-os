@@ -21,6 +21,7 @@ import { Button } from "../ui-button/button.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 
 type Hooks = Pick<RosteringHooks, "useFeed" | "useFeedRotate" | "useFeedRevoke">;
 
@@ -90,7 +91,7 @@ export function MyCalendar({ rostering }: { rostering: Hooks }) {
         Anyone with the address sees your shifts, so do not share it. Calendar apps fetch it on
         their own schedule, often hours apart: this app is always the latest.
       </p>
-      {feed.isPending ? <p aria-busy="true">Loading…</p> : null}
+      {feed.isPending ? <PageSkeleton inPage shape="form" label="your calendar" /> : null}
       {feed.error ? <FieldError>{rosterRefusal(feed.error).message}</FieldError> : null}
       {refusal ? <FieldError data-refusal={refusal.kind}>{refusal.message}</FieldError> : null}
       {said ? (

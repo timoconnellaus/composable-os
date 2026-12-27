@@ -16,6 +16,7 @@
     "ui-checkbox",
     "ui-field",
     "ui-item",
+    "ui-page-skeleton",
     "ui-select",
     "ui-setting-sentence",
     "ui-utils"

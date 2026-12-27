@@ -5048,6 +5048,28 @@
       ]
     },
     {
+      "name": "LoadMore",
+      "ref": "packages/ui/src/components/load-more.tsx#LoadMore",
+      "variants": [
+        {
+          "values": {
+            "fetching": "false"
+          },
+          "props": {
+            "fetching": false
+          }
+        },
+        {
+          "values": {
+            "fetching": "true"
+          },
+          "props": {
+            "fetching": true
+          }
+        }
+      ]
+    },
+    {
       "name": "PageSkeleton",
       "ref": "packages/ui/src/components/page-skeleton.tsx#PageSkeleton",
       "variants": [

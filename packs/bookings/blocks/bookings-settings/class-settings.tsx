@@ -33,6 +33,7 @@ import {
 } from "../ui-dropdown-menu/dropdown-menu.tsx";
 import { Field, FieldDescription, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { SelectItem } from "../ui-select/select.tsx";
 import {
   SettingChoice,
@@ -951,7 +952,7 @@ export function ClassSettings({ bookings }: { bookings: Hooks; links?: ScreenLin
   const at = useAtLocations(bookings, OWNER);
   // What was picked here and not read again yet: the page never shows the old number after a pick.
   const [picked, setPicked] = useState<Record<string, Record<string, unknown>>>({});
-  if (settings.isPending) return <p aria-busy="true">{t("gym.classSettings.loading")}</p>;
+  if (settings.isPending) return <PageSkeleton shape="form" className="max-w-172" />;
   const current = save.data ?? settings.data?.items.find((item) => item.extension === "bookings");
   if (!current) return <FieldError>{t("gym.classSettings.notRead")}</FieldError>;
   const windows = [

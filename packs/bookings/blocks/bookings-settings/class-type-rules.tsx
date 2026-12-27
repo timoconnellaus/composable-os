@@ -26,6 +26,7 @@ import {
 } from "../ui-dropdown-menu/dropdown-menu.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { NeedsPick } from "../ui-needs-pick/needs-pick.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { SelectItem } from "../ui-select/select.tsx";
 import { SettingChoice, SettingLine } from "../ui-setting-sentence/setting-sentence.tsx";
 import { type AtLocations, type LocationHooks, RulesAt, useAtLocations } from "./at-locations.tsx";
@@ -158,7 +159,7 @@ function Rules({ bookings, classTypeId }: { bookings: Hooks; classTypeId: string
   const [added, setAdded] = useState<readonly ClassTypeRule[]>([]);
   const [picked, setPicked] = useState<Record<string, unknown>>({});
   const id = useId();
-  if (type.isPending) return <p aria-busy="true">{t("gym.classSettings.loading")}</p>;
+  if (type.isPending) return <PageSkeleton inPage shape="form" />;
   if (!type.data) return <FieldError>{t("gym.classSettings.notRead")}</FieldError>;
   const values: Record<string, unknown> = { ...type.data.values, ...picked };
   const shown = CLASS_TYPE_RULES.filter(

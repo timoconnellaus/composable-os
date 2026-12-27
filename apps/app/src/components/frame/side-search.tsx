@@ -52,6 +52,7 @@ import {
 import { useDebounced } from "#/lib/use-debounced";
 import type { CreateKind } from "../app-commands.tsx";
 import { Highlighted } from "../command-palette.tsx";
+import { Searching } from "../searching.tsx";
 
 /** As many as are shown; records leave room for a page of the same name. */
 const MAX_RESULTS = 8;
@@ -270,13 +271,12 @@ export function SideSearch({
                 Couldn't search people and records. Try again.
               </p>
             )}
-            {typed !== "" && count === 0 && !failed && (
+            {typed !== "" && count === 0 && !failed && waiting && <Searching />}
+            {typed !== "" && count === 0 && !failed && !waiting && (
               <p className="px-4 py-5 text-sm text-muted-foreground" role="status">
-                {waiting
-                  ? "Searching…"
-                  : records
-                    ? "Nothing by that name. Try part of the name or a phone number."
-                    : "No page by that name."}
+                {records
+                  ? "Nothing by that name. Try part of the name or a phone number."
+                  : "No page by that name."}
               </p>
             )}
           </CommandList>

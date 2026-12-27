@@ -20,6 +20,7 @@ import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldDescription, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { ItemButton } from "../ui-item/item.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { Switch } from "../ui-switch/switch.tsx";
 import { Textarea } from "../ui-textarea/textarea.tsx";
 import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
@@ -152,7 +153,7 @@ export function SlideLibrary({ signage }: { signage: SlideHooks }) {
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-        {list.isPending ? <p aria-busy="true">Loading the slides…</p> : null}
+        {list.isPending ? <PageSkeleton inPage shape="cards" label="the slides" /> : null}
         {list.error ? <FieldError>{slideProblemsOf(list.error)[0]}</FieldError> : null}
         {list.data && !slides.length ? (
           <EmptyState

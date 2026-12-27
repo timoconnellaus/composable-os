@@ -5,7 +5,7 @@
 // notifications' links land on it.
 import { say } from "@composable-os/client";
 import type { CoreInput } from "@composable-os/core";
-import { Button } from "@composable-os/ui/components/button";
+import { LoadMore } from "@composable-os/ui/components/load-more";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import {
   Table,
@@ -194,14 +194,7 @@ function SubscriptionsTable({ view }: { view: ListView }) {
       </div>
       {list.hasNextPage && (
         <div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => void list.fetchNextPage()}
-            disabled={list.isFetchingNextPage}
-          >
-            {list.isFetchingNextPage ? "Loading…" : "Load more"}
-          </Button>
+          <LoadMore fetching={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()} />
         </div>
       )}
     </div>

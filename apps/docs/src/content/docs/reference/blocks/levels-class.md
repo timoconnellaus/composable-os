@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [levels](/packs/levels/screens/) |
 | Add it | `cos add levels-class` |
 | Files | `class-levels.tsx`, `LICENSE` |
-| Depends on | [levels-parts](/reference/blocks/levels-parts/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-side-dock](/reference/blocks/ui-side-dock/) |
+| Depends on | [levels-parts](/reference/blocks/levels-parts/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-page-skeleton](/reference/blocks/ui-page-skeleton/), [ui-side-dock](/reference/blocks/ui-side-dock/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-levels` |
 
 ## Operations it calls

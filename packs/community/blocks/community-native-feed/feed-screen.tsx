@@ -37,6 +37,7 @@ import {
   useState,
 } from "react";
 import { Button } from "../native-base/button.tsx";
+import { Skeleton } from "../native-base/skeleton.tsx";
 import type { TabPart, TabPartContext } from "../native-base/tab-parts.tsx";
 import { Text } from "../native-base/text.tsx";
 import { useWholeScreen } from "../native-base/whole-screen.ts";
@@ -637,9 +638,7 @@ function TheFeed({
               <Button quiet label={t("community.app.tryAgain")} onPress={pages.more} />
             </>
           ) : pages.loadingMore ? (
-            <Text tone="muted" accessibilityLiveRegion="polite">
-              {t("community.app.older")}
-            </Text>
+            <Skeleton shape="cards" count={1} label={t("community.app.older")} />
           ) : null
         }
         sheet={sheet}

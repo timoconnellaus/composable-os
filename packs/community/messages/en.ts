@@ -44,12 +44,12 @@ export const WORDS: Record<string, string> = {
   "community.app.photoBy": "Photo by {name}",
   "community.app.photoOf": "Photo {at} of {count} by {name}",
   "community.app.kept": "No signal. Posts as they were {when}.",
-  "community.app.older": "Loading older posts",
+  "community.app.older": "older posts",
   "community.app.olderFailed": "Older posts didn't load. Check your signal.",
   "community.app.empty": "Nothing new yet",
   "community.app.emptyLine": "Posts from people and the {term:business} show here.",
   "community.app.emptyNews": "No news yet",
-  "community.app.loading": "Loading posts",
+  "community.app.posts": "posts",
   "community.app.tryAgain": "Try again",
   "community.app.reportPost": "Report this post",
   "community.app.reportComment": "Report this comment",
@@ -97,7 +97,6 @@ export const WORDS: Record<string, string> = {
   "community.seen.classLists": "On class lists",
   "community.seen.boards": "On challenge boards",
   "community.seen.shoutOuts": "In shout-outs",
-  "community.seen.loading": "Loading what others see",
 
   "community.check.title": "To check",
   "community.check.line": "Hidden for whoever reported it until one of you looks.",
@@ -144,7 +143,6 @@ export const WORDS: Record<string, string> = {
   "community.check.photoCancel": "Cancel",
   "community.check.photoRemoved": "The photo is deleted.",
   "community.check.photoKept": "The photo is back for everyone who could see it.",
-  "community.check.loading": "Loading what needs a look",
 
   "community.posts.title": "Your posts",
   "community.posts.line":
@@ -234,7 +232,6 @@ export const WORDS: Record<string, string> = {
   "community.settings.previewPost": "Six o'clock crew. See you there!",
   "community.settings.previewBusiness": "News",
   "community.settings.preview": "What {term:customers} see",
-  "community.settings.loading": "Loading settings",
 };
 
 /**

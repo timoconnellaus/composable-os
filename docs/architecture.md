@@ -2382,7 +2382,8 @@ Trash is tied to the state it was judged in (the `unmoved` guard). The host's ow
 series' records) are not held. A field may be `lockedIn` some states
 ([ADR 0865](adr/0865-a-field-locked-in-some-states-and-a-write-while-in-one.md)): only its
 extension's tools and the host change it there; `record.update { while }` writes only while the
-record is still in a state.
+record is still in a state, and `{ unchangedSince }` only if nobody has written the record since the
+caller read it (its `updatedAt`): for a screen that saves a whole document.
 
 **`recurring`** ([ADR 0500](adr/0500-recurring-a-weekly-rule-in-local-time.md),
 `packages/core/src/recurring/`, `packages/core/src/time/local.ts`). A series (a timetable line)

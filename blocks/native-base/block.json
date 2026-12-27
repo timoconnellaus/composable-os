@@ -59,6 +59,7 @@
     "timer-dial.tsx",
     "number-tile.tsx",
     "set-card.tsx",
+    "skeleton.tsx",
     "video-strip.tsx",
     "step-track.tsx",
     "stock-row.tsx",

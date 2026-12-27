@@ -10,6 +10,7 @@ import { BackHeader } from "../native-base/back-header.tsx";
 import { Button } from "../native-base/button.tsx";
 import { Banner } from "../native-base/notice.tsx";
 import { Screen } from "../native-base/screen.tsx";
+import { Skeleton } from "../native-base/skeleton.tsx";
 import { SwitchRow } from "../native-base/switch-row.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
@@ -72,9 +73,7 @@ export function SeenView({
       ) : onTryAgain ? (
         <Button quiet label={t("community.app.tryAgain")} onPress={onTryAgain} />
       ) : (
-        <Text tone="muted" accessibilityLiveRegion="polite">
-          {t("community.seen.loading")}
-        </Text>
+        <Skeleton label={t("community.seen.title")} count={PLACES.length} />
       )}
     </Screen>
   );

@@ -12697,6 +12697,28 @@
     },
     {
       "folder": "gym/home-feed",
+      "name": "home-loading",
+      "title": "Home while the posts load",
+      "view": "apps/screens/previews/frames/home-feed.tsx#HomeFrame",
+      "fixture": "apps/screens/previews/frames/home-feed.tsx#loading",
+      "width": 390,
+      "height": 844,
+      "brand": "Gym",
+      "native": true
+    },
+    {
+      "folder": "gym/home-feed",
+      "name": "what-others-see-loading",
+      "title": "What others see, while it loads",
+      "view": "packs/community/blocks/community-native-seen/seen-view.tsx#SeenView",
+      "fixture": "apps/screens/previews/frames/home-feed.tsx#seenLoading",
+      "width": 390,
+      "height": 844,
+      "brand": "Gym",
+      "native": true
+    },
+    {
+      "folder": "gym/home-feed",
       "name": "new-post",
       "title": "New post, with photos",
       "view": "packs/community/blocks/community-native-feed/new-post-view.tsx#NewPostView",

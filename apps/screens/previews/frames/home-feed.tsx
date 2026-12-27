@@ -188,6 +188,7 @@ export const fixture = {
     actions: { ...home.actions, onLike: undefined, onComments: undefined },
   } satisfies FeedViewProps,
   empty: { ...home, rows: [] },
+  loading: { ...home, rows: [], loading: true },
   newPost: {
     ...community.newPost,
     photos: {
@@ -201,6 +202,7 @@ export const fixture = {
     },
   },
   seen: { back: "Account", onBack: none, seen: whatOthersSee, onShow: none },
+  seenLoading: { back: "Account", onBack: none, seen: null, onShow: none },
   going: {
     back: "Classes",
     onBack: none,
