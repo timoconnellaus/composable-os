@@ -78,7 +78,7 @@ function Highlighted({ segments }: { segments: HighlightSegment[] }) {
           <mark
             // biome-ignore lint/suspicious/noArrayIndexKey: segments are positional and static
             key={i}
-            className="rounded-sm bg-yellow-200/70 px-0.5 text-inherit dark:bg-yellow-500/30"
+            className="rounded-sm bg-warning-border/50 px-0.5 text-inherit"
           >
             {segment.text}
           </mark>

@@ -562,17 +562,16 @@ A part of the business a product groups its places into (ADR 1080, stage 86): fo
 Programs, Members, Events, Shop, Online, Team and Website. A product's `menu.slices` lists each
 with its places (at most five), `landing` names the place before them (Today) and `across` the
 places that serve every slice (People, Payments, Reports, Settings); every place is in exactly one
-of them, and settings are filed by slice. The staff app shows the slices as links across the top,
-a dot on one where something waits, and the open slice's places as the sidebar; a person who sees
-one slice gets no links. The host gives each person their slices (`places.mine`).
+of them, and settings are filed by slice. Staff do not see slices: their menu is the side menu. A
+page's name for tests and tools starts with its slice (ADR 1331). The host gives each person their slices (`places.mine`).
 _Avoid_: section, module, area (a line of the side menu), app (a slice is not installed; packs are)
 
 ### Side menu
 
 (ADR 2700)
 
-The staff app's one menu down the side, for every business whose product has one, in place
-of the slices. It has areas, each with its pages (`menu.sideMenu`), rearranges what the
+The staff app's one menu, down the side of every page. A product that wrote none gets a plain one,
+an area for each of its places. It has areas, each with its pages (`menu.sideMenu`), rearranges what the
 places hold and opens nothing more. An **area** is one line of it (Classes, Money); a **page** is
 one line under an area, and shows tabs where it holds several things. A **view** is one way of
 seeing a page made of several lists, a button under the page's name. **Settings** is one entry at
