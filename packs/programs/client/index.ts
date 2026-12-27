@@ -3046,13 +3046,12 @@ function workingCopies(api: ProgramsClient) {
       const store = createWorkingCopy({
         key: id,
         read: () => api.query("record.get", { object: PROGRAM, id }).queryFn(),
-        send: (values, unchangedSince) =>
-          api.mutation("record.update").mutationFn({
-            object: PROGRAM,
-            id,
-            values,
-            ...(unchangedSince ? { unchangedSince } : {}),
-          }),
+        send: (values, unchangedSince, idempotencyKey) =>
+          api.call(
+            "record.update",
+            { object: PROGRAM, id, values, ...(unchangedSince ? { unchangedSince } : {}) },
+            { idempotencyKey },
+          ),
         storage,
         page,
       });

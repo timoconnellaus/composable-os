@@ -1,7 +1,8 @@
 // Two copies of a program changed apart (client/merge.ts): both changes kept where they are of
 // different things, and a clash said where they are not. Never a silent guess.
 import { describe, expect, it } from "vitest";
-import { equal, merge } from "../client/index.ts";
+import { equal, type Layout, merge } from "../client/index.ts";
+import { mergePrograms } from "../client/merge.ts";
 
 const set = (reps: number, load?: number) => ({
   kind: "reps",
@@ -71,6 +72,57 @@ describe("merge", () => {
     });
     expect(merge([squat, press, row], [heavier, press, more], [press, row])).toEqual({
       value: [heavier, press, more],
+      clash: true,
+    });
+  });
+
+  it("keeps an item one added and another it changed, beside the other's change between them", () => {
+    const [heavier, more] = [item("squat", set(1), set(5, 60)), item("press", set(12, 30))];
+    const added = item("lunge", set(4));
+    const both = { value: [heavier, more, row, added], clash: false };
+    expect(merge([squat, press, row], [squat, more, row], [heavier, press, row, added])).toEqual(
+      both,
+    );
+    expect(merge([squat, press, row], [heavier, press, row, added], [squat, more, row])).toEqual(
+      both,
+    );
+  });
+
+  it("keeps both changes inside one item when an item was added elsewhere", () => {
+    const [a, b] = [item("squat", set(1), set(5, 60)), item("squat", set(5, 60), set(2))];
+    expect(merge([squat, press], [a, press], [b, press, row])).toEqual({
+      value: [item("squat", set(1), set(2)), press, row],
+      clash: false,
+    });
+  });
+
+  it("puts in once what both added in the same place", () => {
+    const changed = item("press", set(12, 30));
+    expect(merge([squat, press], [squat, row, press], [squat, row, changed])).toEqual({
+      value: [squat, row, changed],
+      clash: false,
+    });
+  });
+
+  it("does not put in twice what both added where one changed other items too", () => {
+    const sets = (...reps: number[]) => reps.map((n) => set(n));
+    const out = merge(sets(5, 6), sets(5, 6, 9), sets(5, 7, 9));
+    expect(out).toEqual({ value: sets(5, 6, 9), clash: true });
+  });
+
+  it("keeps an item the other added beside one that both changed", () => {
+    const [mine, theirs] = [item("press", set(12, 30)), item("press", set(9, 30))];
+    expect(merge([squat, press], [squat, mine], [squat, theirs, row])).toEqual({
+      value: [squat, mine, row],
+      clash: true,
+    });
+  });
+
+  it("keeps the other's name for the program where the weeks cannot be put together", () => {
+    const weeks = (n: number) => Array.from({ length: n }, () => ({ sessions: [] }));
+    const doc = (n: number, title: string) => ({ layout: { weeks: weeks(n) } as Layout, title });
+    expect(mergePrograms(doc(1, "A"), doc(2, "A"), doc(3, "B"))).toEqual({
+      value: doc(2, "B"),
       clash: true,
     });
   });
