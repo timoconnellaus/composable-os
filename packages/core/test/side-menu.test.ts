@@ -1,5 +1,5 @@
-// The one side menu (ADR 2700). `places.mine` adds it for every business whose product has one, and
-// no role finds an address in it that its places do not already open. Checked for the fixture and for the gym, with every pack of each installed.
+// The side menu (ADR 2700). `places.mine` adds it for every business, plain where its product wrote
+// none, and no role finds an address in it that its places do not already open. Checked for the fixture and for the gym, with every pack of each installed.
 import { AsyncLocalStorage } from "node:async_hooks";
 import { databaseOf } from "@composable-os/db";
 import { ACCESS_PAGES, type Product, SIDE_SETTINGS } from "@composable-os/products";
@@ -10,13 +10,13 @@ import {
   type ActingUser,
   type ClientScope,
   invoke,
+  PRODUCT_DEFINITION_VAR,
   PRODUCT_VAR,
   parseBespokeProduct,
   provideClientScope,
   runInClientScope,
   setBuiltScreens,
   setDeployedProduct,
-  sideMenuOn,
 } from "../src/index.ts";
 import type { MyPlaces } from "../src/operations/places.ts";
 import { managerGrants } from "../src/operations/user-places.ts";
@@ -113,11 +113,11 @@ async function account(who: Who): Promise<ActingUser> {
   return user;
 }
 
-const use = (product: string, side?: string) =>
-  setDeployedProduct({
-    [PRODUCT_VAR]: product,
-    ...(side === undefined ? {} : { COS_SIDE_MENU: side }),
-  });
+/** No product: a host whose own definition is refused runs with none. */
+const use = (product: string | null) =>
+  product === null
+    ? setDeployedProduct({ [PRODUCT_DEFINITION_VAR]: "refused" }).catch(() => undefined)
+    : setDeployedProduct({ [PRODUCT_VAR]: product });
 const mine = (user: ActingUser, over = {}) =>
   invoke("places.mine", {}, context(user, over)) as Promise<MyPlaces>;
 const sideOf = (answer: MyPlaces) => {
@@ -150,15 +150,10 @@ afterAll(() => {
 describe.each(["fixture", "gym"] as const)("the %s's side menu", (product) => {
   beforeAll(() => install(packsOf(product)));
 
-  it.each(ROLES)("a $name has it, whatever the old setting says", async (who) => {
+  it.each(ROLES)("a $name has it", async (who) => {
     const user = await account(who);
     await use(product);
-    const answer = await mine(user);
-    expect(answer.side).toBeDefined();
-    for (const value of ["off", "", "on"]) {
-      await use(product, value);
-      expect(await mine(user), value).toEqual(answer);
-    }
+    expect((await mine(user)).side).toBeDefined();
   });
 
   it.each(ROLES)("a $name finds nothing the places do not open", async (who) => {
@@ -449,25 +444,46 @@ describe("what a side menu does not name", () => {
   });
 });
 
-describe("who has it, and its shape", () => {
+describe("a business whose product wrote no side menu", () => {
+  beforeAll(() => install([...packsOf("fixture"), OWN]));
+
+  for (const product of ["crm", null]) {
+    it.each(ROLES)(`has a plain one for a $name (product: ${product})`, async (who) => {
+      const user = await account(who);
+      await use(product);
+      const answer = await mine(user);
+      const side = sideOf(answer);
+      const lines = side.settings?.groups.flatMap((g) => g.entries.map((e) => e.route)) ?? [];
+      const shown = [...routes(side.areas.flatMap((a) => a.pages)), ...lines];
+      const own = [...routes(answer.places), ...lines];
+      // Every place of theirs is in it, and nothing else.
+      for (const route of routes(answer.places)) {
+        if (route !== "/settings") expect(shown, route).toContain(route);
+      }
+      for (const route of shown) expect(own, route).toContain(route);
+      for (const area of side.areas) expect(area.pages.length, area.label).toBeGreaterThan(0);
+    });
+  }
+});
+
+describe("its shape", () => {
   it("is each client's own product's, on a host of many", async () => {
     await use("fixture");
     const database = databaseOf(db);
     const as = (client: string, product: string) =>
-      runInClientScope({ database, client, product }, sideMenuOn);
+      runInClientScope({ database, client, product }, () => mine(owner));
     provideClientScope(new AsyncLocalStorage<ClientScope>(), { unscoped: "refuse" });
     try {
-      expect(as("one", "fixture")).toBe(true);
-      expect(as("two", "crm")).toBe(false);
+      const one = await as("one", "fixture");
+      const two = await as("two", "crm");
+      expect(sideOf(one)).not.toEqual(sideOf(two));
+      // The fixture's own way back from Settings, and the plain menu's.
+      expect(sideOf(two).settings?.back).toBe("Back");
+      await use("crm");
+      expect(await as("one", "fixture")).toEqual(one);
     } finally {
       provideClientScope(null);
     }
-    expect(sideMenuOn()).toBe(true);
-  });
-
-  it("does nothing for a product without a side menu", async () => {
-    await use("crm");
-    expect(await mine(owner)).not.toHaveProperty("side");
   });
 
   it("knows core's settings pages", () => {

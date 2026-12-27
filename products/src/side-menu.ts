@@ -1,7 +1,7 @@
-// The one side menu (ADR 2700): a product's areas, each with its pages, in place of the slices
-// across the top, for every business of the product. It is written beside the
-// menu it rearranges and takes nothing from it: `menu.places`, `menu.slices` and `menu.menus` stay
-// as they are, decide what each role may reach, and are the whole menu of a product with no side menu.
+// The one side menu (ADR 2700): a product's areas, each with its pages, for every
+// business of the product. It is written beside the menu it rearranges and takes nothing from it: `menu.places`, `menu.slices` and `menu.menus` stay
+// as they are, and decide what each role may reach. A product with none gets a plain one, an area for each
+// place (`PLAIN_SIDE_MENU`, packages/core/src/side-menu.ts).
 //
 // - An area is a line of the side menu; it opens in place to show its pages. Two levels, never a
 //   third. An area with one page has no pages to show: it is the page.

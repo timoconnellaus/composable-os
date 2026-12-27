@@ -1,4 +1,4 @@
-// Command palette, shortcut sheet and the approval policy page.
+// Search, shortcut sheet and the approval policy page.
 import { expect, test } from "@playwright/test";
 import {
   createPerson,
