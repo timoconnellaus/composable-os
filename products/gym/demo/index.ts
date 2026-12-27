@@ -93,7 +93,7 @@ export const gym: DemoDataset = {
     "Nobody has a body scan or a goal: scans are off until you turn them on, and both are private to a member and their own coach, who are the only ones who can add one.",
   ],
   paidGap:
-    "Members → Memberships, Events → Tickets, Shop → To send, and Payments → Orders and Recurring payments are empty: this business has a real payment provider connected, and the demo pays for nothing for real. Members hold class packs given at the desk instead, and pay for other classes at the desk.",
+    "Memberships, Tickets, Orders to send, Payments and Recurring payments are empty: this business has a real payment provider connected, and the demo pays for nothing for real. Members hold class packs given at the desk instead, and pay for other classes at the desk.",
   release: {
     // An offer on sale goes in the Trash once it has ended.
     "offers.discount": [

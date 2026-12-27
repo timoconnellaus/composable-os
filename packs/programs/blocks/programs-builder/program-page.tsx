@@ -53,6 +53,7 @@ import {
   sessionPlace,
   sessionSaveName,
   sourceWeek,
+  tooMany,
   type UndoStack,
   undo,
   undoLabel,
@@ -363,11 +364,20 @@ export function ProgramPage({
     setStack(next);
     setToast(null);
   };
-  const edit = (next: Layout, label: string) => {
+  /** Whether it was made: one the host would refuse, for too many of something, is not. */
+  const edit = (next: Layout, label: string): boolean => {
+    const full = tooMany(next);
+    if (full && !tooMany(layout)) {
+      setToast(null);
+      setSaid(full);
+      setNotice(full);
+      return false;
+    }
     step(pushEdit(base, { layout: next, title }, label));
     copy.change(next);
     // What was added stays to be taken out on its row until it is itself written in.
     box.edited(session?.blocks ?? [], blocksAt(next));
+    return true;
   };
   const rename = (next: string) => {
     if (!next.trim() || next === title) return;
@@ -454,7 +464,7 @@ export function ProgramPage({
   const copyInto = (from: typeof place, to: typeof place, label: string) => {
     const over = layout.weeks[sourceWeek(layout, to.week)]?.sessions[to.session];
     const next = copySessionInto(layout, from, to);
-    edit(next, label);
+    if (!edit(next, label)) return;
     if (sessionFilled(over) && !same(next, layout))
       sayReplaced(
         `${t("gym.programs.weekN", { n: to.week + 1 })} · ${over?.name ?? placeName(to.session)}`,
@@ -1146,7 +1156,7 @@ export function ProgramPage({
           )}
           press={{
             onClick: () => {
-              edit(addWeek(layout), changeWords.weekAdded());
+              if (!edit(addWeek(layout), changeWords.weekAdded())) return;
               setPlace({ week: layout.weeks.length, session: sessionIndex });
             },
             "aria-label": t("gym.programs.builder.addAWeek"),
@@ -1208,8 +1218,8 @@ export function ProgramPage({
               </DropdownMenuItem>
               <DropdownMenuItem
                 onSelect={() => {
-                  edit(duplicateSession(layout, i), changeWords.added(placeName(pills.length)));
-                  setPlace({ week, session: pills.length });
+                  if (edit(duplicateSession(layout, i), changeWords.added(placeName(pills.length))))
+                    setPlace({ week, session: pills.length });
                 }}
               >
                 {t("gym.programs.builder.duplicate")}
@@ -1271,7 +1281,7 @@ export function ProgramPage({
           className="shrink-0 rounded-full"
           aria-label={t("gym.programs.builder.addASession")}
           onClick={() => {
-            edit(addSession(layout), changeWords.added(placeName(pills.length)));
+            if (!edit(addSession(layout), changeWords.added(placeName(pills.length)))) return;
             setPlace({ week, session: pills.length });
             addingTo.current = true;
           }}
