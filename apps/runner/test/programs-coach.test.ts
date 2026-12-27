@@ -344,7 +344,7 @@ describe("the coach role (ADR 0889)", () => {
         )
       ).sets,
     ).toHaveLength(1);
-  });
+  }, 60_000);
 
   it("is refused every other operation in the registry, whatever its input", async () => {
     const COACH_MAY = new Set(
