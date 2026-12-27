@@ -192,15 +192,24 @@ export const canBookNow = defineAutomation({
 
 // --- Everyone going -------------------------------------------------------------------------------
 
+/** A ticket somebody has: still to use, or ticked in at the door. */
+const HELD = ["valid", "used"];
+
 /** The most tickets one event's messages go to. */
 const GOING_MOST = 5000;
+
+/** Somebody with a ticket, and one of theirs. */
+interface Going {
+  holder: string;
+  ticket: string;
+}
 
 /** One ticket for each person who has one, in any of `states`. */
 async function ticketEach(
   ctx: ExtensionContext,
   eventId: string,
   states: string[],
-): Promise<string[]> {
+): Promise<Going[]> {
   const tickets = await everyPage(
     ctx,
     {
@@ -214,10 +223,10 @@ async function ticketEach(
     },
     GOING_MOST,
   );
-  const each = new Map<string, string>();
+  const each = new Map<string, Going>();
   for (const ticket of tickets) {
     const holder = text(ticket.values.holder);
-    if (holder && !each.has(holder)) each.set(holder, ticket.id);
+    if (holder && !each.has(holder)) each.set(holder, { holder, ticket: ticket.id });
   }
   return [...each.values()];
 }
@@ -237,11 +246,11 @@ export const eventMessage = defineAutomation({
   async run(event, step, ctx) {
     const eventId = event.record?.id;
     if (!eventId) return { skipped: "no event" };
-    const tickets = await step.do("findPeople", () => ticketEach(ctx, eventId, ["valid", "used"]));
+    const tickets = await step.do("findPeople", () => ticketEach(ctx, eventId, HELD));
     if (!tickets.length) return { sent: 0 };
     return step.do("send", async () => {
       let sent = 0;
-      for (const record of tickets) {
+      for (const { ticket: record } of tickets) {
         const result = await ctx.routineMail.send({
           kind: "eventMessage",
           record,
@@ -304,22 +313,22 @@ export const eventCalledOff = defineAutomation({
   async run(event, step, ctx) {
     const eventId = event.record?.id;
     if (!eventId) return { skipped: "no event" };
-    const tell = async (tickets: string[]) => {
+    const tell = async (people: Going[]) => {
       let sent = 0;
-      for (const record of tickets) {
+      for (const { ticket: record } of people) {
         const result = await ctx.routineMail.send({ kind: "eventOff", record, message: "off" });
         sent += result.sent;
       }
       return sent;
     };
-    const going = await step.do("findPeople", () => ticketEach(ctx, eventId, ["valid", "used"]));
+    const going = await step.do("findPeople", () => ticketEach(ctx, eventId, HELD));
     const sent = await step.do("tell", () => tell(going));
     await step.do("giveBack", () => giveBack(ctx, eventId));
     await step.sleep("wait", LATE_PAYMENTS);
     const left = await step.do("late", async () => {
-      const late = await ticketEach(ctx, eventId, ["valid"]);
-      const told = new Set(going);
-      await tell(late.filter((ticket) => !told.has(ticket)));
+      const late = await ticketEach(ctx, eventId, HELD);
+      const told = new Set(going.map((one) => one.holder));
+      await tell(late.filter((one) => !told.has(one.holder)));
       return giveBack(ctx, eventId);
     });
     await step.do("left", async () => {
@@ -336,12 +345,12 @@ export const eventCalledOff = defineAutomation({
   },
 });
 
-async function voidGiven(ctx: ExtensionContext, id: string): Promise<void> {
+async function voidGiven(ctx: ExtensionContext, id: string, from: string): Promise<void> {
   try {
     await ctx.ops.call("record.update", {
       object: TICKET,
       id,
-      from: "valid",
+      from,
       values: { state: "void" },
     });
   } catch (error) {
@@ -349,7 +358,7 @@ async function voidGiven(ctx: ExtensionContext, id: string): Promise<void> {
   }
 }
 
-/** Gives every good ticket back, one at a time. Says how many are left for a person. */
+/** Gives every ticket back, those ticked in too, one at a time. Says how many are left for a person. */
 async function giveBack(ctx: ExtensionContext, eventId: string): Promise<number> {
   const tickets = await everyPage(
     ctx,
@@ -358,7 +367,7 @@ async function giveBack(ctx: ExtensionContext, eventId: string): Promise<number>
       filter: {
         and: [
           { field: "event", op: "eq", value: eventId },
-          { field: "state", op: "eq", value: "valid" },
+          { field: "state", op: "in", value: HELD },
         ],
       },
     },
@@ -371,7 +380,7 @@ async function giveBack(ctx: ExtensionContext, eventId: string): Promise<number>
     } catch (error) {
       if (error instanceof OpsCallError && error.code === "not_found") {
         // Given by hand: nothing was paid for it.
-        await voidGiven(ctx, ticket.id);
+        await voidGiven(ctx, ticket.id, String(ticket.values.state));
       } else if (isConflict(error)) {
         // Not paid in full, so a person cancels its order.
         left += 1;

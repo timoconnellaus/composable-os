@@ -41,6 +41,8 @@ CREATE TABLE core_order_person (
   token_hash text COLLATE "C",
   token_until timestamptz,
   links_sent bigint NOT NULL DEFAULT 0,
+  -- This guest was merged with somebody else, so whoever holds a link the buyer was given has none.
+  link_ended boolean NOT NULL DEFAULT false,
   signed_at timestamptz,
   created_at timestamptz NOT NULL,
   updated_at timestamptz NOT NULL,

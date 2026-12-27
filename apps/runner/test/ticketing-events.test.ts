@@ -300,6 +300,12 @@ describe("the gym's side", () => {
       timeout: 30_000,
     });
 
+    // Called off once people are in: those ticked in are told, and paid back, like the rest.
+    for (const ticketId of [sam?.ticketId, given]) {
+      expect(await run("x.ticketing.checkIn", { ticketId }, staff())).toMatchObject({
+        accepted: true,
+      });
+    }
     await run("x.ticketing.callOff", { eventId: event, reason: "It's too wet." }, staff());
     await waitWithJobs(
       async () => {

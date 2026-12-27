@@ -22,7 +22,8 @@ before, credit until two days before, then nothing.
 6. **Only the buyer or staff** give a place up. Staff may give more than the steps do. When the business
    calls the event off, everything comes back whatever the steps say. A pack's automation may record that
    without `orders:refund`, as a class the business cancels does (ADR 0560): it chooses no amount, and a
-   person with that permission still approves the money.
+   person with that permission still approves the money. A ticket already used comes back too: an event
+   called off after people were ticked in was still called off. Only this gives a used one back.
 7. **A free place can be given up until the event starts**, with or without steps.
 
 ## Considered

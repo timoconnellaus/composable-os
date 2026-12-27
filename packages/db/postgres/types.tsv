@@ -3736,6 +3736,7 @@ core_order_person	record_id	-	text	judgment	migration 2630 (stage 183): no SQLit
 core_order_person	token_hash	-	text	judgment	migration 2630 (stage 183): no SQLite column
 core_order_person	token_until	-	timestamptz	judgment	migration 2630 (stage 183): no SQLite column
 core_order_person	links_sent	-	bigint	judgment	migration 2630 (stage 183): no SQLite column
+core_order_person	link_ended	-	boolean	judgment	migration 2630 (stage 183): no SQLite column
 core_order_person	signed_at	-	timestamptz	judgment	migration 2630 (stage 183): no SQLite column
 core_order_person	created_at	-	timestamptz	judgment	migration 2630 (stage 183): no SQLite column
 core_order_person	updated_at	-	timestamptz	judgment	migration 2630 (stage 183): no SQLite column

@@ -34,6 +34,14 @@ export function queueMergeFamily(ctx: HandlerContext, survivorId: string, merged
       .updateTable("core_age_step")
       .set({ person_id: survivorId })
       .where("person_id", "=", mergedId),
+    // A guest with no address has the link their buyer was given. Now that they are one with somebody
+    // else, that link would open what the other one owes: it ends, and no more are made (ADR 2433).
+    db
+      .updateTable("core_order_person")
+      .set({ link_ended: true, token_hash: null, token_until: null })
+      .where("person_id", "in", [survivorId, mergedId])
+      .where("kind", "=", "guest")
+      .where("email", "is", null),
     db
       .updateTable("core_order_person")
       .set({ person_id: survivorId })

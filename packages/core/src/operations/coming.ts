@@ -12,7 +12,12 @@ import { sendCopiesNow } from "../agreements/copy.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
 import { guestUrl, sendFamilyMailNow } from "../family/mail.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
-import { mailGuestLink, newGuestLink, placeForLink } from "../orders/guest-links.ts";
+import {
+  countGuestLink,
+  mailGuestLink,
+  newGuestLink,
+  placeForLink,
+} from "../orders/guest-links.ts";
 import { bookedWords, placeTitle } from "../orders/guest-words.ts";
 import type { OrderPersonRow } from "../orders/people.ts";
 import { loadPlace, pullOut } from "../orders/pull-outs.ts";
@@ -100,15 +105,20 @@ export const orderPeople = defineOperation({
       people: rows.map((row) => {
         const guest = row.kind === "guest";
         const link: z.infer<typeof comingSchema>["link"] =
-          !guest || !row.person_id
+          !guest || row.state === "held"
             ? "none"
-            : row.email
-              ? staff && row.signed_at
-                ? "signed"
-                : "emailed"
-              : row.signed_at
-                ? "signed"
-                : "to_share";
+            : row.email && !staff
+              ? // Whoever the address belongs to, and when it leads to nobody: that is not theirs to know.
+                "emailed"
+              : !row.person_id
+                ? "none"
+                : row.signed_at
+                  ? "signed"
+                  : row.email
+                    ? "emailed"
+                    : row.link_ended
+                      ? "none"
+                      : "to_share";
         return {
           id: row.id,
           orderId: row.order_id,
@@ -164,18 +174,36 @@ export const orderGuestLink = defineOperation({
     ) {
       throw new NotFoundError("place", input.id);
     }
-    if (!row.person_id) {
-      throw new ConflictError("This guest has no name, so they have no link.", {
-        rule: "guest_no_name",
-      });
-    }
     const { db, integrations } = ctx;
+    if (!row.person_id) {
+      if (row.email && principal.kind === "customer") {
+        // The same answer as any address, which says nothing of whose it is. Staff were told.
+        countGuestLink(ctx, row);
+        return { url: null, emailed: true };
+      }
+      throw row.name
+        ? new ConflictError(
+            "This guest isn't one person in your list, so they have no link. If several people " +
+              "have their address, merge them first.",
+            { rule: "guest_nobody" },
+          )
+        : new ConflictError("This guest has no name, so they have no link.", {
+            rule: "guest_no_name",
+          });
+    }
     if (row.email) {
       const mail = await mailGuestLink(ctx, row, row.person_id);
+      if (!mail) return { url: null, emailed: true };
       return ctx.afterCommit(async () => {
         await sendFamilyMailNow({ db, integrations }, mail);
         return { url: null, emailed: true };
       });
+    }
+    if (row.link_ended) {
+      throw new ConflictError(
+        "This guest has a record here, so they have no link. They can sign in to read and sign.",
+        { rule: "guest_link_ended" },
+      );
     }
     const origin = await integrations?.appOrigin?.();
     if (!origin) throw new ConflictError("Links can't be made here yet.", { rule: "no_origin" });
@@ -246,7 +274,10 @@ export const orderPullOut = defineOperation({
         .optional()
         .describe("What the person was shown"),
       give: gives.optional().describe("Staff only: what to give back, whatever the steps say"),
-      calledOff: z.boolean().default(false).describe("Staff only: the business called it off"),
+      calledOff: z
+        .boolean()
+        .default(false)
+        .describe("Staff only: the business called it off. A used one is given back too"),
       reason: z.string().trim().max(300).optional().describe("Staff only: why, kept with it"),
     })
     .strict(),
@@ -267,7 +298,9 @@ export const orderPullOut = defineOperation({
     const place = await loadPlace(ctx, input.object, input.id);
     const { quote } = place;
     const staff = isStaff(ctx);
-    if (quote.reason === "used") {
+    // What was called off after people were ticked in was still called off.
+    const usedToo = staff && input.calledOff && place.used;
+    if (quote.reason === "used" && !usedToo) {
       throw new ConflictError("This place was used or given up already.", {
         rule: "pull_out_used",
       });

@@ -50,6 +50,12 @@ export interface LinePerson {
 export const PEOPLE_RULE = "people_limit";
 
 const GUEST_NAME_MAX = 80;
+/**
+ * The most guests somebody who is not signed in may give an address for, whatever the event allows.
+ * Each is sent an email, a free order costs nothing, and nobody has shown that their own address is
+ * theirs.
+ */
+export const VISITOR_ADDRESSES = 5;
 const NOBODY_NAMED: LinePerson = { kind: "guest", personId: null, name: null, email: null };
 
 interface Buyer {
@@ -259,6 +265,10 @@ export async function bookPeople(
     );
     for (const child of children) ctx.write(linkGuardStatement(principal.personId, child));
   }
+  let addresses = lines.reduce(
+    (sum, line) => sum + (line.people?.filter((person) => person.email).length ?? 0),
+    0,
+  );
   /** On this order so far, by what the limits count over. */
   const asked = new Map<string, { guests: number; all: number; each: Map<string, number> }>();
   for (const line of lines) {
@@ -270,7 +280,7 @@ export async function bookPeople(
     if (!count) {
       const booked = await ctx.db
         .selectFrom("core_order_person")
-        .select(["kind", "person_id", "booked_by"])
+        .select(["kind", "person_id", "booked_by", "email"])
         .where("of_object", "=", limits.of.object)
         .where("of_id", "=", limits.of.id)
         .where("state", "!=", "gone")
@@ -290,6 +300,7 @@ export async function bookPeople(
         if (row.booked_by === by) {
           count.all += 1;
           if (row.kind === "guest") count.guests += 1;
+          if (row.email) addresses += 1;
         }
         if (row.kind !== "guest") {
           const who = row.person_id ?? row.booked_by;
@@ -297,6 +308,13 @@ export async function bookPeople(
         }
       }
       asked.set(key, count);
+      if (principal.kind === "public" && addresses > VISITOR_ADDRESSES) {
+        throw new ValidationError(
+          `You can give an email address for up to ${VISITOR_ADDRESSES} guests. Sign in to give ` +
+            "more, or leave the others out",
+          { rule: "people_addresses", max: VISITOR_ADDRESSES },
+        );
+      }
     }
     for (const [unit, person] of line.people.entries()) {
       const who = person.personId ?? by;
@@ -384,7 +402,7 @@ export const peopleOnLine = (db: Kysely<CoreDatabase>, lineId: string) =>
 
 /**
  * The Person a paid place is for, made when they are a guest nobody here is. Never fails the
- * payment's batch: a guest who cannot be made a Person leaves their place the buyer's.
+ * payment's batch: a guest who cannot be made a Person has none.
  */
 export async function personOfPlace(
   ctx: HandlerContext,
@@ -402,7 +420,7 @@ export async function personOfPlace(
         several: {
           title: "A guest was booked in with an address several people have",
           body: (count, email) =>
-            `${count} people have ${email}. The guest's place is the buyer's until you merge them.`,
+            `${count} people have ${email}. The guest's ticket has no holder until you choose one.`,
           dedupeKey: `order.guest_several:${row.id}`,
         },
       });

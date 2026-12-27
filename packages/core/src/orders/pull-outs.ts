@@ -58,6 +58,8 @@ interface Place {
   granted: ObjectDefinition;
   recordId: string;
   line: { id: string; object_type: string; record_id: string };
+  /** It was used (a ticket ticked in), and not given up. */
+  used: boolean;
 }
 
 const moment = (value: unknown): string | null => {
@@ -177,8 +179,11 @@ export async function loadPlace(
   } else if (!now) reason = "staff";
   if (order.state !== "paid" && order.state !== "part_paid") reason = "used";
   const gives = reason || !now ? null : paid === 0 ? "nothing" : now.gives;
+  const { initial, moves } = granted.states;
+  const ended = moves.some((move) => move.final && move.to === state);
   return {
     order,
+    used: state !== initial && !ended,
     granted,
     recordId,
     line: { id: line.id, object_type: line.object_type, record_id: line.record_id },

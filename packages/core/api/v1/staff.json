@@ -82567,7 +82567,7 @@
           },
           "calledOff": {
             "default": false,
-            "description": "Staff only: the business called it off",
+            "description": "Staff only: the business called it off. A used one is given back too",
             "type": "boolean"
           },
           "reason": {

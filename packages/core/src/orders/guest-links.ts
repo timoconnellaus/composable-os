@@ -6,10 +6,12 @@
 // - A guest booked with an address has it emailed there, and nobody else is given it. The buyer
 //   learns only that it was sent: whether that person had signed before is theirs.
 // - A guest with no address is somebody new, so the buyer is given the link to pass on. Asking again
-//   makes another and ends the one before.
+//   makes another and ends the one before. When staff merge that guest with somebody else, the link
+//   ends and there is no other: it would open what somebody the buyer may not know owes.
+// - The buyer is told the same whoever an address belongs to, and when it leads to nobody.
 
 import { sha256Hex, toHex } from "../digest.ts";
-import { ConflictError, RateLimitedError } from "../errors.ts";
+import { RateLimitedError } from "../errors.ts";
 import { queueFamilyMail } from "../family/mail.ts";
 import type { HandlerContext } from "../operation.ts";
 import type { OrderPersonRow } from "./people.ts";
@@ -21,16 +23,20 @@ export const GUEST_LINK_DAYS = 60;
 export const GUEST_LINKS = 5;
 const TOKEN = /^[0-9a-f]{64}$/;
 
-/** Makes the place's link, in the calling batch, and gives its token. */
-export async function newGuestLink(
-  ctx: Pick<HandlerContext, "db" | "write" | "now">,
-  place: Pick<OrderPersonRow, "id" | "links_sent">,
-): Promise<string> {
+function countLink(place: Pick<OrderPersonRow, "links_sent">): void {
   if (Number(place.links_sent) >= GUEST_LINKS) {
     throw new RateLimitedError("Enough links were made for this guest. Message us instead.", {
       retryAfterSeconds: DAY / 1000,
     });
   }
+}
+
+/** Makes the place's link, in the calling batch, and gives its token. */
+export async function newGuestLink(
+  ctx: Pick<HandlerContext, "db" | "write" | "now">,
+  place: Pick<OrderPersonRow, "id" | "links_sent">,
+): Promise<string> {
+  countLink(place);
   const token = toHex(crypto.getRandomValues(new Uint8Array(32)));
   const hash = await sha256Hex(token);
   ctx.write(
@@ -42,17 +48,33 @@ export async function newGuestLink(
         links_sent: eb("links_sent", "+", 1),
         updated_at: ctx.now,
       }))
-      .where("id", "=", place.id),
+      .where("id", "=", place.id)
+      // Merged with somebody else a moment before: this one opens nothing.
+      .where("link_ended", "=", false),
   );
   return token;
 }
 
-/** Emails a guest their link. Gives the email's id. */
+/** Counts one asked for and not made: there is nobody to send it to, or one is on its way. */
+export function countGuestLink(
+  ctx: Pick<HandlerContext, "db" | "write" | "now">,
+  place: Pick<OrderPersonRow, "id" | "links_sent">,
+): void {
+  countLink(place);
+  ctx.write(
+    ctx.db
+      .updateTable("core_order_person")
+      .set((eb) => ({ links_sent: eb("links_sent", "+", 1), updated_at: ctx.now }))
+      .where("id", "=", place.id),
+  );
+}
+
+/** Emails a guest their link. Gives the email's id; null when one is on its way already. */
 export async function mailGuestLink(
   ctx: Pick<HandlerContext, "db" | "write" | "now">,
   place: Pick<OrderPersonRow, "id" | "links_sent" | "email">,
   personId: string,
-): Promise<string> {
+): Promise<string | null> {
   const waiting = await ctx.db
     .selectFrom("core_family_mail")
     .select("state")
@@ -60,7 +82,8 @@ export async function mailGuestLink(
     .where("subject_id", "=", place.id)
     .executeTakeFirst();
   if (waiting && ["queued", "sending", "waiting"].includes(waiting.state)) {
-    throw new ConflictError("Their link is on its way.", { rule: "guest_link_sending" });
+    countGuestLink(ctx, place);
+    return null;
   }
   const token = await newGuestLink(ctx, place);
   // One email for each thing it is about: the settled one before it makes room.

@@ -1083,7 +1083,7 @@ Give one bought place up (a ticket): it is void, its place is free, and the buye
 | `expect.gives` | `"money"`, `"credit"`, `"nothing"` | yes |   | money: back the way it was paid; credit: on the buyer's account; nothing |
 | `expect.amount` | integer | yes | ≥ 0, ≤ 9007199254740991 |   |
 | `give` | `"money"`, `"credit"`, `"nothing"` |   |   | Staff only: what to give back, whatever the steps say |
-| `calledOff` | boolean |   | default `false` | Staff only: the business called it off |
+| `calledOff` | boolean |   | default `false` | Staff only: the business called it off. A used one is given back too |
 | `reason` | string |   | max length 300 | Staff only: why, kept with it |
 
 ### Output

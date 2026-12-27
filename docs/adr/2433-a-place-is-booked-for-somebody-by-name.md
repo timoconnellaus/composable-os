@@ -26,14 +26,23 @@ one person agreed to the waiver for everybody, and a limit "per person" could no
 5. **A guest signs for themselves, by a link.** It holds 256 random bits, kept as a hash, for 60 days or
    until the place is given up. With an address it goes there and the buyer is not shown it. Without one the
    buyer is given it to pass on. It shows the event, the guest's name and what there is to sign, and
-   nothing else. They say they are 18 or over. A parent signs for a child in the app as before.
+   nothing else. They say they are 18 or over. A parent signs for a child in the app as before. The buyer
+   is told the same about every address, so they learn nothing of whose it is. When it leads to nobody
+   (several people have it), the ticket has no holder and staff are told.
 6. **A guest is a person in the business's list**, made once the order is paid, so their agreement is kept
-   like anybody's. A guest is never matched to somebody already there by their name.
+   like anybody's. A guest is never matched to somebody already there by their name. When staff merge a guest who gave no address with
+   somebody else, whichever of the two is kept, the link their buyer was given ends and no more are made.
+   It would open what a member still has to sign.
+7. **A visitor may give an address for five guests at most**, at one event, whatever its limits are. Each
+   is emailed, a free order costs nothing, and a visitor has not shown that their own address is theirs.
+   Somebody signed in has, so only the event's limits hold for them.
 
 ## Considered
 
 - **The buyer signs for their guests.** Rejected: one adult can't agree for another.
 - **A guest needs an account.** Rejected: most come once.
+- **Email a visitor's guests only once the visitor opens a link of their own.** Rejected for now: a buyer
+  who misses that email has guests who never get theirs.
 
 ## Consequences
 

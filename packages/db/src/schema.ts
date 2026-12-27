@@ -4704,6 +4704,8 @@ export interface CoreOrderPersonTable {
   token_hash: Defaulted<string | null>;
   token_until: Defaulted<Timestamp | null>;
   links_sent: Defaulted<number>;
+  /** Merged with somebody else: the link the buyer was given ended, and there is no other. */
+  link_ended: Defaulted<boolean>;
   signed_at: Defaulted<Timestamp | null>;
   created_at: Timestamp;
   updated_at: Timestamp;

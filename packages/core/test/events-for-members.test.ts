@@ -567,6 +567,26 @@ describe("giving a place up", () => {
       await run("order.pullOut", { object: TICKET, id: second, calledOff: true }, staff()),
     ).toEqual({ gives: "money", amount: 1500, byHand: 0 });
   });
+
+  it("is paid back when it is called off after they were ticked in, once, and only then", async () => {
+    const other = await createBuyer(admin, unique("else"));
+    const { type } = await onSale();
+    const order = await book(other, type);
+    const [ticket] = await ticketsOf(as(other), order.id);
+    await run(
+      "record.update",
+      { object: TICKET, id: ticket, from: "valid", values: { state: "used" } },
+      staff(),
+    );
+    const used = { details: { rule: "pull_out_used" } };
+    expect(await refusal(giveUpAnyway(other, ticket as string))).toMatchObject(used);
+    const back = (how: Record<string, unknown>) =>
+      run("order.pullOut", { object: TICKET, id: ticket, ...how }, staff());
+    expect(await refusal(back({ give: "money" }))).toMatchObject(used);
+    expect(await back({ calledOff: true })).toEqual({ gives: "money", amount: 1500, byHand: 0 });
+    expect(await state(ticket as string)).toMatchObject({ state: "void" });
+    expect(await refusal(back({ calledOff: true }))).toMatchObject(used);
+  });
 });
 const giveUpAnyway = (who: Buyer, id: string) =>
   run("order.pullOut", { object: TICKET, id, expect: { gives: "nothing", amount: 0 } }, as(who));
@@ -604,6 +624,80 @@ describe("pay what you like", () => {
   });
 });
 
+describe("a guest's address", () => {
+  const link = (ctx: Ctx, id: string | undefined) =>
+    run<{ url: string | null; emailed: boolean }>("order.guestLink", { id }, ctx);
+
+  it("tells the buyer the same when it is one person's, and when several people have it", async () => {
+    const { type } = await onSale({ price: 0 });
+    const shared = `${unique("shared")}@example.com`;
+    // The form and the index refuse the second: a list brought in before the index can hold two.
+    await rawSql.run("DROP INDEX IF EXISTS core_person_emails_live_email_uq");
+    for (const givenName of ["Kit", "Ivy"]) {
+      const { id } = (await run("person.create", { givenName }, staff())) as { id: string };
+      await rawSql.run(
+        "INSERT INTO core_person_emails (id, person_id, email, is_primary, position, created_at) VALUES (?, ?, ?, true, 0, ?)",
+        unique("eml_"),
+        id,
+        shared,
+        START,
+      );
+    }
+    const order = await book(other, type, {
+      people: [
+        {},
+        { name: "Ana Example", email: `${unique("one")}@example.com` },
+        { name: "Bo Example", email: shared },
+      ],
+    });
+    const [, one, several] = await coming(as(other), order.id);
+    const told = ({ kind, link: how }: Coming) => ({ kind, how });
+    expect(told(several as Coming)).toEqual(told(one as Coming));
+    // Neither ticket is among the buyer's own.
+    const mine = await run<{ items: { id: string }[] }>("my.list", { object: TICKET }, as(other));
+    const ids = mine.items.map((ticket) => ticket.id);
+    expect(ids).not.toContain(one?.record?.id);
+    expect(ids).not.toContain(several?.record?.id);
+    // As often as they ask, whether or not the last email has gone, up to the same number.
+    for (const guest of [one, several]) {
+      for (let n = 1; n < 5; n += 1) {
+        expect(await link(as(other), guest?.id)).toEqual({ url: null, emailed: true });
+      }
+      expect(await refusal(link(as(other), guest?.id))).toMatchObject({ code: "rate_limited" });
+    }
+    // Staff learn that it leads to nobody.
+    expect((await coming(staff(), order.id))[2]?.link).toBe("none");
+    expect(await refusal(link(staff(), several?.id))).toMatchObject({
+      details: { rule: "guest_nobody" },
+    });
+  });
+
+  it("is taken for five guests at most from a visitor, whatever the event allows", async () => {
+    const { event, type } = await onSale({ price: 0 });
+    // As an event made before it had limits.
+    await run(
+      "record.update",
+      { object: EVENT, id: event, values: { mostFamily: null, mostGuests: null } },
+      staff(),
+    );
+    const guests = (count: number, from = 0) =>
+      Array.from({ length: count }, (_, n) => ({
+        name: `Guest ${n + from}`,
+        email: `${unique(`g${n + from}`)}@example.com`,
+      }));
+    const email = `${unique("visitor")}@example.com`;
+    const from = (people: unknown[]) => start(visitor(), type, { people }, { email });
+    const refused = { details: { rule: "people_addresses", max: 5 } };
+    expect(await refusal(from([{}, ...guests(6)]))).toMatchObject(refused);
+    // Without an address nobody is emailed.
+    await from([{}, ...guests(5), { name: "No address" }]);
+    // The same visitor has none left at this event.
+    expect(await refusal(from(guests(1, 9)))).toMatchObject(refused);
+    // Somebody signed in has shown their address is theirs.
+    expect((await start(as(other), type, { people: [{}, ...guests(6)] })).total).toBe(0);
+  });
+});
+
 describe("a guest's record, joined or erased", () => {
   const rows = (orderId: string) =>
     rawSql.all<{
@@ -612,9 +706,36 @@ describe("a guest's record, joined or erased", () => {
       name: string | null;
       email: string | null;
     }>(
-      "SELECT kind, person_id, name, email FROM core_order_person WHERE order_id = ? ORDER BY unit",
+      "SELECT kind, person_id, name, email FROM core_order_person WHERE order_id = ? ORDER BY kind DESC",
       orderId,
     );
+
+  it.each(["the guest into the member", "the member into the guest"])(
+    "ends the link their buyer was given, merging %s",
+    async (way) => {
+      const { type } = await onSale({ price: 0 });
+      const order = await book(other, type, { people: [{}, { name: unique("Sam") }] });
+      const place = (await coming(as(other), order.id))[1] as Coming;
+      const ask = (ctx: Ctx) => run<{ url: string }>("order.guestLink", { id: place.id }, ctx);
+      const url = new URL((await ask(as(other))).url);
+      const open = { id: place.id, token: url.searchParams.get("token") };
+      expect(await run("guest.view", open, visitor())).toMatchObject({ signed: false });
+      const guestId = (await rows(order.id))[1]?.person_id as string;
+      const onFile = (await createBuyer(admin, unique("onfile"))).principal.personId;
+      const [survivorId, mergedId] =
+        way === "the guest into the member" ? [onFile, guestId] : [guestId, onFile];
+      await run("person.merge", { survivorId, mergedId }, staff());
+
+      expect((await rows(order.id))[1]?.person_id).toBe(survivorId);
+      expect(await refusal(run("guest.view", open, visitor()))).toMatchObject({
+        code: "not_found",
+      });
+      expect((await coming(as(other), order.id))[1]?.link).toBe("none");
+      for (const ctx of [as(other), staff()]) {
+        expect(await refusal(ask(ctx))).toMatchObject({ details: { rule: "guest_link_ended" } });
+      }
+    },
+  );
 
   it("follows them when they were two people, and is forgotten with them, the place kept", async () => {
     const { type } = await onSale();
