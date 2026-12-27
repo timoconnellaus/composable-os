@@ -251,6 +251,80 @@ describe("a free first class", () => {
     });
   });
 
+  it("counts what was typed, for somebody the gym knows only by an email", async () => {
+    const [first, second] = [await klass(intro), await klass(intro)];
+    const typed = someone();
+    const personId = (
+      await run<{ id: string }>(
+        "person.create",
+        { displayName: "Newsletter reader", emails: [{ email: typed.email, primary: true }] },
+        staff(),
+      )
+    ).id;
+    expect(await book(first, typed)).toEqual({ result: "booked" });
+    const [made] = await bookingsOf(first);
+    expect(made?.values.person).toBe(personId);
+    // Kept as codes, and nothing a stranger typed is on the person.
+    expect(made?.values.freeGiven).toMatch(/^[0-9a-f]{64}( [0-9a-f]{64}){2}$/);
+    const held = await rawSql.first<Record<string, unknown>>(
+      `SELECT p.display_name, (SELECT count(*)::int FROM core_person_phones n WHERE n.person_id = p.id) AS phones,
+        (SELECT count(*)::int FROM core_person_birth_date b WHERE b.person_id = p.id) AS born
+       FROM core_person p WHERE p.id = ?`,
+      personId,
+    );
+    expect(held).toEqual({ display_name: "Newsletter reader", phones: 0, born: 0 });
+    for (const again of [
+      someone({ mobile: typed.mobile }),
+      someone({ mobile: `+61 ${typed.mobile.slice(1)}` }),
+      someone({ name: typed.name }),
+    ]) {
+      expect(await book(second, again)).toMatchObject({ reason: "first_visit", field: null });
+    }
+    expect(await bookingsOf(second)).toEqual([]);
+  });
+
+  it("goes by the date of birth on file, and says nothing of it", async () => {
+    const id = await klass(intro);
+    const child = await newCustomer(staff(), "Leo", { domain: "free.test" });
+    const born = `${new Date().getUTCFullYear() - 15}-01-01`;
+    await run(
+      "person.birthDate.set",
+      { personId: child.principal.personId, birthDate: born },
+      staff(),
+    );
+    const refused = await book(id, someone({ email: child.email }));
+    expect(refused).toMatchObject({ reason: "first_visit", field: null });
+    expect(refused.message).toMatch(FIRST_VISIT);
+    expect(await bookingsOf(id)).toEqual([]);
+  });
+
+  it("isn't had for a class whoever asks can't see", async () => {
+    const hidden = await create("bookings.classtype", {
+      name: unique("Off the website"),
+      freeFirst: true,
+      offWebsite: true,
+    });
+    expect(await book(await klass(hidden), someone())).toMatchObject({ reason: "closed" });
+    const id = await klass(intro);
+    await settings({ timetableFor: "members" });
+    expect(await book(id, someone())).toMatchObject({ reason: "closed" });
+    await settings({ timetableFor: "everyone" });
+    expect(await book(id, someone())).toEqual({ result: "booked" });
+  });
+
+  it("never says that somebody is booked in it already", async () => {
+    const id = await klass(intro);
+    const member = await newCustomer(staff(), "Priya", { domain: "free.test" });
+    await run(
+      "x.bookings.bookFor",
+      { classId: id, personId: member.principal.personId, paidAtDesk: true },
+      staff(),
+    );
+    const refused = await book(id, someone({ email: member.email }));
+    expect(refused).toMatchObject({ reason: "first_visit", field: null });
+    expect(refused.message).toMatch(FIRST_VISIT);
+  });
+
   it("is booked by a parent or guardian for anyone under 18, and can be for people nearby", async () => {
     const id = await klass(intro);
     const young = `${new Date().getUTCFullYear() - 12}-01-01`;

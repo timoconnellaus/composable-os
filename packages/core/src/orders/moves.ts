@@ -147,7 +147,7 @@ const notForSale = () => new ValidationError("This cannot be bought", { rule: "n
  * the new record only at what they can see, as a customer's own write may (ADR 0447). One answer
  * for one they cannot see and one that does not exist.
  */
-async function buyerSees(
+export async function buyerSees(
   ctx: HandlerContext,
   principal: Principal,
   target: ObjectDefinition,

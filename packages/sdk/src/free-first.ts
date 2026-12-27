@@ -19,6 +19,8 @@ export const FREE_FIRST_RULE = "free_first";
  * Every setting is one of the extension's own.
  *
  * - `mark`: a read-only boolean field, true on one that was free. Only the host writes it.
+ * - `given`: a read-only `internal` text field, where the host keeps what was typed to get it, as
+ *   codes nobody can read, so the same details typed again are found again.
  * - `on`: the select setting (FREE_FIRST_ON), and the boolean field of the kind that marks it.
  * - `of`: the relation to what is booked (`class`); `kind`: the path to its kind (`class.classType`).
  * - `enter`: the state it is made in. `counts`: the states in which somebody has had theirs.
@@ -27,6 +29,7 @@ export const FREE_FIRST_RULE = "free_first";
  */
 export interface FreeFirstSpec {
   mark: string;
+  given: string;
   on: { setting: string; field: string };
   of: string;
   kind: string;
@@ -43,6 +46,7 @@ const state = z.string().min(1).max(100);
 export const freeFirstManifestSchema = z
   .object({
     mark: name,
+    given: name,
     on: z.object({ setting: name, field: name }).strict(),
     of: name,
     kind: z.string().max(81),
@@ -75,6 +79,10 @@ export function checkFreeFirst(
   const mark = object.fields[spec.mark];
   if (mark?.type !== "boolean" || !mark.readOnly) {
     contract(`${p}.mark`, `"${spec.mark}" must be a read-only boolean field`);
+  }
+  const given = object.fields[spec.given];
+  if (given?.type !== "text" || !given.readOnly || !given.internal) {
+    contract(`${p}.given`, `"${spec.given}" must be a read-only, internal text field`);
   }
   const of = object.fields[spec.of];
   if (of?.type !== "relation" || of.many) {

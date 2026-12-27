@@ -54,16 +54,21 @@ export async function hadOnce(
       row.state === "used" || (row.order_state !== "expired" && row.order_state !== "cancelled"),
   );
   if (!last) return { had: null, over: [] };
-  let again: string | null = null;
-  if (every) {
-    const zone = (await loadGeneralSettings(ctx.db)).timezone || "UTC";
-    const length = { unit: "months", count: every } as const;
-    again = localDay(addLocalLength(last.created_at, length, null, zone), zone).date;
-    if (again <= localDay(ctx.now, zone).date) {
-      return { had: null, over: live.map((row) => row.id) };
-    }
-  }
-  return { had: { state: "used", personId: last.person_id, again }, over: [] };
+  const again = every ? await nextFrom(ctx, last.created_at, every) : null;
+  if (again?.now) return { had: null, over: live.map((row) => row.id) };
+  return { had: { state: "used", personId: last.person_id, again: again?.day ?? null }, over: [] };
+}
+
+/** The day another may be had, `every` months after one had at `at`, and whether it has come. */
+export async function nextFrom(
+  ctx: Pick<HandlerContext, "db" | "now">,
+  at: string,
+  every: number,
+): Promise<{ day: string; now: boolean }> {
+  const zone = (await loadGeneralSettings(ctx.db)).timezone || "UTC";
+  const length = { unit: "months", count: every } as const;
+  const day = localDay(addLocalLength(at, length, null, zone), zone).date;
+  return { day, now: day <= localDay(ctx.now, zone).date };
 }
 
 /** Queues letting go of rows had long enough ago: before the new one, for the database's index. */

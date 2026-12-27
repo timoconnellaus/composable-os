@@ -83,7 +83,7 @@ describe("a pack's sections of My account (ADR 0710)", () => {
       'portal.visits.has.0: "person" must be an object of this pack (gym.<object>)',
     ]);
     expect(issues({ visits: { ...ok, has: ["gym.room"] } })).toEqual([
-      'portal.visits.has.0: "gym.room" declares no customer: a section shows on records that are the customer\'s own',
+      'portal.visits.has.0: "gym.room" declares no customer: a section shows on records that are the customer\'s own, or while a form is in Account',
     ]);
   });
 

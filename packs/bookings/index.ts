@@ -1456,6 +1456,15 @@ export default defineExtension({
           description:
             "Booked free by someone who had never been (stage 187). Set by the host when it is made.",
         },
+        freeGiven: {
+          type: "text",
+          label: "Free first class: who asked",
+          readOnly: true,
+          internal: true,
+          description:
+            "The details it was booked with, as codes nobody can read: the same details get no " +
+            "second one. Set by the host when it is made.",
+        },
         // A drop-in (ADR 0560): what it cost and its order, written by the host at the buy.
         dropInPrice: {
           type: "number",

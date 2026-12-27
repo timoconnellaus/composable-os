@@ -2,7 +2,7 @@
 // form's chosen person, else the admins, ADR 0720); this one adds the low-rating notice: a first
 // rating at or under the form's "tell at a rating of" tells the answers' owner (assignment rules),
 // or the admins when they have none.
-import { defineAutomation } from "@composable-os/sdk";
+import { type AutomationContext, type AutomationEvent, defineAutomation } from "@composable-os/sdk";
 import { FORM } from "./tools.ts";
 
 const num = (value: unknown): number | null =>
@@ -55,6 +55,45 @@ export const lowRating = defineAutomation({
   },
 });
 
+/** Both ways an answer comes to be somebody's to deal with make the same task, once. */
+const TASK_STEPS = [
+  {
+    name: "task",
+    label: "Make the task",
+    reads: [FORM, "task"],
+    writes: [{ object: "task", action: "create", count: 1, titles: ["Answer: the form's title"] }],
+  },
+] as const;
+
+async function makeAnswerTask(submission: AutomationEvent["record"], ctx: AutomationContext) {
+  const formId = submission?.data?.form;
+  if (!submission || typeof formId !== "string") return { made: false };
+  const form = await ctx.ops.call<{ values: Record<string, unknown> }>("record.get", {
+    object: FORM,
+    id: formId,
+  });
+  if (form.values.makesTask !== true) return { made: false };
+  // One marked as spam by mistake and put back has had its task already.
+  const { items } = await ctx.ops.call<{ items: unknown[] }>("task.list", {
+    linkedRecordId: submission.id,
+    limit: 1,
+  });
+  if (items.length) return { made: false };
+  const { person } = submission.data ?? {};
+  const told = form.values.notify;
+  // The title names the form and nothing that was answered: a task is read by more people than
+  // the answers are.
+  await ctx.ops.call("task.create", {
+    title: `Answer: ${String(form.values.title ?? "a form")}`,
+    assigneeId: typeof told === "string" && told ? told : null,
+    links: [
+      { object: "forms.submission", id: submission.id },
+      ...(typeof person === "string" && person ? [{ object: "person", id: person }] : []),
+    ],
+  });
+  return { made: true };
+}
+
 export const answerTask = defineAutomation({
   label: "Make a task of an answer",
   description:
@@ -62,41 +101,24 @@ export const answerTask = defineAutomation({
     "answers, so it stays on their list until they mark it done. Answers kept as spam make none.",
   trigger: { type: "record", object: "forms.submission", on: ["created"] },
   conditions: { field: "status", op: "neq", value: "spam" },
-  steps: [
-    {
-      name: "task",
-      label: "Make the task",
-      reads: [FORM],
-      writes: [
-        { object: "task", action: "create", count: 1, titles: ["Answer: the form's title"] },
-      ],
-    },
-  ],
-  async run(event, step, ctx) {
-    const submission = event.record;
-    const formId = submission?.data?.form;
-    if (!submission || typeof formId !== "string") return { made: false };
-    return step.do("task", async () => {
-      const form = await ctx.ops.call<{ values: Record<string, unknown> }>("record.get", {
-        object: FORM,
-        id: formId,
-      });
-      if (form.values.makesTask !== true) return { made: false };
-      const { person } = submission.data ?? {};
-      const told = form.values.notify;
-      // The title names the form and nothing that was answered: a task is read by more people
-      // than the answers are.
-      await ctx.ops.call("task.create", {
-        title: `Answer: ${String(form.values.title ?? "a form")}`,
-        assigneeId: typeof told === "string" && told ? told : null,
-        links: [
-          { object: "forms.submission", id: submission.id },
-          ...(typeof person === "string" && person ? [{ object: "person", id: person }] : []),
-        ],
-      });
-      return { made: true };
-    });
+  steps: TASK_STEPS,
+  run: (event, step, ctx) => step.do("task", () => makeAnswerTask(event.record, ctx)),
+});
+
+export const notSpamTask = defineAutomation({
+  label: "Make a task of an answer that isn't spam",
+  description:
+    "When a person says answers kept as spam aren't spam, makes the task their form asks for, unless " +
+    "they have one.",
+  trigger: {
+    type: "fieldChanged",
+    object: "forms.submission",
+    field: "status",
+    from: "spam",
+    to: "new",
   },
+  steps: TASK_STEPS,
+  run: (event, step, ctx) => step.do("task", () => makeAnswerTask(event.record, ctx)),
 });
 
 /**
@@ -146,4 +168,4 @@ export const receipt = defineAutomation({
   },
 });
 
-export const formsAutomations = { lowRating, answerTask, receipt };
+export const formsAutomations = { lowRating, answerTask, notSpamTask, receipt };

@@ -12,7 +12,8 @@ T-shirt, and staff had to remember.
 
 1. **A plan names what else it gives** (`sellable.recurring.grants.also`): things on sale that grant something,
    here pass types. They are given in the batch that starts the membership, marked free (ADR 2471).
-2. **Each once a person.** Joining again, or changing plans, gives no second.
+2. **Each once a person.** Joining again, or changing plans, gives no second. One a plan gave can't be taken free as well
+   (ADR 2471), and one taken free isn't given again.
 3. **Something to hand over is words on the plan.** On a person's first membership on it, staff get a task, for
    anyone to do.
 4. **The plan says it where it is sold**: "Comes with Free assessment and a T-shirt". A one to one in it is a

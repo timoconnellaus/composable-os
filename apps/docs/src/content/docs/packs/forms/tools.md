@@ -265,6 +265,15 @@ Take a submission out of Spam: it is back in the inbox as new. A person's act: t
 | Trigger | record on forms.submission (created) |
 | Steps | `task` Make the task |
 
+### notSpamTask
+
+**Make a task of an answer that isn't spam.** When a person says answers kept as spam aren't spam, makes the task their form asks for, unless they have one.
+
+|  |  |
+| --- | --- |
+| Trigger | fieldChanged on forms.submission, field status |
+| Steps | `task` Make the task |
+
 ### receipt
 
 **Send a receipt.** When answers arrive to a form whose receipt is on, emails whoever sent them a short receipt naming the form. The host decides who it goes to and refuses it for answers kept as spam, entered by staff or sent anonymously, and after three to one address in a day. Routine email: Receipts.

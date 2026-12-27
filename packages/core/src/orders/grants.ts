@@ -16,6 +16,7 @@
 
 import { moveOrigins } from "@composable-os/sdk";
 import { lastMoment } from "../allowance/starts.ts";
+import { samePeople } from "../customers/accounts.ts";
 import { NotFoundError, ValidationError } from "../errors.ts";
 import { FIELD_TYPE_REGISTRY, formulaFromStorage } from "../fields/field-types.ts";
 import { getObject, listObjects } from "../fields/index.ts";
@@ -412,6 +413,37 @@ export async function grantItem(
 }
 
 /**
+ * When each of `ids` was last given to any of `people`, however they came by it: paid for, by hand
+ * or with a plan. What came with a plan is in no row of `core_sellable_once`, so what is each once
+ * a person asks here too (`giveAlso`, and `free.ts`).
+ */
+export async function givenBefore(
+  db: HandlerContext["db"],
+  item: ObjectDefinition,
+  ids: readonly string[],
+  people: ReturnType<typeof samePeople> | string[],
+): Promise<Map<string, string>> {
+  const grants = item.sellable?.grants;
+  const granted = grants ? getObject(grants.object) : undefined;
+  const column = (source: string) => {
+    const name = Object.entries(grants?.set ?? {}).find(([, s]) => s === source)?.[0];
+    const found = granted?.fields.find((f) => f.name === name);
+    return found ? viewColumnOf(found) : null;
+  };
+  const [person, of] = [column("order.person"), column("item")];
+  if (!granted || !person || !of || !ids.length) return new Map();
+  // biome-ignore lint/suspicious/noExplicitAny: the source is a registry-driven view, not a key of the typed schema.
+  const rows = (await (db as any)
+    .selectFrom(visibleSource(orgReader(db), granted))
+    .select([of, "created_at"])
+    .where(person, "in", people)
+    .where(of, "in", [...ids])
+    .orderBy("created_at", "asc")
+    .execute()) as AnyRow[];
+  return new Map(rows.map((row) => [String(row[of]), String(row.created_at)]));
+}
+
+/**
  * Gives what comes free with a plan (`grants.also`, ADR 2474), in the batch that makes the plan's
  * own grant. Each once a person: one of the same thing they hold or held already is not given
  * again, so leaving and joining gives no second.
@@ -425,27 +457,12 @@ export async function giveAlso(
   const also = plan.sellable?.recurring?.grants?.also;
   const field = also ? plan.fields.find((f) => f.name === also) : undefined;
   const item = field?.options?.to ? getObject(field.options.to) : undefined;
-  const grants = item?.sellable?.grants;
-  const granted = grants ? getObject(grants.object) : undefined;
-  if (!also || !item || !grants || !granted || !personId) return;
+  if (!also || !item?.sellable?.grants || !personId) return;
   const ids = grantFieldValue(plan, planRow, also);
   if (!Array.isArray(ids) || !ids.length) return;
-  const column = (source: string) => {
-    const name = Object.entries(grants.set).find(([, s]) => s === source)?.[0];
-    const found = granted.fields.find((f) => f.name === name);
-    return found ? viewColumnOf(found) : null;
-  };
-  const [person, of] = [column("order.person"), column("item")];
-  if (!person || !of) return;
-  // biome-ignore lint/suspicious/noExplicitAny: the source is a registry-driven view, not a key of the typed schema.
-  const had = (await (ctx.db as any)
-    .selectFrom(visibleSource(orgReader(ctx.db), granted))
-    .select(of)
-    .where(person, "=", personId)
-    .where(of, "in", ids)
-    .execute()) as AnyRow[];
+  const had = await givenBefore(ctx.db, item, ids.map(String), samePeople(ctx.db, personId));
   for (const id of new Set(ids.map(String))) {
-    if (had.some((row) => row[of] === id)) continue;
+    if (had.has(id)) continue;
     const row = await readGrantItem(ctx, item, id);
     if (!row) continue;
     const title = item.titleField ? grantFieldValue(item, row, item.titleField) : null;

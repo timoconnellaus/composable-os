@@ -8,14 +8,30 @@
 // same moment, by them or by someone who is the same person (`core_same_people`).
 import { samePeople } from "../customers/accounts.ts";
 import { ValidationError } from "../errors.ts";
+import { getObject } from "../fields/index.ts";
 import { newId } from "../ids.ts";
 import type { HandlerContext } from "../operation.ts";
 import { callerOf } from "../records/transitions.ts";
-import { grantItem } from "./grants.ts";
-import { hadOnce, releaseOver } from "./had-once.ts";
+import { givenBefore, grantItem } from "./grants.ts";
+import { type HadOnce, hadOnce, nextFrom, releaseOver } from "./had-once.ts";
 import { hostView } from "./moves.ts";
 import { enforceBuying, type LineRequest, priceLines } from "./orders.ts";
 import { loadOrderCurrency, noOrderCurrency } from "./settings.ts";
+
+/** One of this very thing they were given, with a plan (`grants.also`): that was theirs. */
+async function hadThisOne(
+  ctx: HandlerContext,
+  line: { object: string; recordId: string },
+  personId: string,
+  every: number | null,
+): Promise<HadOnce | null> {
+  const item = getObject(line.object);
+  const people = samePeople(ctx.db, personId);
+  const at = item && (await givenBefore(ctx.db, item, [line.recordId], people)).get(line.recordId);
+  if (!at) return null;
+  const again = every ? await nextFrom(ctx, at, every) : null;
+  return again?.now ? null : { state: "used", personId, again: again?.day ?? null };
+}
 
 export async function takeFree(
   ctx: HandlerContext,
@@ -39,7 +55,9 @@ export async function takeFree(
     participant: who.personId,
   });
   const every = line.onceEvery ?? null;
-  const { had, over } = await hadOnce(ctx, samePeople(ctx.db, who.personId), line.object, every);
+  const people = samePeople(ctx.db, who.personId);
+  const { had: once, over } = await hadOnce(ctx, people, line.object, every);
+  const had = once ?? (await hadThisOne(ctx, line, who.personId, every));
   if (had) {
     const self = who.personId === who.payerId;
     throw new ValidationError(

@@ -228,11 +228,18 @@ describe("a free pass, taken by its holder", { timeout: 60_000 }, () => {
     const early = JSON.stringify(await refusal(take(who, trial)));
     expect(early).toContain("once every 12 months");
     expect(early).toMatch(/from \d{4}-\d{2}-\d{2}/);
-    await rawSql.run(
-      "UPDATE core_sellable_once SET created_at = ? WHERE person_id = ?",
-      new Date(Date.now() - 370 * DAY).toISOString(),
-      who.personId,
-    );
+    // Over a year ago: the note of it, and the pass itself.
+    const yearAgo = new Date(Date.now() - 370 * DAY).toISOString();
+    for (const [table, whose] of [
+      ["core_sellable_once", "person_id"],
+      ["x_memberships_pass", "person"],
+    ]) {
+      await rawSql.run(
+        `UPDATE ${table} SET created_at = ? WHERE ${whose} = ?`,
+        yearAgo,
+        who.personId,
+      );
+    }
     await take(who, trial);
     expect((await holds(who)).filter((h) => h.kind === "pass")).toHaveLength(2);
     // One sold once for good still counts the one they had a year ago.
@@ -429,6 +436,20 @@ describe("what comes with a plan", { timeout: 60_000 }, () => {
       },
       { timeout: 20_000 },
     );
+  });
+
+  it("what a plan gave can't be taken free as well", async () => {
+    const assessment = await passType({ title: "Free assessment", covers: ["sessions"] });
+    const plan = await createMonthlyPlan(staff(), {
+      title: unique("Given "),
+      price: 60,
+      status: "on_sale",
+      comesWith: [assessment],
+    });
+    const who = await member("gives");
+    await join(who, plan);
+    expect(JSON.stringify(await refusal(take(who, assessment)))).toContain("one for each person");
+    expect((await holds(who)).filter((h) => h.kind === "pass")).toHaveLength(1);
   });
 
   it("saving the plan writes what members read of it", async () => {

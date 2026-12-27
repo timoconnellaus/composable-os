@@ -23,6 +23,7 @@ export const FREE_CLASS_FIELDS = {
 /** What a booking says of it (`freeFirst`). */
 export const FREE_CLASS_SPEC = {
   mark: "free",
+  given: "freeGiven",
   on: { setting: "freeClass", field: "freeFirst" },
   of: "class",
   kind: "class.classType",

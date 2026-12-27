@@ -4,11 +4,14 @@
 //
 // Who somebody is comes from what they typed, matched as everything counted by person is (ADR
 // 2303): the same address, the same mobile, or the same name and date of birth. A visitor is never
-// told which of them matched, or what is known: only that it is for a first visit.
+// told which of them matched, or what is known: only that it is for a first visit. What they typed is
+// kept on the record too, as codes (`given`): the address may be on file for somebody with nothing
+// else known of them, and what a stranger types is not written on that Person as fact.
 //
 // The count is held by the write. Free ones are taken one at a time (an advisory lock for the
 // object), and the batch counts again once it has the lock, by the database's own
 // `core_same_people`, so two forms sent at once never give one person two.
+import { sha256Hex } from "@composable-os/db/digest";
 import {
   ageWords,
   FREE_FIRST_RULE,
@@ -37,7 +40,7 @@ import type { ObjectDefinition } from "../fields/types.ts";
 import { offersFromForm } from "../intake/offers.ts";
 import { locationOfRecord } from "../locations/index.ts";
 import type { HandlerContext } from "../operation.ts";
-import { hostView } from "../orders/moves.ts";
+import { buyerSees, hostView } from "../orders/moves.ts";
 import { enforceHold } from "../person-stops/enforce.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { assertCreateRules } from "../records/states.ts";
@@ -45,6 +48,7 @@ import { extensionSettingValues, pathReader, UNREADABLE } from "../records/windo
 import { loadGeneralSettings } from "../settings.ts";
 import { peopleHoldingMobile } from "../texts/history.ts";
 import { localParts } from "../time/local.ts";
+import { isChild } from "../visibility/guardians.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
 import { hasBeenHere } from "../who-can/facts.ts";
 
@@ -189,12 +193,85 @@ async function peopleTyped(db: Db, typed: Typed): Promise<string[]> {
   return rows.map((row) => row.id);
 }
 
-/** Whether any of these people have been here, or have had their free one. */
-async function notNew(db: Db, free: FreeFirst, people: readonly string[], now: string) {
-  if (!people.length) return false;
-  const person = columnIn(free.object, free.object.customer?.field as string);
+/** The last nine digits: as `peopleHoldingMobile` compares one the business's countries can't read. */
+const mobileTail = (number: string) => number.replace(/\D/g, "").slice(-9);
+
+/**
+ * What somebody gives, as codes that find the same details again: the address folded, and each
+ * mobile and the name with the date of birth (a mobile alone may be a family's).
+ */
+async function codesOf(given: {
+  emails: readonly string[];
+  mobiles: readonly string[];
+  name: string | null;
+  birthDate: string | null;
+}): Promise<string[]> {
+  const { birthDate } = given;
+  const name = given.name ? personNameKey(given.name) : null;
+  const parts = [
+    ...given.emails.map((email) => `email:${foldAddress(email) ?? email}`),
+    ...(birthDate
+      ? [
+          ...given.mobiles
+            .map(mobileTail)
+            .filter((tail) => tail.length >= 8)
+            .map((tail) => `mobile:${tail}:${birthDate}`),
+          ...(name ? [`name:${name}:${birthDate}`] : []),
+        ]
+      : []),
+  ];
+  return Promise.all([...new Set(parts)].map((part) => sha256Hex(`free_first:${part}`)));
+}
+
+/** A signed-in customer's own details, as codes: they may have typed them before they signed in. */
+async function codesOfPerson(db: Db, personId: string, birthDate: string | null) {
+  const [emails, phones, person] = await Promise.all([
+    db
+      .selectFrom("core_person_emails")
+      .select("email")
+      .where("person_id", "=", personId)
+      .limit(20)
+      .execute(),
+    db
+      .selectFrom("core_person_phones")
+      .select("number")
+      .where("person_id", "=", personId)
+      .limit(20)
+      .execute(),
+    db
+      .selectFrom("core_person")
+      .select("display_name")
+      .where("id", "=", personId)
+      .executeTakeFirst(),
+  ]);
+  return codesOf({
+    emails: emails.map((row) => row.email),
+    mobiles: phones.map((row) => row.number),
+    name: person?.display_name ?? null,
+    birthDate,
+  });
+}
+
+/** As SQL, on `f`: one of these people's, or one got with any of these details. */
+function theirs(free: FreeFirst, people: RawBuilder<unknown>, codes: readonly string[]) {
+  const { object, spec } = free;
+  const person = sql`f.${sql.ref(columnIn(object, object.customer?.field as string))} IN (${people})`;
+  if (!codes.length) return person;
+  return sql`(${person} OR string_to_array(f.${sql.ref(columnIn(object, spec.given))}, ' ')
+    && CAST(ARRAY[${sql.join([...codes])}] AS text[]))`;
+}
+
+/** Whether any of these people have been here, or have had their free one with these details. */
+async function notNew(
+  db: Db,
+  free: FreeFirst,
+  people: readonly string[],
+  codes: readonly string[],
+  now: string,
+) {
+  const ids = people.length ? sql.join([...people]) : sql`NULL`;
   const before = await sql<{ n: number }>`SELECT 1 AS n
-    ${had(free, sql`f.${sql.ref(person)} IN (${sql.join([...people])})`)} LIMIT 1`.execute(db);
+    ${had(free, theirs(free, ids, codes))} LIMIT 1`.execute(db);
   return before.rows.length > 0 || (await hasBeenHere(db, people, now));
 }
 
@@ -203,10 +280,12 @@ export async function mayHaveFree(ctx: HandlerContext, free: FreeFirst): Promise
   const caller = ctx.principal;
   if (caller.kind !== "customer") return true;
   const people = await samePeople(ctx.db, caller.personId).execute();
+  const held = await birthDateOf(ctx.db, caller.personId);
   return !(await notNew(
     ctx.db,
     free,
     [caller.personId, ...people.map((row) => row.person_id)],
+    await codesOfPerson(ctx.db, caller.personId, held?.birthDate ?? null),
     ctx.now,
   ));
 }
@@ -234,6 +313,37 @@ const firstVisitOnly = (known: boolean) =>
           "before, see passes and memberships.",
       );
 
+const underAge = () =>
+  refuse(
+    "adult",
+    "A parent or guardian books for anyone under 18. Contact us and we'll sort it out.",
+    "birthDate",
+  );
+
+/**
+ * `check`, with any refusal of its own about the person said to a visitor as one for a first visit:
+ * they are not the person the address is on file for until they show it. A refusal about what they
+ * are booking is said as it is.
+ */
+async function unnamed<T>(
+  visitor: boolean,
+  check: () => Promise<T>,
+  about: (error: OperationError) => boolean = () => true,
+): Promise<T> {
+  try {
+    return await check();
+  } catch (error) {
+    if (visitor && error instanceof OperationError && about(error)) throw firstVisitOnly(false);
+    throw error;
+  }
+}
+
+/** Refused for what the person already has: this very one, or as many as they may. */
+const forWhatTheyHave = (error: OperationError) => {
+  const rule = (error.details as { rule?: unknown } | undefined)?.rule;
+  return rule === "unique" || (typeof rule === "string" && rule.startsWith("limit_"));
+};
+
 /** The words of the question about offers, as the form shows it and the register keeps it. */
 export async function offersWords(db: Db): Promise<string> {
   const { orgName } = await loadGeneralSettings(db);
@@ -253,9 +363,11 @@ export interface TakeFree {
 
 /**
  * Books a free first one for whoever is asking, in the calling operation's batch: a visitor by what
- * they typed, a signed-in customer as themselves. Everything a paid booking is asked is asked,
- * except what they must have first and what they must agree to: the business chose this one for
- * people who have never been, and they sign once they have a place.
+ * they typed, a signed-in customer as themselves. What is booked is asked for as any caller asks
+ * (one they can't see isn't there), and its times, places and ages, and a person's hold and limits,
+ * are asked as for a paid booking. Not asked: what they must have first, health answers and what
+ * they must agree to. The business chose this one for people who have never been, and they sign
+ * once they have a place.
  */
 export async function takeFree(ctx: HandlerContext, input: TakeFree): Promise<{ id: string }> {
   const free = await freeFirstOf(ctx.db, input.object);
@@ -289,19 +401,17 @@ export async function takeFree(ctx: HandlerContext, input: TakeFree): Promise<{ 
     if (!input.email?.trim()) throw new ValidationError("Enter your email", { field: "email" });
     typed = { name, mobile, email: await usableAddress(ctx, input.email), birthDate };
   }
-  if (ageOn(birthDate, today, "years") < ADULT) {
-    throw refuse(
-      "adult",
-      "A parent or guardian books for anyone under 18. Contact us and we'll sort it out.",
-      "birthDate",
-    );
-  }
+  if (ageOn(birthDate, today, "years") < ADULT) throw underAge();
   if (free.postcodes !== null) {
     const postcode = input.postcode ? foldPostcode(input.postcode) : "";
     if (!postcode) throw new ValidationError("Enter your postcode", { field: "postcode" });
     if (!free.postcodes.some((one) => foldPostcode(one) === postcode)) {
       throw refuse("locals", "Free classes are for people who live nearby.", "postcode");
     }
+  }
+  // Seen as who is asking, never as the host: one kept off the website isn't there for a visitor.
+  if (!(await buyerSees(ctx, caller, targets(free).of, input.id))) {
+    throw refuse("closed", "This one can't be booked. Choose another class.");
   }
   if (!(await freeOnes(ctx.db, free, [input.id])).has(input.id)) {
     throw refuse("none_left", "The free places in this class are taken. Choose another class.");
@@ -311,7 +421,10 @@ export async function takeFree(ctx: HandlerContext, input: TakeFree): Promise<{ 
   const matched = known
     ? [known, ...(await samePeople(ctx.db, known).execute()).map((row) => row.person_id)]
     : await peopleTyped(ctx.db, typed as Typed);
-  if (await notNew(ctx.db, free, matched, ctx.now)) throw firstVisitOnly(known !== null);
+  const codes = typed
+    ? await codesOf({ ...typed, emails: [typed.email], mobiles: [typed.mobile] })
+    : await codesOfPerson(ctx.db, known as string, birthDate);
+  if (await notNew(ctx.db, free, matched, codes, ctx.now)) throw firstVisitOnly(known !== null);
 
   // Whose it is: the address's Person, or a new one.
   let personId = known;
@@ -325,11 +438,18 @@ export async function takeFree(ctx: HandlerContext, input: TakeFree): Promise<{ 
       },
       create: { displayName: typed.name.slice(0, 200), phone: typed.mobile.slice(0, 50) },
     });
-    if (!found.personId) throw refuse("ask", "We can't book this online. Contact us to book it.");
+    if (!found.personId) throw firstVisitOnly(false);
     personId = found.personId;
     created = found.created;
   }
   const person = personId as string;
+  const visitor = typed !== null;
+  // Somebody on file is as old as the file says, whatever is typed now.
+  const onFile = visitor && !created ? await birthDateOf(ctx.db, person) : held;
+  const age = onFile?.birthDate ?? birthDate;
+  if (!created && (ageOn(age, today, "years") < ADULT || (await isChild(ctx.db, person)))) {
+    throw visitor ? firstVisitOnly(false) : underAge();
+  }
   if (created || (known && !held)) {
     await queueSetBirthDate(ctx, host.recordChange, {
       personId: person,
@@ -347,27 +467,29 @@ export async function takeFree(ctx: HandlerContext, input: TakeFree): Promise<{ 
     [spec.of]: input.id,
     [states.field]: spec.enter,
     [spec.mark]: true,
+    [spec.given]: codes.join(" "),
     [waived]: true,
     ...(madeBy ? { [madeBy]: person } : {}),
   };
   if (!created) {
-    try {
-      await enforceHold(ctx, object, null, after, { written: {}, imported: false });
-    } catch (error) {
-      // A visitor is not the person the address is on file for until they show it.
-      if (typed && error instanceof OperationError) throw firstVisitOnly(false);
-      throw error;
-    }
+    await unnamed(visitor, () =>
+      enforceHold(ctx, object, null, after, { written: {}, imported: false }),
+    );
   }
-  await assertCreateRules(host, object, after, "customer");
-  await assertAge(host, free, after, birthDate);
+  await unnamed(visitor, () => assertCreateRules(host, object, after, "customer"), forWhatTheyHave);
+  await unnamed(visitor && age !== birthDate, () => assertAge(host, free, after, age));
 
   const { createRecord } = await import("../operations/record-create.ts");
-  const id = await createRecord(host, object, after, {
-    by: "host",
-    seamSet: new Set(madeBy ? [madeBy] : []),
-    ...(created ? { checkReferences: false } : {}),
-  });
+  const id = await unnamed(
+    visitor,
+    () =>
+      createRecord(host, object, after, {
+        by: "host",
+        seamSet: new Set(madeBy ? [madeBy] : []),
+        ...(created ? { checkReferences: false } : {}),
+      }),
+    forWhatTheyHave,
+  );
 
   if (typed && input.offers !== undefined) {
     await offersFromForm(ctx, {
@@ -396,7 +518,7 @@ export async function takeFree(ctx: HandlerContext, input: TakeFree): Promise<{ 
   if (typed && inviter) {
     ctx.write((await inviteCustomerStatement(ctx.db, typed.email, inviter.id, ctx.now)).statement);
   }
-  guard(ctx, free, id, person, input.id);
+  guard(ctx, free, { id, person, codes, of: input.id });
   return { id };
 }
 
@@ -432,10 +554,13 @@ async function assertAge(
 }
 
 /** Counted again as the batch commits, one free one at a time: the person's, then the class's. */
-function guard(ctx: HandlerContext, free: FreeFirst, id: string, person: string, of: string) {
+function guard(
+  ctx: HandlerContext,
+  free: FreeFirst,
+  { id, person, codes, of }: { id: string; person: string; codes: readonly string[]; of: string },
+) {
   if (ctx.simulation) return;
   const { object, spec } = free;
-  const whose = columnIn(object, object.customer?.field as string);
   const on = columnIn(object, spec.of);
   const counted = (most: number, more: RawBuilder<unknown>) =>
     sql`INSERT INTO core_limit_guard (object_type, record_id, rule, most, others)
@@ -445,7 +570,7 @@ function guard(ctx: HandlerContext, free: FreeFirst, id: string, person: string,
     sql`SELECT pg_advisory_xact_lock(hashtextextended(${`free_first:${object.name}`}, 0))`.compile(
       ctx.db,
     ),
-    counted(1, sql`f.${sql.ref(whose)} IN (SELECT s.person_id FROM core_same_people(${person}) s)`),
+    counted(1, theirs(free, sql`SELECT s.person_id FROM core_same_people(${person}) s`, codes)),
     ...(free.most === null ? [] : [counted(free.most, sql`f.${sql.ref(on)} = ${of}`)]),
   );
 }

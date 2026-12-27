@@ -40,6 +40,12 @@ async function as<T>(principal: Customer, name: string, input: unknown): Promise
   return result as T;
 }
 
+/** As staff, with every automation it sets off run to its end. */
+async function heard(name: string, input: unknown): Promise<void> {
+  const { messages } = await withEvents(admin, name, input, { extensionHost });
+  await runWorkflows(() => dispatch(messages));
+}
+
 const questions = {
   items: [{ kind: "text", key: "said", label: "What would you like to tell us?" }],
 };
@@ -134,5 +140,37 @@ describe("a form shown in Account", { timeout: 60_000 }, () => {
       `Answer: ${complaint.title}`,
     );
     expect(links.map((l) => l.record_id)).toContain(priya.personId);
+  });
+
+  it("answers a person says aren't spam get their task then, once", async () => {
+    const complaint = await form({ inAccount: true });
+    const slug = (await listed()).find((f) => f.title === complaint.title)?.slug;
+    const open = await as<{ id: string; version: number }>(priya, "x.forms.form", { slug });
+    const answers = { said: "The showers were cold." };
+    await as(priya, "x.forms.submit", {
+      id: open.id,
+      version: open.version,
+      answers,
+      via: "app",
+    });
+    const [kept] = (
+      await run<{ items: { id: string }[] }>("record.list", {
+        object: "forms.submission",
+        filter: { field: "form", op: "eq", value: complaint.id },
+      })
+    ).items;
+    await heard("record.update", {
+      object: "forms.form",
+      id: complaint.id,
+      values: { makesTask: true },
+    });
+    const title = `Answer: ${complaint.title}`;
+    await heard("x.forms.markSpam", { submissionId: kept?.id });
+    expect(await tasks(title)).toEqual([]);
+    await heard("x.forms.notSpam", { submissionId: kept?.id });
+    expect(await tasks(title)).toHaveLength(1);
+    await heard("x.forms.markSpam", { submissionId: kept?.id });
+    await heard("x.forms.notSpam", { submissionId: kept?.id });
+    expect(await tasks(title)).toHaveLength(1);
   });
 });

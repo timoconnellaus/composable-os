@@ -3701,6 +3701,13 @@
         "readOnly": true,
         "type": "boolean"
       },
+      "freeGiven": {
+        "description": "The details it was booked with, as codes nobody can read: the same details get no second one. Set by the host when it is made.",
+        "internal": true,
+        "label": "Free first class: who asked",
+        "readOnly": true,
+        "type": "text"
+      },
       "dropInPrice": {
         "description": "What the drop-in cost, set by the host when it was bought.",
         "label": "Drop-in paid",
@@ -4101,6 +4108,7 @@
         "no_show"
       ],
       "enter": "booked",
+      "given": "freeGiven",
       "kind": "class.classType",
       "mark": "free",
       "most": "freeClassMost",

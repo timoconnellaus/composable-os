@@ -1619,6 +1619,7 @@ One person's place in one class.
 | `minute` | `number` | Local start time |   | read-only | The class's local start, in minutes after midnight, set by the host. |
 | `paidOtherwise` | `boolean` | Paid another way |   | read-only | Paid at the desk (a walk-in staff booked) or as a drop-in on the website: it spends no use. Set when it is made. |
 | `free` | `boolean` | Free first class |   | read-only | Booked free by someone who had never been (stage 187). Set by the host when it is made. |
+| `freeGiven` | `text` | Free first class: who asked |   | read-only | The details it was booked with, as codes nobody can read: the same details get no second one. Set by the host when it is made. |
 | `dropInPrice` | `number` | Drop-in paid |   | read-only | What the drop-in cost, set by the host when it was bought. |
 | `dropInOrder` | `text` | Drop-in order |   | read-only | The order that pays for this drop-in, set by the host. |
 | `bookedBy` | `user` | Booked by |   | read-only | The staff account that booked it. Empty when the customer booked. |
@@ -2017,6 +2018,7 @@ One person's place in one class.
   },
   "freeFirst": {
     "mark": "free",
+    "given": "freeGiven",
     "on": {
       "setting": "freeClass",
       "field": "freeFirst"

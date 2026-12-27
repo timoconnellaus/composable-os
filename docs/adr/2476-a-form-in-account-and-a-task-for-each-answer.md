@@ -23,4 +23,4 @@ find it, and an answer could sit in an inbox that nobody owned.
 ## Consequences
 
 - An answer is read by staff only, as every submission is. The member sees the form's thanks.
-- An answer kept as spam makes no task.
+- An answer kept as spam makes no task until a person says it isn't spam. Then it makes one, once.

@@ -17,20 +17,29 @@ alone.
    settings that turn it on, how many of one class go free, who it is for, and the states in which somebody
    has had theirs. No pack code decides who gets one.
 2. **Two operations, for a pack's tool only.** `intake.firstOpen` lists what can be booked free, and
-   `intake.firstBook` books one. They pass the intake door's checks (Turnstile, the hidden field, the time
-   taken, the caps) as a form does.
+   `intake.firstBook` books one. A visitor passes the intake door's checks (Turnstile, the hidden field, the
+   time taken) and the limit for each address that public writes have. The caps for each form and each hour are
+   the forms' own: here the places that go free are the cap.
 3. **One a person, by who they are.** The address, the mobile, or the name with the date of birth, as
-   everything counted by person (ADR 2303). That is why the date of birth is asked. Anyone who has booked,
-   come, or held a membership or a pass has been here, and a free class is for a first visit.
+   everything counted by person (ADR 2303). That is why the date of birth is asked. Anyone who came, or held a
+   membership or a pass, has been here, and a free class is for a first visit. Somebody who only booked hasn't.
+   What a visitor typed is counted too, whoever's record the address is. It is kept on the booking as codes
+   (SHA-256, in a field no screen shows) and is never written on a Person who was on file: a stranger's
+   words are not a fact about them. The codes go with the booking when a person is erased.
 4. **A visitor learns only that it is for a first visit**, and where the plans are. The refusal never says
-   what matched, or that anything is held.
+   what matched, or that anything is held. Every refusal about the person is said in the same words: a hold, a
+   limit, "already booked in this class", an address several people share, and an age on file.
 5. **The count is held by the write.** One lock for free ones, then a count inside the batch: two forms sent
    at once give one person one class, and the last free place goes to one of them.
-6. **It is a real booking that pays with nothing.** Hours, ages, needs, holds and waivers are asked as for any
-   booking. One cancelled in time, or by the business, gives the free class back. One missed or cancelled late
+6. **It is a real booking that pays with nothing.** It is asked for as the caller: a class kept off the website, or any
+   while the timetable is for members, isn't there for a visitor. Its times and places, the ages it is for, and the
+   person's hold and limits are asked as for any booking. Ages go by the date of birth on file where there is one.
+   What must be had first, health answers and waivers are not asked before: the business chose the class for people
+   who have never been, and they sign on signing in. One cancelled in time, or by the business, gives the free class back. One missed or cancelled late
    does not.
 7. **Having had one doesn't count as having joined.** An offer for new people is still open afterwards.
-8. **Under 18, a parent asks the business.** The page takes no child's booking.
+8. **Under 18, a parent asks the business.** The page takes no child's booking, and none for
+   somebody the file says is a child, whatever date is typed.
 
 ## Consequences
 
