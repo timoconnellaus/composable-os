@@ -175,6 +175,9 @@ export function TodayScreen({
   onHistory,
   onProgress,
   own,
+  top,
+  updates,
+  waiting,
   fallbackDay,
 }: {
   programs: Hooks;
@@ -185,6 +188,11 @@ export function TodayScreen({
   onProgress?: () => void;
   /** Their own workouts (`TrainingTab` gives them): drawn with no signal too. */
   own?: TrainingViewOwn | undefined;
+  /** Over the rest, and the way to the updates they sent (`TrainingTab` gives them). */
+  top?: TrainingViewProps["top"];
+  updates?: TrainingViewProps["updates"];
+  /** What `top` shows is still on its way: the whole tab waits, so nothing moves down for it. */
+  waiting?: boolean | undefined;
   /** The day to go by while the gym's can't be read. */
   fallbackDay?: string | null | undefined;
 }) {
@@ -200,6 +208,9 @@ export function TodayScreen({
       onHistory={onHistory}
       onProgress={onProgress}
       own={own}
+      top={top}
+      updates={updates}
+      waiting={waiting}
     />
   );
 }
@@ -219,6 +230,9 @@ function TrainingFor({
   onHistory,
   onProgress,
   own,
+  top,
+  updates,
+  waiting,
 }: {
   programs: Hooks;
   day: string;
@@ -226,7 +240,8 @@ function TrainingFor({
   onHistory?: (() => void) | undefined;
   onProgress?: (() => void) | undefined;
   own: TrainingViewOwn | undefined;
-}) {
+  waiting: boolean | undefined;
+} & Pick<TrainingViewProps, "top" | "updates">) {
   const today = programs.useToday({ date: day });
   const week = programs.usePastSessions({ until: addDays(weekOf(day), 6) });
   const progress = programs.useProgress({});
@@ -235,7 +250,7 @@ function TrainingFor({
     const sub = AppState.addEventListener("change", () => void flush());
     return () => sub.remove();
   }, [flush]);
-  if (today.isPending) return <Loading />;
+  if (today.isPending || waiting) return <Loading />;
   // Their own workouts are on the phone: they are there when the rest can't be read.
   if (today.error || !today.data)
     if (!own)
@@ -257,7 +272,7 @@ function TrainingFor({
     { day, today: today.data, week: week.data?.sessions, progress: progress.data, own: shown },
     { onOpen, onHistory, onProgress },
   );
-  const training = <TrainingView {...props} />;
+  const training = <TrainingView {...props} top={top} updates={updates} />;
   return programs.useStartsMine && programs.useKeyDateSet ? (
     <AskForDate
       programs={{ useStartsMine: programs.useStartsMine, useKeyDateSet: programs.useKeyDateSet }}

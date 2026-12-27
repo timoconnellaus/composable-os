@@ -120,6 +120,7 @@ import {
   ownView,
 } from "./own.ts";
 import { RESULTS_HOOKS_CALL, type ResultsOperations, resultsHooks, withKilos } from "./results.ts";
+import { UPDATES_HOOKS_CALL, type UpdateOperations, updatesHooks } from "./updates.ts";
 import {
   createWorkingCopy,
   type WorkingCopyOptions,
@@ -159,6 +160,7 @@ export * from "./online.ts";
 export * from "./own.ts";
 export * from "./results.ts";
 export * from "./sheet.ts";
+export * from "./updates.ts";
 export * from "./working-copy.ts";
 export type {
   Block,
@@ -209,6 +211,7 @@ export interface VersionSummary {
 
 /** The operations this entry calls, as the generated client types them. */
 export type ProgramsOperations = OwnOperations &
+  UpdateOperations &
   ResultsOperations & {
     "x.programs.assign": { kind: "mutation" } & Io<typeof assign>;
     "x.programs.today": { kind: "query" } & Io<typeof today>;
@@ -1782,6 +1785,8 @@ export const PROGRAMS_HOOKS_CALL = {
   ],
   // Tests, whole-workout results, body scans and goals (stage 172).
   ...RESULTS_HOOKS_CALL,
+  // Weekly updates (stage 176).
+  ...UPDATES_HOOKS_CALL,
   useCoursesOffering: ["record.list"],
   // An online program's sales page (stage 101): the course that sells it, written from the program.
   useSalesPage: ["record.get", "record.list"],
@@ -2672,6 +2677,7 @@ function allProgramsHooks(
     useStartsMine() {
       return useQuery(api.query("x.programs.startsMine", {}));
     },
+    ...updatesHooks({ useQuery, useMutation }, api as unknown as PackClient<UpdateOperations>),
     /**
      * The courses that sell each online program (Courses, ADR 1280): a program is sold as the
      * course whose outline names it. Empty where the host has no Courses.

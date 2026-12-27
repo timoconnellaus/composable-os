@@ -1,7 +1,8 @@
 // What a pack's tool may ask about records kept private to one person (ADR 2320).
 import { z } from "zod";
 import { isMinor, personFacts } from "../agreements/due.ts";
-import { NotFoundError, ValidationError } from "../errors.ts";
+import { NotFoundError, UnknownOperationError, ValidationError } from "../errors.ts";
+import { isShippedPack } from "../extensions/is-shipped.ts";
 import { defineOperation } from "../operation.ts";
 import { looksAfterOwner } from "../visibility/private.ts";
 import { objectName, requireExtensionObject } from "./record-shape.ts";
@@ -16,7 +17,8 @@ export const recordAdultMayKeep = defineOperation({
   description:
     "From a tool of the extension that owns it: whether private records of an object kept for " +
     "adults may be made for a person: the caller, for a customer; for a member of staff, someone " +
-    "they look after now. Never an age or a date. Read-only.",
+    "they look after now; for a shipped pack's automation, anyone (ADR 2360). Never an age or a " +
+    "date. Read-only.",
   input: z.object({
     object: objectName,
     personId: z.string().min(1).max(64).optional().describe("Staff: the Person (per_…)"),
@@ -38,6 +40,15 @@ export const recordAdultMayKeep = defineOperation({
     const { principal } = ctx;
     if (principal.kind === "customer") {
       return { may: !isMinor(await personFacts(ctx.db, principal.personId, ctx.now)) };
+    }
+    if (ctx.actor === "automation") {
+      // Nobody is asked for what the host would not take from them: the pack's own daily work.
+      if (!(await isShippedPack(ctx.db, caller))) {
+        throw new UnknownOperationError("record.adultMayKeep");
+      }
+      const facts = await personFacts(ctx.db, input.personId ?? "", ctx.now);
+      if (!facts.exists) throw new NotFoundError("person", input.personId ?? "");
+      return { may: !isMinor(facts) };
     }
     if (!input.personId || !(await looksAfterOwner(ctx, object, input.personId))) {
       throw new NotFoundError("person", input.personId ?? "");

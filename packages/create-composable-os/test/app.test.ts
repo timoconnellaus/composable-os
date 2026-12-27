@@ -464,6 +464,10 @@ describe("the app's tabs (stage 141)", () => {
     // Paying by card in the app (stage 171).
     expect(read("blocks.lock.json")).toContain('"native-pay"');
     expect(read("blocks.lock.json")).toContain('"memberships-native-plans"');
+    // A coach's update may ask for a photo too: the phone is told why.
+    expect(read("blocks.lock.json")).toContain('"native-photos"');
+    const config = await appConfig({ COS_ENV: "live", COS_APP_BUILD: "9" });
+    expect(JSON.stringify(config.plugins)).toContain("To take a photo you want to add.");
     expect((await cos(["client", "generate"])).code).toBe(0);
     expect(typeErrors()).toEqual([]);
   }, 120_000);

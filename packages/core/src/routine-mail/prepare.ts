@@ -152,7 +152,9 @@ function checkSendValues(
       "each" in slot ||
       "formLink" in slot ||
       "bring" in slot ||
-      "business" in slot
+      "business" in slot ||
+      "staff" in slot ||
+      "setting" in slot
     ) {
       throw new ValidationError(`${kindId}'s slot "${key}" is filled by the host`, { slot: key });
     }

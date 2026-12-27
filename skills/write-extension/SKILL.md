@@ -710,6 +710,15 @@ extension declares it; it never implements it. Each behaviour the platform has i
   and a tool asks `record.adultMayKeep` before it offers the form. A coach's body scan has both
   (`objects.scan`). See Programs:
   `objects.session`, `objects.log`, `objects.exercise`, `objects.goal`.
+  When the record is sent to one member of staff who answers it, add `carers: { named, write }`
+  (ADR 2360): `named` are your `user` fields, and only the account one of them names reads the record,
+  while it looks after the customer too; `write` are the fields that person may change through a
+  `humanOnly` tool (`reply`). Never beside `"alone"`. Keep what your automations need to know (that it was
+  sent, and when) on a second record with no answer on it, since no automation reads a private one. See
+  Programs: `objects.updateanswer` beside `objects.updatedue`.
+  `adults: true` beside `private` refuses one for someone under 18, whoever asks: use it where a parent
+  could not read what their child said. A tool asks `record.adultMayKeep` before it offers the form, and an
+  automation before it asks anyone.
 - **`customerVia`** on an object: what a customer reads of a record one of their own records
   points to (ADR 0439), `customerVia: { from: "<id>.<object>", field, read: [fields] }`. `from` is
   another of your objects that declares a `customer` (a ticket), `field` its relation to this one
