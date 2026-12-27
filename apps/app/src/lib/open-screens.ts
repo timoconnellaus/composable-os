@@ -3,13 +3,18 @@
 // when it closes, or after HOLD_MS when it was never opened.
 //
 // Hovering along the menu must not send every page's reads: one page's are fetched ahead at a time,
-// a pack's screen or the app's own, and of those waiting only the last one hovered is kept.
+// a pack's screen or the app's own, no sooner than AHEAD_EVERY_MS after the one before, and of
+// those waiting only the last one hovered is kept. A person's page is some twenty reads: going down
+// a list of people on a quick host would otherwise send them for every row.
 import { hashKey, type QueryClient, type QueryKey } from "@tanstack/react-query";
 import { HOLD_MS } from "./screen-reads.ts";
 import { forgetScreen } from "./staff-client.ts";
 
 /** A slow read never keeps a screen from being shown: it opens after this with what has come. */
 const OPEN_AFTER_MS = 8_000;
+
+/** The least time from one page being fetched ahead to the next. */
+export const AHEAD_EVERY_MS = 300;
 
 /** Fetches a screen's reads, naming each before it is sent. */
 type Fetch = (found: (key: QueryKey) => void) => Promise<void>;
@@ -34,6 +39,8 @@ export class OpenScreens {
   /** The page being fetched ahead, or null. */
   private ahead: string | null = null;
   private waiting: { id: string; run: () => Promise<void> } | null = null;
+  /** The last one began too short a time ago for another. */
+  private resting = false;
 
   constructor(private readonly client: QueryClient) {}
 
@@ -85,17 +92,27 @@ export class OpenScreens {
    */
   fetchAhead(id: string, run: () => Promise<void>): void {
     if (this.ahead === id) return;
-    if (this.ahead !== null) {
+    if (this.ahead !== null || this.resting) {
       this.waiting = { id, run };
       return;
     }
     this.ahead = id;
+    this.resting = true;
+    setTimeout(() => {
+      this.resting = false;
+      this.nextAhead();
+    }, AHEAD_EVERY_MS);
     void run().finally(() => {
       this.ahead = null;
-      const next = this.waiting;
-      this.waiting = null;
-      if (next) this.fetchAhead(next.id, next.run);
+      this.nextAhead();
     });
+  }
+
+  private nextAhead(): void {
+    const next = this.waiting;
+    if (!next || this.ahead !== null || this.resting) return;
+    this.waiting = null;
+    this.fetchAhead(next.id, next.run);
   }
 
   /** The page is opening, and fetches for itself now. */

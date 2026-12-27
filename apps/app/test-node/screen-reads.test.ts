@@ -9,7 +9,7 @@ import {
 } from "@tanstack/react-query";
 import { createElement, type ReactElement, useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { OpenScreens } from "../src/lib/open-screens.ts";
+import { AHEAD_EVERY_MS, OpenScreens } from "../src/lib/open-screens.ts";
 import { fetchReads, HOLD_MS } from "../src/lib/screen-reads.ts";
 
 const client = () =>
@@ -157,7 +157,7 @@ describe("holding what was read", () => {
     });
     expect(sent).toEqual(["a"]);
     reads[0]?.answer();
-    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(AHEAD_EVERY_MS);
     expect(sent).toEqual(["a", "d"]);
   });
 

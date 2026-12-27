@@ -4,6 +4,7 @@ import { QueryClient, useQuery } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, Link } from "@tanstack/react-router";
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AHEAD_EVERY_MS } from "../src/lib/open-screens.ts";
 import { opensWith, type PageRead, PageReads, readDrawn } from "../src/lib/page-reads.ts";
 import { drawWithRouter } from "../src/lib/screen-reads.ts";
 
@@ -132,8 +133,19 @@ describe("hovering along a menu", () => {
       await opensWith(page(client, `/${name}`, "preload"), [read(name)]);
     expect(sent).toEqual(["a"]);
     answer("a");
-    await settle();
+    await vi.advanceTimersByTimeAsync(AHEAD_EVERY_MS);
     expect(sent).toEqual(["a", "c"]);
+  });
+
+  it("goes down a list on a quick host without fetching every row", async () => {
+    const { sent } = reads();
+    const client = new QueryClient();
+    for (const row of ["1", "2", "3", "4", "5"]) {
+      await opensWith(page(client, `/people/${row}`, "preload"), [async () => sent.push(row)]);
+      await vi.advanceTimersByTimeAsync(AHEAD_EVERY_MS / 3);
+    }
+    await vi.advanceTimersByTimeAsync(AHEAD_EVERY_MS);
+    expect(sent).toEqual(["1", "3", "5"]);
   });
 
   it("does not fetch ahead a page that has opened meanwhile", async () => {
@@ -145,7 +157,7 @@ describe("hovering along a menu", () => {
     answer("b");
     await opening;
     answer("a");
-    await settle();
+    await vi.advanceTimersByTimeAsync(AHEAD_EVERY_MS);
     expect(sent).toEqual(["a", "b"]);
   });
 });
