@@ -1,4 +1,4 @@
-// The one side menu on a phone, switched on (ADR 2700, U29, U46): the bar along the foot, the open
+// The one side menu on a phone (ADR 2700, U29, U46): the bar along the foot, the open
 // area's pages in a row under the bar, and Menu, which holds everything; for each role.
 import { expect, type Page, test } from "@playwright/test";
 import { expectNoHorizontalScroll, open, staffAccount, unique, watchRefusals } from "../helpers.ts";
