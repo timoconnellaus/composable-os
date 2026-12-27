@@ -2,9 +2,19 @@
 
 import { transform } from "sucrase";
 import { describe, expect, it } from "vitest";
-import { buildExtension, SDK_SPECIFIER } from "../src/build.ts";
+import { buildExtension, MAX_SOURCE_BYTES, SDK_SPECIFIER } from "../src/build.ts";
 
 describe("buildExtension", () => {
+  it("refuses more source than one extension may have, before it is built", () => {
+    const sized = (length: number) =>
+      buildExtension({ "index.ts": "export default 1;".padEnd(length) }, transform);
+    expect(sized(MAX_SOURCE_BYTES).ok).toBe(true);
+    expect(sized(MAX_SOURCE_BYTES + 1)).toEqual({
+      ok: false,
+      issues: [{ code: "too_large", path: "(root)", message: "Source is larger than 1.5 MB" }],
+    });
+  });
+
   it("resolves an own file named with .js to its .ts, as the type check does", () => {
     const built = buildExtension(
       {

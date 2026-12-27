@@ -45,6 +45,7 @@ import {
   creditGiven,
   kindOf,
   major,
+  mayBeFree,
   numberOf,
   readBooked,
   textOf,
@@ -163,7 +164,7 @@ export async function settleMiss(
   // What they were told when they cancelled, whatever the business has changed since.
   const fee = currency ? toMinorUnits(numberOf(values.missFee), currency) : null;
   const free =
-    personId && booked.charged
+    personId && mayBeFree(booked, kind)
       ? await freeOnes(ctx, object, rule, settings, {
           personId,
           at: missedAt,
@@ -204,7 +205,8 @@ export async function settleMiss(
     }
     await save({ missOutcome: outcome, missFee: null }, false);
   }
-  if (personId) await stopIfTooMany(ctx, object, id, booked, personId);
+  if (personId && !(kind === "late" && booked.withChild))
+    await stopIfTooMany(ctx, object, id, booked, personId);
   return { id, outcome };
 }
 

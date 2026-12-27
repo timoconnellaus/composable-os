@@ -33,6 +33,7 @@ import {
   viewerTimeZone,
 } from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
+import type { setAdult, withAdult } from "../adults.ts";
 import type { answerPlace, askPlace, placeAsks, takeBackAsk } from "../ask-tools.ts";
 import type {
   bringRemove,
@@ -347,6 +348,9 @@ export type BookingsOperations = SigningOperations & {
   };
   "me.pin.set": { kind: "mutation"; input: { pin: string }; output: { set: true } };
   // A class every week, and changing to another time (stage 166): a member's own, and the desk's.
+  // Which adult comes with a child, and changing it (stage 167).
+  "x.bookings.withAdult": { kind: "query" } & Io<typeof withAdult>;
+  "x.bookings.setAdult": { kind: "mutation" } & Io<typeof setAdult>;
   "x.bookings.repeats": { kind: "query" } & Io<typeof repeats>;
   "x.bookings.repeatFor": { kind: "query" } & Io<typeof repeatFor>;
   "x.bookings.repeatSet": { kind: "mutation" } & Io<typeof repeatSet>;
@@ -484,6 +488,7 @@ export {
   streamHex,
   streamInk,
 } from "../streams.ts";
+export * from "./adults.ts";
 export * from "./coach-pages.ts";
 export * from "./finder.ts";
 export * from "./misses.ts";
@@ -945,6 +950,8 @@ export const BOOKINGS_HOOKS_CALL = {
   useAges: ["person.ages"],
   useMyCode: ["me.code"],
   useSetPin: ["me.pin.set"],
+  useWithAdult: ["x.bookings.withAdult"],
+  useSetAdult: ["x.bookings.setAdult"],
   useRepeats: ["x.bookings.repeats"],
   useRepeatFor: ["x.bookings.repeatFor"],
   useRepeatSet: ["x.bookings.repeatSet"],
@@ -1370,6 +1377,17 @@ function allBookingsHooks(
     /** Chooses the member's 4-digit PIN for the tablet at the door; the host refuses a common one. */
     useSetPin() {
       return useMutation({ ...api.mutation("me.pin.set"), gcTime: 0 });
+    },
+    /** Whether somebody needs an adult with them in a class, and who can come (null: not asked). */
+    useWithAdult(input: In<"x.bookings.withAdult"> | null) {
+      return useQuery({
+        ...api.query("x.bookings.withAdult", input ?? { classId: "none" }),
+        enabled: input !== null,
+      });
+    },
+    /** Changes which adult comes with a child on a booking made already. */
+    useSetAdult() {
+      return useMutation(api.mutation("x.bookings.setAdult"));
     },
     /** What the member, and the children they act for, have booked every week, with its weeks. */
     useRepeats(input: In<"x.bookings.repeats"> = {}) {

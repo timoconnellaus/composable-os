@@ -21,6 +21,7 @@
   ],
   "files": ["drop-in.tsx", "LICENSE"],
   "dependsOn": [
+    "bookings-parts",
     "bookings-one-to-one-parts",
     "ui-button",
     "ui-empty-state",
@@ -28,9 +29,9 @@
     "ui-hooks",
     "ui-input",
     "web-agree",
-    "web-pay",
     "web-birth-date",
     "web-family",
+    "web-pay",
     "ui-page-skeleton"
   ],
   "packages": {

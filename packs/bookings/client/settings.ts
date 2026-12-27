@@ -98,6 +98,9 @@ export const CLASS_TYPE_RULES = [
   "waitlistMost",
   "reminderMinutes",
   "dropInPrice",
+  "adultUnder",
+  "adultMost",
+  "adultPlace",
 ] as const;
 /** Who books it, its ages, and what it needs first: "Who can book" on a class type's page. */
 export const CLASS_TYPE_WHO = [

@@ -20,6 +20,7 @@ import type { BookingsHooks, MyBooking } from "@composable-os/pack-bookings/clie
 import {
   answered,
   askFacts,
+  askToCancel,
   cancelledWords,
   coachOf,
   hasPlace,
@@ -65,6 +66,8 @@ export type Asked =
       booking: MyBooking;
       state: "cancelled" | "late_cancelled";
       message: string;
+      /** The children there with them are cancelled too (stage 167). */
+      withChildren?: boolean;
       /** The fee it said, which the host holds the yes to. */
       fee: number | null;
     }
@@ -293,8 +296,8 @@ function Bookings({
         return;
       }
       // In time or late is the host's answer, asked before the member confirms.
-      cancel.mutateAsync({ bookingId: booking.id }).then(
-        (answer) => {
+      askToCancel(cancel.mutateAsync, booking.id).then(
+        ({ answer, withChildren }) => {
           if (answer.result === "refused") setMessage(refusalMessage(answer));
           else if (answer.result === "preview") {
             setAsked({
@@ -302,6 +305,7 @@ function Bookings({
               booking,
               state: answer.state,
               message: answer.message,
+              withChildren,
               fee: answer.fee ?? null,
             });
           }
@@ -328,6 +332,7 @@ function Bookings({
                 bookingId: question.booking.id,
                 confirm: true,
                 expect: question.state,
+                ...(question.withChildren ? { withChildren: true } : {}),
                 expectFee: question.fee ?? 0,
               })
               .then((r) => (r.result === "refused" ? refusalMessage(r) : `${name}: ${r.message}`));

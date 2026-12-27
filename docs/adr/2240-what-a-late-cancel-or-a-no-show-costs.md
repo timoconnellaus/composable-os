@@ -49,3 +49,9 @@ see must be the number they pay.
 ## Not done
 
 A rule that differs by the plan somebody holds, and stops counted apart for classes and rooms.
+
+## Amended
+
+2026-12-27 (stage 167, [ADR 2271](2271-the-adults-place-is-made-with-the-childs.md)): a place the host made
+for an adult with a child goes back with the child's. Cancelled late, it uses the adult's class and has no
+fee, takes no free one and counts towards no stop: the child's booking has all three.

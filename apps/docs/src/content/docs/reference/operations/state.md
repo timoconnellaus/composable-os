@@ -61,3 +61,6 @@ From a tool: which state a requested move (such as `cancel`) would move a record
 | `label` | string | yes |   |   |
 | `from` | string or null | yes |   | The state the record is in |
 | `until` | string or null | yes |   | When the move's window closes (ISO 8601): until then the request enters `state` (a cancel in time is cancelled until the late-cancel time). Null when its window has no end. |
+| `adultToo` | object or null | yes |   | The adult whose own place, made for this child, is given back with it |
+| `adultToo.name` | string | yes |   |   |
+| `adultToo.self` | boolean | yes |   | The one asking |

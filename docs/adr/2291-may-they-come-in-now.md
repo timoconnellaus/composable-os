@@ -48,6 +48,9 @@ one answer, and the person must be told what to do about it.
   that opens the door still does, and staff may let them past.
 - A business with no door settings goes on as it did: staff let people in.
 
+- **2026-12-26 (stage 167, [ADR 2270](2270-an-adult-with-a-child.md)).** Somebody booked in with an adult on file gets in once that adult has:
+  `with_adult`, "Priya checks in first." An adult who has already come in today counts.
+
 ## Note (2026-12-25): with more than one location (stage 168)
 
 - A plan or pass that does not work at a location (ADR 2281) never opens its door: the answer is

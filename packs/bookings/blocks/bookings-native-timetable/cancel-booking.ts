@@ -2,7 +2,7 @@
 // offers and what a press does. Whether a cancel is in time is the host's answer, asked first and
 // confirmed on the page, with what it costs. The bookings list and the calendar share it.
 import type { BookingsHooks, MyBooking } from "@composable-os/pack-bookings/client";
-import { refusalMessage } from "@composable-os/pack-bookings/client";
+import { askToCancel, refusalMessage } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { useState } from "react";
 import type { ClassViewAction } from "./class-view.tsx";
@@ -19,6 +19,8 @@ type Asked = { bookingId: string } & (
       kind: "cancel";
       state: "cancelled" | "late_cancelled";
       message: string;
+      /** The children there with them are cancelled too (stage 167). */
+      withChildren: boolean;
       /** The fee it said, which the host holds the yes to. */
       fee: number | null;
     }
@@ -59,7 +61,7 @@ export function useBookingCancel({
   async function askCancel(booking: MyBooking) {
     setProblem(null);
     try {
-      const answer = await cancel.mutateAsync({ bookingId: booking.id });
+      const { answer, withChildren } = await askToCancel(cancel.mutateAsync, booking.id);
       if (answer.result === "refused") {
         refuse(booking.id, refusalMessage(answer));
       } else {
@@ -68,6 +70,7 @@ export function useBookingCancel({
           bookingId: booking.id,
           state: answer.state,
           message: answer.message,
+          withChildren,
           fee: answer.fee ?? null,
         });
       }
@@ -95,6 +98,7 @@ export function useBookingCancel({
           bookingId: booking.id,
           confirm: true,
           expect: sure.state,
+          ...(sure.withChildren ? { withChildren: true } : {}),
           expectFee: sure.fee ?? 0,
         });
         if (result.result === "refused") {

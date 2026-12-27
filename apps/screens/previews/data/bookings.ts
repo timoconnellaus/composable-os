@@ -152,6 +152,7 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       healthLine: null,
       online: false,
       onHold: false,
+      adult: null,
       waitlist: null,
       passedOver: null,
       gear: [],
@@ -168,6 +169,7 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       healthLine: "No jumping until 1 May",
       online: false,
       onHold: false,
+      adult: null,
       waitlist: null,
       passedOver: null,
       gear: [],
@@ -184,6 +186,7 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       healthLine: null,
       online: false,
       onHold: true,
+      adult: null,
       waitlist: null,
       passedOver: null,
       gear: [{ item: "gear_socks", name: "Grip socks", must: true, way: "borrow" }],
@@ -200,6 +203,7 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       healthLine: null,
       online: false,
       onHold: false,
+      adult: null,
       waitlist: null,
       passedOver: null,
       gear: [{ item: "gear_socks", name: "Grip socks", must: true, way: "buy" }],
@@ -216,6 +220,7 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       healthLine: null,
       online: false,
       onHold: false,
+      adult: null,
       waitlist: null,
       passedOver: null,
       gear: [],
@@ -232,6 +237,7 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       healthLine: null,
       online: false,
       onHold: false,
+      adult: null,
       waitlist: null,
       passedOver: null,
       gear: [],
@@ -244,6 +250,9 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
 // --- The member's week (the timetable, the drop-in) ------------------------------------------------
 
 type MemberClass = Out<"x.bookings.timetable">["classes"][number];
+
+/** A class that asks for no adult and has nothing to tick. */
+export const NOTHING_ASKED = { under: null, most: 2, place: false, tick: null };
 
 function memberClass(
   c: Pick<MemberClass, "id" | "title"> & {
@@ -263,6 +272,8 @@ function memberClass(
     classType: c.title,
     stream: STREAM_OF[c.title ?? ""] ?? null,
     ages: null,
+    adult: NOTHING_ASKED,
+    watching: null,
     needs: null,
     askFirst: false,
     asked: null,
@@ -614,6 +625,9 @@ function myBooking(id: string, klass: MemberClass): MyBooking {
     cancelledReason: null,
     standsInFor: null,
     online: null,
+    adult: null,
+    withChild: false,
+    asked: NOTHING_ASKED,
   };
 }
 
@@ -663,6 +677,7 @@ const HERE_ONLY = {
   online: "in_person" as const,
   onlineLink: null,
   offWebsite: false,
+  adultUnder: null,
 };
 
 /** The gym's streams with the classes in them, as the timetable's Classes view reads them. */

@@ -260,6 +260,12 @@ export interface HandlerContext {
    * `recordChange` on a staff call.
    */
   readonly recordHostChange?: ((change: RecordChange) => void) | undefined;
+  /**
+   * Set only for the record code on a customer's call: records that the host gave back a place it
+   * made for an adult with a child (ADR 2271), which may be somebody else's than the caller's. Used
+   * by operations/record-adult.ts alone, and never handed to an operation's handler.
+   */
+  readonly recordAdultGone?: ((change: RecordChange) => void) | undefined;
   /** Queues a `system` activity linked to `links`. Returns its id. */
   postActivity(activity: SystemActivityInput): string;
   /** Wrap the handler's return value to read the output after the commit (see afterCommit). */

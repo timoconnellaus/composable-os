@@ -208,6 +208,13 @@ describe("bookings pack (test host)", () => {
       "agesFrom",
       "agesTo",
       "agesIn",
+      // An adult with a child, what is ticked, and people who only watch (stage 167, ADR 2270).
+      "adultUnder",
+      "adultMost",
+      "adultPlace",
+      "bookingTick",
+      "watchers",
+      "watchersNote",
       // What to bring (stage 179).
       "gear",
       "goodToKnow",
@@ -344,9 +351,20 @@ describe("bookings pack (test host)", () => {
     // A member writes the class, the state (a cancel) and the holder they choose; never what
     // pays for it or whether it spends.
     // And what they say about the gear it needs (stage 179); the host prices it.
-    expect(booking?.customer?.write).toEqual(["class", "state", "holder", "online", "gear"]);
+    expect(booking?.customer?.write).toEqual([
+      "class",
+      "state",
+      "holder",
+      "online",
+      "gear",
+      // Who comes with a child, their gear, and what was ticked (stage 167): the host checks each.
+      "adult",
+      "adultName",
+      "adultGear",
+      "ticked",
+    ]);
     // Which class and which holder are set when it is made, never after (ADR 0507).
-    expect(booking?.customer?.createOnly).toEqual(["class", "holder", "online"]);
+    expect(booking?.customer?.createOnly).toEqual(["class", "holder", "online", "ticked"]);
   });
 
   it("grants record and my operations by object only, and keeps the booking rules a person's", () => {
@@ -380,6 +398,8 @@ describe("bookings pack (test host)", () => {
       "agreement.listHealthNotes",
       // Its "On hold" mark (stage 146).
       "person.may",
+      // What a class or a room asks of an adult with a child, and who can come (stage 167).
+      "ages.adults",
       "staffing.free",
       "staffing.week",
       // One to ones (stage 152): what would pay, and who gives one, on its set-up screen.
@@ -512,6 +532,9 @@ describe("bookings pack (test host)", () => {
       ["repeatFollow", ["customer"], "write"],
       ["changeOptions", ["customer"], "read"],
       ["change", ["customer"], "write"],
+      // Stage 167: the adult with a child, asked for and changed.
+      ["withAdult", ["staff", "customer"], "read"],
+      ["setAdult", ["staff", "customer"], "write"],
     ]);
     // A parent or guardian staff linked reads and books for the child (ADR 0540).
     expect(m.objects.booking?.customer?.guardians).toEqual({ write: true, madeBy: "madeBy" });
@@ -773,6 +796,8 @@ describe("bookings pack (test host)", () => {
         classType: "ct_1",
         stream: null,
         ages: null,
+        adult: { under: null, most: 1, place: false, tick: null },
+        watching: null,
         needs: null,
         askFirst: false,
         asked: null,
@@ -1171,6 +1196,7 @@ describe("bookings pack (test host)", () => {
       "my.list": (input) =>
         input.object === "bookings.booking" ? page(input) : { items: classes, nextCursor: null },
       "state.resolve": () => ({ state: "cancelled", from: "booked", until: null }),
+      "ages.adults": () => ({ items: [], adults: [] }),
     });
     const out = await h.runTool<{ bookings: { id: string }[] }>("mine", {}, { caller: MEMBER });
     expect(out.bookings.map((b) => b.id)).toEqual(["bkg_999"]);
@@ -1363,6 +1389,8 @@ describe("bookings pack (test host)", () => {
         lateSays: null,
         miss: null,
         online: false,
+        adult: null,
+        withChild: false,
         gear: [],
         gearDue: 0,
         gearPaid: null,
@@ -1616,6 +1644,7 @@ describe("bookings pack (test host)", () => {
         healthLine: "No jumping until 1 May",
         online: false,
         onHold: false,
+        adult: null,
         gear: [],
         missing: false,
       },

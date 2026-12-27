@@ -72,6 +72,9 @@ The decisions this pack rests on, as recorded in the repository's ADRs.
 | [ADR 2253](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2253-a-place-that-comes-late-can-be-given-back-free.md) | A place that comes late can be given back for free |
 | [ADR 2260](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2260-a-class-every-week-is-a-record-the-host-books-from.md) | A class every week is a record, and the host books from it as booking opens |
 | [ADR 2262](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2262-a-customer-changes-a-booking-to-another-time.md) | A customer changes a booking to another time, for what they paid |
+| [ADR 2270](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2270-an-adult-with-a-child.md) | An adult with a child, checked wherever someone books |
+| [ADR 2271](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2271-the-adults-place-is-made-with-the-childs.md) | The adult's place is made with the child's |
+| [ADR 2272](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2272-words-to-tick-and-people-who-watch.md) | The business's own words to tick, and people who only watch |
 | [ADR 2280](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2280-a-value-of-its-own-at-a-location.md) | A value of its own at a location |
 | [ADR 2285](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2285-classes-closures-and-reports-by-location.md) | Classes, closures and reports by location |
 | [ADR 2286](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2286-a-locations-own-page.md) | A location's own page |

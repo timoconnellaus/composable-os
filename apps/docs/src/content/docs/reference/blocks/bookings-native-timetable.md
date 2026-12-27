@@ -52,6 +52,7 @@ Through its hooks; the host decides what each caller may do.
 - [`me.family.statement`](/reference/operations/me/#mefamilystatement)
 - [`me.family.sign`](/reference/operations/me/#mefamilysign)
 - [`me.family.askToSign`](/reference/operations/me/#mefamilyasktosign)
+- [`x.bookings.withAdult`](/packs/bookings/tools/#withadult)
 - [`order.inApp`](/reference/operations/order/#orderinapp)
 - [`order.inAppState`](/reference/operations/order/#orderinappstate)
 - [`order.toPay`](/reference/operations/order/#ordertopay)

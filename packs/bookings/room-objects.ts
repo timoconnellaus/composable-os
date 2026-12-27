@@ -4,7 +4,9 @@
 // be booked and the most one person has of it (`occupies.open`), what pays (`allowance`), and until
 // when a cancel or a move is free (the states' windows).
 import {
-  AGES,
+  AGES_ADULT_READS,
+  adultFields,
+  adultWithFields,
   ageFields,
   anywayFields,
   type FieldSpec,
@@ -108,6 +110,8 @@ export const roomBookingFields = {
   // staff; {term:customers} only where it is theirs to book, which the host sees to first.
   owable: { type: "formula", label: "Booked now, paid for later", expression: "true" },
   ...ageFields(),
+  // An adult with a child (stage 167, ADR 2270): counted among the people when they need a place.
+  ...adultFields(),
   // A level or a skill they need first (stage 157, ADR 2170).
   ...needsField(),
 } as const satisfies Record<string, FieldSpec>;
@@ -124,9 +128,7 @@ export const ROOM_READ = [
   "most",
   "changeMinutes",
   "payThere",
-  AGES.from,
-  AGES.to,
-  AGES.in,
+  ...AGES_ADULT_READS,
   NEEDS.field,
 ];
 
@@ -373,6 +375,8 @@ export const roomObjects = {
         readOnly: true,
         description: "Read by staff only.",
       },
+      // Who comes with the child it is for (stage 167, ADR 2270).
+      ...adultWithFields(),
       // What they said about each thing the room needs, and what it comes to (stage 179).
       ...gearChoiceFields(),
       ...anywayFields(),
@@ -498,6 +502,16 @@ export const roomObjects = {
       zone: "timezone",
       enter: ["pending", "booked"],
       anyway: "anywayRules",
+      adult: {
+        with: "adult",
+        name: "adultName",
+        states: LIVE,
+        same: "room",
+        starts: "startsAt",
+        ends: "endsAt",
+        people: "people",
+      },
+      tick: "ticked",
     },
     // What the room needs them to bring (stage 179, ADR 2390).
     bringOf: {
@@ -535,14 +549,29 @@ export const roomObjects = {
         "owes",
         "amount",
         "paidAt",
+        "adult",
+        "adultName",
+        "ticked",
         "paidOtherwise",
         "paidOrder",
         "gear",
         "gearDue",
         "gearPaid",
       ],
-      write: ["room", "length", "startsAt", "endsAt", "people", "state", "holder", "gear"],
-      createOnly: ["room", "length", "startsAt", "endsAt", "people", "holder"],
+      write: [
+        "room",
+        "length",
+        "startsAt",
+        "endsAt",
+        "people",
+        "state",
+        "holder",
+        "gear",
+        "adult",
+        "adultName",
+        "ticked",
+      ],
+      createOnly: ["room", "length", "startsAt", "endsAt", "people", "holder", "ticked"],
       guardians: { write: true, madeBy: "madeBy" },
     },
     calendarEntry: {
