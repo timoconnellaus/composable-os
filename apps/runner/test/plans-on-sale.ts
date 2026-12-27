@@ -36,7 +36,7 @@ const files: Record<string, Record<string, string>> = {
 };
 const OURS = new Set(Object.keys(files));
 
-const shippedHost: ExtensionHost = {
+let shippedHost: ExtensionHost = {
   ...host,
   shipped: async () => [
     ...(await host.shipped()).filter((s) => !OURS.has(s.id)),
@@ -167,12 +167,19 @@ export const holdings = async (member: CustomerPrincipal) =>
     )
   ).holdings;
 
-/** The business: the packs, the money and the pretend payment provider. Once, before the tests. */
-export async function openBusiness() {
+/**
+ * The business: the packs, the money and the pretend payment provider. Once, before the tests. With
+ * `extensionHost`, the packs it ships (Bookings as a gym runs it) in place of the ones above.
+ */
+export async function openBusiness(
+  packs = ["bookings", "memberships", "offers"],
+  extensionHost = shippedHost,
+) {
+  shippedHost = extensionHost;
   admin = await createAdmin();
   await setPreset("balanced");
   await refreshSchemaRegistry(db.query);
-  for (const id of ["bookings", "memberships", "offers"]) {
+  for (const id of packs) {
     await run("extension.install", { id, shipped: true }, staff());
   }
   await refreshSchemaRegistry(db.query);
@@ -195,7 +202,7 @@ export async function openBusiness() {
 }
 
 /** One step of the pretend provider's schedule: false when there is nothing left to step. */
-export async function step(id: string, what: "renew" | "fail" | "recover") {
+export async function step(id: string, what: "renew" | "fail" | "recover" | "pause_ends") {
   return stepPretendSubscription(
     integrations,
     await paymentsTarget(db.query),

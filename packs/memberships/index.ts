@@ -1046,7 +1046,7 @@ export default defineExtension({
           label: "Reason",
           required: true,
           maxLength: 60,
-          description: "{term:Customers} choose it by this name: Illness or injury.",
+          description: "The name {term:customers} choose it by: Illness or injury.",
           personApproves: true,
         },
         longest: {

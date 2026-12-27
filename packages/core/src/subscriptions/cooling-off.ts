@@ -34,6 +34,7 @@
 //      end is checked for it before anything is written, so nothing here ever fails the recording
 //      of a subscription's end; the bookings are released by a step of their own after it.
 //   G. Every state has an exit for the member (ADR 0647 lists them).
+
 import {
   type CoreDatabase,
   type CoreSubscriptionCoolOffTable,
@@ -43,6 +44,7 @@ import {
 } from "@composable-os/db";
 import { type Kysely, type RawBuilder, type Selectable, sql } from "kysely";
 import { DEFAULT_APPROVAL_EXPIRY_DAYS } from "../approvals/queue.ts";
+import { asHost } from "../as-host.ts";
 import type { EventSink } from "../automations/types.ts";
 import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
@@ -1315,7 +1317,7 @@ export async function releaseBookingsAhead(
     const object = getObject(r.type);
     const cols = object ? spenderColumns(object) : null;
     if (!cols) continue;
-    await updateRecordAsHost(ctx, r.type, r.id, { [cols.stateField]: cols.into });
+    await updateRecordAsHost(asHost(ctx), r.type, r.id, { [cols.stateField]: cols.into });
     released += 1;
   }
   // Left: more found than this step moves, or pages unread after a step that moved some (each

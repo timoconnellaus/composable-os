@@ -36,7 +36,7 @@ import {
   WAIT,
 } from "./plans-on-sale.ts";
 
-beforeAll(openBusiness);
+beforeAll(() => openBusiness());
 afterAll(async () => {
   await setPreset("balanced");
 });

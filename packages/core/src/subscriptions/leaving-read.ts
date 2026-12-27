@@ -2,8 +2,8 @@
 import type { CoreDatabase } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import type { HandlerContext } from "../operation.ts";
-import { titleOf } from "../operations/record-defaults.ts";
 import type { SubscriptionLeaving } from "../operations/subscription.ts";
+import { bookedTitle } from "../person-stops/upcoming.ts";
 import { holdsPermission } from "../principals.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { localParts } from "../time/local.ts";
@@ -68,7 +68,7 @@ export async function leavingAnswer(
               ? {
                   bookings: await Promise.all(
                     (await bookingsAfter(ctx, row, option.endsAt)).map(async (b) => ({
-                      title: (await titleOf(ctx, b.type, b.id)) ?? "",
+                      title: await bookedTitle(ctx, b),
                       startsAt: b.time,
                     })),
                   ),

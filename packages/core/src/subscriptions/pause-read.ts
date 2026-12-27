@@ -3,8 +3,8 @@
 import type { CoreDatabase } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import type { HandlerContext } from "../operation.ts";
-import { titleOf } from "../operations/record-defaults.ts";
 import type { SubscriptionPausing } from "../operations/subscription-pausing.ts";
+import { bookedTitle } from "../person-stops/upcoming.ts";
 import { bookingsPaidBy } from "./cooling-off.ts";
 import type { SubscriptionRow } from "./events.ts";
 import { LEAVING_BOOKINGS } from "./leaving.ts";
@@ -290,7 +290,7 @@ async function named(ctx: HandlerContext, s: PauseStanding, from: string, until:
   const { bookings } = await bookingsPaidBy(ctx, s.row, LEAVING_BOOKINGS, from, until);
   return Promise.all(
     bookings.slice(0, LEAVING_BOOKINGS).map(async (b) => ({
-      title: (await titleOf(ctx, b.type, b.id)) ?? "",
+      title: await bookedTitle(ctx, b),
       startsAt: b.time,
     })),
   );
