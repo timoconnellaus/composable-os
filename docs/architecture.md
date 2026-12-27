@@ -4712,11 +4712,10 @@ reached by links and search only, and a pack's settings name the place they are 
 (`settingsPlace`). The contract check refuses what this replaced (`nav` on a screen,
 `navigation: "main"` and `navigationOrder` on an object) by name. `screens.mine` and
 `schema.objects` carry the suggestion (`place`), and a screen's placement is not part of its gate
-fingerprint. The admin's sidebar renders `places.mine` (step 6, `components/app-sidebar.tsx`):
-one entry per place in the order of the role's menu (a shipped preset's follows its places'), a place of several tabs showing them as a strip over
+fingerprint. The side menu renders `places.mine` (`components/frame/side-frame.tsx`, ADR 2700): a place of several tabs shows them as a strip over
 the page (`components/places/place-tabs.tsx`, links to today's routes, so URLs do not change; a
-list opened on a saved view by `?view=` applies that view), the approvals count on the place
-holding Approvals and the duplicates count on the place holding Duplicates, and no entry for the
+list opened on a saved view by `?view=` applies that view), the approvals count is on the page
+holding Approvals and the duplicates count on the page holding Duplicates (`components/places/place-badges.ts`), and no entry for the
 machinery (Assistant: the header's Ask AI; Automations, Trash, System status: their addresses and
 search; Installed features: Settings, all in Settings → Platform). Settings → Platform is the
 product's too ([ADR 1430](adr/1430-settings-platform-pages-from-the-product.md)): its 13 pages are
@@ -4724,16 +4723,16 @@ written once (`PLATFORM_PAGES` in `products/src/platform-pages.ts`), a menu name
 (`menu.platform`; left out, all of them), `places.mine` gives them to an admin (`platform`) with
 the addresses a product leaves out (`leftOut`, which search does not offer; one list with the pages of ADR 1440), and the
 settings page draws that answer. A page left out is hidden, never forbidden. The fixed-role shell draws the
-same places (`PlacesSidebar`, step 12): a coach's are the preset's coach menu, each holding only
+same menu (`components/screens/fixed-role-shell.tsx`, step 12): a coach's are the preset's coach menu, each holding only
 what the role may open and no record list, and the route guard opens only the routes its places
 give.
 
-**Search over places** (stage 79 step 7): the command palette's Navigate group is built from
+**Search over places** (stage 79 step 7): the menu's search (`components/frame/side-search.tsx`) lists the side menu's pages and, from
 `places.mine` (`placeCommands`, `apps/app/src/lib/places.ts`): every place, every tab of a place
 of more than one (with its place beside it) and every pack settings page and set-up list
 Settings → Your business files by place, each found by its label and by the names its parts had
 before (the tabs' `keywords`, and the older words of a core page). Only what the host gave the
-person, so a role's palette offers only its places. Pages no place holds stay in the palette from
+person, so a role finds only its places. Pages no place holds are found too, from
 the app's own list: the machinery (Assistant, Automations, Trash, System status), Notifications
 and Settings' pages. A tab of several parts shows them one under another on its first part's page,
 under the tab's name (`components/places/later-parts.tsx`): the "To review" tab is Suggested

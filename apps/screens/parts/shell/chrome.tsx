@@ -1,7 +1,7 @@
 // The staff shell around a mockup's page (design/tools/mockups.mjs, shellOf): the shell's own
 // parts (SliceShell, TopBar, SliceLinks, SliceSidebar, PlaceTabs), filled with what the design's
-// frame says: the business, who is signed in, the slices, the menus, the tabs. The app fills the
-// same parts from the product's menu (apps/app/src/components/frame/slice-frame.tsx).
+// frame says: the business, who is signed in, the slices, the menus, the tabs. The app itself has the
+// side menu since ADR 2700; these drawings have the menu they were agreed with.
 import { PlaceTabs } from "@composable-os/ui/components/app-shell";
 import { Avatar, AvatarFallback } from "@composable-os/ui/components/avatar";
 import { Button } from "@composable-os/ui/components/button";
