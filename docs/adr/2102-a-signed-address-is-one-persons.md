@@ -40,3 +40,9 @@ never works for somebody outside the group.
 - A company's own website cannot draw members' pictures: its host binding does not carry this route.
   The phone app does.
 - A list scrolled for a long time asks for its addresses again every few minutes.
+
+## Amended 2026-12-25 (stage 156, [ADR 2160](2160-people-choose-to-be-shown-to-each-other.md))
+
+Another member's profile picture opens where they are shown to the caller: beside a post or comment
+the caller reads, or on a class list they see. Never a child's, and nothing once either blocked the
+other.

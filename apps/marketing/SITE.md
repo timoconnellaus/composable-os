@@ -91,8 +91,8 @@ and nothing stronger than the repository shows:
   29 step 8, with feedback after a class), the rest of Offers: promo codes in the shop, vouchers and
   referrals (stage 34 step 10; offers on memberships, stage 170, are in the Memberships card), the
   Shop (stage 37 step 9, once built end to end), Equipment (stage 59 step 8), Jobs
-  (stage 39 step 7), texts and pushes (stage 30 step 7), Community (stage 149, until a lawyer has
-  looked at members' posts), outside practitioners (stage 43) and Levels and skills (stage
+  (stage 39 step 7), texts and pushes (stage 30 step 7), Community and the Home feed (stages 149
+  and 156, until a lawyer has looked at members' posts), outside practitioners (stage 43) and Levels and skills (stage
   147, once the member's screen has been tried on a phone). The member's
   contact preferences in My account (stage 30 step 5) go on G4's "Members' own account" once an
   e2e journey drives them (stage 30 step 7).
