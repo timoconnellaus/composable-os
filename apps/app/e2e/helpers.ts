@@ -153,7 +153,12 @@ export async function openPlace(page: Page, place: string, tab?: string): Promis
     await expect(view).toHaveAttribute("aria-current", "page", { timeout: 30_000 });
     return;
   }
-  const link = page.getByTestId("place-tabs").getByRole("tab", { name: own.label, exact: true });
+  // Two packs' lists may share a name on one page ("Procedures"), so the one with this route.
+  const named = to.tabs.filter((t) => t.label === own.label);
+  const link = page
+    .getByTestId("place-tabs")
+    .getByRole("tab", { name: own.label, exact: true })
+    .nth(named.indexOf(own));
   await expect(link).toBeVisible({ timeout: 30_000 });
   if ((await link.getAttribute("aria-selected")) !== "true") await link.click();
   await expect(link).toHaveAttribute("aria-selected", "true");
