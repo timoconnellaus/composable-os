@@ -99,6 +99,7 @@ export function notBookedWords(reason: string): string {
     not_at_location: "gym.repeat.why.notAtLocation",
     ended: "gym.repeat.why.notCovered",
     not_live: "gym.repeat.why.paused",
+    paused: "gym.repeat.why.paused",
     person_on_hold: "gym.repeat.why.onHold",
     capacity: "gym.repeat.why.full",
     kept_taken: "gym.repeat.why.full",

@@ -29,6 +29,7 @@ import type { HandlerContext } from "../operation.ts";
 import { jsonList } from "../records/common.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { applySubscriptionEvent } from "../subscriptions/events.ts";
+import { runPauseReleases } from "../subscriptions/pause-release.ts";
 import { localParts } from "../time/local.ts";
 import { SYSTEM_USER } from "../users.ts";
 import { type PaymentsEvent, sendHostEmail } from "./gateway.ts";
@@ -651,6 +652,8 @@ const RETRIED_REASONS = new Set([
   "moved_meanwhile",
   // Two events for one subscription granting at once (ADR 0510): read again, it is then granted.
   "subscription_grant",
+  // A pause's fee charged by another call at the same moment (ADR 2222): read again, it is there.
+  "charged_meanwhile",
 ]);
 
 /**
@@ -675,6 +678,10 @@ export async function applyStoredPaymentEvent(
         ...(deps.floor ? { floor: deps.floor } : {}),
         ...(deps.clock ? { clock: deps.clock } : {}),
       })) as AppliedPaymentEvent;
+      // A pause it shows has started takes the bookings inside it (stage 162); the cron looks too.
+      await runPauseReleases(deps.crm, deps).catch((error: unknown) =>
+        console.error("bookings inside a pause were not looked at", errorForLog(error)),
+      );
       if (result.confirmation) {
         await sendOrderConfirmation(deps, result.confirmation).catch((error: unknown) =>
           console.error("order confirmation email failed", errorForLog(error)),

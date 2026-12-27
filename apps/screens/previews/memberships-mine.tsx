@@ -13,6 +13,7 @@ import {
   plans,
   subscriptions,
 } from "./data/memberships.ts";
+import { pausingOf } from "./data/pausing.ts";
 
 const memberships = createMembershipsHooks(
   react,
@@ -23,6 +24,7 @@ const memberships = createMembershipsHooks(
     "subscription.list": subscriptions,
     "subscription.coolingOff": coolingOff,
     "subscription.leaving": leavingOf,
+    "subscription.pausing": pausingOf,
   }),
 );
 

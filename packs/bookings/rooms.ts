@@ -179,7 +179,7 @@ export async function heldFor(
   });
   // Someone whose membership is over, on hold or not started yet pays as anyone else does.
   const live = options.items.filter(
-    (o) => !["not_live", "not_yet_valid", "ended"].includes(o.reason ?? ""),
+    (o) => !["not_live", "paused", "not_yet_valid", "ended"].includes(o.reason ?? ""),
   );
   return {
     // The members' price is a membership's; a pass that covers the room pays for it outright.

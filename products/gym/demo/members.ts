@@ -216,8 +216,20 @@ export function memberSteps(o: DemoOptions, r: Random, list: Member[]): DemoStep
           per: p.per,
           opensDays: "opensDays" in p ? p.opensDays : undefined,
           covers: ["classes"],
+          // Members pause themselves (stage 162), as a new plan starts: 1 to 8 weeks, 8 weeks a
+          // year, the contract that much longer. Unlimited costs $5 for each week paused.
           pauseMinDays: 7,
           pauseMaxDays: 60,
+          pauseWho: "members",
+          pauseUnit: "weeks",
+          pauseMin: 1,
+          pauseMax: 8,
+          pauseMostIn: "year",
+          pauseMost: 8,
+          pauseFee: p.key === "unlimited" ? "week" : "free",
+          pauseFeeAmount: p.key === "unlimited" ? 5 : undefined,
+          pauseStarts: "any",
+          pauseAdds: true,
           trialDays: p.key === "three" ? 7 : undefined,
           agesFrom: "ages" in p ? p.ages.from : undefined,
           agesTo: "ages" in p ? p.ages.to : undefined,
@@ -273,6 +285,12 @@ export function memberSteps(o: DemoOptions, r: Random, list: Member[]): DemoStep
       },
       at: opened,
     },
+    // Outside the yearly limit, beside the Illness or injury every gym starts with (stage 162).
+    ...imports(
+      "memberships.pausereason",
+      [{ key: "pause-reason:pregnancy", values: { name: "Pregnancy", free: true, proof: false } }],
+      { at: opened },
+    ),
     // A joining fee on Unlimited without the contract, as gyms often have it (stage 160).
     ...imports(
       "memberships.fee",

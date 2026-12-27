@@ -18,6 +18,7 @@
     "price-row.tsx",
     "joining-fees.tsx",
     "cancelling.tsx",
+    "pausing.tsx",
     "sentence.tsx",
     "amount-input.tsx",
     "plan-preview.tsx",

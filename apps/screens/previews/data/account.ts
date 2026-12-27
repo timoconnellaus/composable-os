@@ -974,6 +974,7 @@ export const membershipsClient = fakeClient<MembershipsOperations>(MEMBERSHIPS_H
   "me.family": family,
   "subscription.list": memberships.subscriptions,
   "subscription.coolingOff": memberships.coolingOff,
+  "subscription.pausing": { items: [] },
   // No notice asked for: the last day is the end of what is paid.
   "subscription.leaving": {
     items: [

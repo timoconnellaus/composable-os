@@ -51,6 +51,7 @@ import { asWaiting, moveFrom, waited } from "./health-wait.ts";
 import { followLeaving } from "./leaving.ts";
 import { queueSubscriptionMail } from "./leaving-mail.ts";
 import { storedLeaveTerms } from "./leaving-terms.ts";
+import { followPause } from "./pausing.ts";
 import { type PeriodTerms, planPart, recordPaidPeriod } from "./periods.ts";
 import { useTrial } from "./trial.ts";
 
@@ -401,7 +402,14 @@ export async function applySubscriptionEvent(
         const followed = terms
           ? { row: existing, planChanged: false }
           : followChange(ctx, existing, read, change);
-        row = await moveFromRead(ctx, existing, applied, followed.row, followed.planChanged);
+        const held = await followPause(
+          ctx,
+          existing,
+          applied,
+          change?.kind === "pause" ? change : null,
+          followed.row,
+        );
+        row = await moveFromRead(ctx, existing, applied, held, followed.planChanged);
         moved = true;
       }
     }
@@ -643,6 +651,7 @@ async function createFromCheckout(
     then_plan_id: null,
     then_plan_title: null,
     leave_terms: checkout.leave_terms,
+    pause_terms: checkout.pause_terms,
     starts_at: checkout.starts_at,
     stops_at: checkout.stops_at,
     contract_told: null,

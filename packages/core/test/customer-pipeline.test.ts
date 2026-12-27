@@ -300,6 +300,11 @@ describe("default closed (criterion 1)", () => {
       "subscription.list",
       // Stage 32a step 4 (ADR 0491): a customer's own continuation offers.
       "subscription.offer.mine",
+      // Stage 162 (ADR 2221): a member pauses their own inside the rules they agreed to.
+      "subscription.pause",
+      "subscription.pauseAsk",
+      "subscription.pauseUntil",
+      "subscription.pausing",
       // ADR 1750: a payer reads their own paid periods and a failing payment.
       "subscription.payments",
       "subscription.portal",
@@ -309,6 +314,7 @@ describe("default closed (criterion 1)", () => {
       "subscription.start",
       // Stage 165 (ADR 2250): a waiter's own yes or no to a place that came free.
       "subscription.startInApp",
+      "subscription.unpause",
       "waitlist.answer",
       // Stage 31a step 5 (ADR 0520): a waiter's own place in the queue.
       "waitlist.position",
@@ -929,6 +935,11 @@ describe("the closed handler context (ADR 0413)", () => {
       // Stage 161 (ADR 2212): a payer reads their last day and what is still to pay, first.
       "subscription.leaving",
       "subscription.offer.mine",
+      // Stage 162 (ADR 2221): a member pauses their own inside the rules they agreed to.
+      "subscription.pause",
+      "subscription.pauseAsk",
+      "subscription.pauseUntil",
+      "subscription.pausing",
       // ADR 1750: a payer reads their own paid periods and a failing payment.
       "subscription.payments",
       "subscription.portal",
@@ -937,6 +948,7 @@ describe("the closed handler context (ADR 0413)", () => {
       "subscription.resume",
       "subscription.start",
       "subscription.startInApp",
+      "subscription.unpause",
       // The check-in tablet (stage 169, ADR 2293): who a code is, their visit and their booking.
       "visit.arrive",
       // Stage 165 (ADR 2250): writes as the host, after the seam shows the waiter's own booking.

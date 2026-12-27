@@ -251,6 +251,7 @@ describe("places.mine with the fixture's menu and packs", () => {
     expect(answer.settings.find((s) => s.place === "members")?.entries.map((e) => e.ref)).toEqual([
       "memberships",
       "memberships.passtype",
+      "memberships.pausereason",
     ]);
     // Core's own set-up pages are the business's rules, under the place each is about: the
     // business as a whole first (General), orders under Payments, the inbox's categories under

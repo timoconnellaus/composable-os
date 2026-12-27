@@ -13,8 +13,7 @@
 //   subscription.portal   a customer                        the provider's portal: card, invoices
 //   subscription.change   staff (subscriptions:manage); a customer, their own: another plan
 //                         (an upgrade now, prorated; a downgrade from the next period)
-//   subscription.pause    staff (subscriptions:manage): the provider's pause, for a set time
-//   subscription.unpause  staff (subscriptions:manage): end a pause now, or withdraw one asked
+//   subscription.pausing, .pause, .unpause, .pauseUntil and the asks: subscription-pausing.ts
 //   subscription.coolingOff staff; a customer, their own: may it be cooled off, and how far one got
 //   subscription.payments staff; a customer, their own: its paid periods, and a failing payment
 //   subscription.coolOff  staff (subscriptions:manage); a customer, their own: end it now in its
@@ -33,7 +32,7 @@
 import { anywaySchema } from "@composable-os/sdk";
 import { z } from "zod";
 import { guestAcceptancesSchema } from "../agreements/enforce.ts";
-import { ConflictError, ForbiddenError } from "../errors.ts";
+import { ForbiddenError } from "../errors.ts";
 import { resumeTooOld } from "../family/too-old.ts";
 import { SUBSCRIPTION_STATES } from "../fields/subscription.ts";
 import { filterSchema } from "../filter.ts";
@@ -47,12 +46,7 @@ import {
   startedInApp,
 } from "../orders/in-app.ts";
 import { sweepProofs } from "../proof/store.ts";
-import {
-  requestPause,
-  requestPlanChange,
-  requestUnpause,
-  withdrawPlanChange,
-} from "../subscriptions/changes.ts";
+import { requestPlanChange, withdrawPlanChange } from "../subscriptions/changes.ts";
 import {
   coolingOffFor,
   coolOff,
@@ -76,8 +70,8 @@ import {
 } from "../subscriptions/subscriptions.ts";
 import { NO_TRIAL_REASONS } from "../subscriptions/trial.ts";
 import type { VisibleRecord } from "../visibility/records.ts";
-import { standing } from "../warnings/standing.ts";
 import { codeSchema } from "./order.ts";
+import { subscriptionPausingOperations } from "./subscription-pausing.ts";
 
 const subscriptionId = z.string().min(1).max(64).describe("Subscription id (sbs_…)");
 const when = z.string().nullable();
@@ -1124,91 +1118,6 @@ export const subscriptionChange = defineOperation({
   },
 });
 
-export const subscriptionPause = defineOperation({
-  name: "subscription.pause",
-  description:
-    "Pause a subscription for a set time (a membership frozen for an injury or travel): from now " +
-    "or a later moment until a moment, within the plan's shortest and longest pause. While it is " +
-    "paused the payment provider charges nothing, and what the subscription gives stops (no " +
-    "classes, no access); on the end date the provider resumes it and charges a new period, less " +
-    "the unused time of the period it was paused in. Only an active subscription not set to end, " +
-    "past its first shared payment day when it has one, on a plan that allows pauses, with no other change waiting. Staff only, with " +
-    "subscriptions:manage; a customer asks staff. Asked of the payment provider: the subscription " +
-    "shows it paused once the provider confirms. A person decides, not an AI assistant.",
-  input: z.object({
-    id: subscriptionId,
-    from: z
-      .string()
-      .max(40)
-      .optional()
-      .describe("When the pause starts (ISO 8601, later than now); left out: now"),
-    until: z.string().min(1).max(40).describe("When it ends and charging starts again (ISO 8601)"),
-    reason: z.string().trim().min(1).max(500).describe("Why (an injury, travel)"),
-  }),
-  output: z.object({
-    id: z.string(),
-    changeId: z.string(),
-    from: z.string().nullable(),
-    until: z.string(),
-    asked: z.enum(["sent", "pending", "unknown"]),
-    requested: z.literal(true),
-  }),
-  permission: "subscriptions:manage",
-  risk: "write",
-  audiences: ["staff"],
-  actors: ["human"],
-  mcp: { expose: false },
-  auditSummary: (output) => ({
-    subscriptionId: output.id,
-    changeId: output.changeId,
-    from: output.from,
-    until: output.until,
-  }),
-  async handler(input, ctx) {
-    const row = await subscriptionForChange(ctx, input.id);
-    return requestPause(ctx, row, input);
-  },
-});
-
-export const subscriptionUnpause = defineOperation({
-  name: "subscription.unpause",
-  description:
-    "End a subscription's pause now, before its date: the payment provider resumes it and charges " +
-    "a new period from today, and what it gives starts again once the provider confirms. Or " +
-    "withdraw a pause asked for later that has not started. Refused while a suspension stops " +
-    "their payments. Staff only, with " +
-    "subscriptions:manage. A person decides, not an AI assistant.",
-  input: z.object({
-    id: subscriptionId,
-    reason: z.string().trim().min(1).max(500).default("Back early").describe("Why"),
-  }),
-  output: z.object({
-    id: z.string(),
-    asked: z
-      .enum(["sent", "pending", "unknown"])
-      .describe(
-        "unknown: it may or may not have reached the provider; ask again if it stays paused",
-      ),
-    requested: z.literal(true),
-  }),
-  permission: "subscriptions:manage",
-  risk: "write",
-  audiences: ["staff"],
-  actors: ["human"],
-  mcp: { expose: false },
-  async handler(input, ctx) {
-    const row = await subscriptionForChange(ctx, input.id);
-    const holder = row.holder_person_id;
-    if (holder && (await standing(ctx.db, holder, ctx.now))) {
-      throw new ConflictError(
-        "They are suspended, which stops these payments. End the suspension on their page first.",
-        { subscription: row.id, rule: "suspended" },
-      );
-    }
-    return requestUnpause(ctx, row, input.reason);
-  },
-});
-
 export const subscriptionChangeWithdraw = defineOperation({
   name: "subscription.change.withdraw",
   description:
@@ -1523,8 +1432,7 @@ export const subscriptionOperations = [
   subscriptionResume,
   subscriptionPortal,
   subscriptionChange,
-  subscriptionPause,
-  subscriptionUnpause,
+  ...subscriptionPausingOperations,
   subscriptionChangeWithdraw,
   subscriptionCoolingOff,
   subscriptionPaymentsList,

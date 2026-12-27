@@ -8,7 +8,7 @@
 import { parseTemplate, type RoutineSendInput, renderTemplate } from "@composable-os/sdk";
 import { createTestHost } from "@composable-os/sdk/testing";
 import { describe, expect, it } from "vitest";
-import { bookedKind, passedOverChoice } from "../automations.ts";
+import { bookedKind, passedOverChoice, weeklyWord } from "../automations.ts";
 import bookings from "../index.ts";
 import { bookingsRoutineMail } from "../routine-mail.ts";
 
@@ -376,6 +376,9 @@ describe("the waitlist", () => {
     expect(passedOverChoice("no_uses_left")).toBe("noUsesLeft");
     expect(passedOverChoice("ended")).toBe("notLive");
     expect(passedOverChoice("not_live")).toBe("notLive");
+    expect(passedOverChoice("paused")).toBe("notLive");
+    // Someone whose membership is paused that week is not written to every week about it.
+    expect(weeklyWord("paused")).toBeNull();
     expect(passedOverChoice("not_covered")).toBe("notCovered");
     expect(passedOverChoice("anything else")).toBe("other");
     const h = host({
