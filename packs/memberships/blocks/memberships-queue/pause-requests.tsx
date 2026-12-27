@@ -131,7 +131,8 @@ function Answer({
     special: reason?.id ?? null,
   }).data?.items[0];
   const chosen = backOn ? item?.chosen : null;
-  const refusals = chosen?.refusals ?? [];
+  // That staff agree to every pause on this plan is what this answer is.
+  const refusals = (chosen?.refusals ?? []).filter((r) => r.rule !== "pause_staff");
   const name = request.personName ?? request.planTitle;
 
   async function say(allow: boolean) {
