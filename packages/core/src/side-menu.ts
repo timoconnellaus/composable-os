@@ -1,6 +1,6 @@
 // The one side menu (ADR 2700): the caller's areas, each with its pages, arranged from the places
-// `buildPlaces` already gave it. `places.mine` answers with it only for a business whose switch is
-// on (`sideMenuOn`, product.ts) and whose product has one.
+// `buildPlaces` already gave it. `places.mine` answers with it for a business whose product
+// has one.
 //
 // It decides no right. What it may show is `held`: for a pack's role, what its places hold and
 // nothing else (the app opens a pack role's addresses from those same places); for the rest, what

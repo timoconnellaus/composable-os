@@ -56,6 +56,8 @@ export const MODULE_STATE = {
   "apps/app/src/lib/live.ts#hub": ["call", BROWSER],
   "apps/app/src/lib/live.ts#liveKeys": ["call", BROWSER],
   "apps/app/src/lib/live.ts#keyListeners": ["call", BROWSER],
+  // What the open screens read, by the page's own QueryClient (ADR 2900).
+  "apps/app/src/lib/open-screens.ts#byClient": ["call", BROWSER],
   "apps/app/src/lib/scroll-memory.ts#offsets": ["call", BROWSER],
   "apps/app/src/routes/_app/settings/checklists.tsx#nextKey": ["call", BROWSER],
   "apps/app/src/routes/_app/settings/notes.tsx#nextRow": ["call", BROWSER],
@@ -428,10 +430,6 @@ export const MODULE_STATE = {
   "packages/core/src/product.ts#deployedProduct": [
     "independent",
     "the deployment's own product (its COS_PRODUCT var, or COS_PRESET), read only where no client scope is held: a single client; on a many-client host each client's comes from its scope",
-  ],
-  "packages/core/src/product.ts#deployedSideMenu": [
-    "independent",
-    "the deployment's own side menu switch (its COS_SIDE_MENU var, ADR 2700), read only where no client scope is held: a single client; on a many-client host each client's comes from its scope",
   ],
   "packages/core/src/product.ts#deployedDefinition": [
     "independent",

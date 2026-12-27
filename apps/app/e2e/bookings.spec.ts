@@ -35,6 +35,7 @@ import {
   runMinuteCron,
   sentMail,
 } from "./integration-helpers.ts";
+import { byName } from "./names.ts";
 
 async function op<T>(
   request: APIRequestContext,
@@ -444,7 +445,7 @@ test("the desk cancels a place from a class's sheet, and books someone onto its 
   await expect(sheet.getByText(first.name)).toBeVisible();
   // Beside the panel the week stays readable at a laptop's width (the owner, 2026-12-18): its title
   // on one line, and nothing on a class cut off.
-  const title = week.getByRole("heading", { name: /^Week of/ });
+  const title = week.getByTestId("page-header").getByText(/^Week of/);
   expect(
     await title.evaluate((h) => h.clientHeight / Number.parseFloat(getComputedStyle(h).lineHeight)),
   ).toBeLessThan(1.5);
@@ -549,10 +550,8 @@ test("a coach's day: their places, ticking today's names, booking someone in on 
     const watch = watchRefusals(coach.page);
     await open(coach.page, "/");
     await expect(coach.page.locator('[data-shell="fixed-role"]')).toBeVisible();
-    // Its menu is the host's places for it, each once, in slices (stage 86): the fixture's
-    // Bookings first, then a slice for each place an installed pack suggests that the product does
-    // not hold. On Today its sidebar is the places across; with one slice, Today and that slice's
-    // places come first (no links across the top, U29).
+    // What it may open is the host's places for it, each once, and its side menu is made of them
+    // (ADR 2700): the areas the fixture gives a coach.
     const mine = await op<{
       places: {
         key: string;
@@ -562,21 +561,15 @@ test("a coach's day: their places, ticking today's names, booking someone in on 
       landing: string | null;
       slices: { key: string; places: string[] }[];
       across: string[];
+      side: { areas: { key: string; label: string }[] };
     }>(coach.page.request, "places.mine", {});
     expect(mine.slices[0]?.key).toBe("bookings");
     const placed = [mine.landing, ...mine.slices.flatMap((s) => s.places), ...mine.across];
     expect([...placed].sort()).toEqual(mine.places.map((p) => p.key).sort());
-    const label = (key: string | null) => mine.places.find((p) => p.key === key)?.label ?? "";
-    const sidebar =
-      mine.slices.length > 1
-        ? mine.across
-        : [mine.landing, ...(mine.slices[0]?.places ?? []), ...mine.across];
-    await expect(
-      coach.page
-        .getByLabel("Main navigation")
-        .locator('[data-testid^="place-nav-"]')
-        .getByRole("link"),
-    ).toHaveText(sidebar.map(label));
+    const areas = byName(coach.page, "part:side-areas");
+    for (const area of mine.side.areas) {
+      await expect(byName(areas, `part:side-area-${area.key}`)).toContainText(area.label);
+    }
     const routes = mine.places.flatMap((p) => p.tabs.flatMap((t) => t.parts.map((x) => x.route)));
     // No record list (a small shell has none, ADR 0660). Programs holds only what a coach uses,
     // the bank and the builder (ADR 1001).
@@ -592,8 +585,7 @@ test("a coach's day: their places, ticking today's names, booking someone in on 
       }
       throw new Error(`no place holds ${route}`);
     };
-    // No search, assistant or notifications in its shell.
-    await expect(coach.page.getByTestId("open-palette")).toHaveCount(0);
+    // No assistant in its shell.
     await expect(coach.page.getByTestId("open-assistant")).toHaveCount(0);
 
     // Today's class: tick who came.

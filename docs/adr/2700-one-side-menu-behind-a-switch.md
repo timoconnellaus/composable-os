@@ -96,6 +96,14 @@ its staff must see no change until the business chooses it.
     pages. Lines are newest first, or oldest first for a page of things that wait (`oldest`), by
     the date each list says (`at`). A column that no list the person may read fills isn't drawn.
 
+**Amended 2026-12-27: there is no switch.** The owner: "Push the side menu not as a switch. I don't
+know why it was a feature toggle to begin with."
+
+16. **Every business whose product has a side menu has it.** `COS_SIDE_MENU` is ignored, whatever it
+    holds; the setting is still accepted, so a client with it stored upgrades as before. This
+    replaces point 6 and what the points above and below say of the switch being off. The frame it
+    replaces is still drawn for a product with no side menu.
+
 ## Consequences
 
 - With the switch off the answer has no `side` and is otherwise the same, which a test holds for
