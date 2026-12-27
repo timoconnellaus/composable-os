@@ -23,11 +23,13 @@ import {
   type Session,
   type SetTarget,
   sourceWeek,
+  type Warmup,
   type Week,
 } from "../layout.ts";
 import { t } from "../messages/en.ts";
 import { WEEKDAYS } from "../timetable.ts";
 import { dayName, restText } from "./builder.ts";
+import { equal, mergePrograms } from "./merge.ts";
 
 /** The most weeks a program holds (the schema's), for a screen that adds them. */
 export { MAX_WEEKS } from "../layout.ts";
@@ -408,6 +410,87 @@ export function copySessionInto(
   if (source.warmup) target.warmup = clone(source.warmup);
   else delete target.warmup;
   return copy;
+}
+
+/** Whether a session has anything written in it for a copy to go over. */
+export function sessionFilled(session: Session | undefined): boolean {
+  return Boolean(session && (session.blocks.length > 0 || warmupFilled(session.warmup)));
+}
+
+/** Whether a warm-up is more than an empty card. */
+export function warmupFilled(warmup: Warmup | undefined): boolean {
+  return Boolean(warmup && (warmup.saved || warmup.text?.trim() || warmup.exercises?.length));
+}
+
+/** What a set counts, for whether another exercise's sets are counted the same way. */
+const counts = (set: SetTarget): Counted =>
+  set.kind === "max" ? set.of : set.kind === "hold" ? "time" : set.kind;
+
+/** The old card's sets for a new exercise: the same, or counted its way with the same loads and rest. */
+function setsKept(old: readonly SetTarget[], next: readonly SetTarget[]): SetTarget[] {
+  const like = next[0];
+  if (!old.length || !like) return clone([...next]);
+  return old.map((set) => {
+    if (counts(set) === counts(like)) return clone(set);
+    const { load: _l, percent: _p, rpe: _e, rest: _r, ...count } = like;
+    const { load, percent, rpe, rest } = set;
+    return {
+      ...count,
+      ...(load === undefined ? {} : { load }),
+      ...(percent === undefined || like.kind === "distance" ? {} : { percent }),
+      ...(rpe === undefined ? {} : { rpe }),
+      ...(rest === undefined ? {} : { rest }),
+    } as SetTarget;
+  });
+}
+
+/**
+ * The card that takes a card's place (Replace exercise): the new exercise with the old one's sets,
+ * weights, rest and notes. One counted another way (reps, now a hold) keeps the number of sets, the
+ * weights and the rest, and loses what was written of the old count (`rx`). From a card of levels
+ * or a progression it is the first level's that are kept.
+ */
+export function replacement(old: Item, next: Item): Item {
+  const [first] =
+    old.kind === "progression" ? old.levels : old.kind === "all" ? old.exercises : levelsOf(old);
+  if (!first) return next;
+  const notes: { notes?: NonNullable<Item["notes"]> } = old.notes
+    ? { notes: clone(old.notes) }
+    : {};
+  const into = <T extends { sets: SetTarget[] }>(to: T): T => {
+    const {
+      exercise: _x,
+      level: _n,
+      sets,
+      rx,
+      ...rest
+    } = clone(first) as Prescription & {
+      level?: number;
+    };
+    const kept = setsKept(sets, to.sets);
+    return { ...to, ...rest, ...(rx !== undefined && same(kept, sets) ? { rx } : {}), sets: kept };
+  };
+  if (next.kind === "progression") {
+    // A level has no place for the coach's own note, so it goes on the card.
+    const { sets, rx, note, coachNote } = first as Prescription;
+    const plain = { sets, ...(rx === undefined ? {} : { rx }), ...(note ? { note } : {}) };
+    const own = coachNote ? [...(notes.notes ?? []), { ...coachNote }].slice(0, 10) : undefined;
+    const levels = next.levels.map((l) => ({ ...l, ...clone(plain) }));
+    return { ...next, ...notes, ...(own ? { notes: own } : {}), levels };
+  }
+  if (next.kind !== "all" || !next.exercises[0]) return next;
+  // What is done beside it on the same card stays.
+  const beside =
+    old.kind === "all"
+      ? clone(old.exercises.slice(1))
+      : old.kind === "levels"
+        ? clone(old.exercises ?? []).slice(0, 4)
+        : [];
+  return { ...next, ...notes, exercises: [into(next.exercises[0]), ...beside] };
+}
+
+function levelsOf(item: Extract<Item, { kind: "levels" }>): Prescription[] {
+  return item.levels.flatMap(levelExercises);
 }
 
 function moveIn<T>(list: readonly T[], from: number, to: number): T[] {
@@ -921,6 +1004,46 @@ export function redo<T>(stack: UndoStack<T>): UndoStack<T> {
   const next = stack.future[0];
   if (!next) return stack;
   return { present: next.after, past: [...stack.past, next], future: stack.future.slice(1) };
+}
+
+/**
+ * The stack when the working copy became `doc` by no edit of the coach's: what was saved somewhere
+ * else came in. Each step is put on top of that, so undo takes back the coach's own change and not
+ * the other's; one the other's change is in the way of is dropped, with the steps beyond it.
+ */
+export function rebaseUndo<T extends { layout: Layout }>(
+  stack: UndoStack<T>,
+  doc: T,
+): UndoStack<T> {
+  if (equal(stack.present, doc)) return stack;
+  const over = (
+    steps: Done<T>[],
+    beyond: (step: Done<T>) => T,
+    made: (from: T, to: T) => object,
+  ) => {
+    const out: Done<T>[] = [];
+    let from = doc;
+    for (const step of steps) {
+      const { value, clash } = mergePrograms(stack.present, beyond(step), doc);
+      if (clash) break;
+      if (!equal(value, from)) out.push({ ...step, ...made(from, value) });
+      from = value;
+    }
+    return out;
+  };
+  return {
+    present: doc,
+    past: over(
+      [...stack.past].reverse(),
+      (step) => step.before,
+      (after, before) => ({ before, after }),
+    ).reverse(),
+    future: over(
+      stack.future,
+      (step) => step.after,
+      (before, after) => ({ before, after }),
+    ),
+  };
 }
 
 /** The undo button's tooltip: `Undo Compression lift 8 → 10`; null with nothing to undo. */

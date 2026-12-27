@@ -8,6 +8,7 @@ import { fieldStorage, objectTableOf } from "../extensions/schema.ts";
 import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import type { HandlerContext } from "../operation.ts";
+import { deleteMemberFilesOf } from "../photos/store.ts";
 import { assertNotInUse } from "../records/document-rules.ts";
 import { assertMayChangeGatedStages } from "../records/host-facts.ts";
 import { queueStillInState } from "../records/still-in-state.ts";
@@ -16,7 +17,7 @@ import { guardStatement } from "../recurring/bookkeeping.ts";
 import { claimedOn, seriesChanged } from "../recurring/index.ts";
 import { assertHolderTrashable, staffedReleased } from "../staffing/index.ts";
 import { assertNothingCountedAs } from "../stock/counted-as.ts";
-import { assertPrivateWriter } from "../visibility/index.ts";
+import { assertPrivateWriter, isPrivateRecord } from "../visibility/index.ts";
 import { loadRecord, snapshot } from "./record-shape.ts";
 
 /**
@@ -161,8 +162,8 @@ export async function assertHolderTrashRule(
 export async function trashRecord(ctx: HandlerContext, object: ObjectDefinition, id: string) {
   const before = await loadRecord(ctx, object, id);
   if (!before) throw new NotFoundError(object.name, id);
-  // A private record is its customer's to remove (ADR 2030).
-  assertPrivateWriter(ctx, object, before.values);
+  // A private record is its customer's to remove (ADR 2030), or who looks after them's (ADR 2320).
+  await assertPrivateWriter(ctx, object, before.values);
   assertMayChangeGatedStages(ctx, object, undefined);
   // Places people have paid for keep their record out of Trash (ADR 0431), and so does a use
   // a spender holds (ADR 0493).
@@ -211,6 +212,8 @@ export async function trashRecord(ctx: HandlerContext, object: ObjectDefinition,
     // A holder in the Trash cannot be spent: its terms follow the record (ADR 0493).
     ...(await holderTrash(ctx, object, id)),
   );
+  // Nobody restores a private record, so its files go at once, not a day later (ADR 2320).
+  if (isPrivateRecord(object, before.values)) deleteMemberFilesOf(ctx, object, id);
   ctx.recordChange({
     object: object.name,
     id,

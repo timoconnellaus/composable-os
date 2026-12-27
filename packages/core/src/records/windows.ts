@@ -17,14 +17,17 @@ import { type HeldCache, heldCache, heldTerms } from "../allowance/held.ts";
 import { registryFieldName } from "../extensions/naming.ts";
 import { getObject } from "../fields/index.ts";
 import type {
+  NightNumberDefinition,
   ObjectDefinition,
   WindowBoundDefinition,
   WindowDefinition,
   WindowNumberDefinition,
 } from "../fields/types.ts";
+import { locationOfRecord } from "../locations/index.ts";
+import { byLocationFields, recordAt, valuesAt } from "../locations/values.ts";
 import type { HandlerContext } from "../operation.ts";
 import { loadGeneralSettings } from "../settings.ts";
-import { localDaysBefore } from "../time/local.ts";
+import { localDaysBefore, localParts } from "../time/local.ts";
 import { type Reader, visibleSource } from "../visibility/index.ts";
 
 /**
@@ -35,6 +38,8 @@ export interface PathReader {
   read(path: string): Promise<unknown>;
   /** The declaring extension's setting: its stored value, else its declared default. */
   setting(name: string): Promise<unknown>;
+  /** The location the record is at (ADR 0911), or null: whose own values are read (ADR 2280). */
+  location(): Promise<string | null>;
   /**
    * What the record's Person holds that covers it says for a window's number (ADR 2130): one entry
    * for each holder, null where it says nothing; empty when they hold nothing that covers it.
@@ -44,12 +49,12 @@ export interface PathReader {
 
 /**
  * What readers of one call share, so that judging a page of records reads each class type, plan
- * and setting once.
+ * and setting once at each location (ADR 2280).
  */
 export interface ReadCache {
-  /** Records read through a relation, by object and id. */
+  /** Records read through a relation, by object, id and, where they can differ, location. */
   readonly records: Map<string, Promise<Record<string, unknown> | null>>;
-  /** Each extension's settings. */
+  /** Each extension's settings, by extension and location. */
   readonly settings: Map<string, Promise<Record<string, unknown>>>;
   readonly held: HeldCache;
 }
@@ -62,6 +67,9 @@ export function readCache(): ReadCache {
  * A reader over `after` (the record as the write leaves it) for `object`, reading each record
  * once. Every field a path names is the declaring extension's (the SDK checks it): on another
  * extension's object, the field this extension adds to it (`<extension>.<field>` in the registry).
+ *
+ * A related record and a setting are read as they are at the record's location (ADR 2280): the
+ * class type of a class at Harbour Road with Harbour Road's own numbers, where it has any.
  */
 export function pathReader(
   ctx: Reader,
@@ -71,8 +79,15 @@ export function pathReader(
 ): PathReader {
   const ext = object.extension;
   const { records } = cache;
-  const load = (target: ObjectDefinition, id: string) => {
-    const key = `${target.name}:${id}`;
+  let at: Promise<string | null> | undefined;
+  const location = () => {
+    at ??= locationOfRecord(ctx, object, after);
+    return at;
+  };
+  const load = async (target: ObjectDefinition, id: string) => {
+    // Only what can differ asks where the record is.
+    const where = byLocationFields(target).length ? await location() : null;
+    const key = where ? `${target.name}:${id}@${where}` : `${target.name}:${id}`;
     const cached = records.get(key);
     if (cached) return cached;
     const promise = (async () => {
@@ -90,7 +105,7 @@ export function pathReader(
           values[field.name] = stored[field.column];
         }
       }
-      return values;
+      return where ? recordAt(ctx.db, target, id, values, where) : values;
     })();
     records.set(key, promise);
     return promise;
@@ -98,10 +113,22 @@ export function pathReader(
   /** A field's registry name on `on`: this extension's own name there. */
   const nameOn = (on: ObjectDefinition, local: string) =>
     ext ? registryFieldName(ext, on.name, local) : local;
+  let settings: Promise<Record<string, unknown>> | undefined;
   const loadSettings = () => {
     if (!ext) return Promise.resolve<Record<string, unknown>>({});
-    const settings = cache.settings.get(ext) ?? extensionSettingValues(ctx.db, ext);
-    cache.settings.set(ext, settings);
+    const usual = cache.settings.get(ext) ?? extensionSettingValues(ctx.db, ext);
+    cache.settings.set(ext, usual);
+    settings ??= location().then((where) => {
+      if (!where) return usual;
+      const key = `${ext}@${where}`;
+      const known =
+        cache.settings.get(key) ??
+        Promise.all([usual, valuesAt(ctx.db, { owner: ext, record: "" }, where)]).then(
+          ([values, own]) => ({ ...values, ...own }),
+        );
+      cache.settings.set(key, known);
+      return known;
+    });
     return settings;
   };
   return {
@@ -127,6 +154,7 @@ export function pathReader(
     async setting(name) {
       return (await loadSettings())[name] ?? null;
     },
+    location,
     held(term) {
       return heldTerms(ctx, object, after, term, cache.held);
     },
@@ -209,7 +237,7 @@ export async function boundMoment(
  * One of a bound's numbers, or null when it cannot be worked out. `longest` picks the one that gives
  * the longer window, of two (ADR 2130).
  */
-async function windowNumber(
+export async function windowNumber(
   reader: PathReader,
   value: WindowNumberDefinition | undefined,
   longest: (a: number, b: number) => number,
@@ -289,11 +317,18 @@ export async function boundFrom(
   if (days === null || minutes === null) return null;
   const minuteOfDay = b.atMinute === undefined ? null : await dayTime(reader, b.atMinute);
   if (minuteOfDay === UNREADABLE) return null;
+  const later = b.orLater === undefined ? null : await reader.read(b.orLater);
+  if (later === UNREADABLE) return null;
+  const laterMs = typeof later === "string" ? Date.parse(later) : Number.NaN;
+  // A later moment of the record's own stands instead of the one worked out (ADR 2253).
+  const orLater = (moment: number) => (laterMs > moment ? laterMs : moment);
   const whole = Math.trunc(days);
   // Half a day is twelve hours: with a clock time of its own, only the whole days count.
   const partOfDay = minuteOfDay === null ? (days - whole) * 1440 : 0;
   const less = Math.round((minutes + partOfDay) * 60_000);
-  if (whole === 0 && minuteOfDay === null) return (instant) => instant - less;
+  const night = b.nightBefore ? await nightOf(reader, b.nightBefore) : null;
+  if (night === UNREADABLE) return null;
+  if (whole === 0 && minuteOfDay === null && !night) return (instant) => orLater(instant - less);
   const zoneValue = b.zone ? await reader.read(b.zone) : null;
   // An empty zone is the organisation's (ADR 0507); an unreadable one is not known.
   if (zoneValue === UNREADABLE) return null;
@@ -302,13 +337,43 @@ export async function boundFrom(
       ? zoneValue
       : (await loadGeneralSettings(ctx.db)).timezone;
   return (instant) => {
+    if (night) {
+      const local = localParts(instant, zone);
+      if (local.hour * 60 + local.minute < night.startsBefore) {
+        return orLater(localDaysBefore(instant, 1, zone, night.at));
+      }
+      if (whole === 0 && minuteOfDay === null) return orLater(instant - less);
+    }
     const at = localDaysBefore(instant, whole, zone, minuteOfDay);
     // On the day itself at a time that is after it: the day before, or it would never open.
     if (minuteOfDay !== null && whole >= 0 && at >= instant) {
-      return localDaysBefore(instant, whole + 1, zone, minuteOfDay) - less;
+      return orLater(localDaysBefore(instant, whole + 1, zone, minuteOfDay) - less);
     }
-    return at - less;
+    return orLater(at - less);
   };
+}
+
+/**
+ * The clock times of a bound's `nightBefore` (ADR 2241), or null when it does not apply: the
+ * record's own two, else the settings', which give way to a time before the record's kind has of its
+ * own (`unless`).
+ */
+async function nightOf(
+  reader: PathReader,
+  def: NonNullable<Exclude<WindowBoundDefinition, string>["nightBefore"]>,
+): Promise<{ startsBefore: number; at: number } | null | typeof UNREADABLE> {
+  const both = async (read: (n: NightNumberDefinition) => Promise<unknown>) => {
+    const raw = [await read(def.startsBefore), await read(def.at)];
+    if (raw.includes(UNREADABLE)) return UNREADABLE;
+    const [startsBefore = null, at = null] = raw.map(asNumber);
+    return startsBefore === null || at === null ? null : { startsBefore, at };
+  };
+  const own = await both(async (n) => (n.field ? reader.read(n.field) : null));
+  if (own) return own;
+  const unless = def.unless ? await reader.read(def.unless) : null;
+  if (unless === UNREADABLE) return UNREADABLE;
+  if (asNumber(unless) !== null) return null;
+  return both(async (n) => (n.setting ? reader.setting(n.setting) : null));
 }
 
 /** A bound's own time of day, in minutes from midnight; null when it has none (the same time). */

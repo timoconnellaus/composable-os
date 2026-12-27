@@ -104,6 +104,15 @@ export const manifestSchema = z.object({
            * empty by default (pay from the roster). A pay holder's: needs `pays`.
            */
           recordedFrom: z.string().max(64).optional(),
+          /**
+           * What a certificate that has run out does (stage 186, ADR 2460): a select of `warn` and
+           * `block`, `warn` by default. `block`: its person can't be put on work that needs it.
+           */
+          certificateRule: z.string().max(64).optional(),
+          /** Days before a certificate ends its first reminder goes (0: none). A number. */
+          certificateRemindFirst: z.string().max(64).optional(),
+          /** Days before a certificate ends its last reminder goes (0: none). A number. */
+          certificateRemindLast: z.string().max(64).optional(),
         })
         .strict()
         .optional(),

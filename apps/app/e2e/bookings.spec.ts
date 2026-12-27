@@ -35,6 +35,7 @@ import {
   runMinuteCron,
   sentMail,
 } from "./integration-helpers.ts";
+import { byName } from "./names.ts";
 
 async function op<T>(
   request: APIRequestContext,
@@ -189,7 +190,7 @@ test("a member books a class from the timetable and cancels it in time", async (
 
     // Cancel: the host says it is in time, then cancels it, and the use is back.
     await timetable.getByRole("button", { name: `Cancel ${klass.name}` }).click();
-    await expect(timetable.getByText("Cancelling now is in time")).toBeVisible();
+    await expect(timetable.getByText("Cancelling now is free")).toBeVisible();
     await timetable.getByRole("button", { name: "Confirm cancel" }).click();
     await expect(timetable.getByRole("status")).toContainText("The class is back");
     await expect.poll(left).toBe(3);
@@ -444,7 +445,7 @@ test("the desk cancels a place from a class's sheet, and books someone onto its 
   await expect(sheet.getByText(first.name)).toBeVisible();
   // Beside the panel the week stays readable at a laptop's width (the owner, 2026-12-18): its title
   // on one line, and nothing on a class cut off.
-  const title = week.getByRole("heading", { name: /^Week of/ });
+  const title = week.getByTestId("page-header").getByText(/^Week of/);
   expect(
     await title.evaluate((h) => h.clientHeight / Number.parseFloat(getComputedStyle(h).lineHeight)),
   ).toBeLessThan(1.5);
@@ -466,7 +467,7 @@ test("the desk cancels a place from a class's sheet, and books someone onto its 
   await sheet.getByRole("button", { name: `${booked.name}: move or cancel` }).click();
   await page.getByRole("menuitem", { name: "Cancel place" }).click();
   const ask = page.getByRole("alertdialog", { name: `Cancel ${booked.name}'s place?` });
-  await expect(ask).toContainText(`goes to ${first.name}, 1st on the waitlist`);
+  await expect(ask).toContainText(`${first.name} is next in line`);
   await ask.getByRole("button", { name: "Cancel place" }).click();
   await expect(ask).toHaveCount(0);
   // The host gives the place to the first waiting on its minute cron (local dev has no ticks).
@@ -534,10 +535,12 @@ test("a coach's day: their places, ticking today's names, booking someone in on 
   // With Bookings and Programs both installed (the global setup), an admin gives one Coach, not
   // one per pack (ADR 0990, UI rule U13), described by every pack's part.
   await open(page, "/settings/users");
-  await page.getByLabel("Fixed role", { exact: true }).click();
-  await expect(page.getByRole("option", { name: "Staff member", exact: true })).toHaveCount(1);
-  await page.getByRole("option", { name: "Staff member", exact: true }).click();
-  await expect(page.getByText(/^Classes: .* Clients: /)).toBeVisible();
+  const invite = page.getByRole("form", { name: "Invite someone" });
+  const staffMember = invite.getByRole("radio", { name: /^Staff member/ });
+  await expect(staffMember).toHaveCount(1);
+  await staffMember.click();
+  await expect(staffMember).toBeChecked();
+  await expect(invite.getByText(/^Classes: .* Clients: /)).toBeVisible();
   // Given Programs' spelling of it, the account holds the one coach role.
   const coach = await staffAccount(browser, page, baseURL ?? "", unique("Coach "), {
     packRole: "programs.staffmember",
@@ -547,10 +550,8 @@ test("a coach's day: their places, ticking today's names, booking someone in on 
     const watch = watchRefusals(coach.page);
     await open(coach.page, "/");
     await expect(coach.page.locator('[data-shell="fixed-role"]')).toBeVisible();
-    // Its menu is the host's places for it, each once, in slices (stage 86): the fixture's
-    // Bookings first, then a slice for each place an installed pack suggests that the product does
-    // not hold. On Today its sidebar is the places across; with one slice, Today and that slice's
-    // places come first (no links across the top, U29).
+    // What it may open is the host's places for it, each once, and its side menu is made of them
+    // (ADR 2700): the areas the fixture gives a coach.
     const mine = await op<{
       places: {
         key: string;
@@ -560,21 +561,15 @@ test("a coach's day: their places, ticking today's names, booking someone in on 
       landing: string | null;
       slices: { key: string; places: string[] }[];
       across: string[];
+      side: { areas: { key: string; label: string }[] };
     }>(coach.page.request, "places.mine", {});
     expect(mine.slices[0]?.key).toBe("bookings");
     const placed = [mine.landing, ...mine.slices.flatMap((s) => s.places), ...mine.across];
     expect([...placed].sort()).toEqual(mine.places.map((p) => p.key).sort());
-    const label = (key: string | null) => mine.places.find((p) => p.key === key)?.label ?? "";
-    const sidebar =
-      mine.slices.length > 1
-        ? mine.across
-        : [mine.landing, ...(mine.slices[0]?.places ?? []), ...mine.across];
-    await expect(
-      coach.page
-        .getByLabel("Main navigation")
-        .locator('[data-testid^="place-nav-"]')
-        .getByRole("link"),
-    ).toHaveText(sidebar.map(label));
+    const areas = byName(coach.page, "part:side-areas");
+    for (const area of mine.side.areas) {
+      await expect(byName(areas, `part:side-area-${area.key}`)).toContainText(area.label);
+    }
     const routes = mine.places.flatMap((p) => p.tabs.flatMap((t) => t.parts.map((x) => x.route)));
     // No record list (a small shell has none, ADR 0660). Programs holds only what a coach uses,
     // the bank and the builder (ADR 1001).
@@ -590,8 +585,7 @@ test("a coach's day: their places, ticking today's names, booking someone in on 
       }
       throw new Error(`no place holds ${route}`);
     };
-    // No search, assistant or notifications in its shell.
-    await expect(coach.page.getByTestId("open-palette")).toHaveCount(0);
+    // No assistant in its shell.
     await expect(coach.page.getByTestId("open-assistant")).toHaveCount(0);
 
     // Today's class: tick who came.
@@ -788,7 +782,7 @@ test("staff link a parent to their child, and the parent books the child a class
     await memberPage.goto(block("bookings-timetable", "Timetable"));
     const timetable = memberPage.getByRole("region", { name: "Timetable" });
     await onItsDay(timetable, klass.startsAt);
-    await choose(timetable.getByLabel("Booking for"), childName);
+    await choose(timetable.getByLabel("Who is it for?"), childName);
     await timetable.getByRole("button", { name: `Book ${klass.name}` }).click();
     await expect(timetable.getByRole("status")).toContainText(
       `Booked for ${childName}: ${klass.name}`,
@@ -805,7 +799,7 @@ test("staff link a parent to their child, and the parent books the child a class
     ]);
     // Seen as the child's: Cancel shows for the child, Book for the parent themselves.
     await expect(timetable.getByRole("button", { name: `Cancel ${klass.name}` })).toBeVisible();
-    await choose(timetable.getByLabel("Booking for"), "Me", { exact: true });
+    await choose(timetable.getByLabel("Who is it for?"), "Me", { exact: true });
     await expect(timetable.getByRole("button", { name: `Book ${klass.name}` })).toBeVisible();
     // A cancel the parent starts for themselves is not carried over to the child's booking of
     // the same class: switching whom they book for asks again.
@@ -814,7 +808,7 @@ test("staff link a parent to their child, and the parent books the child a class
     await expect(timetable.getByRole("status")).toContainText(`Booked: ${klass.name}`);
     await timetable.getByRole("button", { name: `Cancel ${klass.name}` }).click();
     await expect(timetable.getByRole("button", { name: "Confirm cancel" })).toBeVisible();
-    await choose(timetable.getByLabel("Booking for"), childName);
+    await choose(timetable.getByLabel("Who is it for?"), childName);
     await expect(timetable.getByRole("button", { name: `Cancel ${klass.name}` })).toBeVisible();
     await expect(timetable.getByRole("button", { name: "Confirm cancel" })).toHaveCount(0);
     await member.close();

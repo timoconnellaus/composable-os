@@ -7,7 +7,15 @@
 // react-native-qrcode-svg), and TrainingTab's `DemoVideo`, `onRestDone` and `onHoldDone` play an
 // exercise's video and buzz. `storage` (getItem and setItem, for example AsyncStorage) keeps what a
 // member filters classes by; without it the filter lasts while the app is open.
-import { createChatsHooks, createDoorHooks, createOpeningHoursHooks } from "@composable-os/client";
+import {
+  createChatsHooks,
+  createDoorHooks,
+  createHealthHooks,
+  createLocationHooks,
+  createOpeningHoursHooks,
+  createPayInAppHooks,
+  createPhotosHooks,
+} from "@composable-os/client";
 import { createBookingsHooks } from "@composable-os/pack-bookings/client";
 import {
   createCommunityHooks,
@@ -16,39 +24,56 @@ import {
 } from "@composable-os/pack-community/client";
 import { createContentHooks } from "@composable-os/pack-content/client";
 import { createLevelsHooks } from "@composable-os/pack-levels/client";
+import { createMembershipsHooks } from "@composable-os/pack-memberships/client";
+import { t } from "@composable-os/pack-memberships/messages";
 import { createProgramsHooks } from "@composable-os/pack-programs/client";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { Linking } from "react-native";
 import { type AppParts, useAccount } from "./account.tsx";
 import { calendarTab } from "./blocks/bookings-native-calendar/calendar-tab.tsx";
+import { coachesParts, useCoachPages } from "./blocks/bookings-native-coaches/coaches-part.tsx";
 import { type MemberTab, memberTabs } from "./blocks/bookings-native-member-app/member-app.tsx";
 import { oneToOneOpener } from "./blocks/bookings-native-one-to-ones/calendar-opener.tsx";
 import { useOneToOnesPart } from "./blocks/bookings-native-one-to-ones/one-to-ones-part.tsx";
 import { roomOpener } from "./blocks/bookings-native-rooms/calendar-opener.tsx";
 import { useRoomsPart } from "./blocks/bookings-native-rooms/rooms-part.tsx";
 import { chatsPart } from "./blocks/community-native-chats/chats-part.tsx";
-import { newsPart } from "./blocks/content-native-news/news-part.tsx";
+import { communityPart } from "./blocks/community-native-feed/feed-screen.tsx";
+import { useSeenRow } from "./blocks/community-native-seen/seen-screen.tsx";
+import { newsOpener } from "./blocks/content-native-news/news-part.tsx";
 import { levelsPart } from "./blocks/levels-native-mine/my-levels.tsx";
+import { PlansScreen } from "./blocks/memberships-native-plans/plans-screen.tsx";
 import type { AppTab } from "./blocks/native-app/app-shell.tsx";
+import { letterFormOpener } from "./blocks/native-health/letter-form.ts";
+import { photoDevice, savePhoto } from "./blocks/native-photos/device.ts";
+import { openFile } from "./blocks/native-photos/open-file.ts";
 import { TrainingTab } from "./blocks/programs-native-training/training-tab.tsx";
 import { addToPhone } from "./calendar.ts";
 import { chatOutbox } from "./chats.ts";
+import { keptAs } from "./kept.ts";
+import { lastLocation } from "./last-location.ts";
+import { paySheet } from "./pay-sheet.ts";
 
 export type TabKey = MemberTab;
 
 /** Every tab's key, for a link into the app. */
 export const TAB_KEYS: readonly TabKey[] = ["home", "book", "calendar", "training", "account"];
 
+/** The tab the plans open from, for the way back. */
+const ACCOUNT = "Account";
+
 /** The React functions the packs' hooks are made with: at module level, so they are made once. */
 const react = { useQuery, useMutation, useState, useEffect };
 
 export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabKey>[]] {
-  const { session, mediaUrl } = app;
+  const { session, hostUrl, mediaUrl } = app;
   const account = useAccount(app);
   const hooks = useMemo(
     () => ({
       bookings: createBookingsHooks(react, session.api),
+      // Home opens on the last posts it read when there is no signal.
+      community: createCommunityHooks(react, session.api, keptAs("home")),
       content: createContentHooks(react, session.api),
       chats: {
         chats: {
@@ -59,53 +84,128 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
         outbox: chatOutbox(session, { group: sendToGroup(session.api) }),
       },
       levels: createLevelsHooks(react, session.api),
+      memberships: createMembershipsHooks(react, session.api),
       programs: createProgramsHooks(react, session.api),
       hours: createOpeningHoursHooks(react, session.api),
+      locations: createLocationHooks(react, session.api),
       door: createDoorHooks(react, session.api),
+      photos: {
+        hooks: createPhotosHooks(react, session.api, session.photos),
+        device: photoDevice,
+        upload: session.sendPhoto,
+        onSave: savePhoto,
+      },
+      health: createHealthHooks(react, session.api),
+      // Paying by card for what is used in person: a room, a class, a session, a pass, a plan. Whether
+      // the business takes cards in the app is its own setting (Settings, Orders).
+      pay: { hooks: createPayInAppHooks(react, session.api), sheet: paySheet },
     }),
     [session],
   );
+  // A page about each coach, opened from Home, a class and a one to one.
+  const coaches = useCoachPages({
+    bookings: hooks.bookings,
+    agreements: account.agreements,
+    mediaUrl,
+  });
+  // Their picture, the name others see and where they choose to be shown: none for a child.
+  const seen = useSeenRow(hooks);
   // What a member books with one coach: beside the classes under Book, once the business offers one.
   const oneToOnes = useOneToOnesPart({
     bookings: hooks.bookings,
     agreements: account.agreements,
     mediaUrl,
+    coaches,
+    pay: hooks.pay,
   });
   // A sauna, a studio, a court: beside them once the business opens one to its members.
   const rooms = useRoomsPart({
     bookings: hooks.bookings,
     agreements: account.agreements,
     mediaUrl,
+    pay: hooks.pay,
   });
+  // The picture or PDF kept with a body scan: private, a PDF opened with the phone's share sheet.
+  const files = useMemo(() => ({ ...hooks.photos, onOpenFile: openFile }), [hooks]);
+  // A doctor's letter, sent from the phone's camera or files to the staff who may read it.
+  const health = useMemo(
+    () => ({
+      health: hooks.health,
+      device: photoDevice,
+      upload: session.sendPhoto,
+      onLetterForm: letterFormOpener({ baseUrl: hostUrl, headers: session.headers }),
+    }),
+    [hooks, session, hostUrl],
+  );
   return useMemo(
     () =>
       memberTabs({
         ...account,
+        health,
         home: [
-          newsPart({
-            content: hooks.content,
+          // The news, the business's posts and what people post, as one list.
+          communityPart({
+            community: hooks.community,
+            photos: hooks.photos,
             mediaUrl,
-            openUrl: (url) => void Linking.openURL(url),
+            openNews: newsOpener({
+              content: hooks.content,
+              mediaUrl,
+              openUrl: (url) => void Linking.openURL(url),
+            }),
           }),
+          ...coachesParts(coaches),
         ],
+        coaches,
         book: oneToOnes ? (rooms ? [oneToOnes, rooms] : [oneToOnes]) : rooms ? [rooms] : [],
         // Their groups' chats, the business and whoever looks after them, from Home's title.
-        chats: chatsPart(hooks.chats),
+        chats: chatsPart({ ...hooks.chats, photos: hooks.photos }),
         calendar: calendarTab({
           calendar: account.calendarLink.calendar,
           bookings: hooks.bookings,
-          openers: { ...oneToOneOpener(hooks.bookings), ...roomOpener(hooks.bookings) },
+          openers: {
+            ...oneToOneOpener(hooks.bookings, hooks.pay),
+            ...roomOpener(hooks.bookings, hooks.pay),
+          },
           addToPhone,
+          pay: hooks.pay,
+          photos: hooks.photos.hooks,
         }),
-        training: <TrainingTab programs={hooks.programs} />,
+        training: <TrainingTab programs={hooks.programs} files={files} />,
         // Their level and what is left for the next, and a parent's children's.
         trainingParts: [levelsPart(hooks.levels)],
         bookings: hooks.bookings,
+        photos: hooks.photos.hooks,
         hours: hooks.hours,
+        // Shown once the business has more than one location.
+        locations: {
+          locations: hooks.locations,
+          kept: lastLocation,
+          openUrl: (url) => void Linking.openURL(url),
+        },
         door: hooks.door,
+        pay: hooks.pay,
+        // What else they can join or buy, under their account.
+        rows: [
+          ...(seen ? [seen] : []),
+          {
+            key: "plans",
+            label: t("gym.memberships.plans.title"),
+            render: ({ onBack }) => (
+              <PlansScreen
+                memberships={hooks.memberships}
+                pay={hooks.pay}
+                agreements={account.agreements}
+                back={ACCOUNT}
+                onBack={onBack}
+                onJoin={() => void Linking.openURL(app.websiteUrl)}
+              />
+            ),
+          },
+        ],
         // The shell signs this phone out once the account is deleted.
         onDeleted: () => {},
       }),
-    [account, hooks, mediaUrl, oneToOnes, rooms],
+    [account, files, health, hooks, mediaUrl, app.websiteUrl, coaches, oneToOnes, rooms, seen],
   );
 }

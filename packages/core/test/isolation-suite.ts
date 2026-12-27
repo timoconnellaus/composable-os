@@ -61,19 +61,23 @@ import {
   ITEM,
   installShop,
   type call as invokeCall,
+  KIT,
   LOG,
   ORDER,
+  OUTING,
   type Outcome,
   outside,
   POST,
   PUBLIC,
   REQUEST,
+  SCAN,
   SESSION,
   SHOW,
   SUPPLIER,
   snapshot,
   TICKET,
   TIER,
+  TRIP,
   VISIT,
   WORKOUT,
 } from "./customer-fixtures.ts";
@@ -148,6 +152,13 @@ export function isolationSuite(how: string, call: CallFn): void {
       }
     }
     b.secrets.push("1971-08-23", "2016-11-05");
+    // Everything a parent may do from their own account is on (stage 163): adding a child, signing
+    // for one, and a teenager's own sign-in, so the sweep reaches past each switch.
+    await invoke(
+      "ages.updateSettings",
+      { parentsAdd: true, parentSigns: true, signInFrom: 5 },
+      context(admin),
+    );
     supplier = await createSupplier(admin);
     // Stage 27 (ADR 0438): what the public may read, and what it may not.
     shows = await createShows(admin);
@@ -187,6 +198,8 @@ export function isolationSuite(how: string, call: CallFn): void {
     LOG,
     // A customer's own workout, private to them (stage 143, ADR 2030).
     WORKOUT,
+    // A customer's body scan, which their own coach may add as well (stage 172, ADR 2320).
+    SCAN,
     // The family link (ADR 0540): a visit a guardian writes for a child, a holding they only
     // read, and a day read through a visit.
     VISIT,
@@ -207,6 +220,10 @@ export function isolationSuite(how: string, call: CallFn): void {
     GRADE,
     BADGE,
     BAND,
+    // What a booking needs, and what somebody said of it (ADR 2390).
+    OUTING,
+    TRIP,
+    KIT,
     "person",
     "organisation",
     "activity",
@@ -249,6 +266,17 @@ export function isolationSuite(how: string, call: CallFn): void {
     if (type === "array") return [];
     if (type === "object") return {};
     throw new Error(`audiences-isolation: cannot build a value for required input "${name}"`);
+  }
+
+  /**
+   * B's profile picture opens for A, beside the post B made for everyone (`giveClub`): that is what
+   * it is for (ADR 2160), so photo.open is not aimed at it here. Their private file still is, and
+   * shown.test.ts tries when the picture opens and when it stops.
+   */
+  function withoutShownPicture(input: Record<string, unknown>): Record<string, unknown> {
+    const { ids } = input;
+    if (!Array.isArray(ids)) return input;
+    return { ...input, ids: ids.filter((id) => !String(id).startsWith("mfl_profile")) };
   }
 
   /** Everything a hostile caller might put in a property to reach B's rows. */
@@ -474,7 +502,10 @@ export function isolationSuite(how: string, call: CallFn): void {
           HOLDING,
           GRADE,
           BADGE,
+          OUTING,
+          TRIP,
           WORKOUT,
+          SCAN,
         ]) {
           const page = await call("fixture.myList", { object }, outside(customer.principal));
           expect(page.ok, JSON.stringify(page)).toBe(true);
@@ -586,7 +617,9 @@ export function isolationSuite(how: string, call: CallFn): void {
           const problems: string[] = [];
           let calls = 0;
           let withTheirIds = 0;
-          const inputs = inputsFor(op, object);
+          const inputs = inputsFor(op, object).map((input) =>
+            name === "photo.open" ? withoutShownPicture(input) : input,
+          );
           const attempts = [a.principal, PUBLIC]
             .flatMap((caller) => inputs.map((input) => ({ caller, input })))
             .filter((_, i) => i % parts === part);

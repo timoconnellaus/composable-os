@@ -83,7 +83,7 @@ test("synced mail suggests a contact, who is added in one click", async ({ page,
   await expect(group).toHaveCount(0);
 
   // They exist as a person.
-  const palette = page.getByRole("dialog", { name: "Command palette" });
+  const palette = page.getByRole("dialog", { name: "Search" });
   await pressUntil(page, "ControlOrMeta+k", palette);
   await page.keyboard.type(stranger.name);
   const hit = page.getByRole("option", { name: new RegExp(stranger.name) });

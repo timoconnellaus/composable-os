@@ -156,7 +156,7 @@ describe("the appointment (manifest)", () => {
       expect(write, field).not.toContain(field);
     }
     expect(read).not.toContain("note");
-    expect(write.filter((f) => !createOnly.includes(f))).toEqual(["state"]);
+    expect(write.filter((f) => !createOnly.includes(f))).toEqual(["state", "gear"]);
     // The desk's own tools stay staff's.
     const tools = host().manifest.tools;
     for (const name of [

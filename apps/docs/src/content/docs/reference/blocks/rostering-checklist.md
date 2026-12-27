@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [rostering](/packs/rostering/screens/) |
 | Add it | `cos add rostering-checklist` |
 | Files | `checklist.tsx`, `my-shifts-with-checklist.tsx`, `LICENSE` |
-| Depends on | [rostering-my-shifts](/reference/blocks/rostering-my-shifts/), [ui-button](/reference/blocks/ui-button/), [ui-input](/reference/blocks/ui-input/), [ui-hooks](/reference/blocks/ui-hooks/), [ui-field](/reference/blocks/ui-field/) |
+| Depends on | [rostering-my-shifts](/reference/blocks/rostering-my-shifts/), [ui-button](/reference/blocks/ui-button/), [ui-field](/reference/blocks/ui-field/), [ui-hooks](/reference/blocks/ui-hooks/), [ui-input](/reference/blocks/ui-input/), [ui-page-skeleton](/reference/blocks/ui-page-skeleton/) |
 | Packages | `@composable-os/pack-rostering` |
 
 ## Operations it calls

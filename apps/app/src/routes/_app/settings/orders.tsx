@@ -19,9 +19,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@composable-os/ui/components/select";
+import { SettingSentence } from "@composable-os/ui/components/setting-sentence";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { Switch } from "@composable-os/ui/components/switch";
 import { Textarea } from "@composable-os/ui/components/textarea";
+import { named } from "@composable-os/ui/lib/cos-name";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { LockIcon } from "lucide-react";
 import { type FormEvent, useState } from "react";
@@ -31,10 +33,17 @@ import { ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { LatePaymentSettings } from "#/components/orders/late-payment-settings";
 import { fromMajorInput, toMajorInput } from "#/lib/money";
+import { opensWith, read } from "#/lib/page-reads";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/orders")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "form" },
+  loader: (page) =>
+    opensWith(page, [
+      page.context.isAdmin && read("order.settings.get", {}),
+      page.context.isAdmin && read("person.hold.settings.get", {}),
+      page.context.isAdmin && read("owing.settings.get", {}),
+    ]),
   component: OrderSettingsPage,
 });
 
@@ -58,6 +67,7 @@ function OrderSettingsPage() {
       {isAdmin ? (
         <div className="grid gap-6">
           <OrderSettingsForm />
+          <PayInAppSettings />
           <LatePaymentSettings />
           <CreditSettings />
           <TaxSettings />
@@ -72,6 +82,50 @@ function OrderSettingsPage() {
         </p>
       )}
     </PageLayout>
+  );
+}
+
+/**
+ * Whether people pay by card in the phone app (stage 171, ADR 2310): on from the start, and in use
+ * once card payments are connected. What is used online is bought on the website either way: the host
+ * refuses it in the app.
+ */
+function PayInAppSettings() {
+  const settings = useOp("order.settings.get", {});
+  const update = useOpMutation("order.settings.update");
+  if (settings.isPending) return <Skeleton className="h-28" />;
+  if (settings.isError) return null;
+
+  async function save(inApp: boolean) {
+    try {
+      await update.mutateAsync({ inApp });
+      toast.success("Saved");
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Paying in the phone app</CardTitle>
+        <CardDescription>
+          For what people use in person, like a class, a room or a pass. It works once card payments
+          are connected. Online courses are still bought on the website.
+        </CardDescription>
+      </CardHeader>
+      <CardContent {...named("part", "pay-in-app-settings")}>
+        <SettingSentence
+          control="switch"
+          before="People can pay in the app"
+          switchProps={{
+            checked: settings.data.inApp,
+            disabled: update.isPending,
+            onCheckedChange: (on) => void save(on),
+          }}
+        />
+      </CardContent>
+    </Card>
   );
 }
 

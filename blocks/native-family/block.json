@@ -1,0 +1,11 @@
+{
+  "name": "native-family",
+  "pack": null,
+  "skin": "native",
+  "operations": ["me.family.statement", "me.family.sign", "me.family.askToSign"],
+  "files": ["page.tsx", "sign-step.tsx", "who-for.tsx", "LICENSE"],
+  "dependsOn": ["native-base"],
+  "packages": {
+    "@composable-os/client": "*"
+  }
+}

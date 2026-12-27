@@ -158,8 +158,11 @@ function useGroupPages(community: StaffChatHooks, id: string) {
     .flatMap((page) => page?.messages ?? [])
     .filter((m) => !seen.has(m.id) && seen.add(m.id))
     .reverse();
-  const next = pages.length === cursors.length ? (pages.at(-1) ?? newest.data)?.nextCursor : null;
-  return { newest, messages, ...(next ? { onEarlier: () => more(next) } : {}) };
+  const waiting = pages.length < cursors.length;
+  const next = waiting ? null : (pages.at(-1) ?? newest.data)?.nextCursor;
+  // The button stays while a page is fetched, and a page that failed is asked for again by it.
+  const onEarlier = waiting ? () => void older.refetch?.() : next ? () => more(next) : undefined;
+  return { newest, messages, fetchingEarlier: waiting && !older.error, onEarlier };
 }
 
 function GroupOpen({
@@ -173,7 +176,7 @@ function GroupOpen({
   id: string;
   frame: Frame;
 }) {
-  const { newest, messages, onEarlier } = useGroupPages(community, id);
+  const { newest, messages, fetchingEarlier, onEarlier } = useGroupPages(community, id);
   const say = community.useStaffSay();
   const writing = useWriting(
     (key, words) => say.mutateAsync({ chatId: id, key, words }),
@@ -207,6 +210,7 @@ function GroupOpen({
     ),
     loading: newest.isPending,
     onEarlier,
+    fetchingEarlier,
     words: writing.words,
     onWords: writing.onWords,
     onSend: () => void writing.onSend(),

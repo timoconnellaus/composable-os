@@ -12,6 +12,8 @@ export const CORE_PAGES = {
   organisations: { label: "Organisations" },
   suggestedContacts: { label: "Suggested contacts" },
   duplicates: { label: "Duplicates" },
+  // The proof people send for a price (ADR 2301). Offered only where something can ask for it.
+  proofs: { label: "Cards to check" },
   activity: { label: "Activity" },
   inbox: { label: "Inbox" },
   orders: { label: "Orders" },

@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [community](/packs/community/screens/) |
 | Add it | `cos add community-chats` |
 | Files | `chats-screen.tsx`, `chats-view.tsx`, `LICENSE` |
-| Depends on | [ui-alert](/reference/blocks/ui-alert/), [ui-avatar](/reference/blocks/ui-avatar/), [ui-badge](/reference/blocks/ui-badge/), [ui-button](/reference/blocks/ui-button/), [ui-conversation](/reference/blocks/ui-conversation/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-message-writer](/reference/blocks/ui-message-writer/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-utils](/reference/blocks/ui-utils/) |
+| Depends on | [ui-alert](/reference/blocks/ui-alert/), [ui-avatar](/reference/blocks/ui-avatar/), [ui-badge](/reference/blocks/ui-badge/), [ui-button](/reference/blocks/ui-button/), [ui-conversation](/reference/blocks/ui-conversation/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-load-more](/reference/blocks/ui-load-more/), [ui-message-writer](/reference/blocks/ui-message-writer/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-page-skeleton](/reference/blocks/ui-page-skeleton/), [ui-utils](/reference/blocks/ui-utils/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-community`, `lucide-react` |
 
 ## Operations it calls

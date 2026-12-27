@@ -57,6 +57,8 @@ const hoursSchema = z.object({
   onlyFor: z.array(z.object({ object: z.string(), id: z.string() })),
   /** The unpaid break inside its hours, in minutes. */
   breakMinutes: z.number(),
+  /** The one location they are for; null: wherever they work. */
+  location: z.string().nullable(),
 });
 type HoursItem = z.infer<typeof hoursSchema>;
 
@@ -122,6 +124,7 @@ function itemOf(
     zone: r.zone,
     onlyFor: onlyForOf(r) ?? [],
     breakMinutes: Number(r.break_minutes ?? 0),
+    location: r.location,
   };
 }
 
@@ -157,7 +160,14 @@ export const staffingHoursSet = defineOperation({
       .min(1)
       .max(64)
       .optional()
-      .describe("IANA zone; the organisation's if left out"),
+      .describe("IANA zone; the location's, or the organisation's, if left out"),
+    location: z
+      .string()
+      .min(1)
+      .max(64)
+      .nullable()
+      .optional()
+      .describe("At this location only (loc_…); null or left out: wherever they work"),
   }),
   output: z.object({ id: z.string(), item: hoursSchema }),
   permission: "records:write",
@@ -313,6 +323,7 @@ export const staffingHoursSet = defineOperation({
       break_minutes: breakMinutes,
       zone,
       only_for: input.onlyFor?.length ? JSON.stringify(input.onlyFor) : null,
+      location: input.location === undefined ? (existing?.location ?? null) : input.location,
       set_by: actingAccount(ctx),
       set_at: ctx.now,
     };

@@ -36,8 +36,8 @@ account is active, and let staff start a private chat with anyone they can find.
 - When someone's coach changes, the new coach starts with an empty chat.
 - `inbox:chat`, which lets a coach answer the business's chat, is not built here. It stays in
   stage 85.
-- The owner was asked about decision 2 on 2026-12-26. If a chat should carry on instead, the rule is one
-  function (`packages/core/src/chat/private.ts`).
+- The owner chose decision 2 on 2026-12-26: when a coach stops looking after a member, their chat closes
+  for the coach. The rule is one function (`packages/core/src/chat/private.ts`).
 
 ## Considered
 

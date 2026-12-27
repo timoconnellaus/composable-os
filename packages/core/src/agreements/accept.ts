@@ -12,6 +12,7 @@ import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import { type Compilable, type CompiledQuery, type Kysely, sql } from "kysely";
 import { sha256Hex } from "../digest.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
+import { loadHealthSettings } from "../health/settings.ts";
 import { newId } from "../ids.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import { inProductWords } from "../product.ts";
@@ -35,6 +36,11 @@ export interface AcceptRequest {
   guest?: { orderId?: string | null; subscriptionCheckout?: string | null };
   /** A guardian's own Person (by: guardian). */
   agentPersonId?: string | null;
+  /**
+   * A guardian who signed from an emailed link (ADR 2232), in place of `agentPersonId`: the signing
+   * this very batch records, which the database checks. They are known by it alone.
+   */
+  signingId?: string | null;
   /** The customer account that agreed (self or guardian), or null. */
   accountId?: string | null;
   email?: string | null;
@@ -89,7 +95,7 @@ export function grantedSql(permission: string) {
 }
 
 /** The staff users who may read health answers: admins, and anyone granted agreements:health. */
-async function healthReaders(db: Db): Promise<string[]> {
+export async function healthReaders(db: Db): Promise<string[]> {
   const { rows } = await sql<{ id: string }>`SELECT id FROM core_user
     WHERE kind = 'human' AND deactivated_at IS NULL AND pack_role IS NULL
       AND (role = 'admin' OR ${grantedSql("agreements:health")})
@@ -117,7 +123,9 @@ export async function healthYesNotice(
       to: readers.map((userId) => ({ userId })),
       type: "system.message",
       title: inProductWords("A {term:customer}'s health form needs a look"),
-      body: "Someone answered yes to a health question. Open Settings, Agreements, Health forms.",
+      body: (await loadHealthSettings(db)).on
+        ? "Someone answered yes to a health question. Open Today to read what waits for you."
+        : "Someone answered yes to a health question. Open Settings, Agreements, Health forms.",
       link: null,
       // Not shown by notification.list; one notice per acceptance.
       dedupeKey: `agreement-health:${acceptanceId}`,
@@ -212,14 +220,18 @@ export async function planAcceptance(
     throw new ForbiddenError("A parent or guardian agrees for you.", { rule: "agreement_minor" });
   }
   if (request.by === "guardian") {
-    const guardian = request.agentPersonId ?? "";
-    // A minor never agrees for anyone (review of PR #274, 7a).
-    if (isMinor(await personFacts(db, guardian, now))) {
-      throw new ForbiddenError("A parent or guardian agrees for you.", { rule: "agreement_minor" });
-    }
-    if (!request.personId || !(await isLiveDependant(db, guardian, request.personId))) {
-      // As if the Person were not there: a link is shown only to its own people (ADR 0540).
-      throw new NotFoundError("person", request.personId ?? "");
+    if (!request.signingId) {
+      const guardian = request.agentPersonId ?? "";
+      // A minor never agrees for anyone (review of PR #274, 7a).
+      if (isMinor(await personFacts(db, guardian, now))) {
+        throw new ForbiddenError("A parent or guardian agrees for you.", {
+          rule: "agreement_minor",
+        });
+      }
+      if (!request.personId || !(await isLiveDependant(db, guardian, request.personId))) {
+        // As if the Person were not there: a link is shown only to its own people (ADR 0540).
+        throw new NotFoundError("person", request.personId ?? "");
+      }
     }
     // A dependant whose date of birth says they are grown agrees for themselves (ADR 2040).
     if (facts && !isMinor(facts)) {
@@ -330,6 +342,7 @@ export async function planAcceptance(
       person_id: request.personId,
       by: request.by,
       agent_person_id: request.by === "guardian" ? (request.agentPersonId ?? null) : null,
+      signing_id: request.by === "guardian" ? (request.signingId ?? null) : null,
       account_id: request.accountId ?? null,
       order_id: request.by === "guest" ? (request.guest?.orderId ?? null) : null,
       subscription_checkout:

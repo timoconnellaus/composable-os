@@ -35,6 +35,7 @@ import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { RichTextView } from "../content-native-rich-text/rich-text-view.tsx";
 import { Button } from "../native-base/button.tsx";
 import { Field } from "../native-base/field.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
 
@@ -137,7 +138,7 @@ function ConfirmPanel({
       </View>
     );
   }
-  if (mine.isPending) return <Text tone="muted">Checking whether this is yours to confirm…</Text>;
+  if (mine.isPending) return <PageSkeleton inPage shape="cards" label="your confirmation" />;
   if (mine.error) {
     return (
       <Text tone="danger" accessibilityRole="alert">
@@ -223,7 +224,13 @@ export function ProcedureScreen({
   const scroll = useRef<ComponentRef<typeof ScrollView> | null>(null);
   const bodyY = useRef(0);
   const data = answer.data;
-  if (answer.isPending) return <Text tone="muted">Loading the procedure…</Text>;
+  if (answer.isPending)
+    return (
+      <View style={styles.page}>
+        {onBack ? <Button label="All procedures" quiet onPress={onBack} /> : null}
+        <PageSkeleton shape="record" label="the procedure" />
+      </View>
+    );
   if (answer.error || !data || data.version === undefined) {
     const refusal = knowledgeRefusal(answer.error);
     return (
@@ -311,7 +318,7 @@ function SearchResults({
   onOpen: (hit: SearchHit) => void;
 }) {
   const found = knowledge.useSearchProcedures(q);
-  if (found.isPending) return <Text tone="muted">Searching…</Text>;
+  if (found.isPending) return <PageSkeleton shape="list" label="what matches" />;
   if (found.error) {
     return (
       <Text tone="danger" accessibilityRole="alert">
@@ -340,7 +347,7 @@ function ProcedureList({
 }) {
   const list = knowledge.useProcedures({ sort: { field: "title", direction: "asc" }, limit: 100 });
   const mine = knowledge.useToRead();
-  if (list.isPending) return <Text tone="muted">Loading the procedures…</Text>;
+  if (list.isPending) return <PageSkeleton shape="list" label="the procedures" />;
   if (list.error) {
     return (
       <Text tone="danger" accessibilityRole="alert">

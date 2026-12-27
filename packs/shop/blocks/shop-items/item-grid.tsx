@@ -16,6 +16,7 @@ import { Badge } from "../ui-badge/badge.tsx";
 import { Card, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
 
 /**
@@ -74,7 +75,7 @@ export function ShopItems({
   // Every category, from the whole shop; the tiles from the one chosen.
   const all = shop.useItemsOnSale({ limit: 50 });
   const shown = shop.useItemsOnSale(category ? { category, limit: 50 } : { limit: 50 });
-  if (all.isPending) return <p aria-busy="true">Loading the shop…</p>;
+  if (all.isPending) return <PageSkeleton inPage shape="cards" label="the shop" />;
   if (all.error || !all.data) {
     return <FieldError>We could not load the shop. Try again in a moment.</FieldError>;
   }

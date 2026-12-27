@@ -1,15 +1,18 @@
 import { CompiledQuery } from "kysely";
+import { isMinor, personFacts } from "../agreements/due.ts";
 import { sortedJson } from "../ai/sorted-json.ts";
 import { assertHolderCreatable, holderWrite, spenderWrite } from "../allowance/records.ts";
 import { assignOwner, recordAssignment } from "../assignment/index.ts";
 import { counterWrite } from "../capacity/records.ts";
 import { foldCodeWords } from "../discounts/words.ts";
+import { ForbiddenError } from "../errors.ts";
 import { objectTableOf } from "../extensions/schema.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import { newId } from "../ids.ts";
 import { assertFormQuestions, assertSubmissionByHost } from "../intake/declared.ts";
 import { assertLocationRules } from "../locations/index.ts";
+import { assertNeeds } from "../needs/write.ts";
 import { type HandlerContext, personsTool } from "../operation.ts";
 import { assertMayChangeMustRead } from "../records/acknowledge.ts";
 import { assertDocumentRules } from "../records/document-rules.ts";
@@ -22,6 +25,7 @@ import { resolveStateRequest } from "../records/states.ts";
 import type { Mover } from "../records/transitions.ts";
 import { assertUnique, foldUniqueValues } from "../records/unique.ts";
 import { assertRuleValues, closureWritten, seriesCreated } from "../recurring/index.ts";
+import { repeatMade } from "../repeats/made.ts";
 import { type ChangeMarks, CREATED, type MarkSource } from "../routine-mail/marks.ts";
 import { assertLengthOfKind, hostRoomFor, openShiftSources } from "../staffing/free.ts";
 import {
@@ -130,6 +134,7 @@ export async function createRecord(
   assertDiffer(object, valuesOf(prepared));
   // A document's declared rules on its content (ADR 1340).
   assertDocumentRules(object, valuesOf(prepared), null, "write");
+  await assertNeeds(ctx.db, object, valuesOf(prepared));
   assertPlaceValues(object, valuesOf(prepared), new Set(Object.keys(valuesOf(prepared))));
   assertRuleValues(object, valuesOf(prepared));
   // A form's questions, with its anonymous flag and destination (ADR 0720).
@@ -162,6 +167,14 @@ export async function createRecord(
   const by = options.by ?? callerMover(ctx);
   // Passes and memberships are granted or made by staff, never by a customer (ADR 0494).
   assertHolderCreatable(object, by);
+  // A place every week (ADR 2260): of a class that is on, by someone who may set one.
+  const repeated = await repeatMade(ctx, object, valuesOf(prepared), by);
+  if (Object.keys(repeated).length) {
+    prepared = [
+      ...prepared.filter((p) => !Object.hasOwn(repeated, p.field.name)),
+      ...hostValues(object, repeated),
+    ];
+  }
   const outcome = await applyTransition(ctx, object, id, null, valuesOf(prepared), {
     by,
     cache: options.cache,
@@ -182,8 +195,9 @@ export async function createRecord(
   await assertRosterWrite(ctx, object, null, valuesOf(prepared), by);
   // A shift: never one person on two at once, refused naming the other; its warnings (ADR 0621).
   await staffedWritten(ctx, object, id, null, valuesOf(prepared), { by });
-  // A private record is its customer's to make (ADR 2030).
-  assertPrivateWriter(ctx, object, valuesOf(prepared));
+  // A private record is its customer's to make (ADR 2030), or who looks after them's (ADR 2320).
+  await assertPrivateWriter(ctx, object, valuesOf(prepared));
+  await assertAdult(ctx, object, valuesOf(prepared));
   const own = prepared.filter((p) => p.own);
   const columns = ["id", "created_at", "updated_at", "created_by", ...own.map((p) => p.column)];
   ctx.write(
@@ -309,6 +323,18 @@ async function createMarks(
   );
   const derived = await openShiftSources(ctx, object, after, by);
   return { copied, derived, hostFilled, defaulted };
+}
+
+/** No private record of an object for adults (`customer.adults`, ADR 2320) is made for a child. */
+async function assertAdult(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  values: Readonly<Record<string, unknown>>,
+): Promise<void> {
+  if (!object.customer?.adults || !isPrivateRecord(object, values)) return;
+  const owner = values[object.customer.field];
+  if (typeof owner === "string" && !isMinor(await personFacts(ctx.db, owner, ctx.now))) return;
+  throw new ForbiddenError(`${object.plural} are for adults only`, { rule: "adults_only" });
 }
 
 /** Whether an object is what some sellable object's paid line grants (ADR 0435). */

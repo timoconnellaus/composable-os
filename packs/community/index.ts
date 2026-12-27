@@ -47,14 +47,15 @@ import {
 import {
   checkItem,
   endPause,
-  gymPost,
   putBack,
   removeAndPause,
   removeIt,
   starterWords,
   toCheck,
 } from "./check.ts";
-import { CHATS, CHECK, COMMENT, GROUP, MESSAGE, POST, REASONS, REPORT } from "./names.ts";
+import { feed } from "./feed.ts";
+import { changeGymPost, gymPost, gymPosts, takeDownGymPost } from "./gym-posts.ts";
+import { CHATS, CHECK, COMMENT, GROUP, MESSAGE, PHOTOS, POST, REASONS, REPORT } from "./names.ts";
 import { addPerson, findPeople, groupPeople, takeOut } from "./people.ts";
 import {
   askAgain,
@@ -62,15 +63,16 @@ import {
   blocked,
   comment,
   comments,
-  feed,
   groups,
   join,
   leave,
   like,
   report,
   rulesRead,
+  showMe,
   takeBack,
   unblock,
+  whatOthersSee,
   write,
 } from "./tools.ts";
 
@@ -126,20 +128,25 @@ export default defineExtension({
     "a group. Anything reported is hidden until someone on your team looks.",
   permissions: {
     // person: the names of who wrote and who reported, for whoever checks. circle.*: whether the
-    // caller takes part, their chats, who joins for a child, and who a new message alerts.
-    // settings.get: the business's name on its own posts. me.family: the child a parent is in a
-    // chat for. extensionSettings.list: whether chats are on, for the staff's own screen.
+    // caller takes part, the pictures beside posts, their chats, who joins for a child, and who a
+    // new message alerts. settings.get: the business's name and time zone, for its own posts.
+    // content.list and public.list: the news in the feed, as the public reads it, where the Content
+    // pack is on; without it there is none. me.family: the children a parent is in a chat for.
+    // extensionSettings.list: whether chats are on, for the staff's own screen.
     read: ["person"],
     operations: [
       "circle.chats",
+      "circle.pictures",
       "circle.replies",
       "circle.standing",
       "circle.tell",
       "circle.whoJoins",
+      "content.list",
       "extensionSettings.list",
       "me.family",
       "notification.send",
       "person.find",
+      "public.list",
       "settings.get",
     ],
     modules: ["ops"],
@@ -206,6 +213,13 @@ export default defineExtension({
       label: "Post to everyone",
       description: "People post to everyone. Off, they post in their groups only.",
       default: true,
+    },
+    sharePhotos: {
+      type: "boolean",
+      label: "Share photos",
+      description: "People add photos to their posts. Off, only the {term:business} does.",
+      default: true,
+      personApproves: true,
     },
     holders: {
       type: "boolean",
@@ -391,6 +405,24 @@ export default defineExtension({
             { value: "business", label: "The {term:business}" },
           ],
         },
+        at: {
+          type: "datetime",
+          label: "Shows from",
+          readOnly: true,
+          description: "When it was posted, or when it will be: nobody else reads it before then.",
+        },
+        pinnedUntil: {
+          type: "datetime",
+          label: "Pinned until",
+          readOnly: true,
+          description: "On top of Home until then. Only the {term:business}'s own posts.",
+        },
+        ...Object.fromEntries(
+          PHOTOS.map((name, i) => [
+            name,
+            { type: "file", label: `Photo ${i + 1}`, members: "shared", readOnly: true },
+          ]),
+        ),
       },
       customer: {
         field: "author",
@@ -403,6 +435,9 @@ export default defineExtension({
           "state",
           "askedAgainAt",
           "lookedAgainAt",
+          "at",
+          "pinnedUntil",
+          ...PHOTOS,
           "createdAt",
         ],
         write: [],
@@ -410,9 +445,21 @@ export default defineExtension({
       },
       circle: {
         role: "post",
-        read: ["words", "shownName", "group", "kind", "state", "createdAt"],
+        read: [
+          "words",
+          "shownName",
+          "group",
+          "kind",
+          "state",
+          "at",
+          "pinnedUntil",
+          ...PHOTOS,
+          "createdAt",
+        ],
         name: "shownName",
         when: { field: "state", in: ["shown"] },
+        from: "at",
+        photos: { fields: [...PHOTOS], on: "sharePhotos" },
         rules: {
           on: "on",
           always: { field: "kind", in: ["business"] },
@@ -422,7 +469,7 @@ export default defineExtension({
         },
         group: { field: "group", everyone: "postToHome" },
       },
-      indexes: [["author"], ["group"], ["state"]],
+      indexes: [["author"], ["group"], ["state"], ["at"]],
     },
     comment: {
       label: "Community comment",
@@ -687,7 +734,8 @@ export default defineExtension({
       plural: "Community standings",
       icon: "user-check",
       titleField: "state",
-      description: "That a person read the house rules, and until when they are paused.",
+      description:
+        "That a person read the house rules, until when they are paused, and where they chose to be shown to others.",
       fields: {
         state: {
           type: "select",
@@ -707,10 +755,33 @@ export default defineExtension({
           readOnly: true,
           description: "Until then they read, and can't post, comment or chat.",
         },
+        // Their own choices, off until they make them (ADR 2160): the host shows no child.
+        onClassLists: {
+          type: "boolean",
+          label: "Shown on class lists",
+          description: "They chose to be shown among who is going to a class.",
+        },
+        onChallengeBoards: {
+          type: "boolean",
+          label: "Shown on challenge boards",
+        },
+        inShoutOuts: { type: "boolean", label: "Shown in shout-outs" },
       },
       unique: [{ fields: ["person"] }],
-      customer: { field: "person", read: ["rulesSeenAt", "pausedUntil"], write: [] },
-      circle: { role: "pause", until: "pausedUntil" },
+      customer: {
+        field: "person",
+        read: ["rulesSeenAt", "pausedUntil", "onClassLists", "onChallengeBoards", "inShoutOuts"],
+        write: [],
+      },
+      circle: {
+        role: "pause",
+        until: "pausedUntil",
+        shows: {
+          classLists: "onClassLists",
+          boards: "onChallengeBoards",
+          shoutOuts: "inShoutOuts",
+        },
+      },
       indexes: [["person"]],
     },
   },
@@ -738,8 +809,8 @@ export default defineExtension({
       label: "Posts",
       object: POST,
       filter: { field: "state", op: "eq", value: "shown" },
-      sort: { field: "createdAt", direction: "desc" },
-      columns: ["shownName", "words", "group", "createdAt"],
+      sort: { field: "at", direction: "desc" },
+      columns: ["shownName", "words", "group", "at", "pinnedUntil"],
     },
     postsRemoved: {
       label: "Removed",
@@ -765,6 +836,8 @@ export default defineExtension({
     leave,
     rulesRead,
     askAgain,
+    whatOthersSee,
+    showMe,
     chats,
     chat,
     say,
@@ -780,6 +853,9 @@ export default defineExtension({
     addPerson,
     takeOut,
     gymPost,
+    gymPosts,
+    changeGymPost,
+    takeDownGymPost,
     toCheck,
     checkItem,
     removeIt,
@@ -815,6 +891,7 @@ export default defineExtension({
       block: "community-check",
       export: "ToCheckScreen",
       width: "standard",
+      skeleton: "list",
       place: { key: "community", order: 10 },
       opens: ["toCheck", "putBack"],
     },
@@ -823,6 +900,7 @@ export default defineExtension({
       block: "community-chats",
       export: "GroupChats",
       width: "wide",
+      skeleton: "list",
       place: { key: "community", order: 20 },
       opens: ["staffChats", "staffChatOpen", "staffSay"],
     },
@@ -831,6 +909,7 @@ export default defineExtension({
       block: "community-people",
       export: "GroupPeople",
       width: "standard",
+      skeleton: "list",
       record: { object: GROUP, as: "groupId", tab: "overview" },
       opens: ["groupPeople", "findPeople", "addPerson", "takeOut"],
     },
@@ -840,14 +919,26 @@ export default defineExtension({
       block: "community-check",
       export: "ToCheckToday",
       width: "standard",
+      skeleton: "list",
       onToday: { order: 40 },
       opens: ["toCheck"],
+    },
+    // The business posts to Home (stage 156).
+    posts: {
+      label: "Your posts",
+      block: "community-posts",
+      export: "PostsScreen",
+      width: "standard",
+      skeleton: "list",
+      place: { key: "community", order: 15 },
+      opens: ["gymPosts", "gymPost", "changeGymPost", "takeDownGymPost"],
     },
     settings: {
       label: "Community settings",
       block: "community-settings",
       export: "CommunitySettings",
       width: "narrow",
+      skeleton: "form",
       place: { key: "community", order: 90 },
       opens: ["starterWords"],
     },

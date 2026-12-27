@@ -167,9 +167,36 @@ export const PACK_ROLE_WRITES: readonly string[] = [
  * The file operations a pack role reaches when a part of it declares `uploads` (ADR 0834, amended
  * 2026-12-23): a waiting upload of its own (never onto a note), which only a tool of its pack that
  * it may call attaches to a record. Nothing else of files: no serve, no delete, no read of bytes
- * for an agent, nothing of the storage cap. What it uploaded it cannot read back.
+ * for an agent, nothing of the storage cap. What it uploaded it cannot read back, but for its
+ * holder's own certificates (stage 186, ADR 2460): `file.serve` answers those and nothing else to
+ * an account with a pack role.
  */
 export const PACK_ROLE_UPLOADS: readonly string[] = ["file.checkUpload", "file.upload"];
+export const PACK_ROLE_OWN_FILE = "file.serve";
+
+/**
+ * The private files of the People its holder looks after (ADR 2320): reached by a pack role limited
+ * to them on an object whose every record is private and that has a private file field (a body
+ * scan's). An upload is for one of those People, and each file asked for is theirs
+ * (`holdRoleLooksAfter`); who may open it is then `mayOpen`'s, as for everyone.
+ */
+export const PACK_ROLE_PRIVATE_FILES: readonly string[] = [
+  "photo.checkUpload",
+  "photo.upload",
+  "photo.open",
+  "photo.serve",
+];
+
+/** Whether the role reaches private files, by the objects its looks-after limit names. */
+function opensPrivateFiles(role: HeldPackRole): boolean {
+  return Object.keys(role.looksAfter?.reach ?? {}).some((name) => {
+    const object = getObject(name);
+    return (
+      object?.customer?.private === true &&
+      object.fields.some((f) => f.options?.members === "private")
+    );
+  });
+}
 
 /** The reads a pack role's `read` opens, on the objects it lists. Nothing else reads for it. */
 export const PACK_ROLE_READS: readonly string[] = ["record.get", "record.list"];
@@ -188,6 +215,17 @@ export const PACK_ROLE_CORE_READS: readonly string[] = [
   "access.mine",
   // The organisation's time zone alone, so a coach counts the gym's day (ADR 0402, 2026-12-22).
   "settings.timezone",
+];
+
+/**
+ * What a pack's own tool may ask while it runs for a pack role: its pack's settings (ADR 2031),
+ * and whether someone the coach looks after is an adult to keep a record for (ADR 2320). The
+ * account itself reaches neither (`packRoleReaches`): called directly they are refused, as every
+ * other operation is, whatever the input.
+ */
+export const PACK_ROLE_TOOL_READS: readonly string[] = [
+  "extensionSettings.mine",
+  "record.adultMayKeep",
 ];
 
 /**
@@ -753,9 +791,12 @@ export function packRoleReaches(role: HeldPackRole, op: AnyOperation): boolean {
   if (PACK_ROLE_CORE_READS.includes(op.name)) return true;
   if (PACK_ROLE_TODAY.includes(op.name)) return true;
   if (PACK_ROLE_PEOPLE.includes(op.name)) return role.people === "basics";
-  if (PACK_ROLE_UPLOADS.includes(op.name)) return role.uploads === true;
+  if (PACK_ROLE_UPLOADS.includes(op.name) || op.name === PACK_ROLE_OWN_FILE) {
+    return role.uploads === true;
+  }
   if (PACK_ROLE_TEXTS.includes(op.name)) return readsItsPeoplesTexts(role);
   if (PACK_ROLE_CHATS.includes(op.name)) return chatsAsStaff(role);
+  if (PACK_ROLE_PRIVATE_FILES.includes(op.name)) return opensPrivateFiles(role);
   if (op.name === PACK_ROLE_CONTACTS) return Object.values(role.mine ?? {}).some((r) => r.contacts);
   if (op.name === PACK_ROLE_FIT) return Object.keys(role.mine ?? {}).length > 0;
   const writes = Object.keys(role.writes ?? {}).length > 0;
@@ -970,9 +1011,13 @@ export function packRoleAllows(role: HeldPackRole, op: AnyOperation, input: unkn
   if (PACK_ROLE_UPLOADS.includes(op.name)) {
     return role.uploads === true && (input as { note?: unknown } | null)?.note === undefined;
   }
+  // One file: the operation serves this account its own certificates and no other (ADR 2460).
+  if (op.name === PACK_ROLE_OWN_FILE) return role.uploads === true;
   // The texts of the People its holder looks after (stage 98): the operation holds the limit.
   if (PACK_ROLE_TEXTS.includes(op.name)) return readsItsPeoplesTexts(role);
   if (PACK_ROLE_CHATS.includes(op.name)) return chatsAsStaff(role);
+  // Private files of those People, whose they are held by the limit (ADR 2320).
+  if (PACK_ROLE_PRIVATE_FILES.includes(op.name)) return opensPrivateFiles(role);
   // The People a reached record names (record.contacts): only of an object whose reach declares
   // its contacts; the record itself is held by the reach (holdRoleMine), as record.get is.
   if (op.name === PACK_ROLE_CONTACTS) {

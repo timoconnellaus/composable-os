@@ -6,21 +6,24 @@
 // automation (the tools are human only), and staff without the memberships:passes permission.
 // A pass may be for some ages (stage 144): the host's refusal is shown in orange, and staff add the
 // date of birth or give it anyway.
-import { type AgeRefusal, ageRefusal, birthDateErrorWords } from "@composable-os/client";
+import { ageRefusal, birthDateErrorWords } from "@composable-os/client";
 import type { MembershipsHooks } from "@composable-os/pack-memberships/client";
 import {
   allowsWords,
   changeWords,
   day,
   leftWords,
+  needsRefusalWords,
   subscriptionStatus,
+  worksWhere,
 } from "@composable-os/pack-memberships/client";
 import { useRef, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
 import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
-import { type AnywayCall, LetPast, passAlso } from "../ui-let-past/let-past.tsx";
+import { type AnywayCall, type AnywayRule, LetPast, passAlso } from "../ui-let-past/let-past.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import {
   Select,
   SelectContent,
@@ -28,6 +31,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../ui-select/select.tsx";
+
+/** What came of asking the payment provider: `sent`, or that it waits or had no clear answer. */
+function askedWords(asked: "sent" | "pending" | "unknown", sent: string): string {
+  if (asked === "pending") return "It waits for approval. Nothing changes until it is approved.";
+  if (asked === "unknown")
+    return "The payment provider's answer was lost. Ask again if nothing changes here.";
+  return sent;
+}
 
 /**
  * The staff screen as the product's admin shows it on a Person (stage 47): `PersonHoldings` with
@@ -43,7 +54,7 @@ export function PersonMemberships({
   personId: string;
 }) {
   const types = memberships.useStaffPassTypes();
-  if (types.isPending) return <p aria-busy="true">Loading…</p>;
+  if (types.isPending) return <PageSkeleton inPage shape="stack" label="memberships and passes" />;
   const passTypes = (types.data?.items ?? []).map((t) => ({
     id: t.id,
     title: typeof t.values.title === "string" ? t.values.title : "Pass",
@@ -81,8 +92,15 @@ export function PersonHoldings({
   const [reason, setReason] = useState("");
   const [said, setSaid] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  // The pass the host would not give at their age, and what it said.
-  const [aged, setAged] = useState<{ passTypeId: string; refusal: AgeRefusal } | null>(null);
+  // The pass the host would not give at their age or without what it needs first, what it said, and
+  // the call it stopped: with the rules staff already passed.
+  const [aged, setAged] = useState<{
+    passTypeId: string;
+    rule: AnywayRule;
+    message: string;
+    name: string | null;
+    tried: AnywayCall | undefined;
+  } | null>(null);
   const [ageProblem, setAgeProblem] = useState<string | null>(null);
   const addBirthDate = memberships.useAddBirthDate();
   // Voiding a pass and pausing need the reason too, which is asked for once, in the form at the
@@ -94,16 +112,16 @@ export function PersonHoldings({
     waiting.current = run;
     reasonForm.current?.requestSubmit();
   };
-  if (held.isPending) return <p aria-busy="true">Loading…</p>;
+  if (held.isPending) return <PageSkeleton inPage shape="stack" label="memberships and passes" />;
   if (held.error || !held.data)
     return <FieldError>We could not load their memberships.</FieldError>;
 
-  async function act(run: () => Promise<unknown>, done: string) {
+  async function act<T>(run: () => Promise<T>, done: string | ((out: T) => string)) {
     setProblem(null);
     setSaid(null);
     try {
-      await run();
-      setSaid(done);
+      const out = await run();
+      setSaid(typeof done === "string" ? done : done(out));
     } catch (e) {
       setProblem(e instanceof Error ? e.message : "That did not work");
     }
@@ -118,9 +136,15 @@ export function PersonHoldings({
       setAged(null);
       setSaid("The pass is given.");
     } catch (e) {
-      const refusal = ageRefusal(e);
-      setAged(refusal ? { passTypeId, refusal } : null);
-      if (!refusal) setProblem(e instanceof Error ? e.message : "That did not work");
+      const age = ageRefusal(e);
+      const without = needsRefusalWords(e);
+      const stopped = age
+        ? { rule: age.rule, message: age.message, name: age.name }
+        : without
+          ? { rule: "needs" as const, message: without, name: null }
+          : null;
+      setAged(stopped ? { passTypeId, ...stopped, tried: anyway } : null);
+      if (!stopped) setProblem(e instanceof Error ? e.message : "That did not work");
     }
   }
 
@@ -141,7 +165,11 @@ export function PersonHoldings({
         <Card key={h.id} data-kind={h.kind}>
           <CardHeader>
             <CardTitle>{h.title}</CardTitle>
-            <CardDescription>{`${h.status} · ${allowsWords(h)}`}</CardDescription>
+            <CardDescription>
+              {[h.status, allowsWords(h), worksWhere(h, "Home location")]
+                .filter(Boolean)
+                .join(" · ")}
+            </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-2">
             <p>{leftWords(h)}</p>
@@ -185,7 +213,13 @@ export function PersonHoldings({
                       (why) =>
                         void act(
                           () => unpause.mutateAsync({ id: s.id, reason: why }),
-                          "Asked to end the pause. It shows here once the payment provider confirms.",
+                          (out) =>
+                            askedWords(
+                              out.asked,
+                              s.state === "paused"
+                                ? "Asked to end the pause. It shows here once the payment provider confirms."
+                                : "Asked to withdraw the pause. It shows here once the payment provider confirms.",
+                            ),
                         ),
                     )
                   }
@@ -206,7 +240,11 @@ export function PersonHoldings({
                               until: new Date(`${until}T00:00:00`).toISOString(),
                               reason: why,
                             }),
-                          "Asked to pause it. It shows paused once the payment provider confirms.",
+                          (out) =>
+                            askedWords(
+                              out.asked,
+                              "Asked to pause it. It shows paused once the payment provider confirms.",
+                            ),
                         ),
                     );
                   }}
@@ -296,14 +334,14 @@ export function PersonHoldings({
       </Form>
       {aged ? (
         <LetPast
-          key={aged.refusal.message}
+          key={aged.message}
           className="max-w-sm"
-          message={aged.refusal.message}
+          message={aged.message}
           action="Give it anyway"
           birthDate={
-            aged.refusal.rule === "birth_date_needed"
+            aged.rule === "birth_date_needed"
               ? {
-                  name: aged.refusal.name,
+                  name: aged.name,
                   action: "Add and give the pass",
                   onAdd: (date) => void addDate(aged.passTypeId, date),
                 }
@@ -311,9 +349,7 @@ export function PersonHoldings({
           }
           problem={ageProblem}
           busy={give.isPending || addBirthDate.isPending}
-          onLetPast={(why) =>
-            void givePass(aged.passTypeId, passAlso(undefined, aged.refusal.rule, why))
-          }
+          onLetPast={(why) => void givePass(aged.passTypeId, passAlso(aged.tried, aged.rule, why))}
         />
       ) : null}
       {said ? <p role="status">{said}</p> : null}

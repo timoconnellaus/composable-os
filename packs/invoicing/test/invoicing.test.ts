@@ -106,6 +106,7 @@ describe("the manifest", () => {
       block: "invoicing-invoices",
       export: "Invoices",
       width: "wide",
+      skeleton: "table",
       opens: ["invoices", "invoice"],
     });
   });

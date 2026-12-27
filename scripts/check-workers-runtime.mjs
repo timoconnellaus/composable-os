@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // The packages moved off the Workers runtime stay off it (stage 68 step 2, ADR 1310 decision 25;
 // part of stage 68's criteria 1 and 14). The host runs as Node processes, and its tests run in Node
-// against a real Postgres; a file of a guarded package that imports `cloudflare:workers`,
-// `cloudflare:workflows` or `cloudflare:test`, or a vitest config of one that runs on the Workers
-// pool (`@cloudflare/vitest-plugin`, `defineWorkersTestConfig`), fails `pnpm lint`.
+// against a real Postgres; a file of a guarded package that imports a `cloudflare:` module
+// (`cloudflare:workers`, `cloudflare:sockets`, any of them), or a vitest config of one that runs on
+// the Workers pool (`@cloudflare/vitest-plugin`, `defineWorkersTestConfig`), fails `pnpm lint`.
 //
 // A file that must stay until a later step replaces what it is about is listed in KEPT with that
 // step, and goes from the list with it: a kept file that is gone, or no longer imports the runtime,
@@ -25,10 +25,20 @@ export const GUARDED = [
   "packages/agent-core",
   "apps/app",
   "apps/runner",
+  "packages/booking-system",
+  "packages/gatekeeper-accounting",
+  "packages/gatekeeper-email",
+  "packages/gatekeeper-email-send",
+  "packages/gatekeeper-google",
+  "packages/gatekeeper-microsoft",
+  "packages/gatekeeper-payments",
+  "packages/gatekeeper-push",
+  "packages/gatekeeper-text",
+  "packages/gatekeeper-webhook",
 ];
 
-/** The Workers runtime's modules. */
-export const WORKERS_MODULES = ["cloudflare:workers", "cloudflare:workflows", "cloudflare:test"];
+/** What the name of every module of the Workers runtime starts with. */
+const WORKERS_MODULE = "cloudflare:";
 
 /**
  * The files of guarded packages still on the Workers runtime, each with the step that removes it
@@ -90,7 +100,7 @@ export function workersImports(text) {
   const { importedFiles } = ts.preProcessFile(text, true, true);
   return importedFiles
     .map((file) => file.fileName)
-    .filter((name) => WORKERS_MODULES.includes(name));
+    .filter((name) => name.startsWith(WORKERS_MODULE));
 }
 
 /** Whether a vitest config's text runs its suite on the Workers pool. */

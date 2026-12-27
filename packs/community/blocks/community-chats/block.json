@@ -22,8 +22,10 @@
     "ui-conversation",
     "ui-empty-state",
     "ui-field",
+    "ui-load-more",
     "ui-message-writer",
     "ui-page-layout",
+    "ui-page-skeleton",
     "ui-utils"
   ],
   "packages": {

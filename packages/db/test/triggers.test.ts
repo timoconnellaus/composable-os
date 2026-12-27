@@ -47,6 +47,7 @@ const REPLACED: Record<string, string> = {
  * whose limits, keys and place are held. Migration 2400 (stage 160): an amount waiting for a next
  * payment settles once. Migration 2390 (stage 159): a private chat keeps its two sides, and nothing
  * outside it is linked to its messages.
+ * Migration 2570 (stage 177): a yes on a health question opens a check, and one is kept its time.
  */
 const ADDED = {
   functions: [
@@ -55,6 +56,10 @@ const ADDED = {
     "core_agreement_rev_birth_date",
     "core_agreement_rev_signing_age",
     "core_conversation_direct_fixed",
+    "core_health_check_no_delete",
+    "core_health_check_on_answer",
+    "core_health_check_on_settle",
+    "core_health_decision_fixed",
     "core_limit_guard_check",
     "core_member_file_ad",
     "core_member_file_fixed",
@@ -71,10 +76,13 @@ const ADDED = {
   ],
   /** Triggers that share a function above: credit and its entries are both kept by one. */
   sharing: ["core_stored_value_entry_kept"],
-  views: ["rec_stored_value", "rec_stored_value_entry"],
+  views: ["rec_person_location", "rec_proof_kind", "rec_stored_value", "rec_stored_value_entry"],
   codes: [
     "core_activity_direct",
     "core_agreement_not_a_minor",
+    "core_guardian_signing_not_open",
+    "core_health_check_kept",
+    "core_health_decision_fixed",
     "core_limit_at_once",
     "core_limit_in_day",
     "core_limit_in_row",

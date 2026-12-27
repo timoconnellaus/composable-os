@@ -15,6 +15,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@composable-os/ui/components/dropdown-menu";
+import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@composable-os/ui/components/tabs";
 import { Textarea } from "@composable-os/ui/components/textarea";
 import { Link } from "@tanstack/react-router";
@@ -232,9 +233,10 @@ function SavedReplyMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="max-h-80 w-72 overflow-y-auto">
         {list.isPending ? (
-          <DropdownMenuLabel className="font-normal text-muted-foreground">
-            Loading…
-          </DropdownMenuLabel>
+          <div role="status" aria-label="Loading saved replies" className="grid gap-2 p-2">
+            <Skeleton className="h-5 w-3/4" />
+            <Skeleton className="h-5 w-1/2" />
+          </div>
         ) : items.length === 0 ? (
           <DropdownMenuLabel className="font-normal text-muted-foreground">
             No saved replies for {channel === "chat" ? "chat" : "email"} yet

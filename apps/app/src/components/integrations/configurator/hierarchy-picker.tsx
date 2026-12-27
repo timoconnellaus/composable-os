@@ -19,6 +19,7 @@ import { Badge } from "@composable-os/ui/components/badge";
 import { Button as UIButton } from "@composable-os/ui/components/button";
 import { FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
+import { LoadMore } from "@composable-os/ui/components/load-more";
 import { RadioGroup, RadioGroupItem } from "@composable-os/ui/components/radio-group";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@composable-os/ui/components/tabs";
@@ -553,16 +554,11 @@ function Picker({
           </div>
         ) : listing.nextCursor ? (
           <div className="px-3 py-2">
-            <UIButton
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={disabled || listing.more.status === "loading"}
-              aria-busy={listing.more.status === "loading" || undefined}
+            <LoadMore
+              fetching={listing.more.status === "loading"}
+              disabled={disabled}
               onClick={loadMore}
-            >
-              {listing.more.status === "loading" ? "Loading…" : "Load more"}
-            </UIButton>
+            />
           </div>
         ) : null}
       </>

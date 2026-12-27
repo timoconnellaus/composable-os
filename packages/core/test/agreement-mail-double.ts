@@ -1,6 +1,14 @@
 // The email gatekeeper as the host's callAsHost reaches it, for the tests of the host's own
 // agreements mail: the copies (agreement-copy.test.ts) and the asks (agreement-ask.test.ts).
-import type { IntegrationCallResult, IntegrationRuntime } from "../src/index.ts";
+import {
+  type ActingUser,
+  type IntegrationCallResult,
+  type IntegrationRuntime,
+  invoke,
+  newId,
+} from "../src/index.ts";
+import { rawSql } from "./database.ts";
+import { context } from "./helpers.ts";
 
 type Mode = "apply" | "pending" | "crash" | "retryable" | "unknown" | "invalid" | "deny" | "full";
 export interface Sent {
@@ -114,4 +122,28 @@ export function mailDouble(payments: IntegrationRuntime) {
     if (entry) entry.state = "turned_down";
   };
   return { runtime, delivered, calls, modes, approve, turnDown };
+}
+
+/** An email account connected, and set as where the host sends from. */
+export async function connectMail(admin: ActingUser): Promise<void> {
+  const connection = newId("connection");
+  const now = new Date().toISOString();
+  await rawSql.run(
+    "INSERT INTO core_integration_connection (id, vendor, scope, owner_user_id, title, status, resources, created_at, updated_at) VALUES (?, 'email-send', 'org', ?, 'Mail', 'active', ?, ?, ?)",
+    connection,
+    admin.id,
+    JSON.stringify([
+      {
+        key: "k1",
+        url: "email-send://sender/crm%40example.com",
+        pattern: "email-send://sender/:address",
+        title: "Mail",
+        tsType: "X",
+        bindingName: "X",
+      },
+    ]),
+    now,
+    now,
+  );
+  await invoke("notification.updateDeliverySettings", { email: connection }, context(admin));
 }

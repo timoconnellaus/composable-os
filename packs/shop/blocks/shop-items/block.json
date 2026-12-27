@@ -4,7 +4,14 @@
   "skin": "web",
   "operations": ["x.shop.itemsOnSale"],
   "files": ["item-grid.tsx", "LICENSE"],
-  "dependsOn": ["ui-badge", "ui-card", "ui-empty-state", "ui-field", "ui-toggle-group"],
+  "dependsOn": [
+    "ui-badge",
+    "ui-card",
+    "ui-empty-state",
+    "ui-field",
+    "ui-toggle-group",
+    "ui-page-skeleton"
+  ],
   "packages": {
     "@composable-os/pack-shop": "*"
   }

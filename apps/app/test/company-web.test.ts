@@ -93,6 +93,33 @@ describe("a customer signs in on the company's own hostname", () => {
     expect((await browse("/account", { cookie: jar })).status).toBe(401);
   });
 
+  // Stage 161: the proof that leaving is free is added on this site, by the person themselves.
+  it("sends their own file to the host, whole, and a visitor's to nobody", async () => {
+    const email = await invitedPerson("Joan");
+    await browse("/auth/code", { body: { email } });
+    const signedIn = await browse("/auth/sign-in", {
+      body: { email, code: sentCodes.get(email.toLowerCase()) },
+    });
+    const jar = (signedIn.cookies[0] as string).split(";")[0] as string;
+    const send = (cookie: string | null) =>
+      env.COMPANY_WEB.fetch(`${WEB_ORIGIN}/api/v1/photos?use=private`, {
+        method: "POST",
+        headers: {
+          origin: WEB_ORIGIN,
+          "content-type": "application/pdf",
+          ...(cookie ? { cookie } : {}),
+        },
+        body: new TextEncoder().encode("%PDF-1.4\n%%EOF\n"),
+      });
+    const sent = await send(jar);
+    const answer = await sent.json();
+    expect(sent.status, JSON.stringify(answer)).toBe(200);
+    expect(answer).toMatchObject({ data: { id: expect.stringMatching(/^mfl_/) } });
+    const visitor = await send(null);
+    expect(visitor.status).toBeGreaterThanOrEqual(400);
+    await visitor.body?.cancel();
+  });
+
   // Stage 48 (ADR 0715, amended 2026-11-26): the account blocks sign in again in place through
   // this site's /auth/sign-in; the host ends the session the browser's cookie named.
   it("signing in again in place ends the session the cookie held", async () => {

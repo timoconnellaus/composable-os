@@ -12,8 +12,9 @@
 //     admin has no other way in, and only a person reads them: no assistant, MCP client or
 //     automation, whoever it works for;
 //   - the host while it writes for that customer (`orgReaderFor`), and for nobody else's rows.
-// `orgReader` reads none of them. Only their customer changes one (`assertPrivateWriter`), what the
-// pipeline does with the change is in pipeline/private-changes.ts.
+// `orgReader` reads none of them. Their customer changes one, and where the object declares
+// `teamWrites` (ADR 2320) a person who looks after that customer now (`assertPrivateWriter`); what
+// the pipeline does with the change is in pipeline/private-changes.ts.
 import { type RawBuilder, sql } from "kysely";
 import { ForbiddenError } from "../errors.ts";
 import { fieldStorage, privateViewOf } from "../extensions/schema.ts";
@@ -80,9 +81,9 @@ function readerWhere(
   // Only a person, as with the notes kept from the whole staff (ADR 0832): not an assistant or an
   // MCP client working for the coach. A tool of the record's own pack reads for the person who
   // called it; another pack's, nothing.
-  const { person } = principal;
-  if (!person || (person.extension && person.extension !== object.extension)) return null;
-  const people = looksAfterPeople({ userId: person.account, teams: teamsOf(object) });
+  const account = readingPerson(principal, object);
+  if (!account) return null;
+  const people = looksAfterPeople({ userId: account, teams: teamsOf(object) });
   return people ? sql`${owner} IN (${people})` : null;
 }
 
@@ -142,15 +143,36 @@ export function privateTableWhere(
   return sql`(NOT ${isPrivate} OR ${readable})`;
 }
 
+/** The person on the staff who reads the object's private records in this call, or null. */
+function readingPerson(principal: Principal, object: ObjectDefinition): string | null {
+  if (principal.kind !== "staff" || !principal.person) return null;
+  const { account, extension } = principal.person;
+  return extension && extension !== object.extension ? null : account;
+}
+
+/** Whether the person making this call looks after `owner` now. */
+export async function looksAfterOwner(
+  ctx: Pick<HandlerContext, "principal" | "db">,
+  object: ObjectDefinition,
+  owner: unknown,
+): Promise<boolean> {
+  const account = readingPerson(ctx.principal, object);
+  const people = account ? looksAfterPeople({ userId: account, teams: teamsOf(object) }) : null;
+  if (!people || typeof owner !== "string" || !owner) return false;
+  const { rows } = await sql`SELECT 1 AS found WHERE ${owner} IN (${people})`.execute(ctx.db);
+  return rows.length > 0;
+}
+
 /**
  * Refuses a staff caller's write of a private record: it is its customer's, and a coach who
- * reads it does not change it. The host writing for that customer passes.
+ * reads it does not change it, unless the object lets who looks after them (`teamWrites`). The
+ * host writing for that customer passes.
  */
-export function assertPrivateWriter(
-  ctx: Pick<HandlerContext, "principal">,
+export async function assertPrivateWriter(
+  ctx: Pick<HandlerContext, "principal" | "db">,
   object: ObjectDefinition,
   ...states: (Readonly<Record<string, unknown>> | null | undefined)[]
-): void {
+): Promise<void> {
   if (!states.some((values) => isPrivateRecord(object, values))) return;
   const { principal } = ctx;
   const owner = object.customer?.field;
@@ -159,6 +181,17 @@ export function assertPrivateWriter(
     principal.privateOf !== undefined &&
     owner !== undefined &&
     states.every((values) => !values || values[owner] === principal.privateOf)
+  ) {
+    return;
+  }
+  // One record stays one person's, and stays private, whoever writes it.
+  const held = states.filter((values) => values);
+  if (
+    object.customer?.teamWrites &&
+    owner !== undefined &&
+    held.every((values) => isPrivateRecord(object, values)) &&
+    new Set(held.map((values) => values?.[owner])).size === 1 &&
+    (await looksAfterOwner(ctx, object, held[0]?.[owner]))
   ) {
     return;
   }

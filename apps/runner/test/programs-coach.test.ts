@@ -396,6 +396,23 @@ describe("the coach role (ADR 0889)", () => {
         "screens.mine",
         // Its menu of them (stage 79, ADR 1000).
         "places.mine",
+        // A client's own file on a private record (stage 172, ADR 2320): keeping one on a client's
+        // body scan and opening it. The host serves it to the record's readers alone.
+        "photo.checkUpload",
+        "photo.open",
+        "photo.serve",
+        "photo.upload",
+        // A client's test results, body scans and goals (stage 172, ADRs 2321 and 2322).
+        "x.programs.clientScanAdd",
+        "x.programs.clientScanRemove",
+        "x.programs.clientTargetRemove",
+        "x.programs.clientTargetSave",
+        "x.programs.resultRemove",
+        "x.programs.resultSave",
+        "x.programs.scans",
+        "x.programs.targets",
+        "x.programs.tests",
+        "x.programs.workoutResult",
         // The organisation's time zone alone, the gym's day (ADR 0402 amended 2026-12-22).
         "settings.timezone",
         // Its own Today (stage 60, ADR 0874), each item gated by what the account could already
@@ -445,6 +462,8 @@ describe("the coach role (ADR 0889)", () => {
     expect([...BOOKINGS_PART].filter((n) => n.startsWith("x.bookings.")).sort()).toEqual([
       // Booking someone in (stage 79 step 12).
       "x.bookings.bookFor",
+      // How somebody has the things a class needs, asked as they are booked in (stage 179).
+      "x.bookings.changeGear",
       // Their own one to ones: the list, one of them, marking it and booking the next (stage 152).
       "x.bookings.coachBookNext",
       "x.bookings.coachMark",
@@ -452,12 +471,18 @@ describe("the coach role (ADR 0889)", () => {
       "x.bookings.coachOneToOnes",
       "x.bookings.coachTimes",
       "x.bookings.day",
+      // The day's locations, to choose one (stage 168).
+      "x.bookings.dayLocations",
       "x.bookings.findPeople",
       "x.bookings.markAll",
       "x.bookings.markAttended",
       "x.bookings.markNoShow",
+      // Their own page: read it and change their own words (stage 186).
+      "x.bookings.myCoachPage",
+      "x.bookings.myCoachPageSave",
       "x.bookings.roster",
       "x.bookings.undoAttended",
+      "x.bookings.whatToBring",
     ]);
     // The texts of the people it looks after, to read (stage 98, ADR 1320 as amended): reached
     // only by the two parts together (Bookings' basics and Programs' looks-after limit), so

@@ -9,7 +9,15 @@
     "x.community.takeOut"
   ],
   "files": ["group-people.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "ui-dialog", "ui-empty-state", "ui-field", "ui-input", "ui-item"],
+  "dependsOn": [
+    "ui-button",
+    "ui-dialog",
+    "ui-empty-state",
+    "ui-field",
+    "ui-input",
+    "ui-item",
+    "ui-page-skeleton"
+  ],
   "packages": {
     "@composable-os/client": "*",
     "@composable-os/pack-community": "*"

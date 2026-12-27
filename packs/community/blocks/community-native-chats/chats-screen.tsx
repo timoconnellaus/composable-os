@@ -27,6 +27,7 @@ import { EmptyState } from "../native-base/empty-state.tsx";
 import { List } from "../native-base/list.tsx";
 import { Banner, Notice } from "../native-base/notice.tsx";
 import { NoticeCard } from "../native-base/notice-card.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
@@ -187,9 +188,7 @@ export function ChatsScreen({
           {child ? (
             <NoticeCard title={t("community.chat.age")} line={t("community.chat.ageLine")} />
           ) : pending && !inGroups.length && !business ? (
-            <Text tone="muted" accessibilityLiveRegion="polite">
-              {t("community.chat.loading")}
-            </Text>
+            <PageSkeleton shape="list" label={t("community.chat.title")} />
           ) : !failed && !inGroups.length && !business && !people.length ? (
             <EmptyState
               title={t("community.chat.none")}

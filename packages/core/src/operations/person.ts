@@ -23,6 +23,7 @@ import { queueClosePairs } from "../duplicates/pairs.ts";
 import { possibleDuplicatesSchema } from "../duplicates/rules.ts";
 import { assertRecordCapacity } from "../entitlements.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
+import { queueEraseFamily, queueMergeFamily } from "../family/people.ts";
 import { isTimeZoneName } from "../fields/field-types.ts";
 import { getObject } from "../fields/index.ts";
 import { personObject } from "../fields/person.ts";
@@ -41,6 +42,7 @@ import {
 import { queueMergeMeasures } from "../journeys/measures.ts";
 import { queueMergeSignals } from "../journeys/signals.ts";
 import { listInputSchema, pageSchema, runListQuery, selectFields } from "../list.ts";
+import { queueEraseHome, queueMergeHome } from "../locations/home.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { queueMergeOrders } from "../orders/merge.ts";
 import { queueMergeOutside } from "../outside/erase.ts";
@@ -51,6 +53,7 @@ import { queueErasePersonStops, queueMergePersonStops } from "../person-stops/pe
 import { mergeMemberFiles } from "../photos/store.ts";
 import { queueMergePractitioners } from "../practitioners/merge.ts";
 import { holdsPermission } from "../principals.ts";
+import { queueEraseProof, queueMergeProof } from "../proof/store.ts";
 import { bulkTagListSchema, queueBulkTags } from "../records/bulk-tags.ts";
 import {
   assertUserExists,
@@ -1261,6 +1264,10 @@ export const personMerge = defineOperation({
     queueMergeLinks(ctx, survivor.id, merged.id, plan);
     // Holds and what they can book (ADR 2060): a live hold on either keeps holding them.
     queueMergePersonStops(ctx, survivor.id, merged.id);
+    queueMergeHome(ctx, survivor.id, merged.id);
+    queueMergeProof(ctx, survivor.id, merged.id);
+    // What their family asked, signed and was told (stage 163, ADR 2230).
+    queueMergeFamily(ctx, survivor.id, merged.id);
     queueMergeOwing(ctx, survivor.id, merged.id);
     queueMergeVisits(ctx, survivor.id, merged.id);
     const familyLinks = {
@@ -1594,6 +1601,9 @@ export const personErase = defineOperation({
       .executeTakeFirst()) as { n: number } | undefined;
     queueEraseLinks(ctx, ids, leftAlone);
     queueErasePersonStops(ctx, ids);
+    queueEraseHome(ctx, ids);
+    queueEraseProof(ctx, ids);
+    queueEraseFamily(ctx, ids, subject.addresses);
     queueEraseOwing(ctx, ids);
     queueEraseVisits(ctx, ids);
     const counts = await queueErase(ctx, {

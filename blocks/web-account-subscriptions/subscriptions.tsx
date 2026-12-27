@@ -12,7 +12,8 @@
 // Web only: the app shows a subscription and opens the website for the rest (ADR 0714).
 import {
   type AccountSubscription,
-  accountErrorWords,
+  askErrorWords,
+  askedWords,
   canCancel,
   canResume,
   isLive,
@@ -25,11 +26,14 @@ import { type ReactNode, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 
 /** The words a section may give its buttons (a membership's, a course subscription's). */
 export interface SubscriptionsPartWords {
   cancel?: string;
   resume?: string;
+  /** Said once they have kept it going. */
+  resumed?: string;
   /** Asked before cancelling. */
   confirmCancel?: string;
   /** Under the title, in place of the price per period. */
@@ -42,6 +46,8 @@ export function MySubscriptions<S extends AccountSubscription>({
   about,
   change,
   cancellable,
+  resumable,
+  onCancel,
   status = subscriptionStatus,
   words = {},
   empty = "You have no subscription.",
@@ -56,6 +62,13 @@ export function MySubscriptions<S extends AccountSubscription>({
   change?: (sub: S) => ReactNode;
   /** Whether Cancel shows, beyond the host's answer that it does not already end. */
   cancellable?: (sub: S) => boolean;
+  /** Whether the section keeps one going, where the host's own mark does not say it is ending. */
+  resumable?: (sub: S) => boolean;
+  /**
+   * Opens the pack's own cancel screen, which says the last day and what is still to pay first
+   * (stage 161). Left out, it asks here and ends with the period.
+   */
+  onCancel?: (sub: S) => void;
   /** A subscription's state in words (a pack's own, which knows its pauses). */
   status?: (sub: S) => string;
   words?: SubscriptionsPartWords;
@@ -68,7 +81,8 @@ export function MySubscriptions<S extends AccountSubscription>({
   const resume = account.useResumeSubscription();
   const [said, setSaid] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  if (subscriptions.isPending) return <p aria-busy="true">Loading your subscriptions…</p>;
+  if (subscriptions.isPending)
+    return <PageSkeleton inPage shape="stack" label="your subscriptions" />;
   if (subscriptions.error || !subscriptions.data) {
     return <FieldError>We could not load your subscriptions.</FieldError>;
   }
@@ -77,15 +91,18 @@ export function MySubscriptions<S extends AccountSubscription>({
     return empty === null ? null : <p className="text-muted-foreground text-sm">{empty}</p>;
   }
 
-  async function act(run: () => Promise<unknown>, done: string) {
+  async function act(what: "cancel" | "resume", run: () => Promise<unknown>, done?: string) {
     setProblem(null);
     setSaid(null);
     try {
-      await run();
-      setSaid(done);
+      const answer = await run();
+      // A pack's own words are for one that went through; the others say what happens now.
+      const { asked } = (answer ?? {}) as { asked?: unknown };
+      const through = !asked || asked === "sent";
+      setSaid(through && done ? done : askedWords(what, answer));
       subscriptions.refetch?.();
     } catch (e) {
-      setProblem(accountErrorWords(e));
+      setProblem(askErrorWords(what, e));
     }
   }
 
@@ -109,14 +126,11 @@ export function MySubscriptions<S extends AccountSubscription>({
                   Confirm your payment
                 </Button>
               ) : null}
-              {canResume(sub) ? (
+              {canResume(sub) || resumable?.(sub) ? (
                 <Button
                   disabled={busy}
                   onClick={() =>
-                    void act(
-                      () => resume.mutateAsync({ id: sub.id }),
-                      "Asked to keep it going. It shows here once the payment provider confirms.",
-                    )
+                    void act("resume", () => resume.mutateAsync({ id: sub.id }), words.resumed)
                   }
                 >
                   {words.resume ?? "Keep it going"}
@@ -127,6 +141,10 @@ export function MySubscriptions<S extends AccountSubscription>({
                   variant="outline"
                   disabled={busy}
                   onClick={() => {
+                    if (onCancel) {
+                      onCancel(sub);
+                      return;
+                    }
                     if (
                       !window.confirm(
                         words.confirmCancel ?? "Cancel? It stays yours until the period ends.",
@@ -134,13 +152,11 @@ export function MySubscriptions<S extends AccountSubscription>({
                     ) {
                       return;
                     }
-                    void act(
-                      () =>
-                        cancel.mutateAsync({
-                          id: sub.id,
-                          reason: say("Cancelled by the {term:customer}"),
-                        }),
-                      "Asked to cancel. It ends when the period does; it shows here once the payment provider confirms.",
+                    void act("cancel", () =>
+                      cancel.mutateAsync({
+                        id: sub.id,
+                        reason: say("Cancelled by the {term:customer}"),
+                      }),
                     );
                   }}
                 >

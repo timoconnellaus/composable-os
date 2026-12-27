@@ -32,6 +32,8 @@ Community: reads the group chats, a children's class chat too, and writes in the
 | --- | --- | --- | --- | --- |
 | [staffSay](/packs/community/tools/#staffsay) |   | yes |   |   |
 | [gymPost](/packs/community/tools/#gympost) |   | yes |   |   |
+| [changeGymPost](/packs/community/tools/#changegympost) |   | yes |   |   |
+| [takeDownGymPost](/packs/community/tools/#takedowngympost) |   | yes |   |   |
 | [removeIt](/packs/community/tools/#removeit) | yes |   |   |   |
 | [putBack](/packs/community/tools/#putback) | yes |   |   |   |
 | [removeAndPause](/packs/community/tools/#removeandpause) | yes |   |   |   |

@@ -5,6 +5,7 @@
 //
 // The "due soon" view waits for reply targets (step 5), which set the due times it sorts by.
 import { Button } from "@composable-os/ui/components/button";
+import { LoadMore } from "@composable-os/ui/components/load-more";
 import {
   Select,
   SelectContent,
@@ -31,6 +32,7 @@ import { ChatReports } from "#/components/inbox/private-chats";
 import { InboxTabs } from "#/components/inbox/tabs";
 import { PageLayout } from "#/components/layout/page-layout";
 import { formatDateTime, formatRelative } from "#/lib/format";
+import { opensWith, read, readFirst } from "#/lib/page-reads";
 import { useInfiniteOp, useOp } from "#/lib/query";
 
 type InboxView = "mine" | "unassigned" | "all";
@@ -48,11 +50,22 @@ const STATUS_FILTERS: Record<StatusFilter, { label: string; status: Conversation
 };
 
 export const Route = createFileRoute("/_app/inbox/")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "list" },
   validateSearch: (search: Record<string, unknown>): { view?: InboxView } =>
     VIEWS.includes(search.view as InboxView) && search.view !== "all"
       ? { view: search.view as InboxView }
       : {},
+  loaderDeps: ({ search }) => ({ view: search.view ?? "all" }),
+  loader: (page) =>
+    opensWith(page, [
+      page.context.navPermissions.includes("inbox:read") && read("inbox.categories", {}),
+      page.context.navPermissions.includes("inbox:read") &&
+        readFirst("inbox.list", {
+          view: page.deps.view,
+          status: ["open", "waiting"],
+          limit: 25,
+        }),
+    ]),
   component: InboxPage,
 });
 
@@ -256,14 +269,7 @@ function ConversationList({
       </ul>
       {list.hasNextPage && (
         <div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => void list.fetchNextPage()}
-            disabled={list.isFetchingNextPage}
-          >
-            {list.isFetchingNextPage ? "Loading…" : "Load more"}
-          </Button>
+          <LoadMore fetching={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()} />
         </div>
       )}
     </div>

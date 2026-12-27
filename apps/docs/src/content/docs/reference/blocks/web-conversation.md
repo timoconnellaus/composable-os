@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | the base layer |
 | Add it | `cos add web-conversation` |
 | Files | `person-texts.tsx`, `texts-inbox.tsx`, `saved-texts.tsx`, `text-check.tsx`, `LICENSE` |
-| Depends on | [ui-conversation](/reference/blocks/ui-conversation/), [ui-message-writer](/reference/blocks/ui-message-writer/), [ui-button](/reference/blocks/ui-button/), [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-badge](/reference/blocks/ui-badge/), [ui-item](/reference/blocks/ui-item/), [ui-select](/reference/blocks/ui-select/), [ui-utils](/reference/blocks/ui-utils/), [ui-avatar](/reference/blocks/ui-avatar/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-skeleton](/reference/blocks/ui-skeleton/), [ui-toggle-group](/reference/blocks/ui-toggle-group/) |
+| Depends on | [ui-avatar](/reference/blocks/ui-avatar/), [ui-badge](/reference/blocks/ui-badge/), [ui-button](/reference/blocks/ui-button/), [ui-conversation](/reference/blocks/ui-conversation/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-item](/reference/blocks/ui-item/), [ui-message-writer](/reference/blocks/ui-message-writer/), [ui-page-skeleton](/reference/blocks/ui-page-skeleton/), [ui-select](/reference/blocks/ui-select/), [ui-skeleton](/reference/blocks/ui-skeleton/), [ui-toggle-group](/reference/blocks/ui-toggle-group/), [ui-utils](/reference/blocks/ui-utils/) |
 | Packages | `@composable-os/client`, `lucide-react` |
 
 ## Operations it calls

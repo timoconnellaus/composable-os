@@ -41,10 +41,17 @@ import {
   type MessageWay,
   wayChange,
 } from "#/lib/message-ways";
+import { opensWith, read } from "#/lib/page-reads";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/routine-email")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "form" },
+  loader: (page) =>
+    opensWith(page, [
+      page.context.isAdmin && read("routineMail.get", {}),
+      page.context.isAdmin && read("settings.get", {}),
+      page.context.isAdmin && read("routineMail.log", { limit: 50 }),
+    ]),
   component: RoutineEmailPage,
 });
 

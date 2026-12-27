@@ -30,6 +30,7 @@ import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import {
   Select,
   SelectContent,
@@ -75,7 +76,9 @@ export function TodaysChecklists({
   return (
     <section className="grid gap-3" aria-label="Today's checklists">
       <h2 className="text-lg font-semibold">Today's checklists</h2>
-      {answer.isPending || hidden ? <p aria-busy="true">Loading today's checklists…</p> : null}
+      {answer.isPending || hidden ? (
+        <PageSkeleton inPage shape="list" label="today's checklists" />
+      ) : null}
       {answer.error ? (
         <FieldError data-refusal={dayRefusal(answer.error).kind}>
           {dayRefusal(answer.error).message}

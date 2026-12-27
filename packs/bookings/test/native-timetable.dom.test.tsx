@@ -107,10 +107,10 @@ describe("finding a class on a phone", () => {
     await open({}, storage);
     await press("Filter");
     await press("Jonah Reyes");
-    says("Show 2 classes");
+    says("Show 3 classes");
     // Not applied until the button is pressed.
     expect(Object.keys(storage.kept)).toHaveLength(0);
-    await press("Show 2 classes");
+    await press("Show 3 classes");
     saysNo("Kids Gymnastics");
     // Both days, the second not loaded before.
     says("Today, Mon 2 Mar");
@@ -150,6 +150,39 @@ describe("finding a class on a phone", () => {
     saysNo("Kids Gymnastics");
   });
 
+  it("shows who's going to a class from those who chose to be seen, and nothing when nobody is", async () => {
+    const people = ["Tom F", "Mei Z", "Dean H", "Ana R", "Sol K"];
+    const asked: unknown[] = [];
+    let count = 8;
+    await open({
+      "x.bookings.going": (input) => {
+        asked.push(input);
+        return {
+          going: count ? { count, people: people.map((name) => ({ name, picture: null })) } : null,
+        };
+      },
+    });
+    // Not asked for from the list: only for the class someone opens.
+    expect(asked).toHaveLength(0);
+    await press("Kids Gymnastics");
+    says("8 going");
+    expect(
+      el.querySelector('[data-label^="8 going: Tom F, Mei Z, Dean H, Ana R, Sol K"]'),
+    ).toBeTruthy();
+    // One that is off has nobody going to it.
+    await press(t("gym.app.titleClasses"));
+    const before = asked.length;
+    await press("Spin");
+    saysNo("going");
+    expect(asked).toHaveLength(before);
+    act(() => root.unmount());
+    root = createRoot(el);
+    count = 0;
+    await open({ "x.bookings.going": { going: null } });
+    await press("Kids Gymnastics");
+    saysNo("going");
+  });
+
   it("a class not open to book yet says when, on its row and its page, with no Book", async () => {
     const day = busyDay.map((one) =>
       one.title === "Kids Gymnastics" ? { ...one, opensAt: "2026-03-02T21:00:00.000Z" } : one,
@@ -171,7 +204,8 @@ describe("finding a class on a phone", () => {
     expect(pressables().map((node) => node.textContent)).not.toContain("Book class");
     // A child's own plan says when it opens to them.
     await press(t("gym.app.titleClasses"));
-    await press("Leo Moore");
+    await press("Who is it for?");
+    await press("Leo");
     expect(asked).toContainEqual(expect.objectContaining({ forPersonId: "p_11" }));
   });
 

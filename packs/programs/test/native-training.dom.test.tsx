@@ -15,10 +15,15 @@ import {
   sessionGet,
   today,
 } from "../../../apps/screens/previews/data/programs.ts";
+import {
+  resultsAnswers,
+  scansOut,
+  workoutResultOut,
+} from "../../../apps/screens/previews/data/results.ts";
 import { type Answers, fakeClient, react } from "../../../apps/screens/src/fake.ts";
 import { AppShell } from "../../../blocks/native-app/app-shell.tsx";
 import { Text } from "../../../blocks/native-base/text.tsx";
-import { Platform, phoneBack } from "../../../blocks/test/react-native-shim.tsx";
+import { inputs, Platform, phoneBack } from "../../../blocks/test/react-native-shim.tsx";
 import { TrainingTab } from "../blocks/programs-native-training/training-tab.tsx";
 import {
   createProgramsHooks,
@@ -78,6 +83,7 @@ async function open(answers: Answers<ProgramsOperations> = {}) {
       "x.programs.progress": progress,
       "x.programs.sessionGet": sessionGet,
       "my.list": listRead,
+      ...resultsAnswers,
       ...answers,
     }),
   );
@@ -305,5 +311,108 @@ describe("the Training tab", () => {
     expect(el.textContent).toContain("Start");
     expect(el.textContent).not.toContain("Cancel");
     expect(tabsShown()).toBe(false);
+  });
+
+  async function type(label: string, words: string) {
+    const write = inputs.get(label);
+    if (!write) throw new Error(`no field is called "${label}": ${[...inputs.keys()].join(", ")}`);
+    await act(async () => write(words));
+    await settle();
+  }
+
+  it("Progress has tests, scans and goals, and each is added and kept", async () => {
+    const sent: Record<string, unknown[]> = {};
+    const keep = (name: string) => (input: unknown) => {
+      sent[name] = [...(sent[name] ?? []), input];
+      return { id: "new", removed: true, waiting: false } as never;
+    };
+    await open({
+      "x.programs.resultSave": keep("result"),
+      "x.programs.scanAdd": keep("scan"),
+      "x.programs.scanRemove": keep("scanRemove"),
+      "x.programs.targetSave": keep("goal"),
+    });
+    await press("Progress");
+    await press("Tests");
+    expect(el.textContent).toContain("Best yet, was 8:42");
+    await press("2 km row");
+    await press("Add a result");
+    expect(el.textContent).toContain("8:21");
+    // A time that cannot be read is said, and nothing is sent.
+    await type("Time, required", "8.2.1");
+    await press("Save");
+    expect(el.textContent).toContain("Write the time as 8:42");
+    expect(sent.result).toBeUndefined();
+    await type("Time, required", "8:15");
+    await press("Save");
+    expect(sent.result).toEqual([{ testId: "tst_row", value: 495, note: "", date: "2026-03-04" }]);
+    // Back on the test; back again on the list.
+    expect(await back()).toBe(true);
+
+    await press("Scans");
+    expect(el.textContent).toContain("Only you and your coach see these.");
+    await press("Add a scan");
+    await press("Save");
+    expect(el.textContent).toContain("Add at least one number");
+    await type("Body fat (%)", "26,4");
+    await press("Save");
+    expect(sent.scan).toEqual([
+      { date: "2026-03-04", numbers: [{ id: "bnm_fat", value: 26.4 }], key: expect.any(String) },
+    ]);
+    // Deleting one is for good, so it is asked first.
+    await press("Mon 2 Feb");
+    await press("Delete scan");
+    expect(sent.scanRemove).toBeUndefined();
+    expect(el.textContent).toContain("go for good");
+    await press("Delete scan");
+    expect(sent.scanRemove).toEqual([{ scanId: "scn_4" }]);
+
+    await press("Goals");
+    expect(el.textContent).toContain("You did it");
+    await press("Set a goal");
+    await press("In words");
+    await type("Goal, required", "Hold a handstand");
+    await press("Save");
+    expect(sent.goal).toEqual([{ words: "Hold a handstand", by: null, key: expect.any(String) }]);
+  });
+
+  it("with no tests and scans off, Progress has the lifts and the goals", async () => {
+    await open({
+      "x.programs.tests": { tests: [], workouts: [], capped: false },
+      "x.programs.scans": { ...scansOut, state: "off", mayAdd: false, scans: [] },
+    });
+    await press("Progress");
+    expect(el.textContent).toContain("Best lifts");
+    expect(el.textContent).toContain("Goals");
+    expect(el.textContent).not.toContain("Tests");
+    expect(el.textContent).not.toContain("Scans");
+  });
+
+  it("a session done for rounds takes one result, beside the last one", async () => {
+    const saved: unknown[] = [];
+    await open({
+      "x.programs.workoutResult": workoutResultOut,
+      "x.programs.resultSave": (input) => {
+        saved.push(input);
+        return {} as never;
+      },
+    });
+    await press(lowerToday.name ?? "");
+    expect(el.textContent).toContain("Last time 9 rounds + 12 reps · 43 kg · As written");
+    await press("Add your result");
+    await type("Rounds, required", "10");
+    await press("Changed");
+    await press("Save");
+    expect(saved).toEqual([
+      {
+        sessionId: lowerToday.id,
+        value: 10_000,
+        note: "",
+        weightUsed: "",
+        scaling: "changed",
+      },
+    ]);
+    // Back on the session.
+    expect(el.textContent).toContain("Whole workout");
   });
 });

@@ -2,15 +2,16 @@ import { CompiledQuery } from "kysely";
 import { sortedJson } from "../ai/sorted-json.ts";
 import { followSpenders, holderWrite, spenderWrite } from "../allowance/records.ts";
 import { counterWrite } from "../capacity/records.ts";
-import { WAITLIST_FOR } from "../capacity/waitlist.ts";
+import { takenPlaceValues, WAITLIST_FOR } from "../capacity/waitlist.ts";
 import { checklistRecordWritten } from "../checklists/writes.ts";
 import { foldCodeWords } from "../discounts/words.ts";
-import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
+import { ConflictError, NotFoundError, type OperationError, ValidationError } from "../errors.ts";
 import { objectTableOf } from "../extensions/schema.ts";
 import { isCoreObject } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import { assertFormQuestions } from "../intake/declared.ts";
 import { assertLocationRules, withZoneFollowingMove } from "../locations/index.ts";
+import { assertNeeds } from "../needs/write.ts";
 import type { HandlerContext, RecordRef } from "../operation.ts";
 import { assertMayChangeMustRead } from "../records/acknowledge.ts";
 import { assertAuthorOpen } from "../records/authored.ts";
@@ -29,7 +30,7 @@ import { leavingPublishWrites } from "../records/publish.ts";
 import { recordFileWrites } from "../records/record-files.ts";
 import { assertSlugsFree, redirectWrites } from "../records/slug.ts";
 import { resolveStateRequest } from "../records/states.ts";
-import { queueStillInState } from "../records/still-in-state.ts";
+import { queueStillInState, queueUnchangedSince } from "../records/still-in-state.ts";
 import { type Mover, type TransitionOutcome, transitionTimeline } from "../records/transitions.ts";
 import { guardedStateTools } from "../records/trash-states.ts";
 import { assertUnique, foldUniqueValues } from "../records/unique.ts";
@@ -52,7 +53,7 @@ import {
 import { assertNoChildJoins } from "../visibility/circle.ts";
 import { assertPrivateWriter, isPrivateRecord } from "../visibility/index.ts";
 import { titleOf } from "./record-defaults.ts";
-import { loadRecord, snapshot } from "./record-shape.ts";
+import { loadRecord, requireObject, snapshot } from "./record-shape.ts";
 import {
   assertChoiceRequirements,
   assertDiffer,
@@ -126,9 +127,13 @@ export async function updateRecord(
   values: Record<string, unknown>,
   options: {
     by?: Mover;
+    /** Whose own word the host acts on: see `TransitionOptions.asks`. */
+    asks?: Mover | undefined;
     from?: string | undefined;
     /** Write only while the record is still in this state, without moving it (ADR 0865). */
     while?: string | undefined;
+    /** Write only on the record as it was read: its `updatedAt` then (ADR 0865, amended). */
+    unchangedSince?: string | undefined;
     /** A series or closure change moving or cancelling records with places taken: their count. */
     recurringConfirm?: number | undefined;
     /** A series change applies from this local date (`recurring.change { from }`). */
@@ -158,8 +163,9 @@ export async function updateRecord(
 ): Promise<boolean> {
   const before = await loadRecord(ctx, object, id);
   if (!before) throw new NotFoundError(object.name, id);
-  // A private record is its customer's to change (ADR 2030): a coach who reads it does not.
-  assertPrivateWriter(ctx, object, before.values);
+  // A private record is its customer's to change (ADR 2030): a coach who reads it does not,
+  // unless the object lets them (ADR 2320).
+  await assertPrivateWriter(ctx, object, before.values);
   const by = options.by ?? callerMover(ctx);
   // A move asked for by name (`cancel`) becomes the state the host picks (ADR 0503).
   // A located record moved takes the new location's zone, unless its zone was set by hand or
@@ -173,6 +179,8 @@ export async function updateRecord(
   if (options.from !== undefined) assertMovesFrom(object, before.values, asked, options.from);
   if (options.while !== undefined)
     await assertStillIn(ctx, object, id, before.values, asked, options.while);
+  if (options.unchangedSince !== undefined)
+    assertUnchangedSince(ctx, object, id, before.updatedAt, options.unchangedSince);
   // A field locked in the record's state (ADR 0865) changes only by its extension's own code.
   await assertUnlocked(ctx, object, id, before.values, foldUniqueValues(object, asked), by);
   assertMayChangeGatedStages(ctx, object, by);
@@ -234,9 +242,18 @@ export async function updateRecord(
     "write",
   );
   // Nor does a record become private, or a private one everyone's.
-  assertPrivateWriter(ctx, object, before.values, { ...before.values, ...valuesOf(prepared) });
+  await assertPrivateWriter(ctx, object, before.values, {
+    ...before.values,
+    ...valuesOf(prepared),
+  });
+  await assertNeeds(
+    ctx.db,
+    object,
+    Object.fromEntries(prepared.map((p) => [p.field.name, p.value])),
+  );
   const outcome = await applyTransition(ctx, object, id, before.values, valuesOf(prepared), {
     by,
+    asks: options.asks,
     imported: options.imported,
     withdraws: by === "host" ? options.withdraws : undefined,
   });
@@ -252,7 +269,15 @@ export async function updateRecord(
       movedInto: options.movedInto,
     },
   );
-  prepared = withHostValues(prepared, withValues(outcome, spent.values), object);
+  // A waiter who takes a free place themselves, close to the start (ADR 2253).
+  const taken = await takenPlaceValues(
+    ctx,
+    object,
+    before.values,
+    { ...before.values, ...valuesOf(prepared) },
+    by,
+  );
+  prepared = withHostValues(prepared, withValues(outcome, { ...spent.values, ...taken }), object);
   // A record a series made, changed by anyone but the host: the fields changed are its own, or
   // the whole record when its time or state changed (ADRs 0500 and 0620).
   const edited = await generatedRecordEdited(
@@ -576,6 +601,52 @@ async function assertStillIn(
   ctx.write(guardStatement("unmoved", object.name, id, Number(row?.n ?? 0)));
   // And a move that committed between the read of `stored` and that count.
   queueStillInState(ctx, object, id, current);
+}
+
+function changedMeanwhile(object: ObjectDefinition, updatedAt: string | null): ConflictError {
+  return new ConflictError(
+    `This ${object.label.toLowerCase()} was changed somewhere else after you opened it, so your change was not saved. Open it again to see what changed.`,
+    { reason: "changed_meanwhile", updatedAt },
+  );
+}
+
+/**
+ * What a `record.update { unchangedSince }` refused at commit says: the same as one refused when
+ * it read the record. Null when the record is as the caller read it, so something else refused it.
+ */
+export async function explainUnchangedSince(
+  error: OperationError,
+  input: { object: string; id: string; unchangedSince?: string | undefined },
+  ctx: HandlerContext,
+): Promise<OperationError | null> {
+  if (input.unchangedSince === undefined) return null;
+  if ((error.details as { reason?: unknown } | undefined)?.reason !== "moved_meanwhile")
+    return null;
+  const object = requireObject(input.object);
+  const now = await loadRecord(ctx, object, input.id);
+  if (!now) return new NotFoundError(object.name, input.id);
+  return now.updatedAt === input.unchangedSince ? null : changedMeanwhile(object, now.updatedAt);
+}
+
+/**
+ * `record.update { unchangedSince }` (ADR 0865, amended): the record is as it was when the caller
+ * read it, now and at commit. For an extension's records: a core record's stamp does not move when
+ * only an extension's fields on it are written, so it cannot answer the question.
+ */
+function assertUnchangedSince(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  id: string,
+  updatedAt: string | null,
+  since: string,
+): void {
+  if (isCoreObject(object.name)) {
+    throw new ValidationError(`"unchangedSince" is for an extension's records`, {
+      field: "unchangedSince",
+    });
+  }
+  if (updatedAt !== since) throw changedMeanwhile(object, updatedAt);
+  queueUnchangedSince(ctx, object, id, since);
 }
 
 /**

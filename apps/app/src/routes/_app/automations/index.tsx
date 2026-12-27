@@ -18,9 +18,11 @@ import { EmptyState, ErrorState } from "#/components/empty-state";
 import { type InfiniteSource, VirtualFeed } from "#/components/layout/infinite";
 import { PageCount, PageLayout } from "#/components/layout/page-layout";
 import { formatDateTime } from "#/lib/format";
+import { opensWith, read } from "#/lib/page-reads";
 
 export const Route = createFileRoute("/_app/automations/")({
-  staticData: { pageWidth: "wide" },
+  staticData: { pageWidth: "wide", skeleton: "table" },
+  loader: (page) => opensWith(page, [read("automation.list", {})]),
   component: AutomationsPage,
 });
 

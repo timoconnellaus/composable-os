@@ -44,7 +44,17 @@ export const PLANS = [
     uses: 2,
     per: "week",
   },
-  // For some ages only (stage 144); nobody above is on it.
+  // For some ages only (stages 144 and 163): only the Nair children are on one (family.ts). Kids move
+  // to Teens on their 13th birthday.
+  {
+    key: "teens",
+    title: "Teens",
+    summary: "Two classes a week",
+    price: 30,
+    uses: 2,
+    per: "week",
+    ages: { from: 13, to: 17 },
+  },
   {
     key: "kids",
     title: "Kids",
@@ -212,6 +222,17 @@ export function memberSteps(o: DemoOptions, r: Random, list: Member[]): DemoStep
           agesFrom: "ages" in p ? p.ages.from : undefined,
           agesTo: "ages" in p ? p.ages.to : undefined,
           agesIn: "ages" in p ? "years" : undefined,
+          // What leaving takes (stage 161). It counts for people who join once the gym turns
+          // notice and leaving fees on, which the demo does not.
+          noticeUnit: "weeks",
+          noticeCount: 2,
+          ...(p.key === "unlimited"
+            ? {
+                leaveEarly: "amount",
+                leaveAmount: 200,
+                leaveReasons: "Injury or illness, Moving away",
+              }
+            : {}),
           status: "on_sale",
         }),
       })),
@@ -235,12 +256,23 @@ export function memberSteps(o: DemoOptions, r: Random, list: Member[]): DemoStep
             count: 2,
             lengthUnit: "months",
             length: 12,
+            contract: true,
             position: 1,
           },
         },
       ],
       { at: opened },
     ),
+    {
+      key: "plan:kids:too-old",
+      op: "record.update",
+      input: {
+        object: "memberships.plan",
+        id: ref("plan:kids"),
+        values: { tooOld: "move", tooOldPlan: ref("plan:teens"), tooOldPrice: ref("price:teens") },
+      },
+      at: opened,
+    },
     // A joining fee on Unlimited without the contract, as gyms often have it (stage 160).
     ...imports(
       "memberships.fee",

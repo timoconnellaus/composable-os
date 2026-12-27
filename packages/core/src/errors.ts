@@ -1469,6 +1469,15 @@ const REFUSALS: Refusal[] = [
     rules: ["core_person_link_not_live"],
     refuse: () => new OperationError("not_found", "Not found", { object: "person" }),
   },
+  // Two signatures for one child at once, or a link replaced as it was used (migration 2430).
+  {
+    rules: ["core_guardian_signing_not_open"],
+    unique: ["core_guardian_signing"],
+    refuse: () =>
+      new ConflictError("Someone else signed or sent a link at the same moment. Look again.", {
+        rule: "signing_moved",
+      }),
+  },
   // A link whose other way round is live (migration 0650): never a two-way link.
   {
     rules: ["core_person_link_reverse"],
@@ -1522,6 +1531,8 @@ export interface AllowanceRefusalDetails {
   uses?: number;
   used?: number;
   at?: string;
+  /** What a member could buy that works there (`not_at_location`). */
+  plans?: { object: string; id: string; title: string }[];
 }
 
 const ALLOWANCE_MESSAGES = ALLOWANCE_REASON_WORDS;
@@ -1531,8 +1542,13 @@ export function allowanceMessage(details: AllowanceRefusalDetails): string {
   const base = ALLOWANCE_MESSAGES[details.reason] ?? "The allowance refused this";
   return details.reason === "no_uses_left" && details.uses !== undefined
     ? `${base}: ${details.used ?? details.uses} of ${details.uses} spent`
-    : base;
+    : details.plans?.length
+      ? `${base}. See ${orList(details.plans.map((p) => p.title))}.`
+      : base;
 }
+
+const orList = (words: string[]) =>
+  words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} or ${words.at(-1)}`;
 
 /** A rule's JSON payload (`core_x_refused {…}`), or undefined when it has none. */
 const PAYLOAD = /^(\{[^{}]*\})/;

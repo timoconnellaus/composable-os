@@ -21,6 +21,7 @@ import {
 } from "@composable-os/ui/components/dialog";
 import { FieldLabel, Field as FieldPart, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
+import { LoadMore } from "@composable-os/ui/components/load-more";
 import {
   Select,
   SelectContent,
@@ -53,12 +54,20 @@ import { PageLayout } from "#/components/layout/page-layout";
 import { RecordPicker } from "#/components/record-picker";
 import { formatDateTime, formatRelative } from "#/lib/format";
 import { callOp, OperationCallError } from "#/lib/operations";
+import { opensWith, read } from "#/lib/page-reads";
 import { errorMessage, invalidateOps, useOp, useOpMutation } from "#/lib/query";
 import { recordHref } from "#/lib/schema";
 import { ALL_USERS_INPUT } from "#/lib/users-adapter";
 
 export const Route = createFileRoute("/_app/inbox/$id")({
-  staticData: { pageWidth: "standard" },
+  staticData: { pageWidth: "standard", skeleton: "record" },
+  loader: (page) =>
+    opensWith(page, [
+      page.context.navPermissions.includes("inbox:read") &&
+        read("conversation.get", { id: page.params.id }),
+      page.context.navPermissions.includes("inbox:read") && read("user.list", ALL_USERS_INPUT),
+      page.context.navPermissions.includes("inbox:read") && read("inbox.categories", {}),
+    ]),
   component: ConversationPage,
 });
 
@@ -225,15 +234,9 @@ function Thread({
   return (
     <section aria-label="Messages" className="grid gap-3">
       {cursor && (
-        <Button
-          variant="outline"
-          size="sm"
-          className="w-fit"
-          onClick={() => void showEarlier()}
-          disabled={loading}
-        >
-          {loading ? "Loading…" : "Show earlier messages"}
-        </Button>
+        <LoadMore fetching={loading} onClick={() => void showEarlier()}>
+          Show earlier messages
+        </LoadMore>
       )}
       {all.length === 0 && <p className="text-sm text-muted-foreground">No messages yet.</p>}
       <ol className="grid gap-3">
@@ -321,16 +324,16 @@ function MessageBody({ message }: { message: Message }) {
         </p>
       )}
       {message.hasFullBody && (
-        <Button
+        <LoadMore
           variant="link"
           size="xs"
-          className="h-auto w-fit px-0"
+          className="h-auto px-0"
           aria-expanded={open}
-          disabled={loading}
+          fetching={loading}
           onClick={() => void toggle()}
         >
-          {loading ? "Loading…" : open ? "Show less" : "Show full email"}
-        </Button>
+          {open ? "Show less" : "Show full email"}
+        </LoadMore>
       )}
     </>
   );

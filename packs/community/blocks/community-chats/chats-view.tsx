@@ -18,8 +18,10 @@ import {
 } from "../ui-conversation/conversation.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
+import { LoadMore } from "../ui-load-more/load-more.tsx";
 import { MessageWriter } from "../ui-message-writer/message-writer.tsx";
 import { PageHeader } from "../ui-page-layout/page-layout.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { cn } from "../ui-utils/utils.ts";
 
 export interface ChatRow {
@@ -38,6 +40,7 @@ export interface OpenChat {
   texts: ConversationText[];
   loading: boolean;
   onEarlier?: (() => void) | undefined;
+  fetchingEarlier?: boolean | undefined;
   words: string;
   onWords: (words: string) => void;
   onSend: () => void;
@@ -130,9 +133,9 @@ function Opened({ chat, onBack }: { chat: OpenChat; onBack: () => void }) {
         }
       />
       {chat.loading ? (
-        <p aria-busy="true" className="flex-1 p-4 text-sm">
-          {t("community.chat.loading")}
-        </p>
+        <div className="flex-1 p-4">
+          <PageSkeleton inPage shape="list" label={chat.name} />
+        </div>
       ) : (
         <Conversation
           label={chat.name}
@@ -140,14 +143,14 @@ function Opened({ chat, onBack }: { chat: OpenChat; onBack: () => void }) {
           texts={chat.texts}
           before={
             chat.onEarlier ? (
-              <Button
+              <LoadMore
                 variant="ghost"
-                size="sm"
                 className="self-center phone:h-11"
+                fetching={chat.fetchingEarlier ?? false}
                 onClick={chat.onEarlier}
               >
                 {t("community.chat.earlier")}
-              </Button>
+              </LoadMore>
             ) : null
           }
         />
@@ -172,9 +175,9 @@ export function ChatsView(props: ChatsViewProps) {
   const list: ReactNode =
     groups === null ? (
       props.refused ? null : (
-        <p aria-busy="true" className="p-4 text-sm">
-          {t("community.chat.loading")}
-        </p>
+        <div className="px-3">
+          <PageSkeleton shape="list" label={t("community.chats.title")} />
+        </div>
       )
     ) : groups.length || own.length ? (
       <>

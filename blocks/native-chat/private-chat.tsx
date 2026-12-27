@@ -17,6 +17,7 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
 import { Button } from "../native-base/button.tsx";
 import { Banner } from "../native-base/notice.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Text } from "../native-base/text.tsx";
 import { ChatPage, ClosedBar, WriteBar } from "./chat-page.tsx";
 import { MessageSheet } from "./message-sheet.tsx";
@@ -254,9 +255,7 @@ export function PrivateChatScreen({
             />
           </View>
         ) : mine.isPending || (chatId !== null && chat.isPending) ? (
-          <Text tone="muted" accessibilityLiveRegion="polite">
-            {say("Loading")}
-          </Text>
+          <PageSkeleton shape="list" label={title} />
         ) : mine.data && !found ? (
           <Text tone="muted">{say("This chat isn't there any more.")}</Text>
         ) : (

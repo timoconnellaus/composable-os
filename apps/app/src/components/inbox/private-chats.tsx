@@ -20,6 +20,7 @@ import {
 } from "@composable-os/ui/components/dialog";
 import { Field, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { MessageWriter } from "@composable-os/ui/components/message-writer";
+import { PageSkeleton } from "@composable-os/ui/components/page-skeleton";
 import { Textarea } from "@composable-os/ui/components/textarea";
 import { Link, useRouteContext } from "@tanstack/react-router";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
@@ -100,19 +101,25 @@ function OwnChat({ personId, name }: { personId: string; name: string }) {
       line={`Between you and ${first}. An admin can open it for a reason, and you're both told.`}
     >
       <Chat className="h-96 overflow-hidden rounded-md border">
-        <Conversation
-          label={`Private chat with ${name}`}
-          empty={`Nothing said yet. ${first} reads it in the app.`}
-          texts={messages.map(
-            (one): ConversationText => ({
-              id: one.id,
-              from: one.yours ? "us" : "them",
-              text: one.words,
-              day: dayOf(one.at),
-              time: formatClock(one.at),
-            }),
-          )}
-        />
+        {chatId && chat.isPending ? (
+          <div className="flex-1 px-4">
+            <PageSkeleton inPage shape="list" label="your private chat" />
+          </div>
+        ) : (
+          <Conversation
+            label={`Private chat with ${name}`}
+            empty={`Nothing said yet. ${first} reads it in the app.`}
+            texts={messages.map(
+              (one): ConversationText => ({
+                id: one.id,
+                from: one.yours ? "us" : "them",
+                text: one.words,
+                day: dayOf(one.at),
+                time: formatClock(one.at),
+              }),
+            )}
+          />
+        )}
         <MessageWriter
           value={words}
           onValueChange={(next) => {
@@ -225,22 +232,26 @@ function Opened({ chat }: { chat: Between }) {
   const next = page.data?.nextCursor;
   return (
     <div className="grid gap-2">
-      <Conversation
-        className="max-h-96 rounded-md border"
-        label={`Private chat with ${chat.with}`}
-        empty={page.isPending ? "Loading" : "Nothing said yet"}
-        texts={[...(page.data?.messages ?? [])].reverse().map(
-          (one): ConversationText => ({
-            id: one.id,
-            from: one.name === chat.with ? "us" : "them",
-            text: one.words,
-            day: dayOf(one.at),
-            time: formatClock(one.at),
-            name: one.name,
-            sentBy: { kind: "person", name: one.name },
-          }),
-        )}
-      />
+      {page.isPending ? (
+        <PageSkeleton inPage shape="list" label={`Private chat with ${chat.with}`} />
+      ) : (
+        <Conversation
+          className="max-h-96 rounded-md border"
+          label={`Private chat with ${chat.with}`}
+          empty="Nothing said yet"
+          texts={[...(page.data?.messages ?? [])].reverse().map(
+            (one): ConversationText => ({
+              id: one.id,
+              from: one.name === chat.with ? "us" : "them",
+              text: one.words,
+              day: dayOf(one.at),
+              time: formatClock(one.at),
+              name: one.name,
+              sentBy: { kind: "person", name: one.name },
+            }),
+          )}
+        />
+      )}
       <div className="flex flex-wrap items-center gap-2">
         {next ? (
           <Button

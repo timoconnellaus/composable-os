@@ -46,7 +46,7 @@ Web. A class type's session for a day (stage 41): its plan with every level, for
 
 Web. The coach's view of one client (stage 41): their sessions, newest first, each opened to see what was logged and to log on their behalf, and their progress. [The block](/reference/blocks/programs-coach-client/).
 
-<img class="cos-screen" src="/screens/programs-coach-client.png" alt="programs-coach-client, drawn with dummy data" width="880" height="879" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/programs-coach-client.png" alt="programs-coach-client, drawn with dummy data" width="880" height="2351" loading="lazy" decoding="async" />
 
 ### programs-history
 
@@ -118,7 +118,7 @@ Web. The parts the programs screens share: the program document's rows and set g
 
 Web. History and progress (stage 41): per exercise, a person's sets over time and their bests; per program, sessions done against planned. [The block](/reference/blocks/programs-progress/).
 
-<img class="cos-screen" src="/screens/programs-progress.png" alt="programs-progress, drawn with dummy data" width="820" height="1256" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/programs-progress.png" alt="programs-progress, drawn with dummy data" width="820" height="2759" loading="lazy" decoding="async" />
 
 ### programs-screen-class
 

@@ -119,6 +119,11 @@ export const studio = defineProduct({
 
 ## Its words
 
+Beside the glossary below, `staffRoles` says what this kind of business calls the staff roles (a gym's
+admin is its Owner), and `packRoleLines` gives one short line for each role its packs bring, by the
+role's key. Both are read where an admin picks a role
+([ADR 2461](../adr/2461-managers-and-where-people-work.md)).
+
 A word that depends on the kind of business is a **term**, named once by the platform with a
 neutral word ([ADR 1400](../adr/1400-a-products-own-words.md); `TERMS` in
 `@composable-os/sdk/messages`): `business`, `customer`, `staffmember`, `class`, `session`, `pass`.

@@ -21,6 +21,7 @@ import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldDescription, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "../ui-item/item.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 
 type Hooks = Pick<
   CommunityHooks,
@@ -59,7 +60,9 @@ export function GroupPeople({
       (error: unknown) => setRefused(refusalOf(error).message),
     );
   };
-  if (first.isPending) return <p aria-busy="true">{t("community.people.loading")}</p>;
+  if (first.isPending) {
+    return <PageSkeleton inPage shape="list" label={t("community.people.title")} />;
+  }
   if (!first.data) return <FieldError>{refusalOf(first.error).message}</FieldError>;
   if (first.data.everyone) return <p className="text-sm">{t("community.people.everyone")}</p>;
   const pages = [undefined, ...cursors];
@@ -192,6 +195,9 @@ function PeoplePage({
           </ItemActions>
         </Item>
       ))}
+      {page.isPending ? (
+        <PageSkeleton inPage shape="list" label={t("community.people.title")} />
+      ) : null}
       {page.error && !page.data ? <FieldError>{refusalOf(page.error).message}</FieldError> : null}
       {next && onMore ? (
         <Button variant="ghost" size="touch" onClick={() => onMore(next)}>

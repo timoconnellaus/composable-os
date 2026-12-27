@@ -20,6 +20,7 @@ import { StyleSheet, View } from "react-native";
 import { RulesView } from "../community-native-feed/new-post-view.tsx";
 import { Button } from "../native-base/button.tsx";
 import { Banner } from "../native-base/notice.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Sheet } from "../native-base/sheet.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
@@ -545,9 +546,7 @@ export function GroupChatScreen({
             <Button quiet label={t("community.app.tryAgain")} onPress={reread} />
           </View>
         ) : !data ? (
-          <Text tone="muted" accessibilityLiveRegion="polite">
-            {t("community.chat.loading")}
-          </Text>
+          <PageSkeleton shape="list" label={t("community.chat.title")} />
         ) : (
           <>
             {data.chat.parents ? <ChatLine>{t("community.chat.parentsLine")}</ChatLine> : null}
