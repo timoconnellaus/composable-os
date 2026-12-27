@@ -188,6 +188,8 @@ const TAB_OF: Readonly<Record<string, { tab: string; at: (id: string) => string 
   "bookings.booking": { tab: "calendar", at: (id) => id },
   "bookings.appointment": { tab: "calendar", at: (id) => `bookings.appointment:${id}` },
   "bookings.roombooking": { tab: "calendar", at: (id) => `bookings.roombooking:${id}` },
+  "levels.invitation": { tab: "training", at: (id) => id },
+  "levels.result": { tab: "training", at: (id) => id },
 };
 
 /** Where a pressed alert goes among the app's tabs; null for one with no screen here. */

@@ -9,6 +9,7 @@
     "x.levels.nextClasses",
     "record.certificate"
   ],
+  "screens": ["training"],
   "files": ["certificate-screen.tsx", "gradings.tsx", "mark.tsx", "my-levels.tsx", "LICENSE"],
   "dependsOn": ["native-base"],
   "packages": {
