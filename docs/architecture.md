@@ -4681,7 +4681,9 @@ read every pack role reaches, as is its own Today, ADR 0874; a gate tool may be 
 0652). The admin's navigation, `/s/<pack>/<screen>` (client-only,
 "not found" when not listed) and the record tabs render that answer; each screen sits in an error
 boundary, with its pack's hooks over the staff client on the app's own origin
-(`src/lib/staff-client.ts`), and its data is forgotten when it closes. An account with a pack role
+(`src/lib/staff-client.ts`), and its data is forgotten when it closes. What it
+reads is found by drawing it in memory, and fetched on hover and as it opens; until then the page
+shows the shape the screen names (`skeleton`, [ADR 2900](adr/2900-a-page-opens-finished-or-as-its-skeleton.md)). An account with a pack role
 gets a small shell (its places from `places.mine` with a place's tabs, its account, sign out;
 stage 79 step 12) that makes no call its role is refused, and opens only the routes its places
 give (and, for a role that finds people by name, a person's basics page under Members);

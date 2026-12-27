@@ -1033,3 +1033,23 @@ same filters in one row, the last two past the edge, break it.
 **Source:** the owner's phone, the live gym app, 2026-12-11. The cause of the rows on a desk was
 the staff app's stylesheet: its `@source` for the packs' blocks named a folder by a glob, which
 Tailwind reads as no file, so no class a block alone used was in the app.
+
+### U54. A page opens finished, or as a skeleton in its own shape
+
+**Rule:** a page opens with its data in it, or shows a skeleton with the shape of what is coming
+(`PageSkeleton`), in the same place and at the same width. It never shows waiting words
+("Loading…", "Please wait"), an empty area, or a body that moves when the data comes. A button that
+fetches more keeps its own words while it does.
+
+**Why:** a word on an empty page says nothing about what is coming, and the page then jumps into
+place around it. A skeleton shows what will be where.
+
+**Check:** a pack's screen names its shape (`screens.<key>.skeleton`): the extension check and the
+app's build refuse one without it. With the host slowed, open the page from the menu, with and
+without hovering first.
+
+**Example:** Pipelines opening as columns of grey cards that fill in passes. A page with only
+"Loading…" on it breaks this.
+
+**Source:** the owner, using the staging gym, 2026-12-27.
+[ADR 2900](adr/2900-a-page-opens-finished-or-as-its-skeleton.md).

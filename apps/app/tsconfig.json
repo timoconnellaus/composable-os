@@ -23,6 +23,8 @@
     "test-node/live-refetch.test.ts",
     "test-node/operator.test.ts",
     "test-node/message-ways.test.ts",
+    "test-node/screen-reads.test.ts",
+    "test-node/preload-href.test.ts",
     "worker-configuration.d.ts",
     "host-env.d.ts"
   ]

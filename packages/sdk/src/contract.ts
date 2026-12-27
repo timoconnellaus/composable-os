@@ -2150,6 +2150,22 @@ export const PAGE_WIDTHS = ["wide", "standard", "narrow"] as const;
 export type PageWidth = (typeof PAGE_WIDTHS)[number];
 
 /**
+ * What a screen looks like while it loads (ADR 2900), by its kind: `board` columns of cards; `table`
+ * rows under a head; `calendar` a timetable, a roster or days of a plan; `form` fields or settings;
+ * `record` one record's summary and sections; `cards` a dashboard or a grid; `list` lines or a feed.
+ */
+export const SKELETON_SHAPES = [
+  "board",
+  "table",
+  "calendar",
+  "form",
+  "record",
+  "cards",
+  "list",
+] as const;
+export type SkeletonShape = (typeof SKELETON_SHAPES)[number];
+
+/**
  * One staff screen of a shipped pack (stage 47, ADR 0660). The admin renders `export` of the web
  * block `block` with the pack's hooks, inside its shell; the host lists the screen for a viewer
  * only when they could call every tool in `opens` (`screens.mine`).
@@ -2167,6 +2183,12 @@ export interface ScreenSpec {
    * says which; a block never sets a page width of its own.
    */
   width: PageWidth;
+  /**
+   * The shape the page shows until the screen can be drawn (`SKELETON_SHAPES`), nearest to what the
+   * screen is. Every screen says which. The host fetches what the screen reads before it opens, so
+   * a screen draws no waiting words of its own: a later read of its own uses `PageSkeleton` too.
+   */
+  skeleton: SkeletonShape;
   /**
    * The place this screen is suggested for (ADR 1000), as an object's `place`. Left out, the
    * screen is reached only from a record (`record`) or a link.
