@@ -219,7 +219,7 @@ describe("a library progression in a program", () => {
     const layout = {
       weeks: [{ sessions: [{ blocks: [{ label: "A", items: [copy] }] }] }],
     } as Layout;
-    expect(copy.levels).toHaveLength(12);
+    expect(copy.kind === "levels" && copy.levels.length).toBe(12);
     expect(tooMany(layout)).toBeNull();
     expect(validateDocument(LAYOUT_SCHEMA, layout).ok).toBe(true);
   });
