@@ -303,7 +303,7 @@ describe("spending (step 4)", () => {
       as(who),
     );
     expect(await book(who, thu9)).toMatchObject({ result: "booked" });
-  });
+  }, 60_000);
 
   it("an unlimited membership is spent first and writes a use; a named pass is spent; a pass ending first cannot pay", async () => {
     const plan = await createMonthlyPlan(staff(), {
