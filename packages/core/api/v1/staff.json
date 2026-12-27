@@ -110337,6 +110337,10 @@
               "null"
             ]
           },
+          "pdf": {
+            "type": "boolean",
+            "description": "Whether it can be saved as a PDF. False: it has letters a PDF's fonts lack"
+          },
           "certificate": {
             "type": "object",
             "properties": {
@@ -110385,6 +110389,7 @@
         "required": [
           "filename",
           "logo",
+          "pdf",
           "certificate"
         ],
         "additionalProperties": false
@@ -180682,7 +180687,7 @@
     },
     {
       "name": "x.levels.setGrading",
-      "description": "Say what an event grades people for: a set of levels and which of them, or null for nothing. Only the invited can then book it, unless `everybody` is true. When the set invites people by itself, whoever is ready is invited at once. Turning it off keeps every result. (Extension tool from Levels and skills 0.1.0.)",
+      "description": "Say what an event grades people for: a set of levels and which of them, or null for nothing. Only the invited can then book it, unless `everybody` is true. When the set invites people by itself, whoever is ready is invited at once. Turning it off keeps every result. Refused with `own_rule` when the event already needs any one of several things, or asks only people under an age: change that first, or set `everybody`. (Extension tool from Levels and skills 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -180767,6 +180772,27 @@
             },
             "required": [
               "result"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "own_rule"
+              },
+              "rule": {
+                "type": "string",
+                "enum": [
+                  "any",
+                  "age"
+                ]
+              }
+            },
+            "required": [
+              "result",
+              "rule"
             ],
             "additionalProperties": false
           }

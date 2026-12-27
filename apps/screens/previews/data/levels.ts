@@ -354,6 +354,7 @@ export const opens: Out<"x.levels.nextClasses"> = {
 };
 export const certificate: Out<"record.certificate"> = {
   filename: "certificate.pdf",
+  pdf: true,
   logo: null,
   certificate: {
     business: "Kestrel Lane Gym",

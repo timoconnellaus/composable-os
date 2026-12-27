@@ -130,6 +130,31 @@ describe("grading for", () => {
     expect((await make(g)).gradingId).toBe(gradingId);
   });
 
+  it("leaves a rule of any of several things, or for an age only, to whoever set it", async () => {
+    const items = ["lvl_x", "lvl_y"].map((id) => ({ of: "levels.level", id }));
+    const rules = [
+      ["any", { match: "any", items }],
+      ["age", { match: "all", under: 18, items }],
+    ] as const;
+    for (const [rule, own] of rules) {
+      const g = await gym({ events: [event({ needs: own })] });
+      expect(await make(g)).toEqual({ result: "own_rule", rule });
+      expect(needs(g.host)).toEqual(own);
+      expect((await day(g.host)).grading).toBeNull();
+      // Open to everybody asks no invitation, so the rule is as it was, then and once it is off.
+      expect((await make(g, { everybody: true })).result).toBe("saved");
+      await run(g.host, "setGrading", { eventId: EVENT, setId: null });
+      expect(needs(g.host)).toEqual(own);
+    }
+    // Staff who change it while the invitation is asked for keep their change when it is off.
+    const g = await gym();
+    const { gradingId } = await make(g);
+    const theirs = { match: "any", items: [...items, { of: "levels.grading", id: gradingId }] };
+    put(g.host, "ticketing.event", event({ needs: theirs }) as never);
+    await run(g.host, "setGrading", { eventId: EVENT, setId: null });
+    expect(needs(g.host)).toEqual({ match: "any", items });
+  });
+
   it("takes levels of its own set only, and lets go of invitations to a level it drops", async () => {
     const g = await gym();
     expect(await make(g, { levelIds: ["lvl_other"] })).toEqual({ result: "not_found" });
@@ -295,6 +320,53 @@ describe("on the day", () => {
     });
   });
 
+  it("a pass and a not yet at the same moment agree, whichever is recorded first", async () => {
+    /** The next result written loses to `theirs`, recorded since this one looked. */
+    const beaten = (host: TestHost, theirs: { id: string }) => {
+      const results = host.records.get("levels.result") ?? new Map();
+      host.records.set("levels.result", results);
+      const set = results.set.bind(results);
+      results.set = () => {
+        results.set = set;
+        set(theirs.id, theirs as never);
+        throw Object.assign(new Error("Already there"), { code: "conflict" });
+      };
+    };
+    const g = await day2();
+    const theirs = (outcome: string) => ({
+      id: `res_${outcome}`,
+      person: "per_leo",
+      grading: g.gradingId,
+      set: g.set.id,
+      level: g.yellow,
+      name: "Yellow belt",
+      on: "2027-02-27",
+      outcome,
+      state: "given",
+    });
+    // Not yet is recorded while the pass gives the level: the level goes back.
+    beaten(g.host, theirs("not_yet"));
+    expect(await g.grade("per_leo", "passed")).toMatchObject({
+      result: "already",
+      resultId: "res_not_yet",
+    });
+    expect((await one(g.host, "per_leo"))?.result?.passed).toBe(false);
+    expect((await levelOf(g, "per_leo"))?.level?.name).toBe("White belt");
+
+    // Another pass is recorded: the level this one gave is that one's too.
+    await run(g.host, "undoGrade", { resultId: "res_not_yet" });
+    beaten(g.host, theirs("passed"));
+    expect((await g.grade("per_leo", "passed")).resultId).toBe("res_passed");
+    expect((await levelOf(g, "per_leo"))?.level?.name).toBe("Yellow belt");
+
+    // The pass is recorded while not yet is said: it stands, with its level.
+    g.host.records.get("levels.result")?.delete("res_passed");
+    beaten(g.host, theirs("passed"));
+    expect((await g.grade("per_leo", "not_yet")).result).toBe("already");
+    expect((await one(g.host, "per_leo"))?.result?.passed).toBe(true);
+    expect((await levelOf(g, "per_leo"))?.level?.name).toBe("Yellow belt");
+  });
+
   it("a level taken back on their page takes the pass with it", async () => {
     const g = await day2();
     await g.grade("per_leo", "passed");
@@ -318,6 +390,47 @@ describe("on the day", () => {
     expect(
       await run(g.host, "grade", { personId: "per_sam", levelId: g.yellow, outcome: "not_yet" }),
     ).toEqual({ result: "no_grading" });
+  });
+
+  it("tells them once of a note first shared later", async () => {
+    const g = await day2();
+    const told = async (automation: string, resultId: string) => {
+      const from = g.host.routineSends.length;
+      const ran = await g.host.runAutomation(automation, {
+        record: { object: "levels.result", id: resultId },
+      });
+      expect(ran.error).toBeNull();
+      expect(ran.undeclared).toEqual([]);
+      return g.host.routineSends.slice(from).map((send) => send.message);
+    };
+    const note = (personId: string, outcome: string, words: string, share = true) =>
+      g.grade(personId, outcome, { note: words, share });
+    const leo = await g.grade("per_leo", "passed");
+    expect(await told("tellResult", leo.resultId)).toEqual(["passed"]);
+    await note("per_leo", "passed", "Kick higher", false);
+    expect(await told("tellNote", leo.resultId)).toEqual([]);
+    await note("per_leo", "passed", "Kick higher");
+    expect(await told("tellNote", leo.resultId)).toEqual(["note"]);
+    // Put right, or hidden and shared again: they have had one.
+    await note("per_leo", "passed", "Kick a little higher");
+    expect(await told("tellNote", leo.resultId)).toEqual([]);
+
+    const ava = await g.grade("per_ava", "not_yet");
+    expect(await told("tellResult", ava.resultId)).toEqual([]);
+    await note("per_ava", "not_yet", "Work on the fall");
+    expect(await told("tellNote", ava.resultId)).toEqual(["notYet"]);
+
+    // One shared before the two minutes are up has gone with the result.
+    const sam = await note("per_sam", "passed", "Well done");
+    expect(await told("tellResult", sam.resultId)).toEqual(["passed"]);
+    expect(await told("tellNote", sam.resultId)).toEqual([]);
+
+    // Over a month on it is no news.
+    await run(g.host, "undoGrade", { resultId: ava.resultId });
+    const late = await g.grade("per_ava", "not_yet");
+    vi.setSystemTime(new Date("2027-04-05T01:00:00.000Z"));
+    await note("per_ava", "not_yet", "Work on the fall");
+    expect(await told("tellNote", late.resultId)).toEqual([]);
   });
 
   it("tells them two minutes on: a pass always, a not yet only with a note they can read", async () => {

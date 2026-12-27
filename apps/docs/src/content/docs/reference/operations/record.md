@@ -118,6 +118,7 @@ The certificate of one record, such as a level somebody reached: the business's 
 | --- | --- | --- | --- | --- |
 | `filename` | string | yes |   |   |
 | `logo` | string or null | yes |   | The business's logo as a data: URL |
+| `pdf` | boolean | yes |   | Whether it can be saved as a PDF. False: it has letters a PDF's fonts lack |
 | `certificate` | object | yes |   |   |
 | `certificate.business` | string | yes |   |   |
 | `certificate.name` | string | yes |   |   |

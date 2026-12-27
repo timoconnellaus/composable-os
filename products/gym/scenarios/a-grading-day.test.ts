@@ -217,6 +217,21 @@ describe("a grading day", () => {
     });
   });
 
+  it("keeps the level and the result agreed when one passes a child as another says not yet", async () => {
+    const said = { personId: ava, levelId: orange, gradingId };
+    await Promise.all([
+      coach.call("x.levels.grade", { ...said, outcome: "passed" }),
+      gym.staff.call("x.levels.grade", { ...said, outcome: "not_yet" }),
+    ]);
+    const result = (await onList(ava))?.result;
+    expect(result).toBeTruthy();
+    expect((await childOf(parent, ava))?.level?.name).toBe(
+      result?.passed ? "Orange belt" : "Yellow belt",
+    );
+    await coach.call("x.levels.undoGrade", { resultId: result?.id });
+    expect((await childOf(parent, ava))?.level?.name).toBe("Yellow belt");
+  });
+
   it("gives a certificate once the gym turns it on, with the name as it is today", async () => {
     const id = (await childOf(parent, leo))?.level?.standingId;
     const open = (who: Actor) =>

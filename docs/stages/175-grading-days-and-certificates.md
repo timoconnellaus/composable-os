@@ -69,6 +69,10 @@ Judges and scores, and results over a season.
   opens the event to everybody, or staff book the spectator anyway.
 - **A pass is recorded with the day it was**, so one entered a week late has the right date. Nobody is told
   of a pass over a month old.
+- **A grading can't be turned on for an event that needs "any of" several things, or asks only people under
+  an age**, unless anyone may book. Staff are told which to change.
+- **A note first shared later is sent once**, on a pass or a not yet.
+- **A name with letters a PDF can't write has no PDF.** The certificate says to print the page.
 - **A certificate is given for a level reached here.** One "Learned elsewhere" has none.
 
 ## Status

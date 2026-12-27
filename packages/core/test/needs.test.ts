@@ -700,6 +700,17 @@ describe("what an event needs (stage 175, ADR 2350)", () => {
     await waits({ needs: { match: "any", items: [other, invited()] } });
     await waits({ needs: { match: "all", under: 18, items: [other, invited()] } });
     await waits({ needs: { match: "all", items: [other, invited()] }, note: "Moved" });
+    // Beside "any of these" its own is one more way in: a person adds none there, but takes it off.
+    const any = { match: "any", under: 18, items: [other, skill(intro)] };
+    const loose = await make(EVENT, { name: "Loose", needs: any });
+    const beside = { ...any, items: [...any.items, invited()] };
+    expect((await refusal(write(loose, { needs: beside }))).code).toMatch(/approval/);
+    await staff("record.update", { object: EVENT, id: loose, values: { needs: beside } });
+    expect((await refusal(write(loose, { needs: { ...any, under: 12 } }))).code).toMatch(
+      /approval/,
+    );
+    await write(loose, { needs: any });
+    expect(await needsOf(loose)).toMatchObject(any);
     // Not in a run an AI started, wrote or approved nobody's behalf.
     const asked = { needs: { match: "all", items: [other, invited()] } };
     await waits(asked, byTool({ calledBy: { account: admin.id, actor: "assistant" } }));

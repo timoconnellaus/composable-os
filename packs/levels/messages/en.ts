@@ -85,6 +85,10 @@ export const WORDS: Record<string, string> = {
   "levels.certificateFor": "See {name}’s certificate for {level}",
   "levels.saveCertificate": "Save the certificate",
   "levels.certificateNotLoaded": "This certificate could not be opened",
+  "levels.certificateNoPdf":
+    "This can’t be saved as a PDF, because a PDF can’t show some of its letters. Print this page instead.",
+  "levels.certificateNoPdfPhone":
+    "This can’t be saved as a PDF, because a PDF can’t show some of its letters. Take a screenshot instead.",
   "levels.certificateNotSaved": "The certificate could not be saved. Try again.",
   // An event's grading
   "levels.notGrading": "Nobody is graded at this event",
@@ -93,12 +97,16 @@ export const WORDS: Record<string, string> = {
   "levels.gradingForNothing": "Nothing",
   "levels.whichLevels": "Which levels",
   "levels.anyLevel": "Any level",
+  "levels.ownRuleAny":
+    "This event already needs any one of a few things. Change that to all of them first, or let anyone book.",
+  "levels.ownRuleAge":
+    "What this event already needs is only asked of people under an age. Change that first, or let anyone book.",
   "levels.openToAll": "Anyone can book, not only the invited",
   "levels.onlyInvited": "Only invited people can book",
   "levels.everybody": "Anyone can book",
   "levels.change": "Change",
   "levels.cancel": "Cancel",
-  "levels.invitesItself": "People are invited by themselves once they’re ready",
+  "levels.invitesItself": "People are invited automatically once they’re ready",
   "levels.readyNow": "Ready",
   "levels.nearlyReady": "Nearly ready",
   "levels.invitedAll": "Invited",

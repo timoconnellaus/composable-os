@@ -80,7 +80,7 @@ export type LevelsOperations = {
   "record.certificate": {
     kind: "query";
     input: { object: string; id: string };
-    output: { filename: string; logo: string | null; certificate: Certificate };
+    output: { filename: string; logo: string | null; pdf: boolean; certificate: Certificate };
   };
 };
 

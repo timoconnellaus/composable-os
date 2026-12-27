@@ -68,7 +68,9 @@ const isValues = (value: unknown): value is Record<string, unknown> =>
  * Whether a change to a record only says that something of `extensionId`'s own is needed for it, or
  * no longer is (ADR 2350): a grading day makes its event need the grading's invitation. Nothing else
  * may be written with it, and what the record needs of anybody else is there as it was and no easier
- * to meet. Such a change, made by a person's own tool, is that person's act (pipeline.ts).
+ * to meet: an own item is added only where all are asked, and taken
+ * off with the rest as it was. Such a change, made by a person's own tool, is that person's act
+ * (pipeline.ts).
  */
 export async function onlyOwnNeeds(
   db: Kysely<CoreDatabase>,
@@ -89,10 +91,14 @@ export async function onlyOwnNeeds(
   const after = needsIn(input.values[field]);
   const others = (needs: Needs | null) =>
     (needs?.items ?? []).filter((item) => getObject(item.of)?.extension !== extensionId);
-  const kept = others(before);
-  if (JSON.stringify(others(after)) !== JSON.stringify(kept)) return false;
-  // Beside "any of these" an own item would be one more way in for everybody.
-  return (
-    !after || (after.match === "all" && (after.under === null || after.under === before?.under))
-  );
+  if (JSON.stringify(others(after)) !== JSON.stringify(others(before))) return false;
+  if (!after) return true;
+  if (after.under !== null && after.under !== before?.under) return false;
+  if (after.match === "all") return true;
+  // Beside "any of these" an own item is one more way in for everybody, so none is added there; one
+  // taken off is a way in the less.
+  const own = (needs: Needs | null) =>
+    (needs?.items ?? []).filter((item) => getObject(item.of)?.extension === extensionId);
+  const had = own(before).map((item) => JSON.stringify(item));
+  return before?.match === "any" && own(after).every((item) => had.includes(JSON.stringify(item)));
 }

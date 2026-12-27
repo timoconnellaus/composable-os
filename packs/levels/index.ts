@@ -22,6 +22,7 @@ import {
   inviteOnSale,
   inviteOnSkill,
   tellInvited,
+  tellNote,
   tellResult,
 } from "./grading-automations.ts";
 import {
@@ -547,6 +548,12 @@ export default defineExtension({
           label: "Note they can read",
           description: "Read by the person and, where parents see the levels, their parents.",
         },
+        noteTold: {
+          type: "boolean",
+          label: "Told of the note",
+          readOnly: true,
+          description: "They were sent the note they can read. They are sent one once.",
+        },
         ...BY,
         state: {
           type: "select",
@@ -591,7 +598,7 @@ export default defineExtension({
     holds,
     mine,
   },
-  automations: { everyMorning, tellResult },
+  automations: { everyMorning, tellResult, tellNote },
   parts: {
     // Gradings on events (stage 175), on whenever Ticketing is: a business without events still
     // passes people from their own page.

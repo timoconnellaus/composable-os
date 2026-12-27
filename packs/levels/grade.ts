@@ -59,9 +59,12 @@ const dayOf = (grading: HostRecord, today: Day): Day => {
 /** Takes back a result, and the level it gave. */
 async function takeBackResult(ctx: ExtensionContext, result: Result) {
   await undo(ctx, RESULT, result.id);
-  if (!result.standingId) return;
+  if (result.standingId) await takeBackLevel(ctx, result.standingId);
+}
+
+async function takeBackLevel(ctx: ExtensionContext, standingId: string) {
   try {
-    await takeBack(ctx, STANDING, result.standingId);
+    await takeBack(ctx, STANDING, standingId);
   } catch (error) {
     // Taken back on their own page meanwhile.
     if (codeOf(error) !== "conflict" && codeOf(error) !== "invalid_input") throw error;
@@ -140,6 +143,8 @@ export const grade = defineTool({
     // Never a day to come.
     const on = input.on && input.on < today ? input.on : usual;
     let standingId: string | null = null;
+    /** The level this call gave, for as long as no result says so. */
+    let gave: string | null = null;
     if (input.outcome === "passed") {
       const who = { people: [input.personId], sets: [set.id] };
       const read = async () => ({ ...(await recordsOf(ctx, "record.list", who)), marks: null });
@@ -155,6 +160,7 @@ export const grade = defineTool({
         });
         // Somebody else gave it this moment, and theirs is the record of it.
         if (!given && !grading) return { result: "already" as const, resultId: null, level };
+        gave = given;
         records = await read();
       }
       // One somebody else passed them to this moment is this grading's too; one they were moved to
@@ -180,6 +186,9 @@ export const grade = defineTool({
       is("person", input.personId),
       ...(grading ? [is("grading", grading.id)] : [is("level", level.id)]),
     ]);
+    // Somebody else said not yet, or took it back, this moment: their word stands, so the level this
+    // call gave goes back with it.
+    if (gave && !(theirs?.passed && theirs.levelId === level.id)) await takeBackLevel(ctx, gave);
     return { result: "already" as const, resultId: theirs?.id ?? null, level };
   },
 });

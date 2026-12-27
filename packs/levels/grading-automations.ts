@@ -1,7 +1,7 @@
 // What happens by itself around a grading (stage 175): people are told they are invited and how it
 // went, a set that invites by itself invites whoever becomes ready, and an event that is renamed or
 // moved is kept up with. Who is told, and whether they may be, is the host's (routine mail).
-import { defineAutomation } from "@composable-os/sdk";
+import { defineAutomation, type ExtensionContext } from "@composable-os/sdk";
 import { inviteReady, liveGrading } from "./gradings.ts";
 import {
   all,
@@ -74,6 +74,23 @@ export const tellInvited = defineAutomation({
 /** How long after its day a result is still news. */
 const NEWS_MS = 31 * 86_400_000;
 
+/**
+ * The result, when there is still something to tell of it: given, and not of long ago, put in to
+ * keep. A note they can read is marked as told before it is sent, so it is sent once.
+ */
+async function newsOf(ctx: ExtensionContext, id: string) {
+  const [record] = await all(ctx, "record.list", RESULT, {
+    filter: { and: [is("id", id), is("state", "given")] },
+  });
+  if (!record || Date.parse(text(record.values.on) ?? "") < Date.now() - NEWS_MS) return null;
+  const note = text(record.values.said) !== null && record.values.noteTold !== true;
+  if (note) {
+    await ctx.ops.call("record.update", { object: RESULT, id, values: { noteTold: true } });
+  }
+  return { passed: record.values.outcome === "passed", note };
+}
+const TOLD = [{ object: RESULT, action: "update" as const, count: 1 }];
+
 export const tellResult = defineAutomation({
   label: "Told how a grading went",
   description:
@@ -85,7 +102,7 @@ export const tellResult = defineAutomation({
   connections: [MAIL],
   steps: [
     { name: "settle", kind: "sleep", duration: SETTLE },
-    { name: "check", label: "Check it still stands", reads: [RESULT] },
+    { name: "check", label: "Check it still stands", reads: [RESULT], writes: TOLD },
     { name: "tell", label: "Tell them" },
   ],
   async run(event, step, ctx) {
@@ -93,14 +110,41 @@ export const tellResult = defineAutomation({
     if (!id) return { skipped: "no result" };
     await step.sleep("settle", SETTLE);
     const message = await step.do("check", async () => {
-      const [result] = await all(ctx, "record.list", RESULT, {
-        filter: { and: [is("id", id), is("state", "given")] },
-      });
-      if (!result) return null;
-      // One of long ago, put in to keep: they heard then.
-      if (Date.parse(text(result.values.on) ?? "") < Date.now() - NEWS_MS) return null;
-      if (result.values.outcome === "passed") return "passed";
-      return text(result.values.said) ? "notYet" : null;
+      const news = await newsOf(ctx, id);
+      if (news?.passed) return "passed";
+      return news?.note ? "notYet" : null;
+    });
+    if (!message) return { sent: 0 };
+    return step.do("tell", async () => {
+      const { sent } = await ctx.routineMail.send({ kind: "gradingResult", record: id, message });
+      return { sent };
+    });
+  },
+});
+
+export const tellNote = defineAutomation({
+  label: "Told of a note shared later",
+  description:
+    "When a note on a grading is first shared after they were told how it went, tells them and " +
+    "their parents, once. Not for a result over a month old. Routine email: Grading results.",
+  trigger: { type: "fieldChanged", object: RESULT, field: "said" },
+  rails: { debounceSeconds: 0 },
+  connections: [MAIL],
+  steps: [
+    { name: "settle", kind: "sleep", duration: "3 minutes" },
+    { name: "check", label: "Check it is still shared", reads: [RESULT], writes: TOLD },
+    { name: "tell", label: "Tell them" },
+  ],
+  async run(event, step, ctx) {
+    const id = event.record?.id;
+    if (!id) return { skipped: "no result" };
+    // A minute more than `tellResult` waits, so a note shared straight after the press has gone
+    // with it by now, and is not sent again.
+    await step.sleep("settle", "3 minutes");
+    const message = await step.do("check", async () => {
+      const news = await newsOf(ctx, id);
+      if (!news?.note) return null;
+      return news.passed ? "note" : "notYet";
     });
     if (!message) return { sent: 0 };
     return step.do("tell", async () => {

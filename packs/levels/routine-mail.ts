@@ -59,7 +59,7 @@ export const levelsRoutineMail = {
   gradingResult: {
     label: "Grading results",
     description:
-      "When somebody passes a level, and when staff share a note with a not yet. To the " +
+      "When somebody passes a level, and a note staff share on a grading, once. To the " +
       "{term:customer} and, where parents see the levels, their parents or guardians.",
     about: "result",
     essential: false,
@@ -76,6 +76,23 @@ export const levelsRoutineMail = {
           text: ["{member} passed {level}.", "[A note from the grading: {note}]"].join("\n"),
           textMessage: "{member} passed {mark}.",
           push: { title: "They passed!", body: "{member} is now at {mark}." },
+        },
+      },
+      note: {
+        subject: "A note on your grading",
+        text: ["You passed {level}, and there's a note on it.", "[A note for you: {note}]"].join(
+          "\n",
+        ),
+        textMessage: "There's a note on your grading for {mark}. It's in your email.",
+        push: { title: "A note on your grading", body: "There's a note on {mark} for you." },
+        guardian: {
+          subject: "A note on {member}'s grading",
+          text: [
+            "{member} passed {level}, and there's a note on it.",
+            "[A note from the grading: {note}]",
+          ].join("\n"),
+          textMessage: "There's a note on {member}'s grading for {mark}. It's in your email.",
+          push: { title: "A note on a grading", body: "{member}: a note on {mark}." },
         },
       },
       notYet: {

@@ -1026,7 +1026,7 @@ export type Operations = {
   "record.certificate": {
     kind: "query";
     input: { object: string; id: string };
-    output: { filename: string; logo: (string) | (null); certificate: { business: string; name: string; says: string; what: string; on: string; by: (string) | (null); colour: (string) | (null) } };
+    output: { filename: string; logo: (string) | (null); pdf: boolean; certificate: { business: string; name: string; says: string; what: string; on: string; by: (string) | (null); colour: (string) | (null) } };
   };
   /**
    * Whether someone may set a repeat of their own on a record (a class): why is nobody when the organisation has repeats off, plans when nothing they hold allows it, null when they may. Staff may name any person; a signed-in customer asks about themselves or a child they act for. Staff may always set one for them. Read-only.

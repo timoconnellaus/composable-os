@@ -630,6 +630,7 @@ That a person passed a level, or not yet: when, and who said so. A mistake is un
 | `outcome` | `select` | Result | yes | one of `passed`, `not_yet` |   |
 | `note` | `longText` | Staff note |   |   |   |
 | `said` | `longText` | Note they can read |   |   | Read by the person and, where parents see the levels, their parents. |
+| `noteTold` | `boolean` | Told of the note |   | read-only | They were sent the note they can read. They are sent one once. |
 | `by` | `user` | By |   | read-only |   |
 | `byName` | `text` | By |   | read-only |   |
 | `state` | `select` | State |   | one of `given`, `undone` |   |

@@ -30,5 +30,9 @@ misspelt name, and would still open for a parent whose link to the child had end
 
 - An undone pass has no certificate, straight away. A copy somebody saved is theirs.
 - A level "Learned elsewhere" has none: the business did not teach it.
-- Letters the page's fonts lack are written without their accents.
+- Letters the page's fonts lack are written without their accents. A name with letters they can't write
+  at all (Chinese, Arabic, Greek) has no PDF, because it would be a row of question marks:
+  `record.certificate` says so (`pdf: false`), the route refuses, and the screen offers no Save and says to
+  print it or take a screenshot. A font that holds every script is several megabytes.
+- A mark over a million pixels is left off: it is unpacked each time the page is opened.
 - Another pack (a course finished, a licence renewed) gets certificates by declaring them.

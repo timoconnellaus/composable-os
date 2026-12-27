@@ -39,6 +39,8 @@ their press must not wait for a second person.
 
 - Every ticket type of an invited-only event needs the invitation, one for spectators included. The
   business opens the event to everybody, or staff book the spectator anyway.
-- Turning a grading on makes the event ask for everything it lists. An age limit on what it asked for
-  before is dropped, which only asks more.
+- An invitation is asked of everybody, beside all else the event needs. So a grading is not turned on
+  for an event that needs any one of several things, or asks only people under an age: staff are told
+  which, and change that rule themselves or let anyone book. The event's own rule is never rewritten, and
+  is as it was when the grading is off again.
 - Any pack can keep a guest list the same way, with no change to the host.

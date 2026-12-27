@@ -2,7 +2,7 @@
 // A certificate as a PDF and the business's mark on it (stage 175, ADR 2351). Fixture names only.
 import { deflateSync, inflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { type CertificatePdf, certificatePdf, readPicture } from "../src/index.ts";
+import { type CertificatePdf, certificateFits, certificatePdf, readPicture } from "../src/index.ts";
 import { JPEG_COLOUR } from "./pictures.ts";
 import { drawnText, pageCount, structure } from "./read.ts";
 
@@ -72,6 +72,16 @@ describe("a certificate", () => {
     expect(pageCount(certificatePdf({ ...certificate, name: "Long ".repeat(60) }))).toBe(1);
   });
 
+  it("is not made of a name it would write as question marks", () => {
+    expect(certificateFits({ ...certificate, name: "Zoë Nguyễn", by: null })).toBe(true);
+    for (const over of [{ name: "李小龙" }, { what: "Μαύρη ζώνη" }, { by: "محمد" }]) {
+      expect(certificateFits({ ...certificate, ...over })).toBe(false);
+      expect(() => certificatePdf({ ...certificate, ...over })).toThrow(
+        "letters a PDF cannot show",
+      );
+    }
+  });
+
   it("holds the business's mark", async () => {
     const jpeg = await readPicture(`data:image/jpeg;base64,${JPEG_COLOUR}`);
     expect(structure(certificatePdf(certificate, jpeg))).toContain("/DCTDecode");
@@ -122,9 +132,19 @@ describe("reading a mark", () => {
     const short = png(4, 4, 8, 2, [[0, 1, 2, 3]]);
     const bomb = png(1, 1, 8, 2, [Array.from({ length: 100_000 }, () => 0)]);
     const huge = png(60_000, 60_000, 8, 2, [[0]]);
+    const large = png(1_001, 1_000, 1, 0, Array(1_000).fill(Array(127).fill(0)));
     const deep = png(1, 1, 16, 2, [[0, 0, 0, 0, 0, 0, 0]]);
     const outside = png(1, 1, 8, 3, [[0, 9]], [["PLTE", [1, 2, 3]]]);
-    for (const url of [short, bomb, huge, deep, outside, "data:image/svg+xml;base64,AAAA", ""]) {
+    for (const url of [
+      short,
+      bomb,
+      huge,
+      large,
+      deep,
+      outside,
+      "data:image/svg+xml;base64,AAAA",
+      "",
+    ]) {
       expect(await readPicture(url)).toBeNull();
     }
     expect(await readPicture("data:image/png;base64,iVBORw0KGgo=")).toBeNull();

@@ -15779,6 +15779,12 @@
         "label": "Note they can read",
         "type": "longText"
       },
+      "noteTold": {
+        "description": "They were sent the note they can read. They are sent one once.",
+        "label": "Told of the note",
+        "readOnly": true,
+        "type": "boolean"
+      },
       "by": {
         "label": "By",
         "readOnly": true,

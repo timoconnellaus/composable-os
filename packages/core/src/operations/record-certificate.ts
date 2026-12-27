@@ -7,6 +7,7 @@
 // record now, by the visibility seam: its customer, a guardian while their link is live and the
 // business shows it to parents, and staff. Nothing is stored. The host draws it as a PDF
 // (`/api/v1/certificates/<object>/<id>.pdf`).
+import { certificateFits } from "@composable-os/pdf";
 import { formatDay } from "@composable-os/sdk/display";
 import type { Kysely } from "kysely";
 import { z } from "zod";
@@ -90,6 +91,9 @@ export const recordCertificate = defineOperation({
   output: z.object({
     filename: z.string(),
     logo: z.string().nullable().describe("The business's logo as a data: URL"),
+    pdf: z
+      .boolean()
+      .describe("Whether it can be saved as a PDF. False: it has letters a PDF's fonts lack"),
     certificate: z.object({
       business: z.string(),
       name: z.string(),
@@ -113,10 +117,12 @@ export const recordCertificate = defineOperation({
       businessName(ctx.db),
       loadGeneralSettings(ctx.db),
     ]);
+    const certificate = { business: business.name, ...found };
     return {
       filename: "certificate.pdf",
       logo,
-      certificate: { business: business.name, ...found },
+      pdf: certificateFits(certificate),
+      certificate,
     };
   },
 });

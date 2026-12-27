@@ -33,7 +33,7 @@ export function CertificateView({
   if (asked.error || !asked.data) {
     return <FieldError>{t("levels.certificateNotLoaded")}</FieldError>;
   }
-  const { certificate: says, logo } = asked.data;
+  const { certificate: says, logo, pdf } = asked.data;
   const path = certificatePath(standingId);
   const save = async () => {
     setFailed(false);
@@ -68,7 +68,9 @@ export function CertificateView({
         {says.by ? <p className="font-semibold">{says.by}</p> : null}
       </div>
       {failed ? <FieldError>{t("levels.certificateNotSaved")}</FieldError> : null}
-      {onSave ? (
+      {!pdf ? (
+        <p className="text-sm">{t("levels.certificateNoPdf")}</p>
+      ) : onSave ? (
         <Button size="touch" disabled={saving} onClick={() => void save()}>
           {t("levels.saveCertificate")}
         </Button>

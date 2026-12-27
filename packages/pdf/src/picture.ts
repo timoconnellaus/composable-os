@@ -7,8 +7,8 @@
 import type { PdfImage } from "./core.ts";
 import { readJpeg } from "./jpeg.ts";
 
-/** The most pixels read: far past a logo, and little enough to hold unpacked. */
-const MAX_PIXELS = 4_000_000;
+/** The most pixels read: past any logo, and little enough to unpack each time a page is opened. */
+const MAX_PIXELS = 1_000_000;
 const SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 /** Values a pixel has, by the PNG's colour type: grey, colour, one of a palette, with see-through. */
 const CHANNELS: Record<number, number> = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 };

@@ -18291,6 +18291,10 @@
               "null"
             ]
           },
+          "pdf": {
+            "type": "boolean",
+            "description": "Whether it can be saved as a PDF. False: it has letters a PDF's fonts lack"
+          },
           "certificate": {
             "type": "object",
             "properties": {
@@ -18339,6 +18343,7 @@
         "required": [
           "filename",
           "logo",
+          "pdf",
           "certificate"
         ],
         "additionalProperties": false

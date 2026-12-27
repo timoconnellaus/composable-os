@@ -8,7 +8,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ClassLevels } from "../blocks/levels-class/class-levels.tsx";
 import { GradingDay } from "../blocks/levels-grading/grading-day.tsx";
 import { MyLevels } from "../blocks/levels-mine/my-levels.tsx";
+import { CertificateScreen } from "../blocks/levels-native-mine/certificate-screen.tsx";
 import { levelsPart, MyLevelsScreen } from "../blocks/levels-native-mine/my-levels.tsx";
+import { CertificateView } from "../blocks/levels-parts/certificate.tsx";
 import { PersonLevelsView } from "../blocks/levels-parts/person-view.tsx";
 import { LevelsPeople } from "../blocks/levels-people/levels-people.tsx";
 import { LevelsSetup } from "../blocks/levels-setup/setup.tsx";
@@ -415,6 +417,7 @@ describe("a member", () => {
     },
     "record.certificate": {
       filename: "certificate.pdf",
+      pdf: true,
       logo: null,
       certificate: {
         business: "Kestrel Lane Gym",
@@ -506,6 +509,41 @@ describe("a member", () => {
     expect(saved).toHaveBeenCalledWith("/api/v1/certificates/levels.standing/s1.pdf");
   });
 
+  it("offers no PDF of a certificate a PDF can't show, on the website or in the app", async () => {
+    const certificate = {
+      business: "Kestrel Lane Gym",
+      name: "李小龙",
+      says: "has reached",
+      what: "Yellow belt",
+      on: "Tue 23 Feb 2027",
+      by: null,
+      colour: null,
+    };
+    const hooks = hooksOver(hostOf(), {
+      "record.certificate": { filename: "certificate.pdf", logo: null, pdf: false, certificate },
+    });
+    const saveFile = vi.fn(async () => {});
+    const app = {
+      levels: hooks,
+      standingId: "s1",
+      look: "belt" as const,
+      saveFile,
+      back: "Training",
+    };
+    const web = { levels: hooks, standingId: "s1", look: "belt" as const };
+    for (const [screen, how] of [
+      [<CertificateScreen key="app" {...app} onBack={() => {}} />, "Take a screenshot"],
+      [<CertificateView key="web" {...web} />, "Print this page"],
+    ] as const) {
+      await mount(screen);
+      expect(words()).toContain("李小龙");
+      expect(words()).toContain(how);
+      expect(words()).not.toContain("Save the certificate");
+      await act(async () => root?.unmount());
+      document.body.innerHTML = "";
+    }
+  });
+
   it("draws nothing on the Training tab for someone with no level", async () => {
     const part = levelsPart(hooksOver(hostOf(), answer([])));
     await mount(part.render({ show: () => {}, open: () => {}, from: "Training" }));
@@ -587,6 +625,18 @@ describe("a grading day", () => {
     expect(words()).toContain("Work on the fall");
   });
 
+  it("says why an event that needs any one of several things can't be invited only", async () => {
+    const host = await gradingGym();
+    const event = host.records.get("ticketing.event")?.get(EVENT) as Record<string, unknown>;
+    const items = ["lvl_x", "lvl_y"].map((id) => ({ of: "levels.level", id }));
+    event.needs = { match: "any", items };
+    await mount(<GradingDay levels={hooksOver(host)} eventId={EVENT} />);
+    await press("Grading for");
+    await press("Save");
+    expect(words()).toContain("This event already needs any one of a few things.");
+    expect(event.needs).toEqual({ match: "any", items });
+  });
+
   it("invites somebody from their own page, and passes them there after the day", async () => {
     const host = await gradingGym();
     const set = (await setsOf(host))[0];
@@ -594,6 +644,7 @@ describe("a grading day", () => {
     const hooks = hooksOver(host, {
       "record.certificate": {
         filename: "certificate.pdf",
+        pdf: true,
         logo: null,
         certificate: {
           business: "Kestrel Lane Gym",

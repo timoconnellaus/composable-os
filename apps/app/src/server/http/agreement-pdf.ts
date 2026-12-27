@@ -122,8 +122,15 @@ async function serve(request: Request, options: PdfOptions): Promise<Response> {
       filename: string;
       document: AgreementPdf;
       certificate?: CertificatePdf;
+      pdf?: boolean;
       logo?: string | null;
     };
+    if (result.pdf === false) {
+      throw new OperationError(
+        "invalid_input",
+        "This certificate has letters that can't be written in a PDF. Print the page it is on instead.",
+      );
+    }
     const bytes = result.certificate
       ? certificatePdf(result.certificate, result.logo ? await readPicture(result.logo) : null)
       : agreementPdf(result.document);

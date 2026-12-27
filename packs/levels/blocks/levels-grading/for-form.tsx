@@ -46,7 +46,7 @@ export function ForForm({
   const [setId, setSetId] = useState(grading?.set.id ?? sets[0]?.id ?? NOTHING);
   const [levelIds, setLevelIds] = useState<string[]>(grading?.levelIds ?? []);
   const [everybody, setEverybody] = useState(grading?.open ?? false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
   const set = sets.find((one) => one.id === setId);
   return (
     <Dialog open onOpenChange={(open) => !open && !save.isPending && onClose()}>
@@ -59,7 +59,7 @@ export function ForForm({
           onSubmit={(e: FormEvent) => {
             e.preventDefault();
             if (save.isPending) return;
-            setFailed(false);
+            setFailed(null);
             save
               .mutateAsync({
                 eventId,
@@ -68,10 +68,12 @@ export function ForForm({
                 everybody,
               })
               .then((answer) => {
-                if (answer.result === "not_found") setFailed(true);
-                else onSaved(answer.result === "saved" ? answer.invited : 0);
+                if (answer.result === "not_found") setFailed(t("levels.failed"));
+                else if (answer.result === "own_rule") {
+                  setFailed(t(answer.rule === "any" ? "levels.ownRuleAny" : "levels.ownRuleAge"));
+                } else onSaved(answer.result === "saved" ? answer.invited : 0);
               })
-              .catch(() => setFailed(true));
+              .catch(() => setFailed(t("levels.failed")));
           }}
         >
           <Field>
@@ -131,7 +133,7 @@ export function ForForm({
               />
             </>
           ) : null}
-          {failed ? <FieldError>{t("levels.failed")}</FieldError> : null}
+          {failed ? <FieldError>{failed}</FieldError> : null}
           <DialogFooter>
             <Button
               type="button"

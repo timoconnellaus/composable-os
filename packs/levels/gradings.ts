@@ -512,20 +512,43 @@ async function listed(
     .sort((a, b) => a.person.name.localeCompare(b.person.name));
 }
 
+interface OwnRule {
+  match?: "all" | "any";
+  under?: number | null;
+  items?: { of: string; id: string }[];
+}
+
+/** What the event needs besides a grading's invitation. */
+const ownItems = (event: Event) =>
+  ((event.needs as OwnRule | null)?.items ?? []).filter((item) => item.of !== GRADING);
+
+/**
+ * Why an invitation cannot be asked for beside what the event needs already: it needs any one of
+ * several things, or asks only people under an age. An invitation is asked of everybody, so either
+ * rule would have to be changed for good, and that is for the staff who set it.
+ */
+function inTheWay(event: Event): "any" | "age" | null {
+  const items = ownItems(event);
+  const rule = event.needs as OwnRule | null;
+  if (items.length > 1 && rule?.match === "any") return "any";
+  return items.length && rule?.under ? "age" : null;
+}
+
 /** What the event needs first, with this grading's invitation in it or not. */
 function needsWith(event: Event, gradingId: string, invited: boolean) {
-  const items = (
-    (event.needs as { items?: { of: string; id: string }[] } | null)?.items ?? []
-  ).filter((item) => item.of !== GRADING);
-  if (invited) items.push({ of: GRADING, id: gradingId });
-  return items.length ? { match: "all", items } : null;
+  const items = ownItems(event);
+  if (invited) return { match: "all", items: [...items, { of: GRADING, id: gradingId }] };
+  // Its own rule as it stands, a change staff made meanwhile included.
+  return items.length ? { ...(event.needs as OwnRule), items } : null;
 }
 
 export const setGrading = defineTool({
   description:
     "Say what an event grades people for: a set of levels and which of them, or null for nothing. " +
     "Only the invited can then book it, unless `everybody` is true. When the set invites people by " +
-    "itself, whoever is ready is invited at once. Turning it off keeps every result.",
+    "itself, whoever is ready is invited at once. Turning it off keeps every result. Refused with " +
+    "`own_rule` when the event already needs any one of several things, or asks only people under " +
+    "an age: change that first, or set `everybody`.",
   input: z.object({
     eventId: id,
     setId: id.nullable(),
@@ -535,6 +558,7 @@ export const setGrading = defineTool({
   output: z.union([
     z.object({ result: z.literal("saved"), gradingId: z.string(), invited: z.number() }),
     z.object({ result: z.enum(["off", "not_found"]) }),
+    z.object({ result: z.literal("own_rule"), rule: z.enum(["any", "age"]) }),
   ]),
   risk: "write",
   // Who can book is a person's to decide: an AI's call waits for one.
@@ -546,11 +570,9 @@ export const setGrading = defineTool({
       gradingsWhere(ctx, is("event", input.eventId)),
     ]);
     if (!event) return { result: "not_found" as const };
+    const has = ((event.needs as OwnRule | null)?.items ?? []).some((item) => item.of === GRADING);
     /** The event's own rule, changed only when it differs. */
     const ask = async (gradingId: string, invited: boolean) => {
-      const has = ((event.needs as { items?: { of: string }[] } | null)?.items ?? []).some(
-        (item) => item.of === GRADING,
-      );
       if (has === invited) return;
       await ctx.ops.call("record.update", {
         object: EVENT,
@@ -573,6 +595,8 @@ export const setGrading = defineTool({
     ) {
       return { result: "not_found" as const };
     }
+    const rule = has || input.everybody ? null : inTheWay(event);
+    if (rule) return { result: "own_rule" as const, rule };
     const values = {
       name: event.name,
       startsAt: event.startsAt,

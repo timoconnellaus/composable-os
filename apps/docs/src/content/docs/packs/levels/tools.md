@@ -618,6 +618,16 @@ No fields.
 | Steps | `settle` ; `check` Check it still stands; `tell` Tell them |
 | Gatekeepers | `email-send` |
 
+### tellNote
+
+**Told of a note shared later.** When a note on a grading is first shared after they were told how it went, tells them and their parents, once. Not for a result over a month old. Routine email: Grading results.
+
+|  |  |
+| --- | --- |
+| Trigger | fieldChanged on levels.result, field said |
+| Steps | `settle` ; `check` Check it is still shared; `tell` Tell them |
+| Gatekeepers | `email-send` |
+
 ## Grading days
 
 Makes an event a grading: who is ready, who is invited, and a pass or not yet for each. On only while [ticketing](/packs/ticketing/) is installed and on.
@@ -711,7 +721,7 @@ What an event grades people for, and everybody it concerns: who is ready for the
 
 ### setGrading
 
-Say what an event grades people for: a set of levels and which of them, or null for nothing. Only the invited can then book it, unless `everybody` is true. When the set invites people by itself, whoever is ready is invited at once. Turning it off keeps every result.
+Say what an event grades people for: a set of levels and which of them, or null for nothing. Only the invited can then book it, unless `everybody` is true. When the set invites people by itself, whoever is ready is invited at once. Turning it off keeps every result. Refused with `own_rule` when the event already needs any one of several things, or asks only people under an age: change that first, or set `everybody`.
 
 |  |  |
 | --- | --- |

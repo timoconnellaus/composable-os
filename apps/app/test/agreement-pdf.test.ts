@@ -296,6 +296,17 @@ describe("a certificate", () => {
     await expectPdf(await onHost(`/api/${path}`, admin.cookie));
   });
 
+  it("says it can't be a PDF when the fonts lack its letters", async () => {
+    const [object = ""] = path.replace(/^certificates\//, "").split("/");
+    const { id } = await asAdmin<{ id: string }>("record.create", {
+      object,
+      values: { name: "黒帯", person: ada.personId, on: "2027-02-21" },
+    });
+    const response = await onHost(`/api/v1/certificates/${object}/${id}.pdf`, ada.cookie);
+    expect(response.status).toBe(400);
+    expect(await response.text()).toContain("can't be written in a PDF");
+  });
+
   it("is not found for anybody else, nor by a path that isn't one", async () => {
     const [object = "", id = ""] = path.replace(/^certificates\/|\.pdf$/g, "").split("/");
     for (const response of [

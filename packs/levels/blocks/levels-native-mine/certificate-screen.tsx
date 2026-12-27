@@ -74,7 +74,8 @@ export function CertificateScreen({
             {says.by ? <Text style={styles.strong}>{says.by}</Text> : null}
           </View>
           {failed ? <Text accessibilityRole="alert">{t("levels.certificateNotSaved")}</Text> : null}
-          {saveFile ? (
+          {asked.data && !asked.data.pdf ? <Text>{t("levels.certificateNoPdfPhone")}</Text> : null}
+          {saveFile && asked.data?.pdf ? (
             <Button label={t("levels.saveCertificate")} busy={saving} onPress={() => void save()} />
           ) : null}
         </>

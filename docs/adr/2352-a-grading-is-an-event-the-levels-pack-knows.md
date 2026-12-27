@@ -16,11 +16,14 @@ and results, which are the Levels pack's. Neither pack may require the other.
    "Not this time" still lets them book: they may change their mind. Taking it back does not.
 3. **A result is a record** (`levels.result`): passed or not yet, for one level, on one day. A pass gives the
    level through the same function staff's Move up uses. It is given once: the same result twice changes
-   nothing, the other result replaces it, and undoing one takes back only the level it gave.
+   nothing, the other result replaces it, and undoing one takes back only the level it gave. When a pass
+   and a not yet are pressed at the same moment the first recorded stands, and a level the other gave is
+   taken back.
 4. **A pass needs no grading.** Somebody who missed the day passes from their own page or a class.
 5. **Two minutes to undo.** Nobody is told of an invitation or a result until two minutes after, and then
    only if it still stands. A result dated over a month ago is recorded and nobody is told.
 6. **A staff note is the staff's** unless "They can read this" is on. A not yet is told only with a note.
+   A note first shared after they were told is sent once, and later changes to it are not.
 
 ## Considered
 

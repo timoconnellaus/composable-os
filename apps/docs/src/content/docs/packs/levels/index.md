@@ -70,7 +70,7 @@ It requires no other pack. Beside Bookings it also counts the classes a person a
 - **A result is given once.** The same one twice changes nothing, the other replaces it, and undoing
   it takes back only the level it gave.
 - **People are told two minutes after**, and only if the invitation or the result still stands. A not
-  yet is told only when its note is shared. A result from over a month ago isn't told.
+  yet is told only when its note is shared. A note first shared later is sent once. A result from over a month ago isn't told.
 - **Other packs ask `holds`**: does this person have this level or higher, and no higher than
   another, or this skill, today?
 

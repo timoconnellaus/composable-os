@@ -2,6 +2,7 @@
 // reached, the day and who gave it, on one A4 page. The caller gives the words; the page is drawn
 // from them each time and nothing is stored.
 import {
+  encode,
   type Font,
   Layout,
   LEFT,
@@ -35,26 +36,30 @@ export interface CertificatePdf {
 /** The mark's box, in points. */
 const MARK = { width: 200, height: 90 };
 
-/**
- * A letter the standard fonts cannot draw, without its accents ("ễ" is "e"), so a name is never
- * full of question marks where its plain letters would do.
- */
+/** A letter the standard fonts cannot draw, without its accents ("ễ" is "e"). */
 const plain = (text: string) =>
   [...text.normalize("NFC")]
-    .map((char) =>
-      char.charCodeAt(0) > 0xff ? char.normalize("NFD").replace(/\p{M}/gu, "") : char,
-    )
+    .map((char) => (encode(char).lossy ? char.normalize("NFD").replace(/\p{M}/gu, "") : char))
     .join("")
     .replace(/đ/g, "d")
     .replace(/Đ/g, "D")
     .replace(/ł/g, "l")
     .replace(/Ł/g, "L");
 
+/**
+ * Whether every letter of `certificate` can be written, with or without its accents. A name in
+ * Chinese, Arabic or Greek cannot: it would be a row of question marks, so no page is made of it.
+ */
+export const certificateFits = ({ business, name, says, what, on, by }: CertificatePdf): boolean =>
+  [business, name, says, what, on, by ?? ""].every((text) => !encode(plain(text)).lossy);
+
 /** The PDF file of `certificate`. The same words and picture always give the same bytes. */
 export function certificatePdf(
   certificate: CertificatePdf,
   mark: PdfImage | null = null,
 ): Uint8Array<ArrayBuffer> {
+  if (!certificateFits(certificate))
+    throw new Error("The certificate has letters a PDF cannot show");
   const layout = new Layout("This certificate is too long for a PDF");
   const width = RIGHT - LEFT;
   /** One line in the middle of the page, as large as fits. */
