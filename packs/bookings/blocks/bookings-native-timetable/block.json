@@ -33,6 +33,7 @@
     "me.family.statement",
     "me.family.sign",
     "me.family.askToSign",
+    "x.bookings.withAdult",
     "order.inApp",
     "order.inAppState",
     "order.toPay",

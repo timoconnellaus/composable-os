@@ -23,6 +23,7 @@ import {
   type Booked,
   costOf,
   freeUntil,
+  mayBeFree,
   missedStates,
   missSettings,
   neverCounts,
@@ -189,7 +190,7 @@ export const missesPreview = defineOperation({
       fees,
       except: input.id,
     });
-    const freeOne = booked.charged && free !== null && free.used < free.allowed;
+    const freeOne = mayBeFree(booked, "late") && free !== null && free.used < free.allowed;
     const customer = (ctx.onBehalfOf ?? ctx.principal).kind !== "staff";
     const cost: z.infer<typeof costNow> = !late
       ? "free"
@@ -212,7 +213,7 @@ export const missesPreview = defineOperation({
       currency: booked.currency,
       why,
       givesBack: booked.settings.givesBack,
-      free: booked.charged ? free : null,
+      free: mayBeFree(booked, "late") ? free : null,
       tooMany,
     };
   },

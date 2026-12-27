@@ -21,6 +21,14 @@ export type Operations = {
     output: { status: ("ok") | ("off") | ("limited") | ("unavailable"); suggestions: { id: string; main: string; detail: string }[]; attribution: (string) | (null) };
   };
   /**
+   * What some records with ages (class types, rooms) ask of an adult with a child: under what age one must be with them (null for no age), how many children one adult can bring, whether the adult needs a place of their own, and the business's own words ticked before booking. With personId and day, for a customer about themselves or someone they act for, or a person on the staff: whether that person needs one that day (null with no date of birth), and the adults linked to them who can be named. Read-only.
+   */
+  "ages.adults": {
+    kind: "query";
+    input: { object: string; ids: string[]; personId?: string; day?: string };
+    output: { items: ({ id: string; under: (number) | (null); most: number; place: boolean; tick: (string) | (null); needed: (boolean) | (null) })[]; adults: { personId: string; name: string; self: boolean }[] };
+  };
+  /**
    * The words a visitor buying without an account is asked to agree to: each version named (by the versionId of an agreements_due refusal from a buying call), as it will be recorded: its title, body, tick label, health questions and how it is agreed to. Only the version in effect of a live document attached somewhere and asked of everyone; any other id (an older version, one scheduled for later) is left out. The business's text, never anyone's personal data. Read-only.
    */
   "agreement.guestVersions": {
@@ -338,7 +346,7 @@ export type Operations = {
   "me.calendar": {
     kind: "query";
     input: { from: string; until: string };
-    output: { entries: ({ kind: string; label: string; id: string; title: string; startsAt: string; endsAt: string; timeZone: string; place: (string) | (null); who: (string) | (null); person: { id: string; self: boolean; name: (string) | (null) }; state: ("booked") | ("waiting") | ("to_pay") | ("came") | ("missed") | ("cancelled") | ("called_off"); section: (string) | (null) })[]; more: boolean; children: { id: string; name: string }[]; timeZone: string };
+    output: { entries: ({ kind: string; label: string; id: string; title: string; startsAt: string; endsAt: string; timeZone: string; place: (string) | (null); who: (string) | (null); person: { id: string; self: boolean; name: (string) | (null) }; with: ({ self: boolean; name: string }) | (null); state: ("booked") | ("waiting") | ("to_pay") | ("came") | ("missed") | ("cancelled") | ("called_off"); section: (string) | (null) })[]; more: boolean; children: { id: string; name: string }[]; timeZone: string };
   };
   /**
    * Turn off your private calendar link, as a signed-in customer: it then answers as if it never existed (a calendar app subscribed to it keeps what it last fetched, and gets no more). Make a new one with me.calendarFeed.rotate.
@@ -530,7 +538,7 @@ export type Operations = {
   "me.getIn": {
     kind: "query";
     input: { location?: string };
-    output: { location: { id: string; name: string; timezone: string }; way: (("code") | ("tablet")) | (null); button: boolean; comeIn: boolean; reason: ({ code: ("on_hold") | ("paused") | ("no_plan") | ("not_here") | ("closed") | ("plan_hours") | ("bookings_only") | ("checkin_closed") | ("staffed_only") | ("needs") | ("birth_date_needed") | ("too_young") | ("sign_alone") | ("sign") | ("owing"); words: string; step: ("message") | ("pay") | ("sign") | ("birth_date") | ("book") | ("plans") | ("wait") | ("health"); from: (string) | (null); documentIds: string[] }) | (null); at: string; open: (boolean) | (null); nobodyOn: boolean; staffFrom: (string) | (null); help: ({ emergency: (string) | (null); phone: (string) | (null); defibrillator: (string) | (null); firstAid: (string) | (null); address: (string) | (null) }) | (null) };
+    output: { location: { id: string; name: string; timezone: string }; way: (("code") | ("tablet")) | (null); button: boolean; comeIn: boolean; reason: ({ code: ("on_hold") | ("paused") | ("no_plan") | ("not_here") | ("closed") | ("plan_hours") | ("bookings_only") | ("checkin_closed") | ("staffed_only") | ("needs") | ("birth_date_needed") | ("too_young") | ("with_adult") | ("sign_alone") | ("sign") | ("owing"); words: string; step: ("message") | ("pay") | ("sign") | ("birth_date") | ("book") | ("plans") | ("wait") | ("health"); from: (string) | (null); documentIds: string[] }) | (null); at: string; open: (boolean) | (null); nobodyOn: boolean; staffFrom: (string) | (null); help: ({ emergency: (string) | (null); phone: (string) | (null); defibrillator: (string) | (null); firstAid: (string) | (null); address: (string) | (null) }) | (null) };
   };
   /**
    * The door code, as a signed-in customer who may come in right now; otherwise the first reason why not. Judged afresh on every call: show the code only for showFor seconds, ask again, and hide it if the answer changes. Each showing is recorded, and counts as coming in. warning is said the first time: what bringing someone in leads to.
@@ -538,7 +546,7 @@ export type Operations = {
   "me.getIn.code": {
     kind: "mutation";
     input: { location?: string };
-    output: { code: (string) | (null); showFor: (number) | (null); warning: (string) | (null); reason: ({ code: ("on_hold") | ("paused") | ("no_plan") | ("not_here") | ("closed") | ("plan_hours") | ("bookings_only") | ("checkin_closed") | ("staffed_only") | ("needs") | ("birth_date_needed") | ("too_young") | ("sign_alone") | ("sign") | ("owing"); words: string; step: ("message") | ("pay") | ("sign") | ("birth_date") | ("book") | ("plans") | ("wait") | ("health"); from: (string) | (null); documentIds: string[] }) | (null) };
+    output: { code: (string) | (null); showFor: (number) | (null); warning: (string) | (null); reason: ({ code: ("on_hold") | ("paused") | ("no_plan") | ("not_here") | ("closed") | ("plan_hours") | ("bookings_only") | ("checkin_closed") | ("staffed_only") | ("needs") | ("birth_date_needed") | ("too_young") | ("with_adult") | ("sign_alone") | ("sign") | ("owing"); words: string; step: ("message") | ("pay") | ("sign") | ("birth_date") | ("book") | ("plans") | ("wait") | ("health"); from: (string) | (null); documentIds: string[] }) | (null) };
   };
   /**
    * Your health, as a signed-in customer, and each child's linked to you: what staff need before they can train (a doctor's letter, how they are now, or only time), what was sent, who reads it, and once it is read, until when they are OK to train and the one line other staff see. Also whether a first payment waits until they can train. Read-only.
@@ -889,7 +897,7 @@ export type Operations = {
    */
   "order.start": {
     kind: "mutation";
-    input: { lines: { object: string; id: string; quantity?: number; priceId?: string }[]; pay?: ("full") | ("deposit"); email?: string; forPersonId?: string; agreements?: { versionId: string; typedName: string; signature?: { width: 1000; height: 400; strokes: [number, number][][] }; answers?: { key: string; yes: boolean; note?: string }[] }[]; anyway?: { rules: (("ages") | ("birth_date_needed") | ("needs") | ("person_on_hold") | ("person_limited") | ("who_can") | ("not_open") | ("closed") | ("overlap") | ("in_row") | ("most_in_day") | ("most_at_once"))[]; reason?: string }; code?: string; location?: string; delivery?: { object: string; id: string; address?: { name: string; line1: string; line2?: string; city?: string; region?: string; postcode?: string; country: string } }; leaveOutFees?: string[] };
+    input: { lines: { object: string; id: string; quantity?: number; priceId?: string }[]; pay?: ("full") | ("deposit"); email?: string; forPersonId?: string; agreements?: { versionId: string; typedName: string; signature?: { width: 1000; height: 400; strokes: [number, number][][] }; answers?: { key: string; yes: boolean; note?: string }[] }[]; anyway?: { rules: (("ages") | ("birth_date_needed") | ("adult_needed") | ("adult_full") | ("adult_place") | ("tick_needed") | ("needs") | ("person_on_hold") | ("person_limited") | ("who_can") | ("not_open") | ("closed") | ("overlap") | ("in_row") | ("most_in_day") | ("most_at_once"))[]; reason?: string }; code?: string; location?: string; delivery?: { object: string; id: string; address?: { name: string; line1: string; line2?: string; city?: string; region?: string; postcode?: string; country: string } }; leaveOutFees?: string[] };
     output: { id: string; state: ("pending") | ("part_paid") | ("paid") | ("cancelled") | ("expired") | ("refunded"); currency: string; total: number; paid: number; balance: number; refunded: number; pay: ("full") | ("deposit"); deposit: (number) | (null); balanceDueAt: (string) | (null); expiresAt: (string) | (null); paidAt: (string) | (null); createdAt: string; taxAmount: number; taxRefunded: number; taxCountry: (string) | (null); discount: number; lines: { id: string; position: number; object: string; recordId: string; title: string; quantity: number; unitPrice: number; total: number; taxAmount: number; discount: number }[]; adjustments?: ({ id: string; lineId: (string) | (null); kind: ("code") | ("automatic") | ("staff") | ("referral"); amount: number; percent: (number) | (null); reason: (string) | (null); givenBy: (string) | (null); approval: (string) | (null); createdAt: string })[]; giftCard?: number; personId?: (string) | (null); email?: (string) | (null); placedAs?: ("customer") | ("public") | ("staff"); token: (string) | (null); deal: ({ kind: ("code") | ("automatic"); title: string; amount: number }) | (null); codeApplied: (boolean) | (null) };
   };
   /**
@@ -1097,7 +1105,7 @@ export type Operations = {
    */
   "subscription.change": {
     kind: "mutation";
-    input: { id: string; planId: string; priceId?: string; reason?: string; anyway?: { rules: (("ages") | ("birth_date_needed") | ("needs") | ("person_on_hold") | ("person_limited") | ("who_can") | ("not_open") | ("closed") | ("overlap") | ("in_row") | ("most_in_day") | ("most_at_once"))[]; reason?: string } };
+    input: { id: string; planId: string; priceId?: string; reason?: string; anyway?: { rules: (("ages") | ("birth_date_needed") | ("adult_needed") | ("adult_full") | ("adult_place") | ("tick_needed") | ("needs") | ("person_on_hold") | ("person_limited") | ("who_can") | ("not_open") | ("closed") | ("overlap") | ("in_row") | ("most_in_day") | ("most_at_once"))[]; reason?: string } };
     output: { id: string; changeId: string; kind: ("upgrade") | ("downgrade"); effectiveAt: (string) | (null); amount: number; interval: ("week") | ("month") | ("year"); intervalCount: number; currency: string; asked: ("sent") | ("pending") | ("unknown") | ("not_needed"); requested: true };
   };
   /**
@@ -1193,7 +1201,7 @@ export type Operations = {
    */
   "subscription.start": {
     kind: "mutation";
-    input: { plan: { object: string; id: string }; priceId?: string; location?: string; returnUrl: string; email?: string; offerId?: string; holderPersonId?: string; agreements?: { versionId: string; typedName: string; signature?: { width: 1000; height: 400; strokes: [number, number][][] }; answers?: { key: string; yes: boolean; note?: string }[] }[]; code?: string; anyway?: { rules: (("ages") | ("birth_date_needed") | ("needs") | ("person_on_hold") | ("person_limited") | ("who_can") | ("not_open") | ("closed") | ("overlap") | ("in_row") | ("most_in_day") | ("most_at_once"))[]; reason?: string }; leaveOutFees?: string[]; startsOn?: string };
+    input: { plan: { object: string; id: string }; priceId?: string; location?: string; returnUrl: string; email?: string; offerId?: string; holderPersonId?: string; agreements?: { versionId: string; typedName: string; signature?: { width: 1000; height: 400; strokes: [number, number][][] }; answers?: { key: string; yes: boolean; note?: string }[] }[]; code?: string; anyway?: { rules: (("ages") | ("birth_date_needed") | ("adult_needed") | ("adult_full") | ("adult_place") | ("tick_needed") | ("needs") | ("person_on_hold") | ("person_limited") | ("who_can") | ("not_open") | ("closed") | ("overlap") | ("in_row") | ("most_in_day") | ("most_at_once"))[]; reason?: string }; leaveOutFees?: string[]; startsOn?: string };
     output: { subscriptionId: string; url: string; amount: number; currency: string; interval: ("week") | ("month") | ("year"); intervalCount: number; today: number; fees: { id: string; name: string; amount: number }[]; committedUntil: (string) | (null); trialDays: (number) | (null); freeUntil: (string) | (null); startsOn: (string) | (null); noTrial: (("sign_in") | ("used") | ("permission") | ("held") | ("unconfirmed") | ("continuation")) | (null); waits: boolean; expiresAt: (string) | (null) };
   };
   /**
@@ -1209,7 +1217,7 @@ export type Operations = {
    */
   "waitlist.answer": {
     kind: "mutation";
-    input: { object: string; id: string; yes: boolean; gear?: ({ item: string; way: ("own") | ("borrow") | ("buy") | ("none") })[] };
+    input: { object: string; id: string; yes: boolean; gear?: ({ item: string; way: ("own") | ("borrow") | ("buy") | ("none") })[]; adult?: { personId?: string; name?: string; gear?: ({ item: string; way: ("own") | ("borrow") | ("buy") | ("none") })[] } };
     output: { id: string; booked: boolean };
   };
   /**
@@ -1234,6 +1242,7 @@ export type Operations = {
 export const operations = {
   "address.pick": { kind: "query", invalidates: [] },
   "address.suggest": { kind: "query", invalidates: [] },
+  "ages.adults": { kind: "query", invalidates: [] },
   "agreement.guestVersions": { kind: "query", invalidates: [] },
   "allowance.get": { kind: "query", invalidates: [] },
   "allowance.list": { kind: "query", invalidates: [] },

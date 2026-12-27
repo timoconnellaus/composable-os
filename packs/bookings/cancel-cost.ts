@@ -26,6 +26,8 @@ export interface CancelCost {
   why: "waitlist" | "taken" | "changed" | "rebooked" | null;
   givesBack: boolean;
   free: { allowed: number; used: number; year: string } | null;
+  /** `fee` is several bookings' together. */
+  together?: boolean;
   tooMany: { most: number; days: number; stopDays: number; count: number } | null;
 }
 
@@ -44,6 +46,19 @@ export const cancelCostOut = z.object({
 
 export const costOfCancel = (ctx: Ctx, id: string): Promise<CancelCost> =>
   ctx.ops.call<CancelCost>("misses.preview", { object: BOOKING, id });
+
+/** What costs more than what, for what is said of several cancelled together. */
+const WORST = ["fee", "used", "refused", "free_one", "nothing_counted", "free"] as const;
+
+/** What several cancelled together cost: the words of what costs most, and every fee in one amount. */
+export function costOfAll(costs: readonly CancelCost[]): CancelCost | null {
+  const [most] = [...costs].sort((a, b) => WORST.indexOf(a.cost) - WORST.indexOf(b.cost));
+  if (!most) return null;
+  const charged = costs.filter((one) => one.cost === "fee" && one.fee);
+  if (!charged.length) return most;
+  const fee = charged.reduce((sum, one) => sum + (one.fee ?? 0), 0);
+  return { ...most, fee, together: charged.length > 1 };
+}
 
 /** The same, or null where the host has none to give (the class has started, or it is not there). */
 export async function costIfAny(ctx: Ctx, id: string): Promise<CancelCost | null> {
@@ -118,6 +133,9 @@ export function lateWords(
   }
   if (cost.cost === "free_one") return sentences(before, freeWords(cost, child), stop);
   if (cost.cost === "fee" && fee) {
+    if (cost.together) {
+      return sentences(before, `The fees come to ${fee} in all, and it uses every class.`, stop);
+    }
     // Whoever pays for a child's plan pays it, which may be their other parent.
     const charged = child ? `There's a fee of ${fee}` : `You'll be charged ${fee}`;
     return sentences(before, `${charged}, and it uses the class.`, stop);
@@ -140,6 +158,7 @@ export function lateDone(cost: CancelCost, child: For = null): string {
   if (cost.cost === "nothing_counted") return "Cancelled. It cost nothing.";
   if (cost.cost === "free_one") return "Cancelled. Free one used.";
   if (cost.cost === "fee" && fee) {
+    if (cost.together) return `Cancelled. The fees come to ${fee} in all.`;
     return child ? `Cancelled. The fee is ${fee}.` : `Cancelled. You'll be charged ${fee}.`;
   }
   if (cost.paidEach) {

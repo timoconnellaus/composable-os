@@ -258,6 +258,8 @@ const giveAway = (to: string, counts: boolean): TimedMove => ({
   lateBy: LATE_BY,
   sinceBefore: true,
   when: [{ setting: "giveAwayCounts", in: [counts] }],
+  // An adult there with a child goes with the child's place, never before it (ADR 2331).
+  unless: ["withChild"],
 });
 export const giveAwayMoves: readonly TimedMove[] = [
   giveAway(GIVEN_AWAY, false),

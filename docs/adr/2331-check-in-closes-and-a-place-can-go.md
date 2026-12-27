@@ -27,6 +27,11 @@ and must not hear it from a tablet with others behind them.
    it comes minutes before the start.
 6. **They are told.** The reminder gives the time to check in by, and a message goes the moment the
    place does. Staff can let the person back in while there is room.
+7. **An adult's place goes with the child's.** A place the host made for an adult with a child
+   ([ADR 2271](2271-the-adults-place-is-made-with-the-childs.md)) is not given away by its own clock,
+   or a parent already in the room could lose it because only the child was ticked. When the last
+   child with them there loses theirs, the adult's goes the same way in the same step, unless they
+   are ticked in.
 
 ## Consequences
 

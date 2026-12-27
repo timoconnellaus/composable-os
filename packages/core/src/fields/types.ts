@@ -6,6 +6,8 @@
 // stage-3 extension fields must be generated from validated identifiers.
 import type {
   AcknowledgeNotices,
+  AgesManifest,
+  AgesOfManifest,
   ArchetypeMark,
   BringManifest,
   BringOfManifest,
@@ -269,16 +271,9 @@ export interface ObjectDefinition {
   /** Extension objects: records that are discounts, priced by the host (stage 34, ADR 0693). */
   discount?: DiscountDefinition;
   /** Extension objects: who it is for by age (stage 144, ADR 2041), local field names. */
-  ages?: { from: string; to: string; in: string };
+  ages?: AgesManifest;
   /** Extension objects: what a record is checked against by age (ADR 2041), as declared. */
-  agesOf?: {
-    person: string;
-    of: string;
-    on?: string;
-    zone?: string;
-    enter: readonly string[];
-    anyway?: string;
-  };
+  agesOf?: AgesOfManifest;
   /** Extension objects: a thing people need, and what a record asks for (stage 179, ADR 2390). */
   gear?: GearManifest;
   bring?: BringManifest;
@@ -1337,6 +1332,9 @@ export interface CalendarEntryDefinition {
   live: readonly string[];
   zone?: string | undefined;
   who?: string | undefined;
+  /** Who comes with them, the adult with a child, and that person (stage 167). */
+  with?: string | undefined;
+  withPerson?: string | undefined;
   /** What each state is called in the customer's own list (ADR 2020). */
   says?: Readonly<Record<string, CalendarWord>> | undefined;
 }

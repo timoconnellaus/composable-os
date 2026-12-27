@@ -21,6 +21,7 @@
 // which only a person with `orders:refund` approves (ADR 0429).
 
 import { listWords } from "@composable-os/sdk";
+import { aboutAdult } from "../ages/adults.ts";
 import { type GuestAcceptance, guestMinorNotice } from "../agreements/enforce.ts";
 import { gearForHeld } from "../bring/enforce.ts";
 import { keptBack } from "../capacity/keeps.ts";
@@ -174,7 +175,10 @@ async function assertBuyerSees(
   for (const [name, value] of Object.entries(values)) {
     const field = object.fields.find((f) => f.name === name);
     const to = field?.fieldType === "relation" ? field.options?.to : undefined;
-    if (!to || value === null || value === undefined) continue;
+    // The adult with a child is asked about where the record is made (ages/adults.ts).
+    if (!to || value === null || value === undefined || name === object.agesOf?.adult?.with) {
+      continue;
+    }
     const target = getObject(to);
     if (
       !target ||
@@ -436,14 +440,40 @@ export async function startHeld(ctx: HandlerContext, input: StartHeldInput): Pro
       : HOLD_MINUTES.unset;
   const titled = moves.title ? await reader.read(moves.title) : null;
   const own = typeof titled === "string" && titled.trim() ? titled.trim() : object.label;
-  const title = gear.names.length ? `${own}, with ${listWords(gear.names)}` : own;
   // The record holds the price in the major unit, as a sellable's price field does.
   after[sellable.price] = unitPrice / 10 ** currencyDecimals(currency);
 
+  // The adult's place with a child's (ADR 2271) is on the same order, with the gear of their own.
+  const adultWith = object.agesOf?.adult;
+  const adultField = adultWith?.gear ? after[adultWith.with] : null;
+  const adultGear =
+    adultWith?.gear && object.bringOf && adultField
+      ? await gearForHeld(ctx, object, {
+          ...after,
+          [customer.field]: adultField,
+          [object.bringOf.choices]: after[adultWith.gear] ?? null,
+        })
+      : null;
+  const adultGearPrice = adultGear?.due ? toMinorUnits(adultGear.due, currency) : 0;
+  if (adultGearPrice === null) throw notForSale();
+  const adultPrice = ownPrice + adultGearPrice;
+  const titleWith = (names: readonly string[]) =>
+    names.length ? `${own}, with ${listWords(names)}` : own;
+
   // The record, as the host: its held place is claimed in this batch (the database refuses one
   // past the places, and a second live record where the object declares one per Person).
+  let adultId: string | null = null;
   const recordId = await createRecord(host, object, after, {
     by: "host",
+    adult: {
+      values: {
+        ...adultGear?.values,
+        [sellable.price]: adultPrice / 10 ** currencyDecimals(currency),
+      },
+      made: (id) => {
+        adultId = id;
+      },
+    },
     seamSet: new Set(madeBy ? [madeBy] : []),
     // A Person staff's address made in this same batch cannot be read yet; every reference was
     // judged above.
@@ -501,25 +531,35 @@ export async function startHeld(ctx: HandlerContext, input: StartHeldInput): Pro
   if (caller.kind === "customer" && holder && holder !== caller.personId) {
     ctx.write(linkGuardStatement(caller.personId, holder));
   }
-  const line: PricedLine = {
-    id: newId("orderLine"),
-    position: 0,
-    object: object.name,
-    recordId,
-    title,
-    quantity: 1,
-    unitPrice,
-    total: unitPrice,
-    discount: 0,
-    deposit: null,
-  };
+  // A child's place, and the adult's who needs one with them (ADR 2271): held by one order, paid
+  // for or given back together.
+  const held = [
+    { id: recordId, unitPrice, title: titleWith(gear.names) },
+    ...(adultId
+      ? [{ id: adultId, unitPrice: adultPrice, title: titleWith(adultGear?.names ?? []) }]
+      : []),
+  ];
+  const priced = held.map(
+    ({ id, unitPrice, title }, position): PricedLine => ({
+      id: newId("orderLine"),
+      position,
+      object: object.name,
+      recordId: id,
+      title,
+      quantity: 1,
+      unitPrice,
+      total: unitPrice,
+      discount: 0,
+      deposit: null,
+    }),
+  );
   // Nor before a parent or guardian signed that they may join (ADR 2232), as for a booking of their
   // own: the record above is the host's, which is not asked.
   if (caller.kind === "customer") await requireSigned(ctx, holder);
   const started = await createOrder(ctx, {
     id: orderId,
-    priced: [line],
-    lines: [{ object: object.name, id: recordId, quantity: 1 }],
+    priced,
+    lines: held.map(({ id }) => ({ object: object.name, id, quantity: 1 })),
     personId: payer,
     // Who it is for: the booking's Person (a child a guardian buys for), not only who pays.
     participantId: holder,
@@ -536,7 +576,16 @@ export async function startHeld(ctx: HandlerContext, input: StartHeldInput): Pro
     ...(input.price !== undefined ? { noDeal: true } : {}),
     ...(input.inApp && moves.hold ? { holdMinutes } : {}),
   });
-  if (caller.kind !== "staff") gear.mustBeSaid();
+  if (caller.kind !== "staff") {
+    gear.mustBeSaid();
+    if (adultId && adultGear) {
+      try {
+        adultGear.mustBeSaid();
+      } catch (error) {
+        throw await aboutAdult(ctx, String(adultField), error);
+      }
+    }
+  }
   return { ...started, recordId, token };
 }
 

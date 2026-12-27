@@ -93,6 +93,7 @@ const CONTEXT_KEYS = {
   // Writes a read's audit row (stage 56): a simulated call has none (pipeline.ts).
   auditRead: "database",
   recordHostChange: "database",
+  recordAdultGone: "database",
   postActivity: "database",
   afterCommit: "data",
   // Names topics for the call's ticket and collects relayed ones: neither acts (ADR 1030).

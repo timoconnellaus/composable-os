@@ -75,6 +75,12 @@ The business's timetable: its classes between two times (default: the next 7 day
 | `classes[].waitlist.most` | number or null |   |   | The most who may wait; null for no limit |
 | `classes[].waitlist.freeMinutes` | number or null |   |   | Moved in late, for how many minutes they may still cancel for free, if set |
 | `classes[].ages` | string or null | yes |   | Who it is for by age: "Ages 6 to 12", "16 and over"; null when for everyone |
+| `classes[].adult` | object | yes |   | What it asks of an adult with a child, and what is ticked before booking |
+| `classes[].adult.under` | integer or null | yes |   | Under this age an adult is with them; null: none |
+| `classes[].adult.most` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | How many children one adult can bring |
+| `classes[].adult.place` | boolean | yes |   | The adult needs a place too, booked with the child's |
+| `classes[].adult.tick` | string or null | yes |   | The business's own words, ticked before booking |
+| `classes[].watching` | string or null | yes |   | Anyone may come and watch, in the business's words; null when nothing is said |
 | `classes[].needs` | object or null | yes |   | What somebody needs before they can book it; null when nothing |
 | `classes[].needs.words` | string | yes |   | What it needs: "Needs Reformer Intro" |
 | `classes[].needs.met` | boolean or null | yes |   | Whether the person asking, or the child they book for, has it; null when not known: nobody is signed in, or it depends on an age and no date of birth is held |
@@ -177,6 +183,12 @@ One class of the timetable: its name, class type, start and end in its own time 
 | `class.waitlist.most` | number or null |   |   | The most who may wait; null for no limit |
 | `class.waitlist.freeMinutes` | number or null |   |   | Moved in late, for how many minutes they may still cancel for free, if set |
 | `class.ages` | string or null | yes |   | Who it is for by age: "Ages 6 to 12", "16 and over"; null when for everyone |
+| `class.adult` | object | yes |   | What it asks of an adult with a child, and what is ticked before booking |
+| `class.adult.under` | integer or null | yes |   | Under this age an adult is with them; null: none |
+| `class.adult.most` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | How many children one adult can bring |
+| `class.adult.place` | boolean | yes |   | The adult needs a place too, booked with the child's |
+| `class.adult.tick` | string or null | yes |   | The business's own words, ticked before booking |
+| `class.watching` | string or null | yes |   | Anyone may come and watch, in the business's words; null when nothing is said |
 | `class.needs` | object or null | yes |   | What somebody needs before they can book it; null when nothing |
 | `class.needs.words` | string | yes |   | What it needs: "Needs Reformer Intro" |
 | `class.needs.met` | boolean or null | yes |   | Whether the person asking, or the child they book for, has it; null when not known: nobody is signed in, or it depends on an age and no date of birth is held |
@@ -244,6 +256,7 @@ Staff's set-up view of classes: every stream in its order with its colour and ic
 | `streams[].classes[].ages.from` | integer or null | yes |   |   |
 | `streams[].classes[].ages.to` | integer or null | yes |   |   |
 | `streams[].classes[].ages.in` | `"years"`, `"months"` | yes |   |   |
+| `streams[].classes[].adultUnder` | number or null | yes |   | Its own: under this age an adult must be with them; 0 nobody, null the usual age |
 | `streams[].classes[].times` | array of object | yes |   | Its weekly classes that are still on, earliest first |
 | `streams[].classes[].times[].id` | string | yes |   | The weekly class (series) this time is |
 | `streams[].classes[].times[].weekdays` | array of string | yes |   | The days it is on: mon to sun |
@@ -264,6 +277,7 @@ Staff's set-up view of classes: every stream in its order with its colour and ic
 | `unstreamed[].ages.from` | integer or null | yes |   |   |
 | `unstreamed[].ages.to` | integer or null | yes |   |   |
 | `unstreamed[].ages.in` | `"years"`, `"months"` | yes |   |   |
+| `unstreamed[].adultUnder` | number or null | yes |   | Its own: under this age an adult must be with them; 0 nobody, null the usual age |
 | `unstreamed[].times` | array of object | yes |   | Its weekly classes that are still on, earliest first |
 | `unstreamed[].times[].id` | string | yes |   | The weekly class (series) this time is |
 | `unstreamed[].times[].weekdays` | array of string | yes |   | The days it is on: mon to sun |
@@ -463,7 +477,7 @@ No fields.
 
 ### book
 
-Book the signed-in customer into a class with what they already hold (a membership or a pass): the host spends one use of the one whose use would lapse first, or of `holderId` when they name one. No money moves. When the class is full they join its waitlist (unless `waitlist` is false): that spends nothing until they have a place. What happens to a place that comes free is the class's `waitlist.way` (see timetable): the next person is booked in, or asked (see answerFreePlace), or everyone waiting is told. Asked again by a customer already waiting, it books them if a place is free to them (never one held for the queue), else says where they stand. Answers booked, waiting (with their position), or refused with the reason the host gave: booking not open yet (with when it opens), closed, booked by the business only, nothing to pay with, already booked or waiting, full, or too close to the start to wait. A parent books a child the business linked to them with forPersonId (see family): the same rules, and the child's own membership or pass pays. With payNow, in the phone app, it is paid for by card on its own instead: pending, with the order to pay.
+Book the signed-in customer into a class with what they already hold (a membership or a pass): the host spends one use of the one whose use would lapse first, or of `holderId` when they name one. No money moves. When the class is full they join its waitlist (unless `waitlist` is false): that spends nothing until they have a place. What happens to a place that comes free is the class's `waitlist.way` (see timetable): the next person is booked in, or asked (see answerFreePlace), or everyone waiting is told. Asked again by a customer already waiting, it books them if a place is free to them (never one held for the queue), else says where they stand. Answers booked, waiting (with their position), or refused with the reason the host gave: booking not open yet (with when it opens), closed, booked by the business only, nothing to pay with, already booked or waiting, full, or too close to the start to wait. A parent books a child the business linked to them with forPersonId (see family): the same rules, and the child's own membership or pass pays. A child under the age the class wants an adult at is booked with adult; where the adult needs a place, both are booked together or neither is. With payNow, in the phone app, it is paid for by card on its own instead: pending, with the order to pay.
 
 |  |  |
 | --- | --- |
@@ -479,6 +493,13 @@ Book the signed-in customer into a class with what they already hold (a membersh
 | `holderId` | string |   | min length 1, max length 64 | A membership or pass of theirs to spend, when they hold several |
 | `waitlist` | boolean |   | default `true` | When the class is full, join its waitlist (default) rather than be refused |
 | `online` | boolean |   | default `false` | Join online, taking no place in the room: only for a class that is here or online (its online, not only). Everyone in an online-only class joins online, with it or without. |
+| `adult` | object |   |   | The adult coming with a child who is under the age one is needed at |
+| `adult.personId` | string |   | min length 1, max length 64 | The adult on file: the caller, or another adult linked to that child |
+| `adult.name` | string |   | min length 1, max length 80 | An adult not on file, by name |
+| `adult.gear` | array of object |   | at most 20 | How the adult has each thing they need, where they need a place of their own |
+| `adult.gear[].item` | string | yes | min length 1, max length 64 |   |
+| `adult.gear[].way` | `"own"`, `"borrow"`, `"buy"`, `"none"` | yes |   |   |
+| `ticked` | string |   | max length 300 | The business's own words they ticked, exactly as given (tick) |
 | `gear` | array of object |   | at most 20 | How they have each thing it needs (see whatToBring). Nobody books themselves without saying so for each must-have; `own` is always enough. |
 | `gear[].item` | string | yes | min length 1, max length 64 | The thing's id (see whatToBring) |
 | `gear[].way` | `"own"`, `"borrow"`, `"buy"`, `"none"` | yes |   | own (they have some), borrow, buy, or none (go without, only for nice to have) |
@@ -490,7 +511,7 @@ No fields.
 
 ### buy
 
-Pay for one class (a drop-in), on the website: for a visitor, or a customer with nothing to spend on it. The host makes the booking held while it is paid for (a place kept), prices it from the class's drop-in price, and starts its order; nothing is paid here. The buyer then calls order.checkout with the order's id (and a guest's token) to pay on the provider's page: the verified payment books them; an order left unpaid expires after a few minutes and the place goes back. The same rules as booking hold (when booking opens and closes, booked by the business only, one booking per person per class); a full class is refused (only customers with a membership or pass wait for a place). A signed-in customer buys as themselves, or for a child the business linked to them (forPersonId; they pay, it is the child's booking); a guest gives their email address. Cancelled in time, or by the business, the money goes back to the card once a member of staff approves the refund; cancelled late, it is kept. What they borrow or buy for it (gear) is added to the one price. Amounts in the currency's minor unit.
+Pay for one class (a drop-in), on the website: for a visitor, or a customer with nothing to spend on it. The host makes the booking held while it is paid for (a place kept), prices it from the class's drop-in price, and starts its order; nothing is paid here. The buyer then calls order.checkout with the order's id (and a guest's token) to pay on the provider's page: the verified payment books them; an order left unpaid expires after a few minutes and the place goes back. The same rules as booking hold (when booking opens and closes, booked by the business only, one booking per person per class); a full class is refused (only customers with a membership or pass wait for a place). A signed-in customer buys as themselves, or for a child the business linked to them (forPersonId; they pay, it is the child's booking); a guest gives their email address. Cancelled in time, or by the business, the money goes back to the card once a member of staff approves the refund; cancelled late, it is kept. A child with an adult who needs a place is one order for two places. What they borrow or buy for it (gear) is added to the one price. Amounts in the currency's minor unit.
 
 |  |  |
 | --- | --- |
@@ -506,6 +527,13 @@ Pay for one class (a drop-in), on the website: for a visitor, or a customer with
 | `email` | string |   | max length 320 | A guest's email address |
 | `agreements` | array of map of any |   | at most 20 | A guest only: their acceptances of what is due, passed on to the host as they are (each { versionId, typedName, signature?, answers? }); the host checks and records them. A signed-in customer agrees first. |
 | `online` | boolean |   | default `false` | Join online, taking no place in the room: only for a class that is here or online (its online, not only). Everyone in an online-only class joins online, with it or without. |
+| `adult` | object |   |   | The adult coming with a child who is under the age one is needed at |
+| `adult.personId` | string |   | min length 1, max length 64 | The adult on file: the caller, or another adult linked to that child |
+| `adult.name` | string |   | min length 1, max length 80 | An adult not on file, by name |
+| `adult.gear` | array of object |   | at most 20 | How the adult has each thing they need, where they need a place of their own |
+| `adult.gear[].item` | string | yes | min length 1, max length 64 |   |
+| `adult.gear[].way` | `"own"`, `"borrow"`, `"buy"`, `"none"` | yes |   |   |
+| `ticked` | string |   | max length 300 | The business's own words they ticked, exactly as given (tick) |
 | `gear` | array of object |   | at most 20 | How they have each thing it needs (see whatToBring). Nobody books themselves without saying so for each must-have; `own` is always enough. |
 | `gear[].item` | string | yes | min length 1, max length 64 | The thing's id (see whatToBring) |
 | `gear[].way` | `"own"`, `"borrow"`, `"buy"`, `"none"` | yes |   | own (they have some), borrow, buy, or none (go without, only for nice to have) |
@@ -516,7 +544,7 @@ No fields.
 
 ### cancel
 
-Cancel one of the signed-in customer's bookings. First without `confirm`: the host says whether a cancel now is in time (`cancelled`, the class's use given back) or late (`late_cancelled`, the use kept), by its clock. Then with `confirm: true` and `expect` set to that answer: cancelled as said, or refused if it has become late meanwhile, so a customer never loses a use they were told they would keep. A late cancel may also cost an amount (`cost`, `fee`): send the fee they were told as `expectFee`, and a larger one is refused. After the class starts, or once the business lets nobody cancel, it cannot be cancelled.
+Cancel one of the signed-in customer's bookings. First without `confirm`: the host says whether a cancel now is in time (`cancelled`, the class's use given back) or late (`late_cancelled`, the use kept), by its clock. Then with `confirm: true` and `expect` set to that answer: cancelled as said, or refused if it has become late meanwhile, so a customer never loses a use they were told they would keep. A late cancel may also cost an amount (`cost`, `fee`): send the fee they were told as `expectFee`, and a larger one is refused. After the class starts, or once the business lets nobody cancel, it cannot be cancelled. An adult children are there with is refused (adult_has_children) unless withChildren cancels theirs too; a child's takes the place their adult has for them, at no fee of its own.
 
 |  |  |
 | --- | --- |
@@ -530,6 +558,7 @@ Cancel one of the signed-in customer's bookings. First without `confirm`: the ho
 | `bookingId` | string | yes | min length 1, max length 64 |   |
 | `confirm` | boolean |   | default `false` |   |
 | `expect` | `"cancelled"`, `"late_cancelled"` |   |   | What the preview said; with confirm, cancel only into this state |
+| `withChildren` | boolean |   | default `false` | Cancel the children there with them too (adult_has_children) |
 | `expectFee` | integer |   | ≥ 0, ≤ 9007199254740991 | The fee the preview said, in minor units; with confirm, never charge more |
 
 #### Output
@@ -659,6 +688,15 @@ The signed-in customer's own bookings, soonest class first: each with its state 
 | `bookings[].online.joining` | boolean | yes |   | They join online; otherwise they have a place in the room |
 | `bookings[].online.opensAt` | string or null | yes |   | From when joinLink gives them the link |
 | `bookings[].online.closesAt` | string or null | yes |   |   |
+| `bookings[].adult` | object or null | yes |   | The adult coming with them, by first name; null when nobody is needed |
+| `bookings[].adult.personId` | string or null | yes |   |   |
+| `bookings[].adult.name` | string | yes |   |   |
+| `bookings[].withChild` | boolean | yes |   | Their own place, there with a child |
+| `bookings[].asked` | object | yes |   | What it asks of an adult with a child, and what is ticked before booking |
+| `bookings[].asked.under` | integer or null | yes |   | Under this age an adult is with them; null: none |
+| `bookings[].asked.most` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | How many children one adult can bring |
+| `bookings[].asked.place` | boolean | yes |   | The adult needs a place too, booked with the child's |
+| `bookings[].asked.tick` | string or null | yes |   | The business's own words, ticked before booking |
 | `placeAlerts` | array of object | yes |   | The full classes still to come that they asked to be told about if a place opens (see tellMeIfPlaceOpens) |
 | `placeAlerts[].id` | string | yes |   |   |
 | `placeAlerts[].classId` | string | yes |   |   |
@@ -737,7 +775,7 @@ Staff look a person up before booking them: People on file whose name or email c
 
 ### bookFor
 
-Staff book a person into a class: someone on file (`personId`; look them up with findPeople first), or a walk-in not on file yet (`newPerson`). A walk-in and their booking are made in one batch, so a refused booking leaves nobody behind; the platform's duplicate check runs first, and a match is answered (person_exists or possible_duplicates, with who) rather than made twice: book them, or pass confirmNew when you checked it is someone else. Staff are not bound by the booking windows, the limits on how much one person books or 'booked by staff only': when someone on file would pass a window or a limit the answer is confirm with each rule in words and nothing is booked; a person on the staff books them by asking again with those codes in anyway.rules (and a reason, if given). A class that was cancelled or is over, the places, one booking per person per class and the use it spends still hold. With `paidAtDesk` it spends no use (they paid at the desk). With `waitlist`, a person on file is put on a full class's waitlist instead of being refused (it spends nothing until the host moves them in). Someone outside the class's ages, or with no date of birth where it has ages, or without the level or skill it needs, is refused; `anyway` books them all the same, for a person on the staff only, kept on the booking. Audited.
+Staff book a person into a class: someone on file (`personId`; look them up with findPeople first), or a walk-in not on file yet (`newPerson`). A walk-in and their booking are made in one batch, so a refused booking leaves nobody behind; the platform's duplicate check runs first, and a match is answered (person_exists or possible_duplicates, with who) rather than made twice: book them, or pass confirmNew when you checked it is someone else. Staff are not bound by the booking windows, the limits on how much one person books or 'booked by staff only': when someone on file would pass a window or a limit the answer is confirm with each rule in words and nothing is booked; a person on the staff books them by asking again with those codes in anyway.rules (and a reason, if given). A class that was cancelled or is over, the places, one booking per person per class and the use it spends still hold. With `paidAtDesk` it spends no use (they paid at the desk). With `waitlist`, a person on file is put on a full class's waitlist instead of being refused (it spends nothing until the host moves them in). Someone outside the class's ages, or with no date of birth where it has ages, or without the level or skill it needs, is refused; `anyway` books them all the same, for a person on the staff only, kept on the booking. So is a child under the age an adult must be with them at, booked with no adult: where the adult needs a place, both are booked or neither. Audited.
 
 |  |  |
 | --- | --- |
@@ -762,10 +800,17 @@ Staff book a person into a class: someone on file (`personId`; look them up with
 | `paidAtDesk` | boolean |   | default `false` |   |
 | `waitlist` | boolean |   | default `false` | A person on file, a full class: put them on its waitlist instead |
 | `note` | string |   | max length 2000 |   |
-| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
-| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 12 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, no adult with a child, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"adult_needed"`, `"adult_full"`, `"adult_place"`, `"tick_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 16 | The rules you were shown: each refusal's code. Any other rule still refuses |
 | `anyway.reason` | string |   | max length 300 | Why, in your words |
 | `online` | boolean |   | default `false` | Join online, taking no place in the room: only for a class that is here or online (its online, not only). Everyone in an online-only class joins online, with it or without. |
+| `adult` | object |   |   | The adult coming with a child who is under the age one is needed at |
+| `adult.personId` | string |   | min length 1, max length 64 | The adult on file: the caller, or another adult linked to that child |
+| `adult.name` | string |   | min length 1, max length 80 | An adult not on file, by name |
+| `adult.gear` | array of object |   | at most 20 | How the adult has each thing they need, where they need a place of their own |
+| `adult.gear[].item` | string | yes | min length 1, max length 64 |   |
+| `adult.gear[].way` | `"own"`, `"borrow"`, `"buy"`, `"none"` | yes |   |   |
+| `ticked` | string |   | max length 300 | The business's own words they ticked, exactly as given (tick) |
 | `gear` | array of object |   | at most 20 | How they have each thing it needs (see whatToBring). Nobody books themselves without saying so for each must-have; `own` is always enough. |
 | `gear[].item` | string | yes | min length 1, max length 64 | The thing's id (see whatToBring) |
 | `gear[].way` | `"own"`, `"borrow"`, `"buy"`, `"none"` | yes |   | own (they have some), borrow, buy, or none (go without, only for nice to have) |
@@ -776,7 +821,7 @@ No fields.
 
 ### cancelFor
 
-Staff cancel a booking, decided by the host's clock as a customer's own cancel is: in time (`cancelled`, the use given back) until the class type's late-cancel time, late (`late_cancelled`, the use kept) after it, not at all once the class has started. With `keepUse` it is cancelled late whatever the time. To give a use back after the late point, a person uses returnUse. The place is given back either way. Only a booked booking can be cancelled; one that has moved on is reported as changed.
+Staff cancel a booking, decided by the host's clock as a customer's own cancel is: in time (`cancelled`, the use given back) until the class type's late-cancel time, late (`late_cancelled`, the use kept) after it, not at all once the class has started. With `keepUse` it is cancelled late whatever the time. To give a use back after the late point, a person uses returnUse. The place is given back either way. Only a booked booking can be cancelled; one that has moved on is reported as changed. An adult children are there with is refused (adult_has_children) unless withChildren cancels theirs too.
 
 |  |  |
 | --- | --- |
@@ -791,6 +836,7 @@ Staff cancel a booking, decided by the host's clock as a customer's own cancel i
 | `bookingId` | string | yes | min length 1, max length 64 |   |
 | `keepUse` | boolean |   | default `false` |   |
 | `note` | string |   | max length 2000 |   |
+| `withChildren` | boolean |   | default `false` | Cancel the children there with them too (adult_has_children) |
 
 #### Output
 
@@ -1122,6 +1168,10 @@ A class's list for staff: the class (as on the day view) and every booking of it
 | `bookings[].waitlist.answeredAt` | string or null | yes |   |   |
 | `bookings[].waitlist.toldAt` | string or null | yes |   | When they were last told that a place was free to whoever took it first |
 | `bookings[].online` | boolean | yes |   | They join online, and take no place in the room |
+| `bookings[].adult` | object or null | yes |   | The adult coming with them, by first name; null when nobody is needed |
+| `bookings[].adult.personId` | string or null | yes |   |   |
+| `bookings[].adult.name` | string | yes |   |   |
+| `bookings[].withChild` | boolean | yes |   | There with a child, whose booking theirs goes with |
 | `bookings[].miss` | object or null | yes |   | Only of a late cancel or a no-show |
 | `bookings[].miss.kind` | `"late"`, `"no_show"` | yes |   |   |
 | `bookings[].miss.at` | string | yes |   | When it was cancelled late, or marked as a no-show |
@@ -1241,6 +1291,9 @@ A class's list for its staff member: the class (as on the day view) and every bo
 | `bookings[].healthLine` | string or null | yes |   | What the staff who read health answers wrote for a staff member (stage 177), such as "No jumping until 1 May". Null when there is none or it is not shown. |
 | `bookings[].online` | boolean | yes |   | They join online, and take no place in the room |
 | `bookings[].onHold` | boolean or null | yes |   | They are on hold: a mark only, never why. Null when not shown. |
+| `bookings[].adult` | object or null | yes |   | The adult coming with them, by first name; null when nobody is needed |
+| `bookings[].adult.personId` | string or null | yes |   |   |
+| `bookings[].adult.name` | string | yes |   |   |
 | `bookings[].gear` | array of object | yes |   |   |
 | `bookings[].gear[].item` | string | yes |   |   |
 | `bookings[].gear[].name` | string | yes |   |   |
@@ -1591,8 +1644,8 @@ Staff move a customer's booking to another class, with the use it spent, in one 
 | `bookingId` | string | yes | min length 1, max length 64 |   |
 | `toClassId` | string | yes | min length 1, max length 64 |   |
 | `note` | string |   | max length 2000 |   |
-| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
-| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 12 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, no adult with a child, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"adult_needed"`, `"adult_full"`, `"adult_place"`, `"tick_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 16 | The rules you were shown: each refusal's code. Any other rule still refuses |
 | `anyway.reason` | string |   | max length 300 | Why, in your words |
 
 #### Output
@@ -1672,8 +1725,8 @@ Staff book a one-to-one session (an appointment) for a client: a service, a star
 | `holderId` | string |   | min length 1, max length 64 | A pass or membership to spend |
 | `paidAtDesk` | boolean |   | default `false` | Paid at the desk: it spends no session |
 | `note` | string |   | max length 2000 | A staff note, never shown to the client |
-| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
-| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 12 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, no adult with a child, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"adult_needed"`, `"adult_full"`, `"adult_place"`, `"tick_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 16 | The rules you were shown: each refusal's code. Any other rule still refuses |
 | `anyway.reason` | string |   | max length 300 | Why, in your words |
 
 #### Output
@@ -1698,8 +1751,8 @@ Staff move a booked appointment to another start time, or another staff member, 
 | `startsAt` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` | The new start (ISO 8601) |
 | `staffMemberId` | string |   | min length 1, max length 64 | Left out: the same staff member |
 | `note` | string |   | max length 2000 |   |
-| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
-| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 12 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, no adult with a child, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"adult_needed"`, `"adult_full"`, `"adult_place"`, `"tick_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 16 | The rules you were shown: each refusal's code. Any other rule still refuses |
 | `anyway.reason` | string |   | max length 300 | Why, in your words |
 
 #### Output
@@ -2880,8 +2933,8 @@ Staff answer somebody who asked for a place: yes books them, as bookFor does and
 | `answer` | `"yes"`, `"no"` | yes |   |   |
 | `paidAtDesk` | boolean |   | default `false` |   |
 | `waitlist` | boolean |   | default `false` | The class is full: put them on its waitlist |
-| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
-| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 12 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, no adult with a child, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"adult_needed"`, `"adult_full"`, `"adult_place"`, `"tick_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 16 | The rules you were shown: each refusal's code. Any other rule still refuses |
 | `anyway.reason` | string |   | max length 300 | Why, in your words |
 
 #### Output
@@ -3041,6 +3094,13 @@ Book a room for the signed-in customer, or a child the business linked to them (
 | `payThere` | boolean |   | default `false` | Pay for all of it at the business |
 | `payNow` | boolean |   | default `false` | Pay by card in the phone app: with holderId only what the extra people add, else all of it. The room is held for a few minutes and booked once the payment has gone through. Answers pending, with the order to pay |
 | `amount` | number |   | ≥ 0 | What they were told there is to pay; refused when it has changed |
+| `adult` | object |   |   | The adult coming with a child who is under the age one is needed at |
+| `adult.personId` | string |   | min length 1, max length 64 | The adult on file: the caller, or another adult linked to that child |
+| `adult.name` | string |   | min length 1, max length 80 | An adult not on file, by name |
+| `adult.gear` | array of object |   | at most 20 | How the adult has each thing they need, where they need a place of their own |
+| `adult.gear[].item` | string | yes | min length 1, max length 64 |   |
+| `adult.gear[].way` | `"own"`, `"borrow"`, `"buy"`, `"none"` | yes |   |   |
+| `ticked` | string |   | max length 300 | The business's own words they ticked, exactly as given (tick) |
 | `gear` | array of object |   | at most 20 | How they have each thing it needs (see whatToBring). Nobody books themselves without saying so for each must-have; `own` is always enough. |
 | `gear[].item` | string | yes | min length 1, max length 64 | The thing's id (see whatToBring) |
 | `gear[].way` | `"own"`, `"borrow"`, `"buy"`, `"none"` | yes |   | own (they have some), borrow, buy, or none (go without, only for nice to have) |
@@ -3097,6 +3157,9 @@ The signed-in customer's own room bookings, soonest first (or, with upcoming fal
 | `rooms[].paid` | number or null | yes |   | Paid by card in the app: goes back to the card when cancelled in time |
 | `rooms[].orderId` | string or null | yes |   | While it is held to be paid for (pending): its order; null otherwise |
 | `rooms[].freeUntil` | string or null | yes |   | While booked: until when it can be cancelled or moved; null once it cannot be |
+| `rooms[].adult` | object or null | yes |   | The adult coming with them, by first name; null when nobody is needed |
+| `rooms[].adult.personId` | string or null | yes |   |   |
+| `rooms[].adult.name` | string | yes |   |   |
 | `rooms[].open` | boolean | yes |   | The room is still booked by customers, so it can be moved |
 
 ### cancelRoom
@@ -3262,9 +3325,16 @@ Staff book a room for someone on file: how long (one of its lengths, or any minu
 | `amount` | number |   | ≥ 0, ≤ 100000 | Left out, the room's price |
 | `note` | string |   | max length 2000 |   |
 | `sure` | boolean |   | default `false` |   |
-| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
-| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 12 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, no adult with a child, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"adult_needed"`, `"adult_full"`, `"adult_place"`, `"tick_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 16 | The rules you were shown: each refusal's code. Any other rule still refuses |
 | `anyway.reason` | string |   | max length 300 | Why, in your words |
+| `adult` | object |   |   | The adult coming with a child who is under the age one is needed at |
+| `adult.personId` | string |   | min length 1, max length 64 | The adult on file: the caller, or another adult linked to that child |
+| `adult.name` | string |   | min length 1, max length 80 | An adult not on file, by name |
+| `adult.gear` | array of object |   | at most 20 | How the adult has each thing they need, where they need a place of their own |
+| `adult.gear[].item` | string | yes | min length 1, max length 64 |   |
+| `adult.gear[].way` | `"own"`, `"borrow"`, `"buy"`, `"none"` | yes |   |   |
+| `ticked` | string |   | max length 300 | The business's own words they ticked, exactly as given (tick) |
 
 #### Output
 
@@ -3288,8 +3358,8 @@ Staff move someone's room booking to another time of the same room, as long and 
 | `roomBookingId` | string | yes | min length 1, max length 64 |   |
 | `startsAt` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` |   |
 | `sure` | boolean |   | default `false` |   |
-| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
-| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 12 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, no adult with a child, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"adult_needed"`, `"adult_full"`, `"adult_place"`, `"tick_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 16 | The rules you were shown: each refusal's code. Any other rule still refuses |
 | `anyway.reason` | string |   | max length 300 | Why, in your words |
 
 #### Output
@@ -3430,6 +3500,10 @@ No fields.
 | `rooms[].agesFrom` | integer or null | yes | default `null` |   |
 | `rooms[].agesTo` | integer or null | yes | default `null` |   |
 | `rooms[].agesIn` | `"years"`, `"months"` | yes | default `"years"` |   |
+| `rooms[].adultUnder` | integer or null | yes | default `null` | Under this age an adult must be with them. 0: nobody; null: the usual setting |
+| `rooms[].adultMost` | integer or null | yes | default `null` |   |
+| `rooms[].adultPlace` | `"stays"`, `"place"` or null | yes | default `null` |   |
+| `rooms[].bookingTick` | string or null | yes | default `null` | Words ticked before it is booked |
 | `rooms[].needs` | object or null | yes |   | A level or a skill somebody has first; null: nothing |
 | `rooms[].needs.match` | `"all"`, `"any"` | yes |   |   |
 | `rooms[].needs.under` | number or null | yes |   |   |
@@ -3490,6 +3564,10 @@ Save a room from its set-up screen, or make a new one (no roomId): its name and 
 | `agesFrom` | integer or null |   | default `null` |   |
 | `agesTo` | integer or null |   | default `null` |   |
 | `agesIn` | `"years"`, `"months"` |   | default `"years"` |   |
+| `adultUnder` | integer or null |   | default `null` | Under this age an adult must be with them. 0: nobody; null: the usual setting |
+| `adultMost` | integer or null |   | default `null` |   |
+| `adultPlace` | `"stays"`, `"place"` or null |   | default `null` |   |
+| `bookingTick` | string or null |   | default `null` | Words ticked before it is booked |
 | `needs` | object or null |   |   | A level or a skill somebody has first; null: nothing; left out, as it is |
 | `needs.match` | `"all"`, `"any"` |   | default `"all"` | All of the items, or any one |
 | `needs.under` | integer or null |   | default `null` | Only people under this age need it; null: everyone |
@@ -3652,6 +3730,13 @@ Book a class every week for the signed-in customer (or a child, forPersonId): th
 | `gear[].way` | `"own"`, `"borrow"`, `"buy"`, `"none"` | yes |   | own (they have some), borrow, buy, or none (go without, only for nice to have) |
 | `waitlist` | boolean |   | default `true` | Join the waitlist in a week it is full |
 | `until` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The last day; left out, until they stop it |
+| `adult` | object |   |   | The adult coming with a child who is under the age one is needed at |
+| `adult.personId` | string |   | min length 1, max length 64 | The adult on file: the caller, or another adult linked to that child |
+| `adult.name` | string |   | min length 1, max length 80 | An adult not on file, by name |
+| `adult.gear` | array of object |   | at most 20 | How the adult has each thing they need, where they need a place of their own |
+| `adult.gear[].item` | string | yes | min length 1, max length 64 |   |
+| `adult.gear[].way` | `"own"`, `"borrow"`, `"buy"`, `"none"` | yes |   |   |
+| `ticked` | string |   | max length 300 | The business's own words they ticked, exactly as given (tick) |
 
 #### Output
 
@@ -3674,6 +3759,13 @@ Book the signed-in customer (or a child, forPersonId) into several classes in on
 | `forPersonId` | string |   | min length 1, max length 64 | A child of theirs to book for instead (a dependant the business linked to them; see family). The child's own membership or pass pays, never the parent's. |
 | `holderId` | string |   | min length 1, max length 64 | A membership or pass of theirs to spend |
 | `waitlist` | boolean |   | default `false` | Join the waitlist of a full one |
+| `adult` | object |   |   | The adult coming with a child who is under the age one is needed at |
+| `adult.personId` | string |   | min length 1, max length 64 | The adult on file: the caller, or another adult linked to that child |
+| `adult.name` | string |   | min length 1, max length 80 | An adult not on file, by name |
+| `adult.gear` | array of object |   | at most 20 | How the adult has each thing they need, where they need a place of their own |
+| `adult.gear[].item` | string | yes | min length 1, max length 64 |   |
+| `adult.gear[].way` | `"own"`, `"borrow"`, `"buy"`, `"none"` | yes |   |   |
+| `ticked` | string |   | max length 300 | The business's own words they ticked, exactly as given (tick) |
 | `gear` | array of object |   | at most 20 | How they have each thing it needs (see whatToBring). Nobody books themselves without saying so for each must-have; `own` is always enough. |
 | `gear[].item` | string | yes | min length 1, max length 64 | The thing's id (see whatToBring) |
 | `gear[].way` | `"own"`, `"borrow"`, `"buy"`, `"none"` | yes |   | own (they have some), borrow, buy, or none (go without, only for nice to have) |
@@ -3845,6 +3937,13 @@ Staff book a class every week for someone on file, from the class named on. The 
 | `personId` | string | yes | min length 1, max length 64 |   |
 | `waitlist` | boolean |   | default `true` |   |
 | `until` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` |   |
+| `adult` | object |   |   | The adult coming with a child who is under the age one is needed at |
+| `adult.personId` | string |   | min length 1, max length 64 | The adult on file: the caller, or another adult linked to that child |
+| `adult.name` | string |   | min length 1, max length 80 | An adult not on file, by name |
+| `adult.gear` | array of object |   | at most 20 | How the adult has each thing they need, where they need a place of their own |
+| `adult.gear[].item` | string | yes | min length 1, max length 64 |   |
+| `adult.gear[].way` | `"own"`, `"borrow"`, `"buy"`, `"none"` | yes |   |   |
+| `ticked` | string |   | max length 300 | The business's own words they ticked, exactly as given (tick) |
 
 #### Output
 
@@ -3866,6 +3965,67 @@ Staff stop someone's weekly booking. Those already booked stay booked with keep 
 | --- | --- | --- | --- | --- |
 | `repeatId` | string | yes | min length 1, max length 64 |   |
 | `keep` | boolean | yes |   |   |
+
+#### Output
+
+No fields.
+
+### withAdult
+
+Whether somebody needs an adult with them in a class or a room, by the age set on it, and who can come: the adults linked to them (self: the caller), or anyone else by name. Ask before booking a child: the answer goes to book, buy, bookFor, bookRoom or roomFor as `adult`. needed is null when no date of birth is held. A customer asks about themselves or a child linked to them; staff about anyone they see. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff`, `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `classId` | string |   | min length 1, max length 64 |   |
+| `roomId` | string |   | min length 1, max length 64 | A room, with the day it is for |
+| `day` | string (date) |   | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))$` | With roomId, YYYY-MM-DD |
+| `personId` | string |   | min length 1, max length 64 | Who it is for; a customer leaves it out for themselves |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `under` | integer or null | yes |   | Under this age an adult is with them; null: none |
+| `most` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | How many children one adult can bring |
+| `place` | boolean | yes |   | The adult needs a place too, booked with the child's |
+| `tick` | string or null | yes |   | The business's own words, ticked before booking |
+| `needed` | boolean or null | yes |   |   |
+| `adults` | array of object | yes |   | The adults linked to them, the caller first |
+| `adults[].personId` | string | yes |   |   |
+| `adults[].name` | string | yes |   |   |
+| `adults[].self` | boolean | yes |   |   |
+
+### setAdult
+
+Change which adult comes with a child on a booking made already: a class (kind class), one they have every week (weekly, with the classes already booked from it) or a room. adult is a linked adult's personId, or someone else's name. Where the adult needs a place, the new one's is booked and the other's given back, together. A customer changes their own and their children's; staff anyone's, and may pass a rule with anyway. `kept` are the weekly ones that stay as they were, because the new adult can't come to them.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff`, `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `kind` | `"class"`, `"weekly"`, `"room"` |   | default `"class"` |   |
+| `bookingId` | string | yes | min length 1, max length 64 | The booking, the weekly booking or the room booking |
+| `adult` | object | yes |   | The adult coming with a child who is under the age one is needed at |
+| `adult.personId` | string |   | min length 1, max length 64 | The adult on file: the caller, or another adult linked to that child |
+| `adult.name` | string |   | min length 1, max length 80 | An adult not on file, by name |
+| `adult.gear` | array of object |   | at most 20 | How the adult has each thing they need, where they need a place of their own |
+| `adult.gear[].item` | string | yes | min length 1, max length 64 |   |
+| `adult.gear[].way` | `"own"`, `"borrow"`, `"buy"`, `"none"` | yes |   |   |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, no adult with a child, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"adult_needed"`, `"adult_full"`, `"adult_place"`, `"tick_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 16 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway.reason` | string |   | max length 300 | Why, in your words |
 
 #### Output
 
@@ -4164,6 +4324,7 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`person.listMarks`](/reference/operations/person/#personlistmarks)
 - [`visit.stopped`](/reference/operations/visit/#visitstopped)
 - [`person.may`](/reference/operations/person/#personmay)
+- [`ages.adults`](/reference/operations/ages/#agesadults)
 - [`staffing.free`](/reference/operations/staffing/#staffingfree)
 - [`staffing.week`](/reference/operations/staffing/#staffingweek)
 - [`allowance.options`](/reference/operations/allowance/#allowanceoptions)

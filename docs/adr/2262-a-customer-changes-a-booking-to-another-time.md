@@ -37,3 +37,8 @@ staff could move a class booking. ADR 2121 left out a switch for a business that
 `packages/core/test/booking-rules.test.ts` ("a member changing to another time"),
 `apps/runner/test/bookings-repeats.test.ts` ("changing to another time") and
 `apps/runner/test/bookings-drop-in.test.ts` (a paid one, dearer and cheaper).
+
+## Amended 2026-12-26 (stage 167, [ADR 2271](2271-the-adults-place-is-made-with-the-childs.md))
+
+A change of a child's booking brings the place its adult has for them. An adult whose child depends on
+their place is asked about both first.

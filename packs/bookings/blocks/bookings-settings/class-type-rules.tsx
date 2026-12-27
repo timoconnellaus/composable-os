@@ -5,9 +5,14 @@
 // what somebody needs first.
 import type { ScreenLinks } from "@composable-os/client";
 import {
+  ADULT_ANY,
+  ADULT_UNDER,
+  adultMostWords,
+  adultUnderWords,
   type BookingsHooks,
   CLASS_TYPE_RULES,
   type ClassTypeRule,
+  choicesOf,
   needsIn,
   needsStored,
   numberOf,
@@ -41,6 +46,7 @@ import {
   type WordRule,
   YoungLine,
 } from "./on-the-day.tsx";
+import { RulePick, WordPick } from "./rule-choice.tsx";
 import {
   AnswerLine,
   BeforePick,
@@ -97,6 +103,7 @@ function Rule({
   ruleOf,
   then,
   after,
+  place,
   lastFee,
   at,
   currency,
@@ -110,6 +117,8 @@ function Rule({
   /** The last fee shown, which the warning stands under. */
   lastFee: boolean;
   after: { value: string | null; onPick: (value: string | null) => void };
+  /** Whether the adult with a child needs a place: a word too. */
+  place: { value: string | null; onPick: (value: string) => void };
   at: AtLocations;
   currency: string | null;
 }) {
@@ -254,6 +263,52 @@ function Rule({
           rules={{ staffPlaces: rule, staffPlacesMinutes: ruleOf("staffPlacesMinutes") }}
         />
       );
+    case "adultUnder":
+      return (
+        <SettingLine>
+          <span>{t("gym.adult.rule.under")}</span>
+          <RulePick
+            label={t("gym.classType.rule.adultUnder")}
+            value={rule.value}
+            choices={choicesOf([0, ...ADULT_UNDER], rule.value, adultUnderWords)}
+            none={t("gym.adult.rule.usualAge")}
+            noneLast
+            onPick={rule.onPick}
+          />
+          <span>{t("gym.adult.rule.underAfter")}</span>
+        </SettingLine>
+      );
+    case "adultMost":
+      return (
+        <SettingLine>
+          <span>{t("gym.adult.rule.most")}</span>
+          <RulePick
+            label={t("gym.classType.rule.adultMost")}
+            value={rule.value}
+            choices={choicesOf([1, 2, 3, 4, ADULT_ANY], rule.value, adultMostWords)}
+            none={t("gym.adult.rule.usualMost")}
+            noneLast
+            onPick={rule.onPick}
+          />
+          <span>{t("gym.adult.rule.mostAfter")}</span>
+        </SettingLine>
+      );
+    case "adultPlace":
+      return (
+        <SettingLine>
+          <span>{t("gym.adult.rule.place")}</span>
+          <WordPick
+            label={t("gym.classType.rule.adultPlace")}
+            value={place.value}
+            choices={[
+              { value: "stays", label: t("gym.adult.rule.justStays") },
+              { value: "place", label: t("gym.adult.rule.needsPlace") },
+            ]}
+            none={t("gym.adult.rule.placeUsual")}
+            onPick={place.onPick}
+          />
+        </SettingLine>
+      );
     default:
       return <PriceLine rule={rule} at={at} currency={currency} />;
   }
@@ -355,6 +410,10 @@ function Rules({ bookings, classTypeId }: { bookings: Hooks; classTypeId: string
               after={{
                 value: typeof values.afterFree === "string" ? values.afterFree || null : null,
                 onPick: (value) => void pick("afterFree", value),
+              }}
+              place={{
+                value: typeof values.adultPlace === "string" ? values.adultPlace || null : null,
+                onPick: (value) => void pick("adultPlace", value || null),
               }}
             />
           ),

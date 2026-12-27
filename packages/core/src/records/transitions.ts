@@ -136,6 +136,8 @@ export interface TransitionOutcome {
   left: Position | null;
   /** The field holding the position, when the object has a lifecycle. */
   field: string | null;
+  /** The adult with the child it is for, who is given a place in this batch (ADR 2271). */
+  placeFor?: string | null;
 }
 
 export const NO_TRANSITION: TransitionOutcome = {

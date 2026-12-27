@@ -13,6 +13,7 @@
   ],
   "files": ["book-in.tsx", "desk.tsx", "LICENSE"],
   "dependsOn": [
+    "bookings-parts",
     "bookings-one-to-one-parts",
     "ui-button",
     "ui-checkbox",

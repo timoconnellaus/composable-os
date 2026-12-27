@@ -98,6 +98,9 @@ export const CLASS_TYPE_RULES = [
   "waitlistMost",
   "reminderMinutes",
   "dropInPrice",
+  "adultUnder",
+  "adultMost",
+  "adultPlace",
   // The day itself (stage 173).
   "checkInOpensMinutes",
   "checkInClosesMinutes",

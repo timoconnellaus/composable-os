@@ -99,6 +99,12 @@ export interface Booked {
   paidEach: boolean;
   /** Fees, and so free ones, are for this booking: its person pays by a plan the rule charges. */
   charged: boolean;
+  /**
+   * The place an adult has with a child (ADR 2271). A late cancel gives it back with the child's,
+   * whoever cancels, so it uses the visit and no more: the fee, the free one and the count are the
+   * child's alone.
+   */
+  withChild: boolean;
   currency: string | null;
   steps: CancelStepNow[];
   missedFee: number | null;
@@ -184,11 +190,20 @@ export async function readBooked(
     title: textOf(await read(rule.title)) ?? object.label,
     paidEach,
     charged,
+    withChild: withChildField(object) !== null && flagOf(values[withChildField(object) as string]),
     currency,
     steps,
     missedFee: await amount(rule.missedFee),
   };
 }
+
+/** The field saying a record is an adult's place with a child (`agesOf.adult.as`), or null. */
+export const withChildField = (object: ObjectDefinition): string | null =>
+  object.agesOf?.adult?.as ?? null;
+
+/** Whether the year's free ones are for this one at all. */
+export const mayBeFree = (booked: Booked, kind: MissKind): boolean =>
+  booked.charged && !(kind === "late" && booked.withChild);
 
 /** Until when a cancel is free; null when it always is, or that cannot be worked out. */
 export const freeUntil = (booked: Booked): string | null =>
@@ -220,7 +235,7 @@ export function costOf(
 ): { fee: number | null; credit: number | null } {
   if (kind === "missed") return { fee: booked.missedFee, credit: null };
   const step = cancelStepAt(booked.steps, at);
-  return { fee: step?.fee ?? null, credit: step?.credit ?? null };
+  return { fee: booked.withChild ? null : (step?.fee ?? null), credit: step?.credit ?? null };
 }
 
 /**

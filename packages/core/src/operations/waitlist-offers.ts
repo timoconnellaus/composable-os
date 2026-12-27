@@ -9,7 +9,7 @@
 //
 // Nobody is asked who could not be booked: the move into the place is tried first, writing nothing,
 // so its refusal (nothing to spend, on hold, their age) is known before anyone is told of a place.
-import { GEAR_WAYS } from "@composable-os/sdk";
+import { type AdultInput, adultInput, GEAR_WAYS } from "@composable-os/sdk";
 import { z } from "zod";
 import {
   beforeCutoff,
@@ -30,7 +30,7 @@ import {
   watchedWaitlist,
 } from "../capacity/waitlist-offers.ts";
 import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
-import type { WaitlistOffersDefinition } from "../fields/types.ts";
+import type { ObjectDefinition, WaitlistOffersDefinition } from "../fields/types.ts";
 import { newId } from "../ids.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { hostView } from "../orders/moves.ts";
@@ -214,6 +214,17 @@ export const waitlistOffer = defineOperation({
   },
 });
 
+/** Who comes with a child, as the waiting record keeps it (`agesOf.adult`). */
+function withAdult(object: ObjectDefinition, adult: AdultInput | undefined) {
+  const spec = object.agesOf?.adult;
+  if (!spec || !adult) return {};
+  return {
+    [spec.with]: adult.personId ?? null,
+    ...(adult.personId ? {} : { [spec.name]: adult.name ?? null }),
+    ...(spec.gear && adult.gear ? { [spec.gear]: { items: adult.gear } } : {}),
+  };
+}
+
 export const waitlistAnswer = defineOperation({
   name: "waitlist.answer",
   description:
@@ -234,6 +245,9 @@ export const waitlistAnswer = defineOperation({
       .max(20)
       .optional()
       .describe("With yes: how they have each thing it needs, when that is asked for now"),
+    adult: adultInput
+      .optional()
+      .describe("With yes: the adult who comes with a child, when that is asked for now"),
   }),
   output: z.object({ id: z.string(), booked: z.boolean() }),
   permission: "records:write",
@@ -274,6 +288,7 @@ export const waitlistAnswer = defineOperation({
           ...(await movedInValues(host, t, stored.values)),
           ...said,
           ...(gear && input.gear ? { [gear]: { items: input.gear } } : {}),
+          ...withAdult(t.object, input.adult),
         },
         // The host's move, on their own word: asked all that booking it themselves would ask.
         { by: "host", asks: callerMover(ctx), from: t.waitlist.state },

@@ -64,7 +64,12 @@
 // tell staff of a class whose list was not taken. They write nothing.
 import {
   AGES,
+  AGES_ADULT,
+  AGES_ADULT_READS,
   adopt,
+  adultFields,
+  adultGearField,
+  adultWithFields,
   ageFields,
   anywayFields,
   archetypes,
@@ -78,6 +83,7 @@ import {
   NEEDS,
   needsField,
 } from "@composable-os/sdk";
+import { setAdult, withAdult } from "./adults.ts";
 import { askTools } from "./ask-tools.ts";
 import { askObject } from "./asks.ts";
 import { bookingsAutomations } from "./automations.ts";
@@ -188,10 +194,20 @@ import {
 } from "./waitlist-tools.ts";
 
 /**
- * Who a class type is for, which whoever may book it reads: its ages (ADR 2041), what it needs
- * first (ADR 2170) and whether a place is asked for (ADR 2172).
+ * Who a class type is for, which whoever may book it reads: its ages and the adult with a child
+ * (ADRs 2041 and 2270), what it needs first (ADR 2170), whether a place is asked for (ADR 2172) and
+ * whether people can come to watch.
  */
-const WHO_READS = [AGES.from, AGES.to, AGES.in, NEEDS.field, "askFirst", "turnUp"];
+const WHO_READS = [
+  ...AGES_ADULT_READS,
+  NEEDS.field,
+  "askFirst",
+  "turnUp",
+  "watchers",
+  "watchersNote",
+];
+/** Who comes with a child, on a booking and a weekly booking of one (stage 167). */
+const WITH = ["adult", "adultName", "adultGear", "ticked"] as const;
 
 /** Weekday values a series' `weekdays` uses (ADR 0500). */
 const WEEKDAYS = [
@@ -534,6 +550,8 @@ export default defineExtension({
       "person.listMarks",
       "visit.stopped",
       "person.may",
+      // What a class or a room asks of an adult with a child, and who can come (stage 167).
+      "ages.adults",
       "staffing.free",
       "staffing.week",
       // One to ones (stage 152): what a client holds that could pay, before they book; and, on the
@@ -611,7 +629,7 @@ export default defineExtension({
         field: "classType",
         read: ["name", "order", "stream", "labels", "online", ...WHO_READS],
       },
-      ages: AGES,
+      ages: AGES_ADULT,
       bring: BRING,
       needs: NEEDS,
       fields: {
@@ -733,6 +751,19 @@ export default defineExtension({
         },
         // Who may book its classes, by age on the day of the class (stage 144, ADR 2041).
         ...ageFields(),
+        // An adult with a child, and the gym's own words to tick (stage 167, ADRs 2270 and 2272).
+        ...adultFields(),
+        // Said on the class, never booked: somebody watching takes no place.
+        watchers: {
+          type: "boolean",
+          label: "People can come to watch",
+          description: "Said on the class. Someone watching takes no place and is not booked.",
+        },
+        watchersNote: {
+          type: "text",
+          label: "What it says about watching",
+          description: "One adult can watch from the side. Empty: that people can come to watch.",
+        },
         // What to bring, and what is good to know (stage 179, ADR 2390).
         ...bringFields(),
         // A level or a skill they need first (stage 157, ADR 2170).
@@ -858,7 +889,7 @@ export default defineExtension({
       keepsHours: { field: "hours" },
       // Part of how a location is set up: one made from another gets its own (ADR 2284).
       located: { field: "location", copied: true },
-      ages: AGES,
+      ages: AGES_ADULT,
       needs: NEEDS,
       public: { read: ROOM_READ },
     },
@@ -1505,6 +1536,17 @@ export default defineExtension({
           label: "Group",
           description: "The group or lane staff put them in, for this class only.",
         },
+        // Who comes with the child it is for (stage 167, ADR 2270): named as it is made, and theirs
+        // or staff's to change after.
+        ...adultWithFields(),
+        ...adultGearField(),
+        withChild: {
+          type: "boolean",
+          label: "There with a child",
+          readOnly: true,
+          description:
+            "The place of an adult who comes with a child, made with the child's by the host.",
+        },
         // "Book anyway" (stage 144, ADR 2041): what staff let them past, written by the desk's tools.
         ...anywayFields(),
         // Who ticked the name (or marked a no-show), and when (step 7): the coach who was first.
@@ -1692,6 +1734,20 @@ export default defineExtension({
         zone: "class.timezone",
         enter: ["booked", "waiting"],
         anyway: "anywayRules",
+        // The adult with a child (stage 167, ADRs 2270 and 2271): where they need a place, theirs is
+        // made with the child's, paid the same way, and given back with the last child's.
+        adult: {
+          with: "adult",
+          name: "adultName",
+          states: ACTIVE,
+          waits: "waiting",
+          same: "class",
+          as: "withChild",
+          copies: ["online", "paidOtherwise", "dropInPrice", "dropInOrder", "bookedBy"],
+          release: "cancel",
+          gear: "adultGear",
+        },
+        tick: "ticked",
       },
       // Before a booking (stage 44, ADRs 0641 and 0644): checked when a caller makes one booked
       // or waiting, or a waiter takes a free place, for the booking's Person; a drop-in at its
@@ -1847,6 +1903,8 @@ export default defineExtension({
           "dropInOrder",
           "repeat",
           "online",
+          ...WITH,
+          "withChild",
           "missOutcome",
           "missFee",
           "missCredit",
@@ -1855,10 +1913,10 @@ export default defineExtension({
           "gearDue",
           "gearPaid",
         ],
-        write: ["class", "state", "holder", "online", "gear"],
+        write: ["class", "state", "holder", "online", "gear", ...WITH],
         // Which class, which holder and whether online are chosen when it is made, never after
         // (ADR 0507).
-        createOnly: ["class", "holder", "online"],
+        createOnly: ["class", "holder", "online", "ticked"],
         // A guardian books, cancels and joins waitlists for a live dependant, under the same
         // windows and rules, and reads their bookings (ADR 0540). The use is the child's: the
         // allowance spends the booking's Person's holders only.
@@ -1878,6 +1936,8 @@ export default defineExtension({
         // booking moved to another class shows as the new one; one left or never paid, as nothing.
         zone: "class.timezone",
         who: "class.staffMember.name",
+        with: "adultName",
+        withPerson: "adult",
         says: {
           waiting: "waiting",
           pending: "to_pay",
@@ -1978,6 +2038,9 @@ export default defineExtension({
             { value: "ended", label: "Stopped" },
           ],
         },
+        // Who comes with the child each week, and what was ticked (stage 167): on every booking made.
+        ...adultWithFields(),
+        ...adultGearField(),
         setAt: {
           type: "datetime",
           label: "Set",
@@ -2063,6 +2126,7 @@ export default defineExtension({
         through: "through",
         nextAt: "nextAt",
         last: { on: "lastClass", reason: "lastReason", at: "lastAt" },
+        copies: WITH,
         kept: "repeatPlaces",
         allowed: { setting: "repeatAllowed", held: "repeats" },
       },
@@ -2094,6 +2158,7 @@ export default defineExtension({
           "lastClass",
           "lastReason",
           "lastAt",
+          ...WITH,
         ],
         write: [
           "classType",
@@ -2106,6 +2171,7 @@ export default defineExtension({
           "gear",
           "skips",
           "state",
+          ...WITH,
         ],
         createOnly: ["classType", "weekday", "minute", "location", "from", "gear"],
         guardians: { write: true, madeBy: "madeBy" },
@@ -3728,6 +3794,8 @@ export default defineExtension({
     repeatsFor,
     repeatSetFor,
     repeatStopFor,
+    withAdult,
+    setAdult,
   },
   automations: bookingsAutomations,
   dashboards: bookingsDashboards,
@@ -3985,7 +4053,12 @@ export default defineExtension({
           "staffOnly",
           "askFirst",
           ...Object.keys(classTypeDayFields),
-          ...Object.values(AGES),
+          "agesFrom",
+          "agesTo",
+          "agesIn",
+          "adultUnder",
+          "adultMost",
+          "adultPlace",
           NEEDS.field,
         ],
       },

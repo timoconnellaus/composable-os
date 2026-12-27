@@ -4,6 +4,7 @@
 //   export default defineExtension({ id: "example", version: "1.0.0", contractVersion: 1, ... });
 export { z } from "zod";
 export * from "./acknowledge.ts";
+export * from "./adult-refusal.ts";
 export * from "./age-words.ts";
 export * from "./ages.ts";
 export * from "./ages-refusal.ts";

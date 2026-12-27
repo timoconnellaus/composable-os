@@ -17,6 +17,7 @@ import {
   type MissSettings,
   missedStates,
   statesOf,
+  withChildField,
 } from "./rule.ts";
 
 type DbContext = Pick<HandlerContext, "db">;
@@ -62,6 +63,8 @@ export async function countMisses(
   // Paid for on its own, or paid at the desk: it takes no free one and has no fee.
   const order = object.sellable?.moves?.order;
   const waived = object.allowance?.kind === "spender" ? object.allowance.waived : undefined;
+  // An adult's place given back with a child's: the child's is the one that counts.
+  const together = withChildField(object);
   const due = query.due
     ? sql`OR (${col("missOutcome")} IS NULL AND ${col("missWhy")} IS NULL
         AND ${state} IN (${sql.join([rule.late, ...missedStates(rule)])})
@@ -76,6 +79,7 @@ export async function countMisses(
       AND CAST(${col("missedAt")} AS timestamptz) >= CAST(${query.since} AS timestamptz)
       ${query.until ? sql`AND CAST(${col("missedAt")} AS timestamptz) < CAST(${query.until} AS timestamptz)` : sql``}
       ${states ? sql`AND ${state} IN (${sql.join(states)})` : sql``}
+      ${together ? sql`AND NOT (${col(together)} IS TRUE AND ${state} IN (${sql.join(statesOf(rule, "late"))}))` : sql``}
       ${query.except ? sql`AND r.id <> ${query.except}` : sql``}`.execute(ctx.db);
   return Number(rows[0]?.n ?? 0);
 }

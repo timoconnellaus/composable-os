@@ -20,6 +20,7 @@ import {
   useRoll,
   viewerTimeZone,
   waiterLine,
+  withAdultLine,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { useEffect, useRef, useState } from "react";
@@ -180,7 +181,9 @@ export function classListProps(
   const zone = klass.timeZone;
   const booked = list.bookings.filter((b) => ON_LIST.has(b.state ?? ""));
   const waiting = list.bookings.filter((b) => b.state === "waiting");
-  const name = (b: Roster["bookings"][number]) => b.person?.name ?? "No name";
+  // "Leo, with Priya": the coach sees which adult is there for a child (stage 167).
+  const name = (b: Roster["bookings"][number]) =>
+    withAdultLine(b.person?.name ?? "No name", b.adult);
   const here = booked.filter((b) => b.state === "attended").length;
   const { turnUp, over, limit, forStaff } = klass.day;
   const notes = [

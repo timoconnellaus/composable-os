@@ -18,6 +18,7 @@ import {
   gearToHandOver,
   missingLabel,
   useRoll,
+  withAdultLine,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { useEffect, useRef, useState } from "react";
@@ -173,7 +174,7 @@ function ClassRoster({
                 return (
                   <View key={booking.id}>
                     <Row
-                      title={name}
+                      title={withAdultLine(name, booking.adult)}
                       detail={`${
                         away && booking.goneAt
                           ? t("gym.roll.notHereBy", {

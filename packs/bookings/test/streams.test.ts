@@ -94,6 +94,7 @@ function host(records: Record<string, Row[]> = RECORDS) {
       },
       "capacity.get": () => ({ status: "available", available: 14, places: 14 }),
       "capacity.entry": () => ({ entries: [] }),
+      "ages.adults": () => ({ items: [], adults: [] }),
       "openingHours.day.get": hoursOf,
       "capacity.kept": () => ({ items: [] }),
       "state.ahead": () => ({ items: [] }),
@@ -142,9 +143,15 @@ describe("streams (test host)", () => {
         "agesFrom",
         "agesTo",
         "agesIn",
+        "adultUnder",
+        "adultMost",
+        "adultPlace",
+        "bookingTick",
         "needs",
         "askFirst",
         "turnUp",
+        "watchers",
+        "watchersNote",
       ],
       when: [
         { field: "staffOnly", is: false },
@@ -163,9 +170,15 @@ describe("streams (test host)", () => {
         "agesFrom",
         "agesTo",
         "agesIn",
+        "adultUnder",
+        "adultMost",
+        "adultPlace",
+        "bookingTick",
         "needs",
         "askFirst",
         "turnUp",
+        "watchers",
+        "watchersNote",
       ],
     });
   });
@@ -224,6 +237,7 @@ describe("streams (test host)", () => {
             .map(({ id, ...values }) => ({ id, values }));
           return { items, nextCursor: null };
         },
+        "ages.adults": () => ({ items: [], adults: [] }),
         "me.family": () => ({
           self: { personId: "per_me", name: "Me" },
           dependants: [],
@@ -289,6 +303,7 @@ describe("streams (test host)", () => {
         onlineLink: null,
         offWebsite: false,
         ages: null,
+        adultUnder: null,
         // Earliest first, the days in the week's order; an ended weekly class is not listed.
         times: [
           {

@@ -4,10 +4,19 @@
 // already, and what staff may go past, for whom.
 import { birthDateErrorWords } from "@composable-os/client";
 import type { BookForResult, BookingsHooks } from "@composable-os/pack-bookings/client";
-import { agedLabel, useBring } from "@composable-os/pack-bookings/client";
+import {
+  type AdultAnswer,
+  type AdultRefused,
+  adultAsk,
+  adultRule,
+  agedLabel,
+  agreeFirstWords,
+  useBring,
+} from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { type ReactNode, useState } from "react";
 import { WhatToBring } from "../bookings-one-to-one-parts/what-to-bring.tsx";
+import { AdultStep } from "../bookings-parts/adult-step.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { Checkbox } from "../ui-checkbox/checkbox.tsx";
 import { Field, FieldLabel, Form } from "../ui-field/field.tsx";
@@ -77,6 +86,9 @@ export function BookIn({
     tried: AnywayCall | undefined;
     confirmNew: boolean;
     chosen: string | null;
+    /** Which adult comes with a child, or what must be ticked (stage 167): asked for here. */
+    adult: AdultRefused | null;
+    comes: AdultAnswer;
   } | null>(null);
   const [ageProblem, setAgeProblem] = useState<string | null>(null);
   const addBirthDate = bookings.useAddBirthDate();
@@ -100,7 +112,12 @@ export function BookIn({
     // A missing date is only worth saying where the class has ages.
     return age === null && !classAges ? "" : agedLabel(age);
   };
-  const submit = async (confirmNew = false, chosen = personId, anyway?: AnywayCall) => {
+  const submit = async (
+    confirmNew = false,
+    chosen = personId,
+    anyway?: AnywayCall,
+    comes: AdultAnswer = {},
+  ) => {
     setMessage(null);
     setAgeProblem(null);
     try {
@@ -118,6 +135,7 @@ export function BookIn({
             }),
         paidAtDesk: paidFor(chosen),
         ...(walkIn ? { walkIn: true } : {}),
+        ...comes,
         ...bring.gear,
         ...(anyway ? { anyway } : {}),
       });
@@ -130,6 +148,8 @@ export function BookIn({
           tried: anyway,
           confirmNew,
           chosen,
+          adult: null,
+          comes,
         });
         return;
       }
@@ -157,7 +177,7 @@ export function BookIn({
       setMatches(done.people ?? []);
       const aged =
         done.reason === "ages" || done.reason === "birth_date_needed" ? done.reason : null;
-      const rule = done.anyway ?? aged;
+      const rule = done.anyway ?? aged ?? adultRule(done);
       if (rule) {
         setAged({
           message: done.message,
@@ -166,12 +186,17 @@ export function BookIn({
           tried: anyway,
           confirmNew,
           chosen,
+          adult: adultAsk(done),
+          comes,
         });
         return;
       }
       setMessage(done.message);
-    } catch {
-      setMessage("That did not work. Try again, or check the class and the person.");
+    } catch (error) {
+      setMessage(
+        agreeFirstWords(error) ??
+          "That did not work. Try again, or check the class and the person.",
+      );
     }
   };
   /** Their date of birth, added here; then the booking is tried again by their age. */
@@ -185,7 +210,7 @@ export function BookIn({
       return;
     }
     ages.refetch?.();
-    await submit(who.confirmNew, who.chosen, who.tried);
+    await submit(who.confirmNew, who.chosen, who.tried, who.comes);
   };
   return (
     <>
@@ -331,9 +356,27 @@ export function BookIn({
           problem={ageProblem}
           busy={bookFor.isPending || addBirthDate.isPending}
           onLetPast={(reason) =>
-            void submit(aged.confirmNew, aged.chosen, passAlso(aged.tried, aged.rules, reason))
+            void submit(
+              aged.confirmNew,
+              aged.chosen,
+              passAlso(aged.tried, aged.rules, reason),
+              aged.comes,
+            )
           }
-        />
+        >
+          {aged.adult ? (
+            <AdultStep
+              key={aged.adult.reason}
+              inside
+              asked={aged.adult}
+              busy={bookFor.isPending}
+              continueLabel={t("gym.adult.andBook")}
+              onAnswer={(answer) =>
+                void submit(aged.confirmNew, aged.chosen, aged.tried, { ...aged.comes, ...answer })
+              }
+            />
+          ) : null}
+        </LetPast>
       ) : null}
     </>
   );
