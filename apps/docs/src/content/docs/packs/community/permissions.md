@@ -23,6 +23,8 @@ This pack declares no roles.
 | Tool | A person only | A person approves | Every staff account | Core permission |
 | --- | --- | --- | --- | --- |
 | [gymPost](/packs/community/tools/#gympost) |   | yes |   |   |
+| [changeGymPost](/packs/community/tools/#changegympost) |   | yes |   |   |
+| [takeDownGymPost](/packs/community/tools/#takedowngympost) |   | yes |   |   |
 | [removeIt](/packs/community/tools/#removeit) | yes |   |   |   |
 | [putBack](/packs/community/tools/#putback) | yes |   |   |   |
 | [removeAndPause](/packs/community/tools/#removeandpause) | yes |   |   |   |

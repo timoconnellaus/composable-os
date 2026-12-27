@@ -111,6 +111,7 @@ import {
   type TimetableViewProps,
   type TimetableViewRow,
 } from "./timetable-view.tsx";
+import { type FaceHooks, WhosGoing } from "./whos-going.tsx";
 
 type Hooks = Pick<
   BookingsHooks,
@@ -123,6 +124,7 @@ type Hooks = Pick<
   | "useTakeBackAsk"
   | "useFamily"
   | "useJoinLink"
+  | "useGoing"
   | "useGiveBirthDate"
   | "useRepeatFor"
   | "useRepeatSet"
@@ -304,6 +306,7 @@ export function TimetableScreen({
   pay,
   coaches,
   onOneToOne,
+  photos,
 }: {
   /** The screen's title, which an opened class's way back names. */
   title?: string;
@@ -320,6 +323,8 @@ export function TimetableScreen({
   coaches?: CoachPageOpener | null | undefined;
   /** Opens one to ones, where somebody gets a skill in one. Without it, its button is left out. */
   onOneToOne?: ((serviceId: string) => void) | undefined;
+  /** Opens the pictures of who is going. Their initials without it. */
+  photos?: FaceHooks | undefined;
 }) {
   const now = useClock();
   const family = bookings.useFamily();
@@ -1304,6 +1309,7 @@ export function TimetableScreen({
               ? { ...fact, onPress: () => setCoachOf({ classId: opened.id, id: coach }) }
               : fact,
           )}
+          going={<WhosGoing bookings={bookings} photos={photos} klass={opened} now={now} />}
           notice={noticeOf(opened)}
           toast={toast}
           problem={(refusedHere && !refusedHere.agreed ? refusedHere.text : null) ?? weekly.problem}

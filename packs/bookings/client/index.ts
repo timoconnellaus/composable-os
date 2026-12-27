@@ -123,6 +123,7 @@ import type {
   dayLocations,
   family,
   findPeople,
+  going,
   joinLink,
   leaveWaitlist,
   markAll,
@@ -169,6 +170,7 @@ export type BookingsOperations = SigningOperations & {
   "x.bookings.book": { kind: "mutation" } & Io<typeof book>;
   "x.bookings.cancel": { kind: "mutation" } & Io<typeof cancel>;
   // Read again each time it is asked for: the link is given only while it is open (stage 154).
+  "x.bookings.going": { kind: "query" } & Io<typeof going>;
   "x.bookings.joinLink": { kind: "query" } & Io<typeof joinLink>;
   "x.bookings.leaveWaitlist": { kind: "mutation" } & Io<typeof leaveWaitlist>;
   // A class whose places are asked for (stage 157): the member asks, staff answer on Today.
@@ -845,6 +847,7 @@ export const BOOKINGS_HOOKS_CALL = {
   useBook: ["x.bookings.book"],
   useCancel: ["x.bookings.cancel"],
   useLeaveWaitlist: ["x.bookings.leaveWaitlist"],
+  useGoing: ["x.bookings.going"],
   useAskPlace: ["x.bookings.askPlace"],
   useTakeBackAsk: ["x.bookings.takeBackAsk"],
   usePlaceAsks: ["x.bookings.placeAsks"],
@@ -1042,6 +1045,13 @@ function allBookingsHooks(
     /** Takes the member off a class's waitlist (a booking that is waiting). */
     useLeaveWaitlist() {
       return useMutation(api.mutation("x.bookings.leaveWaitlist"));
+    },
+    /** Who is going to a class, of those who chose to be shown (`null`: no class is open). */
+    useGoing(classId: string | null) {
+      return useQuery({
+        ...api.query("x.bookings.going", { classId: classId ?? "" }),
+        enabled: classId !== null,
+      });
     },
     /**
      * The online link of the member's own booking, asked for once the host's times say it is open

@@ -84,6 +84,20 @@
       }
     },
     {
+      "name": "circle.going",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true,
+      "toolOnly": true
+    },
+    {
+      "name": "circle.pictures",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true,
+      "toolOnly": true
+    },
+    {
       "name": "circle.replies",
       "audiences": ["staff", "customer"],
       "risk": "read",
@@ -1475,6 +1489,12 @@
       "pack": "bookings"
     },
     {
+      "name": "x.bookings.going",
+      "audiences": ["customer"],
+      "risk": "read",
+      "pack": "bookings"
+    },
+    {
       "name": "x.bookings.houseRules",
       "audiences": ["customer", "public"],
       "risk": "read",
@@ -1712,6 +1732,12 @@
       "pack": "community"
     },
     {
+      "name": "x.community.showMe",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "community"
+    },
+    {
       "name": "x.community.takeBack",
       "audiences": ["customer"],
       "risk": "write",
@@ -1721,6 +1747,12 @@
       "name": "x.community.unblock",
       "audiences": ["customer"],
       "risk": "write",
+      "pack": "community"
+    },
+    {
+      "name": "x.community.whatOthersSee",
+      "audiences": ["customer"],
+      "risk": "read",
       "pack": "community"
     },
     {

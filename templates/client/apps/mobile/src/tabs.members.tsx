@@ -13,8 +13,10 @@ import {
   createLocationHooks,
   createOpeningHoursHooks,
   createPayInAppHooks,
+  createPhotosHooks,
 } from "@composable-os/client";
 import { createBookingsHooks } from "@composable-os/pack-bookings/client";
+import { createCommunityHooks } from "@composable-os/pack-community/client";
 import { createContentHooks } from "@composable-os/pack-content/client";
 import { createLevelsHooks } from "@composable-os/pack-levels/client";
 import { createMembershipsHooks } from "@composable-os/pack-memberships/client";
@@ -31,14 +33,17 @@ import { oneToOneOpener } from "./blocks/bookings-native-one-to-ones/calendar-op
 import { useOneToOnesPart } from "./blocks/bookings-native-one-to-ones/one-to-ones-part.tsx";
 import { roomOpener } from "./blocks/bookings-native-rooms/calendar-opener.tsx";
 import { useRoomsPart } from "./blocks/bookings-native-rooms/rooms-part.tsx";
-import { newsPart } from "./blocks/content-native-news/news-part.tsx";
+import { communityPart } from "./blocks/community-native-feed/feed-screen.tsx";
+import { useSeenRow } from "./blocks/community-native-seen/seen-screen.tsx";
+import { newsOpener } from "./blocks/content-native-news/news-part.tsx";
 import { levelsPart } from "./blocks/levels-native-mine/my-levels.tsx";
 import { PlansScreen } from "./blocks/memberships-native-plans/plans-screen.tsx";
 import type { AppTab } from "./blocks/native-app/app-shell.tsx";
 import { letterFormOpener } from "./blocks/native-health/letter-form.ts";
-import { photoDevice } from "./blocks/native-photos/device.ts";
+import { photoDevice, savePhoto } from "./blocks/native-photos/device.ts";
 import { TrainingTab } from "./blocks/programs-native-training/training-tab.tsx";
 import { addToPhone } from "./calendar.ts";
+import { keptAs } from "./kept.ts";
 import { lastLocation } from "./last-location.ts";
 import { paySheet } from "./pay-sheet.ts";
 
@@ -59,6 +64,8 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
   const hooks = useMemo(
     () => ({
       bookings: createBookingsHooks(react, session.api),
+      // Home opens on the last posts it read when there is no signal.
+      community: createCommunityHooks(react, session.api, keptAs("home")),
       content: createContentHooks(react, session.api),
       levels: createLevelsHooks(react, session.api),
       memberships: createMembershipsHooks(react, session.api),
@@ -66,6 +73,12 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
       hours: createOpeningHoursHooks(react, session.api),
       locations: createLocationHooks(react, session.api),
       door: createDoorHooks(react, session.api),
+      photos: {
+        hooks: createPhotosHooks(react, session.api, session.photos),
+        device: photoDevice,
+        upload: session.sendPhoto,
+        onSave: savePhoto,
+      },
       health: createHealthHooks(react, session.api),
       // Paying by card for what is used in person: a room, a class, a session, a pass, a plan. Whether
       // the business takes cards in the app is its own setting (Settings, Orders).
@@ -79,6 +92,8 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
     agreements: account.agreements,
     mediaUrl,
   });
+  // Their picture, the name others see and where they choose to be shown: none for a child.
+  const seen = useSeenRow(hooks);
   // What a member books with one coach: beside the classes under Book, once the business offers one.
   const oneToOnes = useOneToOnesPart({
     bookings: hooks.bookings,
@@ -110,10 +125,16 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
         ...account,
         health,
         home: [
-          newsPart({
-            content: hooks.content,
+          // The news, the business's posts and what people post, as one list.
+          communityPart({
+            community: hooks.community,
+            photos: hooks.photos,
             mediaUrl,
-            openUrl: (url) => void Linking.openURL(url),
+            openNews: newsOpener({
+              content: hooks.content,
+              mediaUrl,
+              openUrl: (url) => void Linking.openURL(url),
+            }),
           }),
           ...coachesParts(coaches),
         ],
@@ -128,11 +149,13 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
           },
           addToPhone,
           pay: hooks.pay,
+          photos: hooks.photos.hooks,
         }),
         training: <TrainingTab programs={hooks.programs} />,
         // Their level and what is left for the next, and a parent's children's.
         trainingParts: [levelsPart(hooks.levels)],
         bookings: hooks.bookings,
+        photos: hooks.photos.hooks,
         hours: hooks.hours,
         // Shown once the business has more than one location.
         locations: {
@@ -144,6 +167,7 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
         pay: hooks.pay,
         // What else they can join or buy, under their account.
         rows: [
+          ...(seen ? [seen] : []),
           {
             key: "plans",
             label: t("gym.memberships.plans.title"),
@@ -162,6 +186,6 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
         // The shell signs this phone out once the account is deleted.
         onDeleted: () => {},
       }),
-    [account, health, hooks, mediaUrl, app.websiteUrl, coaches, oneToOnes, rooms],
+    [account, health, hooks, mediaUrl, app.websiteUrl, coaches, oneToOnes, rooms, seen],
   );
 }
