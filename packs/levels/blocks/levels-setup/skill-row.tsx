@@ -5,6 +5,7 @@ import { t } from "@composable-os/pack-levels/messages";
 import { CheckIcon, SlidersHorizontalIcon, XIcon } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { Checkbox } from "../ui-checkbox/checkbox.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import {
@@ -31,6 +32,7 @@ export function SkillSettings({
   problem: Problem | null;
   onChange: (change: Partial<SkillForm>) => void;
 }) {
+  const auto = useId();
   const places = [
     ...(classTypes ?? []).map((one) => ({ value: `class:${one.id}`, name: one.name })),
     ...oneToOnes.map((one) => ({ value: `oneToOne:${one.id}`, name: one.name })),
@@ -82,6 +84,18 @@ export function SkillSettings({
               ))}
             </SelectContent>
           </Select>
+        </Field>
+      ) : null}
+      {skill.from.startsWith("oneToOne:") ? (
+        <Field orientation="horizontal">
+          <Checkbox
+            id={auto}
+            checked={skill.afterOneToOne}
+            onCheckedChange={(on) => onChange({ afterOneToOne: on === true })}
+          />
+          <FieldLabel htmlFor={auto} className="font-normal">
+            {t("levels.afterOneToOne")}
+          </FieldLabel>
         </Field>
       ) : null}
       <Field need="optional">

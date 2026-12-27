@@ -86,6 +86,10 @@ export interface PlanForm extends LeavingForm {
   classes: boolean;
   sessions: boolean;
   includesOnline: boolean;
+  /** Pass types given free to a new member. */
+  comesWith: string[];
+  /** Something staff hand over; empty: nothing. */
+  comesWithThing: string;
   /** Empty: unlimited. */
   uses: string;
   per: "week" | "month";
@@ -198,6 +202,8 @@ export const blankPlan = (): PlanForm => ({
   classes: true,
   sessions: false,
   includesOnline: false,
+  comesWith: [],
+  comesWithThing: "",
   uses: "",
   per: "week",
   classTypes: [],
@@ -240,6 +246,8 @@ export const formOf = (plan: StaffPlan): PlanForm => ({
   classes: plan.covers.length === 0 || plan.covers.includes("classes"),
   sessions: plan.covers.includes("sessions"),
   includesOnline: plan.includesOnline,
+  comesWith: plan.comesWith,
+  comesWithThing: plan.comesWithThing ?? "",
   uses: plan.uses === null ? "" : String(plan.uses),
   per: plan.per,
   classTypes: plan.classTypes,
@@ -591,6 +599,10 @@ export function problemsOf(
     : null;
 }
 
+/** "Comes with Free assessment and a T-shirt"; null: nothing does. */
+export const comesWithWords = (plan: { comesWith: string | null }): string | null =>
+  plan.comesWith ? t("gym.memberships.plans.comesWithWords", { things: plan.comesWith }) : null;
+
 /** What `savePlan` is given. A price with no amount yet is left out of a draft. */
 export function inputOf(form: PlanForm, status: PlanForm["status"]): PlanInput {
   const prices = form.prices.filter((p) => amountOf(p.amount) !== null);
@@ -614,6 +626,8 @@ export function inputOf(form: PlanForm, status: PlanForm["status"]): PlanInput {
     sessionUses: form.sessions && form.uses ? wholeOf(form.sessionUses) : null,
     makeUps: form.makeUps,
     includesOnline: form.includesOnline,
+    comesWith: form.comesWith,
+    comesWithThing: orNull(form.comesWithThing),
     trialDays: wholeOf(form.trialDays) || null,
     payDay: form.payDay,
     payWeekday: form.payWeekday as PlanInput["payWeekday"],

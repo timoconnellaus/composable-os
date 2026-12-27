@@ -10,7 +10,12 @@
 //   - a person reads their own, and a parent a child's only where the set says parents see it
 //     (`customer.guardians.when`, ADR 2072). Nobody but staff writes them.
 import { defineExtension } from "@composable-os/sdk";
-import { afterAClass, everyMorning, everyMorningWithClasses } from "./automations.ts";
+import {
+  afterAClass,
+  afterAOneToOne,
+  everyMorning,
+  everyMorningWithClasses,
+} from "./automations.ts";
 import { DONE, LEVEL, SET, SKILL, STANDING } from "./read.ts";
 import {
   COACH,
@@ -347,7 +352,13 @@ export default defineExtension({
         "class's people by level.",
       needs: ["bookings"],
       permissions: {
-        read: ["bookings.booking", "bookings.class", "bookings.classtype", "bookings.service"],
+        read: [
+          "bookings.booking",
+          "bookings.class",
+          "bookings.classtype",
+          "bookings.service",
+          "bookings.appointment",
+        ],
       },
       fields: {
         set: {
@@ -412,10 +423,16 @@ export default defineExtension({
             to: "bookings.service",
             description: "Empty, with no class type either: they ask.",
           },
+          autoOneToOne: {
+            type: "boolean",
+            label: "Done by itself after that one to one",
+            readWith: ["signedIn"],
+            description: "Once they came to it (a first assessment). Off: a person ticks it.",
+          },
         },
       },
       tools: { classLevels },
-      automations: { afterAClass, everyMorningWithClasses },
+      automations: { afterAClass, afterAOneToOne, everyMorningWithClasses },
       screens: {
         classLevels: {
           label: "Levels",

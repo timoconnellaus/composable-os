@@ -40,6 +40,7 @@ import type {
   passTypes,
   roomPlans,
   roomPlansSave,
+  takePass,
   voidPass,
 } from "../tools.ts";
 import type {
@@ -305,6 +306,7 @@ export type MembershipsOperations = SigningOperations & {
   "x.memberships.holdings": { kind: "query" } & Io<typeof holdings>;
   "x.memberships.givePass": { kind: "mutation" } & Io<typeof givePass>;
   "x.memberships.savePassType": { kind: "mutation" } & Io<typeof savePassType>;
+  "x.memberships.takePass": { kind: "mutation" } & Io<typeof takePass>;
   "x.memberships.movePass": { kind: "mutation" } & Io<typeof movePass>;
   "x.memberships.voidPass": { kind: "mutation" } & Io<typeof voidPass>;
   "x.memberships.roomPlans": { kind: "query" } & Io<typeof roomPlans>;
@@ -862,6 +864,7 @@ export const MEMBERSHIPS_HOOKS_CALL = {
   usePlanChoices: ["record.list"],
   usePassTypes: ["x.memberships.passTypes"],
   useBuyPass: ["x.memberships.buy", "order.checkout"],
+  useTakePass: ["x.memberships.takePass"],
   usePassQuote: ["order.quote"],
   useMine: ["x.memberships.mine"],
   useFamily: ["me.family"],
@@ -1052,6 +1055,10 @@ function allMembershipsHooks(
         start: useMutation({ ...api.mutation("x.memberships.buy"), gcTime: 0 }),
         checkout: useMutation(api.mutation("order.checkout")),
       };
+    },
+    /** Take a pass that costs nothing and is one for each person, signed in (stage 187). */
+    useTakePass() {
+      return useMutation({ ...api.mutation("x.memberships.takePass"), gcTime: 0 });
     },
     /**
      * The signed-in member's memberships and passes, with the host's count of what is left; with

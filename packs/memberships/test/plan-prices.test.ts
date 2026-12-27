@@ -784,6 +784,8 @@ describe("what the editor holds", () => {
       sessionUses: 2,
       makeUps: false,
       includesOnline: true,
+      comesWith: ["pt"],
+      comesWithThing: "A T-shirt",
       trialDays: 7,
       payDay: "shared",
       payWeekday: "4",

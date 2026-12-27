@@ -2,7 +2,7 @@
 // .kim/mockups/gym/classes, "Who can book": "Needs Reformer Intro"): nothing until "Needs" is
 // pressed, then a sentence with its choices in it. A level is that one or higher, or up to
 // another ("Needs White belt to Orange belt"); a second thing is "and" or "or"; and it can be for
-// people under an age only. It keeps no rule: who is let in by it is the host's.
+// people under an age only, or for those new since a day. It keeps no rule: who is let in by it is the host's.
 import { Button } from "@composable-os/ui/components/button";
 import {
   Select,
@@ -29,6 +29,8 @@ export interface PickedNeed {
 export type PickedNeeds = {
   match: "all" | "any";
   under: number | null;
+  /** Only people new since this day (`YYYY-MM-DD`) need it. */
+  since?: string | undefined;
   items: PickedNeed[];
 } | null;
 
@@ -52,6 +54,15 @@ export interface NeedsPickProps {
 
 const HIGHER = "higher";
 const EVERYONE = "everyone";
+const NEW = "new";
+/** Today where the person setting it is, as `YYYY-MM-DD`. */
+const today = () => new Date().toLocaleDateString("en-CA");
+const dayWords = (day: string) =>
+  new Date(`${day}T00:00:00`).toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 const AGES = [...Array.from({ length: 16 }, (_, i) => i + 3), 21];
 const MOST = 10;
 
@@ -65,7 +76,13 @@ export function NeedsPick({ lists, value, onChange, disabled, className }: Needs
   const change = (next: PickedNeed[], over: Partial<NonNullable<PickedNeeds>> = {}) =>
     onChange(
       next.length
-        ? { match: value?.match ?? "all", under: value?.under ?? null, ...over, items: next }
+        ? {
+            match: value?.match ?? "all",
+            under: value?.under ?? null,
+            ...(value?.since ? { since: value.since } : {}),
+            ...over,
+            items: next,
+          }
         : null,
     );
   const add = (
@@ -221,10 +238,13 @@ export function NeedsPick({ lists, value, onChange, disabled, className }: Needs
         <div className="flex flex-wrap items-center gap-2">
           <span>For</span>
           <Select
-            value={value?.under ? String(value.under) : EVERYONE}
+            value={value?.since ? NEW : value?.under ? String(value.under) : EVERYONE}
             disabled={disabled}
             onValueChange={(picked) =>
-              change(items, { under: picked === EVERYONE ? null : Number(picked) })
+              change(items, {
+                under: picked === EVERYONE || picked === NEW ? null : Number(picked),
+                since: picked === NEW ? (value?.since ?? today()) : undefined,
+              })
             }
           >
             <SelectTrigger className="w-auto max-md:h-11" aria-label="Who needs it">
@@ -232,6 +252,11 @@ export function NeedsPick({ lists, value, onChange, disabled, className }: Needs
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={EVERYONE}>everyone</SelectItem>
+              <SelectItem value={NEW}>
+                {value?.since
+                  ? `people new since ${dayWords(value.since)}`
+                  : "new people, from today"}
+              </SelectItem>
               {[...ages]
                 .sort((a, b) => a - b)
                 .map((age) => (

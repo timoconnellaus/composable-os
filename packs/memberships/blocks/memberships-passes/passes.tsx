@@ -55,11 +55,14 @@ import {
   firstDays,
   formatPrice,
   isDayPass,
+  isFreePass,
   lastsWords,
   needsLineOf,
   needsRefusalWords,
+  oneEachWords,
   refusalWords,
   startsWords,
+  takenWords,
   worksWhere,
 } from "@composable-os/pack-memberships/client";
 import { t } from "@composable-os/pack-memberships/messages";
@@ -103,7 +106,7 @@ export function Passes({
     Partial<
       Pick<
         MembershipsHooks,
-        "useFamily" | "useGiveBirthDate" | "useSendProof" | "useGivePostcode"
+        "useFamily" | "useGiveBirthDate" | "useSendProof" | "useGivePostcode" | "useTakePass"
       > &
         SigningHooks
     >;
@@ -127,6 +130,8 @@ export function Passes({
     childId ? { personId: childId } : {},
   );
   const { start, checkout } = memberships.useBuyPass();
+  // One that costs nothing is taken, not ordered: no card and no payment page (ADR 2471).
+  const take = memberships.useTakePass?.();
   const [email, setEmail] = useState("");
   const [problem, setProblem] = useState<{ id: string; words: string } | null>(null);
   // What the host said must be agreed to first, for which pass.
@@ -178,6 +183,34 @@ export function Passes({
     setProblem(null);
     setBusy(true);
     try {
+      const free = passTypes.find((type) => type.id === passTypeId && isFreePass(type));
+      if (free && take) {
+        const got = await withAgreements(() =>
+          forgetAfter(take, {
+            passTypeId,
+            ...(firstDay[passTypeId] ? { firstDay: firstDay[passTypeId] } : {}),
+            ...(childId ? { forPersonId: childId } : {}),
+          }),
+        );
+        if (got.kind === "due" && agreements) {
+          setDue({ id: passTypeId, documents: got.documents });
+        } else if (got.kind === "due") {
+          setProblem({
+            id: passTypeId,
+            words: t("gym.memberships.app.agreeFirst", {
+              titles: got.documents.map((d) => d.title).join(", "),
+            }),
+          });
+        } else if (got.kind === "minor_payer") {
+          setProblem({ id: passTypeId, words: got.message });
+        } else {
+          setSaid({
+            id: passTypeId,
+            words: t("gym.memberships.passes.taken", { name: got.value.title }),
+          });
+        }
+        return;
+      }
       const outcome = await withAgreements((previous) =>
         forgetAfter(start, {
           passTypeId,
@@ -248,7 +281,10 @@ export function Passes({
       const details = (e as { details?: { rule?: unknown; reason?: unknown } }).details;
       setProblem({
         id: passTypeId,
-        words: purchaseErrorWords(e) ?? (refusal ? refusal.message : refusalWords(details)),
+        words:
+          takenWords(e) ??
+          purchaseErrorWords(e) ??
+          (refusal ? refusal.message : refusalWords(details)),
       });
     } finally {
       setBusy(false);
@@ -353,6 +389,7 @@ export function Passes({
         const now = coded ? coded.total : offer && offer.amount < offer.usual ? offer.amount : null;
         const ask = askFor(who, type.title ?? "", data.for);
         const first = firstDay[type.id] ?? todayIn();
+        const free = isFreePass(type);
         const picks = type.validDays && type.firstDayAhead ? type.firstDayAhead : 0;
         return (
           <Card key={type.id} data-intro={type.onePerPerson ? "true" : undefined}>
@@ -360,7 +397,11 @@ export function Passes({
               <CardTitle>{type.title}</CardTitle>
               <CardDescription>
                 {[
-                  now === null ? formatPrice(type.price, data.currency) : null,
+                  free
+                    ? t("gym.memberships.passes.free")
+                    : now === null
+                      ? formatPrice(type.price, data.currency)
+                      : null,
                   type.summary ?? allowsWords({ ...type, per: "total" }),
                   lastsWords(type),
                   startsWords(type),
@@ -386,7 +427,11 @@ export function Passes({
               {type.description ? <p>{type.description}</p> : null}
               {type.onePerPerson && !who.needs ? (
                 <p className="text-sm">
-                  {signedIn ? "One per person." : "One per person: sign in to buy it."}
+                  {signedIn
+                    ? oneEachWords(type)
+                    : free
+                      ? "One per person: sign in to get it."
+                      : "One per person: sign in to buy it."}
                   {!signedIn && signInUrl ? (
                     <>
                       {" "}
@@ -404,7 +449,7 @@ export function Passes({
                   void onBuy(type.id);
                 }}
               >
-                {signedIn || who.needs ? null : (
+                {signedIn || who.needs || free ? null : (
                   <Field need="required" missing="Add your email" className="gap-2">
                     <FieldLabel htmlFor={`pass-email-${type.id}`}>Your email</FieldLabel>
                     <Input
@@ -452,7 +497,7 @@ export function Passes({
                         ].join(". ")}
                   </p>
                 ) : null}
-                {who.needs ? null : (
+                {who.needs || free ? null : (
                   <PromoCode
                     value={promo?.id === type.id ? promo.code : null}
                     answer={promo?.id === type.id ? answer : null}
@@ -460,7 +505,16 @@ export function Passes({
                     onChange={(code) => setPromo(code ? { id: type.id, code } : null)}
                   />
                 )}
-                {!who.needs ? (
+                {!who.needs && free ? (
+                  signedIn && take && said?.id !== type.id ? (
+                    <>
+                      <Button type="submit" disabled={busy}>
+                        {t("gym.memberships.passes.getFree")}
+                      </Button>
+                      <p className="text-sm">{t("gym.memberships.passes.noCard")}</p>
+                    </>
+                  ) : null
+                ) : !who.needs ? (
                   <Button
                     type="submit"
                     disabled={busy || (promo?.id === type.id && priced.isPending)}

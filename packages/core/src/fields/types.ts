@@ -181,6 +181,8 @@ export interface ObjectSignal {
   state?: string;
   /** Counts only while this field holds one of these (an invoice's kind, a form's). */
   only?: { field: string; in: readonly string[] };
+  /** Not while this true or false field is true (a pass taken free). */
+  unless?: string;
   /**
    * Base objects only: the field naming the record of the same object this one takes the place
    * of (a revised quote's old one), handed on with the signal.
@@ -867,6 +869,8 @@ export interface SellableDefinition {
     | undefined;
   /** A boolean field: while true, a Person buys the record once across the object (ADR 0512). */
   onePerPerson?: string | undefined;
+  /** Beside it, a number field: they may have another after so many months (ADR 2471). */
+  onceEvery?: string | undefined;
   /** A paid line moves the record it was started for (ADR 0560): the SDK's MovesSpec. */
   moves?: MovesDefinition | undefined;
   /** Used in person or online; left out of a manifest, online (stage 171, ADR 2310). */
@@ -970,6 +974,8 @@ export interface RecurringGrantDefinition {
   states: Readonly<
     Record<"trialing" | "active" | "past_due" | "unpaid" | "paused" | "ended", string>
   >;
+  /** The plan's relation to what is given free with it, once a person (ADR 2474). */
+  also?: string | undefined;
 }
 
 /** The SDK's TaxSpec with registry field names. */

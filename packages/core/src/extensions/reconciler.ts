@@ -120,6 +120,7 @@ function objectSignals(manifest: ExtensionManifest, local: string): { signals?: 
       ...(signal.leaves ? { leaves: [...signal.leaves] } : {}),
       ...(signal.day ? { day: signal.day } : {}),
       ...(signal.says ? { says: signal.says } : {}),
+      ...(signal.unless ? { unless: signal.unless } : {}),
       ...(signal.only ? { only: { field: signal.only.field, in: [...signal.only.in] } } : {}),
     }));
   return signals.length ? { signals } : {};

@@ -23,6 +23,7 @@ export const DONE = "levels.done";
 export const CLASS = "bookings.class";
 export const CLASS_TYPE = "bookings.classtype";
 export const ONE_TO_ONE = "bookings.service";
+export const APPOINTMENT = "bookings.appointment";
 export const BOOKING = "bookings.booking";
 
 export type Ctx = Pick<ExtensionContext, "ops">;
@@ -107,6 +108,7 @@ function skillOf(record: HostRecord): Skill {
     runsOutAfter: num(v.runsOutAfter),
     autoClasses: num(v.autoClasses),
     autoTypes: texts(v.autoTypes),
+    autoOneToOne: v.autoOneToOne === true,
     from: text(v.fromClass)
       ? { kind: "class", id: String(v.fromClass) }
       : text(v.fromOneToOne)

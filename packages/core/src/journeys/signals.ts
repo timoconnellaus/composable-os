@@ -72,6 +72,7 @@ export function signalsOf(changes: readonly RecordChange[]): SignalRow[] {
       if (!journeySignalFires(signal, stateField, before, change.after)) continue;
       if (signal.only && !signal.only.in.includes(String(change.after[signal.only.field])))
         continue;
+      if (signal.unless && [true, 1].includes(change.after[signal.unless] as boolean)) continue;
       const person = idOf(change.after[signal.person]);
       if (!person) continue;
       const replaces = signal.replaces ? idOf(change.after[signal.replaces]) : null;

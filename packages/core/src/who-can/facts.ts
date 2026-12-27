@@ -14,6 +14,8 @@ import { samePeople } from "../customers/accounts.ts";
 import { listObjects } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import { viewColumnOf } from "../records/columns.ts";
+import { loadGeneralSettings } from "../settings.ts";
+import { localDateStart, localParts, parseLocalDate } from "../time/local.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
 
 type Db = Kysely<CoreDatabase>;
@@ -58,6 +60,14 @@ export async function hasBeenHere(db: Db, people: readonly string[], now: string
     .limit(1)
     .executeTakeFirst();
   return plan !== undefined;
+}
+
+/** Whether someone had been here before a day (`YYYY-MM-DD`) of the business's (ADR 2473). */
+export async function wasHereBefore(db: Db, personId: string, day: string, now: string) {
+  const zone = (await loadGeneralSettings(db)).timezone || "UTC";
+  const from = new Date(localDateStart(parseLocalDate(day) ?? localParts(now, zone), zone));
+  const rows = await joinedRows(db, () => samePeople(db, personId), now);
+  return rows.some((row) => Date.parse(row.at) < from.getTime());
 }
 
 type PeopleIds = ReturnType<typeof samePeople> | string[];

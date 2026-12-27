@@ -20,6 +20,8 @@ import { moveOrigins, resolveFieldPath } from "./states.ts";
  * - `line`: the order line's id (a text field);
  * - `line.title`: what the line was called when it was bought;
  * - `line.unitPrice`: what one cost, in the currency's major unit;
+ * - `free`: true when nobody paid for it because its holder took it free, or it came with a plan
+ *   (a true or false field, ADR 2471); false when it was bought;
  * - `code`: a long, random, unguessable code the host makes (a ticket's). A read-only text field;
  *   at most one per grant. The host keeps it unique across every granted record.
  */
@@ -32,6 +34,7 @@ export type GrantSource =
   | "line"
   | "line.title"
   | "line.unitPrice"
+  | "free"
   | "code";
 
 /**
@@ -122,6 +125,12 @@ export interface SellableSpec {
    * "sign_in"`). Such a line holds one, and an order at most one such line. Not on a plan.
    */
   onePerPerson?: string;
+  /**
+   * A number field, beside `onePerPerson`: so many whole months after one was started, the Person
+   * may have another ("a two-week trial once every 12 months", stage 187, ADR 2471). Empty: once,
+   * for good.
+   */
+  onceEvery?: string;
   /**
    * A paid line moves a record that already exists (stage 31a step 8, ADR 0560), see MovesSpec.
    * A record of such an object is bought once, when it is made: `order.startHeld` makes it in
@@ -561,6 +570,12 @@ export interface RecurringGrantSpec {
   from?: string;
   until?: string;
   states: Readonly<Record<SubscriptionGrantState, string>>;
+  /**
+   * A relation field of the plan to several things for sale that grant something (a pass type):
+   * given free with it, in the same batch, as buying one would have (a first one to one with a
+   * membership, stage 187, ADR 2474). Each once a person, so joining again gives no second.
+   */
+  also?: string;
 }
 
 /**
@@ -599,6 +614,7 @@ export const GRANT_SOURCES = [
   "line",
   "line.title",
   "line.unitPrice",
+  "free",
   "code",
 ] as const;
 
@@ -656,6 +672,7 @@ export const sellableManifestSchema = z
       .strict()
       .optional(),
     onePerPerson: fieldName.optional(),
+    onceEvery: fieldName.optional(),
     usedIn: z
       .union([
         z.enum(["in_person", "online"]),
@@ -805,6 +822,7 @@ export const sellableManifestSchema = z
                 ended: z.string().min(1).max(100),
               })
               .strict(),
+            also: fieldName.optional(),
           })
           .strict()
           .optional(),
@@ -990,6 +1008,14 @@ export function checkObjectSellable(
       `${path}.onePerPerson`,
       `"${sellable.onePerPerson}" must be a boolean field of ${name}`,
     );
+  }
+  if (sellable.onceEvery !== undefined) {
+    if (sellable.onePerPerson === undefined) {
+      contract(`${path}.onceEvery`, "onceEvery says when onePerPerson lets them have another");
+    }
+    if (!single(sellable.onceEvery, new Set(["number"]))) {
+      contract(`${path}.onceEvery`, `"${sellable.onceEvery}" must be a number field of ${name}`);
+    }
   }
   if (sellable.maxPerOrder !== undefined && !single(sellable.maxPerOrder, new Set(["number"]))) {
     contract(`${path}.maxPerOrder`, `"${sellable.maxPerOrder}" must be a number field of ${name}`);
@@ -1540,6 +1566,8 @@ function checkGrants(
       want(TEXT.has(field.type), "a text field");
     } else if (source === "line.unitPrice") {
       want(NUMERIC.has(field.type), "a currency or number field");
+    } else if (source === "free") {
+      want(field.type === "boolean", "a true or false field");
     } else if (source === "code") {
       codes += 1;
       want(TEXT.has(field.type), "a text field");
@@ -2090,6 +2118,17 @@ function checkRecurringGrants(
   if (!granted || local === name) {
     contract(`${path}.object`, `"${grants.object}" must be another of this extension's objects`);
     return;
+  }
+  if (grants.also !== undefined) {
+    const field = Object.hasOwn(plan.fields, grants.also) ? plan.fields[grants.also] : undefined;
+    const to = field?.to?.startsWith(`${m.id}.`) ? field.to.slice(m.id.length + 1) : undefined;
+    const given = to && Object.hasOwn(m.objects, to) ? m.objects[to] : undefined;
+    if (field?.type !== "relation" || !field.many || !given?.sellable?.grants) {
+      contract(
+        `${path}.also`,
+        `"${grants.also}" must be a relation field (several records) to one of this extension's objects that is sold and grants something`,
+      );
+    }
   }
   if (granted.sellable) {
     contract(`${path}.object`, `${local} is itself sellable; a grant is what was bought`);

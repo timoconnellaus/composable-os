@@ -1574,6 +1574,7 @@ function sellableDefinition(object: ObjectState, own: FieldState[]): ObjectDefin
         }
       : {}),
     ...(declared.onePerPerson ? { onePerPerson: nameOf(declared.onePerPerson) } : {}),
+    ...(declared.onceEvery ? { onceEvery: nameOf(declared.onceEvery) } : {}),
     // Its paths stay as declared, as moves' do.
     usedIn: declared.usedIn ?? "online",
     // Paths (`event.startsAt`) stay as declared, as moves' do; a field of the object is named.
@@ -1679,6 +1680,7 @@ function sellableDefinition(object: ObjectState, own: FieldState[]): ObjectDefin
                       : `${object.extensionId}.${declared.recurring.grants.object}`,
                     set: { ...declared.recurring.grants.set },
                     states: { ...declared.recurring.grants.states },
+                    also: opt(declared.recurring.grants.also),
                   },
                 }
               : {}),

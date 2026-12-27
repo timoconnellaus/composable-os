@@ -481,14 +481,7 @@ export {
   stripPng,
   stripWebp,
 } from "./records/files.ts";
-export {
-  applyTransition,
-  callerMover,
-  type MoveHook,
-  onRecordMove,
-  type RecordMove,
-  type TransitionOptions,
-} from "./records/lifecycle.ts";
+export { applyTransition, callerMover, type TransitionOptions } from "./records/lifecycle.ts";
 export {
   assertLinkTargets,
   LINK_TARGETS,
@@ -509,6 +502,7 @@ export {
   servedWidth,
   sniffMediaType,
 } from "./records/media.ts";
+export { type MoveHook, onRecordMove, type RecordMove } from "./records/move-hooks.ts";
 export { type StageRuleDetails, StageRuleError } from "./records/stages.ts";
 export {
   resolveStateRequest,

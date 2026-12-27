@@ -60,6 +60,7 @@ import {
   passTypes,
   roomPlans,
   roomPlansSave,
+  takePass,
   voidPass,
 } from "./tools.ts";
 
@@ -392,6 +393,8 @@ export default defineExtension({
   requires: ["bookings"],
   permissions: {
     read: ["person", "bookings.classtype"],
+    // The task to hand a new member what comes with their plan (stage 187).
+    write: ["task"],
     // record.* and my.* are not listed: they are granted by object (Memberships' own, and the
     // read list above), and a listed one would reach every object.
     operations: [
@@ -418,6 +421,7 @@ export default defineExtension({
       "needs.check",
       "needs.choices",
       "order.start",
+      "order.takeFree",
       // The member's own id and the children staff linked to them (ADR 0540).
       "me.family",
     ],
@@ -525,6 +529,28 @@ export default defineExtension({
           label: "Includes online courses",
           description:
             "Members on this plan get every online course, online programs included, at no extra cost.",
+        },
+        // What a new member is given with it (stage 187, ADR 2474): passes, by the host as they
+        // join, and something staff hand over.
+        comesWith: {
+          type: "relation",
+          label: "Comes with",
+          to: "memberships.passtype",
+          many: true,
+          description:
+            "Passes given free as they join, each once for a person: a first one to one, a guest pass.",
+        },
+        comesWithThing: {
+          type: "text",
+          label: "And something handed over",
+          maxLength: 80,
+          description: "A T-shirt, a pair of gloves: staff get a task to hand it over.",
+        },
+        comesWithWords: {
+          type: "text",
+          label: "What comes with it, as {term:customers} read it",
+          readOnly: true,
+          description: "Written when the plan is saved, from the two above.",
         },
         pauseMinDays: {
           type: "number",
@@ -650,6 +676,7 @@ export default defineExtension({
           "roomUses",
           "trialDays",
           "includesOnline",
+          "comesWithWords",
           "opensDays",
           "closesMinutes",
         ],
@@ -739,6 +766,8 @@ export default defineExtension({
             },
             from: "from",
             until: "until",
+            // The passes that come with it, each once a person (stage 187, ADR 2474).
+            also: "comesWith",
             states: {
               trialing: "trialing",
               active: "active",
@@ -1096,6 +1125,14 @@ export default defineExtension({
           description:
             "A person buys one of these once, across every pass type marked so, signed in.",
         },
+        onceEveryMonths: {
+          type: "number",
+          label: "They may have another after (months)",
+          min: 1,
+          max: 120,
+          step: 1,
+          description: "For an intro offer, counted from when they had one. Empty: once, for good.",
+        },
         suggestPlan: {
           type: "relation",
           label: "Plan to suggest before it ends",
@@ -1127,6 +1164,7 @@ export default defineExtension({
           ...WORKS_READS,
           ...WHO_READS,
           "onePerPerson",
+          "onceEveryMonths",
           "opensDays",
           "closesMinutes",
         ],
@@ -1156,6 +1194,7 @@ export default defineExtension({
             days: "item.validDays",
             worksAt: "item.worksAt",
             locations: "item.locations",
+            free: "free",
           },
           void: "void",
           valid: {
@@ -1168,6 +1207,8 @@ export default defineExtension({
           },
         },
         onePerPerson: "onePerPerson",
+        // Then again after so many months (stage 187, ADR 2471).
+        onceEvery: "onceEveryMonths",
         // In the finance reports (ADR 0792, decision 4): earned class by class as the pass is
         // used, the rest when it expires.
         finance: { category: { key: "passes", label: "Class passes" }, earned: "per_use" },
@@ -1222,6 +1263,9 @@ export default defineExtension({
             { value: "staff", label: "Given by staff" },
           ],
         },
+        // Taken free by its holder, or given with a plan (stage 187): it starts nobody's
+        // membership here, so an offer for new people stays open to them.
+        free: { type: "boolean", label: "Free", readOnly: true },
         reason: { type: "text", label: "Why it was given or voided", readOnly: true },
         ...anywayFields(),
         status: {
@@ -1245,7 +1289,13 @@ export default defineExtension({
         ],
       },
       // So is a pass, but one refunded or given in error (stage 170, ADR 2300).
-      joined: { person: "person", states: ["active"], live: ["active"], until: "until" },
+      joined: {
+        person: "person",
+        states: ["active"],
+        live: ["active"],
+        until: "until",
+        unless: "free",
+      },
       // The pass type's ages (stage 144, ADR 2041), today, for a pass staff give by hand; a bought
       // one was asked when its order started.
       agesOf: { person: "person", of: "passtype", enter: ["active"], anyway: "anywayRules" },
@@ -1437,8 +1487,11 @@ export default defineExtension({
     },
     passStarted: {
       label: "Pass started",
-      description: "A {term:customer} gets a pass: bought, or given by staff.",
+      description:
+        "A {term:customer} gets a pass: bought, or given by staff. Not one taken free, or that came " +
+        "with a plan.",
       object: "pass",
+      unless: "free",
     },
   },
   // What a business's rules are built from (stage 82, ADR 1020): "2 payments failed in a row",
@@ -1602,6 +1655,7 @@ export default defineExtension({
     passTypes,
     buy,
     buyPlan,
+    takePass,
     mine,
     holdings,
     givePass,

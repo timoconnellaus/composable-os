@@ -46,7 +46,7 @@ import { bookedThing, enforceHold } from "../person-stops/enforce.ts";
 import { personMay } from "../person-stops/may.ts";
 import { type Principal, placedAs } from "../principals.ts";
 import { viewColumnOf } from "../records/columns.ts";
-import { type MoveHook, onEveryRecordMove, onRecordMove } from "../records/lifecycle.ts";
+import { type MoveHook, onEveryRecordMove, onRecordMove } from "../records/move-hooks.ts";
 import { assertCreateRules } from "../records/states.ts";
 import { boundMoment, type PathReader, pathReader, UNREADABLE } from "../records/windows.ts";
 import { guardStatement } from "../recurring/bookkeeping.ts";

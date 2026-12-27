@@ -118,6 +118,7 @@ export const WORDS: Record<string, string> = {
   "levels.videoWrong": "Use a full web address, starting with https://",
   "levels.autoAfter": "Done by itself after",
   "levels.getIt": "How people get it",
+  "levels.afterOneToOne": "Done by itself once they come to it",
   "levels.getItAsk": "They ask staff",
   "levels.autoClasses": "classes",
   "levels.anyClass": "Any class",

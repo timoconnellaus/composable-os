@@ -27,10 +27,10 @@ import type { ObjectDefinition, RecurringGrantDefinition } from "../fields/types
 import { notifyStatements } from "../notifications/send.ts";
 import type { HandlerContext } from "../operation.ts";
 import { createRecord, updateRecord } from "../operations/record.ts";
-import { grantFieldValue, readGrantItem } from "../orders/grants.ts";
+import { giveAlso, grantFieldValue, readGrantItem } from "../orders/grants.ts";
 import { loadOrderRow } from "../orders/orders.ts";
 import { viewColumnOf } from "../records/columns.ts";
-import { type MoveHook, onRecordMove } from "../records/lifecycle.ts";
+import { type MoveHook, onRecordMove } from "../records/move-hooks.ts";
 import { type AnyRow, orgReader, visibleSource } from "../visibility/index.ts";
 import { loadSubscriptionRow, type SubscriptionRow } from "./events.ts";
 import { PAST_DUE_GRACE_DAYS } from "./sweep.ts";
@@ -136,9 +136,10 @@ export async function followSubscriptionGrant(
       return;
     }
     const sources = Object.values(grants.set);
-    const planRow = sources.some((s) => s.startsWith("item."))
-      ? await readGrantItem(ctx, plan, row.plan_id)
-      : undefined;
+    const planRow =
+      sources.some((s) => s.startsWith("item.")) || grants.also
+        ? await readGrantItem(ctx, plan, row.plan_id)
+        : undefined;
     const from = (source: string): unknown => {
       if (source === "item") return row.plan_id;
       if (source.startsWith("item.")) return grantFieldValue(plan, planRow, source.slice(5));
@@ -165,6 +166,7 @@ export async function followSubscriptionGrant(
         created_at: ctx.now,
       }),
     );
+    await giveAlso(ctx, plan, planRow, row.holder_person_id);
     return;
   }
 

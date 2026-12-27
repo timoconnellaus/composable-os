@@ -72,6 +72,8 @@ export interface JourneySignalSpec {
    * answer to an enquiry form, and not to a survey.
    */
   only?: { field: string; in: readonly string[] };
+  /** A true or false field of the object: while it is true, this is no signal (a pass taken free). */
+  unless?: string;
 }
 
 const NAME = /^[a-z][a-zA-Z0-9]{0,39}$/;
@@ -96,6 +98,7 @@ export const journeySignalSchema = z
       .object({ field: z.string().min(1).max(40), in: z.array(state).min(1).max(20) })
       .strict()
       .optional(),
+    unless: z.string().min(1).max(40).optional(),
   })
   .strict();
 export type JourneySignalManifest = z.infer<typeof journeySignalSchema>;
@@ -215,6 +218,9 @@ export function journeySignalIssues(manifest: CheckManifest): { path: string; me
       } else if (unknown !== undefined) {
         contract(`${base}.only.in`, `"${unknown}" is not a choice of "${signal.only.field}"`);
       }
+    }
+    if (signal.unless && object.fields[signal.unless]?.type !== "boolean") {
+      contract(`${base}.unless`, `"${signal.unless}" must be a true or false field`);
     }
     if (signal.leaves && !signal.counted) {
       contract(`${base}.leaves`, "leaves takes one off a tally: it needs counted");

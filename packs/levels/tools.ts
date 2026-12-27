@@ -151,6 +151,10 @@ const skillShape = z.object({
     .nullable()
     .optional()
     .describe("The class type or one to one people get it in. Null: they ask. Needs Bookings"),
+  afterOneToOne: z
+    .boolean()
+    .optional()
+    .describe("With a one to one in `from`: ticked by itself once they came to it"),
 });
 const levelShape = z.object({
   id: id.optional().describe("Left out: a new one"),
@@ -194,6 +198,7 @@ const written = (skill: LevelSet["skills"][number]) => ({
   runsOutAfter: skill.runsOutAfter,
   auto: skill.autoClasses ? { classes: skill.autoClasses, classTypes: [...skill.autoTypes] } : null,
   from: skill.from,
+  afterOneToOne: skill.autoOneToOne,
 });
 
 /** A set as it is set up, to show and to change. */
@@ -458,6 +463,10 @@ export const save = defineTool({
               ? {
                   fromClass: skill.from?.kind === "class" ? skill.from.id : null,
                   fromOneToOne: skill.from?.kind === "oneToOne" ? skill.from.id : null,
+                  // Kept only while there is a one to one to come to.
+                  autoOneToOne:
+                    skill.from?.kind === "oneToOne" &&
+                    (skill.afterOneToOne ?? there?.autoOneToOne ?? false),
                 }
               : {}),
           },

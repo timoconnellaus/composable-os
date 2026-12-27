@@ -190,6 +190,10 @@ export const plans = defineTool({
         includesOnline: z
           .boolean()
           .describe("Gives the online courses too, so it is bought on the website, not in the app"),
+        comesWith: z
+          .string()
+          .nullable()
+          .describe("What a new member is given free with it, in words; null: nothing"),
         showAs: showAs.describe("When to show a price as a week's worth"),
         prices: z.array(priceOut).describe("Empty: contact the business for the price"),
         ...agesOut,
@@ -242,6 +246,7 @@ export const plans = defineTool({
           per: perOf(plan.values.per),
           trialDays: num(plan.values.trialDays),
           includesOnline: plan.values.includesOnline === true,
+          comesWith: text(plan.values.comesWithWords),
           showAs: oneOf(plan.values.showAs, showAs.options, "weeks"),
           prices: all
             // One that moves to a price members cannot see is left out: they see both or neither.
@@ -476,6 +481,18 @@ const planFields = {
     .describe("How many of its classes one one-to-one session takes; null: as the service says"),
   makeUps: z.boolean().default(true).describe("Its missed classes can be made up, where given"),
   includesOnline: z.boolean().default(false).describe("Gives every online course too"),
+  comesWith: z
+    .array(id)
+    .max(10)
+    .default([])
+    .describe("Pass type ids given free to a new member as they join, each once for a person"),
+  comesWithThing: z
+    .string()
+    .trim()
+    .max(80)
+    .nullable()
+    .default(null)
+    .describe("Something handed to a new member (a T-shirt): staff get a task to do it"),
   trialDays: z.number().int().min(0).max(90).nullable().default(null),
   payDay: payDay.nullable().default(null).describe("Its own payment day; null: the business's"),
   payWeekday: z
@@ -611,6 +628,8 @@ export const staffPlans = defineTool({
         sessionUses: z.number().nullable(),
         makeUps: z.boolean(),
         includesOnline: z.boolean(),
+        comesWith: z.array(z.string()).describe("Pass type ids given free to a new member"),
+        comesWithThing: z.string().nullable().describe("Something staff hand to a new member"),
         trialDays: z.number().nullable(),
         payDay: payDay.nullable(),
         payWeekday: z.string().nullable(),
@@ -684,6 +703,8 @@ export const staffPlans = defineTool({
           sessionUses: num(v.sessionUses),
           makeUps: v.makeUps !== false,
           includesOnline: v.includesOnline === true,
+          comesWith: list(v.comesWith),
+          comesWithThing: text(v.comesWithThing),
           trialDays: num(v.trialDays),
           payDay: payDay.nullable().catch(null).parse(text(v.payDay)),
           payWeekday: text(v.payWeekday),
@@ -755,6 +776,27 @@ const hasContract = (price: {
   next: number | null;
   contract: boolean;
 }) => price.unit !== "once" && !!price.length && (price.next === null || price.contract);
+
+/** "Free assessment, Guest pass and a gym T-shirt": what comes with a plan, as members read it. */
+async function comesWithWords(
+  ctx: ExtensionContext,
+  passTypes: readonly string[],
+  thing: string | null,
+): Promise<string | null> {
+  const names: string[] = [];
+  for (const passType of passTypes) {
+    const { values } = await ctx.ops.call<RecordShape>("record.get", {
+      object: "memberships.passtype",
+      id: passType,
+    });
+    const title = text(values.title);
+    if (title) names.push(title);
+  }
+  if (thing) names.push(thing);
+  const last = names.pop();
+  if (!last) return null;
+  return names.length ? `${names.join(", ")} and ${last}` : last;
+}
 
 export const savePlan = defineTool({
   description:
@@ -982,6 +1024,7 @@ export const savePlan = defineTool({
         refuse("That joining fee is not one of this plan's", { rule: "not_its_fee", fee: at });
       }
     });
+    const words = await comesWithWords(ctx, fields.comesWith, fields.comesWithThing);
     // Off sale first, on sale last: nobody can join a plan whose prices are half saved.
     const { needs, ...terms } = fields;
     const values = {
@@ -991,6 +1034,8 @@ export const savePlan = defineTool({
       leaveAmount: fields.leaveEarly === "amount" ? fields.leaveAmount : null,
       leaveShare: fields.leaveEarly === "share" ? fields.leaveShare : null,
       leaveReasons: fields.leaveReasons.join(", ") || null,
+      comesWithThing: fields.comesWithThing || null,
+      comesWithWords: words,
       ...(needs === undefined ? {} : { needs: needsStored(needs) }),
       // Only a chosen list has locations: an old one never comes back with it.
       ...(fields.worksAt && fields.worksAt !== "chosen" ? { locations: null } : {}),
