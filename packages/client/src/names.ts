@@ -34,3 +34,12 @@ export function splitName(
     ? { firstName: name, lastName: "" }
     : { firstName: name.slice(0, space), lastName: name.slice(space).trim() };
 }
+
+/** The one or two letters in the circle beside a name. */
+export function initials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  const letters = [words[0], words.length > 1 ? words.at(-1) : undefined].map(
+    (word) => [...(word ?? "")][0] ?? "",
+  );
+  return letters.join("").toLocaleUpperCase();
+}
