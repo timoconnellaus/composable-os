@@ -595,6 +595,17 @@ phone parts (`blocks/native-photos`) are built, and the posts, chats and letters
 the other pieces of the gym app plan. Children's accounts may not share photos until an admin turns
 it on, and a lawyer looks first: leave it off, and keep its warning wherever the switch is shown.
 
+## Free class and the first weeks (stage 187)
+
+- A new gym starts with the free class off, and its Enquiries board taking a card from the website's enquiry form
+  and from a first chat. A gym already running keeps the board it has.
+- A starter course is set up from what exists: a pass, a skill done by itself after so many classes, and the class
+  types that need the skill. Don't build a course object.
+- First weeks is a pipeline a gym makes and reads before anything is sent (days 1, 7 and 30). "Not seen in 10
+  days" is Bookings' "has stopped coming" (stage 173), not a list of its own.
+- "Feedback or a complaint" is a draft form. Opened, it shows in Account, and each answer is a task until done.
+- The free class page needs the site's Turnstile key, as every public form does.
+
 ## Where things live
 
 - Alerts on the phone (stage 148) are built against a fake sender and not tried on a real phone: that
@@ -602,8 +613,8 @@ it on, and a lawyer looks first: leave it off, and keep its warning wherever the
   until then.
 - `products/gym/product.ts`: packs, menu, glossary (its words), `words` for what a pack names neutrally, theme.
 - `products/gym/setup.ts` also holds what a gym's Pipelines start from (ADR 1370 as amended
-  2026-12-22): six moves (what moves a card, each naming Bookings' or Memberships' journey
-  signals), four pipelines to start from (Enquiries, Online coaching, Win back, Member check-in)
+  2026-12-22): the moves (what moves a card, each naming Bookings' or Memberships' journey
+  signals), five pipelines to start from (Enquiries, Online coaching, Win back, Member check-in, First weeks)
   with their follow-ups, and six sources. They are ordinary records the gym changes or removes
   in Pipeline settings; each is an `upgrade` entry with a `find`, so a gym already running gets
   them once and one it already has is left alone. The Pipelines pack itself names nothing of a

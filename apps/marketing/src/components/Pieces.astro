@@ -25,8 +25,9 @@
 // - Screens: stage 83 steps 4 and 5 (screens in core, the Signage pack and the views, Programs'
 //   class view and the classes view from a booking system's timetable file). Not tried on a TV.
 // - Enquiries and follow-ups: stage 103 steps 1 to 7 and 10 (the Pipelines pack, follow-ups and
-//   campaigns in the host, offers by text). Texts have gone only to the stand-in provider. Not
-//   built, and the card says so: the free trial booking page (step 8) and email campaigns.
+//   campaigns in the host, offers by text), and stage 187 (the free class page, enquiries and
+//   first chats on the board, follow-ups up to 90 days later). Texts have gone only to the
+//   stand-in provider. Not built, and the card says so: email campaigns.
 // The last card is the piece built only for this business.
 import { STATUS } from "../status.ts";
 import Icon from "./Icon.astro";
@@ -72,7 +73,7 @@ const pieces = [
   {
     soon: BUILT,
     title: "Enquiries and follow-ups",
-    body: "Boards for enquiries, with steps you name; a card moves when the person books, comes in or joins. Follow-up texts and staff tasks on each step, and text campaigns, sent only to people who said yes to offers and within a weekly limit per person. Texts have so far run only against a stand-in, not a real text service. Not built yet: a free trial booking page and email campaigns.",
+    body: "Boards for enquiries, with steps you name; a card moves when the person books, comes in or joins. A visitor books a free first class on your website, with no card and no account, once each person. An enquiry from your website or a first message in the app puts its own card on the board. Follow-up texts and staff tasks on each step, up to 90 days later, and text campaigns, sent only to people who said yes to offers and within a weekly limit per person. Texts have so far run only against a stand-in, not a real text service. Not built yet: email campaigns.",
   },
   {
     soon: BUILT,

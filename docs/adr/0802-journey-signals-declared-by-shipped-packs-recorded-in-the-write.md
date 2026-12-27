@@ -118,3 +118,9 @@ reads it when the person's card is already on the step that waits for the signal
 
 `sameRecord` says the signal is only about its own record (the hot water service booked): a person's
 card that another record of the same object brought there is not moved by it.
+
+## Amended 2026-12-27: the host's own signals, and which records count
+
+[ADR 2472](2472-an-enquiry-and-a-first-chat-are-signals.md): the host may say a signal of its own (`chat.started`),
+and a declared one may count only some choices of a field (`only`) or leave out a record while a field is true
+(`unless`, ADR 2471).

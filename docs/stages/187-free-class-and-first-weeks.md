@@ -13,6 +13,19 @@ Pass), stage [103](103-pipelines-follow-ups-and-campaigns.md) (The free class pa
 **Spec agreed (owner, 2026-12-25).** Piece 47 of the gym app plan (issue #1196). Numbers: migrations
 2670 to 2679 (none expected), ADRs 2470 to 2479.
 
+- **All steps** — built — PR #PRNUM — A free first class on the website, enquiries and first chats on the board, free passes once in so many months, starter courses and assessments, what comes with a plan, the first weeks' messages, and a feedback form in Account; no migration, ADRs 2470-2476
+
+Different from the plan:
+
+- The free class asks for a date of birth, as "same name and birthday" needs one. The confirmation is an
+  email, not a text. The waiver is signed when they sign in after booking.
+- "Not seen in 10 days" is stage 173's "has stopped coming", which counts from the day a plan began (ADR 2475).
+- A starter course is a pass, a skill and classes that need it, not a thing of its own (ADR 2473).
+- The words on a plan for what comes with it change when the plan is next saved.
+
+Not yet tried on a real phone. No drawing showed: the free class settings beside Class settings, "Comes with" on
+a plan, "They may have another" on a pass, "Get it free", or Feedback in Account.
+
 ## Goal
 
 The way from "I saw your sign" to a regular: a free class anyone can book, an enquiry that puts itself on
@@ -35,7 +48,8 @@ the board, a first course or assessment, what comes with a plan, and a few messa
 7. **Comes with a plan:** a pass (for classes, or a one to one to book) given the moment someone joins, and
    something for staff to hand over (ADR 2474).
 8. **First weeks:** messages at days 1, 7 and 30 on a pipeline of their own, off until they are read. A
-   follow-up can wait up to 90 days. Staff are told when a new person has not come in 10 days (ADR 2475).
+   follow-up can wait up to 90 days. Staff are told when a new person has not come in 10 days, by stage 173
+   (ADR 2475).
 9. **The board** shows enquired, booked, came and joined, moved by what happened.
 10. **Feedback:** a form can be shown in the member's Account. Each answer is a task for a named person until
     it is closed (ADR 2476).
@@ -50,7 +64,8 @@ the board, a first course or assessment, what comes with a plan, and a few messa
 | How many in one class | 2 |
 | Comes with a plan | Nothing |
 | First weeks | Off until the pipeline is made and its messages are read |
-| Not seen in | Off; 10 days in a new gym |
+| Not seen in (stage 173) | Off; 10 days in a new gym |
+| Feedback form | A draft in a new gym |
 
 A gym already running keeps what it has until it changes a setting.
 
