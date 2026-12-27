@@ -115,9 +115,9 @@ export class OpenScreens {
     this.fetchAhead(next.id, next.run);
   }
 
-  /** The page is opening, and fetches for itself now. */
-  dropAhead(id: string): void {
-    if (this.waiting?.id === id) this.waiting = null;
+  /** A page is opening: the link hovered on the way to it is not where the person went. */
+  dropAhead(): void {
+    this.waiting = null;
   }
 
   /** The screen is on the page; the answer is called when it leaves. */
@@ -126,7 +126,7 @@ export class OpenScreens {
     clearTimeout(opening.timer);
     opening.shown += 1;
     opening.closed = false;
-    this.dropAhead(id);
+    this.dropAhead();
     return () => {
       opening.shown -= 1;
       // After this turn: React may take it away and put it straight back.

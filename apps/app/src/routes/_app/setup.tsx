@@ -49,7 +49,16 @@ import { useProductName } from "../../components/product-name.ts";
 
 export const Route = createFileRoute("/_app/setup")({
   staticData: { pageWidth: "narrow", skeleton: "form" },
-  loader: (page) => opensWith(page, [read("setup.status", {}), read("settings.get", {})]),
+  loader: (page) =>
+    opensWith(page, [
+      async (client) => {
+        const { step } = await read("setup.status", {})(client);
+        // The step it opens on.
+        if (step === "ai" && page.context.ai) await read("ai.settings", {})(client);
+        else if (step === "ai" || step === "policy") await read("policy.get", {})(client);
+      },
+      read("settings.get", {}),
+    ]),
   component: SetupPage,
 });
 

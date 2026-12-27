@@ -7,8 +7,7 @@ import { EmptyState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { PagePending } from "#/components/page-pending";
 import { MixedList } from "#/components/places/mixed-list";
-import { mixedQuery, sourcesOf } from "#/components/places/mixed-read";
-import { countQueryOptions } from "#/lib/count";
+import { mixedCountQuery, mixedQuery, sourcesOf } from "#/components/places/mixed-read";
 import { opensWith, readList, readQuery } from "#/lib/page-reads";
 import { readMyPlaces, useSide } from "#/lib/places";
 import { readCached } from "#/lib/query";
@@ -30,11 +29,7 @@ export const Route = createFileRoute("/_app/page/$page")({
         const sources = sourcesOf(shown, objects, navPermissions.includes("texts:read"));
         await Promise.all([
           readList(mixedQuery(shown, sources))(client),
-          ...sources.map(
-            (s) =>
-              s.from === "records" &&
-              readQuery(countQueryOptions(s.info.name, s.filter ?? undefined))(client),
-          ),
+          ...sources.map((s) => s.from === "records" && readQuery(mixedCountQuery(s))(client)),
         ]);
       },
     ]);

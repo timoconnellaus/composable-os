@@ -25,7 +25,7 @@ import { PageCount, PageLayout } from "#/components/layout/page-layout";
 import { diffValue, formatDateTime } from "#/lib/format";
 import type { callOp } from "#/lib/operations";
 import { opensWith, read, readFirst } from "#/lib/page-reads";
-import { useInfiniteOp } from "#/lib/query";
+import { EACH_OPENING_MS, useInfiniteOp } from "#/lib/query";
 import { useDebounced } from "#/lib/use-debounced";
 import { ALL_USERS_INPUT, useUsers } from "#/lib/users-adapter";
 
@@ -38,7 +38,8 @@ export const Route = createFileRoute("/_app/settings/audit")({
   loaderDeps: ({ search }) => ({ ...search }),
   loader: (page) =>
     opensWith(page, [
-      page.context.isAdmin && readFirst("audit.list", { limit: 50, ...page.deps }),
+      page.context.isAdmin &&
+        readFirst("audit.list", { limit: 50, ...page.deps }, { staleTime: EACH_OPENING_MS }),
       page.context.isAdmin && read("user.list", ALL_USERS_INPUT),
     ]),
   component: AuditPage,
@@ -144,7 +145,7 @@ function AuditLog() {
     };
   }, [filters, typed.operation, typed.recordId, operationValid]);
 
-  const log = useInfiniteOp("audit.list", input, { staleTime: 0 });
+  const log = useInfiniteOp("audit.list", input, { staleTime: EACH_OPENING_MS });
   const entries = useMemo(() => log.data?.pages.flatMap((p) => p.items) ?? [], [log.data]);
   const filtered = JSON.stringify(filters) !== JSON.stringify(EMPTY);
   const activeFilters = (Object.keys(EMPTY) as (keyof Filters)[]).filter(

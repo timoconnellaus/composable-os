@@ -4,7 +4,7 @@
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { CheckCheckIcon } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
-import { useOp } from "#/lib/query";
+import { EACH_OPENING_MS, useOp } from "#/lib/query";
 import { EmptyState, ErrorState } from "../empty-state.tsx";
 import { ChangeSetCard } from "./change-set-card.tsx";
 
@@ -16,7 +16,7 @@ export function useAwaitingReview() {
   return useOp("approval.list", AWAITING_REVIEW, {
     refetchOnWindowFocus: true,
     refetchInterval: 60_000,
-    staleTime: 0,
+    staleTime: EACH_OPENING_MS,
   });
 }
 

@@ -20,6 +20,8 @@ interface Seen {
   emptyMs: number;
   /** A skeleton was in the page. */
   skeleton: boolean;
+  /** The page was on screen, never having waited for what it says it reads. */
+  half: boolean;
   /** How far the page's own parts jumped once it was the page open. */
   shift: number;
 }
@@ -34,7 +36,10 @@ type Watched = Window & {
   __TSR_ROUTER__: {
     navigate: (to: { href: string }) => Promise<void>;
     preloadRoute: (to: { to: "."; href: string }) => Promise<unknown>;
-    options: { context: { queryClient: { isFetching: () => number } } };
+    state: { matches: { loaderData?: unknown }[] };
+    options: {
+      context: { queryClient: { isFetching: () => number; removeQueries: () => void } };
+    };
   };
 };
 
@@ -71,6 +76,7 @@ async function pagesOf(page: Page): Promise<string[]> {
   return [
     ...routes,
     `/people/${person.id}`,
+    `/people/${person.id}/hold`,
     `/organisations/${organisation.id}`,
     `/x/bookings.classtype/${type.id}`,
   ];
@@ -80,7 +86,7 @@ async function pagesOf(page: Page): Promise<string[]> {
 async function openWatched(page: Page, href: string): Promise<Seen> {
   await page.evaluate(async (to) => {
     const w = window as unknown as Watched;
-    const seen: Seen = { waiting: [], emptyMs: 0, skeleton: false, shift: 0 };
+    const seen: Seen = { waiting: [], emptyMs: 0, skeleton: false, half: false, shift: 0 };
     let emptySince: number | null = null;
     const look = () => {
       const main = document.querySelector("main");
@@ -119,6 +125,12 @@ async function openWatched(page: Page, href: string): Promise<Seen> {
     };
   }, href);
   await settled(page);
+  await page.evaluate(() => {
+    const w = window as unknown as Watched;
+    // What `opensWith` answers when it opens a page is an object that says when all has come.
+    const opened = w.__TSR_ROUTER__.state.matches.at(-1)?.loaderData;
+    w.__pages.seen.half = typeof opened !== "object";
+  });
   return page.evaluate(() => {
     const { seen, stop } = (window as unknown as Watched).__pages;
     stop();
@@ -170,6 +182,33 @@ test("every page in the menu opens as itself on a slow host", async ({ page }) =
     if (shift > MOST_SHIFT) faults.push(`${route} jumps as its data comes (${shift.toFixed(3)})`);
   }
   expect(faults, "docs/ui-rules.md U54").toEqual([]);
+});
+
+test("a link pressed while its hover still asks opens as its skeleton", async ({ page }) => {
+  await open(page, "/");
+  const type = await made(page, "bookings.classtype", { name: unique("Pressed ") });
+  const person = await op(page, "person.create", { givenName: unique("Pressed ") });
+  await slow(page);
+  // A pack's record and its list ask for the kinds of record before anything else, a person's page
+  // does not.
+  for (const href of [
+    `/x/bookings.classtype/${type.id}`,
+    "/x/bookings.classtype",
+    `/people/${person.id}`,
+  ]) {
+    await page.evaluate(async (to) => {
+      const router = (window as unknown as Watched).__TSR_ROUTER__;
+      await router.navigate({ href: "/notifications" });
+      router.options.context.queryClient.removeQueries();
+      void router.preloadRoute({ to: ".", href: to });
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }, href);
+    const { skeleton, emptyMs, shift, half } = await openWatched(page, href);
+    expect(skeleton, `${href} draws its skeleton`).toBe(true);
+    expect(half, `${href} is drawn before what it reads has come`).toBe(false);
+    expect(emptyMs, `${href} is empty`).toBeLessThanOrEqual(150);
+    expect(shift, `${href} jumps`).toBeLessThanOrEqual(MOST_SHIFT);
+  }
 });
 
 test("a page fetched on a hover opens finished", async ({ page }) => {

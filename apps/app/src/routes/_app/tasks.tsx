@@ -87,7 +87,7 @@ export const Route = createFileRoute("/_app/tasks")({
         (client) => read("task.listMine", { timezone: browserTimeZone() })(client),
       ]);
     }
-    await openOnItsView(page, "task", TASK_DEFAULTS);
+    await openOnItsView(page, "task", TASK_DEFAULTS, (sets) => parseViewSearch(taskObject, sets));
     const state = searchToViewState(taskObject, search, TASK_DEFAULTS);
     return opensWith(
       page,

@@ -70,6 +70,8 @@ export async function openOnItsView(
   },
   object: string,
   defaults: ViewDefaults,
+  /** The page's own reading of its address: a view may name a column the page does not show. */
+  parse: (search: Record<string, unknown>) => ViewSearch,
 ): Promise<void> {
   if (!inBrowser()) return;
   const client = page.context.queryClient;
@@ -83,7 +85,8 @@ export async function openOnItsView(
   const views = await readCached(client, savedViewsQuery(object)).catch(() => []);
   const saved = views.find((one) => one.id === view);
   if (!saved) return;
-  const sets = viewStateToSearch(wholeState(partOf(saved.spec), defaults), defaults);
+  // Only what the address keeps: sent on with less, it would name only the view again, for ever.
+  const sets = parse({ ...viewStateToSearch(wholeState(partOf(saved.spec), defaults), defaults) });
   if (!Object.keys(sets).length) return;
   throw redirect({
     to: pathname,

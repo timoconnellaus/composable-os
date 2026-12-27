@@ -95,7 +95,7 @@ export const Route = createFileRoute("/_app/x/$object/")({
     const { objects } = await readCached(page.context.queryClient, schemaObjectsQuery());
     const info = objects.find((o) => o.name === page.params.object);
     const setup = info && listSetup(info);
-    if (setup) await openOnItsView(page, info.name, setup.defaults);
+    if (setup) await openOnItsView(page, info.name, setup.defaults, parseViewSearchLoose);
     return opensWith(
       page,
       setup

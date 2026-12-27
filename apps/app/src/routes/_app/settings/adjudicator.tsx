@@ -36,7 +36,7 @@ import { PageLayout } from "#/components/layout/page-layout";
 import { onlyWithAi } from "#/lib/ai";
 import { formatDateTime } from "#/lib/format";
 import { opensWith, read } from "#/lib/page-reads";
-import { errorMessage, useOp, useOpMutation } from "#/lib/query";
+import { EACH_OPENING_MS, errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/adjudicator")({
   staticData: { pageWidth: "narrow", skeleton: "form" },
@@ -44,7 +44,8 @@ export const Route = createFileRoute("/_app/settings/adjudicator")({
   loader: (page) =>
     opensWith(page, [
       page.context.isAdmin && read("adjudicator.get", {}),
-      page.context.isAdmin && read("adjudicator.agreement", { days: 30, bucket: "week" }),
+      page.context.isAdmin &&
+        read("adjudicator.agreement", { days: 30, bucket: "week" }, { staleTime: EACH_OPENING_MS }),
     ]),
   component: AdjudicatorPage,
 });
@@ -342,7 +343,7 @@ function AgreementCard() {
   const agreement = useOp(
     "adjudicator.agreement",
     { days, bucket: days === 7 ? "day" : "week" },
-    { staleTime: 0 },
+    { staleTime: EACH_OPENING_MS },
   );
   return (
     <Card data-testid="agreement">

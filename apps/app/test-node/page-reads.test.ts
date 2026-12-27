@@ -5,7 +5,14 @@ import { createMemoryHistory, createRootRoute, createRouter, Link } from "@tanst
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AHEAD_EVERY_MS } from "../src/lib/open-screens.ts";
-import { opensWith, type PageRead, PageReads, readDrawn } from "../src/lib/page-reads.ts";
+import {
+  opensWith,
+  type PageRead,
+  PageReads,
+  readDrawn,
+  readList,
+  usePageComing,
+} from "../src/lib/page-reads.ts";
 import { drawWithRouter } from "../src/lib/screen-reads.ts";
 
 /** Reads that note when they are sent, and answer when told to. */
@@ -126,6 +133,15 @@ describe("opening one of the app's pages", () => {
 });
 
 describe("hovering along a menu", () => {
+  // A link pressed while its hover's loader runs opens with the hover's answer: e2e/pages-open.spec.ts
+  // presses one. The router's own client half does not run in Node.
+  it("says the page is not opened yet, as the server does", async () => {
+    const hovered = await opensWith(page(new QueryClient(), "/tasks", "preload"), []);
+    vi.unstubAllGlobals();
+    expect(hovered).toBeDefined();
+    expect(hovered).toBe(await opensWith(page(new QueryClient(), "/tasks", "enter"), []));
+  });
+
   it("fetches one page at a time, then only the last one", async () => {
     const { read, answer, sent } = reads();
     const client = new QueryClient();
@@ -159,6 +175,38 @@ describe("hovering along a menu", () => {
     answer("a");
     await vi.advanceTimersByTimeAsync(AHEAD_EVERY_MS);
     expect(sent).toEqual(["a", "b"]);
+  });
+
+  it("forgets the link hovered on the way to the page that opened", async () => {
+    const { read, answer, sent } = reads();
+    const client = new QueryClient();
+    await opensWith(page(client, "/a", "preload"), [read("a")]);
+    await opensWith(page(client, "/passed", "preload"), [read("passed")]);
+    const opening = opensWith(page(client, "/b", "enter"), [read("b")]);
+    answer("b");
+    await opening;
+    answer("a");
+    await vi.advanceTimersByTimeAsync(AHEAD_EVERY_MS);
+    expect(sent).toEqual(["a", "b"]);
+  });
+});
+
+describe("a list a write has changed since", () => {
+  it("is read again before its page opens, not opened with the old rows", async () => {
+    let rows = ["old"];
+    const client = new QueryClient();
+    const list = {
+      queryKey: ["things"],
+      queryFn: async () => rows,
+      initialPageParam: 0,
+      getNextPageParam: () => undefined,
+      staleTime: 60_000,
+    };
+    await readList(list)(client);
+    rows = ["new"];
+    expect(await readList(list)(client)).toMatchObject({ pages: [["old"]] });
+    await client.invalidateQueries({ queryKey: ["things"] });
+    expect(await readList(list)(client)).toMatchObject({ pages: [["new"]] });
   });
 });
 

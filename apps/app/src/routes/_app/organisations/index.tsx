@@ -52,7 +52,9 @@ export const Route = createFileRoute("/_app/organisations/")({
     parseViewSearch(organisationObject, search),
   loaderDeps: ({ search }) => ({ search }),
   loader: async (page) => {
-    await openOnItsView(page, "organisation", ORGANISATION_LIST_DEFAULTS);
+    await openOnItsView(page, "organisation", ORGANISATION_LIST_DEFAULTS, (search) =>
+      parseViewSearch(organisationObject, search),
+    );
     return opensWith(
       page,
       listReads({

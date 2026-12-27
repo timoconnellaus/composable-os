@@ -22,7 +22,13 @@ import type {
 import { useMatch, useRouter } from "@tanstack/react-router";
 import { type ReactElement, useEffect, useSyncExternalStore } from "react";
 import { openScreens } from "./open-screens.ts";
-import { inBrowser, opInfiniteQueryOptions, opQueryOptions, readCached } from "./query.ts";
+import {
+  inBrowser,
+  opInfiniteQueryOptions,
+  opQueryOptions,
+  readCached,
+  readCachedList,
+} from "./query.ts";
 import { fetchReads } from "./screen-reads.ts";
 
 /** One thing a page reads: fetched into the cache, or already there. */
@@ -38,8 +44,12 @@ export function read<N extends CoreOperationName>(
 }
 
 /** The first page of a list the page reads with `useInfiniteOp`. */
-export function readFirst<N extends CoreOperationName>(name: N, input: CoreInput<N>): PageRead {
-  return (client) => client.ensureInfiniteQueryData(opInfiniteQueryOptions(name, input));
+export function readFirst<N extends CoreOperationName>(
+  name: N,
+  input: CoreInput<N>,
+  options: { staleTime?: number } = {},
+): PageRead {
+  return (client) => readCachedList(client, opInfiniteQueryOptions(name, input, options));
 }
 
 /** Any other query the page reads. */
@@ -53,7 +63,7 @@ export function readQuery<T, K extends QueryKey>(
 export function readList<T, K extends QueryKey, P>(
   options: FetchInfiniteQueryOptions<T, Error, T, K, P>,
 ): PageRead {
-  return (client) => client.ensureInfiniteQueryData(options as never);
+  return (client) => readCachedList(client, options);
 }
 
 /** What a part shared with the packs reads, found by drawing it (lib/screen-reads.ts). */
@@ -93,8 +103,12 @@ export class PageReads {
   };
 }
 
-/** What the server says for a page: it reads no data (ADR 1250), so the browser is to. */
-const FOR_THE_BROWSER = "browser";
+/**
+ * What a loader answers when it has not opened the page: on the server, which reads no data (ADR
+ * 1250), and on a hover. A link pressed while its hover's loader still runs opens with the hover's
+ * answer, and its reads are not being waited for by anyone. The page then opens itself.
+ */
+const NOT_OPENED = "not opened";
 
 /** What `opensWith` needs of a loader's own argument. */
 interface OpeningPage {
@@ -124,12 +138,12 @@ export async function opensWith(
 }
 
 async function opening(page: OpeningPage, reads: PageRead[]): Promise<unknown> {
-  if (!inBrowser()) return FOR_THE_BROWSER;
+  if (!inBrowser()) return NOT_OPENED;
   const client = page.context.queryClient;
   const { pathname, href } = page.location;
   if (page.cause === "preload") {
     openScreens(client).fetchAhead(href, () => new PageReads(client, reads).coming);
-    return undefined;
+    return NOT_OPENED;
   }
   const open = openPage.get(client);
   if (page.cause === "stay" && open?.pathname === pathname) {
@@ -137,7 +151,7 @@ async function opening(page: OpeningPage, reads: PageRead[]): Promise<unknown> {
     void new PageReads(client, reads);
     return open.reads;
   }
-  openScreens(client).dropAhead(href);
+  openScreens(client).dropAhead();
   const now = new PageReads(client, reads);
   openPage.set(client, { pathname, reads: now });
   await Promise.race([now.coming, wait(SETTLE_MS)]);
@@ -160,12 +174,15 @@ export function usePageComing(): boolean {
   const router = useRouter();
   const id = useMatch({ strict: false, select: (match) => match.id });
   const reads: unknown = useMatch({ strict: false, select: (match) => match.loaderData });
-  const fromServer = reads === FOR_THE_BROWSER;
-  // The page came drawn by the server: its loader runs again here, where it may read.
+  const notOpened = reads === NOT_OPENED;
+  // Its loader runs again, here and now, and this time opens it.
   useEffect(() => {
-    if (fromServer) void router.invalidate({ filter: (match) => match.id === id });
-  }, [fromServer, router, id]);
+    if (!notOpened) return;
+    // It runs as a page that stays, so the last page opened must not be taken for this one.
+    openPage.delete(router.options.context.queryClient);
+    void router.invalidate({ filter: (match) => match.id === id });
+  }, [notOpened, router, id]);
   const here = reads instanceof PageReads ? reads : null;
   const done = useSyncExternalStore(here?.subscribe ?? never, here?.isDone ?? yes, yes);
-  return fromServer || !done;
+  return notOpened || !done;
 }

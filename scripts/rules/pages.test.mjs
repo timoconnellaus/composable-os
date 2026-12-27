@@ -9,9 +9,8 @@ const says = (source) => pageFaults(source).map((one) => one.say);
 test("lets through a page that says its shape and what it reads", () => {
   for (const loader of [
     'loader: (page) => opensWith(page, [read("thing.list", {})])',
-    "loader: ({ context }) => { return opensWith(context, []); }",
+    'loader: (p) => p.context.packRole ? readsNothing("a search")() : opensWith(p, [read("a.list", {})])',
     'loader: readsNothing("a form that asks for nothing until it is sent")',
-    'loader: { staleReloadMode: "blocking", handler: async () => { await prepareScreen(); } }',
   ])
     assert.deepEqual(
       says(page(`staticData: { pageWidth: "wide", skeleton: "table" }, ${loader}`)),
@@ -25,7 +24,7 @@ test("lets through a page that says its shape and what it reads", () => {
 });
 
 test("refuses a page with no skeleton", () => {
-  const found = says(page('staticData: { pageWidth: "wide" }, loader: (p) => opensWith(p, [])'));
+  const found = says(page('staticData: { pageWidth: "wide" }, loader: (p) => opensWith(p, reads)'));
   assert.equal(found.length, 1);
   assert.match(found[0], /skeleton/);
 });
@@ -50,6 +49,12 @@ test("refuses a loader that reads past opensWith", () => {
     );
 });
 
+test("refuses an opensWith that names nothing", () => {
+  const found = says(page('staticData: { skeleton: "table" }, loader: (p) => opensWith(p, [])'));
+  assert.equal(found.length, 1);
+  assert.match(found[0], /readsNothing/);
+});
+
 test("refuses readsNothing without its reason, or on a page that reads", () => {
   const nothing = 'staticData: { skeleton: "form" }, loader: readsNothing';
   assert.match(says(page(`${nothing}()`))[0], /why/);
@@ -58,8 +63,17 @@ test("refuses readsNothing without its reason, or on a page that reads", () => {
     page(`${nothing}("a form")`, 'function Things() { return useOp("thing.list", {}); }\n'),
   );
   assert.match(reads[0], /reads thing\.list/);
+  for (const hook of ["useQuery(healthQuery)", "useUsers()", 'useRecordCount("person")'])
+    assert.match(
+      says(page(`${nothing}("a form")`, `function Things() { return ${hook}; }\n`))[0],
+      /, and reads /,
+      hook,
+    );
 });
 
 test("a page whose shape is its screen's says so by getting the screen ready", () => {
-  assert.deepEqual(says(page("loader: async (page) => { await prepareScreen(page); }")), []);
+  const source = page("loader: async (page) => { await prepareScreen(page); }");
+  assert.deepEqual(pageFaults(source, "apps/app/src/routes/_app/s.$pack.$screen.tsx"), []);
+  // Only the two routes that draw a pack's screen: on any other it says nothing of the page.
+  assert.equal(pageFaults(source, "apps/app/src/routes/_app/things.tsx").length, 2);
 });

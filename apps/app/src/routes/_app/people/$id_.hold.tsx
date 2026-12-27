@@ -29,7 +29,12 @@ import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 export const Route = createFileRoute("/_app/people/$id_/hold")({
   staticData: { pageWidth: "narrow", skeleton: "form" },
   loader: (page) =>
-    opensWith(page, [read("person.get", { id: page.params.id }), read("settings.get", {})]),
+    opensWith(page, [
+      read("person.get", { id: page.params.id }),
+      read("settings.get", {}),
+      page.context.navPermissions.includes("people:hold") &&
+        read("person.hold.preview", { personId: page.params.id, covers: "both", cancel: true }),
+    ]),
   component: HoldPage,
 });
 

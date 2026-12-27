@@ -12,7 +12,7 @@ import { ChangeSetCard } from "#/components/approvals/change-set-card";
 import { EmptyState, ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { opensWith, read } from "#/lib/page-reads";
-import { useOp } from "#/lib/query";
+import { EACH_OPENING_MS, useOp } from "#/lib/query";
 
 interface ApprovalsSearch {
   tab?: "history";
@@ -31,8 +31,12 @@ export const Route = createFileRoute("/_app/approvals")({
   loader: (page) =>
     opensWith(page, [
       page.deps.tab === "history"
-        ? read("approval.list", { status: "all", limit: 100 }, { staleTime: 0 })
-        : read("approval.list", { status: "awaiting_review", limit: 50 }, { staleTime: 0 }),
+        ? read("approval.list", { status: "all", limit: 100 }, { staleTime: EACH_OPENING_MS })
+        : read(
+            "approval.list",
+            { status: "awaiting_review", limit: 50 },
+            { staleTime: EACH_OPENING_MS },
+          ),
     ]),
   component: ApprovalsPage,
 });
@@ -69,7 +73,11 @@ function ApprovalsPage() {
 }
 
 function HistoryTab({ highlight, isAdmin }: { highlight?: string; isAdmin: boolean }) {
-  const list = useOp("approval.list", { status: "all", limit: 100 }, { staleTime: 0 });
+  const list = useOp(
+    "approval.list",
+    { status: "all", limit: 100 },
+    { staleTime: EACH_OPENING_MS },
+  );
   if (list.isPending) return <Skeleton className="h-40 rounded-xl" />;
   if (list.isError) {
     return (
