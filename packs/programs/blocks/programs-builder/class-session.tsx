@@ -1022,9 +1022,9 @@ function FormatField({
         />
       </div>
       {taken ? null : (
-        <p id={whyId} role="alert" className="text-xs text-destructive">
+        <FieldError id={whyId} className="text-xs">
           {t("gym.programs.builder.use.format", { min, max })}
-        </p>
+        </FieldError>
       )}
     </div>
   );
@@ -2007,7 +2007,7 @@ function SetTable({
         </TableBody>
       </Table>
       {/* Its height is its own, whatever is said in it: a press on what is below still lands. */}
-      <div className="flex h-8 items-center gap-2 max-md:h-11" data-testid="set-foot">
+      <div className="flex h-8 items-center gap-2 max-md:h-11" data-cos="part:programs.setFoot">
         <Button
           variant="ghost"
           size="sm"
@@ -2108,13 +2108,9 @@ function TypedCell({
       />
       {why && foot
         ? createPortal(
-            <p
-              id={whyId}
-              role="alert"
-              className="line-clamp-2 text-xs leading-4 whitespace-normal text-destructive"
-            >
+            <FieldError id={whyId} className="line-clamp-2 text-xs leading-4 whitespace-normal">
               {t("gym.programs.builder.use.at", { field: label, why })}
-            </p>,
+            </FieldError>,
             foot,
           )
         : null}

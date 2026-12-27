@@ -170,7 +170,9 @@ it("why a number is refused is said where it moves nothing below it", async () =
   const said = document.querySelector("[role=alert]");
   // Beside "+ Set", in a row whose height is its own, never in the table the button is under.
   expect(said?.closest("table")).toBeNull();
-  expect(said?.closest("[data-testid=set-foot]")?.contains(s.button("Set") ?? null)).toBe(true);
+  expect(
+    said?.closest("[data-cos='part:programs.setFoot']")?.contains(s.button("Set") ?? null),
+  ).toBe(true);
   expect(said?.textContent).toContain("Set 1 Reps");
   // A second refused number is said too, and the first is not lost.
   await typedIn(s, "Set 2 Weight (kg)", "-5");
