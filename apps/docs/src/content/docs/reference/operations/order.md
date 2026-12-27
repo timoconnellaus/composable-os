@@ -1980,6 +1980,34 @@ Start an order from the phone app, for things used in person: a pass, a plan pai
 | `deal.amount` | number | yes |   | What it takes off the order, in the currency's minor unit |
 | `codeApplied` | boolean or null | yes |   | Whether the code given is the deal: false when a better one applied instead (a membership's price); null when no code was given |
 
+## order.takeFree
+
+From a pack's tool: a signed-in customer takes something that costs nothing and is one for each person (a free visit, a free trial), for themselves or a child linked to them. The host asks everything buying it would, uses the person's one, and gives it at once. Refused with rule not_free when it costs anything, and once_per_person when they have had theirs, with the day the next can be from when there is one.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Also | called only from a tool's run (`toolOnly`); host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes | min length 1, max length 80 | The object of the record to take |
+| `id` | string | yes | min length 1, max length 64 | The record to take |
+| `forPersonId` | string |   | min length 1, max length 64 | A child linked to the signed-in parent, who will hold it |
+| `firstDay` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The first day, when its buyer picks it |
+| `location` | string |   | min length 1, max length 64 | The home location of someone new |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `recordId` | string | yes |   |   |
+| `title` | string | yes |   |   |
+
 ## order.toPay
 
 What paying for an order now would take, before its payment page opens: what is due, what a gift card on it pays, what the buyer's credit pays, and what is left for the card. `amount` and `credit` as in order.checkout, which charges the same. Holds nothing. A guest passes the order's token and has no credit; a signed-in customer's own orders only. Read-only.

@@ -4760,6 +4760,8 @@ give one by hand, a person with `memberships:passes` only, with a reason.
 Its days **start** when it is bought, at the first booking, at the first visit, or the day staff start it
 (stage 182, ADR 2420); until then it has a last day to start, not a last day. A **day pass** is a pass type
 with days and no count: so many days in a row.
+A **free pass** costs nothing and is taken by its holder with no order (`order.takeFree`, ADR 2471), once each,
+or once in so many months. Taking one doesn't count as joining.
 _Avoid_: ticket (a ticket is a place at an event), credit
 
 ### Intro offer
@@ -4769,6 +4771,15 @@ A pass type a Person buys once, across every pass type marked so (`sellable.oneP
 start so two orders at once give one, used when it is paid, given back only when the unpaid order
 expires or is cancelled. "A Person" counts every Person sharing a **folded address** (ADR 0692).
 _Avoid_: trial (a subscription plan's free first days), coupon, discount
+
+### Free first class
+
+(stage 187, ADR 2470)
+
+One class a person books on the website before they have ever been, paying nothing and making no account.
+What is booked declares it (`freeFirst`); the host decides who has had theirs, by address, mobile, or name with
+date of birth.
+_Avoid_: trial class, free trial (a subscription plan's free first days)
 
 ### Folded address
 
@@ -5512,7 +5523,16 @@ that asks for nothing: staff give it.
 
 What somebody must have before they book, join, buy or get in: a level or higher, or a skill. All of a
 list or any one, for everyone or for people under an age. Set on a class type, a one to one, a plan, a pass
-type or a location's door, and asked by the host. Shown as "Needs Reformer Intro".
+type or a location's door, and asked by the host. Shown as "Needs Reformer Intro". One may be only for people
+who are new since a day (`since`, ADR 2473).
+
+### Starter course
+
+(stage 187, ADR 2473)
+
+What a new person does before the group classes: a pass for so many sessions, and a skill that is done by itself
+after them, which those classes need. Not an object of its own.
+_Avoid_: on-ramp, foundations, course (an online course, the Courses pack)
 _Avoid_: prerequisite, requirement, eligibility
 
 ### Ask first
@@ -6165,7 +6185,7 @@ step): texts and staff tasks, each after a wait. A **follow-up** (`core_follow_u
 due for one person. A plan's texts are marketing unless a person marks the plan as about the
 person's own enquiry, quote or job; a marketing text goes only with a yes to **offers by text**. One not
 sent because nobody had asked goes when they say yes, if their card is still on the step.
-A reply stops the rest unless the plan says otherwise (stage 103, ADR 1370).
+A reply stops the rest unless the plan says otherwise (stage 103, ADR 1370). A wait is 90 days at most (ADR 2475).
 _Avoid_: sequence, drip, cadence
 
 ### Campaign

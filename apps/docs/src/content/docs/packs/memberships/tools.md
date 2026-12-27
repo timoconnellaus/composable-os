@@ -47,6 +47,7 @@ The membership plans on sale, in the business's order: each plan's title, group,
 | `plans[].per` | `"week"`, `"month"` or null | yes |   |   |
 | `plans[].trialDays` | number or null | yes |   |   |
 | `plans[].includesOnline` | boolean | yes |   | Gives the online courses too, so it is bought on the website, not in the app |
+| `plans[].comesWith` | string or null | yes |   | What a new member is given free with it, in words; null: nothing |
 | `plans[].showAs` | `"weeks"`, `"always"`, `"never"` | yes |   | When to show a price as a week's worth |
 | `plans[].prices` | array of object | yes |   | Empty: contact the business for the price |
 | `plans[].prices[].amount` | number | yes |   | In the major unit of `currency` |
@@ -141,6 +142,7 @@ The passes on sale, bought once: class packs, drop-ins and intro offers. Each on
 | `passTypes[].startWithinMonths` | number or null | yes |   | It must start by then; null: no limit |
 | `passTypes[].firstDayAhead` | number or null | yes |   | They pick the first day, up to so many days ahead; null: they do not |
 | `passTypes[].onePerPerson` | boolean | yes |   |   |
+| `passTypes[].onceEveryMonths` | number or null | yes |   | With onePerPerson: another after so many months; null: once, for good |
 | `passTypes[].ages` | string or null | yes |   | Who it is for by age: "Ages 6 to 12", "18 and over"; null when for everyone |
 | `passTypes[].fits` | boolean or null | yes |   | Whether it is for the person asked about by age; null when that is not known |
 | `passTypes[].needs` | object or null | yes |   | A level or a skill somebody has before they can have it; null when nothing |
@@ -233,6 +235,31 @@ Start an order for a membership plan at a price paid once, upfront (a price whos
 | `currency` | string | yes |   |   |
 | `total` | number | yes |   |   |
 | `token` | string or null | yes |   | A guest's key to this order, shown once |
+
+### takePass
+
+Take a pass that costs nothing (a free first visit, a free trial), for the signed-in customer or a child linked to them. Only a pass type that is one for each person. No card is asked for. The host asks everything buying one would (age, who it is for, what they have first, what they agree to), and refuses a second, saying when they can have another if they can. Returns the pass they now hold.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `passTypeId` | string | yes | min length 1, max length 64 |   |
+| `firstDay` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | Its first day, where they pick it (YYYY-MM-DD); left out: today |
+| `forPersonId` | string |   | min length 1, max length 64 | The child it is for, linked to the signed-in parent |
+| `location` | string |   | min length 1, max length 64 | The home location of someone who has none yet |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `passId` | string | yes |   |   |
+| `title` | string | yes |   |   |
 
 ### mine
 
@@ -424,6 +451,7 @@ For staff: save a pass type, a new one or one there is. Give the whole of it: a 
 | `untilMinute` | integer or null |   | default `null` | For what starts before, minutes after midnight |
 | `makeUps` | boolean |   | default `true` | Its missed classes can be made up |
 | `onePerPerson` | boolean |   | default `false` | An intro offer: one per person |
+| `onceEveryMonths` | integer or null |   | default `null` | With onePerPerson: they may have another so many months after the last; null: once, for good |
 | `suggestPlan` | string or null |   | default `null` | The plan to suggest before it ends |
 | `agesFrom` | integer or null |   | default `null` |   |
 | `agesTo` | integer or null |   | default `null` |   |
@@ -433,6 +461,7 @@ For staff: save a pass type, a new one or one there is. Give the whole of it: a 
 | `needs` | object or null |   |   | A level or a skill somebody has first; null: nothing. Left out, it stays |
 | `needs.match` | `"all"`, `"any"` |   | default `"all"` | All of the items, or any one |
 | `needs.under` | integer or null |   | default `null` | Only people under this age need it; null: everyone |
+| `needs.since` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | Only people who had not been here before this day need it; left out: everyone |
 | `needs.items` | array of object | yes | at least 1, at most 10 |   |
 | `needs.items[].of` | string | yes | min length 1, max length 81 | The object: levels.level, levels.skill |
 | `needs.items[].id` | string | yes | min length 1, max length 64 |   |
@@ -512,6 +541,8 @@ No fields.
 | `plans[].sessionUses` | number or null | yes |   |   |
 | `plans[].makeUps` | boolean | yes |   |   |
 | `plans[].includesOnline` | boolean | yes |   |   |
+| `plans[].comesWith` | array of string | yes |   | Pass type ids given free to a new member |
+| `plans[].comesWithThing` | string or null | yes |   | Something staff hand to a new member |
 | `plans[].trialDays` | number or null | yes |   |   |
 | `plans[].payDay` | `"joined"`, `"shared"` or null | yes |   |   |
 | `plans[].payWeekday` | string or null | yes |   |   |
@@ -612,6 +643,8 @@ For staff: save a membership plan with all of its prices and joining fees, a new
 | `sessionUses` | integer or null |   | default `null` | How many of its classes one one-to-one session takes; null: as the service says |
 | `makeUps` | boolean |   | default `true` | Its missed classes can be made up, where given |
 | `includesOnline` | boolean |   | default `false` | Gives every online course too |
+| `comesWith` | array of string |   | at most 10, default `[]` | Pass type ids given free to a new member as they join, each once for a person |
+| `comesWithThing` | string or null |   | default `null` | Something handed to a new member (a T-shirt): staff get a task to do it |
 | `trialDays` | integer or null |   | default `null` |   |
 | `payDay` | `"joined"`, `"shared"` or null |   | default `null` | Its own payment day; null: the business's |
 | `payWeekday` | `"1"`, `"2"`, `"3"`, `"4"`, `"5"`, `"6"`, `"7"` or null |   | default `null` | With payDay shared: 1 Monday to 7 Sunday, for prices paid by the week |
@@ -640,6 +673,7 @@ For staff: save a membership plan with all of its prices and joining fees, a new
 | `needs` | object or null |   |   | A level or a skill somebody has first; null: nothing. Left out, it stays |
 | `needs.match` | `"all"`, `"any"` |   | default `"all"` | All of the items, or any one |
 | `needs.under` | integer or null |   | default `null` | Only people under this age need it; null: everyone |
+| `needs.since` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | Only people who had not been here before this day need it; left out: everyone |
 | `needs.items` | array of object | yes | at least 1, at most 10 |   |
 | `needs.items[].of` | string | yes | min length 1, max length 81 | The object: levels.level, levels.skill |
 | `needs.items[].id` | string | yes | min length 1, max length 64 |   |
@@ -753,6 +787,15 @@ Say which membership plans include a room, and how many room bookings a week eac
 | Steps | `decide` Find the passes ending in 14 days or 3, and what to say; `send` Email each customer (and their guardians) |
 | Gatekeepers | `email-send` |
 
+### handOver
+
+**Give new customers what comes with their plan.** When someone joins a plan that comes with something you hand over (a T-shirt), makes a task to give it to them. Not when they have been on that plan before.
+
+|  |  |
+| --- | --- |
+| Trigger | record on memberships.membership (created) |
+| Steps | `give` Make a task to hand it over |
+
 ## Dashboards
 
 | Dashboard | Label | Widgets |
@@ -778,6 +821,7 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`needs.check`](/reference/operations/needs/#needscheck)
 - [`needs.choices`](/reference/operations/needs/#needschoices)
 - [`order.start`](/reference/operations/order/#orderstart)
+- [`order.takeFree`](/reference/operations/order/#ordertakefree)
 - [`me.family`](/reference/operations/me/#mefamily)
 
 Host modules it asks for: `ops`, `routine-mail`, `email-send`.

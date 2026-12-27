@@ -45,6 +45,11 @@ It requires no other pack.
 - **Form page**: a form drawn as a plain web page by the host, which works with no JavaScript: a
   form's own page, `/f/<slug>`, for a link or a QR code, and a personal link's, `/form?t=…`. Served
   on the host's address and, through the web app's binding, on the business's own site.
+- **In Account**: a form a person switches on to show in every signed-in customer's Account, under Feedback, on
+  the website and in the app. It shows while the form can be answered. Nobody turns it on through an assistant
+  without a person saying yes.
+- **A task for each answer**: a form may make a task of every answer, for whoever is told of its answers. The
+  task names the form and nothing that was written, and stays until somebody marks it done.
 - **Form block**: the same form in a client app's own screens: `forms-form` on the website,
   `forms-native-form` in the app, over the pack's headless entry.
 
@@ -160,7 +165,8 @@ The forms and submissions, the tools above, the views (new answers, in hand, spa
 from us, open forms), the answers on a Person (a section of its `paperwork` tab) and on a form (its `answers` tab), the hourly cap setting, the
 low-rating notice, personal links (answered with `link`, or signed in with `linkedForm` and
 `submitLinked`), the receipt, the form page (`/f/<slug>` and `/form`, on the host's address and
-the business's site), the `forms-form` and `forms-native-form` blocks and the headless entry.
+the business's site), the `forms-form` and `forms-native-form` blocks and the headless entry, and stage 187's forms in
+Account, tasks from answers and the signal an enquiry gives (`forms.enquired`), which a pipeline can start a card from.
 
 Not in the code yet: sending a form by personal link by hand, deleting a person's submissions when they are erased (erase deletes their
 personal links, and clears the Person and the answers it recognises, not free text) and

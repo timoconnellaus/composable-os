@@ -2125,6 +2125,7 @@ Save a one to one from its set-up screen, or make a new one (no serviceId): its 
 | `needs` | object or null |   |   | A level or a skill somebody has first; null: nothing. Left out, it stays |
 | `needs.match` | `"all"`, `"any"` |   | default `"all"` | All of the items, or any one |
 | `needs.under` | integer or null |   | default `null` | Only people under this age need it; null: everyone |
+| `needs.since` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | Only people who had not been here before this day need it; left out: everyone |
 | `needs.items` | array of object | yes | at least 1, at most 10 |   |
 | `needs.items[].of` | string | yes | min length 1, max length 81 | The object: levels.level, levels.skill |
 | `needs.items[].id` | string | yes | min length 1, max length 64 |   |
@@ -3314,6 +3315,7 @@ Save a room from its set-up screen, or make a new one (no roomId): its name and 
 | `needs` | object or null |   |   | A level or a skill somebody has first; null: nothing; left out, as it is |
 | `needs.match` | `"all"`, `"any"` |   | default `"all"` | All of the items, or any one |
 | `needs.under` | integer or null |   | default `null` | Only people under this age need it; null: everyone |
+| `needs.since` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | Only people who had not been here before this day need it; left out: everyone |
 | `needs.items` | array of object | yes | at least 1, at most 10 |   |
 | `needs.items[].of` | string | yes | min length 1, max length 81 | The object: levels.level, levels.skill |
 | `needs.items[].id` | string | yes | min length 1, max length 64 |   |
@@ -3927,6 +3929,134 @@ Take a make-up class off a person, with the reason: it pays for nothing more. A 
 | --- | --- | --- | --- | --- |
 | `makeUpId` | string | yes |   |   |
 
+### freeClasses
+
+The classes somebody who has never been can book free: in the next 14 days, open to book, with a free place left. `on` is whether the business offers a free class, and `mine` whether a signed-in customer can still have theirs. `asks` says what the form asks besides a name, an email and a mobile, and `offers` is the question about offers by text, to show as it is. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `customer`, `public` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `location` | string |   | min length 1, max length 64 | Only classes at this location |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `on` | boolean | yes |   |   |
+| `mine` | boolean | yes |   |   |
+| `classes` | array of object | yes |   |   |
+| `classes[].id` | string | yes |   |   |
+| `classes[].title` | string or null | yes |   | The class's name (its class type's, unless renamed) |
+| `classes[].classType` | string or null | yes |   |   |
+| `classes[].stream` | object or null | yes |   | The stream the class's class type is in; null when it is in none |
+| `classes[].stream.id` | string | yes |   |   |
+| `classes[].stream.name` | string or null | yes |   |   |
+| `classes[].stream.colour` | string or null | yes |   | The stream's colour, by its key (teal, orange) |
+| `classes[].stream.icon` | string or null | yes |   | The stream's icon, by its key (dumbbell, flame) |
+| `classes[].startsAt` | string or null | yes |   | When it starts (ISO 8601, UTC) |
+| `classes[].endsAt` | string or null | yes |   |   |
+| `classes[].timeZone` | string or null | yes |   | The class's IANA time zone: show its times in this zone. |
+| `classes[].location` | object or null | yes |   | The location it is at; null when the business has one |
+| `classes[].location.id` | string | yes |   |   |
+| `classes[].location.name` | string or null | yes |   |   |
+| `classes[].room` | object or null | yes |   |   |
+| `classes[].room.id` | string | yes |   |   |
+| `classes[].room.name` | string or null | yes |   |   |
+| `classes[].staffMember` | object or null and object or null | yes |   |   |
+| `classes[].notes` | string or null | yes |   |   |
+| `classes[].places` | object | yes |   |   |
+| `classes[].places.status` | `"available"`, `"low"`, `"sold_out"` | yes |   |   |
+| `classes[].places.available` | number or null |   |   | Places left; null when unlimited |
+| `classes[].places.places` | number or null |   |   | How many places the class has; null when unlimited |
+| `classes[].waitlist` | object or null | yes |   | The class's waitlist, as the host tells anyone; null when the host gave none |
+| `classes[].waitlist.waiting` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | How many wait for a place (never who) |
+| `classes[].waitlist.closesAt` | string or null | yes |   | When the waitlist stops moving people in (ISO 8601); null when not known |
+| `classes[].waitlist.way` | `"next"`, `"ask"`, `"all"` |   |   | What happens to a place that comes free before then. next: the next person is booked in. ask: they are asked, and it is kept while they decide. all: everyone waiting is told, and the first to say yes has it |
+| `classes[].waitlist.answerMinutes` | number or null |   |   | With ask: how many minutes someone asked has to say yes |
+| `classes[].waitlist.most` | number or null |   |   | The most who may wait; null for no limit |
+| `classes[].waitlist.freeMinutes` | number or null |   |   | Moved in late, for how many minutes they may still cancel for free, if set |
+| `classes[].ages` | string or null | yes |   | Who it is for by age: "Ages 6 to 12", "16 and over"; null when for everyone |
+| `classes[].adult` | object | yes |   | What it asks of an adult with a child, and what is ticked before booking |
+| `classes[].adult.under` | integer or null | yes |   | Under this age an adult is with them; null: none |
+| `classes[].adult.most` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | How many children one adult can bring |
+| `classes[].adult.place` | boolean | yes |   | The adult needs a place too, booked with the child's |
+| `classes[].adult.tick` | string or null | yes |   | The business's own words, ticked before booking |
+| `classes[].watching` | string or null | yes |   | Anyone may come and watch, in the business's words; null when nothing is said |
+| `classes[].needs` | object or null | yes |   | What somebody needs before they can book it; null when nothing |
+| `classes[].needs.words` | string | yes |   | What it needs: "Needs Reformer Intro" |
+| `classes[].needs.met` | boolean or null | yes |   | Whether the person asking, or the child they book for, has it; null when not known: nobody is signed in, or it depends on an age and no date of birth is held |
+| `classes[].needs.message` | string or null | yes |   | When they do not have it: why, and what to do |
+| `classes[].needs.from` | array of object | yes |   | Where they get it. Empty: they ask the business |
+| `classes[].needs.from[].object` | string | yes |   | bookings.classtype, bookings.service |
+| `classes[].needs.from[].id` | string | yes |   |   |
+| `classes[].needs.from[].title` | string | yes |   |   |
+| `classes[].askFirst` | boolean | yes |   | Nobody books it themselves: they ask for a place (askPlace) and staff say yes or no |
+| `classes[].asked` | object or null | yes |   | Their ask for a place in it, or their child's; null when there is none to show |
+| `classes[].asked.id` | string | yes |   |   |
+| `classes[].asked.state` | `"asked"`, `"no"` | yes |   | asked: staff have not answered. no: they said no |
+| `classes[].cancelBy` | string or null | yes |   | Until when a place booked now may be cancelled in time, giving the class back (ISO 8601, as the host works it out); null when not known. Later a cancel is late. |
+| `classes[].state` | `"scheduled"`, `"cancelled"` | yes |   | Cancelled: it is off, and is not booked |
+| `classes[].running` | boolean | yes |   | It has started and not ended: it can no longer be booked |
+| `classes[].cancelled` | object or null | yes |   | Only of a cancelled class |
+| `classes[].cancelled.reason` | string or null | yes |   | What the business wrote for customers |
+| `classes[].cancelled.next` | object or null | yes |   | The next class of its kind after it; null when none is on the timetable |
+| `classes[].cancelled.next.id` | string | yes |   |   |
+| `classes[].cancelled.next.startsAt` | string | yes |   |   |
+| `classes[].cancelled.next.timeZone` | string or null | yes |   | The class's IANA time zone: show its times in this zone. |
+| `classes[].standsInFor` | object or null | yes |   | Who usually takes it, when its staff member is standing in |
+| `classes[].standsInFor.id` | string | yes |   |   |
+| `classes[].standsInFor.name` | string or null | yes |   |   |
+| `classes[].labels` | array of object | yes |   | The business's words |
+| `classes[].labels[].id` | string | yes |   |   |
+| `classes[].labels[].name` | string | yes |   |   |
+| `classes[].online` | object or null | yes |   | Joined online; the link itself is joinLink's, for whoever is booked |
+| `classes[].online.only` | boolean | yes |   | Online only; otherwise in the room or online |
+| `classes[].online.opensAt` | string or null | yes |   | From when whoever is booked is given the link |
+| `classes[].online.closesAt` | string or null | yes |   |   |
+| `classes[].wetPlace` | string or null | yes |   | Where it moves in wet weather |
+| `classes[].opensAt` | string or null | yes |   | When booking opens for the person asking, by the class's rules and the plan or pass they hold (ISO 8601); in the past once it is open, null when not known. |
+| `asks` | object | yes |   |   |
+| `asks.postcode` | boolean | yes |   |   |
+| `asks.birthDate` | boolean | yes |   |   |
+| `offers` | string | yes |   |   |
+| `turnstile` | boolean | yes |   | Whether bookFree needs a Turnstile token |
+| `shown` | string or null | yes |   | Pass back to bookFree |
+
+### bookFree
+
+Books somebody who has never been into one class, free: no card, nothing owed. A visitor gives their name, email, mobile and date of birth, and their yes or no to offers by text; a signed-in customer books as themselves. Refused (rule free_first) for someone who has been or has had theirs, and with a parent or guardian to book for anyone under 18.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `customer`, `public` |
+| Kept from the audit log | `name`, `email`, `mobile`, `birthDate`, `postcode`, `turnstileToken`, `shown`, `website` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `classId` | string | yes | min length 1, max length 64 |   |
+| `name` | string |   | max length 200 |   |
+| `email` | string |   | max length 320 |   |
+| `mobile` | string |   | max length 50 |   |
+| `birthDate` | string (date) |   | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))$` |   |
+| `postcode` | string |   | max length 20 |   |
+| `offers` | boolean |   |   | Their answer to `offers`; left out, not asked |
+| `turnstileToken` | string |   | max length 4096 |   |
+| `shown` | string |   | max length 200 | From freeClasses |
+| `website` | string |   | max length 1000 | The hidden field a person leaves empty |
+
+#### Output
+
+No fields.
+
 ### payWith
 
 What the signed-in customer, or a child linked to them, holds that can pay for a class: the one the host would use first, then the others, each with the classes left on it and when it ends. Pass the one they pick to `book` as holderId. Empty when nothing they hold pays for it: booking it says why. Read-only.
@@ -4299,6 +4429,8 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`staffing.week`](/reference/operations/staffing/#staffingweek)
 - [`allowance.options`](/reference/operations/allowance/#allowanceoptions)
 - [`allowance.makeUp`](/reference/operations/allowance/#allowancemakeup)
+- [`intake.firstOpen`](/reference/operations/intake/#intakefirstopen)
+- [`intake.firstBook`](/reference/operations/intake/#intakefirstbook)
 - [`allowance.list`](/reference/operations/allowance/#allowancelist)
 - [`settings.timezone`](/reference/operations/settings/#settingstimezone)
 - [`staffing.qualify`](/reference/operations/staffing/#staffingqualify)

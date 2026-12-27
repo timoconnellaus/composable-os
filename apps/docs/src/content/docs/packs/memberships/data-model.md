@@ -57,9 +57,12 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
 | `whoPostcodes` | `text` | Postcodes |   | a person's to change | For Locals: 2261, 2260, 2250. |
 | `whoProofs` | `relation` | Proof of |   | to `proof`, many; a person's to change | For People with proof: any one of these. Empty: any kind. |
 | `whoPlans` | `relation` | On these plans |   | to `memberships.plan`, many; a person's to change | For People on a plan. Empty: any plan. |
-| `needs` | `document` | Needs |   | a person's to change | What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`). needs.choices lists what can be asked for. Empty: nothing. |
+| `needs` | `document` | Needs |   | a person's to change | What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`) or new since a day (`since`). needs.choices lists what can be asked for. Empty: nothing. |
 | `trialDays` | `number` | Free trial (days) |   | min 0; max 90 | Empty or 0: charged from the start. A person gets one trial on any plan. |
 | `includesOnline` | `boolean` | Includes online courses |   |   | Members on this plan get every online course, online programs included, at no extra cost. |
+| `comesWith` | `relation` | Comes with |   | to `memberships.passtype`, many | Passes given free as they join, each once for a person: a first one to one, a guest pass. |
+| `comesWithThing` | `text` | And something handed over |   |   | A T-shirt, a pair of gloves: staff get a task to hand it over. |
+| `comesWithWords` | `text` | What comes with it, as customers read it |   | read-only | Written when the plan is saved, from the two above. |
 | `pauseMinDays` | `number` | Shortest pause (days) |   | min 1; max 366 | Staff pause a membership for at least this long. Empty: 1 day. |
 | `pauseMaxDays` | `number` | Longest pause (days) |   | min 1; max 366 | And at most this long. Empty: a year. |
 | `payDay` | `select` | Payment day |   | one of `joined`, `shared` | Empty: as the Memberships settings say. |
@@ -86,6 +89,7 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
 - `rooms` → `bookings.room` (many)
 - `whoProofs` → `proof` (many)
 - `whoPlans` → `memberships.plan` (many)
+- `comesWith` → `memberships.passtype` (many)
 - `tooOldPlan` → `memberships.plan`
 - `tooOldPrice` → `memberships.price`
 
@@ -140,6 +144,7 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
       "roomUses",
       "trialDays",
       "includesOnline",
+      "comesWithWords",
       "opensDays",
       "closesMinutes"
     ],
@@ -269,6 +274,7 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
         },
         "from": "from",
         "until": "until",
+        "also": "comesWith",
         "states": {
           "trialing": "trialing",
           "active": "active",
@@ -742,8 +748,9 @@ A pass bought once: a class pack of N that expires, a day pass for so many days 
 | `whoPostcodes` | `text` | Postcodes |   | a person's to change | For Locals: 2261, 2260, 2250. |
 | `whoProofs` | `relation` | Proof of |   | to `proof`, many; a person's to change | For People with proof: any one of these. Empty: any kind. |
 | `whoPlans` | `relation` | On these plans |   | to `memberships.plan`, many; a person's to change | For People on a plan. Empty: any plan. |
-| `needs` | `document` | Needs |   | a person's to change | What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`). needs.choices lists what can be asked for. Empty: nothing. |
+| `needs` | `document` | Needs |   | a person's to change | What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`) or new since a day (`since`). needs.choices lists what can be asked for. Empty: nothing. |
 | `onePerPerson` | `boolean` | Intro offer: one per person |   |   | A person buys one of these once, across every pass type marked so, signed in. |
+| `onceEveryMonths` | `number` | They may have another after (months) |   | min 1; max 120 | For an intro offer, counted from when they had one. Empty: once, for good. |
 | `suggestPlan` | `relation` | Plan to suggest before it ends |   | to `memberships.plan` | Three days before the pass ends, its customer is emailed this plan, once. Empty: nothing is sent. |
 | `status` | `select` | Status |   | one of `draft`, `on_sale`, `retired`; default `"draft"` |   |
 
@@ -816,6 +823,7 @@ A pass bought once: a class pack of N that expires, a day pass for so many days 
       "agesIn",
       "needs",
       "onePerPerson",
+      "onceEveryMonths",
       "opensDays",
       "closesMinutes"
     ],
@@ -850,7 +858,8 @@ A pass bought once: a class pack of N that expires, a day pass for so many days 
         "starts": "item.startsOn",
         "days": "item.validDays",
         "worksAt": "item.worksAt",
-        "locations": "item.locations"
+        "locations": "item.locations",
+        "free": "free"
       },
       "void": "void",
       "valid": {
@@ -863,6 +872,7 @@ A pass bought once: a class pack of N that expires, a day pass for so many days 
       }
     },
     "onePerPerson": "onePerPerson",
+    "onceEvery": "onceEveryMonths",
     "finance": {
       "category": {
         "key": "passes",
@@ -924,6 +934,7 @@ A customer's pass: granted by a paid order (or given by staff), with its classes
 | `until` | `datetime` | Expires |   | read-only | Its last day. Before its days start: the last day they can. |
 | `movedReason` | `text` | Why its days were moved |   | read-only |   |
 | `source` | `select` | Where it came from |   | one of `purchase`, `staff`; default `"purchase"`; read-only |   |
+| `free` | `boolean` | Free |   | read-only |   |
 | `reason` | `text` | Why it was given or voided |   | read-only |   |
 | `anywayRules` | `multiSelect` | Let past |   | one of `ages`, `birth_date_needed`, `adult_needed`, `adult_full`, `adult_place`, `tick_needed`, `needs`, `person_on_hold`, `person_limited`, `who_can`, `not_open`, `closed`, `overlap`, `in_row`, …; read-only | What staff let them past when they were booked. |
 | `anywayReason` | `text` | Why they were let past |   | read-only | The reason given, if any. |
@@ -974,7 +985,8 @@ A customer's pass: granted by a paid order (or given by staff), with its classes
     "live": [
       "active"
     ],
-    "until": "until"
+    "until": "until",
+    "unless": "free"
   },
   "agesOf": {
     "person": "person",

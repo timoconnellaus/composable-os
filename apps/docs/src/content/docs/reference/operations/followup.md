@@ -110,7 +110,7 @@ The follow-ups of one step: each a text or a task, how long after a card arrives
 | `key` | string | yes |   |   |
 | `items` | array of object | yes |   |   |
 | `items[].id` | string | yes | pattern `^[a-z0-9_-]{1,40}$` | The item's own id within the plan, kept when it is edited |
-| `items[].after` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | Minutes after the card arrives: 0, 60, 120, 1440, 2880, 4320, 7200 or 10080 |
+| `items[].after` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | Minutes after the card arrives, one of: 0, 60, 120, 1440, 2880, 4320, 7200, 10080, 20160, 30240, 43200, 64800, 86400, 129600 |
 | `items[].kind` | `"text"`, `"task"` | yes |   |   |
 | `items[].words` | string | yes | min length 1, max length 600 | The text, or the task's title |
 | `items[].assigneeId` | string or null |   |   | A task: the staff member it is for; left out, whoever looks after the card |
@@ -137,7 +137,7 @@ Saves the follow-ups of one step as a whole: at most eight, each a text or a tas
 | `key` | string | yes | pattern `^[a-z][a-z0-9]*\.[a-z][a-zA-Z0-9]*:[A-Za-z0-9_-]{1,80}$` | The plan's key: &lt;pack&gt;.&lt;what&gt;:&lt;id&gt;, e.g. pipelines.step:rec_… |
 | `items` | array of object | yes | at most 8 |   |
 | `items[].id` | string | yes | pattern `^[a-z0-9_-]{1,40}$` | The item's own id within the plan, kept when it is edited |
-| `items[].after` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | Minutes after the card arrives: 0, 60, 120, 1440, 2880, 4320, 7200 or 10080 |
+| `items[].after` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | Minutes after the card arrives, one of: 0, 60, 120, 1440, 2880, 4320, 7200, 10080, 20160, 30240, 43200, 64800, 86400, 129600 |
 | `items[].kind` | `"text"`, `"task"` | yes |   |   |
 | `items[].words` | string | yes | min length 1, max length 600 | The text, or the task's title |
 | `items[].assigneeId` | string or null |   |   | A task: the staff member it is for; left out, whoever looks after the card |
@@ -151,7 +151,7 @@ Saves the follow-ups of one step as a whole: at most eight, each a text or a tas
 | `key` | string | yes |   |   |
 | `items` | array of object | yes |   |   |
 | `items[].id` | string | yes | pattern `^[a-z0-9_-]{1,40}$` | The item's own id within the plan, kept when it is edited |
-| `items[].after` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | Minutes after the card arrives: 0, 60, 120, 1440, 2880, 4320, 7200 or 10080 |
+| `items[].after` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | Minutes after the card arrives, one of: 0, 60, 120, 1440, 2880, 4320, 7200, 10080, 20160, 30240, 43200, 64800, 86400, 129600 |
 | `items[].kind` | `"text"`, `"task"` | yes |   |   |
 | `items[].words` | string | yes | min length 1, max length 600 | The text, or the task's title |
 | `items[].assigneeId` | string or null |   |   | A task: the staff member it is for; left out, whoever looks after the card |
