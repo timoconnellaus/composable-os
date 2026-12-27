@@ -1,0 +1,54 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { waitingIn } from "./waiting.mjs";
+
+const SCREEN = "apps/app/src/routes/x.tsx";
+const count = (source, file = SCREEN) => waitingIn(file, source).length;
+
+test("refuses waiting words wherever a person reads them", () => {
+  for (const text of [
+    "Loading…",
+    "Loading...",
+    "Loading",
+    "Loading your bookings…",
+    "Please wait",
+    "Please wait while we get your classes.",
+    "One moment…",
+    "Fetching members…",
+  ]) {
+    assert.equal(count(`const a = <p>${text}</p>;`), 1, text);
+    assert.equal(count(`const a = { waiting: ${JSON.stringify(text)} };`), 1, text);
+    assert.equal(
+      count(`const a = <p>{busy ? ${JSON.stringify(text)} : "Load more"}</p>;`),
+      1,
+      text,
+    );
+  }
+  assert.equal(count("const a = <p aria-busy>Loading {block}…</p>;"), 1);
+  assert.equal(count("const a = <p>{`Loading ${name}…`}</p>;"), 1);
+});
+
+test("lets through what only a screen reader says, and words that are not a wait", () => {
+  for (const source of [
+    'const a = <div role="status" aria-label="Loading Enquiries" />;',
+    'const a = <div role="status" aria-label={label ? `Loading ${label}` : "Loading"} />;',
+    'const a = <View accessibilityLabel="Loading" />;',
+    'const a = <span className="sr-only" role="status">{busy ? "Loading more…" : ""}</span>;',
+    "// Loading…\nconst a = <LoadMore>Load more</LoadMore>;",
+    "const a = <p>The loading dock is at the back.</p>;",
+    'const a = "Could not load your bookings.";',
+  ])
+    assert.equal(count(source), 0, source);
+});
+
+test("reads packs' message files, blocks and the apps a client starts from", () => {
+  const source = 'export const en = { loading: "Loading the timetable…" };';
+  for (const file of [
+    "packs/bookings/messages/en.ts",
+    "packs/bookings/blocks/native-x/x.tsx",
+    "blocks/web-account/account.tsx",
+    "packages/client/src/calendar.ts",
+    "templates/client/apps/web/src/routes/a.tsx",
+  ])
+    assert.equal(count(source, file), 1, file);
+});

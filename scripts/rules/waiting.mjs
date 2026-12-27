@@ -1,0 +1,72 @@
+// Words that tell a person to wait ("Loading…", "Please wait"): a page, a card or a list on its way
+// is drawn as a skeleton of itself (docs/ui-rules.md U54, ADR 2900). What only a screen reader says
+// is let through: it has no picture to go by.
+import ts from "typescript";
+
+export const why =
+  "Draw what is coming: PageSkeleton for a page or a block, Skeleton for a line or a card (packages/ui), with what is loading in its label for screen readers. A button that fetches more is LoadMore, which keeps its words. An old one goes when its screen is next changed.";
+
+const READ =
+  /^(?:packs\/[\w-]+\/(?:blocks|messages)|blocks|products|templates|packages\/(?:ui|client)\/src|apps\/(?:app|marketing)\/src)\//;
+const NOT_READ = /(?:^|\/)(?:test|tests|testing|demo|generated)\/|\.(?:test|spec|fixture|d)\.tsx?$/;
+
+/** At the start of a text: "loading" inside a sentence is a dock, or what could not be done. */
+const WAITS = /^\s*(?:loading|fetching|please wait|one moment|just a moment|hang on)(?![\w-])/i;
+const NEAR = /\b(?:loading|fetching|please wait|one moment|just a moment|hang on)\b/i;
+
+/** Attributes a screen reader says and nobody sees. */
+const HEARD = /^(?:aria-label|accessibilityLabel|accessibilityHint)$/;
+
+/** Whether only a screen reader gets it: a label, or inside an element shown to nobody else. */
+function onlyHeard(node) {
+  for (let at = node.parent; at; at = at.parent) {
+    if (ts.isJsxAttribute(at)) return HEARD.test(at.name.getText());
+    if (ts.isJsxElement(at)) {
+      const shown = at.openingElement.attributes.properties.find(
+        (p) => ts.isJsxAttribute(p) && p.name.getText() === "className",
+      );
+      if (shown && /\bsr-only\b/.test(shown.getText())) return true;
+    }
+  }
+  return false;
+}
+
+/** Whether the text is code's, not words: a type, a key, a state's name compared or switched on. */
+function isCode(node) {
+  const p = node.parent;
+  // "loading" and "fetching" in small letters alone are names of states.
+  return (
+    /^[a-z]+$/.test(node.text) ||
+    ts.isLiteralTypeNode(p) ||
+    ts.isImportDeclaration(p) ||
+    (ts.isPropertyAssignment(p) && p.name === node)
+  );
+}
+
+/** The waiting words one file shows: `{ line, say }`. */
+export function waitingIn(file, source) {
+  if (!NEAR.test(source)) return [];
+  const kind = file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+  const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, kind);
+  const found = [];
+  const visit = (node) => {
+    const words =
+      ts.isJsxText(node) || ts.isStringLiteralLike(node) || ts.isTemplateHead(node)
+        ? node.text
+        : "";
+    if (WAITS.test(words) && !isCode(node) && !onlyHeard(node)) {
+      const line = tree.getLineAndCharacterOfPosition(node.getStart()).line + 1;
+      const text = words.trim().replace(/\s+/g, " ").slice(0, 80);
+      found.push({ line, say: `"${text}" is waiting words` });
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(tree);
+  return found;
+}
+
+export function find({ files, read }) {
+  return files
+    .filter((file) => /\.tsx?$/.test(file) && READ.test(file) && !NOT_READ.test(file))
+    .flatMap((file) => waitingIn(file, read(file)).map((one) => ({ file, ...one })));
+}
