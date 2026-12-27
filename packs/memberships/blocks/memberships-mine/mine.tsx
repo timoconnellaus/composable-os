@@ -106,7 +106,7 @@ export function MyMemberships({
     sub: MembershipSubscription;
     asked: AgeRefusal & { personId: string };
   } | null>(null);
-  if (mine.isPending) return <PageSkeleton inPage shape="list" label="your memberships" />;
+  if (mine.isPending) return <PageSkeleton inPage shape="stack" label="your memberships" />;
   if (mine.error || !mine.data) return <FieldError>We could not load your memberships.</FieldError>;
   const statusOf = (id: string): CoolingOffStatus | undefined =>
     cooling.data?.items.find((c) => c.subscriptionId === id);

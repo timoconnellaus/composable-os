@@ -61,6 +61,12 @@ test("refuses what is going on, said while an answer is still to come", () => {
     "const a = () => { if (mine.isPending) return <Text>Checking whether this is yours…</Text>; };",
     "const a = leaving.isPending ? <p>Working out the last day…</p> : null;",
     "const a = used.isLoading && <span>Measuring...</span>;",
+    "const a = mine.isPending ? <p>Checking {name}…</p> : null;",
+    "const a = mine.isPending ? <p>Checking <b>{name}</b> now…</p> : null;",
+    "const a = mine.isPending ? <p>{`Checking ${name}…`}</p> : null;",
+    "const a = !mine.isPending ? <List /> : <p>Checking this…</p>;",
+    'const a = mine.isPending ? <Empty title="Checking this…" /> : null;',
+    "const { data, isPending } = useMine(); const a = isPending ? <p>Checking this…</p> : null;",
   ])
     assert.equal(count(source), 1, source);
   for (const source of [
@@ -68,6 +74,13 @@ test("refuses what is going on, said while an answer is still to come", () => {
     'const a = <Button label={pay.isPending ? "Opening the payment page…" : "Pay"} />;',
     "save.mutate(); const a = save.isPending ? <p>Checking them in…</p> : null;",
     "const a = opening ? <p>Opening the payment page…</p> : null;",
+    "forgetAfter(save, x); const a = save.isPending ? <p>Saving…</p> : null;",
+    "const { mutate, isPending } = useSave(); const a = isPending ? <p>Saving…</p> : null;",
+    "const { mutateAsync } = save; const a = save.isPending ? <p>Saving…</p> : null;",
+    "const a = !mine.isPending && busy ? <p>Opening the page…</p> : null;",
+    "const a = mine.isPending ? <List /> : <p>Opening the page…</p>;",
+    "const a = mine.isPending ? <div><Button>Saving…</Button></div> : null;",
+    'const a = mine.isPending ? <PageSkeleton label="Opening times…" /> : null;',
     'const a = <Text accessibilityRole="progressbar" accessibilityValue={{ now: 3 }}>3 of 10</Text>;',
   ])
     assert.equal(count(source), 0, source);

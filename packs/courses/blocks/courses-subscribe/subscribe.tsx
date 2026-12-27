@@ -129,7 +129,7 @@ export function Subscribe({
   // Only a signed-in customer has offers; a guest's call would be refused, so it is not made.
   const offers = courses.useMyOffers({ enabled: asCustomer });
   if (isPending || (asCustomer && offers.isPending)) {
-    return <PageSkeleton inPage shape="cards" label="the plans" />;
+    return <PageSkeleton inPage shape="stack" label="the plans" />;
   }
   if (error || !data) return <FieldError>We could not load the plans.</FieldError>;
   if (!data.plans.length) return <EmptyState title="No plans are offered yet." />;

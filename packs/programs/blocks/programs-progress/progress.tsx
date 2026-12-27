@@ -43,7 +43,7 @@ export function Progress({
 }) {
   const progress = programs.useProgress(personId ? { personId } : {});
   const [exercise, setExercise] = useState<string | null>(null);
-  if (progress.isPending) return <PageSkeleton inPage shape="list" label="progress" />;
+  if (progress.isPending) return <PageSkeleton inPage shape="stack" label="progress" />;
   if (progress.error || !progress.data) return <FieldError>We could not load progress.</FieldError>;
   return (
     <div className="grid gap-4" data-testid="progress">

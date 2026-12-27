@@ -90,13 +90,35 @@ function isBusy(element) {
 /** "Checking whether this is yours…": what is going on, said while it goes on. */
 const GOING_ON = /^\s*[A-Z][a-z]+ing\b[^.?!]*(?:…|\.\.\.)\s*$/;
 
-/** Whether a condition asks if an answer is still to come: not a write's (`save.mutate`), a press's. */
-function asksPending(condition) {
-  const source = condition.getSourceFile().text;
-  return [
-    ...condition.getText().matchAll(/(?:\b(\w+)\??\.)?\bis(?:Pending|Loading|Fetching)\b/g),
-  ].some(([, of]) => !of || !new RegExp(`\\b${of}\\.mutate`).test(source));
+/** Whether what an `isPending` belongs to is a write: a person's own press, not an answer to come. */
+function isWrite(of, source) {
+  if (!of) return /\{[^{}]*\bmutate(?:Async)?\b[^{}]*\}\s*=/.test(source);
+  return new RegExp(
+    `\\b${of}\\.mutate|\\bforgetAfter\\(\\s*${of}\\b|\\{[^{}]*\\bmutate(?:Async)?\\b[^{}]*\\}\\s*=\\s*${of}\\b`,
+  ).test(source);
 }
+
+/** Whether a condition, when it is `met` (or not), says an answer is still to come. */
+function asksPending(condition, met) {
+  if (
+    ts.isPrefixUnaryExpression(condition) &&
+    condition.operator === ts.SyntaxKind.ExclamationToken
+  )
+    return asksPending(condition.operand, !met);
+  const named = ts.isPropertyAccessExpression(condition) ? condition.name : condition;
+  if (ts.isIdentifier(named) && /^is(?:Pending|Loading|Fetching)$/.test(named.text)) {
+    const of = named === condition ? undefined : condition.expression.getText().match(/\w+$/)?.[0];
+    return met && !isWrite(of, condition.getSourceFile().text);
+  }
+  let asks = false;
+  ts.forEachChild(condition, (child) => {
+    if (asksPending(child, met)) asks = true;
+  });
+  return asks;
+}
+
+/** What says its own words about a press, or says them only to a screen reader. */
+const OWN_WORDS = /(?:button|item|action|skeleton)$/i;
 
 /**
  * Whether words are drawn because an answer is still to come: in what an `isPending` picks. A
@@ -105,17 +127,57 @@ function asksPending(condition) {
 function whilePending(node) {
   let pending = false;
   for (let at = node, p = node.parent; p; at = p, p = p.parent) {
-    if (ts.isJsxElement(p) && /(?:button|item|action)$/i.test(p.openingElement.tagName.getText()))
-      return false;
-    if (ts.isJsxAttribute(p)) return false;
-    const asks =
-      (ts.isIfStatement(p) && at === p.thenStatement && p.expression) ||
-      (ts.isConditionalExpression(p) && at === p.whenTrue && p.condition) ||
-      (ts.isBinaryExpression(p) && at === p.right && p.left);
-    if (asks && asksPending(asks)) pending = true;
+    const tag = ts.isJsxElement(p)
+      ? p.openingElement.tagName
+      : ts.isJsxSelfClosingElement(p) || ts.isJsxOpeningElement(p)
+        ? p.tagName
+        : null;
+    if (tag && OWN_WORDS.test(tag.getText())) return false;
+    if (ts.isIfStatement(p) && at !== p.expression)
+      pending ||= asksPending(p.expression, at === p.thenStatement);
+    else if (ts.isConditionalExpression(p) && at !== p.condition)
+      pending ||= asksPending(p.condition, at === p.whenTrue);
+    else if (ts.isBinaryExpression(p) && at === p.right)
+      pending ||= asksPending(p.left, p.operatorToken.kind !== ts.SyntaxKind.BarBarToken);
     if (ts.isFunctionLike(p)) break;
   }
   return pending;
+}
+
+/** Marks where one text ends and another element's begins. */
+const BREAK = "\u0000";
+
+/** The words of an element as they are read, a value in them as "x": "Checking {name}…". */
+function readAs(element) {
+  return element.children
+    .map((child) => {
+      if (ts.isJsxText(child)) return child.text;
+      if (ts.isJsxExpression(child)) {
+        const value = child.expression;
+        if (!value) return "";
+        return ts.isStringLiteralLike(value) && !value.text.trim() ? value.text : "x";
+      }
+      if (
+        ts.isJsxElement(child) &&
+        /^(?:b|strong|em|i)$/.test(child.openingElement.tagName.getText())
+      )
+        return readAs(child);
+      return BREAK;
+    })
+    .join("");
+}
+
+/** The whole words a node starts, when they say what is going on: "Checking whether…". */
+function goingOn(node) {
+  const whole =
+    ts.isJsxElement(node) || ts.isJsxFragment(node)
+      ? readAs(node)
+      : ts.isTemplateExpression(node)
+        ? node.head.text + node.templateSpans.map((span) => `x${span.literal.text}`).join("")
+        : ts.isStringLiteralLike(node)
+          ? node.text
+          : "";
+  return whole.split(BREAK).find((words) => GOING_ON.test(words));
 }
 
 /** Whether a person reads words in an element, written there or asked for (`t("…")`). */
@@ -156,10 +218,13 @@ export function waitingIn(file, source) {
       ts.isJsxText(node) || ts.isStringLiteralLike(node) || ts.isTemplateHead(node)
         ? node.text
         : "";
-    if (WAITS.test(words) && !isCode(node) && !onlyHeard(node)) {
-      add(node, `"${words.trim().replace(/\s+/g, " ").slice(0, 80)}" is waiting words`);
-    } else if (GOING_ON.test(words) && !onlyHeard(node) && whilePending(node)) {
-      add(node, `"${words.trim().replace(/\s+/g, " ").slice(0, 80)}" is waiting words`);
+    const quote = (said) => `"${said.trim().replace(/\s+/g, " ").slice(0, 80)}" is waiting words`;
+    if (WAITS.test(words) && !isCode(node) && !onlyHeard(node)) add(node, quote(words));
+    const going = goingOn(node);
+    if (going) {
+      // Asked from the text itself: a button's own words are the button's.
+      const text = node.children?.find((child) => ts.isJsxText(child) && child.text.trim()) ?? node;
+      if (!onlyHeard(text) && whilePending(text)) add(text, quote(going));
     }
     // "Searching…", or words from a pack's messages: whatever they say, a person reads them and waits.
     if (ts.isJsxElement(node) && isBusy(node) && hasWords(node) && !hiddenFromSight(node))

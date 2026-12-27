@@ -82,7 +82,7 @@ export function MySubscriptions<S extends AccountSubscription>({
   const [said, setSaid] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   if (subscriptions.isPending)
-    return <PageSkeleton inPage shape="list" label="your subscriptions" />;
+    return <PageSkeleton inPage shape="stack" label="your subscriptions" />;
   if (subscriptions.error || !subscriptions.data) {
     return <FieldError>We could not load your subscriptions.</FieldError>;
   }

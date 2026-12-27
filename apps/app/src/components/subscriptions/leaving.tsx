@@ -334,7 +334,7 @@ function EndForm({
           then. Bookings it pays for after that day are cancelled.
         </DialogDescription>
       </DialogHeader>
-      {isPending ? <PageSkeleton inPage shape="form" label="when it can end" /> : null}
+      {isPending ? <PageSkeleton inPage shape="form" label="the last day" /> : null}
       {item ? (
         <RadioGroup
           value={how}

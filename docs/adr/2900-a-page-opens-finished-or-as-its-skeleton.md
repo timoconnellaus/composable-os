@@ -28,7 +28,7 @@ pack's screen had the same fault.
    choice. It would name each read a second time, with its input, and fall out of step with the
    block. No effect runs and nothing is written, so finding the reads changes nothing.
 3. **A screen's shape is declared.** `skeleton` in the pack's manifest (`ScreenSpec`), one of
-   `board`, `table`, `calendar`, `form`, `record`, `cards` and `list`, drawn by one shared part,
+   `board`, `table`, `calendar`, `form`, `record`, `cards`, `stack` (cards one under another) and `list`, drawn by one shared part,
    `PageSkeleton`. A screen without one fails the extension check and the app's build, as one
    without a width does (ADR 1316). A screen drawn inside another page (Today, a record's tab)
    fetches its reads the same way and shows a shorter skeleton (`inPage`).

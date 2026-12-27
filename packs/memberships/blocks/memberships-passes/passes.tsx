@@ -145,7 +145,7 @@ export function Passes({
       />
     );
   }
-  if (isPending) return <PageSkeleton inPage shape="cards" label="the passes" />;
+  if (isPending) return <PageSkeleton inPage shape="stack" label="the passes" />;
   if (error || !data) return <FieldError>We could not load the passes.</FieldError>;
   const passTypes = data.passTypes.filter((type) => showsWho(type.who));
   if (!passTypes.length) return <EmptyState title="No passes are on sale yet." />;

@@ -138,7 +138,7 @@ function ConfirmPanel({
       </View>
     );
   }
-  if (mine.isPending) return <PageSkeleton inPage shape="cards" label="whether to confirm it" />;
+  if (mine.isPending) return <PageSkeleton inPage shape="cards" label="your confirmation" />;
   if (mine.error) {
     return (
       <Text tone="danger" accessibilityRole="alert">
@@ -227,6 +227,7 @@ export function ProcedureScreen({
   if (answer.isPending)
     return (
       <View style={styles.page}>
+        {onBack ? <Button label="All procedures" quiet onPress={onBack} /> : null}
         <PageSkeleton shape="record" label="the procedure" />
       </View>
     );

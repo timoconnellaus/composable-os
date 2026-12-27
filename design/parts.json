@@ -5140,6 +5140,15 @@
         },
         {
           "values": {
+            "shape": "stack"
+          },
+          "props": {
+            "shape": "stack",
+            "label": "Pipelines"
+          }
+        },
+        {
+          "values": {
             "shape": "list"
           },
           "props": {
