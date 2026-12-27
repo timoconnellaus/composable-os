@@ -445,7 +445,7 @@ test("the desk cancels a place from a class's sheet, and books someone onto its 
   await expect(sheet.getByText(first.name)).toBeVisible();
   // Beside the panel the week stays readable at a laptop's width (the owner, 2026-12-18): its title
   // on one line, and nothing on a class cut off.
-  const title = week.getByRole("heading", { name: /^Week of/ });
+  const title = week.getByTestId("page-header").getByText(/^Week of/);
   expect(
     await title.evaluate((h) => h.clientHeight / Number.parseFloat(getComputedStyle(h).lineHeight)),
   ).toBeLessThan(1.5);

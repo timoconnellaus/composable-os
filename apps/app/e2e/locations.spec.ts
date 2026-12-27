@@ -25,7 +25,8 @@ interface Shown {
 
 /** Every plan answered: `no` for one, yes for the rest (the database is shared). */
 async function answerPlans(page: Page, no: string) {
-  const add = page.getByRole("button", { name: "Add", exact: true });
+  // The page's own, not the menu's Add.
+  const add = page.locator("#main").getByRole("button", { name: "Add", exact: true });
   await expect(add).toBeDisabled();
   for (const group of await page.getByRole("radiogroup").all()) {
     const name = await group.getAttribute("aria-label");

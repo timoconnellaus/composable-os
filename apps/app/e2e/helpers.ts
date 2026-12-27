@@ -113,7 +113,7 @@ const holding = (tabs: MenuTab[], route: string) =>
 export async function openPlace(page: Page, place: string, tab?: string): Promise<void> {
   const { places, side } = await surface<{
     places: { key: string; tabs: MenuTab[] }[];
-    side: { areas: { key: string; pages: MenuPage[] }[] };
+    side: { areas: { key: string; pages: MenuPage[] }[]; more: boolean };
   }>(page.request, "places.mine", {});
   const tabs = places.find((p) => p.key === place)?.tabs ?? [];
   const route = (tab ? tabs.find((t) => t.label === tab) : tabs[0])?.parts[0]?.route;
@@ -122,12 +122,16 @@ export async function openPlace(page: Page, place: string, tab?: string): Promis
   const to = area?.pages.find((p) => holding(p.tabs, route));
   if (!area || !to) throw new Error(`the side menu has no page for ${route}`);
 
-  if (isPhone(page)) {
+  if (isPhone(page) && side.more) {
     await byName(page, "part:foot-menu").click();
     const menu = byName(page, "part:phone-menu");
     const many = area.pages.length > 1;
     await byName(menu, many ? `part:menu-page-${to.key}` : `part:menu-area-${area.key}`).click();
     await expect(menu).toHaveCount(0);
+  } else if (isPhone(page)) {
+    // Everything they have is along the foot, which then has no Menu.
+    await byName(page, `part:foot-${area.key}`).click();
+    if (area.pages.length > 1) await byName(page, `part:row-page-${to.key}`).click();
   } else {
     const line = byName(page, `part:side-area-${area.key}`);
     await expect(line).toBeVisible({ timeout: 30_000 });

@@ -2,7 +2,7 @@
 // queued are approved or rejected whole or item by item, dependency cascades and out-of-order
 // refusals are shown, the count on Today follows, and records show pending-change badges.
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { expectNoHorizontalScroll, isPhone, open, waitingOnToday } from "./helpers.ts";
+import { expectNoHorizontalScroll, open, waitingOnToday } from "./helpers.ts";
 import { type SeededSet, seedChangeSet } from "./mcp.ts";
 
 /**
