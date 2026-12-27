@@ -1,6 +1,6 @@
 # A coach who's used a spreadsheet for 10 years never opens it again after one day
 
-**The idea.** Take away every reason to go back. Drop in every old file at once and each becomes a program. It takes a sheet's keys, but a cell knows that `4x8 100` is sets, reps and kg. The old sheet stays as a tab beside its program, and any exercise or weight that didn't come across is listed under "to check". Seven ideas were weighed first (IDEAS.md); a faster empty builder lost, because the ten years of programs would still be in the sheet.
+**The idea.** Take away every reason to go back. Drop in every old file at once and each becomes a program. It takes a sheet's keys, but a cell knows that `4x8 100` is sets, reps and kg. The old sheet stays as a tab beside its program, and any exercise or weight that didn't come across is listed under "to check". Seven ideas were weighed first; a faster empty builder lost, because the ten years of programs would still be in the sheet.
 
 **Does it meet the prompt?** Not proven: only a coach's real day can show that. What was measured, by script with real clicks and keys in Chromium:
 

@@ -2,7 +2,7 @@
 
 **The idea.** The page is never empty. New program opens with all 12 weeks already written in grey. The coach goes down the lines once: Enter keeps a line, two or three letters change it, → offers another exercise like it, ⌫ drops it. Each line settled writes all 12 weeks, with its climb and its lighter week. Change a day's first lift and the grey lines under it change to suit.
 
-Twelve weeks is about 190 boxes and 16 exercises. In 60 seconds there is time for about 45 decisions, so only the exercises can be decided one by one. Eight ideas were weighed (`src/ideas.txt`); a faster grid came to about 4 minutes and one line of typing per exercise to about 110 seconds.
+Twelve weeks is about 190 boxes and 16 exercises. In 60 seconds there is time for about 45 decisions, so only the exercises can be decided one by one. Eight ideas were weighed; a faster grid came to about 4 minutes and one line of typing per exercise to about 110 seconds.
 
 **Measured.** Real key presses in Chromium, slowed to 0.25 s a key and 1.35 s a decision. Three days, 12 weeks.
 

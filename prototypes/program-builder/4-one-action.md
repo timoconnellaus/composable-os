@@ -4,7 +4,7 @@
 
 **Ideas weighed.** (1) Type a sentence for each change: about 30 presses, and you must know the words. (2) Select, then a toolbar: two actions. (3) A dial that sets the reach first: you forget where it is set. (4) Every edit spreads to all weeks: surprising, and exceptions take a second action. (5) Edit one week, then "do the same to the rest?": two actions. (6) A program made of formulas: the first exception breaks it. (7) Draw the load curve: only good for weight. (8) **One sheet where every total can be edited.** Built.
 
-**Measured** (Playwright, Chromium, 1440x900, real clicks and keys; `src/measure.mjs`)
+**Measured** (Playwright, Chromium, 1440x900, real clicks and keys)
 - 24 kinds of whole-program change: 24 of 24 took one action, and 24 of 24 came back exactly with one key (Z).
 - 12 of the 24 are one click or one drag. The middle one is 2 presses, the longest 29 (typing a warm-up).
 - A mistake found five changes later: click the cell, press X. That is a click and a key, not one key, unless the cell is already selected.
