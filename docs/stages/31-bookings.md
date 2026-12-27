@@ -1246,6 +1246,12 @@ Decision 11 is amended: a no-show, and a late cancel, may now cost a fee, use on
 and count towards a stop on booking ahead ([stage 164](164-late-cancels-and-no-shows.md), ADRs 2240 to
 2242). All of it is off until a business sets it, and staff can let anyone off.
 
+**Amended 2026-12-26 (stage 165, [ADR 2250](../adr/2250-a-free-place-is-given-asked-about-or-anyones.md))**:
+decision 4 (the first on the waitlist is booked in) and decision 6 (a freed place goes to the
+waitlist) are now what a gym starts with, and it may choose to ask the next person or tell everyone.
+Where everyone is told, no place is kept for the waitlist. See
+[stage 165](165-waitlist-your-way.md).
+
 ## Sources
 Read 2026-11-22, all in this repository: ADRs 0404, 0425, 0430 to 0437, 0449, 0460, 0477 and
 0487; stages 26, 27, 32 (32b and the interview's answers), 41 and 42; `packages/core/src/capacity/`

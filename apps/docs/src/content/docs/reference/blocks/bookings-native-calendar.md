@@ -28,6 +28,7 @@ Through its hooks; the host decides what each caller may do.
 - [`x.bookings.book`](/packs/bookings/tools/#book)
 - [`x.bookings.cancel`](/packs/bookings/tools/#cancel)
 - [`x.bookings.leaveWaitlist`](/packs/bookings/tools/#leavewaitlist)
+- [`x.bookings.answerFreePlace`](/packs/bookings/tools/#answerfreeplace)
 - [`x.bookings.joinLink`](/packs/bookings/tools/#joinlink)
 - [`x.bookings.going`](/packs/bookings/tools/#going)
 - [`x.bookings.repeats`](/packs/bookings/tools/#repeats)

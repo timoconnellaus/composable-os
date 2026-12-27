@@ -180,6 +180,7 @@ import { userPlaceOperations } from "./user-places.ts";
 import { viewOperations } from "./view.ts";
 import { voiceOperations } from "./voice.ts";
 import { waitlistOperations } from "./waitlist.ts";
+import { waitlistOfferOperations } from "./waitlist-offers.ts";
 
 // biome-ignore format: one spread per line keeps parallel additions conflict-free.
 export const coreOperations = [
@@ -347,6 +348,7 @@ export const coreOperations = [
   ...allowanceOperations,
   ...bringOperations,
   ...waitlistOperations,
+  ...waitlistOfferOperations,
   ...repeatOperations,
   ...agreementOperations,
   ...agreementAcceptanceOperations,

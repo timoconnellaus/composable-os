@@ -30,7 +30,16 @@ export interface OtherNumber {
   /** The dialog's title: what the number is ("Booking opens"). */
   title: string;
   /** What it counts: `minutes` is asked in minutes, hours or days; `clock` is a time of day. */
-  unit: "days" | "minutes" | "classes" | "places" | "count" | "percent" | "money" | "clock";
+  unit:
+    | "days"
+    | "minutes"
+    | "classes"
+    | "places"
+    | "people"
+    | "count"
+    | "percent"
+    | "money"
+    | "clock";
   min: number;
   max: number;
   /** The steps between allowed numbers (1 when left out). */
@@ -94,6 +103,7 @@ function OtherDialog({
     days: t("gym.classSettings.other.days"),
     minutes: t("gym.classSettings.other.howLong"),
     classes: t("gym.classSettings.other.classes"),
+    people: t("gym.classSettings.other.people"),
     count: t("gym.classSettings.other.count"),
     places: t("gym.classSettings.other.places"),
     percent: t("gym.classSettings.other.percent"),
@@ -183,6 +193,37 @@ function OtherDialog({
         </Form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** A choice of words inside a sentence, for a rule that holds one of a few. */
+export function WordPick({
+  label,
+  value,
+  choices,
+  none,
+  onPick,
+}: {
+  label: string;
+  value: string | null;
+  choices: readonly RuleChoice[];
+  /** The words for no value of its own, picked as ""; left out, there is always one. */
+  none?: string;
+  onPick: (value: string) => void;
+}) {
+  return (
+    <SettingChoice
+      aria-label={label}
+      value={value || NONE}
+      onValueChange={(next) => onPick(next === NONE ? "" : next)}
+    >
+      {none === undefined ? null : <SelectItem value={NONE}>{none}</SelectItem>}
+      {choices.map((choice) => (
+        <SelectItem key={choice.value} value={choice.value}>
+          {choice.label}
+        </SelectItem>
+      ))}
+    </SettingChoice>
   );
 }
 

@@ -5,7 +5,8 @@
 // free, and one booked every week can be skipped or stopped (.kim/mockups/gym/classes/, "intime" and
 // "rep-one"). Whether a cancel is in time, and whether a cancelled place can be had back, is the
 // host's answer. A class joined online has its link here once it is open, and one the business
-// cancelled what it wrote for its members (stage 154).
+// cancelled what it wrote for its members (stage 154). While they wait, it says where they are in
+// line, and asks about a place that came free (stage 165, .kim/mockups/gym/classes, "ask").
 import {
   CALENDAR_SAYS,
   type CalendarEntry,
@@ -14,6 +15,7 @@ import {
   type PayInApp,
 } from "@composable-os/client";
 import {
+  askFacts,
   type BookingsHooks,
   cancelledWords,
   classPaidWords,
@@ -29,7 +31,7 @@ import {
   useBring,
   useWeeklyBooking,
   type WeeklyBooking,
-  waitlistPlace,
+  waitingNotice,
   weekdayName,
   weekOf,
   whereLabel,
@@ -37,6 +39,7 @@ import {
 import { t } from "@composable-os/pack-bookings/messages";
 import { useEffect, useState } from "react";
 import { WhatToBring } from "../bookings-native-parts/what-to-bring.tsx";
+import { useAnswerPlace } from "../bookings-native-timetable/answer-place.ts";
 import { toPayFor } from "../bookings-native-timetable/bookings-screen.tsx";
 import { useBookingCancel } from "../bookings-native-timetable/cancel-booking.ts";
 import { useClassLink, useClock, withLink } from "../bookings-native-timetable/class-link.tsx";
@@ -56,6 +59,7 @@ export type BookingPageHooks = Pick<
   | "useBook"
   | "useCancel"
   | "useLeaveWaitlist"
+  | "useAnswerFreePlace"
   | "useJoinLink"
   | "useChangeOptions"
   | "useChange"
@@ -85,19 +89,16 @@ function factsOf(
     },
     {
       label: t("gym.bookings.yourPlace"),
-      value: waiting
-        ? waitlistPlace(booking.position)
-        : joining
-          ? t("gym.classes.joiningOnline")
-          : null,
+      value: joining ? t("gym.classes.joiningOnline") : null,
     },
     {
       label: t("gym.classes.online"),
       value: booking?.online && linkLine(booking.online, booking.timeZone, now),
     },
+    ...(booking ? askFacts(booking) : []),
     { label: t("gym.repeat.repeats"), value: repeat && everyDay(repeat) },
     { label: t("gym.app.booking.freeToChange"), value: booking && freeToChangeLabel(booking) },
-    // "Came", "Missed", "Cancelled": what the waitlist's place has not said already.
+    // "Came", "Missed", "Cancelled": what being in line has not said already.
     { label: entry?.label ?? "", value: entry && !waiting ? entryState(entry) : null },
   ];
   return facts.filter((fact): fact is EntryFact => Boolean(fact.value));
@@ -159,6 +160,14 @@ export function BookingPage({
     },
   });
 
+  const answering = useAnswerPlace({
+    bookings,
+    onRefused: () => {
+      void mine.refetch?.();
+      refresh();
+    },
+    onDone: (_was, { said }) => done({ message: said }),
+  });
   const [changing, setChanging] = useState(false);
   const found = weekOf(bookings.useRepeats().data?.repeats, id);
   const steps = useWeeklyBooking({ useState }, bookings, {
@@ -285,12 +294,16 @@ export function BookingPage({
           ...phone.rows,
         ]}
         toast={phone.said}
+        notice={booking?.state === "waiting" && !cancelledClass ? waitingNotice(booking) : null}
         problem={
           booking && cancelledClass
             ? cancelledWords(booking)
-            : ((booking && cancelling.problemOf(booking)) ?? steps.problem)
+            : ((booking && (answering.problemOf(booking) ?? cancelling.problemOf(booking))) ??
+              steps.problem)
         }
-        {...(booking && !cancelledClass ? withLink(footOf(booking), link) : {})}
+        {...(booking && !cancelledClass
+          ? withLink(answering.footOf(booking, bring.ready) ?? footOf(booking), link)
+          : {})}
       >
         {booking ? (
           <WhosGoing

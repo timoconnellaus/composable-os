@@ -75,7 +75,9 @@ Each is a test.
 3. Letting off takes back the fee, the visit and the count, before the payment and after it (then as
    credit).
 4. Three misses put somebody on hold. They are told until when, and it lifts by itself.
-5. Cancelling a class that came from the waitlist 2 hours before it starts costs nothing.
+5. Cancelling a class that came from the waitlist 2 hours before it starts costs nothing. (Amended in
+   [stage 165](165-waitlist-your-way.md): where the business gives such a person a set time to cancel
+   for free, it costs nothing inside that time, and is late after it.)
 6. A business that has set nothing charges nothing and stops nobody.
 7. A customer reads the cost of their own bookings and their children's, and nobody else's.
 8. A coach without the front desk sees neither the list of misses nor "Let off".

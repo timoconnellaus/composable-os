@@ -10,6 +10,7 @@ import {
   type OutsideInvocationContext,
   refreshSchemaRegistry,
   runMissesDue,
+  runWaitlistDue,
 } from "@composable-os/core";
 import { env } from "@composable-os/db/testing/env";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -64,6 +65,7 @@ const NONE = {
   freeMissesEach: false,
   missedMost: null,
   exemptGivesBack: true,
+  dropFreeMinutes: null,
 };
 
 async function member(label: string, uses = 5) {
@@ -84,14 +86,14 @@ async function member(label: string, uses = 5) {
 }
 
 let type: string;
-async function klass(inMs: number, kind = type) {
+async function klass(inMs: number, kind = type, places = 10) {
   const startsAt = new Date(Date.now() + inMs).toISOString();
   return create(CLASS, {
     classType: kind,
     startsAt,
     endsAt: new Date(Date.parse(startsAt) + HOUR).toISOString(),
     timezone: ZONE,
-    places: 10,
+    places,
   });
 }
 
@@ -302,6 +304,73 @@ describe("until when", () => {
     await booked(who, id);
     const mine = await run<{ bookings: Record<string, unknown>[] }>("x.bookings.mine", {}, as(who));
     expect(mine.bookings[0]).toMatchObject({ cancelBy: until });
+  });
+});
+
+describe("a place that came from the waitlist after free cancelling ended", () => {
+  /** Somebody moved in from the waitlist two hours before, who is told of a $10 fee. */
+  async function movedIn(label: string) {
+    const holder = await member("holds");
+    const { who, left } = await member(label);
+    const classId = await klass(4 * HOUR, type, 1);
+    const held = await booked(holder.who, classId);
+    const joined = await run<Out>("x.bookings.book", { classId }, as(who));
+    expect(joined.result).toBe("waiting");
+    await cancel(holder.who, held, YES);
+    await runWaitlistDue(db);
+    const id = joined.bookingId as string;
+    const values = await get(BOOKING, id);
+    expect(values.state).toBe("booked");
+    return { who, left, id, classId, freeUntil: values.freeUntil as string | null };
+  }
+  const rules = { ...NONE, lateMinutes: 300, lateFee: 10, freeMisses: 0 };
+
+  it("is free to give back in the time they are given, and late after it", async () => {
+    await settings({ ...rules, dropFreeMinutes: 30 });
+    const inTime = await movedIn("intime");
+    const minutes = (Date.parse(String(inTime.freeUntil)) - Date.now()) / MINUTE;
+    expect(minutes).toBeGreaterThan(28);
+    expect(minutes).toBeLessThanOrEqual(30);
+    const mine = await run<{ bookings: Record<string, unknown>[] }>(
+      "x.bookings.mine",
+      {},
+      as(inTime.who),
+    );
+    expect(mine.bookings[0]).toMatchObject({ cancelBy: inTime.freeUntil });
+    const asked = await cancel(inTime.who, inTime.id);
+    expect(asked).toMatchObject({ state: "cancelled", late: false });
+    expect(asked.fee ?? null).toBeNull();
+    await cancel(inTime.who, inTime.id, { confirm: true, expect: "cancelled" });
+    await sweep(5 * HOUR);
+    expect((await get(BOOKING, inTime.id)).state).toBe("cancelled");
+    expect(await inTime.left()).toBe(5);
+    expect(await charges(inTime.who)).toEqual([]);
+
+    const after = await movedIn("after");
+    // As if they got in 31 minutes ago.
+    await rawSql.run(
+      "UPDATE x_bookings_booking SET promoted_at = ?, free_until = ? WHERE id = ?",
+      new Date(Date.now() - 31 * MINUTE).toISOString(),
+      new Date(Date.now() - MINUTE).toISOString(),
+      after.id,
+    );
+    expect(await cancel(after.who, after.id)).toMatchObject({
+      state: "late_cancelled",
+      cost: "fee",
+      fee: 1000,
+    });
+  });
+
+  it("costs nothing at all where the business gives them no time of their own", async () => {
+    await settings(rules);
+    const { who, left, id, freeUntil } = await movedIn("notime");
+    expect(freeUntil).toBeNull();
+    const asked = await cancel(who, id);
+    expect(asked.fee ?? null).toBeNull();
+    await cancel(who, id, { confirm: true, expect: asked.state });
+    await sweep(5 * HOUR);
+    expect(await left()).toBe(5);
+    expect(await charges(who)).toEqual([]);
   });
 });
 

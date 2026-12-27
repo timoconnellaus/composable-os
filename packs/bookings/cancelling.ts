@@ -29,6 +29,9 @@ export const lateFrom = {
   zone: "class.timezone",
 } satisfies WindowBound;
 
+/** The same for a booking: one moved in from the waitlist late may have longer (ADR 2253). */
+export const bookingLateFrom = { ...lateFrom, orLater: "freeUntil" } satisfies WindowBound;
+
 /** What a class booking costs from then on. Another kind of booking declares its own steps. */
 export const classCancelRule = {
   cancelled: "cancelled",
@@ -41,7 +44,7 @@ export const classCancelRule = {
   title: "class.title",
   steps: [
     {
-      from: lateFrom,
+      from: bookingLateFrom,
       costs: { field: "class.classType.afterFree", setting: "afterFree" },
       paidCosts: { setting: "payPerClassAfterFree" },
       fee: { field: "class.classType.lateFee", setting: "lateFee" },
@@ -262,7 +265,8 @@ export const cancelSettings = {
     label: "Give the class back when it doesn't count",
     description:
       "Whether the class comes back when a late cancel isn't their doing: someone else took the " +
-      "place, it came from the waitlist after cancelling closed, or the class was changed.",
+      "place, it came from the waitlist after cancelling closed (with no time of its own to cancel " +
+      "for free), or the class was changed.",
     default: true,
   },
 } as const;

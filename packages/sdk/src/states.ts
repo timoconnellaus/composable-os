@@ -131,6 +131,10 @@ export interface WindowNumberFrom {
  * move is refused. Every field a path passes through is this extension's own: a field of its
  * objects, or one it adds to another extension's object (`fields: { "deals.deal": … }`).
  *
+ * `orLater` (stage 165, ADR 2253) is a datetime field, named as `at` is: when it has a value later
+ * than the moment worked out, it is the moment. Somebody moved in from a waitlist close to a class
+ * is given until then to cancel for free. Empty, it changes nothing.
+ *
  * `nightBefore` is for something early in the day (stage 164, ADR 2241): what starts before
  * `startsBefore` (minutes from local midnight) has its moment at `at` the evening before, in place
  * of `minutesBefore`. Both numbers must have a value, from `field` or from `setting`. While the
@@ -143,6 +147,7 @@ export interface WindowBound {
   minutesBefore?: WindowNumber;
   nightBefore?: { startsBefore: NightNumber; at: NightNumber; unless?: string };
   zone?: string;
+  orLater?: string;
 }
 
 /** A clock time of `nightBefore`: the record's own field, else the extension's setting. */
@@ -237,7 +242,7 @@ export interface StatesSpec {
 const fieldName = z.string().max(40);
 const stateValue = z.string().min(1).max(100);
 const fieldPath = z.string().min(1).max(122);
-const windowNumber = (number: z.ZodNumber) =>
+export const windowNumber = (number: z.ZodNumber) =>
   z.union([
     number,
     fieldPath,
@@ -268,6 +273,7 @@ export const windowBoundSchema = z.union([
         .strict()
         .optional(),
       zone: fieldPath.optional(),
+      orLater: fieldPath.optional(),
     })
     .strict(),
 ]);
@@ -765,6 +771,7 @@ export function windowChecks(
       contract(`${path}.atMinute.held`, "What a person holds gives days and minutes, not a time");
     }
     if (b.zone !== undefined) checkPath(b.zone, `${path}.zone`, "timezone");
+    if (b.orLater !== undefined) checkPath(b.orLater, `${path}.orLater`, "datetime");
   };
   const checkWindow = (window: MoveWindow | undefined, path: string) => {
     for (const end of ["from", "until"] as const) {

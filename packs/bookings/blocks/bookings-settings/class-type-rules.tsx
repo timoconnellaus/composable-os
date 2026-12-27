@@ -11,6 +11,7 @@ import {
   needsIn,
   needsStored,
   numberOf,
+  wayOf,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { PlusIcon } from "lucide-react";
@@ -32,15 +33,19 @@ import { SettingChoice, SettingLine } from "../ui-setting-sentence/setting-sente
 import { type AtLocations, type LocationHooks, RulesAt, useAtLocations } from "./at-locations.tsx";
 import { AfterLine, FeePick, FeeWarning, NightLine } from "./cancel-rules.tsx";
 import {
+  AnswerLine,
   BeforePick,
   beforeWord,
   CancelLine,
+  MostWaitingLine,
   type NumberRule,
   OpensAtPick,
   OpensPick,
   PriceLine,
   ReminderLine,
-  WaitlistLine,
+  StopsAt,
+  StopsPick,
+  WayPick,
 } from "./rule-lines.tsx";
 
 type Hooks = Pick<
@@ -74,7 +79,7 @@ function Rule({
   at,
   currency,
 }: {
-  name: Sentence;
+  name: Exclude<Sentence, "waitlistWay">;
   rule: NumberRule;
   /** The time the night before, which the night before's sentence holds too. */
   night: NumberRule;
@@ -171,8 +176,20 @@ function Rule({
         </>
       );
     }
+    case "answerMinutes":
+      return <AnswerLine rule={rule} before={t("gym.classSettings.waitlist.answerAlone")} />;
     case "promotionMinutes":
-      return <WaitlistLine rule={rule} at={at} />;
+      return (
+        <>
+          <SettingLine>
+            <span>{t("gym.classSettings.waitlist.runs")}</span>
+            <StopsPick rule={rule} />
+          </SettingLine>
+          <StopsAt rule={rule} at={at} />
+        </>
+      );
+    case "waitlistMost":
+      return <MostWaitingLine rule={rule} />;
     case "reminderMinutes":
       return <ReminderLine rule={rule} at={at} />;
     default:
@@ -203,7 +220,8 @@ function Rules({ bookings, classTypeId }: { bookings: Hooks; classTypeId: string
   if (type.isPending) return <PageSkeleton inPage shape="form" />;
   if (!type.data) return <FieldError>{t("gym.classSettings.notRead")}</FieldError>;
   const values: Record<string, unknown> = { ...type.data.values, ...picked };
-  const has = (name: ClassTypeRule) => values[name] !== null && values[name] !== undefined;
+  // A choice of words taken away is held as an empty one.
+  const has = (name: ClassTypeRule) => (values[name] ?? "") !== "";
   const shown = SENTENCES.filter(
     (name) =>
       has(name) ||
@@ -238,29 +256,42 @@ function Rules({ bookings, classTypeId }: { bookings: Hooks; classTypeId: string
         {shown.length === 0 && (
           <p className="py-1.5 text-sm text-muted-foreground">{t("gym.classType.usual")}</p>
         )}
-        {shown.map((name) => (
-          <Rule
-            key={name}
-            name={name}
-            at={at}
-            lastFee={name === lastFee}
-            currency={currency.data?.baseCurrency ?? null}
-            rule={{
-              value: numberOf(values[name]),
-              none: t("gym.classSettings.asUsual"),
-              onPick: (value) => void pick(name, value),
-            }}
-            night={{
-              value: numberOf(values.nightCutoffMinute),
-              none: t("gym.classSettings.asUsual"),
-              onPick: (value) => void pick("nightCutoffMinute", value),
-            }}
-            after={{
-              value: typeof values.afterFree === "string" ? values.afterFree || null : null,
-              onPick: (value) => void pick("afterFree", value),
-            }}
-          />
-        ))}
+        {shown.map((name) =>
+          name === "waitlistWay" ? (
+            <SettingLine key={name}>
+              <span>{t("gym.classSettings.waitlist.freed")}</span>
+              <WayPick
+                rule={{
+                  value: wayOf(values.waitlistWay),
+                  none: t("gym.classSettings.asUsual"),
+                  onPick: (value) => void pick(name, value),
+                }}
+              />
+            </SettingLine>
+          ) : (
+            <Rule
+              key={name}
+              name={name}
+              at={at}
+              lastFee={name === lastFee}
+              currency={currency.data?.baseCurrency ?? null}
+              rule={{
+                value: numberOf(values[name]),
+                none: t("gym.classSettings.asUsual"),
+                onPick: (value) => void pick(name, value),
+              }}
+              night={{
+                value: numberOf(values.nightCutoffMinute),
+                none: t("gym.classSettings.asUsual"),
+                onPick: (value) => void pick("nightCutoffMinute", value),
+              }}
+              after={{
+                value: typeof values.afterFree === "string" ? values.afterFree || null : null,
+                onPick: (value) => void pick("afterFree", value),
+              }}
+            />
+          ),
+        )}
         {save.error || at.error ? <FieldError>{t("gym.classSettings.notSaved")}</FieldError> : null}
         {left.length > 0 && (
           <DropdownMenu>

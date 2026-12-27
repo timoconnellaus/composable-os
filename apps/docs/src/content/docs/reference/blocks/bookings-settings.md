@@ -6,7 +6,7 @@ editUrl: false
 
 What cancelling late and not turning up cost, as sentences (stage 164, ADRs 2240 to 2242; the mock-up .kim/mockups/gym/classes, `set`, `set-fee` and `set-stop`). Fees and stops start off and are behind a "+". The host works out every cost, count and stop; nothing here decides one.
 
-<img class="cos-screen" src="/screens/bookings-settings.png" alt="bookings-settings, drawn with dummy data" width="1100" height="2631" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/bookings-settings.png" alt="bookings-settings, drawn with dummy data" width="1100" height="2671" loading="lazy" decoding="async" />
 
 Drawn with dummy data.
 

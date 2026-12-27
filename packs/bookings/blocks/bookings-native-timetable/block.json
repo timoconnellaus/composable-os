@@ -12,6 +12,8 @@
     "x.bookings.takeBackAsk",
     "x.bookings.cancel",
     "x.bookings.leaveWaitlist",
+    "x.bookings.answerFreePlace",
+    "x.bookings.tellMeIfPlaceOpens",
     "x.bookings.repeatFor",
     "x.bookings.repeatSet",
     "x.bookings.repeatSkip",
@@ -39,6 +41,7 @@
     "order.letGo"
   ],
   "files": [
+    "answer-place.ts",
     "timetable-screen.tsx",
     "timetable-view.tsx",
     "filter-sheet.tsx",

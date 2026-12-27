@@ -492,3 +492,10 @@ The fee and the credit the host writes on a late cancel or a no-show (`missFee`,
 in an email about that booking, though the host wrote them. They are worked out from settings only a person
 may change, which the contract check of `cancelRule` now requires, and nobody else can write them. One an
 AI's cancel led to is still held.
+
+## Amended 2026-12-26: the two times of a waitlist (stage 165, [ADR 2250](2250-a-free-place-is-given-asked-about-or-anyones.md))
+
+Until when a place is kept for somebody asked, and until when they may cancel for free, are worked
+out by the host from lengths of time only a person can set (the contract check refuses others). Read
+from the waiting record itself, they stand in routine mail. Any other value the host wrote is held
+as before.

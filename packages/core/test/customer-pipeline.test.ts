@@ -293,7 +293,9 @@ describe("default closed (criterion 1)", () => {
       "subscription.quote",
       "subscription.resume",
       "subscription.start",
+      // Stage 165 (ADR 2250): a waiter's own yes or no to a place that came free.
       "subscription.startInApp",
+      "waitlist.answer",
       // Stage 31a step 5 (ADR 0520): a waiter's own place in the queue.
       "waitlist.position",
       // Stage 179 (ADR 2392): numbers the business states in its own words (free cancel time).
@@ -901,6 +903,8 @@ describe("the closed handler context (ADR 0413)", () => {
       "subscription.startInApp",
       // The check-in tablet (stage 169, ADR 2293): who a code is, their visit and their booking.
       "visit.arrive",
+      // Stage 165 (ADR 2250): writes as the host, after the seam shows the waiter's own booking.
+      "waitlist.answer",
       // Stage 31a step 5 (ADR 0520): counts the class's waiters after the seam shows the booking.
       "waitlist.position",
       // Stage 179 (ADR 2392): the settings a pack lets its business's words state, read as words.
