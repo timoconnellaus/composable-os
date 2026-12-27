@@ -30,7 +30,7 @@ import { leavingPublishWrites } from "../records/publish.ts";
 import { recordFileWrites } from "../records/record-files.ts";
 import { assertSlugsFree, redirectWrites } from "../records/slug.ts";
 import { resolveStateRequest } from "../records/states.ts";
-import { queueStillInState } from "../records/still-in-state.ts";
+import { queueStillInState, queueUnchangedSince } from "../records/still-in-state.ts";
 import { type Mover, type TransitionOutcome, transitionTimeline } from "../records/transitions.ts";
 import { guardedStateTools } from "../records/trash-states.ts";
 import { assertUnique, foldUniqueValues } from "../records/unique.ts";
@@ -129,6 +129,8 @@ export async function updateRecord(
     from?: string | undefined;
     /** Write only while the record is still in this state, without moving it (ADR 0865). */
     while?: string | undefined;
+    /** Write only on the record as it was read: its `updatedAt` then (ADR 0865, amended). */
+    unchangedSince?: string | undefined;
     /** A series or closure change moving or cancelling records with places taken: their count. */
     recurringConfirm?: number | undefined;
     /** A series change applies from this local date (`recurring.change { from }`). */
@@ -169,6 +171,8 @@ export async function updateRecord(
   if (options.from !== undefined) assertMovesFrom(object, before.values, asked, options.from);
   if (options.while !== undefined)
     await assertStillIn(ctx, object, id, before.values, asked, options.while);
+  if (options.unchangedSince !== undefined)
+    assertUnchangedSince(ctx, object, id, before.updatedAt, options.unchangedSince);
   // A field locked in the record's state (ADR 0865) changes only by its extension's own code.
   await assertUnlocked(ctx, object, id, before.values, foldUniqueValues(object, asked), by);
   assertMayChangeGatedStages(ctx, object, by);
@@ -576,6 +580,32 @@ async function assertStillIn(
   ctx.write(guardStatement("unmoved", object.name, id, Number(row?.n ?? 0)));
   // And a move that committed between the read of `stored` and that count.
   queueStillInState(ctx, object, id, current);
+}
+
+/**
+ * `record.update { unchangedSince }` (ADR 0865, amended): the record is as it was when the caller
+ * read it, now and at commit. For an extension's records: a core record's stamp does not move when
+ * only an extension's fields on it are written, so it cannot answer the question.
+ */
+function assertUnchangedSince(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  id: string,
+  updatedAt: string | null,
+  since: string,
+): void {
+  if (isCoreObject(object.name)) {
+    throw new ValidationError(`"unchangedSince" is for an extension's records`, {
+      field: "unchangedSince",
+    });
+  }
+  if (updatedAt !== since) {
+    throw new ConflictError(
+      `${object.label} has changed since it was read, so nothing was saved. Look again.`,
+      { reason: "changed_meanwhile", updatedAt },
+    );
+  }
+  queueUnchangedSince(ctx, object, id, since);
 }
 
 /**

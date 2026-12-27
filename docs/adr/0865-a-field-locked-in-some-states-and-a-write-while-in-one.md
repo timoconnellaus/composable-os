@@ -61,3 +61,19 @@ retag test fails.
   reported `invalid` with the reason, in the dry run and the real run, and the other rows are
   written. Any other refusal of a row's update still refuses the call whole, as before: some rules
   count every row of the call together (the follower limit, ADR 0841).
+
+## Amended 2026-12-27, for the program builder's saves (issue #1413)
+- **`record.update { unchangedSince: <updatedAt> }`**: write only on the record as it was read. A
+  screen that saves a whole document (a program's layout) from a copy it holds would otherwise put
+  that copy over what another tab or person has saved since. Refused as a conflict (`reason:
+  "changed_meanwhile"`) when the record's `updatedAt` is another, writing nothing.
+- **Held at commit.** The batch locks the row and reads its stamp again, so of two such writes
+  made at once one is made and the other refused (`moved_meanwhile`, the `unmoved` guard's answer).
+- **An extension's records only.** A core record's `updatedAt` does not move when only an
+  extension's fields on it are written, so `unchangedSince` on one is refused (`invalid_input`).
+- It is asked for by the caller, not held on every write: a tool that sets one field should not
+  fail because another was changed.
+- Two writes in the same millisecond share a stamp, so a copy read between them is not told apart.
+  No screen reads, edits and saves inside one.
+
+Proof: `packages/core/test/unmoved-guard-race.test.ts`, "`unchangedSince`".

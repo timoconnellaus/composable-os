@@ -169,6 +169,17 @@ export const recordUpdate = defineOperation({
           "that holds only in one state (why an item is out of service). Refused as a conflict " +
           "(reason not_in_position) when it is elsewhere, and when it moves before the write commits.",
       ),
+    unchangedSince: z
+      .string()
+      .min(1)
+      .max(64)
+      .optional()
+      .describe(
+        "Only write if nobody has changed the record since you read it: the updatedAt it was read " +
+          "with. For a write that replaces a whole document made from that copy. An extension's " +
+          "records only. Refused as a conflict (reason changed_meanwhile or moved_meanwhile): " +
+          "read the record again, bring your change to it and write that.",
+      ),
   }),
   output: recordWriteSchema,
   permission: "records:write",
@@ -178,6 +189,7 @@ export const recordUpdate = defineOperation({
     await updateRecord(ctx, object, input.id, input.values, {
       from: input.from,
       while: input.while,
+      unchangedSince: input.unchangedSince,
     });
     const warnings = warningsOf(ctx, object.name, input.id);
     return ctx.afterCommit(() => withWarnings(ctx, object, input.id, warnings));
