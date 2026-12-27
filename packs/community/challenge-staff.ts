@@ -656,7 +656,7 @@ export const givePrizes = defineTool({
         continue;
       }
       try {
-        await ctx.ops.call("credit.give", {
+        await ctx.ops.call("credit.giveForTool", {
           personId,
           amount: Math.round((c.prizeCredit ?? 0) * 10 ** currencyDigits(settings.baseCurrency)),
           why: `Finished ${c.name}`,
@@ -669,10 +669,37 @@ export const givePrizes = defineTool({
         }
         // Not given after all, so not written down as given.
         await mark({ prizeAt: null, prizeBy: null });
-        not(entryId, error instanceof Error ? error.message : "The credit wasn't given");
+        not(
+          entryId,
+          codeOf(error) === "forbidden"
+            ? "You can't give credit. Ask an admin to press Give."
+            : error instanceof Error
+              ? error.message
+              : "The credit wasn't given",
+        );
       }
     }
     return out;
+  },
+});
+
+export const undoPrize = defineTool({
+  description:
+    "Writes a prize down as not given after all: Give was pressed for the wrong person, or an " +
+    "admin said no to the credit. Credit already on their account stays there until someone takes " +
+    "it back (credit.takeBack).",
+  input: z.object({ entryId: id }),
+  output: z.object({ entryId: z.string() }),
+  risk: "write",
+  humanOnly: true,
+  async handler(input, ctx) {
+    await read(ctx, ENTRY, input.entryId);
+    await ctx.ops.call("record.update", {
+      object: ENTRY,
+      id: input.entryId,
+      values: { prizeAt: null, prizeBy: null },
+    });
+    return { entryId: input.entryId };
   },
 });
 

@@ -46,6 +46,7 @@ import {
   saveChallenge,
   shoutOutChallenge,
   takeOutOfChallenge,
+  undoPrize,
 } from "./challenge-staff.ts";
 import {
   challenge,
@@ -148,12 +149,13 @@ export default defineExtension({
       "circle.replies",
       "circle.standing",
       "content.list",
-      "credit.give",
+      "credit.giveForTool",
       "notification.send",
       "order.letGo",
       "order.startHeld",
       "public.list",
       "settings.get",
+      "settings.timezone",
       "tally.board",
       "tally.list",
       "tally.mine",
@@ -692,6 +694,7 @@ export default defineExtension({
     putCountRight,
     messageChallenge,
     givePrizes,
+    undoPrize,
     shoutOutChallenge,
   },
   automations: {

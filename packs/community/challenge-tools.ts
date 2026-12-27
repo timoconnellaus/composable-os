@@ -8,7 +8,6 @@ import {
   addDays,
   agesRefusal,
   agesRefusalOf,
-  businessZone,
   dateIn,
   defineTool,
   type ExtensionContext,
@@ -85,6 +84,10 @@ export function challengeOf({ id: challengeId, values: v }: HostRecord) {
     shoutOut: v.shoutOut === true,
   };
 }
+
+/** The business's time zone, in which its days begin: what a customer's tool may ask. */
+const zoneOf = async (ctx: ExtensionContext) =>
+  (await ctx.ops.call<{ timezone: string }>("settings.timezone", {})).timezone;
 
 interface OwnTally {
   id: string;
@@ -198,7 +201,7 @@ export const challenges = defineTool({
   risk: "read",
   audiences: customer,
   async handler(_input, ctx) {
-    const today = dateIn(new Date(), await businessZone(ctx));
+    const today = dateIn(new Date(), await zoneOf(ctx));
     const [page, entries] = await Promise.all([
       ctx.ops.call<Page & { currency?: string | null }>("my.list", {
         object: CHALLENGE,
@@ -316,7 +319,7 @@ export const challenge = defineTool({
       }),
       entriesOf(ctx, input.challengeId),
       talliesOf(ctx, [input.challengeId], 5),
-      businessZone(ctx),
+      zoneOf(ctx),
     ]);
     const today = dateIn(new Date(), zone);
     const { values: v } = record;
@@ -424,7 +427,7 @@ export const joinChallenge = defineTool({
       ctx.ops.call<HostRecord>("my.get", { object: CHALLENGE, id: input.challengeId }),
       entriesOf(ctx, input.challengeId),
       talliesOf(ctx, [input.challengeId]),
-      businessZone(ctx),
+      zoneOf(ctx),
     ]);
     const own = entries.get(record.id) ?? [];
     const shown = cardOf(record, tally, own, dateIn(new Date(), zone), null);
@@ -513,7 +516,7 @@ export const logNumber = defineTool({
     const [record, entries, zone] = await Promise.all([
       ctx.ops.call<HostRecord>("my.get", { object: CHALLENGE, id: input.challengeId }),
       entriesOf(ctx, input.challengeId),
-      businessZone(ctx),
+      zoneOf(ctx),
     ]);
     const c = challengeOf(record);
     if (c.counts !== "log") {

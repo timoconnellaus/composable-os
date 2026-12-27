@@ -475,7 +475,7 @@ describe("the board", () => {
     // Staff see everybody, and the last time each did something.
     expect((await everybody(of)).find((p) => p.person === quiet.personId)).toMatchObject({
       value: 4,
-      shoutOut: false,
+      shoutOut: null,
     });
   });
 
