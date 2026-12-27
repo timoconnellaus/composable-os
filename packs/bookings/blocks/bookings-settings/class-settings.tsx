@@ -52,6 +52,7 @@ import {
   PerClassLine,
   TooManyLines,
 } from "./cancel-rules.tsx";
+import { FreeClassRules } from "./free-class-rules.tsx";
 import { MakeUpRules, type MakeUpRulesProps } from "./make-up-rules.tsx";
 import { RulePick, WordPick } from "./rule-choice.tsx";
 import {
@@ -596,6 +597,19 @@ function Cancelling({ values, save, at, currency }: SectionProps) {
   );
 }
 
+function FreeClass({ values, save, makeUps }: SectionProps) {
+  return (
+    <Section label={t("gym.classSettings.section.freeClass")}>
+      <FreeClassRules
+        values={values}
+        save={save}
+        classTypes={makeUps.classTypes}
+        saveClassType={makeUps.saveClassType}
+      />
+    </Section>
+  );
+}
+
 function MakeUps({ values, save, makeUps }: SectionProps) {
   return (
     <Section label={t("gym.classSettings.section.makeUps")}>
@@ -1074,6 +1088,7 @@ function Emails({ values, save }: SectionProps) {
 /** The page's sections, in the order things happen; every setting of Bookings is in one. */
 export const SECTIONS: readonly { key: string; Section: ComponentType<SectionProps> }[] = [
   { key: "booking", Section: Booking },
+  { key: "freeClass", Section: FreeClass },
   { key: "cancelling", Section: Cancelling },
   { key: "makeUps", Section: MakeUps },
   { key: "waitlist", Section: Waitlist },

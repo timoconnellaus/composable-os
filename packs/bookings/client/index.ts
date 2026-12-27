@@ -54,6 +54,7 @@ import type {
   myCoachPage,
   myCoachPageSave,
 } from "../coach-pages.ts";
+import type { bookFree, freeClasses } from "../free-class.ts";
 import type {
   makeUpClasses,
   makeUpGive,
@@ -232,6 +233,8 @@ export type BookingsOperations = SigningOperations & {
   "x.bookings.findPeople": { kind: "query" } & Io<typeof findPeople>;
   // A drop-in (ADR 0560): the booking held with its order, then the provider's page (web only).
   "x.bookings.buy": { kind: "mutation" } & Io<typeof buy>;
+  "x.bookings.freeClasses": { kind: "query" } & Io<typeof freeClasses>;
+  "x.bookings.bookFree": { kind: "mutation" } & Io<typeof bookFree>;
   "order.checkout": {
     kind: "mutation";
     input: { id: string; token?: string; returnUrl: string };
@@ -459,6 +462,8 @@ export type RulePassed = Extract<BookForResult, { result: "confirm" }>["rules"][
 /** Someone in two classes at once. */
 export type Clash = Extract<Out<"x.bookings.classMove">, { result: "changed" }>["clashes"][number];
 export type BuyResult = Out<"x.bookings.buy">;
+/** The classes someone new can book free, and what the form asks (stage 187). */
+export type FreeClasses = Out<"x.bookings.freeClasses">;
 export type FoundPeople = Out<"x.bookings.findPeople">;
 export type MyCode = Out<"me.code">;
 
@@ -927,6 +932,8 @@ export const BOOKINGS_HOOKS_CALL = {
   useFindPeople: ["x.bookings.findPeople"],
   // Paying for one class (a drop-in): a purchase, so web only (native blocks are noPurchase).
   useBuy: ["x.bookings.buy", "order.checkout"],
+  useFreeClasses: ["x.bookings.freeClasses"],
+  useBookFree: ["x.bookings.bookFree"],
   useRoster: ["x.bookings.roster"],
   useMarkAttended: ["x.bookings.markAttended"],
   useUndoAttended: ["x.bookings.undoAttended"],
@@ -1206,6 +1213,14 @@ function allBookingsHooks(
         start: useMutation({ ...api.mutation("x.bookings.buy"), gcTime: 0 }),
         checkout: useMutation(api.mutation("order.checkout")),
       };
+    },
+    /** The classes someone who has never been can book free (stage 187). */
+    useFreeClasses(input: In<"x.bookings.freeClasses"> = {}) {
+      return useQuery(api.query("x.bookings.freeClasses", input));
+    },
+    /** Books one of them. What was typed is not kept in the app's cache once it is over. */
+    useBookFree() {
+      return useMutation({ ...api.mutation("x.bookings.bookFree"), gcTime: 0 });
     },
     /** Staff: People on file matching a name or email (at least two letters). */
     useFindPeople(input: In<"x.bookings.findPeople">) {

@@ -77,6 +77,7 @@
         "packs/bookings/blocks/bookings-today/**",
         "packs/bookings/blocks/bookings-staff-timetable/**",
         "packs/bookings/blocks/bookings-drop-in/**",
+        "packs/bookings/blocks/bookings-free-class/**",
         "packs/bookings/blocks/bookings-parts/**",
         "packs/bookings/blocks/bookings-screen-classes/**",
         "packs/memberships/blocks/memberships-plan-editor/**",

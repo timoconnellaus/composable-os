@@ -36,7 +36,7 @@ export interface MakeUpRulesProps {
   classTypes: MakeUpClassType[];
   saveClassType: (
     type: MakeUpClassType,
-    values: Partial<Pick<MakeUpClassType, "makeUps" | "makeUpIn">>,
+    values: Partial<Pick<MakeUpClassType, "makeUps" | "makeUpIn" | "freeFirst">>,
   ) => void;
   /** The names of the terms whose dates are set and not over. */
   terms: readonly string[];
@@ -44,7 +44,7 @@ export interface MakeUpRulesProps {
 }
 
 /** One of a few words inside a sentence. */
-function WordPick({
+export function WordPick({
   label,
   value,
   choices,
@@ -67,7 +67,7 @@ function WordPick({
 }
 
 /** Class types to tick, in a row that wraps. */
-function Ticks({
+export function Ticks({
   label,
   types,
   on,

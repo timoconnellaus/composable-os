@@ -20,6 +20,7 @@
     "class-settings.tsx",
     "class-type-rules.tsx",
     "make-up-rules.tsx",
+    "free-class-rules.tsx",
     "rule-choice.tsx",
     "rule-lines.tsx",
     "LICENSE"
