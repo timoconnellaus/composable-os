@@ -288,6 +288,7 @@ export const roomObjects = {
           { value: "attended", label: "Came" },
           { value: "cancelled", label: "Cancelled" },
           { value: "cancelled_by_us", label: "Cancelled by the {term:business}" },
+          { value: "lost", label: "Lost while on hold" },
           { value: "moved", label: "Moved" },
           { value: "expired", label: "Not paid in time" },
         ],
@@ -415,6 +416,9 @@ export const roomObjects = {
         },
         { from: "pending", to: "cancelled_by_us", by: ["host"], final: true },
         { from: "booked", to: "cancelled_by_us", by: ["staff", "host"], final: true },
+        // Taken by a suspension, and cancelled as the business's if that is taken back (ADR 2401).
+        { from: "booked", to: "lost", by: ["host"] },
+        { from: "lost", to: "cancelled_by_us", by: ["host"], final: true },
         // They came: the host as they check in, or staff, from when the door opens for it.
         {
           from: "booked",
@@ -530,6 +534,25 @@ export const roomObjects = {
       zone: "timezone",
       what: ["room"],
       cancel: "cancelled_by_us",
+      lose: "lost",
+      again: [
+        "person",
+        "room",
+        "length",
+        "startsAt",
+        "endsAt",
+        "timezone",
+        "people",
+        "amount",
+        "paidAt",
+        "owes",
+        "madeBy",
+        "note",
+        "gear",
+        "adult",
+        "adultName",
+        "ticked",
+      ],
       anyway: "anywayRules",
       // It opens the door for the person it is for, once anything to pay is paid, and checking in
       // ticks it: a visit (stage 169, ADRs 2290 and 2291).
@@ -586,6 +609,7 @@ export const roomObjects = {
         attended: "came",
         cancelled: "cancelled",
         cancelled_by_us: "called_off",
+        lost: "called_off",
       },
     },
     timelineLinks: ["person"],

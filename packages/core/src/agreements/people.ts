@@ -179,7 +179,7 @@ export async function queueEraseAgreements(
   if (!personIds.length) return none;
   const people = list(personIds);
 
-  const [own, papers, notes] = await Promise.all([
+  const [own, papers, notes, more] = await Promise.all([
     sql<{ n: number }>`SELECT count(*) AS n FROM core_agreement_acceptance
       WHERE (person_id IN ${people} OR agent_person_id IN ${people}) AND erased_at IS NULL`.execute(
       ctx.db,
@@ -197,7 +197,7 @@ export async function queueEraseAgreements(
       JOIN core_agreement_ask k ON k.id = m.ask_id
       WHERE (k.person_id IN ${people} OR m.person_id IN ${people})
         AND m.pending_action_id IS NOT NULL`.execute(ctx.db),
-    // The host's other emails, in a read of their own: one read joins five tables at most.
+    // The host's other emails, in reads of their own: one read joins five tables at most.
     sql<{ id: string }>`
       -- An email about a hold on them, or to them as a parent of who it is on (ADR 2062).
       SELECT s.pending_action_id FROM core_person_stop_mail s
@@ -210,12 +210,16 @@ export async function queueEraseAgreements(
       WHERE h.person_id IN ${people} AND h.pending_action_id IS NOT NULL
       -- An email to them about money owed (ADR 2202).
       UNION SELECT w.pending_action_id FROM core_owing_mail w
-      WHERE w.person_id IN ${people} AND w.pending_action_id IS NOT NULL
+      WHERE w.person_id IN ${people} AND w.pending_action_id IS NOT NULL`.execute(ctx.db),
+    sql<{ id: string }>`
       -- An email to them about what they joined on, or about leaving (ADR 2215).
-      UNION SELECT u.pending_action_id FROM core_subscription_mail u
-      WHERE u.person_id IN ${people} AND u.pending_action_id IS NOT NULL`.execute(ctx.db),
+      SELECT u.pending_action_id FROM core_subscription_mail u
+      WHERE u.person_id IN ${people} AND u.pending_action_id IS NOT NULL
+      -- An email about a warning of theirs (ADR 2400).
+      UNION SELECT g.pending_action_id FROM core_warning_mail g
+      WHERE g.person_id IN ${people} AND g.pending_action_id IS NOT NULL`.execute(ctx.db),
   ]);
-  const approvals = [...papers.rows, ...notes.rows];
+  const approvals = [...papers.rows, ...notes.rows, ...more.rows];
   const guests = await buyerAcceptances(ctx, personIds, addresses);
   // Their dependants (any family link of theirs, live or ended; read before erase deletes the
   // links): a paper form for one of them may name them in who signed it or in staff's note.

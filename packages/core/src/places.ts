@@ -126,6 +126,7 @@ export const CORE_SETTINGS: Readonly<
   health: { label: "Health and waivers", route: "/settings/health", suggests: "people" },
   ages: { label: "Ages and families", route: "/settings/ages", suggests: "people" },
   proof: { label: "Proof for prices", route: "/settings/proof", suggests: "people" },
+  warnings: { label: "Warnings and fees", route: "/settings/warnings", suggests: "people" },
   notes: { label: "Notes", route: "/settings/notes", suggests: "people" },
   duplicates: { label: "Duplicate settings", route: "/settings/duplicates", suggests: "people" },
   checklists: { label: "Checklists", route: "/settings/checklists", suggests: "team" },

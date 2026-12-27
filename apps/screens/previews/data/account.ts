@@ -203,6 +203,7 @@ export const portal: AccountPortal = {
     },
     { key: "orders", pack: null, label: "Orders", order: 60, web: null, native: null },
     { key: "credit", pack: null, label: "Gym credit", order: 65, web: null, native: null },
+    { key: "warnings", pack: null, label: "Warnings", order: 67, web: null, native: null },
     { key: "agreements", pack: null, label: "Agreements", order: 70, web: null, native: null },
     { key: "family", pack: null, label: "Family", order: 80, web: null, native: null },
     { key: "payment", pack: null, label: "Payment method", order: 85, web: null, native: null },

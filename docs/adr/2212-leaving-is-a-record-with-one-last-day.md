@@ -71,3 +71,6 @@ exactly that. The provider runs the schedule and the host charges no card (ADR 0
 ## Not done
 
 Money back for part of an upfront plan. Leaving part of a family plan.
+
+**Amended 2026-12-27** (ADR 2400): while a suspension keeps the payments stopped, leaving ends the plan at
+once with no notice, and a later day is refused.

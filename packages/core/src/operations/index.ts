@@ -95,6 +95,7 @@ import { meDocumentsOperations } from "./me-documents.ts";
 import { meHealthOperations } from "./me-health.ts";
 import { mePhoneOperations } from "./me-phone.ts";
 import { mePortalOperations } from "./me-portal.ts";
+import { meWarningsOperations } from "./me-warnings.ts";
 import { mediaOperations } from "./media.ts";
 import { mediaVideoOperations } from "./media-video.ts";
 import { memoryOperations } from "./memory.ts";
@@ -182,6 +183,9 @@ import { viewOperations } from "./view.ts";
 import { voiceOperations } from "./voice.ts";
 import { waitlistOperations } from "./waitlist.ts";
 import { waitlistOfferOperations } from "./waitlist-offers.ts";
+import { warningOperations } from "./warning.ts";
+import { warningBackOperations } from "./warning-back.ts";
+import { warningGiveOperations } from "./warning-give.ts";
 
 // biome-ignore format: one spread per line keeps parallel additions conflict-free.
 export const coreOperations = [
@@ -297,6 +301,10 @@ export const coreOperations = [
   ...familyOperations,
   ...owingOperations,
   ...personHoldOperations,
+  ...warningOperations,
+  ...warningGiveOperations,
+  ...warningBackOperations,
+  ...meWarningsOperations,
   ...healthOperations,
   ...meHealthOperations,
   ...proofOperations,

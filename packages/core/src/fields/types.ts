@@ -301,6 +301,8 @@ export interface ObjectDefinition {
   healthNotes?: { list: string; person: string };
   /** Extension objects of a shipped pack: records that book a Person (stage 146, ADR 2060). */
   personRules?: PersonRulesManifest;
+  /** Extension objects: its records are the business's house rules (stage 180, ADR 2400). */
+  houseRules?: true;
   /**
    * Extension objects: restricted fields (stage 54 step 2, ADR 0811). Never in `fields`: their
    * values are kept in core_restricted_value, in no view, list, filter, search or export. The

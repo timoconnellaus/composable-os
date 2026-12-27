@@ -18,6 +18,7 @@ import {
   createAccountHooks,
   createAgreementsHooks,
   createCreditHooks,
+  createWarningsHooks,
 } from "@composable-os/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ComponentProps, useEffect, useMemo, useState, useSyncExternalStore } from "react";
@@ -66,6 +67,7 @@ export function useAccount({
   | "agreements"
   | "alerts"
   | "credit"
+  | "warnings"
   | "sections"
   | "websiteUrl"
   | "signIn"
@@ -92,6 +94,7 @@ export function useAccount({
       account: createAccountHooks({ useQuery, useMutation, useQueryClient }, session.api),
       agreements: createAgreementsHooks({ useQuery, useMutation }, session.api),
       credit: createCreditHooks({ useQuery, useMutation }, session.api),
+      warnings: createWarningsHooks({ useQuery, useMutation }, session.api),
       // The link a calendar app follows; its hooks are the Calendar tab's too.
       calendarLink: { calendar: calendarHooks(session), hostUrl },
       sections,

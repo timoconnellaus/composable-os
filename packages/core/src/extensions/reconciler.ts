@@ -230,6 +230,7 @@ export function planFromState(
       ...(object.needed ? { needed: object.needed } : {}),
       ...(object.healthNotes ? { healthNotes: object.healthNotes } : {}),
       ...(object.personRules ? { personRules: object.personRules } : {}),
+      ...(object.houseRules ? { houseRules: object.houseRules } : {}),
       ...(object.states ? { states: object.states } : {}),
       ...objectSignals(manifest, local),
       ...(object.claims ? { claims: object.claims } : {}),

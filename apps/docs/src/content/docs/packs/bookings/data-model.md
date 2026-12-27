@@ -628,7 +628,7 @@ A room one person has for a time: who for, how many, and what paid for it.
 | `endsAt` | `datetime` | Ends at | yes |   |   |
 | `timezone` | `timezone` | Time zone |   |   | The time zone its times are read in, set when it is made. |
 | `people` | `number` | People |   | default `1`; min 1; max 1000 |   |
-| `state` | `select` | State |   | one of `pending`, `booked`, `attended`, `cancelled`, `cancelled_by_us`, `moved`, `expired` |   |
+| `state` | `select` | State |   | one of `pending`, `booked`, `attended`, `cancelled`, `cancelled_by_us`, `lost`, `moved`, `expired` |   |
 | `holder` | `text` | Paid from |   |   | The membership whose plan included it (its id). |
 | `roomId` | `text` | Room (for plans) |   | read-only | The room, copied by the host: what a plan's rooms are compared with. |
 | `placeId` | `text` | Location (for plans) |   | read-only | Where the room is, copied by the host: what a plan's locations are compared with. |
@@ -750,6 +750,21 @@ A room one person has for a time: who for, how many, and what paid for it.
         "to": "cancelled_by_us",
         "by": [
           "staff",
+          "host"
+        ],
+        "final": true
+      },
+      {
+        "from": "booked",
+        "to": "lost",
+        "by": [
+          "host"
+        ]
+      },
+      {
+        "from": "lost",
+        "to": "cancelled_by_us",
+        "by": [
           "host"
         ],
         "final": true
@@ -940,6 +955,25 @@ A room one person has for a time: who for, how many, and what paid for it.
       "room"
     ],
     "cancel": "cancelled_by_us",
+    "lose": "lost",
+    "again": [
+      "person",
+      "room",
+      "length",
+      "startsAt",
+      "endsAt",
+      "timezone",
+      "people",
+      "amount",
+      "paidAt",
+      "owes",
+      "madeBy",
+      "note",
+      "gear",
+      "adult",
+      "adultName",
+      "ticked"
+    ],
     "anyway": "anywayRules",
     "came": {
       "state": "attended",
@@ -1014,7 +1048,8 @@ A room one person has for a time: who for, how many, and what paid for it.
       "pending": "to_pay",
       "attended": "came",
       "cancelled": "cancelled",
-      "cancelled_by_us": "called_off"
+      "cancelled_by_us": "called_off",
+      "lost": "called_off"
     }
   }
 }
@@ -1606,7 +1641,7 @@ One person's place in one class.
 | `title` | `text` | Title |   |   |   |
 | `class` | `relation` | Class | yes | to `bookings.class` |   |
 | `person` | `relation` | Person |   | to `person` |   |
-| `state` | `select` | State |   | one of `booked`, `pending`, `waiting`, `left`, `cancelled`, `late_cancelled`, `excused`, `attended`, `no_show`, `no_show_excused`, `cancelled_by_us`, `moved`, `expired` |   |
+| `state` | `select` | State |   | one of `booked`, `pending`, `waiting`, `left`, `cancelled`, `late_cancelled`, `excused`, `attended`, `no_show`, `no_show_excused`, `cancelled_by_us`, `lost`, `moved`, `expired` |   |
 | `gear` | `document` | Gear |   |   | What they said about each thing they need: their own, borrow or buy. The host writes the names and prices. |
 | `gearDue` | `number` | Gear to pay |   | read-only | What the gear they borrow or buy comes to, worked out by the host. |
 | `gearPaid` | `select` | Gear paid |   | one of `with_booking`, `at_desk`; read-only | Paid with the booking, or at the desk. Empty: nothing paid yet. |
@@ -1732,7 +1767,8 @@ One person's place in one class.
         "pending",
         "attended",
         "no_show",
-        "late_cancelled"
+        "late_cancelled",
+        "lost"
       ]
     },
     "requests": {
@@ -1944,13 +1980,21 @@ One person's place in one class.
           "pending",
           "attended",
           "no_show",
-          "late_cancelled"
+          "late_cancelled",
+          "lost"
         ],
         "to": "cancelled_by_us",
         "by": [
           "host"
         ],
         "final": true
+      },
+      {
+        "from": "booked",
+        "to": "lost",
+        "by": [
+          "host"
+        ]
       },
       {
         "from": "booked",
@@ -2075,6 +2119,21 @@ One person's place in one class.
       "class.classType"
     ],
     "cancel": "cancelled_by_us",
+    "lose": "lost",
+    "again": [
+      "person",
+      "class",
+      "online",
+      "paidOtherwise",
+      "madeBy",
+      "note",
+      "gear",
+      "adult",
+      "adultName",
+      "adultGear",
+      "ticked",
+      "withChild"
+    ],
     "anyway": "anywayRules",
     "came": {
       "state": "attended",
@@ -2450,7 +2509,8 @@ One person's place in one class.
       "cancelled": "cancelled",
       "late_cancelled": "cancelled",
       "excused": "cancelled",
-      "cancelled_by_us": "called_off"
+      "cancelled_by_us": "called_off",
+      "lost": "called_off"
     }
   },
   "cancelRule": {
@@ -3410,7 +3470,7 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
 | `endsAt` | `datetime` | Ends | yes |   |   |
 | `timezone` | `timezone` | Time zone | yes |   |   |
 | `lateAnchor` | `datetime` | Late cancel counted from |   | read-only | Set by the host: its start, or, when it was moved, the start of the appointment it replaced. The late-cancel point is counted back from it. |
-| `state` | `select` | State |   | one of `booked`, `pending`, `unpaid`, `cancelled`, `late_cancelled`, `excused`, `attended`, `no_show`, `cancelled_by_us`, `moved`, `expired` |   |
+| `state` | `select` | State |   | one of `booked`, `pending`, `unpaid`, `cancelled`, `late_cancelled`, `excused`, `attended`, `no_show`, `cancelled_by_us`, `lost`, `moved`, `expired` |   |
 | `holder` | `text` | Paid from |   |   | The pass or membership the appointment spent a session of (its id). Left empty, the host chooses the one whose session would lapse first. |
 | `serviceId` | `text` | Service (for passes) |   | read-only | The service, copied by the host: what a pass's services are compared with. |
 | `placeId` | `text` | Location (for passes) |   | read-only | The location, copied by the host. |
@@ -3682,6 +3742,22 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
       "service"
     ],
     "cancel": "cancelled_by_us",
+    "lose": "lost",
+    "again": [
+      "person",
+      "service",
+      "lengthOption",
+      "staffMember",
+      "room",
+      "startsAt",
+      "endsAt",
+      "timezone",
+      "paidOtherwise",
+      "owes",
+      "madeBy",
+      "note",
+      "gear"
+    ],
     "anyway": "anywayRules",
     "came": {
       "state": "attended",
@@ -3785,7 +3861,8 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
       "cancelled": "cancelled",
       "late_cancelled": "cancelled",
       "excused": "cancelled",
-      "cancelled_by_us": "called_off"
+      "cancelled_by_us": "called_off",
+      "lost": "called_off"
     }
   },
   "agreements": {
@@ -4017,6 +4094,21 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
         ],
         "tools": [
           "cancelAppointmentByUs"
+        ],
+        "final": true
+      },
+      {
+        "from": "booked",
+        "to": "lost",
+        "by": [
+          "host"
+        ]
+      },
+      {
+        "from": "lost",
+        "to": "cancelled_by_us",
+        "by": [
+          "host"
         ],
         "final": true
       }

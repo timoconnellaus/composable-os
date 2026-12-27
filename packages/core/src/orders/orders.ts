@@ -71,6 +71,7 @@ import {
   type VisibleSource,
   visibleSource,
 } from "../visibility/index.ts";
+import { enforceMayJoin } from "../warnings/bar.ts";
 import { enforceWhoPurchase } from "../who-can/enforce.ts";
 import { type Adjusted, type AdjustmentShare, applyAdjustments } from "./adjustments.ts";
 import {
@@ -933,6 +934,13 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
   }
 
   const id = input.id ?? newId("order");
+  // Nobody the business said can't join again buys a pass (stage 180, ADR 2402).
+  await enforceMayJoin(
+    ctx,
+    lines.map((line) => line.object),
+    participant,
+    { visitor: input.placedAs === "public" },
+  );
   // Nobody pays for what a health answer keeps them from (stage 177, ADR 2373): first, as a hold is
   // wherever someone books.
   await enforceHealthPurchase(

@@ -285,7 +285,18 @@ can book. An orange line at the top of their page says until when. The desk, a m
 warn staff and offer "Book anyway" with a reason, and class lists say "On hold" beside a name. Every
 later rule that stops a member (health, suspension, the door) adds a reason to the
 same answer, never its own refusal. Money owed stops bookings after the days set in Settings → Orders.
-Say "on hold", never blocked, stopped or suspended.
+Say "on hold", never blocked or stopped; "suspended" only for a hold a warning made.
+
+**Warnings, suspensions and set fees** (stage 180, ADRs 2400 to 2402; mock-ups
+`.kim/mockups/gym/running/#warning-1`): from a member's Overview, staff with `people:hold` give a warning
+(which house rule, what happened, a photo), and the gym's steps pick what follows: a warning, a warning,
+then 2 weeks off. A suspension says first which bookings go, that the door won't open and that payments
+stop; the message is written ready. The member reads it in Account, under Warnings, and answers there (a
+child's goes to their parent); taking it back books again what still has a place. Set fees (a lost fob)
+go on the next payment. Settings → Warnings and fees holds the steps, the months, who can suspend (an
+owner to start) and the fees, which start empty: they, and charging someone who is suspended, wait for a
+lawyer. In the demo two members were warned and one is suspended. A coach sees "On hold", never why.
+Not built: one location only, texts and phone alerts for it. Say "fee", never fine or penalty.
 
 **Health answers that hold** (stage 177, ADRs 2370 to 2374; off in every gym until a lawyer has looked,
 issue #1155): Settings → Health and waivers says what a yes on each health question does: tells the

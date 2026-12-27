@@ -84,6 +84,7 @@ async function pagesOf(page: Page): Promise<string[]> {
     ...routes,
     `/people/${person.id}`,
     `/people/${person.id}/hold`,
+    `/people/${person.id}/warning`,
     `/organisations/${organisation.id}`,
     `/x/bookings.classtype/${type.id}`,
   ];

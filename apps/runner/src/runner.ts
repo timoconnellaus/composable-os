@@ -62,6 +62,7 @@ import {
   sendReadyTexts,
   sendScheduledTexts,
   sendSubscriptionMail,
+  sendWarningMail,
   setDeployedProduct,
   setDeployedTestEnvironment,
   type WorkingCopy,
@@ -610,6 +611,7 @@ export async function minuteTick(env: Env, at: Date) {
       offerMail: null,
       familyMail: null,
       owing: null,
+      warningMail: null,
       subscriptionMail: null,
       quotes: null,
       customerSignup: null,
@@ -800,6 +802,13 @@ export async function minuteTick(env: Env, at: Date) {
       { waiting: hostMail?.owing },
     ),
   );
+  // The emails about warnings and set fees (stage 180, ADR 2400).
+  const warningMail = await minuteStep("warning emails", () =>
+    sendWarningMail(
+      { db: env.DB.query, integrations: integrationRuntime(env), clock: () => at },
+      { waiting: hostMail?.warnings },
+    ),
+  );
   // What somebody joined on, a contract about to end, and leaving (stage 161, ADR 2215).
   const subscriptionMail = await minuteStep("membership emails", () =>
     sendSubscriptionMail(
@@ -889,6 +898,7 @@ export async function minuteTick(env: Env, at: Date) {
     offerMail,
     familyMail,
     owing,
+    warningMail,
     subscriptionMail,
     quotes,
     customerSignup,

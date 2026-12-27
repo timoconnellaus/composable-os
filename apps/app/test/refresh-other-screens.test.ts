@@ -28,6 +28,30 @@ describe("refreshOtherScreens", () => {
     expect(calls).toEqual({ quote: 1, pipelines: 2, op: 1 });
     for (const stop of close) stop();
   });
+
+  it("lets a screen's first load on a hover come, and reads it again as the screen opens", async () => {
+    const client = new QueryClient();
+    const queryKey = ["screen", "programs/updates", "x.programs.updates", {}];
+    let answer = (_: string) => {};
+    const queryFn = vi.fn(
+      () =>
+        new Promise<string>((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const options = { queryKey, queryFn, staleTime: Number.POSITIVE_INFINITY };
+    const hover = client.prefetchQuery(options);
+    await refreshOtherScreens(client, "programs/online");
+    answer("before the write");
+    await hover;
+    expect(client.getQueryData(queryKey)).toBe("before the write");
+    await vi.waitFor(() => expect(client.getQueryState(queryKey)?.isInvalidated).toBe(true));
+    const close = new QueryObserver(client, options).subscribe(() => {});
+    await vi.waitFor(() => expect(queryFn).toHaveBeenCalledTimes(2));
+    answer("after it");
+    await vi.waitFor(() => expect(client.getQueryData(queryKey)).toBe("after it"));
+    close();
+  });
 });
 
 describe("a screen's write", () => {

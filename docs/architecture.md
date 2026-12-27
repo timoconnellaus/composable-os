@@ -2335,6 +2335,19 @@ kept on the record. `person.hold.*` and `person.limit.*` need `people:hold` and 
 `person.may` answers other staff, packs and an AI without why; `me.may` answers a customer. The
 runner's minute step sends the emails of a hold, and nothing else waits for it.
 
+**Warnings** ([ADRs 2400](adr/2400-a-warning-is-a-record-and-the-steps-are-the-businesss.md) to 2402,
+`packages/core/src/warnings/`). `warning.give` writes a `core_warning` and does what staff chose: a hold
+of the kind `suspended`, the end of a membership, or neither. `warning.preview` says first what that
+does, and which of the business's steps comes next. `personRules` also names how the object's bookings
+are lost (`lose`) and made again (`again`), and an object with `houseRules` is what a warning can be
+about. `warning.takeBack` undoes the hold, the paused payments and the fee. While any suspension that
+stops payments stands, `warnings/payments.ts` keeps what the person holds paused, and `warning.sweep`
+checks it each hour, one person to a save. A set fee is a waiting charge.
+Suspending, ending and taking back are for an owner unless the setting lets managers (`isManager`). Leaving
+a plan whose payments a suspension stopped ends it at once (`subscriptions/leaving.ts`). The private note
+and photo go to staff with `people:hold` alone; `me.warnings` gives a customer, or a child's parent, the
+message and the answers.
+
 **What a late cancel or a no-show costs** ([ADRs 2240](adr/2240-what-a-late-cancel-or-a-no-show-costs.md)
 to 2242, `packages/core/src/misses/`). An object with `states` and `personRules` may declare `cancelRule`
 (a shipped pack's only): its late and missed states, where each goes when the visit comes back, and one to

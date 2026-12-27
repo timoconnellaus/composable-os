@@ -1021,6 +1021,33 @@ describe("one that waits, and never starts", () => {
       ?.state;
   const sweep = (days: number) => runPlanPriceSweep(db, extras(later(days)));
 
+  it("somebody suspended meanwhile: cleared to train, and charged only once that is over", async () => {
+    const who = await buyer();
+    await answer(who, ["heart"]);
+    const { id, confirm } = await waitingFor(who);
+    await confirm();
+    const given = await run(
+      "warning.give",
+      {
+        personId: who.principal.personId,
+        does: "suspend",
+        about: "Fixture reason",
+        until: later(10).slice(0, 10),
+        message: "Told.",
+      },
+      staff(),
+    );
+    // Nothing is taken while it waits, so there is nothing to pause.
+    expect(given.payments).toMatchObject([{ ok: true, why: null }]);
+    await sendLetter(who, later(1));
+    await decide(who, { what: "ok" }, later(2));
+    await sweep(3);
+    expect(asked(id)).toEqual([]);
+    await run("warning.end", { id: given.id }, staff());
+    await sweep(4);
+    expect(asked(id)).toEqual([["changeSubscription", "next_period"]]);
+  });
+
   it("erasing the holder ends it at once, and the payer is never charged", async () => {
     const [payer, holder] = [await buyer("payer"), await buyer("holder")];
     await answer(holder, ["heart"]);

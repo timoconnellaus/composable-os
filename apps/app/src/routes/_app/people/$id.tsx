@@ -84,6 +84,7 @@ import {
 import { personSidePanels } from "#/components/record/side-panels";
 import { ActivityComposer, Timeline, TimelineFilter } from "#/components/record/timeline";
 import { PersonSubscriptionsCard } from "#/components/subscriptions/person-subscriptions-card";
+import { PersonWarnings } from "#/components/warnings/person-warnings";
 import { formatDate } from "#/lib/format";
 import { OperationCallError } from "#/lib/operations";
 import { opensWith, read, readDrawn, usePageComing } from "#/lib/page-reads";
@@ -368,6 +369,10 @@ function PersonRecord({
     "booking-rules":
       holds && !deleted && canBook.data?.choices.length
         ? { content: <BookingRules personId={person.id} name={firstName} /> }
+        : null,
+    warnings:
+      holds && !deleted
+        ? { titled: true, content: <PersonWarnings personId={person.id} name={firstName} /> }
         : null,
     // Not on a page in the Trash: the host answers for nobody there.
     "getting-in": deleted
