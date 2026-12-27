@@ -129,8 +129,8 @@ const LEAVE_EARLY_LABELS = {
 
 /** Who pauses, and what it takes (stage 162, ADR 2220). */
 const PAUSE_WHO_LABELS = {
-  members: "Members, in the app",
-  ask: "Staff, when a member asks",
+  members: "{term:Customers}, in the app",
+  ask: "Staff, when asked",
   special: "Only for a special reason",
 } satisfies Record<(typeof PAUSE_WHO)[number], string>;
 const PAUSE_UNIT_LABELS = {
