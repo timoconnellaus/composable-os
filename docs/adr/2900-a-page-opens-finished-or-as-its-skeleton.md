@@ -33,21 +33,31 @@ pack's screen had the same fault.
    without a width does (ADR 1316). A screen drawn inside another page (Today, a record's tab)
    fetches its reads the same way and shows a shorter skeleton (`inPage`).
 4. **Hovering fetches one screen's data at a time.** A link must be hovered or focused for 100 ms;
-   while one screen's reads are on their way only the last screen hovered waits its turn
-   (`apps/app/src/lib/open-screens.ts`). A click never waits for another screen's reads.
+   while one screen's reads are on their way only the last screen hovered waits its turn, and at most
+   one page is fetched ahead each 300 ms (`apps/app/src/lib/open-screens.ts`). A click never waits
+   for another screen's reads. In the search box the lit row is the hovered one, whether the pointer,
+   the arrow keys or a new result lit it, so Enter opens a page already fetched.
 5. **What a screen read is still forgotten when it closes** (ADR 0660). Data fetched for a screen
    that is never opened is forgotten after 30 seconds; opened before that, it opens at once and asks
    again in the background for what is over 15 seconds old. Opened again after it closed, it waits as
    its skeleton again, as the first time.
 6. **The app's own pages say what they read, on the route.** `loader: (page) => opensWith(page,
    [read("approval.list", …)])` and `staticData.skeleton` (`apps/app/src/lib/page-reads.ts`). Unlike
-   a block, a page is drawn from the router, the account and the frame, so it can't be drawn in memory
-   to find its reads. The page frame draws the title, tabs and actions at once and the skeleton as
+   a block, a whole page is drawn from the router, the account and the frame, so it can't be drawn in
+   memory to find its reads. A part of it can: `readDrawn(() => <Part />)` finds what a part shared
+   with the packs reads, drawn with the app's router around it. The page frame draws the title, tabs and actions at once and the skeleton as
    the body, until everything named has come. The lint asks both of every route (`readsNothing("why")`
    for one that reads nothing), and a browser test finds a read a page forgot to name. This replaces
    each route's own `preloadOp` calls; ADR 1250's rule stays: a loader only warms the query cache.
 7. **A slow or failed read does not hold a page.** After eight seconds the screen is drawn with what
    has come. A read that fails is left to the screen, which asks again and says what went wrong.
+
+8. **A list opens on its view, not after it.** An address that names only a saved view (`?view=…`)
+   is sent on to that view's filter, sort and columns before anything is read, so its rows are read
+   once.
+9. **A link in a pack's screen is one of the app's.** A block draws a plain `<a href>`, as it knows
+   no router. The app wraps the screen (`InAppLinks`): a link to a page of the staff app fetches it
+   on hover or focus, and opens it without loading the app again.
 
 ## Consequences
 
