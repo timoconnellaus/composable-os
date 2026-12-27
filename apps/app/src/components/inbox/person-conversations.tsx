@@ -1,7 +1,8 @@
 // A Person's "Conversations" tab (stage 36 step 3): their conversations in the shared inbox, every
 // status, most recent first (inbox.list with their id). Their messages are on the Timeline tab
 // already; a private conversation the reader may not read is in neither.
-import { Button } from "@composable-os/ui/components/button";
+
+import { LoadMore } from "@composable-os/ui/components/load-more";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { Link } from "@tanstack/react-router";
 import { InboxIcon } from "lucide-react";
@@ -60,15 +61,7 @@ export function PersonConversations({ personId }: { personId: string }) {
         })}
       </ul>
       {list.hasNextPage && (
-        <Button
-          variant="outline"
-          size="sm"
-          className="w-fit"
-          onClick={() => void list.fetchNextPage()}
-          disabled={list.isFetchingNextPage}
-        >
-          {list.isFetchingNextPage ? "Loading…" : "Load more"}
-        </Button>
+        <LoadMore fetching={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()} />
       )}
     </div>
   );

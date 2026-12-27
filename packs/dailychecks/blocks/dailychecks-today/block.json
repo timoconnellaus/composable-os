@@ -9,7 +9,15 @@
     "x.dailychecks.done"
   ],
   "files": ["today.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "ui-select", "ui-input", "ui-hooks", "ui-field", "ui-empty-state"],
+  "dependsOn": [
+    "ui-button",
+    "ui-empty-state",
+    "ui-field",
+    "ui-hooks",
+    "ui-input",
+    "ui-page-skeleton",
+    "ui-select"
+  ],
   "packages": {
     "@composable-os/pack-dailychecks": "*"
   }

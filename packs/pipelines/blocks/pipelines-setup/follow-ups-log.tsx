@@ -16,6 +16,7 @@ import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { PageCount } from "../ui-page-header/page-header.tsx";
 import { PageBack, PageBackMark, PageHeader } from "../ui-page-layout/page-layout.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import {
   Table,
   TableBody,
@@ -98,7 +99,7 @@ export function FollowUpsLog({
         }
       />
       <div className="grid gap-3 p-4 sm:p-6">
-        {list.isPending && <p aria-busy="true">Loading…</p>}
+        {list.isPending && <PageSkeleton shape="table" label="follow-ups" />}
         {!list.isPending && !list.data && (
           <FieldError>The follow-ups could not be loaded. Try again soon.</FieldError>
         )}

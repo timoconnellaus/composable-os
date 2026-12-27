@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [stockkeeping](/packs/stockkeeping/screens/) |
 | Add it | `cos add stockkeeping-stocktakes` |
 | Files | `stocktakes.tsx`, `stocktake.tsx`, `LICENSE` |
-| Depends on | [ui-alert](/reference/blocks/ui-alert/), [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-item-sheet](/reference/blocks/ui-item-sheet/), [ui-option-card](/reference/blocks/ui-option-card/), [ui-queue](/reference/blocks/ui-queue/), [ui-radio-group](/reference/blocks/ui-radio-group/) |
+| Depends on | [ui-alert](/reference/blocks/ui-alert/), [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-item-sheet](/reference/blocks/ui-item-sheet/), [ui-option-card](/reference/blocks/ui-option-card/), [ui-page-skeleton](/reference/blocks/ui-page-skeleton/), [ui-queue](/reference/blocks/ui-queue/), [ui-radio-group](/reference/blocks/ui-radio-group/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-stockkeeping` |
 
 ## Operations it calls

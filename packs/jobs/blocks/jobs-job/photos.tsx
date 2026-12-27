@@ -21,6 +21,7 @@ import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { ItemSheet } from "../ui-item-sheet/item-sheet.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { DetailItem, DetailList } from "../ui-record/record.tsx";
 
 type JobPhoto = Answer["photos"][number];
@@ -108,7 +109,7 @@ export function JobPhotos({
   // A refresh that failed keeps the photos already shown.
   if (!answer.data) {
     if (answer.error) return <FieldError>We could not load the photos.</FieldError>;
-    return <p aria-busy="true">Loading…</p>;
+    return <PageSkeleton inPage shape="cards" label="the photos" />;
   }
   if (photos.length === 0) return <EmptyState title="No photos yet" className="w-full max-w-lg" />;
 

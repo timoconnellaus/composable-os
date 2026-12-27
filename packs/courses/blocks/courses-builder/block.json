@@ -11,7 +11,14 @@
     "schema.objects"
   ],
   "files": ["course-builder.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "ui-input", "ui-select", "ui-checkbox", "ui-field"],
+  "dependsOn": [
+    "ui-button",
+    "ui-checkbox",
+    "ui-field",
+    "ui-input",
+    "ui-page-skeleton",
+    "ui-select"
+  ],
   "packages": {
     "@composable-os/pack-courses": "*"
   }

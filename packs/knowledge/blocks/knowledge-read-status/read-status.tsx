@@ -19,6 +19,7 @@ import { useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import {
   Table,
   TableBody,
@@ -146,7 +147,7 @@ function OneProcedure({
       <h2 id={headingId} className="text-lg font-semibold">
         {status?.title ?? "Read status"}
       </h2>
-      {answer.isPending ? <p aria-busy="true">Loading who has read it…</p> : null}
+      {answer.isPending ? <PageSkeleton inPage shape="list" label="who has read it" /> : null}
       {answer.error ? <Refused error={answer.error} /> : null}
       {status ? <People status={status} {...(locale ? { locale } : {})} /> : null}
     </section>
@@ -166,7 +167,7 @@ export function ReadStatus({ knowledge, locale }: { knowledge: ReadStatusHooks; 
       />
     );
   }
-  if (all.isPending) return <p aria-busy="true">Loading read status…</p>;
+  if (all.isPending) return <PageSkeleton shape="list" label="read status" className="max-w-3xl" />;
   if (all.error) return <Refused error={all.error} />;
   const procedures = all.data?.procedures ?? [];
   if (!procedures.length) {
