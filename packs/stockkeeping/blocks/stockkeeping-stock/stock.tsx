@@ -39,6 +39,7 @@ import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { ItemSheet } from "../ui-item-sheet/item-sheet.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { QueueGroup, WorkRow } from "../ui-queue/queue.tsx";
 import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
 import { MoveStockIn } from "./move-in.tsx";
@@ -124,7 +125,7 @@ export function Stock({ stockkeeping: stock }: { stockkeeping: Stock }) {
         </ToggleGroup>
       )}
       {!data ? (
-        <p aria-busy="true">Loading the stock…</p>
+        <PageSkeleton shape="table" label="the stock" />
       ) : parts.length === 0 ? (
         <EmptyState title={term.length >= 2 ? "No part with that name" : "No parts yet"} />
       ) : view === "below" ? (

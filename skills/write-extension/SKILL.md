@@ -912,7 +912,8 @@ its data comes (ADR 2900; U54): `board` for columns of cards, `table` for rows u
 summary and sections, `cards` for a dashboard, `list` for lines or a feed. The check refuses a screen
 without it. The app finds what the screen reads by drawing it in memory, and fetches it on hover, so
 read through the hooks as you draw, never from an effect, and never print waiting words: for a read
-that comes later draw the shared `PageSkeleton` or `Skeleton`. `place` suggests where the
+that comes later draw the shared `PageSkeleton` or `Skeleton` (`pnpm lint` refuses the words), and for a button that
+fetches more, `LoadMore`. `place` suggests where the
 screen goes, as an object's does (step 8): a neutral key, never a heading of the pack's own. A screen about the day
 (today's classes, today's checklists) says `onToday: { lead, order }` to be a part of Today's page
 (ADR 1410): `lead` puts it above the day's numbers, else it follows what waits for the person; it

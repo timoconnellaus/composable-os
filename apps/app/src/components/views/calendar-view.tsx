@@ -2,11 +2,13 @@
 // month, week and agenda modes. Dragging a record (or "Move to date" on it) to another day
 // updates the field through the object's update operation, keeping a datetime's time of day.
 // Days are local to the browser; date-only values stay date-only.
+
 import { formatDay, formatMonth } from "@composable-os/client";
 import type { Filter } from "@composable-os/core/client";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import { Input } from "@composable-os/ui/components/input";
+import { LoadMore } from "@composable-os/ui/components/load-more";
 import { Popover, PopoverContent, PopoverTrigger } from "@composable-os/ui/components/popover";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@composable-os/ui/components/tabs";
@@ -550,15 +552,13 @@ function Agenda({
         </section>
       ))}
       {query.hasNextPage && (
-        <Button
-          variant="outline"
-          size="sm"
+        <LoadMore
           className="justify-self-center"
-          disabled={query.isFetchingNextPage}
+          fetching={query.isFetchingNextPage}
           onClick={() => void query.fetchNextPage()}
         >
           Later
-        </Button>
+        </LoadMore>
       )}
     </div>
   );

@@ -8,6 +8,7 @@ import type { JobsHooks } from "@composable-os/pack-jobs/client";
 import { type PipelinesHooks, standsWords } from "@composable-os/pack-pipelines/client";
 import { Button } from "../ui-button/button.tsx";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { DetailItem, DetailList } from "../ui-record/record.tsx";
 
 /** The most records one read answers for (`x.pipelines.cardsAbout`), the job itself among them. */
@@ -35,7 +36,7 @@ export function JobPipelines({
   const cards = pipelines.useCardsAbout(records);
   const staff = pipelines.useStaff();
   if (quotes.error || cards.error) return <FieldError>We could not load the pipelines.</FieldError>;
-  if (!cards.data) return <p aria-busy="true">Loading…</p>;
+  if (!cards.data) return <PageSkeleton inPage shape="list" label="the pipelines" />;
   const { items, now } = cards.data;
   if (!items.length) return <p className="text-sm text-muted-foreground">Not on a pipeline yet</p>;
   const names = new Map((staff.data?.items ?? []).map((u) => [u.id, u.name ?? ""]));

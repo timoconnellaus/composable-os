@@ -17,6 +17,7 @@ import {
 } from "@composable-os/ui/components/dialog";
 import { Field, FieldLabel, Form, WithoutFieldId } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
+import { LoadMore } from "@composable-os/ui/components/load-more";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { Switch } from "@composable-os/ui/components/switch";
 import { Tabs, TabsList, TabsTrigger } from "@composable-os/ui/components/tabs";
@@ -200,14 +201,7 @@ function SavedReplyList({
       </ul>
       {list.hasNextPage && (
         <div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => void list.fetchNextPage()}
-            disabled={list.isFetchingNextPage}
-          >
-            {list.isFetchingNextPage ? "Loading…" : "Load more"}
-          </Button>
+          <LoadMore fetching={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()} />
         </div>
       )}
     </div>

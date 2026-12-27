@@ -26,6 +26,7 @@ import {
 } from "@composable-os/ui/components/dropdown-menu";
 import { Field, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
+import { LoadMore } from "@composable-os/ui/components/load-more";
 import {
   Select,
   SelectContent,
@@ -520,16 +521,16 @@ function SyncedBody({ item }: { item: TimelineItem }) {
         </p>
       )}
       {item.hasFullBody && (
-        <Button
+        <LoadMore
           variant="link"
           size="xs"
           className="h-auto px-0"
           aria-expanded={open}
-          disabled={loading}
+          fetching={loading}
           onClick={() => void show()}
         >
-          {loading ? "Loading…" : open ? "Show less" : "Show full email"}
-        </Button>
+          {open ? "Show less" : "Show full email"}
+        </LoadMore>
       )}
     </>
   );

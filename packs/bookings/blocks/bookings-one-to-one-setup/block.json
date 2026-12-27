@@ -22,6 +22,7 @@
     "ui-item",
     "ui-needs-pick",
     "ui-page-layout",
+    "ui-page-skeleton",
     "ui-picker",
     "ui-select",
     "ui-setting-sentence",

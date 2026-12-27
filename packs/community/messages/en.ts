@@ -123,7 +123,6 @@ export const WORDS: Record<string, string> = {
   "community.check.photoCancel": "Cancel",
   "community.check.photoRemoved": "The photo is deleted.",
   "community.check.photoKept": "The photo is back for everyone who could see it.",
-  "community.check.loading": "Loading what needs a look",
 
   "community.settings.title": "Community",
   "community.settings.on": "{Term:customers}' posts",
@@ -175,7 +174,6 @@ export const WORDS: Record<string, string> = {
   "community.settings.previewPost": "Six o'clock crew. See you there!",
   "community.settings.previewBusiness": "News",
   "community.settings.preview": "What {term:customers} see",
-  "community.settings.loading": "Loading settings",
 };
 
 /**

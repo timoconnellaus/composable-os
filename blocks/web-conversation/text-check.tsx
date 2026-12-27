@@ -17,6 +17,7 @@ import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { ItemButton } from "../ui-item/item.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { cn } from "../ui-utils/utils.ts";
 import { PersonTexts } from "./person-texts.tsx";
 
@@ -50,7 +51,7 @@ export function TextCheck({
   const check = texts.useTextPreview({ words, personIds, campaign, leaveOut: leftOut });
   const [open, setOpen] = useState<string | null>(null);
 
-  if (check.isPending) return <p aria-busy="true">Loading…</p>;
+  if (check.isPending) return <PageSkeleton inPage shape="list" label="the check" />;
   if (check.error || !check.data) {
     return <FieldError>The check could not be loaded. Try again soon.</FieldError>;
   }
