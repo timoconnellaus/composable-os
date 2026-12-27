@@ -1,7 +1,7 @@
 // Settings → Getting in (stage 169, ADRs 2290 to 2293): how people get in, what stops them, who may
 // be there when nobody is on, and when each plan gets in. A set-up page (S1 to S4), narrow, with
 // one Save. Built from .kim/mockups/gym/getting-in/index.html, screens door-1 to door-4.
-import { say } from "@composable-os/client";
+import { formatDay, say, todayIn } from "@composable-os/client";
 import type { CoreInput, CoreOutput } from "@composable-os/core";
 import { Alert, AlertDescription, AlertTitle } from "@composable-os/ui/components/alert";
 import { Button } from "@composable-os/ui/components/button";
@@ -406,6 +406,7 @@ function DoorEditor({ door, isAdmin }: { door: Door; isAdmin: boolean }) {
             />
             <Documents titles={door.documents.door} none="They sign nothing extra." />
             <NeedsPick
+              days={{ today: todayIn(), words: (day) => formatDay(day) }}
               lists={needed.data?.lists ?? []}
               value={draft.needs}
               onChange={(needs) => edit({ needs })}

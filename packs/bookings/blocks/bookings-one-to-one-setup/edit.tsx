@@ -2,7 +2,9 @@
 // pays, with the rest behind a "+", and a member's phone beside it. Follows the owner's drawing
 // (.kim/mockups/gym/coaching/, "set-up-a-one-to-one"). Nothing changes until Save; the host
 // checks every value and saves it all, or says what is wrong.
+
 import type { ScreenLinks } from "@composable-os/client";
+import { formatDay, todayIn } from "@composable-os/client";
 import type { BookingsHooks, OneToOneSetup } from "@composable-os/pack-bookings/client";
 import { shortPrice } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
@@ -590,6 +592,7 @@ export function EditOneToOne({
           {shown("needs") ? (
             <Part label={t("gym.setUp.needs")}>
               <NeedsPick
+                days={{ today: todayIn(), words: (day) => formatDay(day) }}
                 lists={lists}
                 value={draft.needs}
                 onChange={(needs) => change({ needs })}

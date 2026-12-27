@@ -85,7 +85,8 @@ describe("the Forms pack (test host)", () => {
       .map(([name]) => name)
       .sort();
     // Stage 29 step 5: a signed-in member's own personal link, by its id (customers only).
-    expect(open).toEqual(["form", "linkedForm", "submit", "submitLinked"]);
+    // Stage 187: the forms shown in a signed-in customer's Account.
+    expect(open).toEqual(["accountForms", "form", "linkedForm", "submit", "submitLinked"]);
     for (const name of ["enter", "move", "markSpam", "notSpam"]) {
       expect(host.manifest.tools[name]?.permission, name).toBe("forms:answer");
     }

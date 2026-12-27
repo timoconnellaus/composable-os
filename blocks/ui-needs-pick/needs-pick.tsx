@@ -48,6 +48,11 @@ export interface NeedsPickProps {
   lists: readonly NeedsList[];
   value: PickedNeeds;
   onChange: (value: PickedNeeds) => void;
+  /**
+   * Today (`YYYY-MM-DD`) and how a date is written, from the display helpers where it is used:
+   * `{ today: todayIn(), words: formatDay }`. "New people, from today" is offered with it.
+   */
+  days: { today: string; words: (day: string) => string };
   disabled?: boolean;
   className?: string;
 }
@@ -55,20 +60,12 @@ export interface NeedsPickProps {
 const HIGHER = "higher";
 const EVERYONE = "everyone";
 const NEW = "new";
-/** Today where the person setting it is, as `YYYY-MM-DD`. */
-const today = () => new Date().toLocaleDateString("en-CA");
-const dayWords = (day: string) =>
-  new Date(`${day}T00:00:00`).toLocaleDateString(undefined, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
 const AGES = [...Array.from({ length: 16 }, (_, i) => i + 3), 21];
 const MOST = 10;
 
 const keyOf = (item: Pick<PickedNeed, "of" | "id">) => `${item.of}:${item.id}`;
 
-export function NeedsPick({ lists, value, onChange, disabled, className }: NeedsPickProps) {
+export function NeedsPick({ lists, value, onChange, days, disabled, className }: NeedsPickProps) {
   const [adding, setAdding] = useState(false);
   const items = value?.items ?? [];
   if (!lists.length && !items.length) return null;
@@ -243,7 +240,7 @@ export function NeedsPick({ lists, value, onChange, disabled, className }: Needs
             onValueChange={(picked) =>
               change(items, {
                 under: picked === EVERYONE || picked === NEW ? null : Number(picked),
-                since: picked === NEW ? (value?.since ?? today()) : undefined,
+                since: picked === NEW ? (value?.since ?? days.today) : undefined,
               })
             }
           >
@@ -253,7 +250,9 @@ export function NeedsPick({ lists, value, onChange, disabled, className }: Needs
             <SelectContent>
               <SelectItem value={EVERYONE}>everyone</SelectItem>
               <SelectItem value={NEW}>
-                {value?.since ? `people new since ${dayWords(value.since)}` : "new people, from today"}
+                {value?.since
+                  ? `people new since ${days.words(value.since)}`
+                  : "new people, from today"}
               </SelectItem>
               {[...ages]
                 .sort((a, b) => a - b)

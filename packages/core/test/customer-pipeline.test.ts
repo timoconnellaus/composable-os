@@ -730,6 +730,10 @@ describe("the closed handler context (ADR 0413)", () => {
       "handover.show",
       // Stage 29 step 2 (ADR 0720): the door reads a form past the caller's scope and makes the
       // submission, the Person and a destination as the host's own change.
+      // Stage 187 (ADRs 2470, 2476): the forms in Account, the free classes, and one booked.
+      "intake.account",
+      "intake.firstBook",
+      "intake.firstOpen",
       "intake.open",
       "intake.submit",
       // Stage 35 step 8 (ADR 1640): an invoice read and paid by its link (or its quote's).
@@ -855,6 +859,8 @@ describe("the closed handler context (ADR 0413)", () => {
       // Stage 31a step 8 (ADR 0560): the host makes a drop-in booking held with its order.
       "order.startHeld",
       "order.startInApp",
+      // Stage 187 (ADR 2471): what costs nothing, given to its holder as the host's own write.
+      "order.takeFree",
       // Stage 155 (ADR 2151): what a checkout would charge, before it opens.
       "order.toPay",
       "order.view",

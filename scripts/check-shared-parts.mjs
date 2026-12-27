@@ -87,6 +87,16 @@ export const ALLOW = [
     why: "the label of that unseen field, for a screen reader that reaches it anyway: plain, as the field is",
   },
   {
+    file: "packs/bookings/blocks/bookings-free-class/free-class.tsx",
+    element: "text input",
+    why: "the field a person never sees and a bot fills, as on the form block: a plain input with nothing drawn",
+  },
+  {
+    file: "packs/bookings/blocks/bookings-free-class/free-class.tsx",
+    element: "label",
+    why: "the label of that unseen field, for a screen reader that reaches it anyway: plain, as the field is",
+  },
+  {
     file: "apps/app/src/components/fields.tsx",
     element: "text input",
     why: "the text box inside the chip input: the chips and the box share one border, which Input draws for itself",

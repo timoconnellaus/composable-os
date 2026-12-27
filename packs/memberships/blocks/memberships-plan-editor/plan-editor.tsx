@@ -8,6 +8,7 @@
 // and the "+" links.
 //
 // Drawn from the mock-up .kim/mockups/gym/plan-prices/gym.html, "New plan".
+import { formatDay, todayIn } from "@composable-os/client";
 import {
   blankPlan,
   formOf,
@@ -782,6 +783,7 @@ export function PlanEditor({
           {shows.needs ? (
             <Section title={t("gym.memberships.needs.first")}>
               <NeedsPick
+                days={{ today: todayIn(), words: (day) => formatDay(day) }}
                 lists={needsLists}
                 value={form.needs}
                 onChange={(needs) => {

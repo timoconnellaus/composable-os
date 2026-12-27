@@ -2,7 +2,9 @@
 // and its rules, with a member's phone beside it. Follows the owner's drawing
 // (.kim/mockups/gym/plans/gym.html, "New room"). Nothing changes until Save; the host checks every
 // value and saves it, or says what is wrong.
+
 import type { ScreenLinks } from "@composable-os/client";
+import { formatDay, todayIn } from "@composable-os/client";
 import {
   ADULT_ANY,
   ADULT_UNDER,
@@ -609,6 +611,7 @@ export function EditRoom({
           {draft.bookable && (lists.length || draft.needs) ? (
             <Part label={t("gym.setUp.needs")}>
               <NeedsPick
+                days={{ today: todayIn(), words: (day) => formatDay(day) }}
                 lists={lists}
                 value={draft.needs}
                 onChange={(needs) => change({ needs })}

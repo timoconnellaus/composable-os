@@ -1,6 +1,7 @@
 // What a pass type needs first, on its own page (stage 157): "Needs Induction". No drawing has it: it
 // is the card a class type has (.kim/mockups/gym/classes, "Who can book"), with its one line. The
 // host asks it when the pass is bought or given.
+import { formatDay, todayIn } from "@composable-os/client";
 import {
   type MembershipsHooks,
   needsIn,
@@ -47,6 +48,7 @@ function Needs({ memberships, passTypeId }: { memberships: Hooks; passTypeId: st
         {t(needs ? "gym.memberships.needs.says" : "gym.memberships.needs.nothing")}
       </p>
       <NeedsPick
+        days={{ today: todayIn(), words: (day) => formatDay(day) }}
         lists={choices.data.lists}
         value={needs}
         disabled={save.isPending}
