@@ -78,15 +78,30 @@ import { loadRecord, staffWarningSchema, updateRecord } from "./record.ts";
  * roster's operations are about the person who called the tool (ADR 0625).
  */
 export async function assertShippedToolRun(ctx: HandlerContext, name: string): Promise<void> {
+  if (!ctx.extension?.tool) throw new UnknownOperationError(name);
+  await assertShippedRun(ctx, name);
+  if (!toolCaller(ctx)) {
+    throw new ForbiddenError(`${name} is called from a tool a member of staff calls.`, {
+      rule: "staff_caller",
+    });
+  }
+}
+
+/**
+ * Refuses anyone but a shipped pack's own code: a tool a member of staff called, or an automation
+ * of the pack's, which acts for nobody (a weekly one to one booking itself, ADR 2341). Only for an
+ * operation that answers nothing about one person's roster.
+ */
+export async function assertShippedRun(ctx: HandlerContext, name: string): Promise<void> {
   const caller = ctx.extension;
-  if (ctx.actor !== "extension" || !caller?.tool) throw new UnknownOperationError(name);
+  if (ctx.actor !== "extension" || !caller) throw new UnknownOperationError(name);
   const row = await ctx.db
     .selectFrom("core_extensions")
     .select(["source", "status"])
     .where("id", "=", caller.id)
     .executeTakeFirst();
   if (row?.source !== "shipped" || row.status !== "active") throw new UnknownOperationError(name);
-  if (!toolCaller(ctx)) {
+  if (caller.tool && !toolCaller(ctx)) {
     throw new ForbiddenError(`${name} is called from a tool a member of staff calls.`, {
       rule: "staff_caller",
     });

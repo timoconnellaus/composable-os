@@ -2,6 +2,8 @@
 // next one booked. Whose list it is comes from who is signed in, never from the call: another's one
 // to one is answered as one that is not there, whatever id is sent.
 import { defineTool, OpsCallError, z } from "@composable-os/sdk";
+import { WEEKLY } from "./one-to-one-objects.ts";
+import { secondKept } from "./one-to-one-rules.ts";
 import {
   APPOINTMENT,
   allWith,
@@ -9,11 +11,11 @@ import {
   booked,
   bookedAnswer,
   type Ctx,
-  costOf,
   DAY,
   dateOf,
   extrasOf,
   type FreeShape,
+  forTwoOf,
   id,
   instant,
   LENGTH,
@@ -25,6 +27,7 @@ import {
   no,
   type OptionsShape,
   paysThere,
+  priceFor,
   type RecordShape,
   ROOM,
   refusalOf,
@@ -34,10 +37,10 @@ import {
   STATES,
   timeOut,
 } from "./one-to-ones.ts";
-import { byIds, detailsOf, flag, staffCaller, text } from "./tools.ts";
+import { byIds, detailsOf, flag, num, staffCaller, text } from "./tools.ts";
 
 /** The caller's own profile, or null when their staff account has none. */
-async function ownProfile(ctx: Ctx): Promise<RecordShape | null> {
+export async function ownProfile(ctx: Ctx): Promise<RecordShape | null> {
   const caller = staffCaller(ctx);
   if (!caller?.userId) return null;
   const found = await ctx.ops.call<ListShape>("record.list", {
@@ -49,7 +52,7 @@ async function ownProfile(ctx: Ctx): Promise<RecordShape | null> {
 }
 
 /** One of the caller's own one to ones, or null: another's, or none. */
-async function ownSession(ctx: Ctx, appointmentId: string): Promise<RecordShape | null> {
+export async function ownSession(ctx: Ctx, appointmentId: string): Promise<RecordShape | null> {
   const me = await ownProfile(ctx);
   if (!me) return null;
   try {
@@ -69,6 +72,8 @@ const notTheirs = () => no("not_found", "That is not one of your sessions.");
 const clientOut = z.object({ id: z.string(), name: z.string().nullable() }).nullable();
 
 const sessionOut = z.object({
+  second: z.string().nullable().describe("Who comes with them, for two"),
+  weekly: z.boolean().describe("Booked by a time kept every week"),
   id: z.string(),
   startsAt: z.string(),
   endsAt: z.string(),
@@ -80,7 +85,7 @@ const sessionOut = z.object({
   video: z.boolean(),
 });
 
-async function nameOf(ctx: Ctx, personId: string | null): Promise<string | null> {
+export async function nameOf(ctx: Ctx, personId: string | null): Promise<string | null> {
   if (!personId) return null;
   try {
     const person = await ctx.ops.call<{ displayName?: string | null } | null>("person.get", {
@@ -95,9 +100,9 @@ async function nameOf(ctx: Ctx, personId: string | null): Promise<string | null>
 
 /** Sessions as a coach reads them: what, when, who for and where. */
 async function sessionsOut(ctx: Ctx, items: RecordShape[]): Promise<z.infer<typeof sessionOut>[]> {
-  const people = [...new Set(items.map((a) => text(a.values.person)))].filter(
-    (p): p is string => p !== null,
-  );
+  const people = [
+    ...new Set(items.flatMap((a) => [text(a.values.person), text(a.values.secondPerson)])),
+  ].filter((p): p is string => p !== null);
   const [services, rooms, names] = await Promise.all([
     byIds(
       ctx,
@@ -128,6 +133,8 @@ async function sessionsOut(ctx: Ctx, items: RecordShape[]): Promise<z.infer<type
       client: personId ? { id: personId, name: byPerson.get(personId) ?? null } : null,
       room: text(rooms.get(text(v.room) ?? "")?.name),
       video: flag(service.video),
+      second: byPerson.get(text(v.secondPerson) ?? "") ?? text(v.secondName),
+      weekly: text(v.weekly) !== null,
     };
   });
 }
@@ -190,6 +197,7 @@ const paidOut = z.object({
   until: z.string().nullable().describe("When it ends"),
   there: z.boolean().describe("They pay at the business when they come"),
   paid: z.boolean().describe("With there: the desk has taken it"),
+  direct: z.boolean().describe("They pay the {term:staffmember} directly"),
 });
 
 export const coachOneToOne = defineTool({
@@ -207,6 +215,9 @@ export const coachOneToOne = defineTool({
       pays: paidOut,
       last: z.string().nullable().describe("When they last came to one with this person"),
       nextWeek: z.string().describe("The same local time a week later (ISO 8601)"),
+      mayHold: z
+        .boolean()
+        .describe("They can be kept the same time every week (coachHoldWeekly), and are not yet"),
     }),
     refused,
   ]),
@@ -221,7 +232,7 @@ export const coachOneToOne = defineTool({
     const [session] = await sessionsOut(ctx, [own]);
     const holder = text(v.holder);
     const person = text(v.person);
-    const [options, before] = await Promise.all([
+    const [options, before, service, kept] = await Promise.all([
       person && holder
         ? ctx.ops
             .call<OptionsShape>("allowance.options", {
@@ -252,6 +263,21 @@ export const coachOneToOne = defineTool({
             limit: 1,
           })
         : { items: [] as RecordShape[] },
+      byIds(ctx, "record.list", SERVICE, [text(v.service)]),
+      person
+        ? ctx.ops.call<ListShape>("record.list", {
+            object: WEEKLY,
+            filter: {
+              and: [
+                { field: "person", op: "eq", value: person },
+                { field: "staffMember", op: "eq", value: text(v.staffMember) },
+                { field: "service", op: "eq", value: text(v.service) },
+                { field: "state", op: "eq", value: "active" },
+              ],
+            },
+            limit: 1,
+          })
+        : { items: [] as RecordShape[] },
     ]);
     const held = options?.items.find((o) => o.id === holder);
     return {
@@ -265,8 +291,13 @@ export const coachOneToOne = defineTool({
         until: held?.until ?? null,
         there: flag(v.owes),
         paid: text(v.paidAt) !== null || flag(v.paidOtherwise),
+        direct: flag(v.direct),
       },
       last: text(before.items[0]?.values.startsAt),
+      mayHold:
+        person !== null &&
+        !kept.items.length &&
+        service.get(text(v.service) ?? "")?.coachWeekly !== false,
       nextWeek: weekLater(text(v.startsAt) ?? "", text(v.timezone) ?? "UTC"),
     };
   },
@@ -434,6 +465,19 @@ export const coachBookNext = defineTool({
     if (!length) {
       return no("not_offered", "That length is not offered any more. Ask the desk to book it.");
     }
+    // Whoever came with them comes again, and one who is paid directly still is.
+    const again = secondKept(v);
+    delete again.secondPaidAt;
+    delete again.secondOwes;
+    const two =
+      again.secondPerson || again.secondName
+        ? { split: flag(service.values.pairSplit) && num(v.secondOwes) !== null }
+        : null;
+    const profile = (await byIds(ctx, "record.list", STAFF_MEMBER, [text(v.staffMember)])).get(
+      text(v.staffMember) ?? "",
+    );
+    const direct = flag(profile?.paysDirect);
+    delete again.direct;
     const make = (pays: Record<string, unknown>) =>
       ctx.ops.call<RecordShape>("record.create", {
         object: APPOINTMENT,
@@ -446,27 +490,36 @@ export const coachBookNext = defineTool({
           endsAt: new Date(Date.parse(starts) + length.minutes * MINUTE).toISOString(),
           ...(where.location ? { location: where.location } : {}),
           ...(staff?.userId ? { bookedBy: staff.userId } : {}),
+          ...again,
           ...pays,
         },
       });
     const name = await nameOf(ctx, person);
     const say = () => (name ? `${name} is booked.` : "Booked.");
     try {
+      // A pass pays for one person, or for two on a one to one that is only for two.
+      const passPays = !direct && (!two || forTwoOf(service.values) === "only");
       try {
-        return await bookedAnswer(ctx, await make({}), say, "record.list");
+        if (passPays) return await bookedAnswer(ctx, await make({}), say, "record.list");
       } catch (error) {
         if (detailsOf(error).rule !== "allowance") throw error;
-        const extras = await extrasOf(ctx, "record.list", serviceId);
-        const amount = costOf(length, extras.get(text(v.staffMember) ?? "") ?? 0);
-        if (!paysThere(service.values) || amount === null) {
-          return no(
-            "nothing_pays",
-            `Nothing ${name ?? "they"} ${name ? "has" : "have"} covers it. They need a new pass first.`,
-            { code: "allowance", detail: text(detailsOf(error).reason) },
-          );
-        }
-        return await bookedAnswer(ctx, await make({ owes: true, amount }), say, "record.list");
       }
+      const extras = await extrasOf(ctx, "record.list", serviceId);
+      const { amount, second } = priceFor(length, extras.get(text(v.staffMember) ?? "") ?? 0, two);
+      if (!(direct || paysThere(service.values)) || amount === null) {
+        return no(
+          "nothing_pays",
+          `Nothing ${name ?? "they"} ${name ? "has" : "have"} covers it. They need a new pass first.`,
+          { code: "allowance" },
+        );
+      }
+      const pays = {
+        owes: true,
+        amount,
+        ...(second === null ? {} : { secondOwes: second }),
+        ...(direct ? { direct: true } : {}),
+      };
+      return await bookedAnswer(ctx, await make(pays), say, "record.list");
     } catch (error) {
       const refusal = refusalOf(error, "book");
       if (refusal.reason === "taken") {

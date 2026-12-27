@@ -38,7 +38,7 @@ import { loadGeneralSettings } from "../settings.ts";
 import { instantSeconds, localParts, wallClockOf, wallClockToInstant } from "../time/local.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
 import { certificateBook, certificatesBlock, gapsOn, shiftDates } from "./certificates.ts";
-import { type KindRef, openRanges, type Range } from "./hours.ts";
+import { type KindRef, openRanges, type Range, WEEKDAYS } from "./hours.ts";
 import { queuedClaims } from "./index.ts";
 import { kindObjectOf } from "./kinds.ts";
 import { epochSeconds, literal } from "./sql.ts";
@@ -88,6 +88,10 @@ export interface FreeQuery {
   location?: string | null | undefined;
   /** Judge the object's create rules (window, staff-only flag) as a customer's create is. */
   customerRules: boolean;
+  /** Only the start time `from`, on the grid of start times or off it. */
+  exact?: boolean | undefined;
+  /** As if nobody were away, or the business never closed: how `whyNotFree` finds the reason. */
+  ignoring?: { away?: boolean; closed?: boolean } | undefined;
 }
 
 const text = (value: unknown) => (typeof value === "string" && value !== "" ? value : null);
@@ -393,6 +397,71 @@ export function grid(from: number, to: number, step: number, zone: string): numb
   return out;
 }
 
+/** "06:30" of minutes after midnight, round the clock: what an overnight rule reads. */
+const clockOf = (minutes: number) => {
+  const m = ((minutes % 1_440) + 1_440) % 1_440;
+  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+};
+
+/**
+ * The times some providers keep every week for one client (`open.held`, ADR 2341), but for
+ * `client`'s own, as rules `openRanges` reads.
+ */
+async function heldRows(
+  ctx: HandlerContext,
+  open: StaffedOpenDefinition,
+  providers: readonly Provider[],
+  client: string | null | undefined,
+  firstDate: string,
+  lastDate: string,
+) {
+  const def = open.held;
+  const holds = def ? getObject(def.object) : undefined;
+  const state = columnOf(holds, holds?.states?.field);
+  if (!def || !holds || !state) return [];
+  const col = (field: string) => columnOf(holds, field) as string;
+  const rows = (await (ctx.db as AnyDb)
+    .selectFrom(visibleSource(orgReader(ctx.db), holds))
+    .select([
+      `${col(def.who)} as who`,
+      `${col(def.client)} as client`,
+      `${col(def.weekday)} as weekday`,
+      `${col(def.minute)} as minute`,
+      `${col(def.minutes)} as minutes`,
+      `${col(def.zone)} as zone`,
+      `${col(def.from)} as from`,
+      `${col(def.until)} as until`,
+      `${col(def.when)} as when`,
+    ])
+    .where(col(def.who), "in", jsonList(providers.map((p) => p.who)))
+    .where(state, "in", jsonList(def.live))
+    .where(col(def.from), "<=", lastDate)
+    .where((eb) => eb.or([eb(col(def.until), "is", null), eb(col(def.until), ">=", firstDate)]))
+    .execute()) as Record<string, unknown>[];
+  return rows.flatMap((r) => {
+    const weekday = WEEKDAYS[Number(r.weekday) - 1];
+    const minutes = Number(r.minutes);
+    const zone = text(r.zone);
+    if (!flag(r.when) || !weekday || !(minutes > 0) || !zone) return [];
+    if (client && r.client === client) return [];
+    return [
+      {
+        who: String(r.who),
+        kind: "weekly" as const,
+        weekdays: weekday as string,
+        start_time: clockOf(Number(r.minute)),
+        end_time: clockOf(Number(r.minute) + minutes),
+        from_date: String(r.from),
+        until_date: text(r.until),
+        starts_at: null,
+        ends_at: null,
+        zone,
+        only_for: null,
+      },
+    ];
+  });
+}
+
 /** The free start times a query asks for (see the top of this file). Reads only; writes nothing. */
 export async function freeTimes(ctx: HandlerContext, query: FreeQuery): Promise<FreeTime[]> {
   const { object } = query;
@@ -495,7 +564,7 @@ export async function freeTimes(ctx: HandlerContext, query: FreeQuery): Promise<
   const closure = open.closedBy ? getObject(open.closedBy.object) : undefined;
   const fromCol = columnOf(closure, open.closedBy?.from);
   const untilCol = columnOf(closure, open.closedBy?.until);
-  if (closure && fromCol && untilCol) {
+  if (closure && fromCol && untilCol && !query.ignoring?.closed) {
     const atCol = closureAtColumn(closure, open.closedBy?.at);
     const rows = (await (ctx.db as AnyDb)
       .selectFrom(visibleSource(orgReader(ctx.db), closure))
@@ -582,6 +651,7 @@ export async function freeTimes(ctx: HandlerContext, query: FreeQuery): Promise<
   const kindRef: KindRef = { object: kindObject, id: query.kind };
   const queued = queuedClaims(ctx);
   const self = query.exclude ? key(object.name, query.exclude) : null;
+  const kept = await heldRows(ctx, open, providers, query.client, firstDate, lastDate);
   const plans = providers.map((p) => {
     const own = hours.rows.filter((r) => r.account_id === p.account);
     const elsewhere = (r: { location: string | null }) =>
@@ -603,7 +673,7 @@ export async function freeTimes(ctx: HandlerContext, query: FreeQuery): Promise<
     }
     // Time off, read as open hours are (wall clock, overnight), then as start times it blocks.
     const offs = away.rows
-      .filter((r) => r.account_id === p.account)
+      .filter((r) => r.account_id === p.account && !query.ignoring?.away)
       .map((r) =>
         r.kind === "regular"
           ? { ...r, kind: "weekly" as const, only_for: null }
@@ -628,6 +698,9 @@ export async function freeTimes(ctx: HandlerContext, query: FreeQuery): Promise<
       if (k === self || !c || c.account !== p.account) continue;
       blocks(c.starts, c.ends);
     }
+    // Times kept every week for somebody else (ADR 2341).
+    const theirs = kept.filter((r) => r.who === p.who);
+    for (const r of openRanges(theirs, lo, hi)) blocks(r.starts, r.ends);
     return { provider: p, ranges, busy: merged(busy) };
   });
 
@@ -652,7 +725,9 @@ export async function freeTimes(ctx: HandlerContext, query: FreeQuery): Promise<
   };
 
   const out: FreeTime[] = [];
-  for (const s of grid(from, to, step, zone)) {
+  for (const s of query.exact
+    ? [query.from].filter((s) => s >= from)
+    : grid(from, to, step, zone)) {
     if (blocked(closed, s)) continue;
     const free = plans.filter(
       (p) =>
@@ -672,6 +747,22 @@ export async function freeTimes(ctx: HandlerContext, query: FreeQuery): Promise<
     });
   }
   return out;
+}
+
+/** Why one start time is not free (ADR 2341): closed then, whoever gives it away, or anything else. */
+export type NotFreeReason = "closed" | "away" | "busy";
+
+/**
+ * Why nobody asked about is free at `query.from`: found by asking again as if the business were
+ * open, then as if nobody were away. For a shipped pack's automation, or a person, to say; never
+ * for a customer or an assistant, who are told only that a time is not free (ADR 0629).
+ */
+export async function whyNotFree(ctx: HandlerContext, query: FreeQuery): Promise<NotFreeReason> {
+  const freeIf = async (ignoring: NonNullable<FreeQuery["ignoring"]>) =>
+    (await freeTimes(ctx, { ...query, exact: true, ignoring })).length > 0;
+  if (await freeIf({ closed: true })) return "closed";
+  if (await freeIf({ away: true })) return "away";
+  return (await freeIf({ away: true, closed: true })) ? "closed" : "busy";
 }
 
 // --- The customer's check (ADR 0763) -------------------------------------------------------------

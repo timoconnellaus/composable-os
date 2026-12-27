@@ -17,6 +17,7 @@ import type {
   GivesManifest,
   PersonRulesManifest,
   PlanLeavingSpec,
+  StaffedHeldSpec,
   WorksAtManifest,
 } from "@composable-os/sdk";
 
@@ -736,7 +737,9 @@ export type AllowanceDefinition =
       /** How many uses it spends, kept on it when it is made (ADR 2120). Left out: one. */
       readonly units?: { readonly field: string; readonly from: readonly string[] } | undefined;
       /** Paid for when they come, where `when` allows it: spends nothing (ADR 2120). */
-      readonly owed?: { readonly field: string; readonly when: string } | undefined;
+      readonly owed?:
+        | { readonly field: string; readonly when: string | readonly string[] }
+        | undefined;
       /** The return state the host moves it into when its holder is cooled off (ADR 0647). */
       readonly released?: string | undefined;
     };
@@ -1208,6 +1211,8 @@ export interface StaffedOpenDefinition {
   rooms?: { field: string } | undefined;
   client?: string | undefined;
   closedBy?: { object: string; from: string; until: string; at?: string | undefined } | undefined;
+  /** The SDK's StaffedHeldSpec (ADR 2341), `object` a registry name. */
+  held?: StaffedHeldSpec | undefined;
   customer?: true | undefined;
 }
 

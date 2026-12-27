@@ -254,3 +254,7 @@ function. Worker Loader's implementation, the `LOADER` binding and the loader pa
 `SANDBOX`, until stage 97 step 4. The measurements above are workerd's; Lambda's are in ADR 1315
 (a warm tool call 24 ms at p95, a cold one 768 ms). A burst of runs is a burst of cold starts,
 since Lambda never runs two invocations in one environment.
+
+## Amended 2026-12-27 (stage 174, [ADR 2340](2340-what-cancelling-a-one-to-one-costs.md)): 2 MB of source
+An extension's source may be 2 MB, tests left out, raised from 1 MB: Bookings passed the old limit
+with one to ones' extras. The limit still stops a run-away extension; nothing else depends on it.

@@ -15,7 +15,8 @@ export const SDK_SPECIFIER = "cos-sdk";
 /** What extension code may import by name: both are the one SDK module the sandbox holds. */
 export const SDK_IMPORTS: readonly string[] = ["@composable-os/sdk", "@composable-os/sdk/messages"];
 export const MAX_FILES = 100;
-export const MAX_SOURCE_BYTES = 1_000_000;
+/** Bookings, the largest pack, passed 1 MB with stage 174 (ADR 0043, amended 2026-12-27). */
+export const MAX_SOURCE_BYTES = 2_000_000;
 
 export type BuildResult =
   | { ok: true; modules: Record<string, string> }
@@ -66,7 +67,7 @@ export function buildExtension(files: Record<string, string>, transform: Transfo
   if (bytes > MAX_SOURCE_BYTES) {
     return {
       ok: false,
-      issues: [{ code: "too_large", path: "(root)", message: "Source is larger than 1 MB" }],
+      issues: [{ code: "too_large", path: "(root)", message: "Source is larger than 2 MB" }],
     };
   }
   if (!Object.hasOwn(files, "index.ts") && !Object.hasOwn(files, "index.js")) {

@@ -5,6 +5,7 @@ import {
   APPOINTMENT,
   allWith,
   EXTRA,
+  forTwoOf,
   id,
   LENGTH,
   type ListShape,
@@ -27,7 +28,14 @@ export const oneToOnePaid = defineTool({
     "The desk takes the money for a one to one its client booked to pay for when they came, or, " +
     "with paid false, puts that right. It records that it was paid and when; it charges nothing " +
     "itself. Only one booked to be paid for at the business.",
-  input: z.object({ appointmentId: id, paid: z.boolean().default(true) }),
+  input: z.object({
+    appointmentId: id,
+    paid: z.boolean().default(true),
+    second: z
+      .boolean()
+      .default(false)
+      .describe("For two, each paying their own half: the second person's half"),
+  }),
   output: z.union([
     z.object({
       result: z.literal("saved"),
@@ -47,6 +55,24 @@ export const oneToOnePaid = defineTool({
       });
       if (text(found.values.paidOrder)) {
         return no("other", "This one is paid for by card in the app, not at the desk.");
+      }
+      if (flag(found.values.direct)) {
+        return no("other", "They pay whoever gives it directly, not at the desk.");
+      }
+      if (input.second) {
+        if (num(found.values.secondOwes) === null) {
+          return no("other", "The second person has nothing to pay: one of them pays for both.");
+        }
+        const had = text(found.values.secondPaidAt);
+        const secondPaidAt = input.paid ? (had ?? new Date().toISOString()) : null;
+        if (secondPaidAt !== had) {
+          await ctx.ops.call("record.update", {
+            object: APPOINTMENT,
+            id: found.id,
+            values: { secondPaidAt },
+          });
+        }
+        return { result: "saved" as const, appointmentId: found.id, paidAt: secondPaidAt };
       }
       if (!flag(found.values.owes)) {
         return no("other", "This one is not paid for at the desk: a pass or membership paid.");
@@ -74,6 +100,128 @@ const setupLength = z.object({
   minutes: z.number(),
   price: money,
   uses: z.number(),
+  each: money.describe("What each of two people pays; null: the same as for one"),
+});
+
+const stepCost = {
+  costs: z
+    .enum(["uses", "share", "amount", "no"])
+    .describe("uses the session; a share of the price; a set amount; no: it can only be moved"),
+  share: z.number().int().min(1).max(100).nullable().default(null).describe("With share: percent"),
+  amount: z.number().min(0).nullable().default(null).describe("With amount: what it costs"),
+};
+const clockAt = z.number().int().min(0).max(1_439).nullable().default(null);
+const clockDays = z.number().int().min(0).max(7).nullable().default(null);
+
+/** What cancelling costs, beside `lateMinutes`: until when it is free, then each step. */
+const cancelSetup = z
+  .object({
+    at: clockAt.describe(
+      "Free until a clock time (minutes after midnight) in place of lateMinutes",
+    ),
+    days: clockDays.describe("With at: how many days before; 1 is the day before"),
+    ...stepCost,
+    steps: z
+      .array(
+        z
+          .object({
+            minutes: z.number().int().min(0).max(10_080).nullable().default(null),
+            at: clockAt,
+            days: clockDays,
+            ...stepCost,
+          })
+          .refine((s) => (s.minutes === null) !== (s.at === null), {
+            message: "Say how long before, or a time of day.",
+          }),
+      )
+      .max(2)
+      .default([])
+      .describe("Later steps, each closer to the start than the one before"),
+    moveMinutes: z
+      .number()
+      .int()
+      .min(0)
+      .max(10_080)
+      .nullable()
+      .default(null)
+      .describe("Moving is free until so long before; null: for as long as cancelling is"),
+  })
+  .refine((c) => [c, ...c.steps].every((s) => s.costs !== "share" || s.share !== null), {
+    message: "Say what share of the price it costs.",
+  })
+  .refine((c) => [c, ...c.steps].every((s) => s.costs !== "amount" || s.amount !== null), {
+    message: "Say how much it costs.",
+  })
+  .refine(
+    (c) => !(c.steps[0]?.minutes && c.steps[1]?.minutes) || c.steps[0].minutes > c.steps[1].minutes,
+    {
+      message: "Each step has to be closer to the start than the one before.",
+    },
+  );
+
+const extrasSetup = {
+  cancel: cancelSetup,
+  freeOnUs: z.boolean().describe("Add a free one when the business cancels late"),
+  forTwo: z.enum(["no", "may", "only"]),
+  pairSplit: z.boolean().describe("Each of two can pay their own half"),
+  coachWeekly: z
+    .boolean()
+    .describe("{Term:staffmembers} can keep a client the same time every week"),
+  reviewWeeks: z.number().int().min(1).max(104).nullable(),
+  reviewPlans: z.array(z.string()).max(50).describe("The plans a regular review comes with"),
+};
+
+type StepValues = { costs: string; share: number | null; amount: number | null };
+const COST_NAMES = ["uses", "share", "amount", "no"] as const;
+const stepIn = (
+  v: Record<string, unknown>,
+  name: "late" | "step2" | "step3",
+): StepValues & { costs: (typeof COST_NAMES)[number] } => ({
+  costs: COST_NAMES.find((c) => c === text(v[`${name}Costs`])) ?? "uses",
+  share: num(v[`${name}Share`]),
+  amount: num(v[`${name}Amount`]),
+});
+
+/** A one to one's own rules, as its record holds them. */
+const cancelIn = (v: Record<string, unknown>): z.infer<typeof cancelSetup> => ({
+  at: num(v.lateAt),
+  days: num(v.lateDays),
+  ...stepIn(v, "late"),
+  steps: (["step2", "step3"] as const)
+    .filter((name) => num(v[`${name}Minutes`]) !== null || num(v[`${name}At`]) !== null)
+    .map((name) => ({
+      minutes: num(v[`${name}At`]) === null ? num(v[`${name}Minutes`]) : null,
+      at: num(v[`${name}At`]),
+      days: num(v[`${name}Days`]),
+      ...stepIn(v, name),
+    })),
+  moveMinutes: num(v.moveMinutes),
+});
+
+const stepStored = (name: "late" | "step2" | "step3", step: StepValues | undefined) => ({
+  [`${name}Costs`]: step && step.costs !== "uses" ? step.costs : null,
+  [`${name}Share`]: step?.costs === "share" ? step.share : null,
+  [`${name}Amount`]: step?.costs === "amount" ? step.amount : null,
+});
+
+const cancelStored = (cancel: z.infer<typeof cancelSetup>): Record<string, unknown> => ({
+  lateAt: cancel.at,
+  lateDays: cancel.at === null ? null : cancel.days,
+  ...stepStored("late", cancel),
+  ...Object.fromEntries(
+    (["step2", "step3"] as const).flatMap((name, i) => {
+      const step = cancel.steps[i];
+      return Object.entries({
+        [`${name}Minutes`]: step?.minutes ?? null,
+        [`${name}At`]: step?.at ?? null,
+        [`${name}Days`]: step && step.at !== null ? step.days : null,
+        ...stepStored(name, step),
+        // A later step says its cost: empty would be read as using the session anyway.
+        ...(step ? { [`${name}Costs`]: step.costs } : {}),
+      });
+    }),
+  ),
+  moveMinutes: cancel.moveMinutes,
 });
 
 /** What somebody needs first, as a set-up screen holds it. */
@@ -101,6 +249,7 @@ const setupService = z.object({
   video: z.boolean(),
   videoLink: z.string().nullable(),
   needs: needsOut.nullable().describe("A level or a skill somebody has first; null: nothing"),
+  ...extrasSetup,
 });
 
 const DEFAULTS = { opensDays: 28, closesMinutes: 720, lateMinutes: 1_440 };
@@ -120,8 +269,13 @@ export const oneToOneSetup = defineTool({
         name: z.string(),
         account: z.boolean().describe("Has a staff account, which giving one to ones needs"),
         hours: z.boolean().describe("Has hours set that they take one to ones"),
+        direct: z.boolean().describe("Their clients pay them directly"),
       }),
     ),
+    plans: z
+      .array(z.object({ id: z.string(), name: z.string() }))
+      .nullable()
+      .describe("Plans a regular review can come with; null: this business sells none"),
     rooms: z.array(z.object({ id: z.string(), name: z.string() })),
     defaults: z.object({
       opensDays: z.number(),
@@ -138,22 +292,25 @@ export const oneToOneSetup = defineTool({
         sort: { field, direction: "asc" },
         limit,
       });
-    const [services, lengths, extras, staff, rooms, gives, hours, settings] = await Promise.all([
-      list(SERVICE, "title"),
-      list(LENGTH, "minutes"),
-      list(EXTRA, "id"),
-      list(STAFF_MEMBER, "name"),
-      list(ROOM, "name"),
-      ctx.ops.call<{ items: { account: string; kind: { id: string } }[] }>(
-        "staffing.qualifications",
-        { kindObject: SERVICE },
-      ),
-      ctx.ops.call<{ items: { account: string }[] }>("staffing.hours.list", {}),
-      ctx.ops.call<{ items: { extension: string; values: Record<string, unknown> }[] }>(
-        "extensionSettings.list",
-        { extension: "bookings" },
-      ),
-    ]);
+    const [services, lengths, extras, staff, rooms, gives, hours, settings, plans] =
+      await Promise.all([
+        list(SERVICE, "title"),
+        list(LENGTH, "minutes"),
+        list(EXTRA, "id"),
+        list(STAFF_MEMBER, "name"),
+        list(ROOM, "name"),
+        ctx.ops.call<{ items: { account: string; kind: { id: string } }[] }>(
+          "staffing.qualifications",
+          { kindObject: SERVICE },
+        ),
+        ctx.ops.call<{ items: { account: string }[] }>("staffing.hours.list", {}),
+        ctx.ops.call<{ items: { extension: string; values: Record<string, unknown> }[] }>(
+          "extensionSettings.list",
+          { extension: "bookings" },
+        ),
+        // Only where Memberships is on.
+        list("memberships.plan", "name").catch(() => null),
+      ]);
     const set = settings.items.find((s) => s.extension === "bookings")?.values ?? {};
     const live = staff.items.filter((s) => s.values.active !== false);
     const byAccount = new Map(live.map((s) => [text(s.values.user) ?? "", s.id]));
@@ -174,7 +331,7 @@ export const oneToOneSetup = defineTool({
           online: text(v.bookable) === "online",
           offered: v.active !== false,
           lengths: [
-            ...own,
+            ...own.map((l) => ({ ...l, each: num(v.pairPrice) })),
             ...lengths.items
               .filter((l) => text(l.values.service) === s.id)
               .map((l) => ({
@@ -182,6 +339,7 @@ export const oneToOneSetup = defineTool({
                 minutes: num(l.values.minutes) ?? 0,
                 price: num(l.values.price),
                 uses: num(l.values.uses) ?? 1,
+                each: num(l.values.pairPrice),
               })),
           ],
           staff: gives.items
@@ -202,6 +360,13 @@ export const oneToOneSetup = defineTool({
           video: flag(v.video),
           videoLink: text(v.videoLink),
           needs: needsIn(v.needs),
+          cancel: cancelIn(v),
+          freeOnUs: flag(v.freeOnUs),
+          forTwo: forTwoOf(v),
+          pairSplit: flag(v.pairSplit),
+          coachWeekly: v.coachWeekly !== false,
+          reviewWeeks: num(v.reviewWeeks),
+          reviewPlans: Array.isArray(v.reviewPlans) ? v.reviewPlans.map(String) : [],
         };
       }),
       staffMembers: live.map((s) => {
@@ -211,8 +376,13 @@ export const oneToOneSetup = defineTool({
           name: text(s.values.name) ?? "",
           account: account !== null,
           hours: account !== null && open.has(account),
+          direct: flag(s.values.paysDirect),
         };
       }),
+      plans:
+        plans?.items
+          .filter((p) => p.values.active !== false)
+          .map((p) => ({ id: p.id, name: text(p.values.name) ?? p.title ?? "" })) ?? null,
       rooms: rooms.items.map((r) => ({ id: r.id, name: text(r.values.name) ?? "" })),
       defaults: {
         opensDays: num(set.appointmentOpensDays) ?? DEFAULTS.opensDays,
@@ -222,6 +392,10 @@ export const oneToOneSetup = defineTool({
     };
   },
 });
+
+/** The fields of an input that were given. */
+const given = <T extends object, K extends keyof T>(input: T, fields: readonly K[]) =>
+  Object.fromEntries(fields.filter((f) => input[f] !== undefined).map((f) => [f, input[f]]));
 
 const minutesIn = z.number().int().min(5).max(480).multipleOf(5);
 
@@ -247,6 +421,12 @@ export const oneToOneSave = defineTool({
           minutes: minutesIn,
           price: z.number().min(0).nullable(),
           uses: z.number().int().min(1).max(20).default(1),
+          each: z
+            .number()
+            .min(0)
+            .nullable()
+            .optional()
+            .describe("What each of two pays; null: the same as for one. Left out, it stays"),
         }),
       )
       .min(1)
@@ -273,6 +453,14 @@ export const oneToOneSave = defineTool({
       .nullable()
       .optional()
       .describe("A level or a skill somebody has first; null: nothing. Left out, it stays"),
+    // Each left out stays as it is.
+    cancel: extrasSetup.cancel.optional(),
+    freeOnUs: extrasSetup.freeOnUs.optional(),
+    forTwo: extrasSetup.forTwo.optional(),
+    pairSplit: extrasSetup.pairSplit.optional(),
+    coachWeekly: extrasSetup.coachWeekly.optional(),
+    reviewWeeks: extrasSetup.reviewWeeks.optional(),
+    reviewPlans: extrasSetup.reviewPlans.optional(),
   }),
   output: z.object({
     result: z.literal("saved"),
@@ -304,6 +492,16 @@ export const oneToOneSave = defineTool({
       video: input.video,
       videoLink: input.videoLink,
       ...(input.needs === undefined ? {} : { needs: needsStored(input.needs) }),
+      ...(input.cancel ? cancelStored(input.cancel) : {}),
+      ...(first.each === undefined ? {} : { pairPrice: first.each }),
+      ...given(input, [
+        "freeOnUs",
+        "forTwo",
+        "pairSplit",
+        "coachWeekly",
+        "reviewWeeks",
+        "reviewPlans",
+      ]),
     };
     // Closed to customers until everything below is saved, so nobody books one half set up.
     const serviceId = input.serviceId
@@ -325,7 +523,8 @@ export const oneToOneSave = defineTool({
     const kept = await allWith(ctx, "record.list", LENGTH, "service", [serviceId]);
     const lengthIds: (string | null)[] = [null];
     for (const length of more) {
-      const { id: lengthId, ...of } = length;
+      const { id: lengthId, each, ...own } = length;
+      const of = { ...own, ...(each === undefined ? {} : { pairPrice: each }) };
       if (lengthId && kept.some((k) => k.id === lengthId)) {
         await ctx.ops.call("record.update", { object: LENGTH, id: lengthId, values: of });
         lengthIds.push(lengthId);

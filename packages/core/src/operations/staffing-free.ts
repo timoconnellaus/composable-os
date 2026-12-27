@@ -13,12 +13,19 @@ import type { ObjectDefinition } from "../fields/types.ts";
 import { loadLocation } from "../locations/index.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { loadGeneralSettings } from "../settings.ts";
-import { FREE_MAX_DAYS, FREE_MAX_PROVIDERS, freeTimes, lastsOf } from "../staffing/free.ts";
+import {
+  FREE_MAX_DAYS,
+  FREE_MAX_PROVIDERS,
+  type FreeQuery,
+  freeTimes,
+  lastsOf,
+  whyNotFree,
+} from "../staffing/free.ts";
 import { kindObjectOf } from "../staffing/kinds.ts";
 import { requestEndsOf } from "../visibility/capacity.ts";
 import { isLiveDependant } from "../visibility/guardians.ts";
 import { visibleSource } from "../visibility/index.ts";
-import { assertShippedToolRun } from "./staffing.ts";
+import { assertShippedRun } from "./staffing.ts";
 
 // biome-ignore lint/suspicious/noExplicitAny: x_* tables are not in CoreDatabase; names come from the registry.
 type AnyDb = Kysely<any>;
@@ -76,7 +83,9 @@ export const staffingFree = defineOperation({
     "open hours, not away, no other shift (buffers included), a room free, no closure, not over " +
     "the client's own; for a customer or a visitor also inside the booking window. providers " +
     "limits it to some (at most 20); client is whose own bookings to leave out (a customer: " +
-    "themselves, the default, or a child of theirs). Never says why a time is not free. Read-only.",
+    "themselves, the default, or a child of theirs). With at, only that one start time is judged. " +
+    "Never says why a time is not free, but to a shipped pack's automation or to a person who " +
+    "asks about one (why). Read-only.",
   input: z.object({
     object: z.string().min(1).max(81),
     kind: z.string().min(1).max(64).describe("The kind record (a service)"),
@@ -97,6 +106,14 @@ export const staffingFree = defineOperation({
       ),
     from: z.string().datetime().optional(),
     to: z.string().datetime().optional(),
+    at: z
+      .string()
+      .datetime()
+      .optional()
+      .describe(
+        "Staff and automations: only this start time, whether or not it is one that is offered; " +
+          "with moving, as if that one were not there. from and to are then not read",
+      ),
     providers: z.array(z.string().min(1).max(64)).min(1).max(FREE_MAX_PROVIDERS).optional(),
     client: z.string().min(1).max(64).optional().describe("A Person id"),
     location: z.string().min(1).max(64).optional().describe("Only at this location (loc_…)"),
@@ -117,6 +134,11 @@ export const staffingFree = defineOperation({
       .describe(
         "The location's time zone, else the organisation's: days and times are shown in it",
       ),
+    why: z
+      .enum(["closed", "away", "busy"])
+      .nullable()
+      .optional()
+      .describe("With at, when nobody is free then: closed, whoever gives it is away, or not free"),
   }),
   permission: "records:read",
   risk: "read",
@@ -126,7 +148,10 @@ export const staffingFree = defineOperation({
   mcp: { expose: false },
   async handler(input, ctx) {
     const outside = outsideCaller(ctx);
-    if (!outside) await assertShippedToolRun(ctx, "staffing.free");
+    if (!outside) await assertShippedRun(ctx, "staffing.free");
+    if (outside && input.at) {
+      throw new ValidationError("Leave out at: ask with from and to", { field: "at" });
+    }
     const object = getObject(input.object);
     if (!object?.staffed?.open) throw new NotFoundError("object", input.object);
     const kindName = kindObjectOf(object);
@@ -142,8 +167,13 @@ export const staffingFree = defineOperation({
       : undefined;
     if (!kindName || !kind) throw new NotFoundError(kindName ?? input.object, input.kind);
     const nowSeconds = Math.floor(Date.parse(ctx.now) / 1000);
-    const from = input.from ? Math.floor(Date.parse(input.from) / 1000) : nowSeconds;
-    const to = input.to ? Math.floor(Date.parse(input.to) / 1000) : from + 7 * DAY;
+    const start = input.at ?? input.from;
+    const from = start ? Math.floor(Date.parse(start) / 1000) : nowSeconds;
+    const to = input.at
+      ? from + 1
+      : input.to
+        ? Math.floor(Date.parse(input.to) / 1000)
+        : from + 7 * DAY;
     if (!(to > from)) throw new ValidationError("to must be after from", { field: "to" });
     if (to - from > FREE_MAX_DAYS * DAY) {
       throw new ValidationError(`Free times cover at most ${FREE_MAX_DAYS} days a call`, {
@@ -176,7 +206,7 @@ export const staffingFree = defineOperation({
       }
     }
     const place = input.location ? await loadLocation(ctx, input.location) : undefined;
-    const times = await freeTimes(ctx, {
+    const query: FreeQuery = {
       object,
       kind: input.kind,
       length: input.length,
@@ -187,7 +217,15 @@ export const staffingFree = defineOperation({
       client,
       location: input.location,
       customerRules: outside,
-    });
+      ...(input.at ? { exact: true, exclude: input.moving } : {}),
+    };
+    const times = await freeTimes(ctx, query);
+    // Who is away is a person's to read, or an automation's to say; never an assistant's (ADR 0629).
+    const tool = ctx.extension?.tool;
+    const why =
+      input.at && !times.length && (!tool || tool.calledBy?.actor === "human")
+        ? await whyNotFree(ctx, query)
+        : null;
     // Who is free is named by the shift's person value: a staff profile. Where the person is a
     // staff account itself (a user field), a customer or visitor is told the times only, never
     // an account id (the review of PR #430).
@@ -210,6 +248,7 @@ export const staffingFree = defineOperation({
         providers: named ? t.providers.map((p) => p.who) : [],
         room: t.rooms[0] ?? null,
       })),
+      ...(input.at ? { why } : {}),
     };
   },
 });

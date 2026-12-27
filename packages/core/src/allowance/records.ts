@@ -1302,7 +1302,10 @@ export async function spenderWrite(
     : { values: {}, at: ctx.now };
   // Whether it may be owed is the business's to say, for every caller but staff and the host.
   if (def.owed && before === null && by === "customer" && isOwed(after) && !sourceOwed) {
-    const allowed = await ownerAllows(ctx, object, def.owed.when, after);
+    let allowed = false;
+    for (const when of [def.owed.when].flat()) {
+      allowed ||= await ownerAllows(ctx, object, when, after);
+    }
     if (!allowed) {
       throw new ValidationError(
         `${object.label}: this cannot be paid for when they come. Choose another way to pay.`,

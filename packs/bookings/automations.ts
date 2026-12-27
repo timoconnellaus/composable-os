@@ -22,6 +22,7 @@ import {
 } from "@composable-os/sdk";
 import { ASK } from "./asks.ts";
 import { missOf } from "./misses-read.ts";
+import { FREE_SESSION } from "./one-to-one-objects.ts";
 
 const CLASS = "bookings.class";
 const BOOKING = "bookings.booking";
@@ -33,7 +34,7 @@ const STAFF_MEMBER = "bookings.staffmember";
  * The email-send connection the host sends from: a person binds it to each automation, which is
  * their consent to the pack's mail going out from that address.
  */
-const MAIL = {
+export const MAIL = {
   id: "mail",
   gatekeeper: "email-send",
   purpose: "Email {term:customers} about their bookings",
@@ -113,10 +114,10 @@ async function classFacts(ctx: ExtensionContext, id: string): Promise<ClassFacts
 }
 
 /** One routine email to ask for: the host decides who it goes to and what it says. */
-type Send = Omit<RoutineSendInput, "kind">;
+export type Send = Omit<RoutineSendInput, "kind">;
 
 /** Asks the host for each email of `kind`, in order. */
-async function sendAll(
+export async function sendAll(
   ctx: ExtensionContext,
   kind: string,
   sends: Send[],
@@ -1055,6 +1056,27 @@ async function oneToOne(
   return { values, video: service?.values.video === true };
 }
 
+/** Whether a weekly one to one left just two sessions on the pass that paid for it. */
+async function leavesTwo(ctx: ExtensionContext, values: Record<string, unknown>): Promise<boolean> {
+  const holder = text(values.holder);
+  if (!text(values.weekly) || !holder) return false;
+  const { items } = await ctx.ops.call<{ items: { id: string; left: number | null }[] }>(
+    "allowance.options",
+    {
+      object: APPOINTMENT,
+      personId: text(values.person),
+      values: {
+        service: values.service,
+        lengthOption: values.lengthOption,
+        startsAt: values.startsAt,
+        timezone: values.timezone,
+        ...(values.location ? { location: values.location } : {}),
+      },
+    },
+  );
+  return items.find((o) => o.id === holder)?.left === 2;
+}
+
 export const oneToOneBooked = defineAutomation({
   label: "One to one booked or moved",
   description:
@@ -1082,8 +1104,13 @@ export const oneToOneBooked = defineAutomation({
     const sends = await step.do("compose", async (): Promise<Send[]> => {
       const found = await oneToOne(ctx, id, ["booked"]);
       if (!found) return [];
-      const message = text(found.values.movedFrom) ? "moved" : "booked";
-      return [{ record: id, message, values: { video: found.video } }];
+      const moved = Boolean(text(found.values.movedFrom));
+      const twoLeft = await leavesTwo(ctx, found.values);
+      // One booked by a time kept every week was told when it was kept; only a week that leaves
+      // two on the pass says so.
+      if (text(found.values.weekly) && !moved && !twoLeft) return [];
+      const message = moved ? "moved" : "booked";
+      return [{ record: id, message, values: { video: found.video, twoLeft } }];
     });
     if (!sends.length) return { sent: 0 };
     return step.do("send", () => sendAll(ctx, "oneToOneConfirmation", sends));
@@ -1107,7 +1134,36 @@ export const oneToOneChanged = defineAutomation({
     if (!id) return { skipped: "no one to one" };
     const sends = await step.do("compose", async (): Promise<Send[]> => {
       const found = await oneToOne(ctx, id, ["booked"]);
-      return found ? [{ record: id, message: "changed", values: { video: found.video } }] : [];
+      if (!found) return [];
+      // Standing in for one who is away (stage 174, ADR 2346), or changed by staff as before.
+      const message = text(found.values.cover) === "stand_in" ? "standIn" : "changed";
+      return [{ record: id, message, values: { video: found.video } }];
+    });
+    if (!sends.length) return { sent: 0 };
+    return step.do("send", () => sendAll(ctx, "oneToOneChange", sends));
+  },
+});
+
+export const oneToOneAsked = defineAutomation({
+  label: "One to one with nobody to take it",
+  description:
+    "When the {term:staffmember} of a booked one to one is away and staff ask the {term:customer} " +
+    "to pick another time, emails them and their parents or guardians. Routine email: One to " +
+    "one changes.",
+  trigger: { type: "fieldChanged", object: APPOINTMENT, field: "cover", to: "asked" },
+  conditions: { field: "state", op: "eq", value: "booked" },
+  connections: [MAIL],
+  steps: [
+    { name: "compose", label: "Check it is still booked", reads: [APPOINTMENT, SERVICE] },
+    { name: "send", label: "Email the {term:customer} (and their guardians)" },
+  ],
+  async run(event, step, ctx) {
+    const id = event.record?.id;
+    if (!id) return { skipped: "no one to one" };
+    const sends = await step.do("compose", async (): Promise<Send[]> => {
+      const found = await oneToOne(ctx, id, ["booked"]);
+      if (!found || text(found.values.cover) !== "asked") return [];
+      return [{ record: id, message: "asked", values: { video: found.video } }];
     });
     if (!sends.length) return { sent: 0 };
     return step.do("send", () => sendAll(ctx, "oneToOneChange", sends));
@@ -1133,7 +1189,11 @@ export const oneToOneCancelled = defineAutomation({
   },
   connections: [MAIL],
   steps: [
-    { name: "compose", label: "Read what was cancelled", reads: [APPOINTMENT, SERVICE] },
+    {
+      name: "compose",
+      label: "Read what was cancelled",
+      reads: [APPOINTMENT, SERVICE, FREE_SESSION],
+    },
     { name: "send", label: "Email the {term:customer} (and their guardians)" },
   ],
   async run(event, step, ctx) {
@@ -1151,7 +1211,13 @@ export const oneToOneCancelled = defineAutomation({
           : v.owes === true
             ? "unpaid"
             : "returned";
-      return [{ record: id, message: "cancelled", values: { video: false, money } }];
+      const free = await ctx.ops.call<{ items: RecordShape[] }>("record.list", {
+        object: FREE_SESSION,
+        filter: { field: "cancelled", op: "eq", value: id },
+        limit: 1,
+      });
+      const values = { video: false, money, free: free.items.length > 0 };
+      return [{ record: id, message: "cancelled", values }];
     });
     if (!sends.length) return { sent: 0 };
     return step.do("send", () => sendAll(ctx, "oneToOneCancellation", sends));
@@ -1280,6 +1346,7 @@ export const bookingsAutomations = {
   roomCancelled,
   oneToOneBooked,
   oneToOneChanged,
+  oneToOneAsked,
   oneToOneCancelled,
   oneToOneReminder,
   bookingConfirmed,

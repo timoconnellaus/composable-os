@@ -97,15 +97,7 @@ const tooManyOut = z
   })
   .nullable();
 
-const costNow = z.enum([
-  "free",
-  "used",
-  "fee",
-  "part",
-  "free_one",
-  "nothing_counted",
-  "refused",
-]);
+const costNow = z.enum(["free", "used", "fee", "part", "free_one", "nothing_counted", "refused"]);
 const stepsOut = z
   .array(
     z.object({
@@ -247,7 +239,12 @@ export const missesPreview = defineOperation({
               ? ("there" as const)
               : ("next_payment" as const),
       back: cost === "part" ? back : null,
-      backTo: cost !== "part" || !back ? null : refundsTo(object, booked) ? "card" : "credit",
+      backTo:
+        cost !== "part" || !back
+          ? null
+          : refundsTo(object, booked)
+            ? ("card" as const)
+            : ("credit" as const),
       steps: stepsOf(booked),
       freeUntil: until,
       fee: cost === "fee" ? fee : null,
@@ -463,7 +460,10 @@ export const missesSettle = defineOperation({
 export const missesOperations = [
   missesPreview,
   missesTerms,
-  missesMine, missesLetOff, missesSettle] as const;
+  missesMine,
+  missesLetOff,
+  missesSettle,
+] as const;
 
 export interface MissesDueOptions {
   floor?: GateFloor;
