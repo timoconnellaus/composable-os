@@ -14,6 +14,7 @@ import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { ItemSheet } from "../ui-item-sheet/item-sheet.tsx";
 import { PageHeader } from "../ui-page-layout/page-layout.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { Pressable } from "../ui-pressable/pressable.tsx";
 import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
 import { cn } from "../ui-utils/utils.ts";
@@ -178,9 +179,7 @@ export function TimetableView({
           }
         />
       ) : loading ? (
-        <p aria-busy="true" className="py-6 text-sm text-muted-foreground">
-          {t("gym.classes.loading")}
-        </p>
+        <PageSkeleton shape="list" label={t("gym.website.timetable")} />
       ) : groups.length === 0 && empty ? (
         <EmptyState
           title={empty.title}

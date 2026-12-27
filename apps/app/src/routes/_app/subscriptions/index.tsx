@@ -25,7 +25,8 @@ import { OffersTable } from "#/components/subscriptions/offers-table";
 import { SubscriptionStateBadge } from "#/components/subscriptions/subscription-state-badge";
 import { formatDate } from "#/lib/format";
 import { formatMoney, paidEvery } from "#/lib/money";
-import { preloadInfiniteOp, useInfiniteOp } from "#/lib/query";
+import { opensWith, readFirst } from "#/lib/page-reads";
+import { useInfiniteOp } from "#/lib/query";
 
 type SubscriptionsView = "all" | "trials" | "failing" | "ending" | "offers";
 const VIEWS: readonly SubscriptionsView[] = ["all", "trials", "failing", "ending", "offers"];
@@ -59,17 +60,17 @@ const EMPTY: Record<ListView, string> = {
 };
 
 export const Route = createFileRoute("/_app/subscriptions/")({
-  staticData: { pageWidth: "wide" },
+  staticData: { pageWidth: "wide", skeleton: "table" },
   validateSearch: (search: Record<string, unknown>): { view?: SubscriptionsView } =>
     VIEWS.includes(search.view as SubscriptionsView) && search.view !== "all"
       ? { view: search.view as SubscriptionsView }
       : {},
   loaderDeps: ({ search }) => ({ view: search.view ?? "all" }),
-  // The tab's first page, warmed on hover (in the browser; ADR 1250).
-  loader: ({ context, deps }) => {
-    if (deps.view === "offers") return;
-    preloadInfiniteOp(context.queryClient, "subscription.list", subscriptionsInput(deps.view));
-  },
+  loader: (page) =>
+    opensWith(page, [
+      page.deps.view !== "offers" &&
+        readFirst("subscription.list", subscriptionsInput(page.deps.view)),
+    ]),
   component: SubscriptionsPage,
 });
 

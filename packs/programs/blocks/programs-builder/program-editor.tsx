@@ -493,7 +493,7 @@ export function SheetEditor({
       return;
     }
     try {
-      await copy.saveNow();
+      if (!(await copy.saveNow())) return;
       const out = await publish.mutateAsync({
         object: "programs.program",
         id: programId,
@@ -529,8 +529,10 @@ export function SheetEditor({
     }
   };
   const doRestore = async (version: number) => {
-    const out = await restore.mutateAsync({ object: "programs.program", id: programId, version });
-    copy.reset(out.record.values.layout as Layout, String(out.record.values.title ?? ""));
+    // One object: asked for twice it is the same restore, done once.
+    const input = { object: "programs.program", id: programId, version };
+    const done = await copy.putBack(async () => (await restore.mutateAsync(input)).record);
+    if (!done) return;
     setSaid(t("gym.programs.versionRestored", { version }));
   };
 

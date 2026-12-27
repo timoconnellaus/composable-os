@@ -70,7 +70,7 @@
   "apps/app/src/components/integrations/admin-settings.tsx": 1,
   "apps/app/src/components/integrations/catalogue.tsx": 1,
   "apps/app/src/components/integrations/connection-card.tsx": 5,
-  "apps/app/src/components/layout/infinite.tsx": 4,
+  "apps/app/src/components/layout/infinite.tsx": 2,
   "apps/app/src/components/markdown.tsx": 1,
   "apps/app/src/components/merge/merge-dialog.tsx": 2,
   "apps/app/src/components/not-found.tsx": 1,

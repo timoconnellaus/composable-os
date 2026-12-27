@@ -34,30 +34,74 @@ import { PageCount, PageLayout } from "#/components/layout/page-layout";
 import { toTaskItem, useTaskActions } from "#/components/record/adapters";
 import { formatDue, isOverdue, TaskRows } from "#/components/record/tasks";
 import { RecordLink } from "#/components/record/timeline";
+import { listReads, openOnItsView } from "#/components/views/list-reads";
 import { ObjectViewBody, scrollFor, ViewTypeSwitcher } from "#/components/views/object-views";
 import { SavedViewsMenu } from "#/components/views/saved-views-menu";
 import {
   parseViewSearch,
+  searchToViewState,
   useViewState,
   type ViewSearch,
   type ViewStateApi,
 } from "#/components/views/view-state";
 import { countQueryOptions } from "#/lib/count";
 import { callOp } from "#/lib/operations";
+import { opensWith, read, readQuery } from "#/lib/page-reads";
 import { errorMessage, useOp } from "#/lib/query";
-import { useObjectInfo } from "#/lib/schema";
+import { schemaObjectsQuery, useObjectInfo } from "#/lib/schema";
 import { browserTimeZone } from "#/lib/time-zones";
 import { useUserLabel, useUsers } from "#/lib/users-adapter";
 
 type TasksTab = "mine" | "all";
 type TasksSearch = ViewSearch & { tab?: TasksTab };
 
+type TaskRow = ReturnType<typeof toTaskItem> & { completedAt?: string | null; createdAt?: string };
+
+const TASK_COLUMNS = ["title", "dueAt", "status", "assigneeId", "createdAt", "completedAt"];
+const TASK_EXTRA_FIELDS = ["links", "assigneeName"];
+const TASKS_KEY = ["op", "task.list", "table"];
+const DEFAULT_SORT: Sort = { field: "dueAt", direction: "asc" };
+const TASK_DEFAULTS = { sort: DEFAULT_SORT, columns: TASK_COLUMNS };
+const OPEN: Filter = { field: "status", op: "eq", value: "open" };
+
+async function fetchTasks(input: ListPageRequest): Promise<ListPage<TaskRow>> {
+  const page = await callOp("task.list", input);
+  return {
+    items: page.items.map((t) => ({ ...t, ...toTaskItem(t) })),
+    nextCursor: page.nextCursor,
+  };
+}
+
 export const Route = createFileRoute("/_app/tasks")({
-  staticData: { pageWidth: "wide" },
+  staticData: { pageWidth: "wide", skeleton: "table" },
   validateSearch: (search: Record<string, unknown>): TasksSearch => ({
     ...(search.tab === "all" ? { tab: "all" as const } : {}),
     ...parseViewSearch(taskObject, search),
   }),
+  loaderDeps: ({ search }) => ({ search }),
+  loader: async (page) => {
+    const { tab, ...search } = page.deps.search;
+    if (tab !== "all") {
+      return opensWith(page, [
+        readQuery(schemaObjectsQuery()),
+        (client) => read("task.listMine", { timezone: browserTimeZone() })(client),
+      ]);
+    }
+    await openOnItsView(page, "task", TASK_DEFAULTS, (sets) => parseViewSearch(taskObject, sets));
+    const state = searchToViewState(taskObject, search, TASK_DEFAULTS);
+    return opensWith(
+      page,
+      listReads({
+        definition: taskObject,
+        // Open tasks, unless the address brings its own filter, as the page's quick filters start.
+        state: { ...state, filter: state.filter ?? OPEN },
+        available: TASK_COLUMNS,
+        extraFields: TASK_EXTRA_FIELDS,
+        queryKey: TASKS_KEY,
+        fetchPage: fetchTasks,
+      }),
+    );
+  },
   component: TasksPage,
 });
 
@@ -235,11 +279,6 @@ function MyTasks() {
   );
 }
 
-type TaskRow = ReturnType<typeof toTaskItem> & { completedAt?: string | null; createdAt?: string };
-
-const TASK_COLUMNS = ["title", "dueAt", "status", "assigneeId", "createdAt", "completedAt"];
-const DEFAULT_SORT: Sort = { field: "dueAt", direction: "asc" };
-const TASK_DEFAULTS = { sort: DEFAULT_SORT, columns: TASK_COLUMNS };
 const ANY = "__any__";
 
 /**
@@ -338,14 +377,6 @@ function AllTasks({
   const actions = useTaskActions(null, null);
   const { combined, sort, setSort } = state;
 
-  const fetchPage = useCallback(async (input: ListPageRequest): Promise<ListPage<TaskRow>> => {
-    const page = await callOp("task.list", input);
-    return {
-      items: page.items.map((t) => ({ ...t, ...toTaskItem(t) })),
-      nextCursor: page.nextCursor,
-    };
-  }, []);
-
   async function toggle(id: string, done: boolean) {
     try {
       await actions.setDone(id, done);
@@ -358,11 +389,11 @@ function AllTasks({
     <DataTable<TaskRow>
       object={taskObject}
       label="All tasks"
-      queryKey={["op", "task.list", "table"]}
-      fetchPage={fetchPage}
+      queryKey={TASKS_KEY}
+      fetchPage={fetchTasks}
       columns={TASK_COLUMNS}
       availableColumns={TASK_COLUMNS}
-      extraFields={["links", "assigneeName"]}
+      extraFields={TASK_EXTRA_FIELDS}
       sort={sort}
       onSortChange={setSort}
       {...(combined ? { filter: combined } : {})}

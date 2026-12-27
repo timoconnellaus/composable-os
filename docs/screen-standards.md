@@ -70,8 +70,9 @@ A page has one of three widths, by its kind ([ADR 1316](adr/1316-three-page-widt
   (`screens.<key>.width`). The page frame (`PageLayout`) applies it to the header, the body and
   the save bar, and the loading page takes the same one.
 - **A page also says the shape it loads as** (U54, [ADR 2900](adr/2900-a-page-opens-finished-or-as-its-skeleton.md)):
-  a pack's screen in its manifest (`screens.<key>.skeleton`), one of `board`, `table`, `calendar`,
-  `form`, `record`, `cards` and `list`.
+  a page in the shell on its route (`staticData: { skeleton }`), with what it reads as it opens
+  (`opensWith`), and a pack's screen in its manifest (`screens.<key>.skeleton`): one of `board`,
+  `table`, `calendar`, `form`, `record`, `cards`, `stack` and `list`.
 - **A PR that adds a page names its width** beside its kind.
 - **A design shows the page at 1440 px or wider** as well as at 1024 px.
 

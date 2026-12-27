@@ -7,6 +7,7 @@
 // from "Ask AI", "Ask about N selected" and every "Ask the assistant" link. Its header is exactly
 // as tall as the shell header beside it (SHELL_HEADER_HEIGHT), so their borders meet.
 import { Button } from "@composable-os/ui/components/button";
+import { PageSkeleton } from "@composable-os/ui/components/page-skeleton";
 import {
   Sheet,
   SheetContent,
@@ -177,7 +178,9 @@ export function AssistantPanel({ canApprove }: { canApprove: boolean }) {
         className="min-h-0 flex-1 overflow-y-auto px-4 py-4"
         data-testid="assistant-scroll"
       >
-        {thread.items.length === 0 && !thread.running && !thread.loading ? (
+        {thread.items.length === 0 && thread.loading ? (
+          <PageSkeleton shape="list" inPage label={name} />
+        ) : thread.items.length === 0 && !thread.running ? (
           <p className="text-sm text-muted-foreground">
             Ask {name} about what you are looking at, or to do something: "Summarise this", "Create
             a task to follow up next week", "Add a widget of deals by stage".

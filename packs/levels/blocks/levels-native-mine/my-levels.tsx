@@ -17,6 +17,7 @@ import { Check } from "lucide-react-native";
 import { Linking, Pressable, StyleSheet, View } from "react-native";
 import { GroupHeading } from "../native-base/group-heading.tsx";
 import { Icon } from "../native-base/icon.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import type { TabPart } from "../native-base/tab-parts.tsx";
 import { Text } from "../native-base/text.tsx";
@@ -150,11 +151,7 @@ function MySet({ set }: { set: InSet }) {
 function People({ levels, quiet }: { levels: Hooks; quiet: boolean }) {
   const { data, isPending, error } = levels.useMine();
   if (isPending) {
-    return quiet ? null : (
-      <Text tone="muted" accessibilityRole="progressbar">
-        {t("levels.mineLoading")}
-      </Text>
-    );
+    return quiet ? null : <PageSkeleton inPage shape="cards" label="your levels" />;
   }
   if (error || !data) return <Text accessibilityRole="alert">{t("levels.mineNotLoaded")}</Text>;
   if (!data.people.length) return quiet ? null : <Text>{t("levels.mineEmpty")}</Text>;

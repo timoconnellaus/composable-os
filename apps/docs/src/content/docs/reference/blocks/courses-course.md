@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [courses](/packs/courses/screens/) |
 | Add it | `cos add courses-course` |
 | Files | `course-page.tsx`, `LICENSE` |
-| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-field](/reference/blocks/ui-field/), [ui-hooks](/reference/blocks/ui-hooks/), [ui-input](/reference/blocks/ui-input/), [ui-sale-page](/reference/blocks/ui-sale-page/), [ui-textarea](/reference/blocks/ui-textarea/), [ui-toggle-group](/reference/blocks/ui-toggle-group/), [web-agree](/reference/blocks/web-agree/), [web-pay](/reference/blocks/web-pay/) |
+| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-field](/reference/blocks/ui-field/), [ui-hooks](/reference/blocks/ui-hooks/), [ui-input](/reference/blocks/ui-input/), [ui-sale-page](/reference/blocks/ui-sale-page/), [ui-textarea](/reference/blocks/ui-textarea/), [ui-toggle-group](/reference/blocks/ui-toggle-group/), [web-agree](/reference/blocks/web-agree/), [web-pay](/reference/blocks/web-pay/), [ui-page-skeleton](/reference/blocks/ui-page-skeleton/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-courses` |
 
 ## Operations it calls

@@ -54,7 +54,7 @@ export function PersonMemberships({
   personId: string;
 }) {
   const types = memberships.useStaffPassTypes();
-  if (types.isPending) return <PageSkeleton inPage shape="list" label="memberships and passes" />;
+  if (types.isPending) return <PageSkeleton inPage shape="stack" label="memberships and passes" />;
   const passTypes = (types.data?.items ?? []).map((t) => ({
     id: t.id,
     title: typeof t.values.title === "string" ? t.values.title : "Pass",
@@ -112,7 +112,7 @@ export function PersonHoldings({
     waiting.current = run;
     reasonForm.current?.requestSubmit();
   };
-  if (held.isPending) return <PageSkeleton inPage shape="list" label="memberships and passes" />;
+  if (held.isPending) return <PageSkeleton inPage shape="stack" label="memberships and passes" />;
   if (held.error || !held.data)
     return <FieldError>We could not load their memberships.</FieldError>;
 

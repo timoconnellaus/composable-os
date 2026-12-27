@@ -1034,17 +1034,24 @@ Tailwind reads as no file, so no class a block alone used was in the app.
 ### U54. A page opens finished, or as a skeleton in its own shape
 
 **Rule:** a page opens with its data in it, or shows a skeleton with the shape of what is coming
-(`PageSkeleton`; on a phone `Skeleton`, in `native-base`), in the same place and at the same width. It never shows waiting words
-("Loading…", "Please wait"), an empty area, or a body that moves when the data comes. A button that
-fetches more keeps its own words while it does.
+(`PageSkeleton`, on the web and on a phone), in the same place and at the same width. It never shows
+waiting words ("Loading…", "Please wait"), an empty area, or a body that moves when the data comes.
+A button that fetches more keeps its own words while it does.
+Words for what a person's own press is doing ("Saving…", "Opening the payment page…") stay.
 
 **Why:** a word on an empty page says nothing about what is coming, and the page then jumps into
 place around it. A skeleton shows what will be where.
 
 **Check:** `pnpm lint` refuses waiting words, and any words in an element always marked `aria-busy`
-(`scripts/rules/waiting.mjs`); a button that fetches more is `LoadMore`. A pack's screen names its
-shape (`screens.<key>.skeleton`): the extension check and the app's build refuse one without it. With the host slowed, open the page from the menu, with and
-without hovering first.
+or, on a phone, drawn as a progress bar, and "Checking…" and its like drawn while a read is pending
+(`scripts/rules/waiting.mjs`). A website's block uses
+`ui-page-skeleton`, a phone's `native-base/page-skeleton.tsx`; a button that fetches more is `LoadMore`. One of the app's own pages
+names its shape and what it reads as it opens on its route (`skeleton`, `opensWith`;
+`apps/app/src/lib/page-reads.ts`), and `pnpm lint` refuses one that doesn't (`scripts/rules/pages.mjs`).
+A pack's screen names its shape (`screens.<key>.skeleton`): the extension check and the app's build
+refuse one without it. `apps/app/e2e/pages-open.spec.ts` opens every page in the menu on a slowed
+host: it fails on waiting words, an empty page, a body that jumps, or a page that still waits after
+a hover has fetched it.
 
 **Example:** Pipelines opening as columns of grey cards that fill in passes. A page with only
 "Loading…" on it breaks this.

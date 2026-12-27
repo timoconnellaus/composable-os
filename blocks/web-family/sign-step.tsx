@@ -15,6 +15,7 @@ import { type ReactNode, useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { RadioGroup, RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
 
 type Asked = Pick<SigningRefusal, "personId" | "self" | "name" | "state" | "by">;
@@ -67,7 +68,7 @@ function ParentSigns({ asked, hooks, onSigned, onCancel }: StepProps) {
   }
 
   if (statement.error) return <FieldError>We could not load this. Try again soon.</FieldError>;
-  if (!statement.data) return <p aria-busy="true">Loading…</p>;
+  if (!statement.data) return <PageSkeleton inPage shape="form" label="what to sign" />;
   return (
     <Form
       className="grid max-w-sm gap-4"

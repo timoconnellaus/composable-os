@@ -30,10 +30,16 @@ import { EmptyState, ErrorState } from "#/components/empty-state";
 import { NoInboxAccess, useInboxAccess } from "#/components/inbox/access";
 import { CHANNEL_LABELS, type ConversationChannel } from "#/components/inbox/labels";
 import { PageLayout } from "#/components/layout/page-layout";
+import { opensWith, readFirst } from "#/lib/page-reads";
 import { errorMessage, useInfiniteOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/inbox/saved-replies")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "list" },
+  loader: (page) =>
+    opensWith(page, [
+      page.context.navPermissions.includes("inbox:work") &&
+        readFirst("savedReply.list", { scope: "all", archived: false, limit: 50 }),
+    ]),
   component: SavedRepliesPage,
 });
 

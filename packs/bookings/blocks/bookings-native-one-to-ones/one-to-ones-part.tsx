@@ -17,6 +17,7 @@ import { EmptyState } from "../native-base/empty-state.tsx";
 import { ItemRow } from "../native-base/item-row.tsx";
 import { List } from "../native-base/list.tsx";
 import { Banner, Notice, NoticeBar } from "../native-base/notice.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import type { TabPartContext } from "../native-base/tab-parts.tsx";
 import { theme } from "../native-base/theme.ts";
@@ -24,7 +25,6 @@ import {
   BookOneToOne,
   type BookOneToOneHooks,
   CouldNotLoad,
-  Loading,
   type OneToOneAgreements,
   type OneToOneCoaches,
 } from "./book-one-to-one.tsx";
@@ -191,7 +191,7 @@ export function OneToOnesScreen({
           {offered.error ? (
             <CouldNotLoad onAgain={() => void offered.refetch?.()} />
           ) : !offered.data ? (
-            <Loading />
+            <PageSkeleton shape="list" label="one to ones" />
           ) : services.length ? (
             <List>
               {services.map((service, i) => (

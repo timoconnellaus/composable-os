@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | the base layer |
 | Add it | `cos add web-account-contact` |
 | Files | `contact.tsx`, `LICENSE` |
-| Depends on | [ui-field](/reference/blocks/ui-field/), [ui-toggle](/reference/blocks/ui-toggle/) |
+| Depends on | [ui-field](/reference/blocks/ui-field/), [ui-toggle](/reference/blocks/ui-toggle/), [ui-page-skeleton](/reference/blocks/ui-page-skeleton/) |
 | Packages | `@composable-os/client` |
 
 ## Operations it calls

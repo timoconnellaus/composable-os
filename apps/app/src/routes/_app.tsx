@@ -16,7 +16,7 @@ import {
   useRouterState,
 } from "@tanstack/react-router";
 import { HammerIcon, SparklesIcon } from "lucide-react";
-import { useEffect, useMemo } from "react";
+import { useEffect, useLayoutEffect, useMemo } from "react";
 import {
   AppCommandsProvider,
   type CreateKind,
@@ -65,6 +65,7 @@ import { schemaObjectsQuery } from "../lib/schema.ts";
 import { searchAdapter } from "../lib/search-adapter.ts";
 import { readSession } from "../lib/session.ts";
 import type { SideResult } from "../lib/side.ts";
+import { keepTabFor } from "../lib/tab-person.ts";
 
 /**
  * For a fixed-role account: where a record's page `/x/<object>/<id>` opens instead, the route of a
@@ -176,8 +177,16 @@ export const Route = createFileRoute("/_app")({
 });
 
 function AppLayout() {
-  const { packRole, setupScreen } = Route.useRouteContext();
+  const { user, packRole, setupScreen } = Route.useRouteContext();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  // Before any screen's own effects, which read what the tab kept.
+  useLayoutEffect(() => {
+    try {
+      keepTabFor(user.id, window.sessionStorage);
+    } catch {
+      // The browser refuses the tab's storage, so nothing was kept in it.
+    }
+  }, [user.id]);
   if (packRole) return <FixedRoleLayout />;
   if (setupScreen && pathname === "/setup") return <SetupLayout />;
   return <FullLayout />;

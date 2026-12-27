@@ -10,7 +10,7 @@
     "openingHours.now"
   ],
   "files": ["location-page.tsx", "your-location.tsx", "LICENSE"],
-  "dependsOn": ["ui-badge", "ui-button", "ui-field"],
+  "dependsOn": ["ui-badge", "ui-button", "ui-field", "ui-page-skeleton"],
   "packages": {
     "@composable-os/client": "*"
   }

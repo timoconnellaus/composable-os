@@ -21,6 +21,7 @@ import { useEffect, useState } from "react";
 import { AppState, View } from "react-native";
 import { Button } from "../native-base/button.tsx";
 import { DatePickerField } from "../native-base/date-picker.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
 import { TrainingView, type TrainingViewOwn, type TrainingViewProps } from "./training-view.tsx";
@@ -206,9 +207,7 @@ export function TodayScreen({
 function Loading() {
   return (
     <Screen title="Training">
-      <Text tone="muted" accessibilityRole="progressbar">
-        Loading…
-      </Text>
+      <PageSkeleton shape="cards" label="your training" />
     </Screen>
   );
 }

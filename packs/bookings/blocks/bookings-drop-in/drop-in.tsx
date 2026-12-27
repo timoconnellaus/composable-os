@@ -47,6 +47,7 @@ import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { GuestAgreementStep, MemberAgreementStep } from "../web-agree/agreement-step.tsx";
 import { BirthDateStep } from "../web-birth-date/birth-date-step.tsx";
 import { SignStep } from "../web-family/sign-step.tsx";
@@ -98,7 +99,7 @@ export function DropIn({
 }) {
   const timetable = bookings.useTimetable({ ...(from ? { from } : {}), ...(to ? { to } : {}) });
   const [chosen, setChosen] = useState<TimetableClass | null>(null);
-  if (timetable.isPending) return <p aria-busy="true">Loading the timetable…</p>;
+  if (timetable.isPending) return <PageSkeleton inPage shape="list" label="the timetable" />;
   if (timetable.error || !timetable.data) {
     return <FieldError>We could not load the timetable. Try again soon.</FieldError>;
   }

@@ -11,6 +11,7 @@ import { useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Button } from "../native-base/button.tsx";
 import { List } from "../native-base/list.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
 import type { MapsChoice } from "./directions.ts";
@@ -59,7 +60,7 @@ export function MyDayScreen({
     }
     return holder;
   };
-  if (visits.isPending) return <Text tone="muted">Loading your day…</Text>;
+  if (visits.isPending) return <PageSkeleton shape="list" label="your day" />;
   // A read that fails while the day is on screen leaves it there: only a day never read says so.
   if (!visits.data) {
     return (

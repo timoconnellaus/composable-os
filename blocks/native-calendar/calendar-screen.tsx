@@ -35,8 +35,8 @@ import {
   todayIn,
 } from "@composable-os/client";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Screen } from "../native-base/screen.tsx";
-import { Text } from "../native-base/text.tsx";
 import { useWholeScreen } from "../native-base/whole-screen.ts";
 import { type CalendarNotice, CalendarView } from "./calendar-view.tsx";
 import { type EntryFact, EntryPage } from "./entry-page.tsx";
@@ -121,9 +121,7 @@ export function CalendarScreen({
   if (opened && !entry && read.isPending) {
     return (
       <Screen title={title}>
-        <Text tone="muted" size="body" accessibilityRole="progressbar">
-          {CALENDAR_SAYS.loading}
-        </Text>
+        <PageSkeleton shape="record" label="the booking" />
       </Screen>
     );
   }

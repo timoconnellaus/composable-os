@@ -10,6 +10,7 @@ import {
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 
 type Hooks = Pick<
   CalendarHooks,
@@ -30,7 +31,7 @@ export function CalendarLink({
   const [url, setUrl] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const [problem, setProblem] = useState(false);
-  if (link.isPending) return <p aria-busy="true">{CALENDAR_LINK_SAYS.loading}</p>;
+  if (link.isPending) return <PageSkeleton inPage shape="form" label="your calendar link" />;
   if (link.error || !link.data) return <FieldError>{CALENDAR_LINK_SAYS.failed}</FieldError>;
 
   async function act(what: () => Promise<void>) {

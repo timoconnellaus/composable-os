@@ -69,8 +69,7 @@ export function TodayPage({
   const { screens, isPending: screensPending } = useTodayScreens();
 
   // A fixed-role account with nothing on Today (no number, no checklist) keeps its screens page.
-  if (fixedRole) {
-    if (today.isPending || screensPending) return <Skeleton className="m-6 h-48" />;
+  if (fixedRole && !today.isPending && !screensPending) {
     if (!today.data?.items.length && !screens.length) return <FixedRoleHome />;
   }
 

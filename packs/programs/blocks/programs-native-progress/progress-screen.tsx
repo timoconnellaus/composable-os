@@ -15,6 +15,7 @@ import {
 import { t } from "@composable-os/pack-programs/messages";
 import { useState } from "react";
 import { BackHeader } from "../native-base/back-header.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
 import { ExerciseProgressView, type ExerciseProgressViewProps } from "./exercise-progress-view.tsx";
@@ -175,9 +176,7 @@ function Loading({ onBack }: { onBack: () => void }) {
   return (
     <Screen>
       <BackHeader back={t("gym.training.training")} onBack={onBack} title="Progress" />
-      <Text tone="muted" accessibilityRole="progressbar">
-        Loading…
-      </Text>
+      <PageSkeleton shape="cards" label="your progress" />
     </Screen>
   );
 }
@@ -220,9 +219,7 @@ function ProgressFor({
             We could not load your progress. Check the connection and try again.
           </Text>
         ) : (
-          <Text tone="muted" accessibilityRole="progressbar">
-            Loading…
-          </Text>
+          <PageSkeleton shape="cards" label="your progress" />
         )}
       </Screen>
     );

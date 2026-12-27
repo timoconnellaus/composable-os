@@ -17,6 +17,7 @@ import { type ComponentRef, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { RichTextView } from "../content-native-rich-text/rich-text-view.tsx";
 import { Field } from "../native-base/field.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
 
@@ -70,7 +71,7 @@ function TopicPages({
       <Text style={styles.groupTitle} accessibilityRole="header">
         {topic.name ?? "Untitled topic"}
       </Text>
-      {pages.isPending ? <Text tone="muted">Loading…</Text> : null}
+      {pages.isPending ? <PageSkeleton inPage shape="list" label="the pages" /> : null}
       {pages.error ? (
         <Text tone="danger" accessibilityRole="alert">
           We could not load these pages. Try again soon.
@@ -98,7 +99,7 @@ function Results({
   onOpen: OpenHelpPage;
 }) {
   const found = knowledge.useSearchHelp(q);
-  if (found.isPending) return <Text tone="muted">Searching…</Text>;
+  if (found.isPending) return <PageSkeleton shape="list" label="what matches" />;
   if (found.error) {
     return (
       <Text tone="danger" accessibilityRole="alert">
@@ -160,7 +161,7 @@ export function HelpCentreScreen({
         <Results knowledge={knowledge} q={settled} onOpen={onOpenPage} />
       ) : (
         <View style={styles.gapLg}>
-          {topics.isPending ? <Text tone="muted">Loading the topics…</Text> : null}
+          {topics.isPending ? <PageSkeleton shape="list" label="the topics" /> : null}
           {topics.error ? (
             <Text tone="danger" accessibilityRole="alert">
               We could not load the help topics. Try again in a moment.
@@ -238,7 +239,12 @@ export function HelpPageScreen({
   useEffect(() => {
     if (movedTo !== null) onRedirect(movedTo);
   }, [movedTo, onRedirect]);
-  if (isPending) return <Text tone="muted">Loading…</Text>;
+  if (isPending)
+    return (
+      <View style={styles.page}>
+        <PageSkeleton shape="record" label="the page" />
+      </View>
+    );
   if (error || !data) {
     return (
       <Text tone="danger" accessibilityRole="alert">
