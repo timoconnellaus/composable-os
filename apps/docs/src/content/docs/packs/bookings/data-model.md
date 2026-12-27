@@ -3851,7 +3851,7 @@ A client's day and time every week with one staff member, from a day, until a da
 | `weekday` | `number` | Weekday | yes |   |   |
 | `minute` | `number` | Local start time | yes |   |   |
 | `minutes` | `number` | Length (minutes) | yes | min 1; max 1440 |   |
-| `timezone` | `text` | Time zone | yes |   |   |
+| `timezone` | `timezone` | Time zone |   |   |   |
 | `secondPerson` | `relation` | Second person |   | to `person`; read-only |   |
 | `secondName` | `text` | Second person's name |   | read-only |   |
 | `from` | `date` | From | yes |   |   |
@@ -3968,7 +3968,6 @@ One week of a time kept every week that was not booked, and why.
 | `staffMember` | `relation` | Staff member | yes | to `bookings.staffmember` |   |
 | `date` | `date` | Date | yes |   |   |
 | `startsAt` | `datetime` | Would have started | yes |   |   |
-| `timezone` | `text` | Time zone | yes |   |   |
 | `reason` | `select` | Why | yes | one of `away`, `closed`, `busy`, `nothing_pays`, `on_hold`, `other` |   |
 
 ### Relations

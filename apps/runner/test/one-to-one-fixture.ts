@@ -12,7 +12,15 @@ import { env } from "@composable-os/db/testing/env";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
-import { createAdmin, createMember, db, newCustomer, run, unique } from "./helpers.ts";
+import {
+  createAdmin,
+  createMember,
+  createMonthlyPlan,
+  db,
+  newCustomer,
+  run,
+  unique,
+} from "./helpers.ts";
 import { type FastEngines, fastEngines } from "./jobs.ts";
 import { hostWith } from "./pack-files.ts";
 
@@ -78,11 +86,6 @@ export async function newCoach(values: Values = {}): Promise<Coach> {
     admin.id,
     iso(Date.now()),
   );
-  await run(
-    "extension.role.assign",
-    { extension: "bookings", role: "staffmember", userId: user.id },
-    staff(),
-  ).catch(() => undefined);
   return { id, user, name };
 }
 export const away = (coach: Coach, from: number, to: number) =>
@@ -134,6 +137,52 @@ export async function passFor(personId: string, uses = 10): Promise<string> {
     staff(),
   );
   return given.passId;
+}
+/** A membership that covers sessions, as the Memberships pack writes one, and a way to pause it. */
+export async function membershipFor(
+  personId: string,
+): Promise<{ id: string; pause(): Promise<unknown> }> {
+  const plan = await createMonthlyPlan(staff(), {
+    title: unique("Coached "),
+    price: 60,
+    status: "on_sale",
+    covers: ["sessions"],
+  });
+  const asPack = staff({
+    actor: "extension",
+    extension: {
+      id: "memberships",
+      tool: {
+        name: "give",
+        humanOnly: true,
+        permission: "memberships:plans",
+        calledBy: { account: admin.id, actor: "human" },
+      },
+      permissions: { operations: [], objects: { "memberships.membership": ["read", "write"] } },
+    } as never,
+  });
+  const { id } = await run<{ id: string }>(
+    "record.create",
+    {
+      object: "memberships.membership",
+      values: {
+        title: "Coached",
+        person: personId,
+        plan,
+        per: "week",
+        covers: ["sessions"],
+        from: iso(Date.now() - DAY),
+      },
+    },
+    asPack,
+  );
+  // The subscription's own pause, which only the platform confirms: the record, and the terms the
+  // host spends by.
+  const pause = async () => {
+    await rawSql.run("UPDATE x_memberships_membership SET status = 'paused' WHERE id = ?", id);
+    await rawSql.run("UPDATE core_allowance SET live = false WHERE record_id = ?", id);
+  };
+  return { id, pause };
 }
 export const left = async (passId: string) => (await get("memberships.pass", passId)).left;
 export const book = (

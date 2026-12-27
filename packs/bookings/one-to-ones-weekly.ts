@@ -200,7 +200,6 @@ export async function bookWeeks(
           staffMember,
           date,
           startsAt,
-          timezone: zone,
           reason,
         },
       });
@@ -427,7 +426,6 @@ export const coachHoldWeekly = defineTool({
           weekday: weekdayOf(date),
           minute: hours * 60 + minutes,
           minutes: found.length.minutes,
-          timezone: zone,
           from: date,
           ...(input.until ? { until: input.until } : {}),
           keepPaused: input.keepPaused,
@@ -821,9 +819,11 @@ export const weeklyWeekMissed = defineAutomation({
         object: WEEKLY_MISS,
         id: missId,
       });
-      if (Date.parse(text(v.startsAt) ?? "") <= Date.now()) return [];
+      const when = text(v.startsAt);
+      if (!when || Date.parse(when) <= Date.now()) return [];
       const reason = (text(v.reason) ?? "other") as MissReason;
-      return [{ record: missId, message: MISS_MESSAGE[reason] }];
+      // The week is worked out here, so it is passed on as a moment, which the host words.
+      return [{ record: missId, message: MISS_MESSAGE[reason], values: { when } }];
     });
     if (!sends.length) return { sent: 0 };
     return step.do("send", () => sendAll(ctx, "oneToOneMissed", sends));

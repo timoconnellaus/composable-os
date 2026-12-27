@@ -55,7 +55,8 @@ export const oneToOneObjects = {
       weekday: { type: "number", label: "Weekday", format: "weekday", required: true },
       minute: { type: "number", label: "Local start time", format: "timeOfDay", required: true },
       minutes: { type: "number", label: "Length (minutes)", min: 1, max: 1_440, required: true },
-      timezone: { type: "text", label: "Time zone", required: true },
+      // Its location's: the host writes it when it is made.
+      timezone: { type: "timezone", label: "Time zone" },
       secondPerson: { type: "relation", label: "Second person", to: "person", readOnly: true },
       secondName: { type: "text", label: "Second person's name", readOnly: true },
       from: { type: "date", label: "From", required: true },
@@ -167,7 +168,6 @@ export const oneToOneObjects = {
       },
       date: { type: "date", label: "Date", required: true },
       startsAt: { type: "datetime", label: "Would have started", required: true },
-      timezone: { type: "text", label: "Time zone", required: true },
       reason: {
         type: "select",
         label: "Why",

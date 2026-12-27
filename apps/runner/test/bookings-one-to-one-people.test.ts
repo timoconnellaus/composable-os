@@ -25,6 +25,7 @@ import {
   left,
   list,
   member,
+  membershipFor,
   newCoach,
   newOneToOne,
   passFor,
@@ -145,6 +146,42 @@ describe("the same time every week", { timeout: 60_000 }, () => {
       expect(await get(WEEKLY, held.weeklyId)).toMatchObject({ holding: true });
     }, SOON);
     expect(await list("bookings.weeklymiss", "weekly", held.weeklyId)).toHaveLength(1);
+  });
+
+  it("ends when the client pauses, and is kept through a pause where the coach says so", async () => {
+    const coach = await newCoach();
+    const serviceId = await newOneToOne([coach], { payThere: false, opensDays: 14 });
+    // A membership that pays, paused once the time is theirs. The next run finds nothing that pays.
+    const keeps = async (keepPaused: boolean, start: number) => {
+      const who = await member(keepPaused ? "kept" : "paused");
+      const membership = await membershipFor(who.personId);
+      const first = await book(who, serviceId, start);
+      expect(first.result).toBe("booked");
+      const held = await call(
+        "coachHoldWeekly",
+        { appointmentId: first.appointmentId, keepPaused },
+        asCoach(coach),
+      );
+      expect(held).toMatchObject({ result: "held", missed: [] });
+      await membership.pause();
+      return held.weeklyId as string;
+    };
+    const ends = await keeps(false, at(1));
+    const stays = await keeps(true, at(1, 2));
+    await run(
+      "record.update",
+      { object: "bookings.service", id: serviceId, values: { opensDays: 28 } },
+      staff(),
+    );
+    const tick = new Date();
+    tick.setUTCMinutes(7, 0, 0);
+    await runAutomationCron(env, new Date(tick.getTime() + 5 * HOUR));
+    await waitWithJobs(async () => {
+      expect(await get(WEEKLY, ends)).toMatchObject({ state: "ended", endedFor: "paused" });
+    }, SOON);
+    // Nobody else gets the time that is kept, and no week of it is said to be missed.
+    expect(await get(WEEKLY, stays)).toMatchObject({ state: "active", holding: true });
+    expect(await list("bookings.weeklymiss", "weekly", stays)).toEqual([]);
   });
 
   it("is the coach's own to keep, only where the business lets them", async () => {

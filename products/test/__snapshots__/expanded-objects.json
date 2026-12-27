@@ -6973,8 +6973,7 @@
       },
       "timezone": {
         "label": "Time zone",
-        "required": true,
-        "type": "text"
+        "type": "timezone"
       },
       "secondPerson": {
         "label": "Second person",
@@ -7173,11 +7172,6 @@
         "label": "Would have started",
         "required": true,
         "type": "datetime"
-      },
-      "timezone": {
-        "label": "Time zone",
-        "required": true,
-        "type": "text"
       },
       "reason": {
         "label": "Why",

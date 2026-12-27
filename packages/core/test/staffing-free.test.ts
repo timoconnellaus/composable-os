@@ -144,7 +144,7 @@ const fixture = manifest(ext, {
         weekday: { type: "number", label: "Weekday" },
         minute: { type: "number", label: "Minute" },
         minutes: { type: "number", label: "Minutes" },
-        zone: { type: "text", label: "Zone" },
+        zone: { type: "timezone", label: "Zone" },
         from: { type: "date", label: "From" },
         until: { type: "date", label: "Until" },
         holding: { type: "boolean", label: "Holding" },

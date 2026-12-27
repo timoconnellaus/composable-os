@@ -125,23 +125,21 @@ const MISSED_SLOTS = {
   session: { field: "service.title" },
   short: { field: "service.title", max: 40 },
   coach: { field: "staffMember.name", optional: true },
-  when: { field: "startsAt", format: "datetime", zone: "timezone" },
-  day: { field: "startsAt", format: "date", zone: "timezone" },
-  time: { field: "startsAt", format: "time", zone: "timezone" },
+  when: { at: true, zone: "weekly.timezone" },
   link: { link: "bookingsUrl" },
 } satisfies Record<string, RoutineSlotSpec>;
 
 /** One week that was not booked: why, and what happens next. */
 const missed = (why: string, next: string) => ({
-  subject: "Not booked for {day}: {session}",
+  subject: "Not booked: {session}, {when}",
   text: [`{session} on {when} is not booked for you. ${why}`, next, "", SIGN_IN].join("\n"),
-  textMessage: "Not booked: {short}, {day} at {time}. The email says why.",
-  push: { title: "Not booked for {day}", body: "{short} at {time}." },
+  textMessage: "Not booked: {short}, {when}. The email says why.",
+  push: { title: "Not booked", body: "{short}, {when}." },
   guardian: {
-    subject: "Not booked for {day}: {session} ({member})",
+    subject: "Not booked: {session}, {when} ({member})",
     text: [`{session} on {when} is not booked for {member}. ${why}`, next, "", SIGN_IN].join("\n"),
-    textMessage: "{member} is not booked for {short}, {day} at {time}. The email says why.",
-    push: { title: "Not booked for {day}", body: "{member}: {short} at {time}." },
+    textMessage: "{member} is not booked for {short}, {when}. The email says why.",
+    push: { title: "Not booked", body: "{member}: {short}. See the email." },
   },
 });
 

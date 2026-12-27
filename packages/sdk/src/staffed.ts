@@ -445,7 +445,7 @@ export function checkObjectStaffed(
           weekday: "number",
           minute: "number",
           minutes: "number",
-          zone: "text",
+          zone: "timezone",
           from: "date",
           until: "date",
           when: "boolean",
