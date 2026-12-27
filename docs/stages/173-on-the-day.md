@@ -45,8 +45,9 @@ with one press, signal or not.
 8. **Groups in a class**, for that class only.
 9. **Somebody has stopped coming**: one line on Today for a person with a plan and no visit in so
    many days.
-10. **The coach's list** has each person's photo, level, health note, first time, birthday and
-    whether they owe money, and one press to tick them in.
+10. **The coach's list** has each person's photo (for a coach's account, on today's classes only),
+    level, health note, first time, birthday and whether they owe money, and one press to tick them
+    in.
 
 ## The settings (Class settings, On the day)
 
@@ -94,6 +95,8 @@ Late arrivals to a one to one, picking a spot in the room, booking more people t
 - **Nobody is said to have stopped coming until the gym has kept visits for that many days.**
 - **With walk-ins off**, staff can still tick people in to a class nobody books, and book somebody in
   from the desk.
+- **A coach's account sees photos on today's classes only**; on another day's list it sees
+  initials. Staff who read every member see them any day.
 - **"Let in" has no Undo.** The drawing had one; the row can be unticked instead.
 - **The list works with no signal once it has been opened with signal.** The phone keeps booking
   numbers and ticks for a day, and no names.

@@ -8,13 +8,14 @@
 //   - record.list: a predicate in the list's own query (before its limit, count and cursor);
 //   - record.get, record.update: the stored record is checked, else it is not found;
 //   - capacity.kept, state.ahead: each record they name is checked the same way;
+//   - a member's picture (photo.profile.get, photo.serve): the operation asks `onTodaysLists`;
 //   - any other operation naming a limited object (count, create, batch, …): refused.
 // With `only: "changes"` (stage 79) the limit holds record.update alone: reads and new records
 // are open, and any other operation naming the object is still refused. Bookings' coach reads
 // every day's classes and lists and books anyone in, and ticks names on today's classes only.
 // Nobody but the role's holder is limited.
-import type { CoreDatabase } from "@composable-os/db";
-import { CompiledQuery, type Kysely } from "kysely";
+import { type CoreDatabase, jsonList } from "@composable-os/db";
+import { CompiledQuery, type Kysely, sql } from "kysely";
 import { healthListOf } from "./agreements/health-list.ts";
 import { ForbiddenError, NotFoundError } from "./errors.ts";
 import { getObject } from "./fields/index.ts";
@@ -188,6 +189,41 @@ async function reachable(
   const row = rows[0];
   if (!row) return false;
   return onToday(row, plan, now, (await loadGeneralSettings(db)).timezone);
+}
+
+/** The limits that are on a list of People (a class's bookings), each with the list it is on. */
+export function limitedLists(limits: TodayLimits | null | undefined) {
+  return Object.entries(limits ?? {}).flatMap(([name, limit]) => {
+    const list = healthListOf(name);
+    return list ? [{ list, limit }] : [];
+  });
+}
+
+/**
+ * Which of these People are on a list the role ticks today (stage 173, ADR 2334): someone booked
+ * on a class that starts today in its own zone or is running now, whatever else the limit leaves
+ * open. Whose picture a role is shown: the faces it has to know on the day, and nobody else's.
+ */
+export async function onTodaysLists(
+  db: Kysely<CoreDatabase>,
+  limits: TodayLimits | null | undefined,
+  people: readonly string[],
+  now: number,
+): Promise<Set<string>> {
+  const found = new Set<string>();
+  if (!people.length) return found;
+  for (const { list, limit } of limitedLists(limits)) {
+    const plan = planOf(list.object.name, limit);
+    if (plan?.relationColumn !== list.listColumn) continue;
+    const lists = await reachableIds(db, plan, now);
+    if (!lists.length) continue;
+    const { rows } = await sql<{ p: string }>`
+      SELECT DISTINCT ${sql.ref(list.personColumn)} AS p FROM ${sql.table(list.object.source)}
+      WHERE ${sql.ref(list.personColumn)} IN ${jsonList([...people])}
+        AND ${sql.ref(list.listColumn)} IN ${jsonList(lists)}`.execute(db);
+    for (const row of rows) found.add(row.p);
+  }
+  return found;
 }
 
 /**

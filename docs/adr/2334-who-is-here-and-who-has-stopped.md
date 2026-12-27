@@ -24,6 +24,12 @@ can still help. All of these are facts about a person that a coach's account doe
 5. **It is on Today once for each time they stop.** Staff press "Done" and it goes. If the person
    comes in and stops again, it comes back. `bookings.stopped` remembers who was looked at.
 6. **A group is a word on the booking**, for that class only. Nobody outside staff reads it.
+7. **A coach is shown the faces on today's classes, and nobody else's.** `photo.profile.get` and
+   `photo.serve` are open to a pack role that reads people's basics and is held to today on a list
+   of people (a class's bookings). `mayOpen` answers only for somebody on a class that starts today
+   or is running now, and asks again each time the picture is sent. A child's photo is held the
+   same way. On another day's list the coach sees initials. A coach still can't open a private file
+   this way or take a picture down.
 
 ## Considered
 

@@ -89,7 +89,7 @@ The addresses of photos and private files you may see now (at most 50): for you 
 
 ## photo.profile.get
 
-The profile pictures of these people (at most 50), as addresses for you alone: your own and a linked child's, or, for staff, anyone's they may read. Someone with none, or whose picture you may not see, is left out. Without people, your own. Read-only.
+The profile pictures of these people (at most 50), as addresses for you alone: your own and a linked child's, or, for staff, anyone's they may read (a role held to today: whoever is on one of today's lists). Someone with none, or whose picture you may not see, is left out. Without people, your own. Read-only.
 
 |  |  |
 | --- | --- |

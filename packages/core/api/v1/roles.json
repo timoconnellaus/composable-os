@@ -16,6 +16,8 @@
         "content.staffList",
         "person.basics",
         "person.find",
+        "photo.profile.get",
+        "photo.serve",
         "places.mine",
         "record.get",
         "record.list",

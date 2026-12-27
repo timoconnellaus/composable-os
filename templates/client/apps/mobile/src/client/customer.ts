@@ -965,7 +965,7 @@ export type Operations = {
     output: { items: ({ id: string; type: ("image/jpeg") | ("application/pdf"); width: (number) | (null); height: (number) | (null); url: string; smallUrl: (string) | (null); until: string })[] };
   };
   /**
-   * The profile pictures of these people (at most 50), as addresses for you alone: your own and a linked child's, or, for staff, anyone's they may read. Someone with none, or whose picture you may not see, is left out. Without people, your own. Read-only.
+   * The profile pictures of these people (at most 50), as addresses for you alone: your own and a linked child's, or, for staff, anyone's they may read (a role held to today: whoever is on one of today's lists). Someone with none, or whose picture you may not see, is left out. Without people, your own. Read-only.
    */
   "photo.profile.get": {
     kind: "query";

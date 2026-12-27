@@ -7,6 +7,7 @@ import {
   type CustomerPrincipal,
   type InvocationContext,
   type OutsideInvocationContext,
+  photoLinks,
   refreshSchemaRegistry,
   runRecurringDue,
   runTimedMovesDue,
@@ -16,7 +17,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
-import { createAdmin, db, newCustomer, run, unique } from "./helpers.ts";
+import { createAdmin, createMember, db, newCustomer, run, unique } from "./helpers.ts";
 import { gymHost as shippedHost } from "./pack-files.ts";
 
 const integrations = integrationRuntime(env);
@@ -424,6 +425,94 @@ describe("who else gives a class", () => {
     await tool("classCoachRemove", { id: fourth, everyWeek: true });
     await tick(21);
     expect([...(await on())]).toEqual([third]);
+  });
+});
+
+describe("the faces on a coach's list", () => {
+  const links = photoLinks({ secret: "a-test-secret-that-is-long-enough", client: "" });
+  /** A file of theirs as it is kept, its bytes aside. */
+  const file = async (personId: string, use: "profile" | "private") => {
+    const id = unique("mfl_").replaceAll(/[^A-Za-z0-9_]/g, "");
+    await rawSql.run(
+      `INSERT INTO core_member_file (id, use, person_id, user_id, type, key, bytes, width, height,
+         small_key, small_bytes, attached_at, created_at)
+       VALUES (?, ?, ?, ?, 'image/jpeg', ?, 10, 8, 8, ?, 5, ?, ?)`,
+      id,
+      use,
+      personId,
+      admin.id,
+      `photos/${id}.jpg`,
+      `photos/${id}-small.jpg`,
+      use === "profile" ? inMinutes(-5) : null,
+      inMinutes(-5),
+    );
+    return id;
+  };
+  type Faces = { items: { person: string; id: string; url: string }[] };
+  const facesFor = (user: ActingUser, asked: string[]) =>
+    run<Faces>("photo.profile.get", { people: asked }, staff({ user, photoLinks: links }));
+  const serve = (user: ActingUser, address: string) => {
+    const url = new URL(address, "https://gym.test");
+    return run<{ key: string }>(
+      "photo.serve",
+      {
+        id: url.pathname.split("/").at(-1),
+        size: url.searchParams.get("size"),
+        until: Number(url.searchParams.get("until")),
+        signature: url.searchParams.get("signature"),
+      },
+      staff({ user, photoLinks: links }),
+    );
+  };
+
+  it("are those of who is on today's classes, and nobody else's", async () => {
+    const made = await createMember();
+    await run("user.setPackRole", { id: made.id, role: COACH }, staff());
+    const coach: ActingUser = { ...made, role: "viewer" };
+    const type = await classType();
+    // Running now, so today's in any zone; and one never today's.
+    const now = await klass(type, inMinutes(-10));
+    const ahead = await klass(type, inMinutes(4 * 24 * 60));
+    const [here, later, none] = (await people(3)) as [
+      CustomerPrincipal,
+      CustomerPrincipal,
+      CustomerPrincipal,
+    ];
+    expect(await bookFor(here, now, { paidAtDesk: true })).toMatchObject({ result: "booked" });
+    expect(await bookFor(later, ahead)).toMatchObject({ result: "booked" });
+    const asked = [here, later, none].map((p) => p.personId);
+    const ids = await Promise.all(asked.map((id) => file(id, "profile")));
+
+    const shown = await facesFor(coach, asked);
+    expect(shown.items.map((i) => i.person)).toEqual([here.personId]);
+    const url = String(shown.items[0]?.url);
+    expect((await serve(coach, url)).key).toBe(`photos/${ids[0]}.jpg`);
+
+    // Staff who read everybody still see everybody; an address is only ever its own account's.
+    const all = await facesFor(admin, asked);
+    expect(all.items.map((i) => i.person).sort()).toEqual([...asked].sort());
+    await expect(serve(coach, String(all.items[0]?.url))).rejects.toMatchObject({
+      code: "not_found",
+    });
+
+    // Even an address that was the coach's own opens nobody else's picture, and no private file.
+    const until = Date.now() + 60_000;
+    const other = await file(here.personId, "private");
+    for (const id of [ids[1], ids[2], other] as string[]) {
+      const signature = await links.sign({ id, size: "large", until }, `staff:${coach.id}`);
+      await expect(
+        serve(coach, `/${id}?size=large&until=${until}&signature=${signature}`),
+      ).rejects.toMatchObject({ code: "not_found" });
+    }
+    // Nor may a coach open files, or take a picture down.
+    for (const [name, input] of [
+      ["photo.open", { ids: [ids[0]] }],
+      ["photo.profile.remove", { person: here.personId }],
+    ] as const) {
+      await expect(run(name, input, staff({ user: coach }))).rejects.toMatchObject({
+        code: "forbidden",
+      });
+    }
   });
 });
 

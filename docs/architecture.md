@@ -3501,7 +3501,9 @@ every request of `GET /api/v1/photos/<id>`, which also needs the same account's 
 personal limits and the storage cap are guard rows in the upload's batch. `photo.takeDown` hides a
 shared one at once and notifies `photos:check`. The daily maintenance deletes what nothing took and
 what is on a record a day in the Trash; erase, merge and the reconciler's drops reach the table, and a
-trigger queues both stored keys. No operation is on MCP, a pack role's or on the client-app binding.
+trigger queues both stored keys. No operation is on MCP or on the client-app binding. A pack role
+reaches the private files of the People it looks after (ADR 2320), and a coach the profile pictures of
+who is on today's classes (`onTodaysLists`, ADR 2334).
 `packages/client/src/photos.ts` sends and shows them, and `blocks/native-photos` draws them.
 
 **Locations** ([ADR 0910](adr/0910-locations-a-base-record-inside-the-one-organisation.md),

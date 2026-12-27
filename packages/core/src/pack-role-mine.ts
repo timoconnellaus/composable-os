@@ -35,6 +35,7 @@ import {
   fitObjectOf,
   PACK_ROLE_CHATS,
   PACK_ROLE_CORE_READS,
+  PACK_ROLE_FACES,
   PACK_ROLE_FIT,
   PACK_ROLE_OWN,
   PACK_ROLE_PEOPLE,
@@ -88,6 +89,8 @@ const LIMIT_PASSES: ReadonlySet<string> = new Set([
   ...PACK_ROLE_UPLOADS,
   // Private files (ADR 2320): the looks-after limit, without which no role reaches them, holds them.
   ...PACK_ROLE_PRIVATE_FILES,
+  // The faces on its lists of the day (stage 173): `mayOpen` holds whose.
+  PACK_ROLE_FACES,
 ]);
 
 const DAY_MS = 86_400_000;

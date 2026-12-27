@@ -24,6 +24,7 @@ import { getObject } from "./fields/index.ts";
 import {
   PACK_ROLE_CHATS,
   PACK_ROLE_CORE_READS,
+  PACK_ROLE_FACES,
   PACK_ROLE_OWN,
   PACK_ROLE_PEOPLE,
   PACK_ROLE_PRIVATE_FILES,
@@ -65,6 +66,8 @@ const LIMIT_PASSES: ReadonlySet<string> = new Set([
   ...PACK_ROLE_PEOPLE,
   // Their texts (stage 98): `text.thread` holds the limit itself, as `person.basics` does.
   ...PACK_ROLE_TEXTS,
+  // The faces on its lists of the day (stage 173): `mayOpen` holds whose.
+  PACK_ROLE_FACES,
   ...PACK_ROLE_CHATS,
   // A waiting upload of the account's own (ADR 0834): it names no record, and never a note.
   ...PACK_ROLE_UPLOADS,
@@ -118,6 +121,18 @@ export async function looksAfterPerson(
     SELECT 1 AS found WHERE ${personId} IN (${people})
   `.execute(db);
   return rows.length > 0;
+}
+
+/** Whether a member's file is a profile picture. */
+async function isProfilePicture(db: Kysely<CoreDatabase>, id: unknown): Promise<boolean> {
+  if (typeof id !== "string") return false;
+  const row = await db
+    .selectFrom("core_member_file")
+    .select("id")
+    .where("id", "=", id)
+    .where("use", "=", "profile")
+    .executeTakeFirst();
+  return row !== undefined;
 }
 
 /** Whose each private file on a record is; null for any other file, or none. */
@@ -189,6 +204,8 @@ export async function holdRoleLooksAfter(
   // shared, no profile picture and no file waiting for its record.
   if (PACK_ROLE_PRIVATE_FILES.includes(operation)) {
     const asked = (input ?? {}) as { use?: unknown; person?: unknown; id?: unknown; ids?: unknown };
+    // A profile picture is sent by the one route too: whose, the operation holds (stage 173).
+    if (operation === "photo.serve" && (await isProfilePicture(db, asked.id))) return;
     const ids = [asked.id, ...(Array.isArray(asked.ids) ? asked.ids : [])].filter(
       (id): id is string => typeof id === "string",
     );
