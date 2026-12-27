@@ -312,6 +312,70 @@ describe("each reason stops the code with its own sentence", () => {
     expect((await asks(unknown, AT_22)).code).toBe(CODE);
   });
 
+  it("a child waits for the adult they are booked with, and then comes in", async () => {
+    await settings({ aloneAge: null });
+    const [leo, priya] = [await onPlan("2018-06-01"), await onPlan()];
+    await staff("person.update", { id: priya.principal.personId, givenName: "Priya" });
+    const on = await create(KLASS, {
+      name: "Kids",
+      startsAt: minutes(AT_10, 5),
+      endsAt: minutes(AT_10, 65),
+      adultUnder: 13,
+    });
+    const booked = (values: Record<string, unknown>) =>
+      create(BOOKING, { klass: on, person: leo.principal.personId, ...values });
+    const first = await booked({ adult: priya.principal.personId });
+    expect((await asks(leo)).reason).toMatchObject({
+      code: "with_adult",
+      words: "Priya checks in first, then you can.",
+      step: "wait",
+    });
+    await staff("visit.checkIn", { personId: priya.principal.personId });
+    expect((await asks(leo)).code).toBe(CODE);
+    // Four hours on, that visit is over.
+    const later = minutes(AT_10, 240);
+    const next = await create(KLASS, {
+      name: "Kids",
+      startsAt: later,
+      endsAt: minutes(later, 60),
+      adultUnder: 13,
+    });
+    await staff(
+      "record.create",
+      {
+        object: BOOKING,
+        values: { klass: next, person: leo.principal.personId, adultName: "Grandma Jo" },
+      },
+      AT_10,
+    );
+    expect((await asks(leo, later)).reason).toMatchObject({
+      code: "with_adult",
+      words: "Come to the desk with Grandma Jo to get in.",
+      step: "message",
+    });
+    await staff("visit.checkIn", { personId: leo.principal.personId, past: ["with_adult"] }, later);
+    expect(first).toBeTruthy();
+  });
+
+  it("with nothing booked, the business's own age holds, and any adult linked to them", async () => {
+    const [leo, priya] = [await onPlan("2018-06-01"), await onPlan()];
+    const link = { guardianId: priya.principal.personId, dependantId: leo.principal.personId };
+    await staff("ages.updateSettings", { adultUnder: 13 });
+    try {
+      expect((await asks(leo)).reason).toMatchObject({
+        code: "with_adult",
+        words: "An adult must be with you. They check in first, then you can.",
+      });
+      await staff("person.link.add", link);
+      await staff("visit.checkIn", { personId: priya.principal.personId });
+      expect((await asks(leo)).code).toBe(CODE);
+      // Somebody old enough is asked nothing.
+      expect((await asks(await onPlan("2010-01-01"))).code).toBe(CODE);
+    } finally {
+      await staff("ages.updateSettings", { adultUnder: null });
+    }
+  });
+
   it("something they need first, for people under an age or everyone, until they have it", async () => {
     const skill = await create(SKILL, { name: "Gym induction" });
     const items = [{ of: SKILL, id: skill }];
@@ -512,6 +576,28 @@ describe("only for what they have booked", () => {
     await settings({ opensBefore: 30 });
     expect((await asks(who)).code).toBe(CODE);
   });
+});
+
+/** A pass whose day begins at the first visit, for getting in with nothing booked. */
+async function oneDay() {
+  await planSet(pass, { getsIn: "open" }, PASSTYPE);
+  const who = await someone();
+  const id = await create(PASS, {
+    title: "One day",
+    person: who.principal.personId,
+    plan: pass,
+    uses: 1,
+    starts: "visit",
+    days: 1,
+  });
+  const until = async () => (await staff("record.get", { object: PASS, id })).values.until;
+  return { who, until };
+}
+
+it("a pass whose day begins at the first visit begins as they see the code", async () => {
+  const { who, until } = await oneDay();
+  expect((await asks(who)).code).toBe(CODE);
+  expect(await until()).toBe("2027-03-17T12:59:59.999Z");
 });
 
 describe("something booked with money still to pay", () => {
@@ -726,6 +812,15 @@ describe("the check-in tablet", () => {
     );
     expect(log).not.toContain(code);
     expect(log).not.toContain(said.firstName);
+  });
+
+  it("begins a pass whose day begins at the first visit", async () => {
+    const device = await tablet();
+    const { who, until } = await oneDay();
+    expect(await device.call("visit.arrive", { code: await cardOf(who) })).toMatchObject({
+      result: "welcome",
+    });
+    expect(await until()).toBe("2027-03-17T12:59:59.999Z");
   });
 
   it("says only to see the desk for every reason; why is in the staff's list", async () => {

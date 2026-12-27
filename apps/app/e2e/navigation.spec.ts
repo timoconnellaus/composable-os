@@ -29,7 +29,9 @@ test("a menu entry opens its page without asking for the session or the menu aga
   await expect(page).toHaveURL(/\/settings$/);
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
   // Your business is drawn from the cached menu at once, with no skeleton.
-  await expect(page.getByRole("region", { name: "Your business" })).toBeVisible();
+  await expect(
+    page.getByTestId("page-body").getByRole("region", { name: "Your business" }),
+  ).toBeVisible();
   await expect(page.getByTestId("page-pending")).toHaveCount(0);
   page.off("request", watch);
 

@@ -37,6 +37,7 @@ const HERE = { lat: -33.9, lng: 151.2, accuracy: 10 };
 const EXT = extId("linked");
 const PLAN = `${EXT}.plan`;
 const MEMBERSHIP = `${EXT}.membership`;
+const PASS = `${EXT}.pass`;
 const HIRE = `${EXT}.hire`;
 const KLASS = `${EXT}.klass`;
 const BOOKING = `${EXT}.booking`;
@@ -190,6 +191,12 @@ beforeAll(async () => {
     AT_10,
   );
 }, 60_000);
+
+const openingAllDay = () =>
+  staff("openingHours.set", {
+    open: [{ days: WEEK, from: "00:00", to: "00:00" }],
+    staffed: [{ days: WEEK, from: "00:00", to: "00:00" }],
+  });
 
 beforeEach(async () => {
   now = AT_10;
@@ -462,6 +469,257 @@ describe("the list closes and opens within a minute", () => {
     await member();
     await minute(3);
     expect(await minute()).toEqual({ reached: true, heard: 0, told: 0, left: 0 });
+  });
+});
+
+describe("what else keeps people out", () => {
+  const opens = (card: { number: string }) => doors.use("front", card.number);
+
+  it("a health hold: staff read it and it opens; days off end by the clock; nothing says why", async () => {
+    await staff("health.settings.set", { on: true });
+    try {
+      const { who, id, card } = await member();
+      await staff("health.hurt.start", { personId: id, wants: "words", note: "Private words" });
+      await minute();
+      expect(opens(card)).toBe(false);
+      // Staff who may not read health answers, and the doors, hear only that it is a hold.
+      expect((await events(id)).map((e) => e.reason)).not.toContain("health");
+      expect((await own(who, "me.getIn")).reason).toMatchObject({
+        code: "on_hold",
+        step: "health",
+      });
+      const [check] = (await staff("health.check.list", { personId: id })).items;
+      const { rev } = await staff("health.check.get", { id: check.id });
+      const until = "2027-03-18";
+      await staff("health.decide", { id: check.id, rev, what: "ok", goodUntil: until });
+      await minute();
+      expect(opens(card)).toBe(true);
+      // Good until then, and held again after it, with no call from us.
+      now = "2027-03-19T23:30:00.000Z";
+      expect(opens(card)).toBe(false);
+
+      now = AT_10;
+      const b = await member();
+      await staff("health.hurt.start", { personId: b.id, wants: "days", days: 1 });
+      await minute();
+      expect(opens(b.card)).toBe(false);
+      now = minutes(now, DAY);
+      expect(opens(b.card)).toBe(true);
+      // Turned off, it holds nobody.
+      const c = await member();
+      await staff("health.hurt.start", { personId: c.id, wants: "words" });
+      await minute();
+      expect(opens(c.card)).toBe(false);
+      await staff("health.settings.set", { on: false });
+      await minute();
+      expect(opens(c.card)).toBe(true);
+    } finally {
+      await staff("health.settings.set", { on: false });
+    }
+  });
+
+  it("a suspension: from its day to its last, and taken back it opens at once", async () => {
+    const { card, id } = await member();
+    const given = await staff("warning.give", {
+      personId: id,
+      does: "suspend",
+      note: "A fixture",
+      message: "Told.",
+      until: "2027-03-18",
+    });
+    await minute();
+    expect(opens(card)).toBe(false);
+    now = "2027-03-19T00:00:00.000Z";
+    expect(opens(card)).toBe(true);
+    now = minutes(AT_10, 5);
+    await staff("warning.takeBack", { id: given.id });
+    await minute();
+    expect(opens(card)).toBe(true);
+  });
+
+  it("a child: once the adult who is booked with them is in, for as long as that visit", async () => {
+    await settings({ aloneAge: null });
+    const leo = await member("2018-06-01");
+    const priya = await member();
+    const kids = await create(KLASS, {
+      name: "Kids",
+      startsAt: minutes(now, 5),
+      endsAt: minutes(now, 4 * HOUR),
+      adultUnder: 13,
+    });
+    // Named on the booking and linked to nobody.
+    await create(BOOKING, { klass: kids, person: leo.id, adult: priya.id });
+    await minute();
+    expect(opens(leo.card)).toBe(false);
+    // She uses her own card, and the doors hear of it.
+    expect(opens(priya.card)).toBe(true);
+    await minute();
+    await minute();
+    expect(opens(leo.card)).toBe(true);
+    now = minutes(now, 3 * HOUR);
+    expect(opens(leo.card)).toBe(false);
+  });
+
+  it("a child under the business's age with nothing booked, and an adult's check-in taken back", async () => {
+    await settings({ aloneAge: null });
+    const leo = await member("2018-06-01");
+    const priya = await member();
+    await staff("person.link.add", { guardianId: priya.id, dependantId: leo.id });
+    await minute();
+    expect(opens(leo.card)).toBe(true);
+    await staff("ages.updateSettings", { adultUnder: 13 });
+    try {
+      await minute();
+      expect(opens(leo.card)).toBe(false);
+      await staff("visit.checkIn", { personId: priya.id });
+      await minute();
+      expect(opens(leo.card)).toBe(true);
+      const visit = await rawSql.first<{ id: string }>(
+        "SELECT id FROM core_visit WHERE person_id = ?",
+        priya.id,
+      );
+      await staff("visit.undo", { id: visit?.id });
+      await minute();
+      expect(opens(leo.card)).toBe(false);
+    } finally {
+      await staff("ages.updateSettings", { adultUnder: null });
+    }
+  });
+
+  it("what they signed runs out at the business's midnight, and may wait for a witness", async () => {
+    const doc = await publishAgreement(staff, "waiver", { title: "Waiver", points: ["door"] });
+    const rules = (change: Record<string, unknown>) =>
+      staff("agreement.rules.save", { documentId: doc.id, ...change });
+    try {
+      await rules({ lastsMonths: 1 });
+      const { who, card } = await member();
+      expect(opens(card)).toBe(false);
+      const sign = () =>
+        own(who, "me.agreements.accept", { versionId: doc.versionId, typedName: "Fixture Name" });
+      await sign();
+      await minute();
+      expect(opens(card)).toBe(true);
+      // Its last day is 17 April: in until the end of it, and not after, by the door's own clock.
+      now = "2027-04-15T23:00:00.000Z";
+      await minute();
+      now = "2027-04-17T13:55:00.000Z";
+      const midnight = "2027-04-17T14:00:00.000Z";
+      await openingAllDay();
+      await minute();
+      expect(opens(card)).toBe(true);
+      now = midnight;
+      expect(opens(card)).toBe(false);
+
+      // Signed again, now that staff witness it.
+      now = "2027-04-17T23:00:00.000Z";
+      await rules({ witness: true });
+      const { id } = await sign();
+      await minute();
+      expect(opens(card)).toBe(false);
+      await staff("agreement.witness", { acceptanceId: id, typedName: "Priya Nair" });
+      await minute();
+      expect(opens(card)).toBe(true);
+
+      // Asked only of visitors, a member who never signed gets in.
+      const b = await member();
+      expect(opens(b.card)).toBe(false);
+      await rules({ asks: ["visitors"] });
+      await minute();
+      expect(opens(b.card)).toBe(true);
+    } finally {
+      await staff("agreement.retire", { documentId: doc.id });
+    }
+  });
+
+  it("a pause they asked for starts on its minute, before the payment provider says so", async () => {
+    const { who, card, id, membership } = await member();
+    const subscription = `sub_pause_${id}`;
+    await rawSql.run(
+      `INSERT INTO core_subscription (id, payer_person_id, holder_person_id, email, placed_as,
+         plan_object, plan_id, plan_title, amount, currency, interval, state, provider, provider_ref,
+         cancel_at_period_end, observed_at, created_at, updated_at, version)
+       VALUES (?, ?, ?, 'p@example.com', 'customer', ?, ?, 'All in', 4500, 'AUD', 'month', 'active',
+         'fake', ?, false, ?, ?, ?, 0)`,
+      subscription,
+      id,
+      id,
+      PLAN,
+      plan,
+      `ref_${id}`,
+      now,
+      now,
+      now,
+    );
+    await rawSql.run(
+      "INSERT INTO core_subscription_grant (subscription_id, object_type, record_id, created_at) VALUES (?, ?, ?, ?)",
+      subscription,
+      MEMBERSHIP,
+      membership,
+      now,
+    );
+    await rawSql.run(
+      `INSERT INTO core_subscription_change (id, subscription_id, kind, state, from_plan_id,
+         from_plan_title, from_amount, pause_from, pause_until, expires_at, reason, requested_by,
+         requested_at, updated_at)
+       VALUES (?, ?, 'pause', 'requested', ?, 'All in', 4500, ?, ?, ?, 'Away', 'customer:x', ?, ?)`,
+      `sch_${id}`,
+      subscription,
+      plan,
+      minutes(now, 60),
+      minutes(now, DAY),
+      minutes(now, DAY + 60),
+      now,
+      now,
+    );
+    await minute();
+    expect(opens(card)).toBe(true);
+    now = minutes(now, 60);
+    expect(opens(card)).toBe(false);
+    expect((await own(who, "me.getIn")).reason).toMatchObject({ code: "paused" });
+    // Taken back before the provider had it.
+    await rawSql.run(
+      "UPDATE core_subscription_change SET state = 'withdrawn', updated_at = ? WHERE id = ?",
+      now,
+      `sch_${id}`,
+    );
+    await minute();
+    expect(opens(card)).toBe(true);
+  });
+
+  it("a pass whose days begin at the first visit begins at the door, by card and from the app", async () => {
+    const type = await create(`${EXT}.passtype`, { title: "One day", price: 2500, uses: 10 });
+    await settings({ plans: [{ object: `${EXT}.passtype`, id: type, getsIn: "open" }] });
+    const begins = async () => {
+      const who = await someone();
+      const id = who.principal.personId;
+      const pass = await create(PASS, {
+        title: "One day",
+        person: id,
+        plan: type,
+        uses: 10,
+        starts: "visit",
+        days: 1,
+      });
+      const until = async () =>
+        (await staff("record.get", { object: PASS, id: pass })).values.until;
+      return { who, id, until, card: await gives(who) };
+    };
+    const a = await begins();
+    await minute();
+    expect(await a.until()).toBeFalsy();
+    // Twice within a minute: it begins once.
+    expect(opens(a.card)).toBe(true);
+    now = minutes(now, 0.5);
+    expect(opens(a.card)).toBe(true);
+    await minute();
+    expect(await a.until()).toBe("2027-03-17T12:59:59.999Z");
+    expect(await visits(a.id)).toHaveLength(1);
+
+    const b = await begins();
+    expect(await own(b.who, "me.door.open", { door: front, at: HERE })).toMatchObject({
+      result: "open",
+    });
+    expect(await b.until()).toBe("2027-03-17T12:59:59.999Z");
   });
 });
 

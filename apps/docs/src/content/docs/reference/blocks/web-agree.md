@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | the base layer |
 | Add it | `cos add web-agree` |
 | Files | `agree.tsx`, `signature-pad.tsx`, `agreement-step.tsx`, `LICENSE` |
-| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-input](/reference/blocks/ui-input/), [ui-hooks](/reference/blocks/ui-hooks/), [ui-textarea](/reference/blocks/ui-textarea/), [ui-checkbox](/reference/blocks/ui-checkbox/), [ui-radio-group](/reference/blocks/ui-radio-group/), [ui-field](/reference/blocks/ui-field/) |
+| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-input](/reference/blocks/ui-input/), [ui-hooks](/reference/blocks/ui-hooks/), [ui-textarea](/reference/blocks/ui-textarea/), [ui-checkbox](/reference/blocks/ui-checkbox/), [ui-radio-group](/reference/blocks/ui-radio-group/), [ui-field](/reference/blocks/ui-field/), [ui-page-skeleton](/reference/blocks/ui-page-skeleton/) |
 | Packages | `@composable-os/client` |
 
 ## Operations it calls

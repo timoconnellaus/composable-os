@@ -17,6 +17,7 @@ import {
 } from "@composable-os/ui/components/dialog";
 import { Field, FieldLabel, Form, WithoutFieldId } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
+import { LoadMore } from "@composable-os/ui/components/load-more";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { Switch } from "@composable-os/ui/components/switch";
 import { Tabs, TabsList, TabsTrigger } from "@composable-os/ui/components/tabs";
@@ -29,10 +30,16 @@ import { EmptyState, ErrorState } from "#/components/empty-state";
 import { NoInboxAccess, useInboxAccess } from "#/components/inbox/access";
 import { CHANNEL_LABELS, type ConversationChannel } from "#/components/inbox/labels";
 import { PageLayout } from "#/components/layout/page-layout";
+import { opensWith, readFirst } from "#/lib/page-reads";
 import { errorMessage, useInfiniteOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/inbox/saved-replies")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "list" },
+  loader: (page) =>
+    opensWith(page, [
+      page.context.navPermissions.includes("inbox:work") &&
+        readFirst("savedReply.list", { scope: "all", archived: false, limit: 50 }),
+    ]),
   component: SavedRepliesPage,
 });
 
@@ -200,14 +207,7 @@ function SavedReplyList({
       </ul>
       {list.hasNextPage && (
         <div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => void list.fetchNextPage()}
-            disabled={list.isFetchingNextPage}
-          >
-            {list.isFetchingNextPage ? "Loading…" : "Load more"}
-          </Button>
+          <LoadMore fetching={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()} />
         </div>
       )}
     </div>

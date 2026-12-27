@@ -9,11 +9,12 @@ import {
   expectNoHorizontalScroll,
   isPhone,
   open,
-  openFromBar,
+  openAssistant,
   openPlace,
   pressUntil,
   unique,
 } from "./helpers.ts";
+import { byName } from "./names.ts";
 
 const SCREENSHOTS = process.env.ASSISTANT_SCREENSHOTS;
 
@@ -73,8 +74,7 @@ test.describe("docked (tablet and desktop)", () => {
     // A half-written follow-up survives the page changes too.
     await panel.getByTestId("assistant-input").fill("and what about");
 
-    const nav = page.getByLabel("Main navigation");
-    await nav.getByRole("link", { name: "Organisations", exact: true }).click();
+    await openPlace(page, "organisations");
     await expect(page).toHaveURL(/\/organisations$/);
     await expect(panel).toBeVisible();
     await expect(panel.getByTestId("assistant-transcript")).toContainText(`Hello ${token}`);
@@ -105,7 +105,7 @@ test.describe("docked (tablet and desktop)", () => {
         await open(page, "/people");
         const panel = await openDock(page);
         const header = panel.getByTestId("assistant-header");
-        const shell = page.getByTestId("app-header");
+        const shell = byName(page, "part:app-header");
         const [a, b] = [await header.boundingBox(), await shell.boundingBox()];
         if (!a || !b) throw new Error("no header");
         // Same top and same height: the two bottom borders form one line.
@@ -185,8 +185,8 @@ test.describe("docked (tablet and desktop)", () => {
 test("on a phone it is a full-screen sheet", { tag: "@phone" }, async ({ page }) => {
   test.skip(!isPhone(page), "Phones only");
   await open(page, "/people");
-  // Ask AI is in the drawer on a phone (the bar holds notices only).
-  await openFromBar(page, "open-assistant");
+  // Ask AI is in Menu on a phone.
+  await openAssistant(page);
   const sheet = page.getByRole("dialog", { name: "Assistant" });
   await expect(sheet).toBeVisible();
   await expect(page.getByRole("complementary", { name: "Assistant" })).toHaveCount(0);

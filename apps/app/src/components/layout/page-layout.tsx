@@ -11,6 +11,9 @@
 // of the page and its loading page (PagePending) have the one width and a title never jumps. A
 // route under `_app` without one fails `pnpm lint` (scripts/check-page-widths.mjs), and this
 // frame refuses to draw.
+//
+// Until what the page opens with has come (its route's `opensWith`, lib/page-reads.ts) the frame
+// draws the title, tabs and actions, and the page's skeleton as the body.
 
 import type { PageWidth } from "@composable-os/ui/components/page-layout";
 import {
@@ -19,9 +22,11 @@ import {
   PageLayout as PageLayoutPart,
   type PageLayoutProps as PartProps,
 } from "@composable-os/ui/components/page-layout";
+import { PageSkeleton } from "@composable-os/ui/components/page-skeleton";
 import { Link, type LinkProps, useMatches, useRouter } from "@tanstack/react-router";
 import { useRef } from "react";
 import { useWayBack } from "#/lib/back-trail";
+import { usePageComing } from "#/lib/page-reads";
 import { useScrollMemory } from "#/lib/scroll-memory";
 import { HrefLink } from "../href-link.tsx";
 
@@ -50,7 +55,14 @@ export interface PageLayoutProps extends Omit<PartProps, "back" | "bodyRef" | "w
   scrollId?: string;
 }
 
-export function PageLayout({ back, scrollId = "page", width, ...props }: PageLayoutProps) {
+export function PageLayout({
+  back,
+  scrollId = "page",
+  width,
+  bodyClassName,
+  children,
+  ...props
+}: PageLayoutProps) {
   const bodyRef = useRef<HTMLDivElement>(null);
   const routeWidth = useRoutePageWidth();
   const pageWidth = width ?? routeWidth;
@@ -60,7 +72,9 @@ export function PageLayout({ back, scrollId = "page", width, ...props }: PageLay
     );
   }
   // With scroll "none" there is no body element, and nothing is kept.
-  useScrollMemory(bodyRef, scrollId);
+  const coming = usePageComing();
+  useScrollMemory(bodyRef, scrollId, { ready: !coming });
+  const shape = useMatches({ select: (matches) => matches.at(-1)?.staticData.skeleton });
   const router = useRouter();
   // With the one side menu, where the person came from (ADR 2700); else the page's own way back.
   const wayBack = useWayBack(() =>
@@ -80,6 +94,7 @@ export function PageLayout({ back, scrollId = "page", width, ...props }: PageLay
       {...props}
       width={pageWidth}
       bodyRef={bodyRef}
+      bodyClassName={coming ? undefined : bodyClassName}
       back={
         wayBack ? (
           <PageBack asChild>
@@ -97,7 +112,19 @@ export function PageLayout({ back, scrollId = "page", width, ...props }: PageLay
           </PageBack>
         ) : undefined
       }
-    />
+    >
+      {!coming ? (
+        children
+      ) : (
+        // A body that scrolls for itself brings its own padding.
+        <div className={props.scroll === "none" ? "px-4 pt-4 sm:px-6" : undefined}>
+          <PageSkeleton
+            shape={shape ?? "cards"}
+            {...(typeof props.title === "string" ? { label: props.title } : {})}
+          />
+        </div>
+      )}
+    </PageLayoutPart>
   );
 }
 

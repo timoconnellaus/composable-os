@@ -18,6 +18,7 @@
 // answer but its own person's, nor in an audit row, and nothing says where a phone was.
 import { sql } from "kysely";
 import { z } from "zod";
+import { startAtDoor } from "../allowance/visits.ts";
 import { type BookedNow, bookedBetween } from "../door/booked.ts";
 import { changedSince, settingMark } from "../door/changed.ts";
 import { doorKeys, queueDoorEvent, SAME_EVENT_MS, SHOWN_SECONDS } from "../door/code.ts";
@@ -54,6 +55,8 @@ import { homeOf } from "../locations/home.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { loadOrderCurrency } from "../orders/settings.ts";
 import { addPendingCharge } from "../owing/charges.ts";
+import { hearsOf } from "../person-stops/hears.ts";
+import type { Hears } from "../person-stops/may.ts";
 import { holdsPermission } from "../principals.ts";
 import { jsonList } from "../records/common.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
@@ -87,6 +90,9 @@ const customerId = (ctx: HandlerContext): string => {
   return ctx.principal.personId;
 };
 
+/** For a door or a tablet: only whether it opens, never why somebody is on hold. */
+const HEARS_NOTHING: Hears = { why: false };
+
 /** What something at the door came to, for the time around it. */
 const BEFORE_MS = 60 * 60_000;
 
@@ -94,15 +100,39 @@ async function cameFor(
   ctx: HandlerContext,
   person: string,
   door: HostDoor,
-): Promise<{ object: string; id: string } | null> {
+): Promise<{ record: { object: string; id: string } | null; booked: boolean }> {
   const until = new Date(Date.parse(ctx.now) + BEFORE_MS).toISOString();
   const booked = await bookedBetween(ctx, person, ctx.now, until, door.row.location_id);
   const here = (b: BookedNow) => b.thing !== null && b.thing.id === door.row.room_id;
   const found = booked.find(here) ?? (door.row.room_id ? undefined : booked[0]);
-  return found ? { object: found.object.name, id: found.id } : null;
+  return {
+    record: found ? { object: found.object.name, id: found.id } : null,
+    booked: booked.length > 0,
+  };
 }
 
-const judge = async (ctx: HandlerContext, person: string, door: HostDoor, why: boolean) =>
+/**
+ * Someone came in through a door: a visit, and as at the tablet, the start of a pass whose days begin
+ * at the first one, when they had nothing booked.
+ */
+async function queueCameIn(
+  ctx: HandlerContext,
+  person: string,
+  door: HostDoor,
+  starts = true,
+): Promise<void> {
+  const { record, booked } = await cameFor(ctx, person, door);
+  queueVisit(ctx, {
+    personId: person,
+    location: door.row.location_id,
+    at: ctx.now,
+    how: "door",
+    record,
+  });
+  if (starts && !booked) await startAtDoor(ctx, person);
+}
+
+const judge = async (ctx: HandlerContext, person: string, door: HostDoor, why: Hears) =>
   (
     await mayComeIn(ctx, person, await placeNow(ctx, door.row.location_id), {
       asked: "code",
@@ -964,7 +994,7 @@ export const meDoorOpen = defineOperation({
       throw new ConflictError("This door does not open from the app.", { rule: "door_not_app" });
     }
     // Who may come in is asked first: somebody who may not is not told how near they are.
-    const reason = await judge(ctx, me, door, true);
+    const reason = await judge(ctx, me, door, await hearsOf(ctx, me));
     if (reason) {
       await queueDoorEvent(ctx, {
         location: row.location_id,
@@ -989,13 +1019,7 @@ export const meDoorOpen = defineOperation({
     }
     const id = await openNow(ctx, door);
     queueLinkedEvent(ctx, { id, door: row.id, what: "opened", person: me, how: "app" });
-    queueVisit(ctx, {
-      personId: me,
-      location: row.location_id,
-      at: ctx.now,
-      how: "door",
-      record: await cameFor(ctx, me, door),
-    });
+    await queueCameIn(ctx, me, door);
     return { result: "open" as const, reason: null };
   },
 });
@@ -1033,7 +1057,7 @@ export const meDoorCode = defineOperation({
     }
     const { reason } = await mayComeIn(ctx, me, await placeNow(ctx, location), {
       asked: "code",
-      why: true,
+      why: await hearsOf(ctx, me),
     });
     if (reason) return { code: null, fresh: false, showFor: null, reason: mine(reason) };
     const had = await ctx.db
@@ -1090,9 +1114,10 @@ export async function myDoors(
   const doors = (await hostDoors(ctx.db, { connection: target.connectionId })).filter(
     (d) => d.live && d.row.location_id === location && d.row.lat !== null,
   );
+  const why = await hearsOf(ctx, me);
   const out = [];
   for (const door of doors) {
-    out.push({ id: door.row.id, name: door.row.name, reason: await judge(ctx, me, door, true) });
+    out.push({ id: door.row.id, name: door.row.name, reason: await judge(ctx, me, door, why) });
   }
   return out;
 }
@@ -1127,7 +1152,7 @@ export async function openFromTablet(
   if (!doors.length) return null;
   let opened = false;
   for (const door of doors) {
-    if (await judge(ctx, person, door, false)) continue;
+    if (await judge(ctx, person, door, HEARS_NOTHING)) continue;
     try {
       const id = await openNow(ctx, door);
       queueLinkedEvent(ctx, { id, door: door.row.id, what: "opened", person, how: "tablet" });
@@ -1266,11 +1291,12 @@ export const doorEventsTake = defineOperation({
       ).map((e) => `${e.door_id}:${e.provider_event}`),
     );
     let taken = 0;
+    const came = new Set<string>();
     for (const event of [...input.events].sort((a, b) => a.at.localeCompare(b.at))) {
       const door = doors.find((d) => d.row.provider_door === event.door);
       if (!door || had.has(`${door.row.id}:${event.id}`)) continue;
       had.add(`${door.row.id}:${event.id}`);
-      if (await takeOne(ctx, door, event)) taken++;
+      if (await takeOne(ctx, door, event, came)) taken++;
     }
     ctx.write(
       ctx.db
@@ -1285,7 +1311,12 @@ export const doorEventsTake = defineOperation({
 /** Kept for this long, so nothing older is taken in. */
 const KEPT_MS = 90 * 86_400_000;
 
-async function takeOne(ctx: HandlerContext, door: HostDoor, event: CompanyEvent): Promise<boolean> {
+async function takeOne(
+  ctx: HandlerContext,
+  door: HostDoor,
+  event: CompanyEvent,
+  came: Set<string>,
+): Promise<boolean> {
   // One the host opened is on record already: the door only adds how many came in.
   if (event.ref) {
     const own = await ctx.db
@@ -1324,16 +1355,14 @@ async function takeOne(ctx: HandlerContext, door: HostDoor, event: CompanyEvent)
     : undefined;
   let reason: string | null = null;
   if (person && event.what === "opened") {
-    queueVisit(then, {
-      personId: person.id,
-      location: door.row.location_id,
-      at: then.now,
-      how: "door",
-      record: await cameFor(then, person.id, door),
-    });
+    // Two entries of one person in one batch start their pass once.
+    await queueCameIn(then, person.id, door, !came.has(person.id));
+    came.add(person.id);
   } else if (person) {
     const stopped = key?.stopped_at && key.stopped_at <= then.now;
-    reason = stopped ? "key_stopped" : ((await judge(then, person.id, door, false))?.code ?? null);
+    reason = stopped
+      ? "key_stopped"
+      : ((await judge(then, person.id, door, HEARS_NOTHING))?.code ?? null);
     if (reason && !stopped) {
       await queueDoorEvent(then, {
         location: door.row.location_id,

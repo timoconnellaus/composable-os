@@ -20,6 +20,7 @@ import { FieldError } from "../ui-field/field.tsx";
 import { ItemButton, ItemContent, ItemDescription, ItemTitle } from "../ui-item/item.tsx";
 import { PageCount } from "../ui-page-header/page-header.tsx";
 import { PageBack, PageBackMark, PageHeader } from "../ui-page-layout/page-layout.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { Tabs, TabsList, TabsTrigger } from "../ui-tabs/tabs.tsx";
 import { MessageSettings } from "./messages.tsx";
 import { Moves } from "./moves.tsx";
@@ -192,7 +193,7 @@ export function PipelinesSetup({
         actions={<Button onClick={() => setView({ kind: "new" })}>New pipeline</Button>}
       />
       <div className="grid gap-2 p-4 sm:p-6">
-        {list.isPending && <p aria-busy="true">Loading…</p>}
+        {list.isPending && <PageSkeleton shape="list" label="pipelines" />}
         {!list.isPending && !list.data && (
           <FieldError>The pipelines could not be loaded. Try again soon.</FieldError>
         )}

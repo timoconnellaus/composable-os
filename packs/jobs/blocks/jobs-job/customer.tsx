@@ -9,6 +9,7 @@ import type { JobsHooks } from "@composable-os/pack-jobs/client";
 import { type PipelinesHooks, pipelinesWords } from "@composable-os/pack-pipelines/client";
 import { OffersByText } from "../pipelines-offers/offers.tsx";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 
 /** One line about the customer, laid out as the answer to marketing below it is. */
 function Detail({ label, value }: { label: string; value: string | null | undefined }) {
@@ -37,7 +38,7 @@ export function JobCustomer({
   const job = jobs.useJobSummary(jobId);
   const contacts = jobs.useContacts(jobId);
   if (job.error || contacts.error) return <FieldError>We could not load the customer.</FieldError>;
-  if (!job.data || !contacts.data) return <p aria-busy="true">Loading…</p>;
+  if (!job.data || !contacts.data) return <PageSkeleton inPage shape="list" label="the customer" />;
   const customer = job.data.customer;
   if (!customer) return <p className="text-sm text-muted-foreground">No customer yet</p>;
   const person = contacts.data.contacts.find((c) => c.personId === customer);

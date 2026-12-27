@@ -11,7 +11,6 @@ export const WORDS: Record<string, string> = {
   "levels.undo": "Undo",
   "levels.close": "Close",
   "levels.failed": "That did not work. Try again.",
-  "levels.loading": "Loading…",
   "levels.notLoaded": "This could not be loaded. Try again soon.",
   "levels.noName": "No name",
   "levels.video": "Watch video",
@@ -144,7 +143,6 @@ export const WORDS: Record<string, string> = {
   "levels.level": "Level",
   "levels.mineTitle": "Levels",
   "levels.mineEmpty": "No levels yet",
-  "levels.mineLoading": "Loading your levels…",
   "levels.mineNotLoaded": "Your levels could not be loaded. Try again soon.",
 };
 

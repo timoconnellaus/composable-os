@@ -12,7 +12,6 @@
   "apps/app/src/components/automations/model.ts": 6,
   "apps/app/src/components/automations/overview.tsx": 3,
   "apps/app/src/components/automations/runs-tab.tsx": 7,
-  "apps/app/src/components/command-palette.tsx": 1,
   "apps/app/src/components/confirm-email.tsx": 1,
   "apps/app/src/components/duplicates/duplicate-warnings.tsx": 2,
   "apps/app/src/components/inbox/composer.tsx": 2,

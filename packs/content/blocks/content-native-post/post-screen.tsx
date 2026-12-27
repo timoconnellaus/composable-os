@@ -7,6 +7,7 @@ import { Image, ScrollView, StyleSheet, View } from "react-native";
 import { RichTextView } from "../content-native-rich-text/rich-text-view.tsx";
 import { BackHeader } from "../native-base/back-header.tsx";
 import { Button } from "../native-base/button.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
 
@@ -62,7 +63,7 @@ export function PostScreen({
     ) : (
       words
     );
-  if (isPending) return said(<Text style={styles.muted}>Loading…</Text>);
+  if (isPending) return said(<PageSkeleton shape="record" label="the post" />);
   if (error && !data && !gone(error)) {
     return said(
       <>

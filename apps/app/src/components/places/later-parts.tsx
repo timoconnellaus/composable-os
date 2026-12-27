@@ -14,19 +14,55 @@ import {
   DuplicatesSwitch,
   Review,
 } from "#/components/duplicates/duplicate-review";
-import { type PlaceTab, useMyPlaces, whereIs } from "#/lib/places";
-import { isBuiltScreen, ScreenView, useMyScreens } from "../screens/screens.tsx";
+import { type PageRead, readDrawn } from "#/lib/page-reads";
+import { type Place, type PlaceTab, readMyPlaces, useMyPlaces, whereIs } from "#/lib/places";
+import {
+  isBuiltScreen,
+  prepareScreen,
+  readMyScreens,
+  ScreenView,
+  useMyScreens,
+} from "../screens/screens.tsx";
 import { RouteLink } from "./route-link.tsx";
 
 type Part = PlaceTab["parts"][number];
+
+function compositeTab(places: readonly Place[], self: string, pathname: string): PlaceTab | null {
+  const here = whereIs(places, pathname);
+  if (!here?.exact || here.tab.parts.length < 2 || here.tab.parts[0]?.ref !== self) return null;
+  return here.tab;
+}
+
+/** What `LaterParts` reads as its page opens (docs/ui-rules.md U54). */
+export function laterPartsReads(
+  reader: { user: { id: string }; isAdmin: boolean; packRole: { name: string } | null },
+  self: string,
+  pathname: string,
+): PageRead {
+  return async (client) => {
+    const [{ places }, mine] = await Promise.all([
+      readMyPlaces(client, reader.user.id),
+      readMyScreens(client, reader.user.id),
+    ]);
+    const parts = compositeTab(places, self, pathname)?.parts.slice(1) ?? [];
+    await Promise.all(
+      parts.map((part) => {
+        if (part.ref === "duplicates")
+          return readDrawn(() => <DuplicatesPart part={part} />)(client);
+        const screen = mine.screens.find(
+          (s) => `${s.pack}/${s.key}` === part.ref && isBuiltScreen(s.pack, s.key),
+        );
+        return screen && prepareScreen(client, screen, { reader, words: mine.words, ahead: false });
+      }),
+    );
+  };
+}
 
 /** The tab the page is the first part of, when that tab has several parts; else null. */
 export function useCompositeTab(self: string): PlaceTab | null {
   const mine = useMyPlaces();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const here = whereIs(mine.data?.places ?? [], pathname);
-  if (!here?.exact || here.tab.parts.length < 2 || here.tab.parts[0]?.ref !== self) return null;
-  return here.tab;
+  return compositeTab(mine.data?.places ?? [], self, pathname);
 }
 
 function DuplicatesPart({ part }: { part: Part }) {

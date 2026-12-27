@@ -66,11 +66,23 @@ import {
 import { formatDate, initials } from "#/lib/format";
 import { splitGrants, toggledGrants } from "#/lib/grants";
 import { OperationCallError } from "#/lib/operations";
+import { opensWith, read } from "#/lib/page-reads";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 import { ALL_USERS_INPUT } from "#/lib/users-adapter";
 
 export const Route = createFileRoute("/_app/settings/users")({
-  staticData: { pageWidth: "standard" },
+  staticData: { pageWidth: "standard", skeleton: "list" },
+  loader: (page) =>
+    opensWith(page, [
+      read("user.list", ALL_USERS_INPUT),
+      read("user.packRoles", {}),
+      read("user.grantablePermissions", {}),
+      read("user.places", {}),
+      read("location.list", {}),
+      page.context.isAdmin && read("user.invites", {}),
+      page.context.isAdmin && read("customer.settings.get", {}),
+      page.context.isAdmin && read("connection.list", { scope: "org", includeDisconnected: false }),
+    ]),
   component: UsersPage,
 });
 

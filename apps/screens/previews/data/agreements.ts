@@ -175,6 +175,16 @@ export const dueForFamily: Out<"me.agreements.due"> = {
           version: terms,
         },
       ],
+      soon: [
+        {
+          documentId: waiver.documentId,
+          kind: waiver.kind,
+          title: waiver.title,
+          reason: "ended",
+          endsOn: dayAfter(9),
+          version: waiver,
+        },
+      ],
     },
     {
       personId: CHILD,

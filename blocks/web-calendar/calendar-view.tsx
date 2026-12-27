@@ -21,6 +21,7 @@ import {
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "../ui-button/button.tsx";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { Toggle } from "../ui-toggle/toggle.tsx";
 import { cn } from "../ui-utils/utils.ts";
 
@@ -144,7 +145,7 @@ export function CalendarView({
             ) : null}
           </div>
         ) : (
-          <p aria-busy="true">{CALENDAR_SAYS.loading}</p>
+          <PageSkeleton inPage shape="list" label="your calendar" />
         )
       ) : days.length ? (
         days.map((group) => (

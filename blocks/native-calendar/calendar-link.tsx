@@ -10,6 +10,7 @@ import {
 import { useState } from "react";
 import { Linking, Platform, Share } from "react-native";
 import { Button } from "../native-base/button.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Text } from "../native-base/text.tsx";
 
 type Hooks = Pick<
@@ -47,7 +48,7 @@ export function CalendarLink({ calendar, hostUrl }: { calendar: Hooks; hostUrl: 
       setSaid(CALENDAR_LINK_SAYS.isOff);
     });
 
-  if (link.isPending) return <Text tone="muted">{CALENDAR_LINK_SAYS.loading}</Text>;
+  if (link.isPending) return <PageSkeleton inPage shape="form" label="your calendar link" />;
   if (!link.data) return <Text tone="danger">{CALENDAR_LINK_SAYS.failed}</Text>;
   return (
     <CalendarLinkView

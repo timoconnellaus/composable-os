@@ -40,11 +40,23 @@ import {
 import { formatDate } from "#/lib/format";
 import { fromMajorInput, toMajorInput } from "#/lib/money";
 import { callOp } from "#/lib/operations";
+import { opensWith, read } from "#/lib/page-reads";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/getting-in")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "form" },
   validateSearch: locationSearch,
+  loaderDeps: ({ search }) => ({ ...search }),
+  loader: (page) =>
+    opensWith(page, [
+      async (client) => {
+        const door = await read("door.settings.get", page.deps)(client);
+        if (door.way !== "door") return;
+        await read("door.linked.list", { location: door.location.id })(client);
+      },
+      read("needs.choices", {}),
+      read("location.list", {}),
+    ]),
   component: GettingInPage,
 });
 

@@ -179,6 +179,15 @@ at the door, so the app has to ask where the phone is. The template does when `p
 An app made before this copies `src/where.ts` and its use in `src/tabs.tsx`, adds `expo-location` and the
 lines about it in `app.config.ts`, and needs a new build.
 
+## Photos a member sends
+
+The `native-photos` block picks or takes a photo and sends it. Parts of other blocks take it as `photos`:
+the template passes it to Training, where a question of a coach's weekly update may ask for one.
+`app.config.ts` asks iOS and Android for the camera and the photo library only when the app has
+`src/blocks/native-photos`, so an app that takes no photo asks for neither. Adding the block needs a new
+build. An app made before this copies `app.config.ts` and its use in `src/tabs.members.tsx`; without them
+the question shows with no photo to add.
+
 ## Staff screens
 
 A shipped pack may declare staff screens: web blocks the product's admin builds in and shows to

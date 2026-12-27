@@ -6,9 +6,11 @@
 import type { CoreDatabase } from "@composable-os/db";
 import { sha256Hex } from "@composable-os/db/digest";
 import { type Kysely, sql } from "kysely";
+import { attachedDocuments } from "../agreements/due.ts";
 import { objectTableOf } from "../extensions/schema.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
+import { HEALTH_SETTING } from "../health/settings.ts";
 import { mainLocation } from "../locations/home.ts";
 import type { HandlerContext } from "../operation.ts";
 import { loadOwingHold } from "../owing/hold-settings.ts";
@@ -57,6 +59,7 @@ export async function changedSince(ctx: HandlerContext, since: string | null): P
     for (const id of await peopleOf(ctx, name, ids)) people.add(id);
   }
   for (const id of await ownChanges(ctx.db, from)) people.add(id);
+  for (const id of await comeWith(ctx.db, [...people])) people.add(id);
   // What decides for everybody: a plan's own terms, what counts as having a level. Whoever has a
   // change of their own as well is still named, because they are told before the rest.
   const everybody = many || [...byObject.keys()].some(decidesForAll);
@@ -105,18 +108,47 @@ async function peopleOf(
   return out;
 }
 
+/** Whose bookings name one of these people as the adult who comes with them, who checks in first. */
+async function comeWith(db: Kysely<CoreDatabase>, adults: readonly string[]): Promise<string[]> {
+  const out: string[] = [];
+  if (!adults.length) return out;
+  for (const object of listObjects()) {
+    const table = objectTableOf(object.name);
+    const adult = column(object, object.agesOf?.adult?.with);
+    const person = column(object, object.agesOf?.person);
+    if (!table || !adult || !person) continue;
+    // biome-ignore lint/suspicious/noExplicitAny: x_* tables are not in CoreDatabase.
+    const rows = await (db as Kysely<any>)
+      .selectFrom(table)
+      .select(sql<string | null>`${sql.ref(person)}`.as("person"))
+      .distinct()
+      .where(sql.ref(adult), "in", jsonList(adults))
+      .execute();
+    for (const row of rows) if (row.person) out.push(row.person);
+  }
+  return out;
+}
+
 /** What the host keeps of people in tables of its own, each by its own time. */
 async function ownChanges(db: Kysely<CoreDatabase>, from: string): Promise<string[]> {
   const at = sql`CAST(${from} AS timestamptz)`;
   const { rows } = await sql<{ id: string | null }>`
     SELECT person_id AS id FROM core_person_stop WHERE set_at >= ${at} OR ended_at >= ${at}
+    UNION SELECT person_id FROM core_health_check
+      WHERE opened_at >= ${at} OR waiting_since >= ${at} OR decided_at >= ${at}
+    UNION SELECT person_id FROM core_visit WHERE created_at >= ${at}
     UNION SELECT unnest(ARRAY[holder_person_id, payer_person_id]) FROM core_subscription
       WHERE updated_at >= ${at}
+    UNION SELECT s.holder_person_id FROM core_subscription_change c JOIN core_subscription s
+      ON s.id = c.subscription_id WHERE c.kind = 'pause' AND c.updated_at >= ${at}
     UNION SELECT person_id FROM core_allowance WHERE updated_at >= ${at}
     UNION SELECT a.person_id FROM core_allowance_period p JOIN core_allowance a
       ON a.object_type = p.object_type AND a.record_id = p.record_id WHERE p.updated_at >= ${at}
     UNION SELECT person_id FROM core_agreement_acceptance
       WHERE accepted_at >= ${at} OR erased_at >= ${at}
+    UNION SELECT a.person_id FROM core_agreement_witness w JOIN core_agreement_acceptance a
+      ON a.id = w.acceptance_id WHERE w.witnessed_at >= ${at}
+    UNION SELECT person_id FROM core_agreement_link WHERE created_at >= ${at} OR signed_at >= ${at}
     UNION SELECT person_id FROM core_agreement_minor WHERE set_at >= ${at}
     UNION SELECT person_id FROM core_owed_payment WHERE observed_at >= ${at} OR settled_at >= ${at}
     UNION SELECT person_id FROM core_order WHERE updated_at >= ${at}
@@ -153,18 +185,24 @@ export async function settingMark(
   doors: readonly HostDoor[],
 ): Promise<string> {
   const until = facts.span.until.slice(0, 10);
-  const documents = await ctx.db
-    .selectFrom("core_agreement_document as d")
-    .innerJoin("core_agreement_point as p", "p.document_id", "d.id")
-    .select(["d.id", "d.state", "d.current_version_id", "d.agree_from", "p.point"])
-    .where("p.point", "in", [DOOR_POINT, ALONE_POINT])
-    .orderBy("d.id")
-    .orderBy("p.point")
-    .execute();
-  const ages = await ctx.db
+  // As they are asked for, with who is asked, where, and whether staff witness it.
+  const documents: unknown[] = [];
+  for (const point of [DOOR_POINT, ALONE_POINT]) {
+    for (const { versions: _, places, ...doc } of await attachedDocuments(ctx.db, point)) {
+      documents.push([point, doc, [...places].sort()]);
+    }
+  }
+  const settings = await ctx.db
     .selectFrom("core_settings")
     .select(["key", "value"])
-    .where((eb) => eb.or([eb("key", "like", "age_%"), eb("key", "like", "home_location%")]))
+    .where((eb) =>
+      eb.or([
+        eb("key", "like", "age_%"),
+        eb("key", "like", "adult_%"),
+        eb("key", "like", "home_location%"),
+        eb("key", "=", HEALTH_SETTING),
+      ]),
+    )
     .orderBy("key")
     .execute();
   const places = [...facts.places.values()].map(({ facts: { place, door, plans, model } }) => ({
@@ -191,5 +229,5 @@ export async function settingMark(
   const { timezone } = await loadTimezone(ctx.db);
   const main = await mainLocation(ctx.db);
   const owing = await loadOwingHold(ctx.db);
-  return sha256Hex(JSON.stringify([places, documents, ages, owing, on, timezone, main]));
+  return sha256Hex(JSON.stringify([places, documents, settings, owing, on, timezone, main]));
 }

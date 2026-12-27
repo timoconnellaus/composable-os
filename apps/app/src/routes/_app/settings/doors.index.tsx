@@ -22,10 +22,12 @@ import { toast } from "sonner";
 import { ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { usePickedLocations } from "#/components/locations/location-pick";
+import { opensWith, read } from "#/lib/page-reads";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/doors/")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "list" },
+  loader: (page) => opensWith(page, [read("door.linked.list", {}), read("location.list", {})]),
   component: DoorsPage,
 });
 

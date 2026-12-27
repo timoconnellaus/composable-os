@@ -95,7 +95,7 @@ No fields.
 | `items[].forName` | string | yes |   | Whose it is, by given name |
 | `items[].documentId` | string | yes |   |   |
 | `items[].title` | string | yes |   |   |
-| `items[].reason` | `"never"`, `"agree_again"`, `"ask_again"`, `"guardian"` | yes |   |   |
+| `items[].reason` | `"never"`, `"agree_again"`, `"ask_again"`, `"guardian"`, `"ended"`, `"witness"` | yes |   |   |
 | `items[].version` | object | yes |   |   |
 | `items[].version.id` | string | yes |   |   |
 | `items[].version.documentId` | string | yes |   |   |

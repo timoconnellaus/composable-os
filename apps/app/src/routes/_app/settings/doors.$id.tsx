@@ -29,11 +29,23 @@ import { EmptyState, ErrorState } from "#/components/empty-state";
 import { PageLayout, SaveBar } from "#/components/layout/page-layout";
 import { usePickedLocations } from "#/components/locations/location-pick";
 import { RecordSearch } from "#/components/record-picker";
+import { opensWith, read } from "#/lib/page-reads";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 import { DoorState } from "./doors.index.tsx";
 
 export const Route = createFileRoute("/_app/settings/doors/$id")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "form" },
+  loader: (page) =>
+    opensWith(page, [
+      // The plans to tick are those of the place the door is at.
+      async (client) => {
+        const { doors } = await read("door.linked.list", {})(client);
+        const door = doors.find((d) => d.id === page.params.id);
+        if (door?.who !== "plans") return;
+        await read("door.settings.get", { location: door.location.id })(client);
+      },
+      read("location.list", {}),
+    ]),
   component: DoorPage,
 });
 

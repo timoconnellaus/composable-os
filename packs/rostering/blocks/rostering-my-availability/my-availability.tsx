@@ -25,6 +25,7 @@ import { Button } from "../ui-button/button.tsx";
 import { Field, FieldError, FieldLabel, FieldLegend, FieldSet } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { RadioGroup, RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
 import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
 
@@ -104,7 +105,7 @@ export function MyAvailability({
     },
     () => void Promise.resolve(list.refetch?.()).then(() => setHidden(false)),
   );
-  if (me.isPending) return <p aria-busy="true">Loading your availability…</p>;
+  if (me.isPending) return <PageSkeleton shape="list" label="your availability" />;
   if (me.error || !me.data) return <FieldError>{rosterRefusal(me.error).message}</FieldError>;
   const zone = me.data.zone;
   const set = (patch: Partial<AwayForm>) => setForm((f) => ({ ...f, ...patch }));
@@ -327,7 +328,9 @@ export function MyAvailability({
       </form>
       <section className="grid gap-2" aria-label="My time off">
         <h3 className="text-sm font-medium">My time off</h3>
-        {list.isPending || hidden ? <p aria-busy="true">Loading…</p> : null}
+        {list.isPending || hidden ? (
+          <PageSkeleton inPage shape="list" label="your time off" />
+        ) : null}
         {list.error ? <FieldError>{rosterRefusal(list.error).message}</FieldError> : null}
         {list.data && !hidden && !list.data.items.length ? (
           <p className="text-sm">None from today on.</p>

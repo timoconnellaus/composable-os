@@ -1,5 +1,5 @@
 import { t } from "@composable-os/pack-programs/messages";
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { BackHeader } from "../native-base/back-header.tsx";
 import { Fact } from "../native-base/fact.tsx";
@@ -21,10 +21,22 @@ export interface ProgressViewProps {
   value: string;
   value2: string;
   itemRows: ProgressViewItemRow[];
+  /** Where back goes. Default Training. */
+  back?: string | undefined;
   trainingBack: ComponentProps<typeof BackHeader>["onBack"];
+  /** The switch between lifts, tests, body scans and goals, for an app that has them (stage 172). */
+  tabs?: ReactNode;
 }
 
-export function ProgressView({ since, value, value2, itemRows, trainingBack }: ProgressViewProps) {
+export function ProgressView({
+  since,
+  value,
+  value2,
+  itemRows,
+  back,
+  trainingBack,
+  tabs,
+}: ProgressViewProps) {
   return (
     <View style={styles.root}>
       <View style={{ flex: 1, minHeight: 0, alignSelf: "stretch" }}>
@@ -33,12 +45,13 @@ export function ProgressView({ since, value, value2, itemRows, trainingBack }: P
             <>
               <View style={{ alignSelf: "stretch" }}>
                 <BackHeader
-                  back={t("gym.training.training")}
+                  back={back ?? t("gym.training.training")}
                   onBack={trainingBack}
                   title={t("gym.training.progress")}
                   line={since}
                 />
               </View>
+              {tabs ? <View style={{ alignSelf: "stretch" }}>{tabs}</View> : null}
               <View style={{ alignSelf: "stretch" }}>
                 <List>
                   {
@@ -58,11 +71,7 @@ export function ProgressView({ since, value, value2, itemRows, trainingBack }: P
                 </List>
               </View>
               <View style={{ alignSelf: "stretch" }}>
-                <GroupHeading
-                  tone="default"
-                  label={t("gym.training.heaviestAndLongest")}
-                  hasCount={false}
-                />
+                <GroupHeading tone="default" label={t("gym.results.bestLifts")} hasCount={false} />
               </View>
               <View style={{ alignSelf: "stretch" }}>
                 <List>

@@ -100,7 +100,7 @@ import type {
   DeviceInvocationContext,
   OutsideInvocationContext,
 } from "./context.ts";
-import { isPrivateChange, PRIVATE_DIFF } from "./private-changes.ts";
+import { auditedDiff, isPrivateChange, PRIVATE_DIFF } from "./private-changes.ts";
 
 /** The plain members of a host context, without its throwing getters. */
 function pick(host: HandlerContext) {
@@ -185,7 +185,10 @@ function outsidePrincipal(value: unknown): OutsidePrincipal | DeviceCaller {
  * a field name beyond the one they wrote.
  */
 function outsideAllowance(error: OperationError): OperationError | null {
-  const details = error.details as Partial<AllowanceRefusalDetails> & { field?: unknown };
+  const details = error.details as Partial<AllowanceRefusalDetails> & {
+    field?: unknown;
+    forAdult?: unknown;
+  };
   if (details?.rule !== "allowance") return null;
   const reason = details.reason;
   if (!reason) {
@@ -201,6 +204,11 @@ function outsideAllowance(error: OperationError): OperationError | null {
     ...(reason === "no_uses_left" || reason === "spent_meanwhile"
       ? { period: details.period, uses: details.uses, used: details.used }
       : {}),
+    // Their own pass by its title, and what is on sale to anyone that would pay (ADR 2423).
+    ...(details.title ? { title: details.title } : {}),
+    ...(details.covers ? { covers: details.covers } : {}),
+    // The place a child's booking asks of the adult with them (stage 167): the caller's own.
+    ...(details.forAdult ? { forAdult: details.forAdult } : {}),
     // What is on sale to them that does work there (ADR 2281), read as they would read it.
     ...(reason === "not_at_location" && details.plans ? { plans: details.plans } : {}),
   };
@@ -693,6 +701,12 @@ export async function invokeOutside<O extends AnyOperation>(
   // What the host itself writes with, on the caller's behalf: the real database and write queue.
   // It is given to the seam's write helpers and to `hostInternal` operations, and to nothing else.
   const checkedBySeam = new Set<RecordChange>();
+  // What a core bookkeeping operation, or the seam's own record code, records with
+  // `recordHostChange` is the host's own change (ADR 0428): the seam does not judge it against the
+  // caller's scope. What they record with `recordChange` is still checked in full. Never a tool's:
+  // a tool starter gets neither, and what the tool's code then writes comes back through this path
+  // as the caller's.
+  const madeByHost = new Set<RecordChange>();
   const hostReader =
     principal.kind === "customer"
       ? orgReaderFor(ctx.db.query, principal.personId)
@@ -741,6 +755,9 @@ export async function invokeOutside<O extends AnyOperation>(
     mark: (change) => {
       checkedBySeam.add(change);
     },
+    markHost: (change) => {
+      madeByHost.add(change);
+    },
   };
   const records = recordAccess(reader, {
     create: (object, values, options) => createVisible(seam, object, values, options),
@@ -768,11 +785,6 @@ export async function invokeOutside<O extends AnyOperation>(
   // back through this same path).
   const hostTool = isHostTool(op);
   const hostInternal = (op.hostInternal === true && !op.name.startsWith("x.")) || hostTool;
-  // What a core bookkeeping operation records with `recordHostChange` is the host's own change
-  // (ADR 0428): the seam does not judge it against the caller's scope. What it records with
-  // `recordChange` is still checked in full. Never a tool's: a tool starter gets neither, and
-  // what the tool's code then writes comes back through this path as the caller's.
-  const madeByHost = new Set<RecordChange>();
   // Live topics (ADR 1030): what a live read names, as on a staff call, and who it names.
   const relayed: string[] = [];
   if (op.live && ctx.live) ctx.live.caller = liveCallerOf(principal, origin.sessionId);
@@ -942,7 +954,8 @@ export async function invokeOutside<O extends AnyOperation>(
     const diff = change.diff ?? diffRecords(change.before, change.after);
     const timeline = timelineActivity(op.name, change, diff);
     if (timeline) host.postActivity(timeline);
-    changeRows.push({ o: change.object, r: change.id, a: change.action, d: JSON.stringify(diff) });
+    const d = JSON.stringify(auditedDiff(change.object, diff));
+    changeRows.push({ o: change.object, r: change.id, a: change.action, d });
     marked.push(markedChange(change, diff));
   }
   // A customer's own writes are theirs; the public's, an unauthenticated buyer's (ADR 0590). A

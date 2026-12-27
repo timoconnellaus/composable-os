@@ -42,6 +42,33 @@ export function minutesWords(minutes: number): string {
   return count(minutes, "minute");
 }
 
+/** Hours as a sentence says them: "24 hours". */
+export const hoursWords = (hours: number): string => count(hours, "hour");
+
+/** Make-ups as a sentence counts them: "2 make-ups". */
+export const makeUpsWords = (n: number): string => count(n, "make-up");
+
+/** A class type, and what it says of make-ups (stage 182). */
+export interface MakeUpClassType {
+  id: string;
+  name: string;
+  /** Whether its missed classes can be made up, where that is for chosen class types. */
+  makeUps: boolean;
+  /** The other class types a make-up for one of its classes may be used in. */
+  makeUpIn: string[];
+}
+
+/** The class types of an answer of record.list, as Class settings lists them. */
+export const makeUpClassTypes = (
+  items: readonly { id: string; values: Record<string, unknown> }[],
+): MakeUpClassType[] =>
+  items.map(({ id, values }) => ({
+    id,
+    name: String(values.name ?? ""),
+    makeUps: values.makeUps === true || values.makeUps === 1,
+    makeUpIn: Array.isArray(values.makeUpIn) ? values.makeUpIn.map(String) : [],
+  }));
+
 /** A minute of the day as a clock says it: 480 is "8:00 am". */
 export function minuteWords(minute: number): string {
   const two = (n: number) => String(n).padStart(2, "0");
@@ -68,7 +95,13 @@ export function choicesOf(
 export const OPENS_DAYS = [0.5, 1, 2, 3, 5, 7, 14, 21, 28, 56] as const;
 export const BEFORE_MINUTES = [15, 30, 60, 120, 240, 720, 1440] as const;
 export const LATE_MINUTES = [60, 120, 240, 480, 720, 1440] as const;
+export const ANSWER_MINUTES = [15, 30, 60, 120, 240, 720, 1440] as const;
+export const DROP_FREE_MINUTES = [15, 30, 60, 120] as const;
+export const WAITLIST_MOST = [3, 5, 10, 15, 20] as const;
 export const REMINDER_MINUTES = [60, 120, 180, 720, 1440, 2880] as const;
+/** When an early class is one, and the time the night before it is free to cancel until. */
+export const NIGHT_BEFORE = [480, 540, 600, 660, 720] as const;
+export const NIGHT_AT = [1080, 1140, 1200, 1260, 1320] as const;
 /** Each hour of the day, in minutes after midnight. */
 export const OPENS_AT = Array.from({ length: 24 }, (_, hour) => hour * 60);
 
@@ -81,9 +114,20 @@ export const CLASS_TYPE_RULES = [
   "opensMinute",
   "closesMinutes",
   "lateMinutes",
+  "nightBeforeMinute",
+  "nightCutoffMinute",
+  "afterFree",
+  "lateFee",
+  "noShowFee",
+  "waitlistWay",
+  "answerMinutes",
   "promotionMinutes",
+  "waitlistMost",
   "reminderMinutes",
   "dropInPrice",
+  "adultUnder",
+  "adultMost",
+  "adultPlace",
 ] as const;
 /** Who books it, its ages, and what it needs first: "Who can book" on a class type's page. */
 export const CLASS_TYPE_WHO = [
@@ -95,6 +139,20 @@ export const CLASS_TYPE_WHO = [
   "needs",
 ] as const;
 export type ClassTypeRule = (typeof CLASS_TYPE_RULES)[number];
+
+/** The free ones a year as the host reads them: as set, else one once there is a fee. */
+export function freeOnesOf(values: BookingSettings): number {
+  const fee = (numberOf(values.lateFee) ?? 0) + (numberOf(values.noShowFee) ?? 0);
+  return numberOf(values.freeMisses) ?? (fee > 0 ? 1 : 0);
+}
+
+/** What happens to a place that comes free (stage 165): the values of `waitlistWay`. */
+export const WAITLIST_WAYS = ["next", "ask", "all"] as const;
+export type WaitlistWay = (typeof WAITLIST_WAYS)[number];
+
+/** The way a setting or a class type holds; null when it holds none. */
+export const wayOf = (value: unknown): WaitlistWay | null =>
+  WAITLIST_WAYS.find((way) => way === value) ?? null;
 
 /** A plan or a pass type, and when it books, if it differs from everyone's. */
 export interface PlanWindow {
@@ -150,10 +208,14 @@ export function previewOf(
       : opensMinute - Math.trunc(opensDays) * 1440;
   const closes = numberOf(values.closesMinutes) ?? 0;
   const late = numberOf(values.lateMinutes) ?? 60;
+  const early = numberOf(values.nightBeforeMinute);
+  const night = numberOf(values.nightCutoffMinute);
+  const cancel =
+    early !== null && night !== null && startMinute < early ? night - 1440 : startMinute - late;
   return {
     when: on(date, startMinute),
     opens: on(date, opens),
     closes: closes === 0 ? null : on(date, startMinute - closes),
-    cancel: on(date, startMinute - late),
+    cancel: on(date, cancel),
   };
 }

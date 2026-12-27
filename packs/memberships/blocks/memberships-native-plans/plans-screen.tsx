@@ -24,15 +24,18 @@ import type { MembershipsHooks, PassType, Plan } from "@composable-os/pack-membe
 import {
   afterWords,
   allowsWords,
+  cancelWords,
   everyOf,
   feeRows,
   formatPrice,
+  joinRows,
   leadPrice,
   leadPriceWords,
   lengthWords,
   needOf,
   needsLineOf,
   offered,
+  openPrice,
   paymentRows,
   planOffer,
   plansShown,
@@ -53,6 +56,7 @@ import { ItemRow } from "../native-base/item-row.tsx";
 import { List } from "../native-base/list.tsx";
 import { Banner } from "../native-base/notice.tsx";
 import { OptionRow } from "../native-base/option-row.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
 import { WhoFor } from "../native-family/who-for.tsx";
@@ -204,11 +208,7 @@ export function PlansScreen({
       {onBack ? <BackHeader back={back ?? ""} onBack={onBack} title={title} line={null} /> : null}
       {said ? <Banner message={said} /> : null}
       {who}
-      {isPending ? (
-        <Text tone="muted" accessibilityRole="progressbar">
-          {t("gym.memberships.plans.loading")}
-        </Text>
-      ) : null}
+      {isPending ? <PageSkeleton shape="cards" label="the plans" /> : null}
       {error ? <Text accessibilityRole="alert">{t("gym.memberships.plans.notLoaded")}</Text> : null}
       {data && !shown.length && !passes.length ? (
         <List empty={t("gym.memberships.plans.noneOnSale")}>{[]}</List>
@@ -508,8 +508,14 @@ function PlanPage({
   const quote = memberships.useQuote(
     plan.id,
     price && !need ? { id: price.id, once: price.unit === "once" } : null,
-    child?.personId,
+    { forPersonId: child?.personId },
   );
+  // The notice is the plan's: the price with no length says it, whichever price is chosen.
+  const open = memberships.useQuote(
+    plan.id,
+    openPrice(plan.prices.filter((p) => !needOf(plan, p))),
+  );
+  const cancel = open.data ? cancelWords(open.data.leaving) : "";
   const comes = quote.data && quote.data.priceId === price?.id ? quote.data : null;
   const rows = comes ? paymentRows(comes) : [];
   const then = comes ? thenWords(comes) : null;
@@ -537,7 +543,9 @@ function PlanPage({
                   selected={p.id === price.id}
                   title={`${lengthWords(p)}, ${shown.amount} ${shown.per}`}
                   detail={[
-                    [forWords(p.who), afterWords(p, p.next, currency)].filter(Boolean).join(" · "),
+                    [forWords(p.who), afterWords(p, p.next, currency, cancel)]
+                      .filter(Boolean)
+                      .join(" · "),
                     offer?.cheaper ? `${offer.title}: ${offer.now}` : null,
                     offer?.gift ? `Free with it: ${offer.gift}` : null,
                     openWords(p.who.needs),
@@ -590,14 +598,9 @@ function PlanPage({
                   value={formatDay(comes.freeUntil)}
                 />
               ) : null}
-              {comes.committedUntil ? (
-                <Fact
-                  label={t("gym.memberships.plans.contract")}
-                  value={t("gym.memberships.plans.contractToDay", {
-                    day: formatDay(comes.committedUntil),
-                  })}
-                />
-              ) : null}
+              {joinRows(comes).map((row) => (
+                <Fact key={row.label} label={row.label} value={row.value} />
+              ))}
               {comes.endsAt ? (
                 <Fact label={t("gym.memberships.plans.endsOn")} value={formatDay(comes.endsAt)} />
               ) : null}

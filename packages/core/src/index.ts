@@ -68,6 +68,7 @@ export {
 export { hostMailWaiting } from "./agreements/host-mail.ts";
 export { runAgreementRetention } from "./agreements/retention.ts";
 export { runAgreementsDue } from "./agreements/schedule.ts";
+export { sendWaiverMail } from "./agreements/waiver-mail.ts";
 export * from "./ai/cache-review.ts";
 export * from "./ai/embedding.ts";
 export * from "./ai/hybrid.ts";
@@ -217,6 +218,8 @@ export { PAYOUT_CALLS_PER_RUN } from "./finance/payout-sync.ts";
 export * from "./follow-ups/index.ts";
 export * from "./gate.ts";
 export * from "./guesses.ts";
+export { sendHealthMail } from "./health/mail.ts";
+export { runHealthRetention, runHealthSweep } from "./health/sweep.ts";
 export * from "./http/index.ts";
 export * from "./ids.ts";
 // The shared inbox's writers (stage 36, ADR 0740): the host's own code writes conversations and
@@ -328,6 +331,7 @@ export * from "./operations/me-portal.ts";
 export * from "./operations/media.ts";
 export * from "./operations/media-video.ts";
 export * from "./operations/memory.ts";
+export { type MissesDueOptions, runMissesDue } from "./operations/misses.ts";
 export * from "./operations/my.ts";
 export * from "./operations/notification.ts";
 export * from "./operations/notification-delivery.ts";
@@ -356,6 +360,7 @@ export { COMMON_CURRENCIES, MAX_LOGO_LENGTH } from "./operations/settings.ts";
 export * from "./operations/setup.ts";
 export { runStaffingDue } from "./operations/staffing.ts";
 export * from "./operations/subscription.ts";
+export * from "./operations/subscription-pausing.ts";
 export * from "./operations/suggestions.ts";
 export * from "./operations/summary.ts";
 export * from "./operations/support.ts";
@@ -449,10 +454,7 @@ export {
   productDefinitionOf,
   productHasBuild,
   productIdOf,
-  SIDE_MENU_VAR,
   setDeployedProduct,
-  sideMenuOn,
-  sideMenuSwitch,
 } from "./product.ts";
 export * from "./proof/index.ts";
 export * from "./public-limits.ts";
@@ -600,4 +602,6 @@ export * from "./visibility/index.ts";
 export { getVisible, listVisible, type VisibleRecord } from "./visibility/records.ts";
 export * from "./visibility/stock.ts";
 export { assertVisibleWrites } from "./visibility/writes.ts";
+export { sendWarningMail } from "./warnings/mail.ts";
+export { runWarningSweep } from "./warnings/sweep.ts";
 export * from "./who-can/index.ts";

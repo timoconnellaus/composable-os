@@ -12,6 +12,7 @@ import {
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 
 type Hooks = Pick<AccountHooks, "useSessions" | "useRevokeSession">;
 
@@ -26,7 +27,8 @@ export function SignInAndDevices({
   const sessions = account.useSessions();
   const revoke = account.useRevokeSession();
   const [error, setError] = useState<string | null>(null);
-  if (sessions.isPending) return <p aria-busy="true">Loading where you are signed in…</p>;
+  if (sessions.isPending)
+    return <PageSkeleton inPage shape="list" label="where you are signed in" />;
   if (sessions.error || !sessions.data) {
     return <FieldError>We could not load where you are signed in.</FieldError>;
   }

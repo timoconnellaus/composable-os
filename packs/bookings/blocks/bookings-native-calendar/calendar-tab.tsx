@@ -9,6 +9,7 @@ import { type CalendarHooks, entryLength, type PayInApp } from "@composable-os/c
 import { booksOn, everyDay, weekOf } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { type ComponentProps, type ReactNode, useMemo } from "react";
+import type { FaceHooks } from "../bookings-native-timetable/whos-going.tsx";
 import {
   type AddToPhone,
   CalendarScreen,
@@ -34,6 +35,7 @@ export function calendarTab({
   openers = {},
   addToPhone,
   pay,
+  photos,
 }: {
   calendar: Pick<CalendarHooks, "useCalendar">;
   bookings: BookingPageHooks;
@@ -43,6 +45,8 @@ export function calendarTab({
   addToPhone?: AddToPhone;
   /** Paying by card in the app (stage 171), for a class held and not paid for yet. */
   pay?: PayInApp;
+  /** Opens the pictures of who is going to a class. Their initials without it. */
+  photos?: FaceHooks | undefined;
 }): (context: {
   at?: string | undefined;
   open: (tab: "book") => void;
@@ -50,7 +54,9 @@ export function calendarTab({
   bookLabel?: string;
 }) => ReactNode {
   const pages: EntryOpeners = {
-    [BOOKING]: (opened) => <BookingPage bookings={bookings} pay={pay} {...opened} />,
+    [BOOKING]: (opened) => (
+      <BookingPage bookings={bookings} pay={pay} photos={photos} {...opened} />
+    ),
     [WEEK]: (opened) => <WeekPage bookings={bookings} {...opened} />,
     ...openers,
   };

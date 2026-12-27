@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [dailychecks](/packs/dailychecks/screens/) |
 | Add it | `cos add dailychecks-today` |
 | Files | `today.tsx`, `LICENSE` |
-| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-select](/reference/blocks/ui-select/), [ui-input](/reference/blocks/ui-input/), [ui-hooks](/reference/blocks/ui-hooks/), [ui-field](/reference/blocks/ui-field/), [ui-empty-state](/reference/blocks/ui-empty-state/) |
+| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-hooks](/reference/blocks/ui-hooks/), [ui-input](/reference/blocks/ui-input/), [ui-page-skeleton](/reference/blocks/ui-page-skeleton/), [ui-select](/reference/blocks/ui-select/) |
 | Packages | `@composable-os/pack-dailychecks` |
 
 ## Operations it calls

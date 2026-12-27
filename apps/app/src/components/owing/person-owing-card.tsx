@@ -143,11 +143,11 @@ export function PersonOwingCard({
                 )}
                 {payment.charges.map((charge) => (
                   <li
-                    key={charge.id}
+                    key={charge.id ?? charge.title}
                     className="flex items-center gap-4 py-1 text-muted-foreground"
                   >
                     <span className="min-w-0 flex-1 break-words">{charge.title}</span>
-                    {!readOnly && (
+                    {!readOnly && charge.id !== null && (
                       <Button
                         size="sm"
                         variant="ghost"
@@ -156,7 +156,7 @@ export function PersonOwingCard({
                         disabled={takeOff.isPending}
                         onClick={() =>
                           takeOff.mutate(
-                            { id: charge.id },
+                            { id: charge.id as string },
                             {
                               onSuccess: () =>
                                 toast.success(`${charge.title} is taken off`, {

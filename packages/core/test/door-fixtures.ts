@@ -1,6 +1,12 @@
 // A fixture gym with plans, passes, classes, one to ones and rooms, for getting in (stage 169) and
 // doors that open by themselves (stage 190). The shipped Bookings pack: apps/runner.
-import { anywayFields } from "@composable-os/sdk";
+import {
+  AGES_ADULT,
+  adultFields,
+  adultWithFields,
+  ageFields,
+  anywayFields,
+} from "@composable-os/sdk";
 import { manifest } from "./extension-helpers.ts";
 
 export const options = (...values: string[]) => values.map((value) => ({ value, label: value }));
@@ -25,6 +31,8 @@ const held = (
   live: string[],
   per: "total" | null,
   readOnly: boolean,
+  /** What only a pass has: its days may begin at the first visit. */
+  starts = false,
 ) => ({
   label,
   plural: `${label}s`,
@@ -37,6 +45,17 @@ const held = (
     from: { ...at("From"), readOnly },
     until: { ...at("Until"), readOnly },
     status: { type: "select", label: "Status", options: options(...live, "ended") },
+    ...(starts
+      ? {
+          starts: {
+            type: "select",
+            label: "Starts",
+            options: options("bought", "booking", "visit", "staff"),
+            readOnly,
+          },
+          days: { type: "number", label: "Days", readOnly },
+        }
+      : {}),
   },
   states: {
     field: "status",
@@ -58,6 +77,7 @@ const held = (
       until: "until",
       live: live.filter((s) => s !== "paused"),
       ...(per ? {} : { emptyIsUnlimited: true }),
+      ...(starts ? { starts: { on: "starts", days: "days" } } : {}),
       spendsOn: { object: "booking" },
     },
   },
@@ -94,7 +114,7 @@ export const doorGym = (id: string, granted = false) =>
           void: "ended",
         },
       }),
-      pass: held("Pass", `${id}.passtype`, ["active"], "total", granted),
+      pass: held("Pass", `${id}.passtype`, ["active"], "total", granted, true),
       klass: {
         label: "Class",
         plural: "Classes",
@@ -103,7 +123,10 @@ export const doorGym = (id: string, granted = false) =>
           name: { type: "text", label: "Name", required: true },
           startsAt: at("Starts at"),
           endsAt: at("Ends at"),
+          ...ageFields(),
+          ...adultFields(),
         },
+        ages: AGES_ADULT,
         public: { read: ["name", "startsAt"] },
       },
       // One to ones: marked only from their start, and by the host once over if nobody did.
@@ -226,7 +249,24 @@ export const doorGym = (id: string, granted = false) =>
             options: options("booked", "attended", "cancelled"),
           },
           markedAt: at("Marked at"),
+          ...adultWithFields(),
+          withChild: { type: "boolean", label: "There with a child", readOnly: true },
           ...anywayFields(),
+        },
+        agesOf: {
+          person: "person",
+          of: "klass",
+          on: "klass.startsAt",
+          enter: ["booked"],
+          anyway: "anywayRules",
+          adult: {
+            with: "adult",
+            name: "adultName",
+            states: ["booked", "attended"],
+            same: "klass",
+            as: "withChild",
+            release: "cancelled",
+          },
         },
         states: {
           field: "state",

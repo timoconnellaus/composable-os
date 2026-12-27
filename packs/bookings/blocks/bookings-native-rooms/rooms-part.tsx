@@ -15,11 +15,11 @@ import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import {
   CouldNotLoad,
-  Loading,
   type OneToOneAgreements,
 } from "../bookings-native-one-to-ones/book-one-to-one.tsx";
 import { EmptyState } from "../native-base/empty-state.tsx";
 import { Banner, Notice, NoticeBar } from "../native-base/notice.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import type { TabPartContext } from "../native-base/tab-parts.tsx";
 import { theme } from "../native-base/theme.ts";
@@ -144,7 +144,7 @@ export function RoomsScreen({
           {offered.error ? (
             <CouldNotLoad onAgain={() => void offered.refetch?.()} />
           ) : !offered.data ? (
-            <Loading />
+            <PageSkeleton shape="cards" label="the rooms" />
           ) : rooms.length ? (
             rooms.map((r) => (
               <RoomCard

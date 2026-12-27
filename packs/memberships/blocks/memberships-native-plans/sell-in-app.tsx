@@ -120,7 +120,14 @@ export function SellInApp({
       }
       const answer = outcome.value;
       if (answer.result === "order") setOrder(answer.id);
-      else if (answer.result === "paid") paid();
+      else if ((answer.result === "paid" || answer.result === "paying") && answer.waits) {
+        // A health answer holds them (stage 177): nothing is taken until they can train.
+        onSaid(
+          t(what.personId ? "gym.memberships.app.theyWait" : "gym.memberships.app.youWait", {
+            name: what.name,
+          }),
+        );
+      } else if (answer.result === "paid") paid();
       else if (answer.result === "paying") onSaid(PAY_WORDS.late);
       else setProblem(answer.words);
     } catch (error) {

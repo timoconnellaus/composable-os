@@ -4,8 +4,16 @@
 // screen that shows it and forgotten with it.
 import { type ClientHolding, type PackClient, packHooks, type UseMutation } from "./hooks.ts";
 
-/** What puts a reason right. `wait`: nothing but the time. */
-export type DoorStep = "message" | "pay" | "sign" | "birth_date" | "book" | "plans" | "wait";
+/** What puts a reason right. `wait`: nothing but the time. `health`: Your health, in the account. */
+export type DoorStep =
+  | "message"
+  | "pay"
+  | "sign"
+  | "birth_date"
+  | "book"
+  | "plans"
+  | "wait"
+  | "health";
 
 /** Why they may not come in now: the host's one sentence, and the step that fixes it. */
 export interface DoorReason {

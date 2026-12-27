@@ -21,14 +21,15 @@ import {
   ItemGroup,
   ItemTitle,
 } from "@composable-os/ui/components/item";
-import { pageWidthClass } from "@composable-os/ui/components/page-layout";
+import { PageFrameContext, pageWidthClass } from "@composable-os/ui/components/page-layout";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { cn } from "@composable-os/ui/lib/utils";
 import { Link } from "@tanstack/react-router";
 import { SearchIcon, UsersIcon } from "lucide-react";
-import { useDeferredValue, useState } from "react";
+import { useContext, useDeferredValue, useState } from "react";
 import { useOp } from "#/lib/query";
 import { EmptyState, ErrorState } from "../empty-state.tsx";
+import { PersonPrivateChats } from "../inbox/private-chats.tsx";
 import { useMyScreens } from "../screens/screens.tsx";
 import { PersonOnHoldLine } from "./person-hold.tsx";
 
@@ -37,10 +38,11 @@ export function CoachMemberFinder() {
   const [query, setQuery] = useState("");
   const text = useDeferredValue(query.trim());
   const found = useOp("person.find", { query: text }, { enabled: text.length >= 2 });
+  const { name } = useContext(PageFrameContext);
   return (
     <div className={cn(pageWidthClass("narrow"), "grid gap-4 px-4 py-6 sm:px-6")}>
       <h1 className="text-xl font-semibold" data-page-title tabIndex={-1}>
-        {say("{Term:customers}")}
+        {name?.label ?? say("{Term:customers}")}
       </h1>
       <Field className="gap-1">
         <FieldLabel htmlFor="member-find">Find someone</FieldLabel>
@@ -94,6 +96,7 @@ const STATE_WORDS: Record<string, string> = {
   waiting: "Waiting list",
   cancelled: "Cancelled",
   late_cancelled: "Cancelled late",
+  lost: "Cancelled",
   cancelled_by_us: "Class cancelled",
   excused: "Excused",
   moved: "Moved",
@@ -159,6 +162,10 @@ export function CoachPersonBasics({ id }: { id: string }) {
           until={person.onHold.until}
           zone={person.onHold.timezone}
         />
+      ) : null}
+
+      {person.looksAfter ? (
+        <PersonPrivateChats personId={person.id} name={person.name ?? "them"} />
       ) : null}
 
       <section className="grid gap-2" aria-labelledby="basics-holds">

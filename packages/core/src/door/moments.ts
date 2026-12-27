@@ -3,6 +3,7 @@
 // is asked at each and at nothing else. A rule in may.ts that turns by the clock adds its moment
 // here; one that turns by the day needs nothing, as midnight is one.
 
+import { adultsOf } from "../ages/adults.ts";
 import { acceptancesOf, attachedDocuments, monthsBefore } from "../agreements/due.ts";
 import { addDaysToDate } from "../automations/cron.ts";
 import { openOn, staffedOn, stateAt, type Weekly } from "../opening/hours.ts";
@@ -11,9 +12,11 @@ import { loadOwingHold } from "../owing/hold-settings.ts";
 import { debts } from "../owing/owed.ts";
 import { payersFor } from "../person-stops/computed.ts";
 import { loadTimezone } from "../settings.ts";
+import { pausesPlanned } from "../subscriptions/pauses-planned.ts";
 import { localParts, wallClockOf, wallClockToInstant } from "../time/local.ts";
 import { type BookedNow, bookedBetween } from "./booked.ts";
 import { ALONE_POINT, DOOR_POINT, type PlaceFacts } from "./may.ts";
+import { VISIT_HOURS } from "./visits.ts";
 
 const DAY_MS = 86_400_000;
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -83,10 +86,10 @@ export async function personMoments(
   span: Span,
 ): Promise<string[]> {
   const { db } = ctx;
-  const [held, stops, late, documents] = await Promise.all([
+  const [held, stops, health, links, late, documents, adults] = await Promise.all([
     db
       .selectFrom("core_allowance")
-      .select(["valid_from", "valid_until", "zone"])
+      .select(["object_type", "record_id", "valid_from", "valid_until", "zone"])
       .where("person_id", "=", personId)
       .where("live", "=", 1)
       .where("trashed", "=", 0)
@@ -97,9 +100,23 @@ export async function personMoments(
       .where("person_id", "=", personId)
       .where("ended_at", "is", null)
       .execute(),
+    db
+      .selectFrom("core_health_check")
+      .select(["ends_at", "good_until"])
+      .where("person_id", "=", personId)
+      .execute(),
+    // A link they were sent says what they come as, until it runs out.
+    db
+      .selectFrom("core_agreement_link")
+      .select("expires_at")
+      .where("person_id", "=", personId)
+      .where("state", "!=", "cancelled")
+      .execute(),
     lateMoments(ctx, personId, places, span),
     askedAgain(ctx, personId, span),
+    adultsGone(ctx, personId, booked, span),
   ]);
+  const pauses = await pausesPlanned(db, held);
   const opens = places.map((p) => p.door.opensBefore);
   const weeks = held.length
     ? places.flatMap((p) =>
@@ -113,13 +130,17 @@ export async function personMoments(
   return [
     ...held.flatMap((h) => [h.valid_from, h.valid_until]),
     ...held.flatMap((h) => midnights(span, h.zone)),
+    ...[...pauses.values()].flatMap((p) => [p.from, p.until]),
     ...stops.flatMap((s) => [s.starts_at, s.ends_at]),
+    ...health.flatMap((h) => [h.ends_at, h.good_until]),
+    ...links.map((l) => l.expires_at),
     ...booked.flatMap((b) => [
       ...opens.map((minutes) => iso(Date.parse(b.startsAt) - minutes * 60_000)),
       iso(Date.parse(b.endsAt)),
     ]),
     ...late,
     ...documents,
+    ...adults,
     ...weeks,
   ].filter((at) => inside(span, at));
 }
@@ -141,6 +162,32 @@ async function lateMoments(
     // More than so many days, so a moment after them; at once, on the moment.
     days.map((d) => iso(Date.parse(debt.since) + (d === 0 ? 0 : d * DAY_MS + 1))),
   );
+}
+
+/**
+ * When an adult who checked in no longer lets a child in after them: their visit is over. That they
+ * check in is no moment: it is a change, which the doors hear of within a minute (changed.ts).
+ */
+async function adultsGone(
+  ctx: HandlerContext,
+  personId: string,
+  booked: readonly BookedNow[],
+  span: Span,
+): Promise<string[]> {
+  const linked = await adultsOf(ctx.db, personId, null);
+  const adults = [
+    ...linked.map((a) => a.personId),
+    ...booked.flatMap((b) => b.adult?.personId ?? []),
+  ];
+  if (!adults.length) return [];
+  const long = VISIT_HOURS * 3_600_000;
+  const visits = await ctx.db
+    .selectFrom("core_visit")
+    .select("at")
+    .where("person_id", "in", adults)
+    .where("at", ">", iso(Date.parse(span.from) - long))
+    .execute();
+  return visits.map((v) => iso(Date.parse(v.at) + long));
 }
 
 /** When something signed is to be signed again, within the span. */

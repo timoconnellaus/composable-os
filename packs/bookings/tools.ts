@@ -4,7 +4,12 @@
 // booking per person per class and the use a booking spends are all the host's (index.ts). A tool
 // asks, and reports what the host answered, in words a member can be shown.
 import {
+  ADULT_REFUSALS,
+  type AdultInput,
   AGE_RULES,
+  adultRefusal,
+  adultRefusalOf,
+  adultValues,
   ageRange,
   agesRefusal,
   agesRefusalOf,
@@ -22,6 +27,17 @@ import {
 } from "@composable-os/sdk";
 import { type AskOf, askOf, asksOf } from "./asks.ts";
 import {
+  type CancelCost,
+  cancelCostOut,
+  comesBack,
+  costIfAny,
+  costOfAll,
+  costOfCancel,
+  lateDone,
+  lateWords,
+  staffLateWords,
+} from "./cancel-cost.ts";
+import {
   gearIn,
   gearLine,
   gearLineOf,
@@ -33,6 +49,15 @@ import {
   paidHow,
 } from "./gear-said.ts";
 import {
+  type CancelGives,
+  cancelGives,
+  makeUpFor,
+  makeUpGiven,
+  makeUpsOn,
+  NO_GIVES,
+} from "./make-ups.ts";
+import { missOf, missOut } from "./misses-read.ts";
+import {
   covering,
   needsLine,
   needsLines,
@@ -43,6 +68,7 @@ import {
 import { heldFields, holdToPay, payNowInput } from "./pay-now.ts";
 import { refuseOverBooked, sayWhoHas } from "./room-claims.ts";
 import {
+  cannotPayWords,
   clashes,
   clashesOf,
   entriesOf,
@@ -56,6 +82,20 @@ import {
   readsOf,
   usedUp,
 } from "./rules.ts";
+import {
+  type AdultToo,
+  adultAsked,
+  adultOn,
+  adultShown,
+  adultsAsked,
+  cancelChildren,
+  childrenThere,
+  goesToo,
+  namesList,
+  pairRefusal,
+  withInput,
+  withOf,
+} from "./with-adult.ts";
 
 export const CLASS = "bookings.class";
 export const BOOKING = "bookings.booking";
@@ -67,6 +107,7 @@ const LOCATION = "location";
 const SERIES = "bookings.series";
 const CLOSURE = "bookings.closure";
 const LABEL = "bookings.label";
+const PLACE_BELL = "bookings.placebell";
 
 export interface RecordShape {
   id: string;
@@ -125,6 +166,25 @@ const waitlist = z
       .string()
       .nullable()
       .describe("When the waitlist stops moving people in (ISO 8601); null when not known"),
+    way: z
+      .enum(["next", "ask", "all"])
+      .optional()
+      .describe(
+        "What happens to a place that comes free before then. next: the next person is booked in. " +
+          "ask: they are asked, and it is kept while they decide. all: everyone waiting is told, " +
+          "and the first to say yes has it",
+      ),
+    answerMinutes: z
+      .number()
+      .nullable()
+      .optional()
+      .describe("With ask: how many minutes someone asked has to say yes"),
+    most: z.number().nullable().optional().describe("The most who may wait; null for no limit"),
+    freeMinutes: z
+      .number()
+      .nullable()
+      .optional()
+      .describe("Moved in late, for how many minutes they may still cancel for free, if set"),
   })
   .nullable()
   .describe("The class's waitlist, as the host tells anyone; null when the host gave none");
@@ -157,6 +217,11 @@ export const classOutput = z.object({
     .string()
     .nullable()
     .describe('Who it is for by age: "Ages 6 to 12", "16 and over"; null when for everyone'),
+  adult: adultAsked,
+  watching: z
+    .string()
+    .nullable()
+    .describe("Anyone may come and watch, in the business's words; null when nothing is said"),
   // Stage 157: what somebody needs first, and a class type that is asked for.
   needs: needsLine,
   askFirst: z
@@ -278,7 +343,7 @@ async function placesOf(
     status: "available" | "low" | "sold_out";
     available?: number | null;
     places?: number | null;
-    waitlist?: { waiting: number; closesAt: string | null };
+    waitlist?: NonNullable<ClassOut["waitlist"]>;
     requests?: Record<string, string | null>;
     gives?: { onlineLink?: LinkTimes };
   }>("capacity.get", { object: CLASS, id });
@@ -386,6 +451,10 @@ const labelIds = (klass: RecordShape, types: Map<string, Record<string, unknown>
 const agesOf = (type: Record<string, unknown> | undefined) =>
   type ? ageWords(ageRange(type.agesFrom, type.agesTo, type.agesIn)) : null;
 
+/** What a class type says of watching: its own words, or that people can. */
+const watchingOf = (type: Record<string, unknown> | undefined) =>
+  type && flag(type.watchers) ? (text(type.watchersNote) ?? "You can come and watch.") : null;
+
 export async function describeClasses(
   ctx: Ctx,
   classes: RecordShape[],
@@ -414,6 +483,7 @@ export async function describeClasses(
     classes.map((c) => text(c.values.classType)),
   );
   const streams = await streamsOf(ctx, "public.list", types);
+  const adults = await adultsAsked(ctx, CLASS_TYPE, [...types.keys()]);
   const locations = await locationsOf(ctx, "public.list", classes);
   const labels = await byIds(
     ctx,
@@ -461,6 +531,8 @@ export async function describeClasses(
       classType: text(v.classType),
       stream: streams.get(text(v.classType) ?? "") ?? null,
       ages: agesOf(types.get(text(v.classType) ?? "")),
+      adult: adults(text(v.classType)),
+      watching: watchingOf(types.get(text(v.classType) ?? "")),
       needs: needs.get(text(v.classType) ?? "") ?? null,
       askFirst: flag(types.get(text(v.classType) ?? "")?.askFirst),
       asked: asks.get(klass.id) ?? null,
@@ -517,6 +589,9 @@ const refusalReason = z
     "person_exists",
     "possible_duplicates",
     "waitlist_closed",
+    "waitlist_full",
+    "gone",
+    "not_waiting",
     "no_drop_in",
     "not_in_app",
     "being_paid",
@@ -529,6 +604,8 @@ const refusalReason = z
     "most_in_day",
     "most_at_once",
     ...AGE_RULES,
+    ...ADULT_REFUSALS,
+    "adult_gear",
     "needs",
     "ask_first",
     "said_no",
@@ -549,6 +626,14 @@ const refusalReason = z
       "ages: the class is for other ages (see ages, and message says how old they are). " +
       "birth_date_needed: the class has ages and no date of birth is held (see ages): the customer " +
       "gives it once, staff add it to the person, then try again. " +
+      "adult_needed: they are under the age an adult must be with them at (see adult: who can come); " +
+      "ask who, then book with adult. adult_is_child: the one named is under 18. adult_full: that " +
+      "adult has as many children in the class as one can bring. adult_place: the adult needs a " +
+      "place too and cannot have one, so neither is booked. tick_needed: the business's words " +
+      "(adult.tick) are to be ticked first; book with ticked. adult_has_children: children are " +
+      "there with them (adult.children): cancel those too, or choose another adult first. " +
+      "adult_gear: the adult (adult.personId) has a place too and has not said how they have what " +
+      "it needs (see whatToBring): book again with adult.gear. " +
       "on_hold: the person's bookings are on hold (until when, in message). limited: it is outside " +
       "what this one person can book. Staff may book them anyway when anyway names a code. " +
       "no_drop_in: the class cannot be paid for online (no drop-in price). not_in_app: it is " +
@@ -556,7 +641,9 @@ const refusalReason = z
       "their payment for it is going through. ask_desk: the address " +
       "given cannot be used. try_later: too many places are held for payment just now. " +
       "waitlist_closed: the class is full and it is too close to the start to wait for a place " +
-      "(nobody is moved in from the waitlist then). " +
+      "(nobody is moved in from the waitlist then). waitlist_full: as many wait as may. gone: " +
+      "the place that came free went to someone else; they are still on the waitlist. " +
+      "not_waiting: they are not on its waitlist now. " +
       "not_open: booking has not opened yet (see opensAt). closed: booking has closed. " +
       "not_online: this class is not joined online. " +
       "not_running: the class was cancelled or is over. person_exists: someone on file has that " +
@@ -596,6 +683,7 @@ export const refused = z.object({
   offer: planOffer.optional(),
   offers: z.array(covering).optional().describe("For no_use: the plans and passes that cover it"),
   ages: agesRefusal.optional(),
+  adult: adultRefusal.optional(),
   plans: z
     .array(z.object({ object: z.string(), id: z.string(), name: z.string() }))
     .optional()
@@ -666,6 +754,10 @@ export async function bookingRefusal(
   classId: string,
   forPersonId?: string,
 ): Promise<Refused> {
+  const pair = pairRefusal(error);
+  if (pair) {
+    return { ...refuse(pair.reason, pair.message), ...(pair.adult ? { adult: pair.adult } : {}) };
+  }
   const details = detailsOf(error);
   const told = forPersonId || ctx.caller?.kind === "staff" ? "them" : "you";
   const opensAt = text(details.opensAt);
@@ -685,6 +777,15 @@ export async function bookingRefusal(
   };
 }
 
+/** Refusals said better by what they hold than by what is on sale (ADR 2423). */
+const SAID_BY_THE_PASS = new Set([
+  "not_at_location",
+  "not_started",
+  "past_days",
+  "too_early",
+  "not_theirs",
+]);
+
 /**
  * A refusal about who a class is for (stage 157): what they need first, that its places are asked
  * for, or which plans and passes it is in. Null for any other.
@@ -702,7 +803,8 @@ async function whoRefusal(ctx: Ctx, error: unknown, classId: string): Promise<Re
       : null;
   }
   // A plan that isn't for this location is refused with what is on sale that works there (stage 168).
-  if (details.rule === "allowance" && details.reason !== "not_at_location") {
+  // Nor is one whose own days or hours stand in the way: that is what they can do something about.
+  if (details.rule === "allowance" && !SAID_BY_THE_PASS.has(String(details.reason))) {
     const plans = await notCovered(ctx, classId, details);
     return (
       plans && {
@@ -737,6 +839,12 @@ export function refusalOf(
   }
   const aged = agesRefusalOf(error);
   if (aged) return { ...refuse(aged.reason, aged.message), ages: aged.ages };
+  const adult = adultRefusalOf(error);
+  if (adult) return { ...refuse(adult.reason, adult.message), adult: adult.adult };
+  const pair = pairRefusal(error);
+  if (pair) {
+    return { ...refuse(pair.reason, pair.message), ...(pair.adult ? { adult: pair.adult } : {}) };
+  }
   const times = {
     opensAt: text(details.opensAt),
     closesAt: text(details.closesAt),
@@ -788,6 +896,8 @@ export function refusalOf(
     };
   }
   if (rule === "state_window_closed" || rule === "state_window_unknown") {
+    // The business lets nobody cancel this late (ADR 2240): the host says since when.
+    if (details.cancelRule === true) return out("too_late", error.message);
     return what === "book"
       ? out("closed", "Booking for this class has closed.")
       : out("too_late", "The class has started: it can no longer be cancelled.");
@@ -803,15 +913,12 @@ export function refusalOf(
     if (reason === "not_at_location") {
       return { ...out("not_in_plan", error.message, reason), plans: plansIn(details.plans) };
     }
-    return out(
-      "no_use",
-      reason === "no_uses_left"
-        ? "There are no classes left on your membership or pass for that week or period."
-        : "Nothing you hold can pay for this class.",
-      reason,
-    );
+    return out("no_use", cannotPayWords(details), reason);
   }
   if (rule === "waitlist") {
+    if (details.reason === "list_full") {
+      return out("waitlist_full", "This class and its waitlist are full. Look for another class.");
+    }
     return details.reason === "closed"
       ? out(
           "waitlist_closed",
@@ -1150,6 +1257,14 @@ export const booked = z.object({
     .string()
     .nullable()
     .describe("The membership or pass a use was spent from; null when paid at the desk"),
+  freeUntil: z
+    .string()
+    .nullable()
+    .optional()
+    .describe(
+      "Only for somebody who got their place from the waitlist close to the class: until when " +
+        "they may still cancel for free (ISO 8601). Tell them",
+    ),
 });
 
 const pending = z.object({
@@ -1204,8 +1319,9 @@ export async function bookOrWait(
       });
       return { made, waiting: false };
     } catch (error) {
-      const rule = detailsOf(error).rule;
-      if (!wait || (rule !== "capacity" && rule !== "allowance")) throw error;
+      const { rule, forAdult } = detailsOf(error);
+      // The adult's own place cannot be had: nobody waits, as neither is booked (ADR 2271).
+      if (!wait || forAdult || (rule !== "capacity" && rule !== "allowance")) throw error;
       refusal = error;
     }
     try {
@@ -1231,6 +1347,44 @@ export async function bookOrWait(
 }
 
 /**
+ * A waiter takes a place: the one kept for them when they are being asked (ADR 2250), else one
+ * free to anyone, which the host refuses (rule `capacity`) when there is none.
+ */
+export async function sayYes(
+  ctx: Ctx,
+  bookingId: string,
+  gear?: z.infer<typeof gearIn>,
+  adult?: AdultInput,
+): Promise<z.infer<typeof booked>> {
+  try {
+    await ctx.ops.call("waitlist.answer", {
+      object: BOOKING,
+      id: bookingId,
+      yes: true,
+      ...(gear ? { gear } : {}),
+      ...(adult ? { adult } : {}),
+    });
+  } catch (error) {
+    const { rule, reason } = detailsOf(error);
+    if (rule !== "waitlist" || (reason !== "not_asked" && reason !== "gone")) throw error;
+    await ctx.ops.call("my.update", {
+      object: BOOKING,
+      id: bookingId,
+      from: "waiting",
+      values: { state: "booked", ...gearValues(gear), ...adultValues({ adult }) },
+    });
+  }
+  const { values } = await ctx.ops.call<RecordShape>("my.get", { object: BOOKING, id: bookingId });
+  return {
+    result: "booked",
+    bookingId,
+    classId: text(values.class) ?? "",
+    holderId: text(values.holder),
+    freeUntil: text(values.freeUntil),
+  };
+}
+
+/**
  * A member already waiting on the class asked to book it: when a place is free (after the
  * cut-off, after the queue was passed over, or more places), they take it themselves, spending
  * then; a place held for the queue is the host's to give (ADR 0520). Null when they are not
@@ -1241,6 +1395,8 @@ async function takeFreePlace(
   classId: string,
   personId: string,
   gear?: z.infer<typeof gearIn>,
+  /** Who comes with them now, when they say. */
+  adult?: AdultInput,
 ): Promise<z.infer<typeof booked> | z.infer<typeof waiting> | null> {
   const mine = await ctx.ops.call<ListShape>("my.list", {
     object: BOOKING,
@@ -1256,18 +1412,7 @@ async function takeFreePlace(
   const queued = mine.items[0];
   if (!queued) return null;
   try {
-    const after = await ctx.ops.call<RecordShape>("my.update", {
-      object: BOOKING,
-      id: queued.id,
-      from: "waiting",
-      values: { state: "booked", ...gearValues(gear) },
-    });
-    return {
-      result: "booked",
-      bookingId: queued.id,
-      classId,
-      holderId: text(after.values.holder),
-    };
+    return await sayYes(ctx, queued.id, gear, adult);
   } catch (error) {
     if (detailsOf(error).rule !== "capacity") throw error;
     const at = await positionOf(ctx, queued.id);
@@ -1276,15 +1421,15 @@ async function takeFreePlace(
       bookingId: queued.id,
       classId,
       ...at,
-      message: `You are already on this class's waitlist${at.position === null ? "" : `, number ${at.position}`}: no place is free for you yet.`,
+      message: `You are already on this class's waitlist${at.position === null ? "" : `, number ${at.position} in line`}. No place is free for you yet.`,
     };
   }
 }
 
 const waitingMessage = (position: number | null) =>
   position === null
-    ? "The class is full: you are on its waitlist."
-    : `The class is full: you are number ${position} on its waitlist. If a place frees in time, you are moved in and it is paid from your membership or pass then.`;
+    ? "The class is full. You are on its waitlist."
+    : `The class is full. You are number ${position} in line on its waitlist. Nothing is used from your membership or pass unless you get a place.`;
 
 /** What bookOrWait made, as book and bookFor answer it: booked, or waiting with where they stand. */
 export async function answerOf(
@@ -1333,6 +1478,19 @@ async function joining<T>(
   }
 }
 
+/** Refused as full with one place left: the child and the adult needed two, and have neither. */
+async function noRoomForBoth(
+  ctx: Ctx,
+  error: unknown,
+  input: { classId: string; adult?: unknown },
+): Promise<Refused | null> {
+  if (!input.adult || detailsOf(error).rule !== "capacity") return null;
+  const { places } = await placesOf(ctx, input.classId);
+  return places.available
+    ? refuse("adult_place", "There isn't room for both of you. Neither is booked.")
+    : null;
+}
+
 /** Whether a booking is to join online, as book, bookFor and buy take it (stage 154). */
 const joinsOnline = z
   .boolean()
@@ -1347,16 +1505,19 @@ export const book = defineTool({
     "Book the signed-in customer into a class with what they already hold (a membership or a " +
     "pass): the host spends one use of the one whose use would lapse first, or of `holderId` " +
     "when they name one. No money moves. When the class is full they join its waitlist " +
-    "(unless `waitlist` is false): that spends nothing, and if a place frees before the class " +
-    "type's cut-off the host moves the first waiter in and spends their use then. Asked again " +
+    "(unless `waitlist` is false): that spends nothing until they have a place. What happens to a " +
+    "place that comes free is the class's `waitlist.way` (see timetable): the next person is " +
+    "booked in, or asked (see answerFreePlace), or everyone waiting is told. Asked again " +
     "by a customer already waiting, it books them if a place is free to them (never one held for " +
     "the queue), else says where they stand. Answers " +
     "booked, waiting (with their position), or refused with the reason the host gave: booking " +
     "not open yet (with when it opens), closed, booked by the business only, nothing to pay with, " +
     "already booked or waiting, full, or too close to the start to wait. A parent books a " +
     "child the business linked to them with forPersonId (see family): the same rules, and the " +
-    "child's own membership or pass pays. With payNow, in the phone app, it is paid for by card " +
-    "on its own instead: pending, with the order to pay.",
+    "child's own membership or pass pays. A child under the age the class wants an adult at is " +
+    "booked with adult; where the adult needs a place, both are booked together or neither is. " +
+    "With payNow, in the phone app, it is paid for by card on its own instead: pending, with the " +
+    "order to pay.",
   input: z.object({
     classId: z.string().min(1).max(64),
     forPersonId: forPerson,
@@ -1371,6 +1532,7 @@ export const book = defineTool({
       .default(true)
       .describe("When the class is full, join its waitlist (default) rather than be refused"),
     online: joinsOnline,
+    ...withInput,
     gear: gearIn,
     payNow: payNowInput,
   }),
@@ -1391,6 +1553,7 @@ export const book = defineTool({
             class: input.classId,
             ...(input.holderId ? { holder: input.holderId } : {}),
             ...(online ? { online: true } : {}),
+            ...adultValues(input),
             ...gearValues(input.gear),
           },
           // Joining online takes no place, so there is never one to wait for.
@@ -1404,7 +1567,7 @@ export const book = defineTool({
         // Already waiting on it: take a free place if there is one (finding 5, ADR 0520).
         try {
           const whose = input.forPersonId ?? (await familyOf(ctx)).self.personId;
-          const taken = await takeFreePlace(ctx, input.classId, whose, input.gear);
+          const taken = await takeFreePlace(ctx, input.classId, whose, input.gear, input.adult);
           if (taken) return taken;
         } catch (inner) {
           return bookingRefusal(ctx, inner, input.classId, input.forPersonId);
@@ -1484,7 +1647,8 @@ export const buy = defineTool({
     "with a membership or pass wait for a place). A signed-in customer buys as themselves, or for a " +
     "child the business linked to them (forPersonId; they pay, it is the child's booking); a guest " +
     "gives their email address. Cancelled in time, or by the business, the money goes back to the " +
-    "card once a member of staff approves the refund; cancelled late, it is kept. What they borrow " +
+    "card once a member of staff approves the refund; cancelled late, it is kept. A child with an " +
+    "adult who needs a place is one order for two places. What they borrow " +
     "or buy for it (gear) is added to the one price. Amounts in the " +
     "currency's minor unit.",
   input: z.object({
@@ -1501,6 +1665,7 @@ export const buy = defineTool({
           "signed-in customer agrees first.",
       ),
     online: joinsOnline,
+    ...withInput,
     gear: gearIn,
   }),
   output: z.union([
@@ -1535,6 +1700,7 @@ export const buy = defineTool({
           values: {
             class: input.classId,
             ...(online ? { online: true } : {}),
+            ...adultValues(input),
             ...gearValues(input.gear),
           },
           ...(input.forPersonId ? { forPersonId: input.forPersonId } : {}),
@@ -1553,6 +1719,8 @@ export const buy = defineTool({
         token: order.token ?? null,
       };
     } catch (error) {
+      const both = await noRoomForBoth(ctx, error, input);
+      if (both) return both;
       return dropInRefusal(error) ?? bookingRefusal(ctx, error, input.classId, input.forPersonId);
     }
   },
@@ -1589,14 +1757,53 @@ export const leaveWaitlist = defineTool({
   },
 });
 
+/** An adult's booking the children of `children` are there by: whose they are, to ask about. */
+async function leavesChildren(ctx: Ctx, children: readonly RecordShape[]): Promise<Refused> {
+  const { self, dependants } = await familyOf(ctx);
+  const names = new Map([self, ...dependants].map((one) => [one.personId, one.name]));
+  const theirs = children.map((child) => ({
+    bookingId: child.id,
+    name: names.get(text(child.values.person) ?? "")?.split(" ")[0] ?? "Someone",
+  }));
+  const said = namesList(theirs.map((one) => one.name));
+  return {
+    ...refuse(
+      "adult_has_children",
+      `${said} ${theirs.length === 1 ? "is" : "are"} there with you. Cancel ${said} too?`,
+    ),
+    adult: {
+      personId: self.personId,
+      name: self.name,
+      self: true,
+      under: null,
+      most: null,
+      place: true,
+      adults: [],
+      tick: null,
+      children: theirs,
+    },
+  };
+}
+
+/** The first name of the child a booking is for, as their parent reads it; null for one's own. */
+async function childOf(ctx: Ctx, booking: RecordShape): Promise<string | null> {
+  const person = text(booking.values.person);
+  const { self, dependants } = await familyOf(ctx);
+  if (!person || person === self.personId) return null;
+  return dependants.find((d) => d.personId === person)?.name.split(" ")[0] || null;
+}
+
 export const cancel = defineTool({
   description:
     "Cancel one of the signed-in customer's bookings. First without `confirm`: the host says " +
     "whether a cancel now is in time (`cancelled`, the class's use given back) or late " +
     "(`late_cancelled`, the use kept), by its clock. Then with `confirm: true` and `expect` set " +
     "to that answer: cancelled as said, or refused if it has become late meanwhile, so a customer " +
-    "never loses a use they were told they would keep. After the class starts it cannot be " +
-    "cancelled.",
+    "never loses a use they were told they would keep. A late cancel may also cost an amount " +
+    "(`cost`, `fee`): send the fee they were told as `expectFee`, and a larger one is refused. " +
+    "After the class starts, or once the business lets nobody cancel, it cannot be cancelled. " +
+    "An adult children are there with is refused (adult_has_children) unless withChildren cancels " +
+    "theirs too; a child's takes the place their adult has for them, at no fee of its own.",
   input: z.object({
     bookingId: z.string().min(1).max(64),
     confirm: z.boolean().default(false),
@@ -1604,16 +1811,35 @@ export const cancel = defineTool({
       .enum(["cancelled", "late_cancelled"])
       .optional()
       .describe("What the preview said; with confirm, cancel only into this state"),
+    withChildren: z
+      .boolean()
+      .default(false)
+      .describe("Cancel the children there with them too (adult_has_children)"),
+    expectFee: z
+      .number()
+      .int()
+      .min(0)
+      .optional()
+      .describe("The fee the preview said, in minor units; with confirm, never charge more"),
+    expectMakeUp: z
+      .boolean()
+      .optional()
+      .describe(
+        "The preview said they get a make-up class; with confirm, refused if they don't now",
+      ),
   }),
   output: z.union([
     z.object({
       result: z.enum(["preview", "cancelled", "late_cancelled"]),
+      adultToo: z.boolean().describe("The adult's own place, booked for this child, goes too"),
       state: z.enum(["cancelled", "late_cancelled"]),
       late: z.boolean().describe("A late cancel keeps the use the booking spent"),
       dropIn: z
         .boolean()
         .describe("Paid for on its own: in time, the money goes back once staff approve it"),
+      makeUp: makeUpGiven,
       message: z.string(),
+      ...cancelCostOut.partial().shape,
     }),
     refused,
   ]),
@@ -1622,41 +1848,117 @@ export const cancel = defineTool({
   async handler(input, ctx) {
     // A drop-in (ADR 0560) gets its money back, not a use: read which this booking is.
     let dropIn = false;
-    const say = (state: "cancelled" | "late_cancelled", done: boolean) => ({
-      result: done ? state : ("preview" as const),
-      state,
-      late: state === "late_cancelled",
-      dropIn,
-      message: dropIn
-        ? state === "cancelled"
+    let adultToo: AdultToo | null = null;
+    // A parent cancelling a child's reads the child's name.
+    let child: string | null = null;
+    // What they get for each booking it cancels, where the business gives make-ups (stage 182): said
+    // in place of the class going back or staying used, which it does not when they get one.
+    let gives: CancelGives = NO_GIVES;
+    const inTime = (done: boolean) =>
+      dropIn
+        ? done
+          ? "Cancelled. Your payment is refunded to your card once the {term:business} approves it."
+          : "Cancelling now is free: your payment is refunded to your card once the {term:business} approves it."
+        : gives.instead
           ? done
-            ? "Cancelled. Your payment is refunded to your card once the {term:business} approves it."
-            : "Cancelling now is in time: your payment is refunded to your card once the {term:business} approves it."
+            ? `Cancelled. ${gives.instead}`
+            : gives.instead
           : done
-            ? "Cancelled late. The payment is kept."
-            : "Cancelling now is late: the payment is kept."
-        : state === "cancelled"
-          ? done
             ? "Cancelled. The class is back on your membership or pass."
-            : "Cancelling now is in time: the class goes back on your membership or pass."
-          : done
-            ? "Cancelled late. The class stays used."
-            : "Cancelling now is late: the class stays used.",
-    });
+            : "Cancelling now is free: the class goes back on your membership or pass.";
+    const say = (late: CancelCost | null, done: boolean, startsAt: string | null) => {
+      const state = late ? ("late_cancelled" as const) : ("cancelled" as const);
+      const words = [
+        late
+          ? done
+            ? lateDone(late, child, gives.instead)
+            : lateWords(late, startsAt, Date.now(), child, gives.instead)
+          : inTime(done),
+        gives.also,
+        adultToo && goesToo(adultToo, done, late !== null),
+      ];
+      return {
+        result: done ? state : ("preview" as const),
+        state,
+        late: late !== null,
+        dropIn,
+        adultToo: adultToo !== null,
+        makeUp: gives.own,
+        message: words.filter(Boolean).join(" "),
+        ...(late ? { cost: late.cost, fee: late.fee, freeUntil: late.freeUntil } : {}),
+      };
+    };
     try {
       const own = await ctx.ops.call<RecordShape>("my.get", {
         object: BOOKING,
         id: input.bookingId,
       });
       dropIn = text(own.values.dropInOrder) !== null;
+      const children = await childrenThere(ctx, "my.list", own);
+      if (children.length && !input.withChildren) return leavesChildren(ctx, children);
+      const given = async (late: CancelCost | null, done: boolean): Promise<CancelGives> => {
+        if (dropIn) return NO_GIVES;
+        // Whose each is, where it takes a child's too; one of their own alone is just "you".
+        const all = [own, ...children.filter((one) => text(one.values.state) !== "waiting")];
+        const names = await Promise.all(all.map((one) => childOf(ctx, one)));
+        return cancelGives(
+          ctx,
+          all.map((one, i) => ({ id: one.id, who: names[i] ?? null })),
+          { state: late ? "late_cancelled" : "cancelled", done, comesBack: comesBack(late) },
+        );
+      };
+      // The host's dry run: the state "cancel" would enter now (ADR 0503), whose place goes too (ADR
+      // 2271), and what a late one costs (ADR 2240), with the children's there with them.
+      const asked = async () => {
+        const resolved = await ctx.ops.call<{ state: string; adultToo: typeof adultToo }>(
+          "state.resolve",
+          { object: BOOKING, id: input.bookingId, request: "cancel" },
+        );
+        adultToo = resolved.adultToo;
+        if (resolved.state !== "late_cancelled") return null;
+        return costOfAll(
+          await Promise.all([own, ...children].map((one) => costOfCancel(ctx, one.id))),
+        );
+      };
       if (!input.confirm) {
-        // The host's dry run: the state "cancel" would enter now (ADR 0503).
-        const resolved = await ctx.ops.call<{ state: string }>("state.resolve", {
-          object: BOOKING,
-          id: input.bookingId,
-          request: "cancel",
-        });
-        return say(resolved.state === "late_cancelled" ? "late_cancelled" : "cancelled", false);
+        const cost = await asked();
+        if (cost) child = await childOf(ctx, own);
+        gives = await given(cost, false);
+        const classId = text(own.values.class);
+        const klass =
+          cost && classId ? (await byIds(ctx, "my.list", CLASS, [classId])).get(classId) : null;
+        return say(cost, false, text(klass?.startsAt));
+      }
+      // Read before it is gone; whether it may be cancelled now is the cancel's own to say.
+      const known = input.expect === "cancelled";
+      const cost =
+        known && !text(own.values.adult)
+          ? null
+          : await asked().catch((error) => {
+              if (known && error instanceof OpsCallError) return null;
+              throw error;
+            });
+      if (cost) child = await childOf(ctx, own);
+      // Never more than they were told, a setting changed meanwhile included.
+      if (!known && cost?.fee && input.expectFee !== undefined && cost.fee > input.expectFee) {
+        return refuse("changed", "What cancelling costs has just changed. Look again.");
+      }
+      // Nor told of a make-up they no longer get.
+      if (input.expectMakeUp) {
+        const state = known || !cost ? ("cancelled" as const) : ("late_cancelled" as const);
+        if (!(await makeUpFor(ctx, own.id, state, false)).makeUp) {
+          return refuse("changed", "What you get for cancelling has just changed. Look again.");
+        }
+      }
+      await cancelChildren(ctx, "my.update", children, input.expect ?? "cancel");
+      // A place made for a child is given back with the last one's, so theirs may have gone already.
+      if (children.length && flag(own.values.withChild)) {
+        const now = await ctx.ops.call<RecordShape>("my.get", { object: BOOKING, id: own.id });
+        if (isCancelled(now)) {
+          const late = now.values.state === "late_cancelled" ? cost : null;
+          gives = await given(late, true);
+          return say(late, true, null);
+        }
       }
       // From booked, or not at all (ADR 0437); into the state they were told, or the host's pick.
       const after = await ctx.ops.call<RecordShape>("my.update", {
@@ -1665,7 +1967,9 @@ export const cancel = defineTool({
         from: "booked",
         values: { state: input.expect ?? "cancel" },
       });
-      return say(after.values.state === "late_cancelled" ? "late_cancelled" : "cancelled", true);
+      const late = after.values.state === "late_cancelled" ? cost : null;
+      gives = await given(late, true);
+      return say(late, true, null);
     } catch (error) {
       const refusal = refusalOf(error, "cancel", input.expect);
       // Asked for "in time" and it is now late: say so, so they can confirm the late cancel.
@@ -1673,7 +1977,7 @@ export const cancel = defineTool({
         return {
           ...refusal,
           reason: "changed" as const,
-          message: "It is now too late to cancel in time. Cancelling now keeps the class used.",
+          message: "Free cancelling has just ended. Look again to see what it does now.",
         };
       }
       return refusal;
@@ -1795,6 +2099,53 @@ async function myBookings(
   return { items: items.slice(0, input.limit), classes, types };
 }
 
+/**
+ * Where a waiter stands with the last place that came free: asked and still in time, told of one
+ * that is still free, or somebody else has it. null when there was none, or they said no to it.
+ */
+function placeFor(
+  values: Record<string, unknown>,
+  full: boolean,
+): "asked" | "open" | "gone" | null {
+  if (text(values.state) !== "waiting") return null;
+  const answer = text(values.answer);
+  const answerBy = text(values.answerBy);
+  const askedAt = text(values.askedAt) ?? "";
+  if ((text(values.toldAt) ?? "") > askedAt) return full ? "gone" : "open";
+  if (answer === "no_answer") return "gone";
+  if (!answerBy || answer) return null;
+  return Date.parse(answerBy) > Date.now() ? "asked" : "gone";
+}
+
+/** The classes still to come whose places a member asked to be told of (ADR 2250). */
+async function placeAlertsOf(ctx: Ctx, whose: string) {
+  const page = await ctx.ops.call<ListShape>("my.list", {
+    object: PLACE_BELL,
+    filter: {
+      and: [
+        { field: "person", op: "eq", value: whose },
+        { field: "active", op: "eq", value: true },
+      ],
+    },
+    sort: { field: "id", direction: "desc" },
+    limit: 100,
+  });
+  const classes = await byIds(
+    ctx,
+    "public.list",
+    CLASS,
+    page.items.map((bell) => text(bell.values.class)),
+  );
+  return page.items.flatMap(({ id, values }) => {
+    const classId = text(values.class) ?? "";
+    const klass = classes.get(classId);
+    const startsAt = text(klass?.startsAt);
+    if (!startsAt || Date.parse(startsAt) <= Date.now()) return [];
+    const location = text(klass?.location);
+    return [{ id, classId, startsAt, timeZone: text(klass?.timezone), location }];
+  });
+}
+
 export const mine = defineTool({
   description:
     "The signed-in customer's own bookings, soonest class first: each with its state (booked, " +
@@ -1831,6 +2182,19 @@ export const mine = defineTool({
           .number()
           .nullable()
           .describe("While waiting: their place on the waitlist (1 is next); otherwise null"),
+        place: z
+          .enum(["asked", "open", "gone"])
+          .nullable()
+          .describe(
+            "While waiting: asked, a place is kept for them until answerBy and they are asked if " +
+              "they want it; open, they were told a place is free to whoever takes it first. " +
+              "Either way, answer with answerFreePlace. gone: somebody else has the place they were " +
+              "asked or told about. null when there is nothing to say",
+          ),
+        answerBy: z.string().nullable().describe("With place asked: say yes by (ISO 8601)"),
+        fromWaitlist: z
+          .boolean()
+          .describe("While booked: the place came from the waitlist, without them booking it"),
         holderId: z.string().nullable(),
         bookedAt: z.string().nullable().describe("When the booking was made (ISO 8601)"),
         cancelBy: z
@@ -1838,8 +2202,23 @@ export const mine = defineTool({
           .nullable()
           .describe(
             "While booked: until when a cancel is in time and gives the class back (ISO 8601), as " +
-              "the host says; null once a cancel would be late, or when not booked",
+              "the host says; null once a cancel would be late. With a place to answer, the same " +
+              "for the place if they take it. null for any other",
           ),
+        freeMinutes: z
+          .number()
+          .nullable()
+          .describe(
+            "With a place to answer that cancelBy is too late for: for how many minutes after " +
+              "saying yes they may still cancel for free. Otherwise null",
+          ),
+        freeEnded: z
+          .string()
+          .nullable()
+          .describe("While booked and a cancel would be late: when free cancelling ended"),
+        cannotCancel: z
+          .boolean()
+          .describe("While booked: it can't be cancelled any more; staff may still"),
         changeBy: z
           .string()
           .nullable()
@@ -1882,8 +2261,25 @@ export const mine = defineTool({
           })
           .nullable()
           .describe("While booked into, or marked as come to, a class that is joined online"),
+        adult: adultShown,
+        withChild: z.boolean().describe("Their own place, there with a child"),
+        asked: adultAsked,
       }),
     ),
+    placeAlerts: z
+      .array(
+        z.object({
+          id: z.string(),
+          classId: z.string(),
+          startsAt: z.string(),
+          timeZone,
+          location: z.string().nullable().describe("The id of the location it is at"),
+        }),
+      )
+      .describe(
+        "The full classes still to come that they asked to be told about if a place opens (see " +
+          "tellMeIfPlaceOpens)",
+      ),
   }),
   risk: "read",
   audiences: ["customer"],
@@ -1893,15 +2289,16 @@ export const mine = defineTool({
     const waitingIds = items.filter((b) => b.values.state === "waiting").map((b) => b.id);
     const bookedIds = items.filter((b) => b.values.state === "booked").map((b) => b.id);
     // The stream each class is in, as the timetable shows it (ADR 1350).
-    const [streams, locations] = await Promise.all([
+    const [streams, adults, locations] = await Promise.all([
       streamsOf(ctx, "public.list", types),
+      adultsAsked(ctx, CLASS_TYPE, [...types.keys()]),
       locationsOf(
         ctx,
         "public.list",
         [...classes].map(([id, values]) => ({ id, values })),
       ),
     ]);
-    const [staffMembers, rooms, waitingAt, inTimeUntil, changes] = await Promise.all([
+    const [staffMembers, rooms, waitingAt, placeAlerts, inTimeUntil, changes] = await Promise.all([
       byIds(
         ctx,
         "public.list",
@@ -1915,13 +2312,33 @@ export const mine = defineTool({
         [...classes.values()].map((c) => text(c.room)),
       ),
       Promise.all(waitingIds.map((id) => positionOf(ctx, id))),
+      placeAlertsOf(ctx, whose),
       // Until when a cancel is in time: the host's answer for each booked one (its windows).
       Promise.all(bookedIds.map((id) => cancelInTimeUntil(ctx, id))),
       mayChange(ctx, bookedIds[0]),
     ]);
     const cancelBy = new Map(bookedIds.map((id, i) => [id, inTimeUntil[i] ?? null]));
+    // The few a cancel would be late for: since when, and whether it can be cancelled at all.
+    const lateNow = new Map(
+      await Promise.all(
+        bookedIds
+          .filter((id) => !cancelBy.get(id))
+          .map(async (id) => [id, await costIfAny(ctx, id)] as const),
+      ),
+    );
     // When each online class's link opens, for the bookings that are given it.
     const linkTimes = new Map<string, LinkTimes>();
+    // The class as it is for somebody taking a place now, for those with one to answer about.
+    const now = Date.now();
+    const offered = new Map<string, Awaited<ReturnType<typeof placesOf>>>();
+    await Promise.all(
+      items
+        .filter((b) => placeFor(b.values, false))
+        .map(async (b) => {
+          const classId = text(b.values.class);
+          if (classId) offered.set(b.id, await placesOf(ctx, classId));
+        }),
+    );
     for (const booking of items) {
       const classId = text(booking.values.class) ?? "";
       const klass = classes.get(classId);
@@ -1940,14 +2357,25 @@ export const mine = defineTool({
         const usual = text(klass.usualStaffMember);
         const link = GIVEN_IN.has(text(booking.values.state)) ? linkTimes.get(classId ?? "") : null;
         const only = onlineMode(klass, types.get(text(klass.classType) ?? "")) === "only";
+        const free = offered.get(booking.id);
+        const place = placeFor(booking.values, free?.places.status === "sold_out");
+        const inTime = free?.cancelBy && Date.parse(free.cancelBy) > now ? free.cancelBy : null;
+        const answering = place === "asked" || place === "open";
         return {
           id: booking.id,
           personId: text(booking.values.person),
           state: text(booking.values.state),
           position: positions.get(booking.id) ?? null,
+          place,
+          answerBy: place === "asked" ? text(booking.values.answerBy) : null,
+          fromWaitlist:
+            text(booking.values.state) === "booked" && text(booking.values.promotedAt) !== null,
           holderId: text(booking.values.holder),
           bookedAt: text(booking.createdAt),
-          cancelBy: cancelBy.get(booking.id) ?? null,
+          cancelBy: answering ? inTime : (cancelBy.get(booking.id) ?? null),
+          freeMinutes: answering && !inTime ? (free?.waitlist?.freeMinutes ?? null) : null,
+          freeEnded: lateNow.get(booking.id)?.freeUntil ?? null,
+          cannotCancel: lateNow.get(booking.id)?.cost === "refused",
           changeBy: changes ? (cancelBy.get(booking.id) ?? null) : null,
           dropInOrderId: text(booking.values.dropInOrder),
           classId,
@@ -1966,10 +2394,37 @@ export const mine = defineTool({
               ? text(staffMembers.get(usual)?.name)
               : null,
           online: link ? { joining: only || flag(booking.values.online), ...link } : null,
+          adult: adultOn(booking.values),
+          withChild: flag(booking.values.withChild),
+          asked: adults(text(klass.classType)),
         };
       })
       .sort((a, b) => (a.startsAt ?? "").localeCompare(b.startsAt ?? ""));
-    return { bookings };
+    return { bookings, placeAlerts };
+  },
+});
+
+export const going = defineTool({
+  description:
+    "For the signed-in {term:customer}: who is going to a class, of those who chose to be shown on " +
+    "class lists: how many, and up to five by picture and first name. Null when this person may " +
+    "not see it, or the {term:business} has it off. It is never everyone booked, and never a " +
+    "child: do not take the count for how full a class is. Read-only.",
+  input: z.object({ classId: z.string().min(1).max(64) }),
+  output: z.object({
+    going: z
+      .object({
+        count: z.number().int(),
+        people: z.array(z.object({ name: z.string(), picture: z.string().nullable() })),
+      })
+      .nullable(),
+  }),
+  risk: "read",
+  audiences: ["customer"],
+  async handler(input, ctx) {
+    return await ctx.ops.call<{
+      going: { count: number; people: { name: string; picture: string | null }[] } | null;
+    }>("circle.going", { object: CLASS, id: input.classId });
   },
 });
 
@@ -2073,8 +2528,10 @@ export const bookFor = defineTool({
     "still hold. With `paidAtDesk` it spends no use (they paid at the desk). With `waitlist`, " +
     "a person on file is put on a full class's waitlist instead of being refused (it spends " +
     "nothing until the host moves them in). Someone outside the class's ages, or with no date of " +
-    "birth where it has ages, or without the level or skill it needs, is refused; `anyway` books them all the same, for a person on the " +
-    "staff only, kept on the booking. Audited.",
+    "birth where it has ages, or without the level or skill it needs, is refused; `anyway` books " +
+    "them all the same, for a person on the staff only, kept on the booking. So is a child under " +
+    "the age an adult must be with them at, booked with no adult: where the adult needs a place, " +
+    "both are booked or neither. Audited.",
   input: z.object({
     classId: z.string().min(1).max(64),
     personId: z.string().min(1).max(64).optional(),
@@ -2099,6 +2556,7 @@ export const bookFor = defineTool({
     note: z.string().max(2000).optional(),
     anyway: anywaySchema.optional(),
     online: joinsOnline,
+    ...withInput,
     gear: gearIn,
   }),
   output: z.union([
@@ -2132,6 +2590,7 @@ export const bookFor = defineTool({
       ...(input.paidAtDesk ? { paidOtherwise: true } : {}),
       ...(staff?.userId ? { bookedBy: staff.userId } : {}),
       ...(input.note ? { note: input.note } : {}),
+      ...adultValues(input),
       ...gearValues(input.gear),
     };
     const valuesWith = (online: boolean) => ({ ...values, ...(online ? { online: true } : {}) });
@@ -2185,6 +2644,8 @@ export const bookFor = defineTool({
         holderId: text(booking.values.holder),
       };
     } catch (error) {
+      const both = await noRoomForBoth(ctx, error, input);
+      if (both) return both;
       return bookingRefusal(ctx, error, input.classId, input.personId);
     }
   },
@@ -2194,7 +2655,11 @@ const cancelled = z.object({
   result: z.enum(["cancelled", "late_cancelled"]),
   bookingId: z.string(),
   late: z.boolean().describe("A late cancel keeps the use the booking spent"),
+  makeUp: makeUpGiven,
 });
+
+const isCancelled = ({ values }: RecordShape) =>
+  values.state === "cancelled" || values.state === "late_cancelled";
 
 export const cancelFor = defineTool({
   description:
@@ -2203,11 +2668,16 @@ export const cancelFor = defineTool({
     "(`late_cancelled`, the use kept) after it, not at all once the class has started. With " +
     "`keepUse` it is cancelled late whatever the time. To give a use back after the late point, a " +
     "person uses returnUse. The place is given back either way. Only a booked booking can be " +
-    "cancelled; one that has moved on is reported as changed.",
+    "cancelled; one that has moved on is reported as changed. An adult children are there with is " +
+    "refused (adult_has_children) unless withChildren cancels theirs too.",
   input: z.object({
     bookingId: z.string().min(1).max(64),
     keepUse: z.boolean().default(false),
     note: z.string().max(2000).optional(),
+    withChildren: z
+      .boolean()
+      .default(false)
+      .describe("Cancel the children there with them too (adult_has_children)"),
   }),
   output: z.union([cancelled, refused]),
   risk: "write",
@@ -2215,6 +2685,27 @@ export const cancelFor = defineTool({
   permission: "bookings:desk",
   async handler(input, ctx) {
     try {
+      if (input.withChildren) {
+        const own = await ctx.ops.call<RecordShape>("record.get", {
+          object: BOOKING,
+          id: input.bookingId,
+        });
+        const children = await childrenThere(ctx, "record.list", own);
+        const into = input.keepUse ? "late_cancelled" : "cancel";
+        await cancelChildren(ctx, "record.update", children, into);
+        if (children.length && flag(own.values.withChild)) {
+          const now = await ctx.ops.call<RecordShape>("record.get", {
+            object: BOOKING,
+            id: own.id,
+          });
+          if (isCancelled(now)) {
+            const late = now.values.state === "late_cancelled";
+            const result = late ? ("late_cancelled" as const) : ("cancelled" as const);
+            const { makeUp } = await makeUpFor(ctx, own.id, result, true);
+            return { result, bookingId: own.id, late, makeUp };
+          }
+        }
+      }
       // `cancel` is resolved by the host: this tool's calls are never a person's (ADR 0507).
       const after = await ctx.ops.call<RecordShape>("record.update", {
         object: BOOKING,
@@ -2227,7 +2718,13 @@ export const cancelFor = defineTool({
       });
       const state: "cancelled" | "late_cancelled" =
         after.values.state === "late_cancelled" ? "late_cancelled" : "cancelled";
-      return { result: state, bookingId: input.bookingId, late: state === "late_cancelled" };
+      const up = await makeUpFor(ctx, input.bookingId, state, true);
+      return {
+        result: state,
+        bookingId: input.bookingId,
+        late: state === "late_cancelled",
+        makeUp: up.makeUp,
+      };
     } catch (error) {
       return refusalOf(error, "cancel");
     }
@@ -2561,6 +3058,10 @@ const streamClass = z.object({
   id: z.string().describe("The class type"),
   name: z.string().nullable(),
   ages: classAges.nullable().describe("Who it is for; null for everyone"),
+  adultUnder: z
+    .number()
+    .nullable()
+    .describe("Its own: under this age an adult must be with them; 0 nobody, null the usual age"),
   times: z.array(weeklyTime).describe("Its weekly classes that are still on, earliest first"),
   labels: z.array(z.string()).describe("Its labels, by id"),
   online: z.enum(["in_person", "also", "only"]).describe("Whether its classes are joined online"),
@@ -2668,6 +3169,7 @@ export const streams = defineTool({
       id: type.id,
       name: text(type.values.name),
       ages: ageRange(type.values.agesFrom, type.values.agesTo, type.values.agesIn),
+      adultUnder: num(type.values.adultUnder),
       times: timesOf(type.id),
       labels: ids(type.values.labels),
       online: modeOf(type.values.online) ?? ("in_person" as const),
@@ -3666,6 +4168,14 @@ const healthNote = z
       "it from the Person page). Null when not shown.",
   );
 
+const healthLine = z
+  .string()
+  .nullable()
+  .describe(
+    "What the staff who read health answers wrote for a staff member (stage 177), such as " +
+      '"No jumping until 1 May". Null when there is none or it is not shown.',
+  );
+
 const onHold = z
   .boolean()
   .nullable()
@@ -3685,6 +4195,45 @@ async function onHoldOf(ctx: Ctx, names: Map<string, string | null>) {
   }
 }
 
+const careMarks = z
+  .object({
+    photos: z
+      .object({ app: z.boolean().nullable(), ads: z.boolean().nullable() })
+      .nullable()
+      .describe("Whether photos of them may be used; null: not answered, or not asked here"),
+    sign: z.enum(["due", "witness"]).nullable().describe("What a signature still waits for"),
+    care: z.boolean().describe("There is somebody to call, or a child's care details (careOf)"),
+  })
+  .nullable()
+  .describe(
+    "Photos, signing and whether there is somebody to call: marks only. Null when not shown",
+  );
+
+type CareMarks = NonNullable<z.infer<typeof careMarks>>;
+
+/** What to know about each person on a class's list (stage 178): the host's marks, never the words. */
+async function careMarksOf(ctx: Ctx, classId: string, names: Map<string, string | null>) {
+  const out = new Map<string, CareMarks>();
+  if (!names.size) return out;
+  try {
+    const { marks } = await ctx.ops.call<{
+      marks: {
+        personId: string;
+        photos: CareMarks["photos"];
+        sign: CareMarks["sign"];
+        contact: boolean;
+        details: boolean;
+      }[];
+    }>("care.listMarks", { records: BOOKING, value: classId });
+    for (const m of marks) {
+      out.set(m.personId, { photos: m.photos, sign: m.sign, care: m.contact || m.details });
+    }
+  } catch (error) {
+    if (!(error instanceof OpsCallError && error.code === "forbidden")) throw error;
+  }
+  return out;
+}
+
 const needsFirst = z
   .string()
   .nullable()
@@ -3699,14 +4248,60 @@ const missingOf = (ctx: Ctx, klass: z.infer<typeof staffClass>, names: Map<strin
     ? withoutNeeds(ctx, klass.classType.id, [...names.keys()])
     : Promise.resolve({ words: null, without: new Set<string>() });
 
+/** What a class's list says of somebody the waitlist asked about a place, or told of one. */
+const waitlistFacts = z
+  .object({
+    askedAt: z.string().nullable().describe("When they were last asked if they want a place"),
+    answerBy: z.string().nullable().describe("Until when they may say yes, or could"),
+    answer: z
+      .enum(["yes", "no", "no_answer"])
+      .nullable()
+      .describe("What they said; null while they are being asked"),
+    answeredAt: z.string().nullable(),
+    toldAt: z
+      .string()
+      .nullable()
+      .describe("When they were last told that a place was free to whoever took it first"),
+  })
+  .nullable()
+  .describe("Asked about a place, or told of one; null when neither");
+
+function waitlistOf(values: Record<string, unknown>): z.infer<typeof waitlistFacts> {
+  const askedAt = text(values.askedAt);
+  const toldAt = text(values.toldAt);
+  if (!askedAt && !toldAt) return null;
+  const answer = text(values.answer);
+  return {
+    askedAt,
+    answerBy: text(values.answerBy),
+    answer: answer === "yes" || answer === "no" || answer === "no_answer" ? answer : null,
+    answeredAt: text(values.answeredAt),
+    toldAt,
+  };
+}
+
+/**
+ * What a coach is told of a waiter who was passed over: that they were, and that they are on hold
+ * where the list says so already. What they hold, or lack, is the front desk's to read.
+ */
+const passedOverForCoach = (
+  reason: string | null,
+  onHoldNow: boolean,
+): "on_hold" | "other" | null =>
+  reason === null ? null : reason === "on_hold" && onHoldNow ? "on_hold" : "other";
+
+/** When a waiter's turn is: staff moved them up, else when they joined (ADR 2252). */
+const turnOf = (booking: RecordShape) =>
+  text(booking.values.queuedAt) ?? text(booking.createdAt) ?? "";
+
 export const classList = defineTool({
   description:
     "A class's list for staff: the class (as on the day view) and every booking of " +
     "it with the person's name, its state (booked, waiting, cancelled, cancelled late…), " +
     "whether they paid at the desk, the membership or pass it spent from, who booked it, until " +
     "when a booked one's cancel is in time (cancelBy, as mine gives it), and " +
-    "for the waitlist when they were moved in or why they were passed over. Waiters are in " +
-    "the order they joined. Read-only.",
+    "for the waitlist when they were moved in, whether they were asked about a place and what " +
+    "they said, or why they were passed over. Waiters are last, the next one first. Read-only.",
   input: z.object({ classId: z.string().min(1).max(64) }),
   output: z.object({
     class: staffClass,
@@ -3729,12 +4324,25 @@ export const classList = defineTool({
               "the host says (as on mine); null once a cancel would be late, or when not booked",
           ),
         healthNote,
+        healthLine,
+        care: careMarks,
         onHold,
         passedOver: z
           .string()
           .nullable()
           .describe("While waiting: why a free place could not be theirs (what they hold)"),
+        waitlist: waitlistFacts,
         online: z.boolean().describe("They join online, and take no place in the room"),
+        adult: adultShown,
+        withChild: z.boolean().describe("There with a child, whose booking theirs goes with"),
+        miss: missOut,
+        lateSays: z
+          .string()
+          .nullable()
+          .describe("While booked and a cancel would be late: what it costs them, in words"),
+        makeUpIfCancelled: z
+          .boolean()
+          .describe("Cancelled now they get a make-up class, in place of the class back"),
         gear: listedGear,
         gearDue: z.number().describe("What the gear comes to, in the currency's major unit"),
         gearPaid: z.enum(["with_booking", "at_desk"]).nullable(),
@@ -3751,14 +4359,34 @@ export const classList = defineTool({
     const { klass, bookings, names } = await listOf(ctx, input.classId);
     ctx.live.watch(BOOKING, "class", klass.id);
     const booked = bookings.filter((b) => text(b.values.state) === "booked").map((b) => b.id);
-    const [notes, held, { words: needs, without }, inTimeUntil] = await Promise.all([
+    const [notes, care, held, { words: needs, without }, inTimeUntil] = await Promise.all([
       healthNotesOf(ctx, klass.id, names),
+      careMarksOf(ctx, klass.id, names),
       onHoldOf(ctx, names),
       missingOf(ctx, klass, names),
       // Until when a cancel is in time: the host's answer for each booked one, as mine gives it.
       Promise.all(booked.map((id) => cancelInTimeUntil(ctx, id))),
     ]);
     const cancelBy = new Map(booked.map((id, i) => [id, inTimeUntil[i] ?? null]));
+    // What cancelling now costs each a cancel would be late for: none once the class has started.
+    const started = klass.startsAt !== null && Date.parse(klass.startsAt) <= Date.now();
+    const makeUp = new Set<string>();
+    if (!started && (await makeUpsOn(ctx))) {
+      await Promise.all(
+        booked.map(async (id) => {
+          const into = cancelBy.get(id) ? "cancelled" : "late_cancelled";
+          if ((await makeUpFor(ctx, id, into, false)).makeUp) makeUp.add(id);
+        }),
+      );
+    }
+    const lateSays = new Map(
+      await Promise.all(
+        (started ? [] : booked.filter((id) => !cancelBy.get(id))).map(async (id) => {
+          const cost = await costIfAny(ctx, id);
+          return [id, cost && staffLateWords(cost, klass.timeZone, makeUp.has(id))] as const;
+        }),
+      ),
+    );
     return {
       class: klass,
       needs,
@@ -3770,6 +4398,8 @@ export const classList = defineTool({
           state: text(booking.values.state),
           missing: personId !== null && without.has(personId),
           healthNote: notes && personId ? notes.has(personId) : null,
+          healthLine: (personId && notes?.get(personId)) || null,
+          care: (personId && care.get(personId)) || null,
           onHold: held && personId ? held.has(personId) : null,
           paidAtDesk: flag(booking.values.paidOtherwise),
           holderId: text(booking.values.holder),
@@ -3777,7 +4407,13 @@ export const classList = defineTool({
           promotedAt: text(booking.values.promotedAt),
           cancelBy: cancelBy.get(booking.id) ?? null,
           passedOver: text(booking.values.passedOverReason),
+          waitlist: waitlistOf(booking.values),
           online: flag(booking.values.online),
+          adult: adultOn(booking.values),
+          withChild: flag(booking.values.withChild),
+          miss: missOf(booking.values),
+          lateSays: lateSays.get(booking.id) ?? null,
+          makeUpIfCancelled: makeUp.has(booking.id),
           gear: gearOn(booking.values),
           gearDue: num(booking.values.gearDue) ?? 0,
           gearPaid: paidHow(booking.values.gearPaid),
@@ -3833,7 +4469,9 @@ const STATE_WORDS: Record<string, string> = {
   waiting: "on the waitlist",
   cancelled: "cancelled",
   late_cancelled: "cancelled late",
+  lost: "cancelled and lost",
   excused: "cancelled with the class given back",
+  no_show_excused: "marked as not come, with the class given back",
   cancelled_by_us: "cancelled by the business",
   moved: "moved to another class",
   left: "off the waitlist",
@@ -4051,26 +4689,32 @@ async function listOf(ctx: Ctx, classId: string) {
     sort: { field: "createdAt", direction: "asc" },
     limit: 200,
   });
+  // Whoever waits is in the order of the queue, which staff may have changed.
+  const bookings = [
+    ...page.items.filter((b) => text(b.values.state) !== "waiting"),
+    ...page.items
+      .filter((b) => text(b.values.state) === "waiting")
+      .sort((a, b) => turnOf(a).localeCompare(turnOf(b))),
+  ];
   const names = await namesOf(
     ctx,
-    page.items.map((b) => text(b.values.person)),
+    bookings.map((b) => text(b.values.person)),
   );
-  return { klass: klass as z.infer<typeof staffClass>, bookings: page.items, names };
+  return { klass: klass as z.infer<typeof staffClass>, bookings, names };
 }
 
 /**
  * Who on a class's list answered yes on their current health form (stage 44, decision 18): a
- * mark, no content. The host reads the People from the class's bookings itself (never ids from
+ * mark, no content, with the line written for coaches when there is one (stage 177). The host reads the People from the class's bookings itself (never ids from
  * here). Null when the host gives none: a list the assistant reads, or an approved AI's call.
  */
 async function healthNotesOf(ctx: Ctx, classId: string, names: Map<string, string | null>) {
   if (!names.size) return null;
   try {
-    const { notes } = await ctx.ops.call<{ notes: { personId: string; healthNote: boolean }[] }>(
-      "agreement.listHealthNotes",
-      { records: BOOKING, value: classId },
-    );
-    return new Set(notes.filter((n) => n.healthNote).map((n) => n.personId));
+    const { notes } = await ctx.ops.call<{
+      notes: { personId: string; healthNote: boolean; line: string | null }[];
+    }>("agreement.listHealthNotes", { records: BOOKING, value: classId });
+    return new Map(notes.filter((n) => n.healthNote).map((n) => [n.personId, n.line]));
   } catch (error) {
     if (error instanceof OpsCallError && error.code === "forbidden") return null;
     throw error;
@@ -4080,8 +4724,10 @@ async function healthNotesOf(ctx: Ctx, classId: string, names: Map<string, strin
 export const roster = defineTool({
   description:
     "A class's list for its staff member: the class (as on the day view) and every booking of it with " +
-    "the person's name and its state (booked, ticked, not come, waiting in the order they " +
-    "joined, cancelled…), who marked it and when. Nothing about what anyone paid with. Read-only.",
+    "the person's name and its state (booked, ticked, not come, waiting with the next one " +
+    "first, cancelled…), whether they were asked about a place and what they said, or that a free " +
+    "place could not be theirs (never why, but for on hold), who marked it and when. Nothing " +
+    "about what anyone paid with or holds. Read-only.",
   input: z.object({ classId: z.string().min(1).max(64) }),
   output: z.object({
     class: staffClass,
@@ -4094,9 +4740,20 @@ export const roster = defineTool({
         markedAt: z.string().nullable(),
         markedBy: z.string().nullable().describe("The name of who marked it"),
         promotedAt: z.string().nullable().describe("When they were moved in from the waitlist"),
+        passedOver: z
+          .enum(["on_hold", "other"])
+          .nullable()
+          .describe(
+            "While waiting: a free place could not be theirs. on_hold as onHold says it; any other " +
+              "reason is the front desk's to read (see classList)",
+          ),
+        waitlist: waitlistFacts,
         healthNote,
+        healthLine,
+        care: careMarks,
         online: z.boolean().describe("They join online, and take no place in the room"),
         onHold,
+        adult: adultShown,
         gear: listedGearOnly,
         missing,
       }),
@@ -4110,8 +4767,9 @@ export const roster = defineTool({
   async handler(input, ctx) {
     const { klass, bookings, names } = await listOf(ctx, input.classId);
     ctx.live.watch(BOOKING, "class", klass.id);
-    const [notes, held, { words: needs, without }] = await Promise.all([
+    const [notes, care, held, { words: needs, without }] = await Promise.all([
       healthNotesOf(ctx, klass.id, names),
+      careMarksOf(ctx, klass.id, names),
       onHoldOf(ctx, names),
       missingOf(ctx, klass, names),
     ]);
@@ -4127,14 +4785,67 @@ export const roster = defineTool({
           markedAt: text(booking.values.markedAt),
           markedBy: text(booking.values.markedByName),
           promotedAt: text(booking.values.promotedAt),
+          passedOver: passedOverForCoach(
+            text(booking.values.passedOverReason),
+            Boolean(held && personId && held.has(personId)),
+          ),
+          waitlist: waitlistOf(booking.values),
           healthNote: notes && personId ? notes.has(personId) : null,
+          healthLine: (personId && notes?.get(personId)) || null,
+          care: (personId && care.get(personId)) || null,
           online: flag(booking.values.online),
           onHold: held && personId ? held.has(personId) : null,
+          adult: adultOn(booking.values),
           gear: gearOnlyOn(booking.values),
           missing: personId !== null && without.has(personId),
         };
       }),
       gearLine: gearLineOf(bookings),
+    };
+  },
+});
+
+const careWords = z.string().nullable();
+
+export const careOf = defineTool({
+  description:
+    "Whom to call in an emergency for one person on a class's list, and for a child what they are " +
+    "allergic to, their medicine and who can collect them. For the staff on that class: a " +
+    "staff member's own login opens it on the class's day only. The host records who read whose. Read-only.",
+  input: z.object({ classId: z.string().min(1).max(64), personId: z.string().min(1).max(64) }),
+  output: z.object({
+    contact: z
+      .object({ name: z.string(), relation: careWords, phone: z.string() })
+      .nullable()
+      .describe("Whom to call"),
+    details: z
+      .object({ allergies: careWords, medicine: careWords, collect: careWords })
+      .nullable()
+      .describe("A child's care details, in their parent's words"),
+  }),
+  risk: "read",
+  permission: "bookings:staffmember",
+  async handler(input, ctx) {
+    const { contact, details } = await ctx.ops.call<{
+      contact: {
+        firstName: string;
+        lastName: string;
+        relation: string | null;
+        phone: string;
+      } | null;
+      details: { allergies: string | null; medicine: string | null; collect: string | null } | null;
+    }>("person.careOnList", {
+      records: BOOKING,
+      value: input.classId,
+      personId: input.personId,
+    });
+    return {
+      contact: contact && {
+        name: `${contact.firstName} ${contact.lastName}`.trim(),
+        relation: contact.relation,
+        phone: contact.phone,
+      },
+      details,
     };
   },
 });
@@ -4216,6 +4927,7 @@ export const move = defineTool({
               class: input.toClassId,
               person,
               movedFrom: old.id,
+              ...withOf(old.values),
               ...(staff?.userId ? { bookedBy: staff.userId } : {}),
               ...(input.note ? { note: input.note } : {}),
               ...kept,
@@ -4699,6 +5411,7 @@ const APPOINTMENT_WORDS: Record<string, string> = {
   unpaid: "not paid yet",
   cancelled: "cancelled",
   late_cancelled: "cancelled late",
+  lost: "cancelled and lost",
   excused: "cancelled with the session given back",
   attended: "attended",
   no_show: "a no-show",

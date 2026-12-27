@@ -3,6 +3,7 @@
 // order closed (order.paidLate), each to honour or refund. The view lives in `?view=`, so the
 // notifications' links land on it.
 import { Button } from "@composable-os/ui/components/button";
+import { LoadMore } from "@composable-os/ui/components/load-more";
 import {
   Select,
   SelectContent,
@@ -32,26 +33,29 @@ import { OrderStateBadge } from "#/components/orders/order-state-badge";
 import { RefundDialog } from "#/components/orders/refund-dialog";
 import { formatDateTime, formatDueDay } from "#/lib/format";
 import { formatMoney, ORDER_STATE_LABELS, type OrderStateName } from "#/lib/money";
-import { errorMessage, preloadInfiniteOp, useInfiniteOp, useOp, useOpMutation } from "#/lib/query";
+import { opensWith, read, readFirst } from "#/lib/page-reads";
+import { errorMessage, useInfiniteOp, useOp, useOpMutation } from "#/lib/query";
 
 type OrdersView = "all" | "overdue" | "paid-late";
 const VIEWS: readonly OrdersView[] = ["all", "overdue", "paid-late"];
 const ANY = "any";
 
 export const Route = createFileRoute("/_app/orders/")({
-  staticData: { pageWidth: "wide" },
+  staticData: { pageWidth: "wide", skeleton: "table" },
   validateSearch: (search: Record<string, unknown>): { view?: OrdersView; location?: string } => ({
     ...(VIEWS.includes(search.view as OrdersView) && search.view !== "all"
       ? { view: search.view as OrdersView }
       : {}),
     ...locationSearch(search),
   }),
-  // The first page of all orders, warmed on hover (in the browser; ADR 1250).
   loaderDeps: ({ search }) => ({ view: search.view, location: search.location }),
-  loader: ({ context, deps }) => {
-    if (!deps.view)
-      preloadInfiniteOp(context.queryClient, "order.list", ordersInput(null, deps.location));
-  },
+  loader: (page) =>
+    opensWith(page, [
+      !page.deps.view && readFirst("order.list", ordersInput(null, page.deps.location)),
+      page.deps.view === "overdue" && read("order.overdue", { limit: 200 }),
+      page.deps.view === "paid-late" && read("order.paidLate", { limit: 200 }),
+      read("location.list", {}),
+    ]),
   component: OrdersPage,
 });
 
@@ -239,14 +243,10 @@ function AllOrders({
       </div>
       {orders.hasNextPage && (
         <div>
-          <Button
-            variant="outline"
-            size="sm"
+          <LoadMore
+            fetching={orders.isFetchingNextPage}
             onClick={() => void orders.fetchNextPage()}
-            disabled={orders.isFetchingNextPage}
-          >
-            {orders.isFetchingNextPage ? "Loading…" : "Load more"}
-          </Button>
+          />
         </div>
       )}
     </div>

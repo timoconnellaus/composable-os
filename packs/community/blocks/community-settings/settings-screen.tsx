@@ -12,7 +12,10 @@ import {
 import { t } from "@composable-os/pack-community/messages";
 import { useState } from "react";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import {
+  ChatsBox,
+  ClearBox,
   CommunitySettingsView,
   EditBox,
   type EditName,
@@ -48,7 +51,7 @@ export function CommunitySettings({
   const photos = community.usePhotoSettings();
   const savePhotos = community.useSavePhotoSettings();
   const [savedPhotos, setSavedPhotos] = useState<PhotoSettings | null>(null);
-  const [box, setBox] = useState<"on" | EditName | null>(null);
+  const [box, setBox] = useState<"on" | "chatsOn" | "chatsOff" | "clear" | EditName | null>(null);
   const [texts, setTexts] = useState<Partial<Record<TextName, string>>>({});
   const [showStarter, setShowStarter] = useState(false);
   const starter = community.useStarterWords(showStarter);
@@ -56,7 +59,8 @@ export function CommunitySettings({
   // What the last save answered, so a switch does not flick back until the next read.
   const [saved, setSaved] = useState<ExtensionSettings | null>(null);
 
-  if (settings.isPending) return <p aria-busy="true">{t("community.settings.loading")}</p>;
+  if (settings.isPending)
+    return <PageSkeleton shape="form" label={t("community.settings.title")} />;
   const current = saved ?? settings.data?.items.find((one) => one.extension === EXTENSION);
   if (!current) return <FieldError>{refusalOf(settings.error).message}</FieldError>;
 
@@ -84,6 +88,7 @@ export function CommunitySettings({
     }
   }
   const childPhotos = savedPhotos ?? photos.data;
+  const months = typeof v.keepChatsMonths === "number" ? v.keepChatsMonths : 24;
   const boxProps = { busy: save.isPending, refused, onClose: close };
   return (
     <CommunitySettingsView
@@ -91,6 +96,7 @@ export function CommunitySettings({
       switches={{
         likeAndComment: v.likeAndComment !== false,
         postToHome: v.postToHome !== false,
+        sharePhotos: v.sharePhotos !== false,
         holders: v.holders !== false,
       }}
       hideAfter={typeof v.hideAfter === "number" ? v.hideAfter : 2}
@@ -105,6 +111,18 @@ export function CommunitySettings({
           setRefused(refusalOf(error).message);
         });
       }}
+      chats={{
+        on: v.chats === true,
+        childrenPhotos: v.childrenPhotos === true,
+        clear: v.clearOldChats === true,
+        months,
+      }}
+      onChats={(on) => setBox(on ? "chatsOn" : "chatsOff")}
+      onChildrenChatPhotos={(on) => void keep({ childrenPhotos: on })}
+      onClear={(on) => (on ? setBox("clear") : void keep({ clearOldChats: false }))}
+      onMonths={(count) => void keep({ keepChatsMonths: count })}
+      onGroups={links ? () => links.go(links.list("community.group")) : undefined}
+      onMessages={links ? () => links.go("/settings/inbox") : undefined}
       refused={box ? null : refused}
       onOn={(on) => (on ? setBox("on") : void keep({ on: false }))}
       onSwitch={(name, on) => void keep({ [name]: on })}
@@ -117,6 +135,14 @@ export function CommunitySettings({
     >
       {box === "on" ? (
         <TurnOnBox {...boxProps} onSave={() => void keep({ on: true })} />
+      ) : box === "chatsOn" || box === "chatsOff" ? (
+        <ChatsBox
+          {...boxProps}
+          on={box === "chatsOn"}
+          onSave={() => void keep({ chats: box === "chatsOn" })}
+        />
+      ) : box === "clear" ? (
+        <ClearBox {...boxProps} months={months} onSave={() => void keep({ clearOldChats: true })} />
       ) : box ? (
         <EditBox
           {...boxProps}

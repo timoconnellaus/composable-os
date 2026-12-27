@@ -344,3 +344,8 @@ from a start week. See [ADR 1290](1290-class-programs-follow-the-timetable.md). 
 *Amended 2026-12-13:* the class program builder is redesigned, and the layout gains the gym's
 phases by reference, block kinds, a card's two notes and saved warm-ups; class programs carry no
 weights. See [ADR 1300](1300-the-class-program-builder.md). Not built yet.
+
+*Amended 2026-12-26 (stage 172):* the kilograms of a percentage are rounded to the gym's own setting
+(`plateStep`, 2.5 kg to start with), and the member doing the set sees them too. With no one-rep max
+in the last 90 days, the best before them is used. See
+[ADR 2322](2322-tests-results-and-goals.md).

@@ -421,3 +421,53 @@ describe("cooling off releases the bookings ahead (the real Bookings pack)", () 
     expect(Math.max(...ticks)).toBeLessThan(700);
   }, 600_000);
 });
+
+// A member who leaves (stage 162) loses what their plan paid for after its last day. Make-up classes
+// (stage 182, ADR 2422) stand for classes they missed and paid for, so those stay.
+describe("leaving, with make-up classes on", () => {
+  it("what the plan paid for after the last day goes, with no make-up for it; one they have stays", async () => {
+    await run(
+      "extensionSettings.update",
+      {
+        extension: "bookings",
+        values: { makeUps: "all", makeUpMinutes: 60, makeUpUseBy: "never", makeUpMost: null },
+      },
+      staff(),
+    );
+    const who = await member("leaves");
+    const twice = await createMonthlyPlan(staff(), {
+      title: unique("Two a week "),
+      price: 50,
+      uses: 2,
+      per: "week",
+      status: "on_sale",
+    });
+    await subscribe(who, twice);
+    // The membership's own period is a month, so 33 days ahead is always after it.
+    const day = (n: number) => new Date(Date.now() + n * DAY).toISOString();
+    const missed = await book(who, await klass(yoga, day(2)));
+    const { makeUp } = await run<{ makeUp: { id: string } | null }>(
+      "x.bookings.cancel",
+      { bookingId: missed.bookingId, confirm: true },
+      as(who),
+    );
+    expect(makeUp?.id).toBeTruthy();
+    const after = await book(who, await klass(yoga, day(33)));
+    const holderId = makeUp?.id;
+    const made = await book(who, await klass(yoga, day(34)), { holderId });
+    expect([after.result, made.result]).toEqual(["booked", "booked"]);
+    const sub = await subscriptionOf(who.personId);
+    await run("subscription.cancel", { id: sub?.id }, staff());
+    expect((await get(BOOKING, after.bookingId as string)).state).toBe("cancelled_by_us");
+    expect(await get(BOOKING, made.bookingId as string)).toMatchObject({
+      state: "booked",
+      holder: holderId,
+    });
+    const { items } = await run<{ items: { id: string }[] }>(
+      "record.list",
+      { object: "bookings.makeup", filter: { field: "person", op: "eq", value: who.personId } },
+      staff(),
+    );
+    expect(items.map((one) => one.id)).toEqual([holderId]);
+  }, 60_000);
+});

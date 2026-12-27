@@ -14,6 +14,7 @@ import { checkObjectBring } from "../bring.ts";
 import { checkObjectByHand } from "../by-hand.ts";
 import { checkObjectByLocation } from "../by-location.ts";
 import { checkObjectCalendarEntry } from "../calendar-entry.ts";
+import { checkObjectCancelRule } from "../cancel-rule.ts";
 import { checkObjectCapacity, checkObjectClaims } from "../capacity.ts";
 import { checkObjectChecklists } from "../checklists.ts";
 import { checkObjectCircle } from "../circle.ts";
@@ -53,7 +54,7 @@ import { checkObjectRecurring } from "../recurring.ts";
 import { checkObjectRepeats } from "../repeats.ts";
 import { checkRestrictedFields, isRestrictedField } from "../restricted-fields.ts";
 import { routineMailIssues } from "../routine-mail.ts";
-import { checkObjectSellable } from "../sellable.ts";
+import { checkGrantedHolder, checkObjectSellable } from "../sellable.ts";
 import { checkObjectStaffed } from "../staffed.ts";
 import { checkObjectStates, resolveFieldPath } from "../states.ts";
 import { checkObjectStock, checkObjectStockMoves } from "../stock.ts";
@@ -621,6 +622,11 @@ function validateWhole(
     checkObjectStock(m, name, object, contract);
     checkObjectStockMoves(m, name, object, contract);
     checkObjectAllowance(m, name, object, contract);
+    // A make-up is given as a pass is granted (ADR 2422): nobody else makes one up.
+    const spends =
+      object.allowance && "spends" in object.allowance ? object.allowance.spends : null;
+    const madeUp = spends?.makeUp ? m.objects[spends.makeUp.object] : undefined;
+    if (spends?.makeUp && madeUp) checkGrantedHolder(m, spends.makeUp.object, madeUp, contract);
     checkObjectDiscount(m, name, object, contract);
     checkObjectAgreements(m, name, object, contract);
     checkObjectAges(m, name, object, contract);
@@ -633,6 +639,7 @@ function validateWhole(
     checkObjectClaims(m, name, object, contract);
     checkObjectUnique(m, name, object, contract);
     checkObjectLimits(m, name, object, contract);
+    checkObjectCancelRule(m, name, object, contract);
     checkObjectRepeats(m, name, object, contract);
     checkObjectRecurring(m, name, object, contract);
     checkObjectStaffed(m, name, object, contract);

@@ -9,11 +9,20 @@ import { hiitRoster } from "./data/bookings.ts";
 
 const bookings = createBookingsHooks(
   react,
-  fakeClient<BookingsOperations>(BOOKINGS_HOOKS_CALL, { "x.bookings.roster": hiitRoster }),
+  fakeClient<BookingsOperations>(BOOKINGS_HOOKS_CALL, {
+    "x.bookings.roster": hiitRoster,
+    "access.mine": { operations: ["x.bookings.missed"] },
+    "x.bookings.missed": { currency: "AUD", items: [], more: false },
+  }),
 );
 
 export const width = 390;
 
 export default function Preview() {
-  return <ClassList bookings={bookings} classId="cls_1" />;
+  // A coach's phone: the window here is a desk's, so the phone's layout is pinned.
+  return (
+    <div data-breakpoint="phone">
+      <ClassList bookings={bookings} classId="cls_1" />
+    </div>
+  );
 }

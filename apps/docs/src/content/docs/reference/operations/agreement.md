@@ -43,6 +43,8 @@ One acceptance in full, for a person on the staff: the version shown, the name t
 | `recordedBy` | string or null | yes |   | Paper: the staff user who recorded it |
 | `signedOn` | string or null | yes |   | Paper: the date on the form |
 | `counts` | boolean | yes |   | Whether it is the acceptance that counts for its document now |
+| `endsOn` | string or null | yes |   | The last day it counts (YYYY-MM-DD); null: for ever |
+| `byLink` | boolean | yes |   | Signed by a guest from the link emailed to them |
 | `version` | object or null | yes |   |   |
 | `version.id` | string | yes |   |   |
 | `version.documentId` | string | yes |   |   |
@@ -170,6 +172,8 @@ The acceptances people made, newest first: by document, version, who agreed (the
 | `items[].recordedBy` | string or null | yes |   | Paper: the staff user who recorded it |
 | `items[].signedOn` | string or null | yes |   | Paper: the date on the form |
 | `items[].counts` | boolean | yes |   | Whether it is the acceptance that counts for its document now |
+| `items[].endsOn` | string or null | yes |   | The last day it counts (YYYY-MM-DD); null: for ever |
+| `items[].byLink` | boolean | yes |   | Signed by a guest from the link emailed to them |
 | `items[].personName` | string or null | yes |   |   |
 | `items[].desk` | object or null | yes |   |   |
 | `items[].desk.sessionId` | string | yes |   |   |
@@ -675,7 +679,7 @@ Who still has to agree to which document: People with a sign-in, a subscription,
 | `items[].due` | array of object | yes |   |   |
 | `items[].due[].documentId` | string | yes |   |   |
 | `items[].due[].title` | string | yes |   |   |
-| `items[].due[].reason` | `"never"`, `"agree_again"`, `"ask_again"`, `"guardian"` | yes |   |   |
+| `items[].due[].reason` | `"never"`, `"agree_again"`, `"ask_again"`, `"guardian"`, `"ended"`, `"witness"` | yes |   |   |
 | `more` | boolean | yes |   |   |
 
 ## agreement.erasePreview
@@ -703,6 +707,10 @@ What erasing a Person would do to their agreements, for the screen that confirms
 | `kept` | number | yes |   |   |
 | `until` | string or null | yes |   | When the purge deletes them; null: nothing is purged |
 | `healthAnswers` | number | yes |   | Health forms whose answers are deleted at once |
+| `healthKept` | object or null | yes |   | Kept because staff decided by them whether this person could train: evidence for the business, deleted on that day. Null: nothing is |
+| `healthKept.answers` | number | yes |   | Health forms whose answers are kept, without their name |
+| `healthKept.letters` | number | yes |   | Doctors' letters kept |
+| `healthKept.until` | string | yes |   |   |
 | `buyerDeleted` | number | yes |   | A buyer's acceptances on an unpaid order or unconfirmed checkout: deleted |
 
 ## agreement.get
@@ -939,6 +947,115 @@ Hold a kept acceptance (one kept after its person was erased) for a dispute or a
 | `acceptanceId` | string | yes |   |   |
 | `held` | boolean | yes |   |   |
 
+## agreement.link.send
+
+Email somebody who comes as a guest or to watch a link to read and sign what is due for them, to the address on their record. They need no account. It works for two weeks and once; a new one replaces it. Refused for a child, whose parent signs. Only a person on the staff with agreements:desk.
+
+|  |  |
+| --- | --- |
+| Permission | `agreements:desk` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes | min length 1, max length 64 | The person (per_…) |
+| `as` | `"guest"`, `"watching"` |   | default `"guest"` | What they come as |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `sentTo` | string | yes |   |   |
+| `expiresAt` | string | yes |   |   |
+
+## agreement.link.sign
+
+Sign from the emailed link, for yourself: type your name and agree to each document the page showed (agreements, one for each). It is done once, and a copy is emailed to you.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `staff`, `customer`, `public` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 | The link's id (agl_…) |
+| `token` | string | yes | max length 128 | The token in the emailed link |
+| `typedName` | string | yes | min length 1, max length 200 | The name the person typed beside the box: personal data, never shown to an AI |
+| `agreements` | array of object | yes | at least 1, at most 20 |   |
+| `agreements[].versionId` | string | yes | min length 1, max length 64 | The version read (agv_…) |
+| `agreements[].signature` | object |   |   | A drawn signature as strokes in a 1000 by 400 box: personal data |
+| `agreements[].signature.width` | `1000` | yes |   |   |
+| `agreements[].signature.height` | `400` | yes |   |   |
+| `agreements[].signature.strokes` | array of array of array of any | yes | at least 1, at most 30 |   |
+| `agreements[].answers` | array of object |   | at least 1, at most 40 | A health form's answers: health information, never shown to an AI or logged |
+| `agreements[].answers[].key` | string | yes | min length 1, max length 40 |   |
+| `agreements[].answers[].yes` | boolean | yes |   |   |
+| `agreements[].answers[].note` | string |   | max length 1000 |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `state` | `"signed"` | yes |   |   |
+| `firstName` | string | yes |   |   |
+
+## agreement.link.view
+
+See what a guest is asked to sign before they come, from the link emailed to them: their first name, the business and the documents. The link opens this one page, for two weeks. A wrong id, a wrong token and an old link are all not found. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff`, `customer`, `public` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 | The link's id (agl_…) |
+| `token` | string | yes | max length 128 | The token in the emailed link |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `state` | `"waiting"`, `"signed"` | yes |   |   |
+| `firstName` | string | yes |   |   |
+| `business` | string | yes |   |   |
+| `watching` | boolean | yes |   | They come to watch, not to take part |
+| `documents` | array of object | yes |   | What to read and agree to, in order |
+| `documents[].id` | string | yes |   |   |
+| `documents[].documentId` | string | yes |   |   |
+| `documents[].number` | number | yes |   |   |
+| `documents[].kind` | string | yes |   |   |
+| `documents[].title` | string | yes |   |   |
+| `documents[].body` | any | yes |   |   |
+| `documents[].tickLabel` | string | yes |   |   |
+| `documents[].childTickLabel` | string or null | yes |   | The tick label for a parent or guardian agreeing for a child, {name} for the child |
+| `documents[].questions` | array of object or null | yes |   |   |
+| `documents[].questions.key` | string | yes |   |   |
+| `documents[].questions.text` | string | yes |   |   |
+| `documents[].questions.childText` | string |   |   | As a parent or guardian is asked it, {name} where the child's first name goes |
+| `documents[].questions.noteOnYes` | boolean | yes |   |   |
+| `documents[].how` | `"typed"`, `"drawn"` | yes |   |   |
+| `documents[].effectiveFrom` | string | yes |   |   |
+| `documents[].hash` | string | yes |   |   |
+
 ## agreement.list
 
 List the business's agreement documents (terms, waivers, health forms, a parent's consent): each with its kind, state (draft, live or retired), the version in effect now and any scheduled one, and the agreement points it is attached to. Titles and the business's own text only: nothing here names a customer. Read-only.
@@ -982,7 +1099,7 @@ List the business's agreement documents (terms, waivers, health forms, a parent'
 
 ## agreement.listHealthNotes
 
-For a list a pack declares (healthNotes on its object: a class's bookings): the host reads the People on the records of that list's own record (value, the class) and says which answered yes on their current health form (a mark only). Pack code inside a tool a person called themselves only; every call is audited. Read-only.
+For a list a pack declares (healthNotes on its object: a class's bookings): the host reads the People on the records of that list's own record (value, the class) and says which answered yes on their current health form (a mark only), with the line staff who read health answers wrote for the rest when there is one, never an answer. Pack code inside a tool a person called themselves only; every call is audited. Read-only.
 
 |  |  |
 | --- | --- |
@@ -1006,6 +1123,7 @@ For a list a pack declares (healthNotes on its object: a class's bookings): the 
 | `notes` | array of object | yes |   |   |
 | `notes[].personId` | string | yes |   |   |
 | `notes[].healthNote` | boolean | yes |   |   |
+| `notes[].line` | string or null | yes |   | What other staff are told, such as "No jumping until 1 May"; null: nothing |
 
 ## agreement.mergePlan
 
@@ -1068,9 +1186,12 @@ A Person's agreements, as the Person page shows them: each document attached any
 | `documents[].versionId` | string | yes |   | The version in effect |
 | `documents[].versionNumber` | number | yes |   |   |
 | `documents[].status` | `"current"`, `"due"` | yes |   |   |
-| `documents[].reason` | `"never"`, `"agree_again"`, `"ask_again"`, `"guardian"` or null | yes |   | Why it is due: never agreed, agree again, … |
+| `documents[].reason` | `"never"`, `"agree_again"`, `"ask_again"`, `"guardian"`, `"ended"`, `"witness"` or null | yes |   | Why it is due: never agreed, agree again, … |
 | `documents[].acceptanceId` | string or null | yes |   | The acceptance that counts now |
 | `documents[].acceptedAt` | string or null | yes |   |   |
+| `documents[].endsOn` | string or null | yes |   | The last day the signature counts; null: for ever |
+| `documents[].toWitness` | boolean | yes |   | Signed, and staff have still to sign as the witness |
+| `documents[].partOf` | string or null | yes |   | The document it is signed with (agd_…) |
 | `acceptances` | array of object | yes |   |   |
 | `acceptances[].id` | string | yes |   |   |
 | `acceptances[].documentId` | string | yes |   |   |
@@ -1087,6 +1208,8 @@ A Person's agreements, as the Person page shows them: each document attached any
 | `acceptances[].recordedBy` | string or null | yes |   | Paper: the staff user who recorded it |
 | `acceptances[].signedOn` | string or null | yes |   | Paper: the date on the form |
 | `acceptances[].counts` | boolean | yes |   | Whether it is the acceptance that counts for its document now |
+| `acceptances[].endsOn` | string or null | yes |   | The last day it counts (YYYY-MM-DD); null: for ever |
+| `acceptances[].byLink` | boolean | yes |   | Signed by a guest from the link emailed to them |
 | `acceptances[].agentName` | string or null | yes |   |   |
 | `acceptances[].recordedByName` | string or null | yes |   |   |
 | `acceptances[].desk` | object or null | yes |   | At the desk: its session, the device and the marks |
@@ -1104,6 +1227,15 @@ A Person's agreements, as the Person page shows them: each document attached any
 | `acceptances[].desk.marks[].at` | string |   |   |   |
 | `acceptances[].desk.marks[].by` | string |   |   |   |
 | `acceptances[].desk.marks[].how` | string |   |   |   |
+| `acceptances[].witness` | object or null | yes |   | The member of staff who signed as its witness |
+| `acceptances[].witness.name` | string | yes |   |   |
+| `acceptances[].witness.at` | string | yes |   |   |
+| `link` | object or null | yes |   | The newest link to sign emailed to them as a guest (agreement.link.send) |
+| `link.as` | `"guest"`, `"watching"` | yes |   |   |
+| `link.state` | `"waiting"`, `"signed"`, `"ended"` | yes |   |   |
+| `link.sentAt` | string | yes |   |   |
+| `link.signedAt` | string or null | yes |   |   |
+| `link.expiresAt` | string | yes |   |   |
 | `healthNote` | boolean or null | yes |   | A yes on their current health form; null unless the caller may read answers |
 | `can` | object | yes |   |   |
 | `can.recordPaper` | boolean | yes |   |   |
@@ -1540,6 +1672,75 @@ Retire an agreement document: it is detached everywhere and needed nowhere, its 
 | `numbersChanged[].name` | string | yes |   |   |
 | `numbersChanged[].words` | string | yes |   |   |
 
+## agreement.rules
+
+The rules beside each agreement document in use: how many months a signature lasts (null for ever), who signs it (customers, visitors, guests, watchers), whether staff witness it, the document it is signed with, and the locations it is asked at (empty: all). Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff` |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `items` | array of object | yes |   |   |
+| `items[].documentId` | string | yes |   |   |
+| `items[].title` | string | yes |   |   |
+| `items[].kind` | string | yes |   |   |
+| `items[].state` | `"draft"`, `"live"` | yes |   |   |
+| `items[].points` | array of string | yes |   | Where it is asked (agreement.points) |
+| `items[].lastsMonths` | number or null | yes |   | How long a signature lasts; null for ever |
+| `items[].asks` | array of `"members"`, `"visitors"`, `"guests"`, `"watchers"` | yes |   | Who signs. A parent signs for a child |
+| `items[].witness` | boolean | yes |   | Staff sign as the witness of what is signed since it was turned on, before it lets anyone in |
+| `items[].partOf` | string or null | yes |   | The document it is signed with (agd_…) |
+| `items[].places` | array of string | yes |   | The locations it is asked at; empty: all of them |
+| `placesOn` | boolean | yes |   | Extra words by location are turned on (care.updateSettings) |
+
+## agreement.rules.save
+
+Change the rules beside an agreement document, those named only. How long it lasts and the witness hold for signatures from now on; what was signed keeps its day and waits for nobody. A document signed with another (partOf) follows that one's rules and adds only its locations. Only a person on the staff with agreements:manage.
+
+|  |  |
+| --- | --- |
+| Permission | `agreements:manage` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `documentId` | string | yes | min length 1, max length 64 | The document (agd_…) |
+| `lastsMonths` | integer or null |   |   |   |
+| `asks` | array of `"members"`, `"visitors"`, `"guests"`, `"watchers"` |   | at least 1, at most 4 |   |
+| `witness` | boolean |   |   |   |
+| `partOf` | string or null |   |   |   |
+| `places` | array of string |   | at most 200 |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `documentId` | string | yes |   |   |
+| `title` | string | yes |   |   |
+| `kind` | string | yes |   |   |
+| `state` | `"draft"`, `"live"` | yes |   |   |
+| `points` | array of string | yes |   | Where it is asked (agreement.points) |
+| `lastsMonths` | number or null | yes |   | How long a signature lasts; null for ever |
+| `asks` | array of `"members"`, `"visitors"`, `"guests"`, `"watchers"` | yes |   | Who signs. A parent signs for a child |
+| `witness` | boolean | yes |   | Staff sign as the witness of what is signed since it was turned on, before it lets anyone in |
+| `partOf` | string or null | yes |   | The document it is signed with (agd_…) |
+| `places` | array of string | yes |   | The locations it is asked at; empty: all of them |
+
 ## agreement.setMinor
 
 Mark a Person as a minor, or clear the mark: a parent or guardian agrees for them (or staff record paper), never they themselves, and every document attached anywhere is due as for a child. The host holds no date of birth: clear it when they come of age. A person on the staff with people:link only. Audited.
@@ -1705,3 +1906,30 @@ A version's blank form as a PDF, to print and sign on paper (then agreement.reco
 | `document.signature.strokes` | array of array of array of number | yes |   |   |
 | `document.acceptanceId` | string |   |   |   |
 | `document.blank` | boolean |   |   |   |
+
+## agreement.witness
+
+Sign as the witness of somebody's signature: type your name. It is kept with the signature, with the time and your account, and never changed. Only a person on the staff with agreements:desk, on their own signed-in screen.
+
+|  |  |
+| --- | --- |
+| Permission | `agreements:desk` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `acceptanceId` | string | yes | min length 1, max length 64 | The acceptance (aga_…) |
+| `typedName` | string | yes | min length 1, max length 200 | The name the person typed beside the box: personal data, never shown to an AI |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `acceptanceId` | string | yes |   |   |
+| `typedName` | string | yes |   |   |
+| `at` | string | yes |   |   |
