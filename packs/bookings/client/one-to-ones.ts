@@ -10,6 +10,7 @@ import {
   formatClock,
   formatDay,
   formatMajor,
+  joinName,
   minutesHeld,
   purchaseErrorWords,
   type RefusedDocument,
@@ -376,7 +377,7 @@ export function useOneToOneBooking(
   const [two, setTwo] = useState(must);
   /** Who comes too: one of the family, or somebody else by name. */
   const [secondId, setSecondId] = useState<string | null>(null);
-  const [secondName, setSecondName] = useState("");
+  const [secondName, setSecondName] = useState({ first: "", last: "" });
   const [split, setSplit] = useState(false);
   const [secondProblem, setSecondProblem] = useState<string | null>(null);
 
@@ -388,8 +389,8 @@ export function useOneToOneBooking(
     ? null
     : others.some((p) => p.personId === secondId)
       ? { personId: secondId as string }
-      : secondName.trim()
-        ? { name: secondName.trim() }
+      : secondName.first.trim()
+        ? { name: joinName(secondName.first, secondName.last) }
         : null;
   const halves = two && service.split && split;
   const asked = {
@@ -587,9 +588,9 @@ export function useOneToOneBooking(
               setSecondId(id);
               setSecondProblem(null);
             },
-            bringNamed(name: string) {
+            bringNamed(part: Partial<typeof secondName>) {
               setSecondId(null);
-              setSecondName(name);
+              setSecondName((name) => ({ ...name, ...part }));
               setSecondProblem(null);
             },
             payHalf: setSplit,

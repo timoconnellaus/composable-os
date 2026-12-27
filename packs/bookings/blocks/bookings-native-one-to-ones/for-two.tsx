@@ -52,14 +52,27 @@ export function ForTwo({ two }: { two: NonNullable<OneToOneBooking["two"]> }) {
             />
           ) : null}
           {named ? (
-            <Field
-              label={t(two.others.length ? "gym.oneToOne.theirName" : "gym.oneToOne.bringSomeone")}
-              value={two.name}
-              onChangeText={two.bringNamed}
-              maxLength={80}
-              autoCapitalize="words"
-              autoComplete="off"
-            />
+            <>
+              <Field
+                label={t("gym.oneToOne.theirFirstName")}
+                need="required"
+                missing={t("gym.oneToOne.secondMissing")}
+                value={two.name.first}
+                onChangeText={(first) => two.bringNamed({ first })}
+                maxLength={39}
+                autoCapitalize="words"
+                autoComplete="off"
+              />
+              <Field
+                label={t("gym.oneToOne.theirLastName")}
+                need="optional"
+                value={two.name.last}
+                onChangeText={(last) => two.bringNamed({ last })}
+                maxLength={40}
+                autoCapitalize="words"
+                autoComplete="off"
+              />
+            </>
           ) : null}
           {two.problem ? (
             <View accessibilityRole="alert" accessibilityLiveRegion="polite">

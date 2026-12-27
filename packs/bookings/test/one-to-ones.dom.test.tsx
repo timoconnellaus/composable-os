@@ -26,6 +26,7 @@ import {
 import { type Answers, at, dayAfter, NOW } from "../../../apps/screens/src/fake.ts";
 import { wearWords } from "../../../apps/screens/src/words.ts";
 import type { OpenedEntry } from "../../../blocks/native-calendar/calendar-screen.tsx";
+import { inputs } from "../../../blocks/test/react-native-shim.tsx";
 import { PersonCoach } from "../blocks/bookings-coach-asks/person-coach.tsx";
 import { TodayCoachAsks } from "../blocks/bookings-coach-asks/today-coach-asks.tsx";
 import { CoachDay } from "../blocks/bookings-coach-day/coach-day.tsx";
@@ -390,6 +391,37 @@ describe.each([
     await press("6:30");
     await press("Book");
     expect(sent).toMatchObject([{ second: { personId: "per_ava" } }]);
+  });
+
+  it("somebody else is brought by first and last name", async () => {
+    const only = {
+      ...offered,
+      services: offered.services.map((s) => ({ ...s, forTwo: "only" as const, split: false })),
+    };
+    const sent: In<"x.bookings.bookOneToOne">[] = [];
+    await open({
+      "x.bookings.oneToOnes": only,
+      "x.bookings.bookOneToOne": (input) => {
+        sent.push(input);
+        return booking(input);
+      },
+    });
+    /** The website's box by its label, the phone's by the name it is read out as. */
+    const name = async (label: string, need: string, text: string) => {
+      const onWebsite = [...el.querySelectorAll("label")].some((l) =>
+        l.textContent?.includes(label),
+      );
+      if (onWebsite) await type(label, text);
+      else await act(async () => inputs.get(`${label}${need}`)?.(text));
+    };
+    await press("Personal training30");
+    await press("Somebody else");
+    await name("Their first name", ", required", "June");
+    await name("Their last name", " (optional)", "Park");
+    await press("See times");
+    await press("6:30");
+    await press("Book");
+    expect(sent).toMatchObject([{ second: { name: "June Park" } }]);
   });
 
   it("a different coach is asked for from the booking, without saying why", async () => {

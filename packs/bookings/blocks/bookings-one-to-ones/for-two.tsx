@@ -49,18 +49,28 @@ export function ForTwo({ two }: { two: NonNullable<OneToOneBooking["two"]> }) {
             />
           ) : null}
           {named ? (
-            <Field need="required" missing={t("gym.oneToOne.secondMissing")}>
-              <FieldLabel>
-                {t(two.others.length ? "gym.oneToOne.theirName" : "gym.oneToOne.bringSomeone")}
-              </FieldLabel>
-              <Input
-                className="h-11"
-                maxLength={80}
-                autoComplete="off"
-                value={two.name}
-                onChange={(e) => two.bringNamed(e.target.value)}
-              />
-            </Field>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field need="required" missing={t("gym.oneToOne.secondMissing")}>
+                <FieldLabel>{t("gym.oneToOne.theirFirstName")}</FieldLabel>
+                <Input
+                  className="h-11"
+                  maxLength={39}
+                  autoComplete="off"
+                  value={two.name.first}
+                  onChange={(e) => two.bringNamed({ first: e.target.value })}
+                />
+              </Field>
+              <Field need="optional">
+                <FieldLabel>{t("gym.oneToOne.theirLastName")}</FieldLabel>
+                <Input
+                  className="h-11"
+                  maxLength={40}
+                  autoComplete="off"
+                  value={two.name.last}
+                  onChange={(e) => two.bringNamed({ last: e.target.value })}
+                />
+              </Field>
+            </div>
           ) : null}
           {two.problem ? <FieldError>{two.problem}</FieldError> : null}
           {two.split === null ? null : (
