@@ -143,7 +143,6 @@ export const WORDS: Record<string, string> = {
   "levels.level": "Level",
   "levels.mineTitle": "Levels",
   "levels.mineEmpty": "No levels yet",
-  "levels.mineLoading": "Loading your levels…",
   "levels.mineNotLoaded": "Your levels could not be loaded. Try again soon.",
 };
 

@@ -26,6 +26,7 @@ import { type ReactNode, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 
 /** The words a section may give its buttons (a membership's, a course subscription's). */
 export interface SubscriptionsPartWords {
@@ -80,7 +81,8 @@ export function MySubscriptions<S extends AccountSubscription>({
   const resume = account.useResumeSubscription();
   const [said, setSaid] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  if (subscriptions.isPending) return <p aria-busy="true">Loading your subscriptions…</p>;
+  if (subscriptions.isPending)
+    return <PageSkeleton inPage shape="stack" label="your subscriptions" />;
   if (subscriptions.error || !subscriptions.data) {
     return <FieldError>We could not load your subscriptions.</FieldError>;
   }

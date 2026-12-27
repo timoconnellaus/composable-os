@@ -909,10 +909,10 @@ detail page and a dashboard, `narrow` for settings, a form or a feed. Every scre
 check refuses a screen without it, and a block never centres a column at a width of its own. `skeleton` is the shape the page shows while
 its data comes (ADR 2900; U54): `board` for columns of cards, `table` for rows under a head,
 `calendar` for a timetable or a roster, `form` for fields or settings, `record` for one record's
-summary and sections, `cards` for a dashboard, `list` for lines or a feed. The check refuses a screen
+summary and sections, `cards` for a dashboard, `stack` for cards one under another, `list` for lines or a feed. The check refuses a screen
 without it. The app finds what the screen reads by drawing it in memory, and fetches it on hover, so
 read through the hooks as you draw, never from an effect, and never print waiting words: for a read
-that comes later draw the shared `PageSkeleton` or `Skeleton` (`pnpm lint` refuses the words), and for a button that
+that comes later draw the shared `PageSkeleton` (on the web `Skeleton` too, for one line; `pnpm lint` refuses the words), and for a button that
 fetches more, `LoadMore`. `place` suggests where the
 screen goes, as an object's does (step 8): a neutral key, never a heading of the pack's own. A screen about the day
 (today's classes, today's checklists) says `onToday: { lead, order }` to be a part of Today's page

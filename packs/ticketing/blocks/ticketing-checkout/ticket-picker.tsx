@@ -44,6 +44,7 @@ import { Button } from "../ui-button/button.tsx";
 import { Field, FieldError, FieldLabel, FieldLegend, FieldSet, Form } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { RadioGroup, RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
 import { GuestAgreementStep, MemberAgreementStep } from "../web-agree/agreement-step.tsx";
 import { type PayHooks, PayOrder } from "../web-pay/pay.tsx";
@@ -366,7 +367,8 @@ export function BalancePayment({
   // How much is being paid, when credit may pay some of it first.
   const [paying, setPaying] = useState<number | null>(null);
   const data = current.data;
-  if (!data) return current.isPending ? <p aria-busy="true">Loading your order…</p> : null;
+  if (!data)
+    return current.isPending ? <PageSkeleton inPage shape="record" label="your order" /> : null;
   if (data.state !== "part_paid") return null;
   const partAmount = minorFromInput(part, data.currency);
 

@@ -12,6 +12,7 @@ import { useState } from "react";
 import { View } from "react-native";
 import { Button } from "../native-base/button.tsx";
 import { List } from "../native-base/list.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Row } from "../native-base/row.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
@@ -48,11 +49,7 @@ export function ClassListScreen({
   }
   return (
     <Screen title="Today's classes">
-      {day.isPending ? (
-        <Text tone="muted" accessibilityRole="progressbar">
-          Loading the classes…
-        </Text>
-      ) : null}
+      {day.isPending ? <PageSkeleton shape="list" label="the classes" /> : null}
       {day.error ? <Text accessibilityRole="alert">We could not load today's classes.</Text> : null}
       {day.data ? (
         <List empty="No classes today.">
@@ -104,11 +101,7 @@ function ClassRoster({
   return (
     <Screen title={list.data?.class.title ?? "Class list"}>
       <Button label="Back to today's classes" quiet onPress={onBack} />
-      {list.isPending ? (
-        <Text tone="muted" accessibilityRole="progressbar">
-          Loading the list…
-        </Text>
-      ) : null}
+      {list.isPending ? <PageSkeleton shape="list" label="the list" /> : null}
       {list.error ? <Text accessibilityRole="alert">We could not load the list.</Text> : null}
       {message ? <Text accessibilityRole="alert">{message}</Text> : null}
       {list.data ? (

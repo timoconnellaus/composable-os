@@ -14,6 +14,7 @@ import { Along, LevelMark } from "../levels-parts/parts.tsx";
 import { Badge } from "../ui-badge/badge.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 
 function MySet({ set }: { set: InSet }) {
   const { level, next, skill } = set;
@@ -82,7 +83,7 @@ function MySet({ set }: { set: InSet }) {
 
 export function MyLevels({ levels }: { levels: Pick<LevelsHooks, "useMine"> }) {
   const { data, isPending, error } = levels.useMine();
-  if (isPending) return <p aria-busy="true">{t("levels.mineLoading")}</p>;
+  if (isPending) return <PageSkeleton inPage shape="record" label={t("levels.mineTitle")} />;
   if (error || !data) return <FieldError>{t("levels.mineNotLoaded")}</FieldError>;
   if (!data.people.length) return <p>{t("levels.mineEmpty")}</p>;
   return (

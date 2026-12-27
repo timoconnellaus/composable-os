@@ -20,6 +20,7 @@ import { BackHeader } from "../native-base/back-header.tsx";
 import { ItemRow } from "../native-base/item-row.tsx";
 import { List } from "../native-base/list.tsx";
 import { Banner } from "../native-base/notice.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
@@ -56,9 +57,7 @@ export function MyCodeView({
       {problem ? (
         <Banner tone="quiet" message={problem} />
       ) : pattern === null ? (
-        <Text tone="muted" accessibilityRole="progressbar">
-          Loading…
-        </Text>
+        <PageSkeleton inPage shape="record" label="your code" />
       ) : (
         <>
           <View style={styles.code}>

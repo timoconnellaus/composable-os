@@ -32,6 +32,7 @@ import { Field } from "../native-base/field.tsx";
 import { GroupHeading } from "../native-base/group-heading.tsx";
 import { List } from "../native-base/list.tsx";
 import { OptionRow } from "../native-base/option-row.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
 
@@ -120,9 +121,7 @@ export function CancelMembershipScreen({
         line={picture?.sub ?? null}
       />
       {leaving.isPending ? (
-        <Text tone="muted" accessibilityRole="progressbar">
-          {t("gym.memberships.leaving.loading")}
-        </Text>
+        <PageSkeleton inPage shape="record" label="your last day" />
       ) : !item || !picture ? (
         <Text tone="danger" accessibilityRole="alert">
           {t("gym.memberships.leaving.notLoaded")}

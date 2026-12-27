@@ -39,6 +39,7 @@ import { GroupHeading } from "../native-base/group-heading.tsx";
 import { ItemRow } from "../native-base/item-row.tsx";
 import { Banner, Notice } from "../native-base/notice.tsx";
 import { OptionRow } from "../native-base/option-row.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Sheet } from "../native-base/sheet.tsx";
 import { StockRow } from "../native-base/stock-row.tsx";
@@ -121,11 +122,7 @@ export function StocktakesScreen({
       {list.error && !listed.offline ? (
         <Text accessibilityRole="alert">{refusalWords(list.error)}</Text>
       ) : null}
-      {list.isPending ? (
-        <Text tone="muted" accessibilityRole="progressbar">
-          Loading the stocktakes…
-        </Text>
-      ) : null}
+      {list.isPending ? <PageSkeleton shape="list" label="the stocktakes" /> : null}
       {listed.data && takes.length === 0 ? (
         <EmptyState
           title="No stocktakes yet"
@@ -198,11 +195,7 @@ function NewStocktake({
   return (
     <Sheet open={open} title="New stocktake" onClose={onClose}>
       {places.error ? <Text accessibilityRole="alert">{refusalWords(places.error)}</Text> : null}
-      {places.isPending ? (
-        <Text tone="muted" accessibilityRole="progressbar">
-          Loading the places…
-        </Text>
-      ) : null}
+      {places.isPending ? <PageSkeleton inPage shape="list" label="the places" /> : null}
       {places.data && list.length === 0 ? <EmptyState title="No stock places yet" /> : null}
       <View accessibilityRole="radiogroup" accessibilityLabel="Place">
         {list.map((place, i) => (
@@ -315,9 +308,7 @@ function Stocktake({
         {read.error ? (
           <Text accessibilityRole="alert">{refusalWords(read.error)}</Text>
         ) : (
-          <Text tone="muted" accessibilityRole="progressbar">
-            Loading the stocktake…
-          </Text>
+          <PageSkeleton shape="list" label="the stocktake" />
         )}
       </Screen>
     );

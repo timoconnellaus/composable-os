@@ -28,7 +28,7 @@ pack's screen had the same fault.
    choice. It would name each read a second time, with its input, and fall out of step with the
    block. No effect runs and nothing is written, so finding the reads changes nothing.
 3. **A screen's shape is declared.** `skeleton` in the pack's manifest (`ScreenSpec`), one of
-   `board`, `table`, `calendar`, `form`, `record`, `cards` and `list`, drawn by one shared part,
+   `board`, `table`, `calendar`, `form`, `record`, `cards`, `stack` (cards one under another) and `list`, drawn by one shared part,
    `PageSkeleton`. A screen without one fails the extension check and the app's build, as one
    without a width does (ADR 1316). A screen drawn inside another page (Today, a record's tab)
    fetches its reads the same way and shows a shorter skeleton (`inPage`).
@@ -58,6 +58,11 @@ pack's screen had the same fault.
 9. **A link in a pack's screen is one of the app's.** A block draws a plain `<a href>`, as it knows
    no router. The app wraps the screen (`InAppLinks`): a link to a page of the staff app fetches it
    on hover or focus, and opens it without loading the app again.
+10. **The members' website and the phone apps draw the same skeletons.** A website's block uses
+    `ui-page-skeleton`; a phone's uses `PageSkeleton` in `native-base`, the only one there, with the
+    shapes a phone has (`list`, `feed`, `cards`, `record`, `form`, `calendar`). The website
+    template fetches a page's code on hover; its data is each site's own to fetch. A phone has no
+    hover.
 
 ## Consequences
 

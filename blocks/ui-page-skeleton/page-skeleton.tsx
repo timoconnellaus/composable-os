@@ -15,7 +15,8 @@ import type { ComponentProps } from "react";
 /**
  * The shapes, by the page's kind (docs/screen-standards.md): `board` columns of cards; `table` rows
  * under a head; `calendar` a timetable, a roster or days of a plan; `form` fields or settings;
- * `record` one record's summary and sections; `cards` a dashboard or a grid; `list` lines or a feed.
+ * `record` one record's summary and sections; `cards` a dashboard or a grid;
+ * `stack` cards one under another; `list` lines or a feed.
  */
 export const SKELETON_SHAPES = [
   "board",
@@ -24,6 +25,7 @@ export const SKELETON_SHAPES = [
   "form",
   "record",
   "cards",
+  "stack",
   "list",
 ] as const;
 export type SkeletonShape = (typeof SKELETON_SHAPES)[number];
@@ -167,6 +169,22 @@ function Cards({ inPage }: Drawn) {
   );
 }
 
+function Stack({ inPage }: Drawn) {
+  return (
+    <div className="grid gap-4">
+      {times(inPage ? 2 : 4).map((card) => (
+        <div key={card} className="grid justify-items-start gap-6 rounded-xl border bg-card p-6">
+          <div className="grid w-full gap-2">
+            <Skeleton className="h-4 w-1/2" />
+            <Skeleton className="h-5 w-2/3" />
+          </div>
+          <Skeleton className="h-9 w-28" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 const SHAPES: Readonly<Record<SkeletonShape, (props: Drawn) => React.ReactNode>> = {
   board: Board,
   table: Table,
@@ -174,6 +192,7 @@ const SHAPES: Readonly<Record<SkeletonShape, (props: Drawn) => React.ReactNode>>
   form: Fields,
   record: RecordPage,
   cards: Cards,
+  stack: Stack,
   list: List,
 };
 

@@ -56,6 +56,7 @@ import { ItemRow } from "../native-base/item-row.tsx";
 import { List } from "../native-base/list.tsx";
 import { Banner } from "../native-base/notice.tsx";
 import { OptionRow } from "../native-base/option-row.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
 import { WhoFor } from "../native-family/who-for.tsx";
@@ -207,11 +208,7 @@ export function PlansScreen({
       {onBack ? <BackHeader back={back ?? ""} onBack={onBack} title={title} line={null} /> : null}
       {said ? <Banner message={said} /> : null}
       {who}
-      {isPending ? (
-        <Text tone="muted" accessibilityRole="progressbar">
-          {t("gym.memberships.plans.loading")}
-        </Text>
-      ) : null}
+      {isPending ? <PageSkeleton shape="cards" label="the plans" /> : null}
       {error ? <Text accessibilityRole="alert">{t("gym.memberships.plans.notLoaded")}</Text> : null}
       {data && !shown.length && !passes.length ? (
         <List empty={t("gym.memberships.plans.noneOnSale")}>{[]}</List>

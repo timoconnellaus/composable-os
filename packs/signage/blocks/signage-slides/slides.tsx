@@ -153,7 +153,7 @@ export function SlideLibrary({ signage }: { signage: SlideHooks }) {
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-        {list.isPending ? <PageSkeleton inPage shape="cards" label="the slides" /> : null}
+        {list.isPending ? <PageSkeleton inPage shape="stack" label="the slides" /> : null}
         {list.error ? <FieldError>{slideProblemsOf(list.error)[0]}</FieldError> : null}
         {list.data && !slides.length ? (
           <EmptyState
