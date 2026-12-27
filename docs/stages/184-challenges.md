@@ -96,10 +96,10 @@ ADRs 2440 to 2449, migrations 2640 to 2649. No migration was needed: the objects
 
 ## Status
 
-- **Step 1** — built — PR #PRNUM — Counting what people did, and who is on a board
+- **Step 1** — built — PR #1428 — Counting what people did, and who is on a board
 
-- **Step 2** — built — PR #PRNUM — Challenges in the Community pack, with joining, paying and the prize
+- **Step 2** — built — PR #1428 — Challenges in the Community pack, with joining, paying and the prize
 
-- **Step 3** — built — PR #PRNUM — The card on Home, a challenge's page, its board and adding a number
+- **Step 3** — built — PR #1428 — The card on Home, a challenge's page, its board and adding a number
 
-- **Step 4** — built — PR #PRNUM — The staff's screens, the demo gym's challenge, and the docs
+- **Step 4** — built — PR #1428 — The staff's screens, the demo gym's challenge, and the docs
