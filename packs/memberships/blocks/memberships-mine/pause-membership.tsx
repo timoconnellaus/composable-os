@@ -36,6 +36,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../ui-select/select.tsx";
+import { Skeleton } from "../ui-skeleton/skeleton.tsx";
 import { Textarea } from "../ui-textarea/textarea.tsx";
 import { LeavingLines } from "./cancel-membership.tsx";
 import { Proof } from "./proof.tsx";
@@ -110,7 +111,7 @@ export function PauseMembership({
         ) : null}
       </div>
       {soonest.isPending ? (
-        <p aria-busy="true">{t("gym.memberships.pausing.loading")}</p>
+        <Working />
       ) : !first ? (
         <FieldError>{t("gym.memberships.pausing.notLoaded")}</FieldError>
       ) : step === "ask" ? (
@@ -144,6 +145,18 @@ export function PauseMembership({
         </>
       )}
     </section>
+  );
+}
+
+/** While the host works out the figures: the shape of them, and what is loading for a screen reader. */
+function Working() {
+  return (
+    <Skeleton
+      className="h-64"
+      role="status"
+      aria-busy="true"
+      aria-label={t("gym.memberships.pausing.loading")}
+    />
   );
 }
 
@@ -314,7 +327,7 @@ function Start({
   const pause = memberships.usePauseSubscription();
   const { problem, send, forget } = useSend(onAgain, onDone);
   const [at, setAt] = useState(0);
-  if (!item) return <p aria-busy="true">{t("gym.memberships.pausing.loading")}</p>;
+  if (!item) return <Working />;
   const { terms, lengths, refusal } = item;
   const chosen = lengths[Math.min(at, lengths.length - 1)];
   if (!chosen || !terms || refusal) {

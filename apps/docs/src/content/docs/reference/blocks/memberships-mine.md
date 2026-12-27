@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [memberships](/packs/memberships/screens/) |
 | Add it | `cos add memberships-mine` |
 | Files | `mine.tsx`, `cancel-membership.tsx`, `pause-membership.tsx`, `proof.tsx`, `LICENSE` |
-| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-card](/reference/blocks/ui-card/), [web-account-subscriptions](/reference/blocks/web-account-subscriptions/), [ui-select](/reference/blocks/ui-select/), [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-alert](/reference/blocks/ui-alert/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-radio-group](/reference/blocks/ui-radio-group/), [ui-textarea](/reference/blocks/ui-textarea/), [web-birth-date](/reference/blocks/web-birth-date/) |
+| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-card](/reference/blocks/ui-card/), [web-account-subscriptions](/reference/blocks/web-account-subscriptions/), [ui-select](/reference/blocks/ui-select/), [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-alert](/reference/blocks/ui-alert/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-radio-group](/reference/blocks/ui-radio-group/), [ui-skeleton](/reference/blocks/ui-skeleton/), [ui-textarea](/reference/blocks/ui-textarea/), [web-birth-date](/reference/blocks/web-birth-date/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-memberships` |
 
 ## Operations it calls

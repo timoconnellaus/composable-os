@@ -15717,11 +15717,11 @@
         "label": "Who starts a pause",
         "options": [
           {
-            "label": "Members, in the app",
+            "label": "{term:Customers}, in the app",
             "value": "members"
           },
           {
-            "label": "Staff, when a member asks",
+            "label": "Staff, when asked",
             "value": "ask"
           },
           {
