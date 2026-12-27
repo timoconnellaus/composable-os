@@ -714,7 +714,7 @@ export type Operations = {
   "needs.check": {
     kind: "query";
     input: { object: string; ids: string[]; personIds?: string[] };
-    output: { items: ({ id: string; words: (string) | (null); people: ({ personId: string; met: (boolean) | (null); message: (string) | (null); from: { object: string; id: string; title: string }[] })[] })[] };
+    output: { items: ({ id: string; words: (string) | (null); needs: ({ of: string; id: string; upTo: (string) | (null) })[]; people: ({ personId: string; met: (boolean) | (null); message: (string) | (null); from: { object: string; id: string; title: string }[] })[] })[] };
   };
   /**
    * Whether a location is open at this moment, whether someone is on, whether each room is open, and when each next changes; the usual week; and the special days coming up. null means the business has not said. A room that is shut says why: staffed (it is open only while someone is on) or closed. Open to customers and the public. Read-only.
@@ -1019,6 +1019,14 @@ export type Operations = {
     kind: "query";
     input: { quoteId: string; token: string };
     output: { id: string; number: (string) | (null); currency: string; taxMode: ("exclusive") | ("inclusive"); billTo: { name: (string) | (null); address: (string) | (null); taxNumber: (string) | (null) }; siteAddress: (string) | (null); title: (string) | (null); notes: (string) | (null); lines: ({ position: number; description: string; quantity: number; unit: (string) | (null); unitPrice: number; taxRate: ({ label: string; rate: number }) | (null); discount: number; net: number; tax: number; total: number; deduction: boolean })[]; netTotal: number; taxTotal: number; total: number; taxByRate: { key: string; label: string; rate: number; net: number; tax: number; total: number }[]; business: { name: string; details: { legalName: (string) | (null); addressLines: string[]; taxNumber: (string) | (null); taxNumberLabel: (string) | (null) }; bank: { label: string; value: string }[]; footer: (string) | (null) }; state: ("sent") | ("accepted") | ("declined") | ("expired"); sentAt: (string) | (null); validUntil: (string) | (null); canDecide: boolean; deposit: { kind: ("none") | ("amount") | ("percent"); value: (number) | (null); amount: number }; terms: ({ id: string; documentId: string; number: number; kind: string; title: string; body: unknown; tickLabel: string; childTickLabel: (string) | (null); questions: ({ key: string; text: string; childText?: string; noteOnYes: boolean }[]) | (null); how: ("typed") | ("drawn"); effectiveFrom: string; hash: string })[]; acceptedAt: (string) | (null); declinedAt: (string) | (null); depositInvoice: ({ id: string; number: (string) | (null); state: ("issued") | ("sent") | ("part_paid") | ("paid") | ("credited"); total: number; dueOn: (string) | (null); money: { paid: number; credited: number; balance: number } }) | (null); payOnline: boolean };
+  };
+  /**
+   * The certificate of one record, such as a level somebody reached: the business's name and logo, the person's name as it is today, what they reached, the day and who gave it. A customer opens their own, and a child's while they are linked. Not found when the business gives no certificate for it. The host draws it as a PDF (`/api/v1/certificates/<object>/<id>.pdf`). Read-only.
+   */
+  "record.certificate": {
+    kind: "query";
+    input: { object: string; id: string };
+    output: { filename: string; logo: (string) | (null); certificate: { business: string; name: string; says: string; what: string; on: string; by: (string) | (null); colour: (string) | (null) } };
   };
   /**
    * Whether someone may set a repeat of their own on a record (a class): why is nobody when the organisation has repeats off, plans when nothing they hold allows it, null when they may. Staff may name any person; a signed-in customer asks about themselves or a child they act for. Staff may always set one for them. Read-only.
@@ -1327,6 +1335,7 @@ export const operations = {
   "quote.accept": { kind: "mutation", invalidates: ["quote.view"] },
   "quote.decline": { kind: "mutation", invalidates: ["quote.view"] },
   "quote.view": { kind: "query", invalidates: [] },
+  "record.certificate": { kind: "query", invalidates: [] },
   "repeat.may": { kind: "query", invalidates: [] },
   "settings.memberApp": { kind: "query", invalidates: [] },
   "settings.timezone": { kind: "query", invalidates: [] },
