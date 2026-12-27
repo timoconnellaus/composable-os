@@ -61,9 +61,10 @@ export function notesToRichText(notes: string): { blocks: Block[] } {
       flush();
       continue;
     }
-    const heading = /^(#{1,3})\s+(.+)$/.exec(line);
-    const bullet = /^[-*]\s+(.+)$/.exec(line);
-    const step = /^\d{1,3}[.)]\s+(.+)$/.exec(line);
+    // `\S` first: a long run of spaces is then read once, not once for every place to split it.
+    const heading = /^(#{1,3})\s+(\S.*)$/.exec(line);
+    const bullet = /^[-*]\s+(\S.*)$/.exec(line);
+    const step = /^\d{1,3}[.)]\s+(\S.*)$/.exec(line);
     if (heading?.[1] && heading[2]) {
       flush();
       blocks.push({ type: "heading", level: heading[1].length + 1, content: run(heading[2]) });

@@ -104,8 +104,10 @@ use a unit ([ADR 2601](2601-several-saves-as-one-unit.md)), so it runs the same 
 
 ## Amendment (2026-12-27): more packs
 
-These are proved too. Each pack's files are unchanged, and its runner tests pass in the sandbox and in
-the host. None uses a unit.
+These are proved too. Each pack's runner tests pass in the sandbox and in the host, and none uses a
+unit. Only Knowledge's own code changed: how it reads a heading, a bullet or a step in notes took over
+a second on a line made to be slow, which in the host would hold up every client. A client on an
+earlier version of Knowledge runs it in the sandbox until it is updated.
 
 - Lifecycle: its one automation.
 - Knowledge: its tools, the public's help pages and the review reminder.

@@ -393,4 +393,36 @@ describe("the Knowledge pack (test host)", () => {
       notesToRichText("To cancel:\n1. Find the class\n2. Tap Cancel").blocks.map((b) => b.type),
     ).toEqual(["paragraph", "list"]);
   });
+
+  it("reads headings, bullets and steps, however far their words are from the mark", () => {
+    const words = (text: string) => [{ type: "text", text }];
+    expect(
+      notesToRichText(
+        "# Opening\n##   The  door\n#No space\n\n*\tLights\n-  Heating on\n12)  Till",
+      ),
+    ).toEqual({
+      blocks: [
+        { type: "heading", level: 2, content: words("Opening") },
+        { type: "heading", level: 3, content: words("The  door") },
+        { type: "paragraph", content: words("#No space") },
+        {
+          type: "list",
+          style: "bullet",
+          items: [{ content: words("Lights") }, { content: words("Heating on") }],
+        },
+        { type: "list", style: "ordered", items: [{ content: words("Till") }] },
+      ],
+    });
+  });
+
+  it("reads a line made to be slow at once: in the host it would hold up every client", () => {
+    // `.` stops at a lone carriage return, so none of these is a heading, a bullet or a step.
+    const slow = ["#", "-", "1."].map((mark) => `${mark}${" ".repeat(59_000)}a\rx`);
+    for (const line of slow) {
+      const from = performance.now();
+      expect(notesToRichText(line).blocks.map((b) => b.type)).toEqual(["paragraph"]);
+      // About a millisecond; trying every split of the spaces took over a second.
+      expect(performance.now() - from).toBeLessThan(400);
+    }
+  });
 });
