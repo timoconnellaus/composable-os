@@ -683,12 +683,10 @@ export function ProgramPage({
     setPublishing(false);
   };
   const doRestore = async (version: number) => {
+    // One object: asked for twice it is the same restore, done once.
+    const input = { object: "programs.program", id: programId, version };
     const done = await copy.putBack(async () => {
-      const { record } = await restore.mutateAsync({
-        object: "programs.program",
-        id: programId,
-        version,
-      });
+      const { record } = await restore.mutateAsync(input);
       const next = record.values.layout as Layout;
       const name = String(record.values.title ?? title);
       // What saving first may have brought in is already in the steps to undo.
