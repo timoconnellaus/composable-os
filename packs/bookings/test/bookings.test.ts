@@ -207,11 +207,11 @@ describe("bookings pack (test host)", () => {
       "reminderMinutes",
       "dropInPrice",
       "staffOnly",
-      // Missed classes made up (stage 182).
+      // Whose places are asked for (stage 157, ADR 2172).
       "askFirst",
+      // Missed classes made up (stage 182).
       "makeUps",
       "makeUpIn",
-      // Whose places are asked for (stage 157, ADR 2172).
       // Who it is for (stage 144, ADR 2041).
       "agesFrom",
       "agesTo",

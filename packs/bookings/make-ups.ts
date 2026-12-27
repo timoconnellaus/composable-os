@@ -284,6 +284,15 @@ export const mostWords = (most: number, over: MakeUpAnswer["over"]): string =>
     over === "month" ? "in a month" : over === "term" ? "in a term" : "at once"
   }.`;
 
+/** Whether the business gives make-ups at all, before asking about each booking of a list. */
+export async function makeUpsOn(ctx: Ctx): Promise<boolean> {
+  const { values } = await ctx.ops.call<{ values: Record<string, unknown> }>(
+    "extensionSettings.mine",
+    {},
+  );
+  return values.makeUps === "all" || values.makeUps === "chosen";
+}
+
 interface MakeUpSaid {
   makeUp: MakeUpGiven;
   says: string | null;

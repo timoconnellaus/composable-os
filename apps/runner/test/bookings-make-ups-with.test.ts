@@ -247,6 +247,32 @@ describe("a late cancel that costs a fee", () => {
   });
 });
 
+describe("the desk", () => {
+  it("is told a cancel gives a make-up in place of the class, early or late", async () => {
+    await settings({ lateMinutes: 720 });
+    const said = async (hours: number) => {
+      const { who } = await member("desk");
+      const classId = await klass(hours);
+      await book(who, classId);
+      const { bookings } = await run<{
+        bookings: { makeUpIfCancelled: boolean; lateSays: string | null }[];
+      }>("x.bookings.classList", { classId }, staff());
+      return bookings[0];
+    };
+    expect(await said(30)).toMatchObject({ makeUpIfCancelled: true, lateSays: null });
+    expect(await said(5)).toMatchObject({
+      makeUpIfCancelled: true,
+      lateSays: expect.stringContaining("They get a make-up class."),
+    });
+    expect(await said(1)).toMatchObject({
+      makeUpIfCancelled: false,
+      lateSays: expect.stringContaining("It uses the class."),
+    });
+    await settings({ makeUps: "off" });
+    expect((await said(30))?.makeUpIfCancelled).toBe(false);
+  });
+});
+
 describe("a make-up class", () => {
   it("pays for a place from the waitlist, by its hours when the place comes", async () => {
     const { who: first } = await member("first");

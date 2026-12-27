@@ -1148,6 +1148,7 @@ A class's list for staff: the class (as on the day view) and every booking of it
 | `bookings[].miss.why` | `"waitlist"`, `"taken"`, `"changed"`, `"rebooked"` or null | yes |   |   |
 | `bookings[].miss.reason` | string or null | yes |   | Why staff let them off |
 | `bookings[].lateSays` | string or null | yes |   | While booked and a cancel would be late: what it costs them, in words |
+| `bookings[].makeUpIfCancelled` | boolean | yes |   | Cancelled now they get a make-up class, in place of the class back |
 | `bookings[].gear` | array of object | yes |   |   |
 | `bookings[].gear[].item` | string | yes |   |   |
 | `bookings[].gear[].name` | string | yes |   |   |

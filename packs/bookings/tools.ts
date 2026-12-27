@@ -48,7 +48,14 @@ import {
   listedGearOnly,
   paidHow,
 } from "./gear-said.ts";
-import { type CancelGives, cancelGives, makeUpFor, makeUpGiven, NO_GIVES } from "./make-ups.ts";
+import {
+  type CancelGives,
+  cancelGives,
+  makeUpFor,
+  makeUpGiven,
+  makeUpsOn,
+  NO_GIVES,
+} from "./make-ups.ts";
 import { missOf, missOut } from "./misses-read.ts";
 import {
   covering,
@@ -4293,6 +4300,9 @@ export const classList = defineTool({
           .string()
           .nullable()
           .describe("While booked and a cancel would be late: what it costs them, in words"),
+        makeUpIfCancelled: z
+          .boolean()
+          .describe("Cancelled now they get a make-up class, in place of the class back"),
         gear: listedGear,
         gearDue: z.number().describe("What the gear comes to, in the currency's major unit"),
         gearPaid: z.enum(["with_booking", "at_desk"]).nullable(),
@@ -4319,12 +4329,20 @@ export const classList = defineTool({
     const cancelBy = new Map(booked.map((id, i) => [id, inTimeUntil[i] ?? null]));
     // What cancelling now costs each a cancel would be late for: none once the class has started.
     const started = klass.startsAt !== null && Date.parse(klass.startsAt) <= Date.now();
+    const makeUp = new Set<string>();
+    if (!started && (await makeUpsOn(ctx))) {
+      await Promise.all(
+        booked.map(async (id) => {
+          const into = cancelBy.get(id) ? "cancelled" : "late_cancelled";
+          if ((await makeUpFor(ctx, id, into, false)).makeUp) makeUp.add(id);
+        }),
+      );
+    }
     const lateSays = new Map(
       await Promise.all(
         (started ? [] : booked.filter((id) => !cancelBy.get(id))).map(async (id) => {
           const cost = await costIfAny(ctx, id);
-          const gets = cost && (await makeUpFor(ctx, id, "late_cancelled", false)).makeUp !== null;
-          return [id, cost && staffLateWords(cost, klass.timeZone, gets ?? false)] as const;
+          return [id, cost && staffLateWords(cost, klass.timeZone, makeUp.has(id))] as const;
         }),
       ),
     );
@@ -4353,6 +4371,7 @@ export const classList = defineTool({
           withChild: flag(booking.values.withChild),
           miss: missOf(booking.values),
           lateSays: lateSays.get(booking.id) ?? null,
+          makeUpIfCancelled: makeUp.has(booking.id),
           gear: gearOn(booking.values),
           gearDue: num(booking.values.gearDue) ?? 0,
           gearPaid: paidHow(booking.values.gearPaid),

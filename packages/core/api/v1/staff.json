@@ -152378,6 +152378,10 @@
                     "null"
                   ]
                 },
+                "makeUpIfCancelled": {
+                  "type": "boolean",
+                  "description": "Cancelled now they get a make-up class, in place of the class back"
+                },
                 "gear": {
                   "type": "array",
                   "items": {
@@ -152463,6 +152467,7 @@
                 "withChild",
                 "miss",
                 "lateSays",
+                "makeUpIfCancelled",
                 "gear",
                 "gearDue",
                 "gearPaid"
