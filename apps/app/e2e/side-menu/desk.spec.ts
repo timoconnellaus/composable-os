@@ -122,6 +122,8 @@ test("who owes and the memberships to sort are one page", async ({ page }) => {
   await expectReadable(page, "#main");
   await views.getByRole("link", { name: "To sort" }).click();
   await expect(page).toHaveURL(/\/s\/memberships\/queue/);
+  // Loaded, the screen draws its own heading: that too goes by the page's name.
+  await expect(page.getByRole("button", { name: "Sign someone up" }).first()).toBeVisible();
   await expect(title).toHaveText("Overdue");
   await expect(byName(page, "part:side-page-overdue")).toHaveAttribute("aria-current", "page");
 });
