@@ -41,6 +41,8 @@ export interface ClassViewProps {
   /** "Today, 6:30 to 7:30 pm". */
   when: string;
   facts: ClassViewFact[];
+  /** Under the facts: who is going (`WhosGoing`). */
+  going?: ReactNode;
   /** "Every Tuesday", on or off, under the facts; nothing for a class that cannot repeat. */
   repeat?: Omit<ComponentProps<typeof SwitchRow>, "divider"> | null;
   /** What opens something, under that: "Book the next dates". */
@@ -65,6 +67,7 @@ export function ClassView({
   className,
   when,
   facts,
+  going,
   problem,
   notice,
   toast,
@@ -93,6 +96,7 @@ export function ClassView({
             ))}
             {repeat ? <SwitchRow {...repeat} divider={facts.length > 0} /> : null}
           </List>
+          {going}
           {rows.length ? (
             <List>
               {rows.map((row, i) => (

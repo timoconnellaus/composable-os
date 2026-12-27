@@ -73,6 +73,7 @@ export function memberTabs({
   coaches,
   Qr,
   storage,
+  photos,
   hours,
   locations,
   door,
@@ -104,6 +105,8 @@ export function memberTabs({
   Qr?: QrCode;
   /** Keeps what they filter classes by on this phone. Without it the filter lasts while the app is open. */
   storage?: ComponentProps<typeof TimetableScreen>["storage"];
+  /** `createPhotosHooks`. With it, a class shows the pictures of who is going, not only initials. */
+  photos?: ComponentProps<typeof TimetableScreen>["photos"];
   /** `createOpeningHoursHooks`. With it, Account has when the gym is open and staffed. */
   hours?: ComponentProps<typeof OpeningHoursScreen>["hours"];
   /**
@@ -206,6 +209,7 @@ export function memberTabs({
                     storage={storage}
                     coaches={coaches}
                     pay={pay}
+                    photos={photos}
                     onOneToOne={
                       book.some((part) => part?.key === ONE_TO_ONES)
                         ? () => toPart("book", ONE_TO_ONES)
@@ -233,6 +237,7 @@ export function memberTabs({
             bookings={bookings}
             openAt={context.at}
             pay={pay}
+            photos={photos}
             seeClasses={{ label: bookLabel, onPress: () => context.open("book") }}
           />
         ),

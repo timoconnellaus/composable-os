@@ -208,7 +208,10 @@ describe("the generic writes are for tools only", () => {
       // Stage 179 (ADR 2390): what a record asks people to bring, from a pack's tool.
       "bring.options",
       // Stage 149 (ADR 2090): a circle, posts people make for each other: whether the caller takes
-      // part, and how many replies a post has, for a pack's tool.
+      // part, and how many replies a post has, for a pack's tool. Stage 156 (ADR 2160): who is going
+      // to a class, and the picture beside a post, of people who may be shown.
+      "circle.going",
+      "circle.pictures",
       "circle.replies",
       "circle.standing",
       // Stage 143 (ADR 2031): the calling pack's own settings.

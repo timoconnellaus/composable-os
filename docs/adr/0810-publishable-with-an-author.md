@@ -125,3 +125,8 @@ Two smaller points from the same review: an author's field is refused, to the au
 the record is in a final state (a withdrawn review is not written again, as the stage spec says:
 "while the review is private or consented"); and `publishable.date` may not be an author's field,
 since the publish fills it as the publisher, whom the author's fields refuse.
+
+## Amendment, 2026-12-25 (stage 156, ADR 2160)
+The same refusal keeps a second kind of field: where a person chose to be shown to others (a circle's
+`shows`). Nobody on the staff side sets it for them, on any path that writes a record
+([ADR 2160](2160-people-choose-to-be-shown-to-each-other.md)).

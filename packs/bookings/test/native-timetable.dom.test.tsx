@@ -150,6 +150,39 @@ describe("finding a class on a phone", () => {
     saysNo("Kids Gymnastics");
   });
 
+  it("shows who's going to a class from those who chose to be seen, and nothing when nobody is", async () => {
+    const people = ["Tom F", "Mei Z", "Dean H", "Ana R", "Sol K"];
+    const asked: unknown[] = [];
+    let count = 8;
+    await open({
+      "x.bookings.going": (input) => {
+        asked.push(input);
+        return {
+          going: count ? { count, people: people.map((name) => ({ name, picture: null })) } : null,
+        };
+      },
+    });
+    // Not asked for from the list: only for the class someone opens.
+    expect(asked).toHaveLength(0);
+    await press("Kids Gymnastics");
+    says("8 going");
+    expect(
+      el.querySelector('[data-label^="8 going: Tom F, Mei Z, Dean H, Ana R, Sol K"]'),
+    ).toBeTruthy();
+    // One that is off has nobody going to it.
+    await press(t("gym.app.titleClasses"));
+    const before = asked.length;
+    await press("Spin");
+    saysNo("going");
+    expect(asked).toHaveLength(before);
+    act(() => root.unmount());
+    root = createRoot(el);
+    count = 0;
+    await open({ "x.bookings.going": { going: null } });
+    await press("Kids Gymnastics");
+    saysNo("going");
+  });
+
   it("a class not open to book yet says when, on its row and its page, with no Book", async () => {
     const day = busyDay.map((one) =>
       one.title === "Kids Gymnastics" ? { ...one, opensAt: "2026-03-02T21:00:00.000Z" } : one,

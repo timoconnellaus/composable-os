@@ -13,6 +13,8 @@ export const CHECK = "community:check";
 
 /** The most letters in a post or a comment. */
 export const MAX_WORDS = 2000;
+/** A post's photos, in order: a field each (ADR 2100). */
+export const PHOTOS = ["photo1", "photo2", "photo3", "photo4"] as const;
 /** Days a person is paused by "Remove and pause". */
 export const PAUSE_DAYS = 7;
 

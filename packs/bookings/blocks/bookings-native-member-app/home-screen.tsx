@@ -1,6 +1,6 @@
 // Home, the first tab of a gym's app: the member's next booking as the card in the brand's colour,
 // pressed to open it, or the way to book when they have none; then what other packs put on Home
-// (`TabParts`: the news, and later posts, events and challenges). Follows the owner's drawing
+// (`TabScreen`: the feed of news and posts, which scrolls the tab itself). Follows the owner's drawing
 // (.kim/mockups/gym/five-tabs/, screen "home"). The booking is the host's answer
 // (x.bookings.mine, soonest first); nothing is worked out here but which one to show.
 import type { BookingsHooks, MyBooking } from "@composable-os/pack-bookings/client";
@@ -9,8 +9,7 @@ import { t } from "@composable-os/pack-bookings/messages";
 import { StyleSheet, View } from "react-native";
 import { Button } from "../native-base/button.tsx";
 import { Hero } from "../native-base/hero.tsx";
-import { Screen } from "../native-base/screen.tsx";
-import { TabParts } from "../native-base/tab-parts.tsx";
+import { TabScreen } from "../native-base/tab-parts.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
 
@@ -42,7 +41,7 @@ export function HomeScreen({
   const mine = bookings.useMyBookings({});
   const next = nextBooking(mine.data?.bookings ?? []);
   return (
-    <Screen title={t("gym.app.titleHome")}>
+    <TabScreen title={t("gym.app.titleHome")}>
       {next ? (
         <Hero
           kicker={t("gym.app.home.next")}
@@ -71,8 +70,7 @@ export function HomeScreen({
           </Text>
         </View>
       )}
-      <TabParts />
-    </Screen>
+    </TabScreen>
   );
 }
 
