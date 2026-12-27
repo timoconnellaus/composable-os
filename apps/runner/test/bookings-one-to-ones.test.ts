@@ -11,7 +11,7 @@ import {
   type OutsideInvocationContext,
   refreshSchemaRegistry,
 } from "@composable-os/core";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
 import {
@@ -274,17 +274,44 @@ describe("what is offered (criteria 2, 6, 7)", () => {
   });
 });
 
+/**
+ * Holds each booking's write until `count` of them are ready, so they all looked while the time
+ * was still free. Without it the first can be saved before the second looks, and the second is
+ * rightly told `nobody_free` instead of losing the race. The pack's own calls write through the
+ * deployment's database, not the caller's, so it is that one's writes that wait.
+ */
+function writingTogether(count: number) {
+  let arrived = 0;
+  let release = () => {};
+  const together = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const batch = db.batch.bind(db);
+  const spy = vi.spyOn(db, "batch").mockImplementation(async (statements) => {
+    const sql = statements.map((s) => ("compile" in s ? s.compile() : s).sql);
+    if (sql.some((s) => /insert into x_bookings_appointment /i.test(s))) {
+      arrived += 1;
+      if (arrived >= count) release();
+      await together;
+    }
+    return batch(statements);
+  });
+  return { arrived: () => arrived, done: () => spy.mockRestore() };
+}
+
 describe("two members press Book at once (criterion 1)", () => {
   it("books one, and tells the other with what is left that day", async () => {
     const coach = await newCoach();
     const { serviceId } = await newOneToOne([coach]);
     const t = at(5);
     const [a, b] = [await member("first"), await member("second")];
+    const race = writingTogether(2);
     const answers = await Promise.all(
       [a, b].map((who) =>
         call("bookOneToOne", { serviceId, startsAt: iso(t), payThere: true }, as(who)),
       ),
-    );
+    ).finally(race.done);
+    expect(race.arrived()).toBeGreaterThanOrEqual(2);
     expect(answers.map((x) => x.result).sort()).toEqual(["booked", "refused"]);
     const missed = answers.find((x) => x.result === "refused");
     expect(missed?.reason).toBe("taken");
