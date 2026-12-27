@@ -108,3 +108,4 @@ These are proved too. Each pack's files are unchanged, and its runner tests pass
 the host. None uses a unit.
 
 - Lifecycle: its one automation.
+- Knowledge: its tools, the public's help pages and the review reminder.
