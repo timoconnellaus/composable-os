@@ -37,9 +37,11 @@ import {
   PACK_ROLE_FIT,
   PACK_ROLE_OWN,
   PACK_ROLE_PEOPLE,
+  PACK_ROLE_PRIVATE_FILES,
   PACK_ROLE_STAFF_READS,
   PACK_ROLE_TEXTS,
   PACK_ROLE_TODAY,
+  PACK_ROLE_TOOL_READS,
   PACK_ROLE_UPLOADS,
 } from "./pack-roles.ts";
 import { viewColumnOf } from "./records/columns.ts";
@@ -72,6 +74,7 @@ const RECORD_POINT_CALLS: ReadonlySet<string> = new Set([
  */
 const LIMIT_PASSES: ReadonlySet<string> = new Set([
   ...PACK_ROLE_CORE_READS,
+  ...PACK_ROLE_TOOL_READS,
   ...PACK_ROLE_OWN,
   ...PACK_ROLE_TODAY,
   // Anyone's basics (stage 79): `person.basics` holds the limit itself, showing notes only for
@@ -81,6 +84,8 @@ const LIMIT_PASSES: ReadonlySet<string> = new Set([
   ...PACK_ROLE_TEXTS,
   // A waiting upload of the account's own (ADR 0834): it names no record, and never a note.
   ...PACK_ROLE_UPLOADS,
+  // Private files (ADR 2320): the looks-after limit, without which no role reaches them, holds them.
+  ...PACK_ROLE_PRIVATE_FILES,
 ]);
 
 const DAY_MS = 86_400_000;

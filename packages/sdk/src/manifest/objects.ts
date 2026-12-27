@@ -260,6 +260,8 @@ export const objectManifestSchema = z.object({
             .strict(),
         ])
         .optional(),
+      teamWrites: z.boolean().optional(),
+      adults: z.boolean().optional(),
     })
     .strict()
     .optional(),

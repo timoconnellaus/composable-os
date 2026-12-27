@@ -232,6 +232,8 @@ describe("the generic writes are for tools only", () => {
       "order.startHeld",
       "public.get",
       "public.list",
+      // Stage 172 (ADR 2320): whether the caller is an adult to keep a private record for.
+      "record.adultMayKeep",
       // Stage 158 (ADR 2181): when a room can be booked, from a pack's tool (Bookings' roomTimes).
       "rooms.free",
       // Stage 186 (ADR 2460): the certificates a coach shows, from a pack's tool.

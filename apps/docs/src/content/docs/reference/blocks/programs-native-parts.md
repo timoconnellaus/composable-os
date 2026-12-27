@@ -15,9 +15,9 @@ Drawn with dummy data.
 | Skin | native |
 | Pack | [programs](/packs/programs/screens/) |
 | Add it | `cos add programs-native-parts` |
-| Files | `photo-row.tsx`, `photo-tile.tsx`, `LICENSE` |
+| Files | `photo-row.tsx`, `photo-tile.tsx`, `result-form.tsx`, `LICENSE` |
 | Depends on | [native-base](/reference/blocks/native-base/) |
-| Packages | none |
+| Packages | `@composable-os/pack-programs` |
 
 ## Operations it calls
 

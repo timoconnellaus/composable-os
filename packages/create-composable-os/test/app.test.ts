@@ -457,7 +457,8 @@ describe("the app's tabs (stage 141)", () => {
     expect(read("blocks.lock.json")).toContain('"levels-native-mine"');
     expect(read("blocks.lock.json")).toContain('"bookings-native-one-to-ones"');
     expect(read("blocks.lock.json")).toContain('"bookings-native-rooms"');
-    // A doctor's letter, from the phone's camera or files (stage 177), with the words it asks by.
+    // A doctor's letter (stage 177) and the file kept with a body scan (stage 172), from the
+    // phone's camera or files, with the words it asks by.
     expect(read("apps/mobile/package.json")).toContain('"expo-image-picker"');
     // Paying by card in the app (stage 171).
     expect(read("blocks.lock.json")).toContain('"native-pay"');

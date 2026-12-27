@@ -45,6 +45,7 @@ export const COMPONENTS = [
   "kbd",
   "label",
   "let-past",
+  "line-chart",
   "load-more",
   "messages",
   "needs-pick",

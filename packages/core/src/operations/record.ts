@@ -45,6 +45,7 @@ import { visibleTable } from "../visibility/index.ts";
 import { setRecordWriter } from "../visibility/writes.ts";
 import { createRecord } from "./record-create.ts";
 import { objectInfo, objectInfoSchema } from "./record-object-info.ts";
+import { recordAdultMayKeep } from "./record-private.ts";
 import { restoredDocumentRefs } from "./record-references.ts";
 import {
   fromRow,
@@ -448,6 +449,7 @@ export const recordOperations = [
   recordUpdate,
   recordDelete,
   recordUsedBy,
+  recordAdultMayKeep,
   recordRestore,
   recordList,
   schemaObjects,

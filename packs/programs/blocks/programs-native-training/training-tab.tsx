@@ -10,7 +10,8 @@
 // The app gives what only a phone has: `DemoVideo` plays an exercise's video in place (for
 // example expo-video), `onRestDone` and `onHoldDone` buzz (for example expo-haptics), and `kept`
 // is where the member's own workouts are kept on the phone (AsyncStorage, with a key for the
-// signed-in person): with it, closing the app part-way loses nothing.
+// signed-in person): with it, closing the app part-way loses nothing. `files` is its camera, its
+// files and how it sends one (native-photos), for the picture or PDF kept with a body scan.
 
 import { plural } from "@composable-os/client";
 import {
@@ -35,6 +36,7 @@ import {
 } from "../programs-native-own/own-flow.tsx";
 import { GoalSheet, StartSheet } from "../programs-native-own/start-sheet.tsx";
 import { ProgressScreen } from "../programs-native-progress/progress-screen.tsx";
+import type { ScanFiles } from "../programs-native-progress/scans-tab.tsx";
 import { SessionScreen } from "../programs-native-session/session-screen.tsx";
 import { TodayScreen } from "../programs-native-today/today-screen.tsx";
 import type { TrainingViewOwn } from "../programs-native-today/training-view.tsx";
@@ -57,7 +59,7 @@ type At =
   | { on: "workout"; picking: boolean }
   | { on: "saved"; workout: OwnShown; kept: boolean };
 
-type Props = { programs: TrainingHooks; kept?: OwnKept } & Pick<
+type Props = { programs: TrainingHooks; kept?: OwnKept; files?: ScanFiles } & Pick<
   SessionProps,
   "DemoVideo" | "onRestDone" | "onHoldDone" | "defaultRest"
 >;
@@ -83,7 +85,7 @@ function WithOwn({
   return <Tab {...props} own={own} />;
 }
 
-function Tab({ programs, own, kept: _, ...device }: Props & { own: Own | null }) {
+function Tab({ programs, own, kept: _, files, ...device }: Props & { own: Own | null }) {
   const [at, setAt] = useState<At>({ on: "today" });
   const [sheet, setSheet] = useState<"start" | "goal" | null>(null);
   const gymToday = programs.useGymToday();
@@ -149,7 +151,7 @@ function Tab({ programs, own, kept: _, ...device }: Props & { own: Own | null })
         />
       );
     case "progress":
-      return <ProgressScreen programs={programs} onBack={toToday} />;
+      return <ProgressScreen programs={programs} onBack={toToday} files={files} />;
     default:
       return (
         <>
