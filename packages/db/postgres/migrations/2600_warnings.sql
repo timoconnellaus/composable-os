@@ -109,12 +109,13 @@ CREATE INDEX core_warning_mail_person ON core_warning_mail (person_id);
 --    own_until     the end it had before, when it was a break of the member's own: put back after
 --    end_moved_to  the last end asked for in place of `pause_until`, and what came of asking
 --    approval_id   the approval its last call waits for (core_pending_action)
+--    The last three may be there already: 2420 (pauses members ask for) adds the same columns.
 ALTER TABLE core_subscription_change
   ADD COLUMN suspended boolean NOT NULL DEFAULT false,
   ADD COLUMN own_until timestamptz,
-  ADD COLUMN end_moved_to timestamptz,
-  ADD COLUMN move_outcome text COLLATE "C"
+  ADD COLUMN IF NOT EXISTS end_moved_to timestamptz,
+  ADD COLUMN IF NOT EXISTS move_outcome text COLLATE "C"
     CHECK (move_outcome IN ('sent', 'pending', 'unknown', 'refused')),
-  ADD COLUMN approval_id text COLLATE "C";
+  ADD COLUMN IF NOT EXISTS approval_id text COLLATE "C";
 CREATE INDEX core_subscription_change_suspended ON core_subscription_change (subscription_id)
   WHERE suspended;
