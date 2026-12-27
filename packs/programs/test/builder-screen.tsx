@@ -19,13 +19,18 @@ export interface BankExercise {
   measure?: string;
 }
 
+type Answers = boolean | "fails" | "finds";
+
 export interface BuilderScreen {
   /** The program as it is now. */
   layout: () => Layout;
   /** The names of the exercises made in the bank. */
   made: string[];
-  /** Whether the bank answers a search; while it does not, what is asked waits. */
-  answer: (yes: boolean) => Promise<void>;
+  /**
+   * Whether the bank answers. While it does not, what is asked of it waits; "fails": a search
+   * fails; "finds": it finds, and a new exercise waits to be made.
+   */
+  answer: (yes: Answers) => Promise<void>;
   field: (label: string) => HTMLInputElement;
   /** What a button or menu entry of this name does (its words, or its label). */
   press: (name: string) => Promise<void>;
@@ -97,7 +102,8 @@ export async function openBuilder(
   { loads = true, warmups = [] as { id: string; name: string }[] } = {},
 ): Promise<BuilderScreen> {
   const program: Program = { now: start, redraw: () => undefined };
-  let answers = true;
+  let answers: Answers = true;
+  let waiting: (() => void)[] = [];
   const made: string[] = [];
   const idle = { data: undefined, isPending: false, error: null, refetch: async () => undefined };
   const saves = {
@@ -110,6 +116,7 @@ export async function openBuilder(
   const hooks = {
     useBank: (query = "") => {
       if (query && !answers) return { ...idle, isPending: true };
+      if (query && answers === "fails") return { ...idle, error: new Error("offline") };
       const items = bank.filter((e) => e.name.toLowerCase().includes(query.trim().toLowerCase()));
       return { ...idle, data: { items: items.map(row) } };
     },
@@ -120,6 +127,7 @@ export async function openBuilder(
     useAddToBank: () => ({
       ...saves,
       mutateAsync: async (name: string) => {
+        if (answers !== true) await new Promise<void>((done) => waiting.push(done));
         made.push(name);
         bank.push({ id: `ex_made_${made.length}`, name });
         return { id: `ex_made_${made.length}`, name };
@@ -172,7 +180,13 @@ export async function openBuilder(
     made,
     answer: async (yes) => {
       answers = yes;
-      await act(async () => program.redraw());
+      const asked = waiting;
+      if (yes === true) waiting = [];
+      await act(async () => {
+        if (yes === true) for (const go of asked) go();
+        program.redraw();
+      });
+      await settle();
     },
     field: (label) => {
       const found = [...document.querySelectorAll("input")].find(

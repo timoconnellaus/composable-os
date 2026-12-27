@@ -28,6 +28,7 @@ import {
   countAs,
   exercisesIn,
   fillDown,
+  formatLimits,
   type Item,
   isBodyArea,
   isTrainingType,
@@ -39,6 +40,10 @@ import {
   levelRx,
   levelSets,
   libraryState,
+  MAX_BLOCK_ITEMS,
+  MAX_CARD_LEVELS,
+  MAX_SETS,
+  MAX_WARMUP_EXERCISES,
   newPrescription,
   type Prescription,
   type ProgramsHooks,
@@ -99,6 +104,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 import { Badge } from "../ui-badge/badge.tsx";
 import { Button } from "../ui-button/button.tsx";
 import {
@@ -587,11 +593,13 @@ export function SessionBody({
                             changeWords.removed(itemName(item, lookup)),
                           )
                         }
-                        onDuplicate={() =>
-                          onSession(
-                            withCopy(session, at),
-                            changeWords.added(itemName(item, lookup)),
-                          )
+                        onDuplicate={
+                          block.items.length < MAX_BLOCK_ITEMS &&
+                          (() =>
+                            onSession(
+                              withCopy(session, at),
+                              changeWords.added(itemName(item, lookup)),
+                            ))
                         }
                         onReplace={() => searchFor({ replace: at })}
                         replacing={isAdding({ replace: at }) ? search({ replace: at }) : null}
@@ -621,7 +629,7 @@ export function SessionBody({
                 </div>
                 {isAdding({ block: b }) ? (
                   search({ block: b })
-                ) : (
+                ) : block.items.length >= MAX_BLOCK_ITEMS ? null : (
                   <Button
                     variant="ghost"
                     className="self-start text-muted-foreground"
@@ -657,12 +665,12 @@ export function SessionBody({
               .map((id) => lookup.exercise(id))
               .filter((e): e is ExerciseInfo => Boolean(e))}
             onAdd={(item, name, more) => {
-              // The block the last one joined can be gone (an undo while the box stays open): the
+              // The block the last one joined can be gone (an undo while the box stays open) or full: the
               // next one starts a block of its own.
               const gone =
                 "block" in picker &&
                 typeof picker.block === "number" &&
-                !session.blocks[picker.block];
+                (session.blocks[picker.block]?.items.length ?? MAX_BLOCK_ITEMS) >= MAX_BLOCK_ITEMS;
               const to: AddTo = gone ? { block: "new" } : picker;
               const next = withCard(session, to, item);
               onSession(next, changeWords.added(name));
@@ -812,6 +820,7 @@ function BlockHeader({
         <Input
           autoFocus
           className="h-8 w-60 min-w-0 shrink phone:h-11"
+          maxLength={60}
           aria-label={t("gym.programs.builder.blockName", { letter: block.label })}
           defaultValue={block.name ?? ""}
           onBlur={(e) => {
@@ -871,6 +880,7 @@ function BlockHeader({
               <FormatField
                 key={key}
                 field={key}
+                limits={formatLimits(format.kind, key)}
                 value={(format as Record<string, unknown>)[key] as number | undefined}
                 onChange={(value) => {
                   const next = { ...format, [key]: value } as Record<string, unknown>;
@@ -972,32 +982,49 @@ function BlockHeader({
   );
 }
 
-/** One number of a block's settings: its label, and the number typed in. */
+/** One number of a block's settings: its label, and the number typed in, or why it cannot be. */
 function FormatField({
   field,
   value,
+  limits: { min, max, optional },
   onChange,
 }: {
   field: string;
   value: number | undefined;
+  limits: ReturnType<typeof formatLimits>;
   onChange: (value: number | undefined) => void;
 }) {
   const label = t(`gym.programs.builder.format.${field}`);
+  const [text, setText] = useState(String(value ?? ""));
+  const whyId = useId();
+  const typed = text.trim();
+  const n = typed ? Number(typed) : undefined;
+  const taken = n === undefined ? optional : Number.isInteger(n) && n >= min && n <= max;
   return (
-    <div className="flex items-center justify-between gap-3">
-      <span className="text-sm text-muted-foreground">{label}</span>
-      <Input
-        className="h-8 w-20 text-right tabular-nums phone:h-11"
-        inputMode="numeric"
-        aria-label={label}
-        defaultValue={value ?? ""}
-        onBlur={(e) => {
-          const text = e.target.value.trim();
-          const n = Number(text);
-          if (text === "") onChange(undefined);
-          else if (Number.isFinite(n) && n > 0) onChange(Math.round(n));
-        }}
-      />
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-sm text-muted-foreground">{label}</span>
+        <Input
+          className="h-8 w-20 text-right tabular-nums phone:h-11"
+          inputMode="numeric"
+          aria-label={label}
+          aria-invalid={taken ? undefined : true}
+          aria-describedby={taken ? undefined : whyId}
+          value={text}
+          // Said as it is typed: a press outside closes these settings.
+          onChange={(e) => setText(e.target.value)}
+          onFocus={(e) => e.currentTarget.select()}
+          onBlur={() => taken && n !== value && onChange(n)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && taken) e.currentTarget.blur();
+          }}
+        />
+      </div>
+      {taken ? null : (
+        <p id={whyId} role="alert" className="text-xs text-destructive">
+          {t("gym.programs.builder.use.format", { min, max })}
+        </p>
+      )}
     </div>
   );
 }
@@ -1139,7 +1166,8 @@ function CardMenu({
   onChange: (next: Item, label: string) => void;
   onCoachNote: () => void;
   onRemove: () => void;
-  onDuplicate: () => void;
+  /** False: its block is full. */
+  onDuplicate: false | (() => void);
   onReplace: () => void;
   onSaveToLibrary: () => void;
   name: string;
@@ -1178,6 +1206,8 @@ function CardMenu({
             {rounds ? (
               <DropdownMenuCheckboxItem
                 checked={Boolean(p.byRound)}
+                // One set a round, and a card holds no more sets than this.
+                disabled={!p.byRound && rounds > MAX_SETS}
                 onCheckedChange={(on) =>
                   update(
                     changeByRound(p, rounds, on === true),
@@ -1221,7 +1251,7 @@ function CardMenu({
         <DropdownMenuItem onSelect={onReplace}>
           {t("gym.programs.builder.replaceExercise")}
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={onDuplicate}>
+        <DropdownMenuItem disabled={!onDuplicate} onSelect={() => onDuplicate && onDuplicate()}>
           {t("gym.programs.builder.duplicate")}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
@@ -1318,7 +1348,8 @@ function CardView({
   longPress: ReturnType<typeof useLongPress>;
   onChange: (next: Item, label: string) => void;
   onRemove: () => void;
-  onDuplicate: () => void;
+  /** False: its block is full. */
+  onDuplicate: false | (() => void);
   onReplace: () => void;
   replacing: ReactNode;
   onAddLevel: (exercise: ExerciseInfo) => void;
@@ -1413,7 +1444,7 @@ function CardView({
       {library || own ? (
         <LevelTable item={item} name={name} inRounds={rounds !== null} onChange={onChange} />
       ) : null}
-      {own ? (
+      {item.kind === "levels" && item.levels.length < MAX_CARD_LEVELS ? (
         addingLevel ? (
           <ExerciseSearch
             programs={programs}
@@ -1860,7 +1891,7 @@ function SetTable({
   const extras = EXTRAS.filter((k) => has(k) || added.includes(k));
   /** What was typed in a set's cell, taken; or why it cannot be. */
   const take = (column: Counted | Extra, set: number, text: string) => {
-    const typed = readSetText(column, text);
+    const typed = readSetText(column, text, list[set]);
     if ("why" in typed) return typed.why;
     onSets(fillDown(list, set, typed.change));
     return null;
@@ -1870,6 +1901,7 @@ function SetTable({
   // phone, so the row stays inside the page; a fourth scrolls sideways, as any table does.
   const tight = extras.length >= 2;
   const tightCell = tight ? "phone:px-1" : undefined;
+  const [foot, setFoot] = useState<HTMLElement | null>(null);
   return (
     <div className="flex flex-col gap-1 self-stretch">
       <Table data-testid="set-table">
@@ -1943,6 +1975,7 @@ function SetTable({
               <TableCell className={tightCell}>
                 <TypedCell
                   tight={tight}
+                  foot={foot}
                   label={t("gym.programs.builder.setAmount", {
                     n: i + 1,
                     counted: countedWord(counted),
@@ -1955,6 +1988,7 @@ function SetTable({
                 <TableCell key={k} className={tightCell}>
                   <TypedCell
                     tight={tight}
+                    foot={foot}
                     label={t("gym.programs.builder.setColumn", {
                       n: i + 1,
                       column: columnWord(k),
@@ -1969,15 +2003,21 @@ function SetTable({
           ))}
         </TableBody>
       </Table>
-      <Button
-        variant="ghost"
-        size="sm"
-        className="self-start text-muted-foreground max-md:h-11"
-        onClick={() => onSets(addSet(list))}
-      >
-        <PlusIcon aria-hidden />
-        {t("gym.programs.builder.set")}
-      </Button>
+      {/* Its height is its own, whatever is said in it: a press on what is below still lands. */}
+      <div className="flex h-8 items-center gap-2 max-md:h-11" data-testid="set-foot">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="shrink-0 text-muted-foreground max-md:h-11"
+          disabled={list.length >= MAX_SETS}
+          onClick={() => onSets(addSet(list))}
+        >
+          <PlusIcon aria-hidden />
+          {t("gym.programs.builder.set")}
+        </Button>
+        {/* Why a number was refused, the last one's alone when there are more. */}
+        <div className="min-w-0 flex-1 [&>*:not(:last-child)]:sr-only" ref={setFoot} />
+      </div>
     </div>
   );
 }
@@ -1997,12 +2037,13 @@ function amountText(set: SetTarget): string {
   }
 }
 
-/** A cell typed in: read when it is left. What cannot be read stays as typed, with why under it. */
+/** A cell typed in: read when it is left. What cannot be read stays as typed, with why below. */
 function TypedCell({
   label,
   value,
   onCommit,
   tight,
+  foot,
 }: {
   label: string;
   value: string;
@@ -2010,10 +2051,13 @@ function TypedCell({
   onCommit: (text: string) => string | null;
   /** Narrower on a phone: its table has more columns than fit there at full width. */
   tight?: boolean;
+  /** Where its table says why a number was refused. */
+  foot: HTMLElement | null;
 }) {
   const [text, setText] = useState(value);
   const [why, setWhy] = useState<string | null>(null);
   const whyId = useId();
+  const refused = useRef(false);
   const reset = () => {
     setText(value);
     setWhy(null);
@@ -2021,11 +2065,11 @@ function TypedCell({
   // biome-ignore lint/correctness/useExhaustiveDependencies: only another value puts it back
   useEffect(reset, [value]);
   const commit = () => {
-    if (text === value) return setWhy(null);
-    const refused = onCommit(text);
-    setWhy(refused);
+    const said = text === value ? null : onCommit(text);
+    refused.current = said !== null;
+    setWhy(said);
     // Read as what is there already (`8 reps` for 8): shown as that.
-    if (!refused) setText(value);
+    if (!said) setText(value);
   };
   return (
     <>
@@ -2034,7 +2078,8 @@ function TypedCell({
           "h-9 w-24 bg-background font-semibold tabular-nums phone:h-11",
           tight && "phone:w-16 phone:px-2",
         )}
-        {...KEPT_AS_LEFT}
+        // One refused is not in the program: Cmd Z there is the field's, not the last change's.
+        {...(why ? {} : KEPT_AS_LEFT)}
         aria-label={label}
         aria-invalid={why ? true : undefined}
         aria-describedby={why ? whyId : undefined}
@@ -2050,15 +2095,26 @@ function TypedCell({
         }}
         onBlur={commit}
         onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
-          if (e.key === "Enter") e.currentTarget.blur();
+          if (e.key === "Enter") {
+            e.currentTarget.blur();
+            // Refused: the cursor stays, for another.
+            if (refused.current) e.currentTarget.focus();
+          }
           if (e.key === "Escape") reset();
         }}
       />
-      {why ? (
-        <p id={whyId} role="alert" className="mt-1 w-32 whitespace-normal text-xs text-destructive">
-          {why}
-        </p>
-      ) : null}
+      {why && foot
+        ? createPortal(
+            <p
+              id={whyId}
+              role="alert"
+              className="line-clamp-2 text-xs leading-4 whitespace-normal text-destructive"
+            >
+              {t("gym.programs.builder.use.at", { field: label, why })}
+            </p>,
+            foot,
+          )
+        : null}
     </>
   );
 }
@@ -2079,6 +2135,8 @@ function NoteLine({
   autoFocus?: boolean;
   maxLength?: number;
 }) {
+  // As the field holds it, which has one line: only looked at, a note keeps its own lines.
+  const shown = value.replace(/[\r\n]+/g, " ");
   return (
     <div className="flex items-center gap-2 self-stretch text-muted-foreground">
       {icon}
@@ -2090,8 +2148,11 @@ function NoteLine({
         className="h-9 flex-1 border-transparent bg-transparent shadow-none phone:h-11"
         placeholder={label}
         aria-label={label}
-        defaultValue={value}
-        onBlur={(e) => e.target.value.trim() !== value && onCommit(e.target.value)}
+        defaultValue={shown}
+        onBlur={(e) => {
+          const text = e.target.value.trim();
+          if (text !== shown.trim()) onCommit(text);
+        }}
         onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
       />
     </div>
@@ -2249,6 +2310,7 @@ function WarmupCard({
               <Button
                 variant="ghost"
                 className="text-muted-foreground"
+                disabled={exercises.length >= MAX_WARMUP_EXERCISES}
                 onClick={() => setAdding(true)}
               >
                 <PlusIcon aria-hidden />
@@ -2314,7 +2376,10 @@ function ExerciseSearch({
   const add = programs.useAddToBank();
   const q = query.trim().toLowerCase();
   const bank = programs.useBank(query);
-  const exercises = (bank.data?.items ?? []).map(exerciseInfo).slice(0, 8);
+  const found = (bank.data?.items ?? []).map(exerciseInfo);
+  // The one of that very name first, wherever the bank has it.
+  const named = found.find((e) => e.name.trim().toLowerCase() === q);
+  const exercises = (named ? [named, ...found.filter((e) => e !== named)] : found).slice(0, 8);
   // Nothing matches: the closest by a word of what was typed ("Ring muscle-up" finds Ring dip).
   const words = q.split(/\s+/).filter((w) => w.length >= 3);
   const none = Boolean(q) && exercises.length === 0 && words.length > 1;
@@ -2329,22 +2394,28 @@ function ExerciseSearch({
     onPickProgression && q
       ? progressions.filter((p) => p.name.toLowerCase().includes(q)).slice(0, 4)
       : [];
-  const exact = exercises.some((e) => e.name.toLowerCase() === q);
+  const pick = useRef<typeof onPick | null>(onPick);
+  pick.current = onPick;
+  useEffect(
+    () => () => {
+      pick.current = null;
+    },
+    [],
+  );
   const create = async () => {
     const made = await add.mutateAsync(query);
-    onPick({ id: made.id, name: made.name, facts: "", type: null, measure: null });
+    // Into the program as it is by now. Closed since, it is in the bank and nothing is added.
+    pick.current?.({ id: made.id, name: made.name, facts: "", type: null, measure: null });
   };
   // Enter pressed before the bank has answered adds the best of what it finds once it has. It
   // makes nothing: whether the exercise is new was not on the screen yet.
   const [early, setEarly] = useState(false);
   const first = exercises[0];
-  const pick = useRef(onPick);
-  pick.current = onPick;
   useEffect(() => {
-    if (!early || !bank.data) return;
+    if (!early || !(bank.data || bank.error)) return;
     setEarly(false);
-    if (first) pick.current(first);
-  }, [early, bank.data, first]);
+    if (bank.data && first) pick.current?.(first);
+  }, [early, bank.data, bank.error, first]);
   const box = useRef<HTMLDivElement>(null);
   return (
     <div className="flex flex-col gap-2 self-stretch" data-testid="exercise-search" ref={box}>
@@ -2390,7 +2461,7 @@ function ExerciseSearch({
           {exercises.map((e) => (
             <ResultRow key={e.id} name={e.name} facts={e.facts} onPick={() => onPick(e)} />
           ))}
-          {q && !exact ? (
+          {q && !named ? (
             <Pressable
               className="flex min-h-11 items-center gap-3 rounded-md px-2 py-1 hover:bg-muted"
               press={{ onClick: () => void create(), role: "option", disabled: add.isPending }}
@@ -2569,12 +2640,15 @@ function ExercisePicker({
   // Enter pressed before the results for what is typed were in: it adds the best of them when
   // they are, never a row left from the search before.
   const [early, setEarly] = useState<{ more: boolean } | null>(null);
-  const act = useRef({ rows, blank, add, onAdd, onClose });
-  act.current = { rows, blank, add, onAdd, onClose };
+  const act = useRef({ rows, query, add, onAdd, onClose });
+  act.current = { rows, query, add, onAdd, onClose };
   useEffect(() => {
     if (pending || !early) return;
     setEarly(null);
-    const first = act.current.rows[0] ?? act.current.blank;
+    // The one of that very name, else the first. It makes none: that it is new was not shown yet.
+    const { rows, query } = act.current;
+    const name = query.trim().toLowerCase();
+    const first = rows.find((row) => row.name.trim().toLowerCase() === name) ?? rows[0];
     if (first) void act.current.add(first, early.more);
   }, [pending, early]);
   // A press anywhere but the box closes it, and so does opening the Add box (⌘K).

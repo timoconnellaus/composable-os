@@ -4,7 +4,7 @@
 // has answered makes nothing in it.
 import { validateDocument } from "@composable-os/sdk";
 import { afterEach, expect, it } from "vitest";
-import { type Counted, readSetText, type TableColumn } from "../client/class-builder.ts";
+import { type Counted, fillDown, readSetText, type TableColumn } from "../client/class-builder.ts";
 import { LAYOUT_SCHEMA, type Layout, type SetTarget } from "../layout.ts";
 import { type BuilderScreen, cardAt, openBuilder } from "./builder-screen.tsx";
 
@@ -42,9 +42,20 @@ afterEach(() => {
   screen?.close();
   screen = undefined;
 });
-const open = async () => {
-  screen = await openBuilder(program(), bank());
+const open = async (start = program(), exercises = bank()) => {
+  screen = await openBuilder(start, exercises);
   return screen;
+};
+/** The program with something of its first card, or its block, made different. */
+const withCard = (change: object, block: object = {}): Layout => {
+  const layout = program();
+  Object.assign(cardAt(layout), change);
+  Object.assign(layout.weeks[0]?.sessions[0]?.blocks[0] ?? {}, block);
+  return layout;
+};
+const typedIn = async (s: BuilderScreen, label: string, text: string) => {
+  await s.type(s.field(label), text);
+  await s.key("Enter");
 };
 
 it("what is typed takes the place of the number, by Tab or a click", async () => {
@@ -82,7 +93,7 @@ for (const [label, typed, why] of [
     expect(field.value).toBe(typed);
     expect(field.getAttribute("aria-invalid")).toBe("true");
     const said = document.getElementById(field.getAttribute("aria-describedby") ?? "");
-    expect(said?.textContent).toBe(why);
+    expect(said?.textContent).toContain(why);
     // Escape puts the saved one back and takes the words off.
     await s.tab(field);
     await s.key("Escape");
@@ -112,6 +123,135 @@ it("reads a number written with its unit, and a comma for the point", () => {
   expect(read("time", "2 min")).toEqual({ kind: "time", seconds: 120 });
   expect(read("time", "1:75")).toBeNull();
   expect(read("distance", "100001")).toBeNull();
+  // Written in ways that can mean only one thing.
+  expect(read("load", "80.")).toEqual({ load: 80 });
+  expect(read("load", ".5")).toEqual({ load: 0.5 });
+  expect(read("load", ".")).toBeNull();
+  expect(read("time", "2m")).toEqual({ kind: "time", seconds: 120 });
+  expect(read("distance", "30 metres")).toEqual({ kind: "distance", metres: 30 });
+  expect(read("distance", "1,000 m")).toEqual({ kind: "distance", metres: 1000 });
+  expect(read("distance", "1,00")).toBeNull();
+  expect(read("tempo", "3 0 1 0")).toEqual({ tempo: "3010" });
+});
+
+for (const [column, text] of [
+  ["load", "80 5"],
+  ["load", "62 5"],
+  ["percent", "7 5"],
+  ["rpe", "1 0"],
+  ["reps", "8 12"],
+  ["reps", "8 8 8"],
+  ["time", "1 30"],
+  ["time", "30 10"],
+  ["distance", "10 0"],
+  ["tempo", "2-0-10"],
+  ["tempo", "10-1-0"],
+  ["tempo", "1.5-0-1"],
+  ["tempo", "30 10"],
+] as const)
+  it(`does not run ${text} (${column}) together into another number`, () => {
+    expect(readSetText(column, text)).toHaveProperty("why");
+  });
+
+it("why a number is refused is said where it moves nothing below it", async () => {
+  const s = await open();
+  await typedIn(s, "Set 1 Reps", "1200");
+  const said = document.querySelector("[role=alert]");
+  // Beside "+ Set", in a row whose height is its own, never in the table the button is under.
+  expect(said?.closest("table")).toBeNull();
+  expect(said?.closest("[data-testid=set-foot]")?.contains(s.button("Set") ?? null)).toBe(true);
+  expect(said?.textContent).toContain("Set 1 Reps");
+  // A second refused number is said too, and the first is not lost.
+  await typedIn(s, "Set 2 Weight (kg)", "-5");
+  expect(document.querySelectorAll("[role=alert]").length).toBe(2);
+});
+
+it("a refused number keeps the cursor, and its ⌘Z leaves what was changed before alone", async () => {
+  const s = await open();
+  await typedIn(s, "Set 1 Weight (kg)", "70");
+  const field = s.field("Set 1 Reps");
+  await typedIn(s, "Set 1 Reps", "1200");
+  expect(document.activeElement).toBe(field);
+  expect([field.selectionStart, field.selectionEnd]).toEqual([0, 4]);
+  await s.key("z", { meta: true });
+  expect(cardAt(s.layout()).sets[0]).toMatchObject({ load: 70 });
+  // Typed again, it is taken.
+  await typedIn(s, "Set 1 Reps", "6");
+  expect(cardAt(s.layout()).sets[0]).toMatchObject({ reps: 6, load: 70 });
+  expect(field.getAttribute("aria-invalid")).toBeNull();
+});
+
+it("a value the set has no place for is refused, not dropped", async () => {
+  const s = await open(withCard({ sets: [{ kind: "max", of: "reps" }, sets[0]] }));
+  await typedIn(s, "Set 1 Tempo", "3010");
+  expect(s.text()).toContain("Only a set of reps has a tempo.");
+  s.close();
+  const far = await open(withCard({ sets: [{ kind: "distance", metres: 100 }, sets[0]] }));
+  await typedIn(far, "Set 1 % of best", "70");
+  expect(far.text()).toContain("A distance has no % of best.");
+});
+
+it("a time typed over holds keeps the holds", () => {
+  const holds: SetTarget[] = [{ kind: "hold", seconds: 20, holds: 3, rest: 60 }];
+  const read = (text: string) => {
+    const typed = readSetText("time", text, holds[0]);
+    return "why" in typed ? null : fillDown(holds, 0, typed.change)[0];
+  };
+  expect(read("25")).toEqual({ kind: "hold", seconds: 25, holds: 3, rest: 60 });
+  expect(read("11:00")).toBeNull();
+  expect(read("max")).toMatchObject({ kind: "max" });
+});
+
+it("a note with line breaks, only looked at, keeps them", async () => {
+  const s = await open(withCard({ coachNote: { text: "Knees out\nBrace" }, note: "One\nTwo" }));
+  const before = JSON.stringify(s.layout());
+  for (const label of ["Coach note", "Note"]) {
+    const field = [...document.querySelectorAll("input")].find((f) =>
+      f.getAttribute("aria-label")?.startsWith(label),
+    );
+    if (!field) throw new Error(`no ${label}: ${document.body.innerHTML.slice(0, 3000)}`);
+    // As a browser holds it: one line.
+    expect(field.value).not.toContain("\n");
+    await s.tab(field);
+    await s.key("Enter");
+  }
+  expect(JSON.stringify(s.layout())).toBe(before);
+});
+
+it("offers no more sets, rounds or exercises than a program holds", async () => {
+  const full = await open(withCard({ sets: Array.from({ length: 12 }, () => sets[0]) }));
+  await full.press("Set").catch(() => undefined);
+  expect(cardAt(full.layout()).sets.length).toBe(12);
+  full.close();
+  const items = Array.from({ length: 12 }, (_, i) => ({
+    kind: "all",
+    label: `A${i + 1}`,
+    exercises: [{ exercise: "ex_squat", sets }],
+  }));
+  const block = await open(withCard({}, { items }));
+  expect(block.button("Add exercise")).toBeUndefined();
+});
+
+it("a block's setting the host would refuse is said, and never sent", async () => {
+  const start = withCard({}, { format: { kind: "rounds", rounds: 3, rest: 90 } });
+  const s = await open(start);
+  await s.press("3 rounds · 1:30 rest");
+  const rounds = s.field("Rounds");
+  for (const [text, why] of [
+    ["60", "Use 1 to 50."],
+    ["2.5", "Use 1 to 50."],
+  ] as const) {
+    rounds.select();
+    await s.type(rounds, text);
+    expect(s.text()).toContain(why);
+    await s.key("Enter");
+    expect(s.layout()).toEqual(start);
+  }
+  // Rounds cannot be left out; the rest can.
+  rounds.select();
+  await s.type(rounds, "4");
+  await s.key("Enter");
+  expect(s.layout().weeks[0]?.sessions[0]?.blocks[0]?.format).toMatchObject({ rounds: 4 });
 });
 
 it("takes nothing the host would refuse", () => {
@@ -179,4 +319,43 @@ it("Enter once the bank has answered still makes a new one", async () => {
   await search(s, "Sled drag");
   await s.key("Enter");
   expect(s.made).toEqual(["Sled drag"]);
+});
+
+it("Enter adds the exercise of that exact name, not the first that has it in it", async () => {
+  const names = [...bank(), { id: "ex_plain", name: "Squat", measure: "reps" }];
+  const s = await open(program(), names);
+  await search(s, "squat");
+  await s.key("Enter");
+  expect(JSON.stringify(s.layout())).toContain("ex_plain");
+  s.close();
+  const early = await open(program(), names);
+  await early.press("Add exercise");
+  await early.answer(false);
+  await early.type(early.field("Search exercises"), "squat");
+  await early.key("Enter");
+  await early.answer(true);
+  expect(JSON.stringify(early.layout())).toContain("ex_plain");
+});
+
+it("an Enter the bank failed to answer is not kept for later", async () => {
+  const s = await open();
+  await s.press("Add exercise");
+  await s.answer(false);
+  await s.type(s.field("Search exercises"), "weighted chi");
+  await s.key("Enter");
+  await s.answer("fails");
+  await s.answer(true);
+  expect(s.layout()).toEqual(program());
+});
+
+it("a change made while a new exercise is being made is kept", async () => {
+  const s = await open();
+  await search(s, "Sled drag");
+  await s.answer("finds");
+  await s.key("Enter");
+  await typedIn(s, "Set 1 Reps", "5");
+  await s.answer(true);
+  expect(s.made).toEqual(["Sled drag"]);
+  expect(cardAt(s.layout()).sets[0]).toMatchObject({ reps: 5 });
+  expect(JSON.stringify(s.layout())).toContain("ex_made_1");
 });

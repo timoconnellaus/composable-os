@@ -6,6 +6,7 @@
 // list of changes Publish shows. Each returns new values and leaves those given unchanged. None
 // holds a rule the host holds: what a layout may hold is the schema's, and a class program's
 // refusals (a weekday, a load) are `classProblems`, which `programSave` applies.
+import type { DocumentNumberNode, DocumentObjectNode, DocumentUnionNode } from "@composable-os/sdk";
 import { displayRx } from "../display.ts";
 import {
   type Block,
@@ -13,6 +14,7 @@ import {
   type BlockKind,
   type EmptyBlock,
   type Item,
+  LAYOUT_SCHEMA,
   type Layout,
   type Level,
   levelExercises,
@@ -660,6 +662,14 @@ export function blockFacts(block: Pick<Block, "format" | "rounds" | "roundsText"
   }
 }
 
+/** What a block's setting may be, as the layout has it: its least and most, and if it can be empty. */
+export function formatLimits(kind: BlockKind, field: string) {
+  const block = LAYOUT_SCHEMA.defs?.block as DocumentObjectNode;
+  const settings = (block.fields.format as DocumentUnionNode).variants[kind]?.fields[field];
+  const { min = 0, max = 0, optional = false } = settings as DocumentNumberNode;
+  return { min, max, optional };
+}
+
 /** Whether a block is done in rounds: its cards then show one amount a round. */
 export function roundsOf(block: Pick<Block, "format" | "rounds">): number | null {
   const f = block.format;
@@ -718,10 +728,10 @@ export function countAs(set: SetTarget, counted: Counted): SetTarget {
 /** What was typed in a set table's cell: the change it makes, or why it makes none. */
 export type TypedSet = { change: Partial<SetTarget> } | { why: string };
 
-/** A number as a person writes it (`80`, `80.5`, `80,5`), its unit already off; NaN if it is not. */
+/** A number as a person writes it (`80`, `80.5`, `80,5`, `.5`), its unit already off; or NaN. */
 const numberOf = (text: string) => {
-  const m = /^(\d+)(?:[.,](\d{1,2}))?$/.exec(text);
-  return m ? Number(`${m[1]}.${m[2] ?? 0}`) : Number.NaN;
+  const m = /^(\d*)(?:[.,](\d{0,2}))?$/.exec(text);
+  return m && (m[1] || m[2]) ? Number(`${m[1] || 0}.${m[2] || 0}`) : Number.NaN;
 };
 const within = (n: number, min: number, max: number, step: number) =>
   n >= min && n <= max && Number.isInteger(n / step);
@@ -729,13 +739,14 @@ const within = (n: number, min: number, max: number, step: number) =>
 /**
  * What was typed in a card's counted column, read: `8`, `8–12`, `8-12` or `max` for reps; `20`,
  * `0:20`, `20 s`, `2 min` or `max` for time; `30` or `30 m` for distance. Null when it cannot be
- * read, or the host would refuse it (the limits are the layout's own).
+ * read, or the host would refuse it (the limits are the layout's own). A space inside a number is
+ * not read past: `8 12` is no number, never 812.
  */
 export function readAmount(counted: Counted, text: string): Partial<SetTarget> | null {
-  const said = text.trim().toLowerCase().replace(/\s+/g, "");
+  const said = text.trim().toLowerCase();
   if (said === "max") return counted === "distance" ? null : { kind: "max", of: counted };
   if (counted === "reps") {
-    const m = /^(\d+)(?:(?:[–-]|to)(\d+))?(?:reps?)?$/.exec(said);
+    const m = /^(\d+)(?:\s*(?:[–-]|to)\s*(\d+))?\s*(?:reps?)?$/.exec(said);
     if (!m || !within(Number(m[1]), 1, 999, 1)) return null;
     const reps = Number(m[1]);
     if (m[2] === undefined) return { kind: "reps", reps };
@@ -744,7 +755,7 @@ export function readAmount(counted: Counted, text: string): Partial<SetTarget> |
   }
   if (counted === "time") {
     const clock = /^(\d+):([0-5]\d)$/.exec(said);
-    const m = /^(\d+)(s|secs?|seconds?|mins?|minutes?)?$/.exec(said);
+    const m = /^(\d+)\s*(s|secs?|seconds?|m|mins?|minutes?)?$/.exec(said);
     const seconds = clock
       ? Number(clock[1]) * 60 + Number(clock[2])
       : m
@@ -752,35 +763,56 @@ export function readAmount(counted: Counted, text: string): Partial<SetTarget> |
         : Number.NaN;
     return within(seconds, 1, 7200, 1) ? { kind: "time", seconds } : null;
   }
-  const m = /^(\d+)m?$/.exec(said);
-  return m && within(Number(m[1]), 1, 100_000, 1)
-    ? { kind: "distance", metres: Number(m[1]) }
-    : null;
+  const m = /^(\d+|\d{1,3}(?:,\d{3})+)\s*(?:m|met(?:re|er)s?)?$/.exec(said);
+  const metres = Number(m?.[1]?.replaceAll(",", ""));
+  return within(metres, 1, 100_000, 1) ? { kind: "distance", metres } : null;
 }
+
+/** A tempo's four parts, written together (`32X1`) or each apart (`3-2-x-1`); null if it is not. */
+function readTempo(said: string): string | null {
+  // What parts them is the same all through: `1.5-0-1` is three parts, one of them a half.
+  const m = /^([0-9x])(\s*[-–/.]\s*|\s+|)([0-9x])\2([0-9x])\2([0-9x])$/.exec(said);
+  return m ? `${m[1]}${m[3]}${m[4]}${m[5]}`.toUpperCase() : null;
+}
+
+/** The longest one hold of a set can be, in seconds. */
+const LONGEST_HOLD = 600;
 
 /**
  * What was typed in any cell of a set table, read. What the host would refuse is refused here, in
- * words, so that one number never holds up the saving of the rest. An empty cell beside the counted
- * column takes its value off.
+ * words, so that one number never holds up the saving of the rest; and so is what the set (`of`)
+ * has no place for, which would be dropped. An empty cell beside the counted column takes its
+ * value off.
  */
-export function readSetText(column: Counted | TableColumn, text: string): TypedSet {
+export function readSetText(
+  column: Counted | TableColumn,
+  text: string,
+  of?: SetTarget | undefined,
+): TypedSet {
   const why = { why: t(`gym.programs.builder.use.${column}`) };
   if (column === "reps" || column === "time" || column === "distance") {
     const change = readAmount(column, text);
-    return change ? { change } : why;
+    if (change?.kind !== "time" || of?.kind !== "hold") return change ? { change } : why;
+    // A set of holds stays one: the time typed is each hold's.
+    const { seconds } = change as { seconds: number };
+    if (seconds <= LONGEST_HOLD) return { change: { seconds } as Partial<SetTarget> };
+    return of.holds ? { why: t("gym.programs.builder.use.hold") } : { change };
   }
-  const said = text.trim().toLowerCase().replace(/\s+/g, "");
+  const said = text.trim().toLowerCase();
   if (!said) return { change: { [column]: undefined } as Partial<SetTarget> };
   if (column === "tempo") {
-    const tempo = said.replace(/[-–/.]/g, "").toUpperCase();
-    return /^[0-9X]{4}$/.test(tempo) ? { change: { tempo } as Partial<SetTarget> } : why;
+    if (of && of.kind !== "reps") return { why: t("gym.programs.builder.use.tempoReps") };
+    const tempo = readTempo(said);
+    return tempo ? { change: { tempo } as Partial<SetTarget> } : why;
   }
+  if (column === "percent" && of?.kind === "distance")
+    return { why: t("gym.programs.builder.use.percentDistance") };
   const [bare, min, max, step] =
     column === "load"
-      ? ([said.replace(/kgs?$/, ""), 0.25, 1000, 0.25] as const)
+      ? ([said.replace(/\s*kgs?$/, ""), 0.25, 1000, 0.25] as const)
       : column === "percent"
-        ? ([said.replace(/%$/, ""), 30, 110, 0.5] as const)
-        : ([said.replace(/^(rpe|@)/, ""), 1, 10, 0.5] as const);
+        ? ([said.replace(/\s*%$/, ""), 30, 110, 0.5] as const)
+        : ([said.replace(/^(rpe|@)\s*/, ""), 1, 10, 0.5] as const);
   const n = numberOf(bare);
   return within(n, min, max, step) ? { change: { [column]: n } as Partial<SetTarget> } : why;
 }
@@ -827,8 +859,16 @@ export function fillDown(
   });
 }
 
+/** The most sets a card holds, and the most cards a block does. */
+export const MAX_SETS = 12;
+export const MAX_BLOCK_ITEMS = 12;
+/** The most levels a card written here holds, and the most exercises a warm-up does. */
+export const MAX_CARD_LEVELS = 5;
+export const MAX_WARMUP_EXERCISES = 15;
+
 /** A set added under the last, the same as it. */
 export function addSet(sets: readonly SetTarget[]): SetTarget[] {
+  if (sets.length >= MAX_SETS) return sets.map(clone);
   const last = sets.at(-1);
   return last ? [...sets.map(clone), clone(last)] : [{ kind: "reps", reps: 8 }];
 }

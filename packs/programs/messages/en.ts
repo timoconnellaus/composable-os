@@ -1108,11 +1108,17 @@ export const WORDS: Record<string, string> = {
   // At a number in a set table that cannot be read.
   "gym.programs.builder.use.reps": "Use 1 to 999, a range like 8–12, or max.",
   "gym.programs.builder.use.time": "Use a time up to 120:00, like 0:20, or max.",
-  "gym.programs.builder.use.distance": "Use whole metres, 1 to 100000.",
+  "gym.programs.builder.use.distance": "Use whole metres, 1 to 100,000.",
   "gym.programs.builder.use.load": "Use 0.25 to 1000 kg, in steps of 0.25.",
   "gym.programs.builder.use.percent": "Use 30 to 110%, in steps of 0.5.",
   "gym.programs.builder.use.rpe": "Use 1 to 10, in steps of 0.5.",
   "gym.programs.builder.use.tempo": "Use four numbers or X, like 32X1.",
+  "gym.programs.builder.use.hold": "Use a hold up to 10:00, like 0:20.",
+  "gym.programs.builder.use.tempoReps": "Only a set of reps has a tempo.",
+  "gym.programs.builder.use.percentDistance": "A distance has no % of best.",
+  "gym.programs.builder.use.format": "Use {min} to {max}.",
+  // Before it, the set and column it is about.
+  "gym.programs.builder.use.at": "{field}: {why}",
   "gym.programs.builder.show": "Show",
   "gym.programs.builder.theSession": "The session",
   "gym.programs.builder.undo": "Undo",
