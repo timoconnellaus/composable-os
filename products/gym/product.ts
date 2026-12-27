@@ -358,7 +358,7 @@ export const gym = defineProduct({
       { key: "website", label: "Website", icon: "globe", places: ["website", "screens"] },
     ],
     across: ["people", "payments", "reports", "settings"],
-    // The one side menu (ADR 2700), for a gym whose switch is on; the menu above until then.
+    // The menu staff see (ADR 2700). What is above says where each list is and what a role may open.
     sideMenu,
     absorbs: { bookings: "timetable" },
     // What a gym does not have (ADR 1440): Suggested contacts, the companies a business emails

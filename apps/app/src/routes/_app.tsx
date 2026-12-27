@@ -334,7 +334,7 @@ function FullFrame() {
   const { badgeOf } = usePlaceBadges();
   const pagePoint = usePagePoint();
   const tabs = usePlaceTabsShown();
-  const { openPalette, create } = useAppCommands();
+  const { openSearch, create } = useAppCommands();
   const settings = useOp("settings.get", {}, { staleTime: 60_000 });
   const review = useReviewAvailable() ? <ReviewButton /> : undefined;
   return (
@@ -342,7 +342,7 @@ function FullFrame() {
       side={side}
       businessName={settings.data?.orgName}
       searchPlaceholder={searchWords(side, true)}
-      onSearch={openPalette}
+      onSearch={openSearch}
       add={side?.add.length ? <SideAddMenu add={side.add} onCreate={create} /> : undefined}
       build={<BuildLink words={BAR_WORDS} />}
       askAI={ai ? <AssistantButton words={BAR_WORDS} /> : undefined}
@@ -418,8 +418,8 @@ function FullSearch() {
   );
   return (
     <SideSearch
-      open={state.palette}
-      onOpenChange={state.setPalette}
+      open={state.search}
+      onOpenChange={state.setSearch}
       side={side}
       records={searchAdapter}
       others={others}
@@ -449,7 +449,7 @@ function AppOverlays() {
   const state = useAppCommandsState();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
-  useHotkey("mod+k", () => state.setPalette(!state.palette), { global: true });
+  useHotkey("mod+k", () => state.setSearch(!state.search), { global: true });
   useHotkey("?", () => state.setShortcuts(true));
   // `c` creates in context (see createKindFor).
   useHotkey("c", () => {

@@ -23,7 +23,9 @@ async function expectBar(page: Page): Promise<void> {
   await expectNoHorizontalScroll(page);
 }
 
-test("an owner has the main places along the foot, and everything in Menu", async ({ page }) => {
+test("an owner has the main places along the foot, and everything in Menu", {
+  tag: "@phone",
+}, async ({ page }) => {
   await open(page, "/");
   await expectBar(page);
   const { side } = await mine(page);
@@ -93,7 +95,9 @@ test("an owner has the main places along the foot, and everything in Menu", asyn
   await expect(byName(page, "part:page-row")).toHaveAccessibleName("Money");
 });
 
-test("a page's views are a row of buttons a finger presses, under its name", async ({ page }) => {
+test("a page's views are a row of buttons a finger presses, under its name", {
+  tag: "@phone",
+}, async ({ page }) => {
   await open(page, "/page/allBookings");
   await expect(page.locator("main [data-page-title]:visible")).toHaveText("All bookings");
   const views = byName(page, "part:page-views").getByRole("link");
@@ -113,9 +117,9 @@ test("a page's views are a row of buttons a finger presses, under its name", asy
   await expect(page.getByText("This page isn’t here")).toBeVisible();
 });
 
-test("a list of several lists says when more of it could not be read, and keeps what it has", async ({
-  page,
-}) => {
+test("a list of several lists says when more of it could not be read, and keeps what it has", {
+  tag: "@phone",
+}, async ({ page }) => {
   const name = unique("Strength ");
   const type = await made(page, "bookings.classtype", { name });
   const series = () =>
@@ -151,7 +155,7 @@ test("a list of several lists says when more of it could not be read, and keeps 
   await expect(page).toHaveURL(/\/x\/bookings\.series\//);
 });
 
-test("the front desk and a coach have their own bar and menu", async ({
+test("the front desk and a coach have their own bar and menu", { tag: "@phone" }, async ({
   page,
   browser,
   baseURL,

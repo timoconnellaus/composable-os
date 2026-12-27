@@ -102,19 +102,19 @@ export interface Menu {
   /** The places, in menu order. A role's menu is some of these, in this order. */
   places: MenuPlace[];
   /**
-   * The slices (stage 86, ADR 1080), in the order of their links across the top. Left out: no
-   * slices, and the menu is the places alone. Each place is in one slice, or is `landing` or in
-   * `across` (U2). A person who sees one slice gets no links across the top (U29).
+   * The slices (stage 86, ADR 1080), in the product's order. Left out: no slices. They group the
+   * places for Settings and for the names of the app's pages; staff see the side menu (ADR 2700). Each place is in one slice, or is `landing` or in
+   * `across` (U2).
    */
   slices?: MenuSlice[];
-  /** With slices: the place everyone lands on, Today, the first link across the top. */
+  /** With slices: the place everyone lands on, Today. */
   landing?: string;
-  /** With slices: the places across every slice, under each slice's menu (People, Payments). */
+  /** With slices: the places that serve every slice (People, Payments). */
   across?: string[];
   /**
    * The one side menu (ADR 2700): what this menu's places hold, arranged into areas and their
    * pages, for every business of the product. It opens nothing the places do
-   * not. Left out: its businesses keep the menu above.
+   * not. Left out: a plain one, with an area for each place.
    */
   sideMenu?: SideMenu;
   /**

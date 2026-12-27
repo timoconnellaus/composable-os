@@ -51,7 +51,7 @@ import {
   type SideWhere,
   sideAt,
 } from "#/lib/side";
-import { screenNameOf, useSliceWhere, useToday, waitingBySlice } from "#/lib/slices";
+import { screenNameOf, useSliceWhere, useToday, waitingByArea } from "#/lib/slices";
 // A pack's screen draws its head from the base layer's own copy of the page parts, which has its
 // own context: the frame's words reach both.
 import { PageFrameContext as BlockPageFrameContext } from "../../../../../blocks/ui-page-layout/page-layout.tsx";
@@ -564,7 +564,7 @@ export function SideFrame({
   useKeepTrail(side);
   const where = useSideWhere(side);
   const today = useToday();
-  const waiting = waitingBySlice(today.data?.items ?? [], side?.areas ?? []);
+  const waiting = waitingByArea(today.data?.items ?? [], side?.areas ?? []);
   const waitsIn = (area: MySideArea): Waits => {
     const counted = area.pages.map((page) => badgeOf(page)).find((badge) => badge?.count);
     if (counted) return { count: counted.count, some: true };

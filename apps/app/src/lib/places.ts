@@ -1,5 +1,5 @@
 // The caller's menu (stage 79 steps 5 and 6, ADR 1000): `places.mine`, the host's answer, read
-// once per account and shared by the sidebar and a place's tab strip. Nothing here decides what
+// once per account and shared by the side menu and a place's tab strip. Nothing here decides what
 // a person sees; it only finds which place and tab the current page is.
 import type { MyPlaces } from "@composable-os/core";
 import { DEFAULT_GLOSSARY, type Glossary } from "@composable-os/sdk/messages";
@@ -272,7 +272,7 @@ export interface PlaceCommand {
 }
 
 /**
- * What the palette offers to open (stage 79 step 7): every place, every tab of a place of more
+ * What search offers to open (stage 79 step 7): every place, every tab of a place of more
  * than one, and every settings page and set-up list `places.mine` files by place, each by the
  * names it had before. Only what the host gave this person: a coach's are the coach's places.
  */

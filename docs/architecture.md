@@ -709,14 +709,13 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   key maps onto its places (`absorbs`), and the order and labels of record-page tab keys
   (`recordTabs`). It may name the host's own pages its kind of business does not have
   (`without`, [ADR 1440](adr/1440-a-product-leaves-out-a-host-page.md): the gym's Suggested
-  contacts), which the menu puts in no place and the command palette does not offer;
+  contacts), which the menu puts in no place and search does not offer;
   `places.mine` returns their addresses in `leftOut`. A menu may group its places into slices (`slices`, `landing`, `across`; stage 86,
-  ADR 1080), which `places.mine` gives each person and the staff app's frame shows as links across
-  the top (`apps/app/src/components/frame/slice-frame.tsx`). A menu may also have one side menu
-  (`sideMenu`: areas, each with pages; [ADR 2700](adr/2700-one-side-menu-behind-a-switch.md)), which
-  `places.mine` adds as `side` for every client of that product
-  (`packages/core/src/side-menu.ts`); it rearranges the places and opens nothing more, and the app draws
-  it in place of the slices (`apps/app/src/components/frame/side-frame.tsx`, chosen in `useSide`). A
+  ADR 1080), which `places.mine` gives each person: they group Settings and name the app's pages. The
+  menu staff see is the side menu (`sideMenu`: areas, each with pages; [ADR 2700](adr/2700-one-side-menu-behind-a-switch.md)), which
+  `places.mine` gives as `side` (`packages/core/src/side-menu.ts`), a plain one for a product that
+  wrote none; it rearranges the places and opens nothing more, and the app draws it
+  (`apps/app/src/components/frame/side-frame.tsx`). A
   page may join several lists in one, which the app reads and draws at `/page/<page>`
   (`apps/app/src/components/places/mixed-list.tsx`). `gym` (an owner's 19 places in eight
   slices, a coach's 6) and `crm` (no slices) ship; [the products

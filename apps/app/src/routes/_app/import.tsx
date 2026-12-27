@@ -1,5 +1,5 @@
 // CSV import (`/import?object=person|organisation`), reachable from the People and Organisations
-// list menus and the command palette.
+// list menus and search.
 import { createFileRoute } from "@tanstack/react-router";
 import { type ImportObject, ImportWizard } from "#/components/import/import-wizard";
 

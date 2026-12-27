@@ -1,5 +1,4 @@
-// A page among the caller's slices (ADR 1080): what names a page's elements (ADR 1331) and groups
-// what waits on Today. The menu a person sees is the side menu (ADR 2700, lib/side.ts), not
+// A page among the caller's slices (ADR 1080): what names a page's elements (ADR 1331). The menu a person sees is the side menu (ADR 2700, lib/side.ts), not
 // these. All from `places.mine` (the host decides the slices and what each holds for this person)
 // and `today.get` (what waits). Pure, so the rules are tested without a browser; the hooks below
 // read the two answers once, shared with the rest of the app.
@@ -58,23 +57,23 @@ export interface WaitingItem {
 }
 
 /**
- * How much waits in each slice (ADR 1080 decision 2's dot): the `today.get` items that need
+ * How much waits in each area of the side menu: the `today.get` items that need
  * attention, each counted where its pack's places are (`<pack>.<item>`); a count item counts its
- * value, any other one. The host's own items (`host.*`) are Today's, never a slice's.
+ * value, any other one. The host's own items (`host.*`) are Today's, never an area's.
  */
-export function waitingBySlice(
+export function waitingByArea(
   items: readonly WaitingItem[],
-  slices: readonly Pick<MySlice, "key" | "packs">[],
+  areas: readonly Pick<MySlice, "key" | "packs">[],
 ): Map<string, number> {
   const out = new Map<string, number>();
   for (const item of items) {
     if (item.state !== "attention") continue;
     const pack = item.key.split(".")[0];
     if (!pack || pack === "host") continue;
-    const slice = slices.find((s) => s.packs.includes(pack));
-    if (!slice) continue;
+    const area = areas.find((a) => a.packs.includes(pack));
+    if (!area) continue;
     const count = item.format === "count" ? Math.max(1, Math.round(item.value)) : 1;
-    out.set(slice.key, (out.get(slice.key) ?? 0) + count);
+    out.set(area.key, (out.get(area.key) ?? 0) + count);
   }
   return out;
 }

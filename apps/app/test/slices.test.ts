@@ -2,7 +2,7 @@
 // each.
 import { describe, expect, it } from "vitest";
 import { type Place, whereIs } from "../src/lib/places.ts";
-import { type MySlice, type SliceMenu, sliceAt, waitingBySlice } from "../src/lib/slices.ts";
+import { type MySlice, type SliceMenu, sliceAt, waitingByArea } from "../src/lib/slices.ts";
 
 const place = (key: string, label: string, ...routes: string[]): Place => ({
   key,
@@ -78,7 +78,7 @@ describe("where a page is among the slices", () => {
 
 describe("what waits in each slice", () => {
   it("is what needs attention in the slice's packs", () => {
-    const waiting = waitingBySlice(
+    const waiting = waitingByArea(
       [
         { key: "bookings.fullClasses", state: "attention", format: "count", value: 3 },
         { key: "bookings.classesToday", state: "ok", format: "count", value: 7 },
