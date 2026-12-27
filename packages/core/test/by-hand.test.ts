@@ -25,6 +25,7 @@ const MADE_BY_HAND: Record<string, string | { none: string }> = {
   "bookings.class":
     "Add a one-off class | classType, startsAt, endsAt, location, room, staffMember, places",
   "bookings.classtype": "New class type | name, colour",
+  "bookings.classcoach": { none: "added on the class's card on the timetable (classCoachAdd)" },
   "bookings.closure": "New closure | name, fromDate, untilDate, locations, membersReason",
   "bookings.staffmember": "New {term:staffmember} | name, user",
   "bookings.repeat": { none: "set from a class: by the member, or the desk on its page" },
@@ -40,6 +41,7 @@ const MADE_BY_HAND: Record<string, string | { none: string }> = {
   "bookings.roomlength": { none: "set with its room in Rooms set-up (roomSave)" },
   "bookings.roomprice": { none: "set with its room in Rooms set-up (roomSave)" },
   "bookings.servicelength": { none: "set with its service in One to one set-up (oneToOneSave)" },
+  "bookings.stopped": { none: "written when staff press Done on Today (stoppedDone)" },
   "bookings.stream": "New stream | name, colour, icon",
   "bookings.label": "New label | name",
   "bookings.placebell": { none: "turned on and off by the member, on a full class" },

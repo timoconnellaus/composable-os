@@ -29,7 +29,8 @@
         "agesTo",
         "agesIn",
         "needs",
-        "askFirst"
+        "askFirst",
+        "turnUp"
       ]
     },
     "description": "A kind of class (Strength, Yoga, Kids): what a series and its classes are of, with its booking rules when they differ from the organisation's.",
@@ -234,6 +235,128 @@
         "personApproves": true,
         "step": 1,
         "type": "number"
+      },
+      "checkInOpensMinutes": {
+        "byLocation": true,
+        "description": "How long before the start people can check in, and a list can be ticked. Empty: the organisation's setting.",
+        "label": "Check-in opens (minutes before)",
+        "max": 1440,
+        "min": 0,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "checkInClosesMinutes": {
+        "byLocation": true,
+        "description": "How long after the start people can still check themselves in. After it they are sent to the desk. Staff can always tick somebody. Empty: the organisation's setting.",
+        "label": "Check-in closes (minutes after the start)",
+        "max": 1440,
+        "min": 0,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "giveAwayMinutes": {
+        "byLocation": true,
+        "description": "The place of somebody who has not checked in by this long before the start goes to the waitlist by its own rule, and to anyone at the desk. The reminder says so. Empty: the organisation's setting. 0: never.",
+        "label": "Give the place away (minutes before)",
+        "max": 120,
+        "min": 0,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "smallClassFewer": {
+        "byLocation": true,
+        "description": "A class with fewer people booked than this is called off, or staff are asked. Empty: the organisation's setting. 0: never.",
+        "label": "Too few people: fewer than",
+        "max": 100,
+        "min": 0,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "smallClassMinutes": {
+        "byLocation": true,
+        "description": "How long before the start that is looked at. People are told then, never later. Empty: the organisation's setting.",
+        "label": "Too few people: looked at (minutes before)",
+        "max": 10080,
+        "min": 0,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "smallClassThen": {
+        "description": "Whether the host cancels it by itself, or asks staff on Today. Empty: the organisation's setting.",
+        "label": "Too few people: then",
+        "options": [
+          {
+            "label": "ask staff",
+            "value": "ask"
+          },
+          {
+            "label": "cancel it",
+            "value": "cancel"
+          }
+        ],
+        "personApproves": true,
+        "type": "select"
+      },
+      "coachPlaces": {
+        "byLocation": true,
+        "description": "The most people for each {term:staffmember} on a class. Another {term:staffmember} on it adds as many. A class takes no more than its own places. Empty: the organisation's setting. 0: only the class's own places count.",
+        "label": "Places for each {term:staffmember}",
+        "max": 500,
+        "min": 0,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "youngUnder": {
+        "byLocation": true,
+        "description": "Children under this age have a number of their own for each {term:staffmember}. Empty: everyone counts the same.",
+        "label": "Younger children: under (years)",
+        "max": 17,
+        "min": 0,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "youngCoachPlaces": {
+        "byLocation": true,
+        "description": "How many children under that age one {term:staffmember} can look after. A child whose age is not known counts as one of them.",
+        "label": "Younger children for each {term:staffmember}",
+        "max": 100,
+        "min": 1,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "staffPlaces": {
+        "byLocation": true,
+        "description": "Places only staff can book, until they are let go. Empty: the organisation's setting. 0: none.",
+        "label": "Places kept for staff",
+        "max": 500,
+        "min": 0,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "staffPlacesMinutes": {
+        "byLocation": true,
+        "description": "How long before the start places kept for staff are open to everyone. Empty: the organisation's setting.",
+        "label": "Places kept for staff: let go (minutes before)",
+        "max": 10080,
+        "min": 0,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "turnUp": {
+        "description": "Nobody books its classes. They are on the timetable without a button, and staff tick in whoever comes.",
+        "label": "Just turn up",
+        "personApproves": true,
+        "type": "boolean"
       },
       "reminderMinutes": {
         "byLocation": true,
@@ -459,7 +582,8 @@
         "agesTo",
         "agesIn",
         "needs",
-        "askFirst"
+        "askFirst",
+        "turnUp"
       ],
       "when": [
         {
@@ -2380,6 +2504,11 @@
     },
     "plural": "Series",
     "recurring": {
+      "also": {
+        "every": "everyWeek",
+        "object": "classcoach",
+        "on": "class"
+      },
       "cancel": "cancelled",
       "closures": {
         "at": "locations",
@@ -2500,6 +2629,44 @@
           "in": [
             "scheduled"
           ]
+        }
+      },
+      "keeps": {
+        "each": {
+          "also": {
+            "in": [
+              "booked"
+            ],
+            "object": "bookings.classcoach",
+            "on": "class"
+          },
+          "first": "staffMember",
+          "number": {
+            "field": "classType.coachPlaces",
+            "setting": "coachPlaces"
+          },
+          "young": {
+            "number": {
+              "field": "classType.youngCoachPlaces"
+            },
+            "under": {
+              "field": "classType.youngUnder"
+            }
+          }
+        },
+        "staff": {
+          "made": "bookedBy",
+          "number": {
+            "field": "classType.staffPlaces",
+            "setting": "staffPlaces"
+          },
+          "until": {
+            "at": "startsAt",
+            "minutesBefore": {
+              "field": "classType.staffPlacesMinutes",
+              "setting": "staffPlacesMinutes"
+            }
+          }
         }
       },
       "lowAt": 3,
@@ -2674,6 +2841,12 @@
         "readOnly": true,
         "type": "longText"
       },
+      "keepOn": {
+        "description": "Staff said to run it though few are booked: it is never called off for that.",
+        "label": "On whoever comes",
+        "personApproves": true,
+        "type": "boolean"
+      },
       "closed": {
         "expression": "coalesce(state, \"scheduled\") != \"scheduled\"",
         "label": "Closed to {term:customers}",
@@ -2799,6 +2972,48 @@
       "zone": "timezone"
     },
     "states": {
+      "after": [
+        {
+          "at": "startsAt",
+          "from": "scheduled",
+          "ifFewer": {
+            "object": "bookings.booking",
+            "on": "class",
+            "states": [
+              "booked",
+              "attended",
+              "pending"
+            ],
+            "than": {
+              "field": "classType.smallClassFewer",
+              "setting": "smallClassFewer"
+            }
+          },
+          "lateBy": 15,
+          "minutesBefore": {
+            "field": "classType.smallClassMinutes",
+            "setting": "smallClassMinutes"
+          },
+          "sets": {
+            "cancelledReason": "Fewer people booked than the class needs",
+            "membersReason": "Too few people booked"
+          },
+          "to": "cancelled",
+          "unless": [
+            "keepOn",
+            "classType.turnUp"
+          ],
+          "when": [
+            {
+              "field": "classType.smallClassThen",
+              "in": [
+                "cancel"
+              ],
+              "setting": "smallClassThen"
+            }
+          ]
+        }
+      ],
       "field": "state",
       "initial": "scheduled",
       "moves": [
@@ -2834,6 +3049,185 @@
       ]
     },
     "titleField": "title"
+  },
+  "bookings.classcoach": {
+    "description": "A {term:staffmember} on a class beside the one who takes it. While each is on it the class may have more places. Cancelled with the class, or when they are taken off it.",
+    "fields": {
+      "title": {
+        "label": "Title",
+        "type": "text"
+      },
+      "class": {
+        "label": "Class",
+        "required": true,
+        "to": "bookings.class",
+        "type": "relation"
+      },
+      "staffMember": {
+        "label": "{Term:staffmember}",
+        "personApproves": true,
+        "required": true,
+        "to": "bookings.staffmember",
+        "type": "relation"
+      },
+      "classType": {
+        "description": "The class's, copied by the host.",
+        "label": "Class type",
+        "readOnly": true,
+        "to": "bookings.classtype",
+        "type": "relation"
+      },
+      "startsAt": {
+        "description": "The class's, copied by the host.",
+        "label": "Starts",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "endsAt": {
+        "description": "The class's, copied by the host.",
+        "label": "Ends",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "timezone": {
+        "description": "The class's, copied by the host.",
+        "label": "Time zone",
+        "readOnly": true,
+        "type": "timezone"
+      },
+      "everyWeek": {
+        "description": "On the later classes of the same weekly class too, as each is made.",
+        "label": "Every week",
+        "personApproves": true,
+        "type": "boolean"
+      },
+      "state": {
+        "label": "State",
+        "options": [
+          {
+            "label": "On it",
+            "value": "booked"
+          },
+          {
+            "label": "Taken off",
+            "value": "cancelled"
+          }
+        ],
+        "type": "select"
+      }
+    },
+    "icon": "user-plus",
+    "indexes": [
+      [
+        "class"
+      ],
+      [
+        "staffMember",
+        "startsAt"
+      ]
+    ],
+    "label": "Other {term:staffmember} on a class",
+    "navigation": "none",
+    "plural": "Other {term:staffmembers} on classes",
+    "staffed": {
+      "ends": "endsAt",
+      "kind": "classType",
+      "live": [
+        "booked"
+      ],
+      "starts": "startsAt",
+      "timesFrom": "class",
+      "who": {
+        "account": "user",
+        "field": "staffMember"
+      },
+      "zone": "timezone"
+    },
+    "states": {
+      "field": "state",
+      "follows": {
+        "from": [
+          "booked"
+        ],
+        "relation": "class",
+        "when": {
+          "cancelled": "cancelled"
+        }
+      },
+      "initial": "booked",
+      "moves": [
+        {
+          "by": [
+            "host",
+            "staff"
+          ],
+          "final": true,
+          "from": "booked",
+          "to": "cancelled"
+        }
+      ]
+    },
+    "titleDefault": {
+      "from": [
+        "class"
+      ]
+    },
+    "titleField": "title",
+    "unique": [
+      {
+        "fields": [
+          "class",
+          "staffMember"
+        ],
+        "states": [
+          "booked"
+        ]
+      }
+    ]
+  },
+  "bookings.stopped": {
+    "description": "That staff have spoken to a {term:customer} who had not been in for a while, so Today says nothing more until they have come and stopped again.",
+    "fields": {
+      "title": {
+        "label": "Title",
+        "type": "text"
+      },
+      "person": {
+        "label": "{Term:customer}",
+        "required": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "since": {
+        "description": "When they last came, or when their plan began.",
+        "label": "Last came",
+        "required": true,
+        "type": "datetime"
+      }
+    },
+    "icon": "user-check",
+    "indexes": [
+      [
+        "person"
+      ]
+    ],
+    "label": "Stopped coming, dealt with",
+    "navigation": "none",
+    "plural": "Stopped coming, dealt with",
+    "titleDefault": {
+      "from": [
+        "person"
+      ]
+    },
+    "titleField": "title",
+    "unique": [
+      {
+        "fields": [
+          "person",
+          "since"
+        ]
+      }
+    ]
   },
   "bookings.closure": {
     "byHand": {
@@ -2945,7 +3339,8 @@
           "excused",
           "no_show_excused",
           "cancelled_by_us",
-          "moved"
+          "moved",
+          "given_away"
         ],
         "spendIn": [
           "booked"
@@ -2981,9 +3376,11 @@
         "cancelled": "cancelled",
         "cancelled_by_us": "called_off",
         "excused": "cancelled",
+        "given_away": "missed",
         "late_cancelled": "cancelled",
         "no_show": "missed",
         "no_show_excused": "missed",
+        "no_show_given": "missed",
         "pending": "to_pay",
         "waiting": "waiting"
       },
@@ -3011,6 +3408,10 @@
         "year": "freeYearStarts"
       },
       "givesBack": "exemptGivesBack",
+      "gone": {
+        "back": "given_away",
+        "state": "no_show_given"
+      },
       "late": "late_cancelled",
       "missed": "no_show",
       "missedFee": {
@@ -3279,6 +3680,14 @@
           {
             "label": "Expired",
             "value": "expired"
+          },
+          {
+            "label": "Place given away",
+            "value": "given_away"
+          },
+          {
+            "label": "No-show, place given away",
+            "value": "no_show_given"
           }
         ],
         "track": "timeline",
@@ -3455,6 +3864,11 @@
       "note": {
         "label": "Staff note",
         "type": "longText"
+      },
+      "group": {
+        "description": "The group or lane staff put them in, for this class only.",
+        "label": "Group",
+        "type": "text"
       },
       "anywayRules": {
         "description": "What staff let them past when they were booked.",
@@ -3791,6 +4205,27 @@
       "at": "class.startsAt",
       "came": {
         "at": "markedAt",
+        "closes": [
+          {
+            "until": {
+              "at": "class.startsAt",
+              "minutesAfter": {
+                "field": "class.classType.checkInClosesMinutes",
+                "setting": "checkInClosesMinutes"
+              }
+            }
+          },
+          {
+            "madeBefore": true,
+            "until": {
+              "at": "class.startsAt",
+              "minutesBefore": {
+                "field": "class.classType.giveAwayMinutes",
+                "setting": "giveAwayMinutes"
+              }
+            }
+          }
+        ],
         "ends": "class.endsAt",
         "state": "attended"
       },
@@ -3840,7 +4275,8 @@
           "cancelled",
           "excused",
           "no_show_excused",
-          "cancelled_by_us"
+          "cancelled_by_us",
+          "given_away"
         ],
         "title": "class.title"
       },
@@ -3881,6 +4317,44 @@
           ],
           "minutesAfter": 30,
           "to": "no_show"
+        },
+        {
+          "at": "class.startsAt",
+          "from": "booked",
+          "lateBy": 15,
+          "minutesBefore": {
+            "field": "class.classType.giveAwayMinutes",
+            "setting": "giveAwayMinutes"
+          },
+          "sinceBefore": true,
+          "to": "given_away",
+          "when": [
+            {
+              "in": [
+                false
+              ],
+              "setting": "giveAwayCounts"
+            }
+          ]
+        },
+        {
+          "at": "class.startsAt",
+          "from": "booked",
+          "lateBy": 15,
+          "minutesBefore": {
+            "field": "class.classType.giveAwayMinutes",
+            "setting": "giveAwayMinutes"
+          },
+          "sinceBefore": true,
+          "to": "no_show_given",
+          "when": [
+            {
+              "in": [
+                true
+              ],
+              "setting": "giveAwayCounts"
+            }
+          ]
         }
       ],
       "create": {
@@ -3897,7 +4371,8 @@
         },
         "staffOnly": [
           "class.classType.staffOnly",
-          "class.classType.askFirst"
+          "class.classType.askFirst",
+          "class.classType.turnUp"
         ],
         "window": {
           "from": {
@@ -3933,7 +4408,8 @@
           "pending",
           "attended",
           "no_show",
-          "late_cancelled"
+          "late_cancelled",
+          "no_show_given"
         ],
         "relation": "class",
         "when": {
@@ -3965,7 +4441,8 @@
           "from": "waiting",
           "staffOnly": [
             "class.classType.staffOnly",
-            "class.classType.askFirst"
+            "class.classType.askFirst",
+            "class.classType.turnUp"
           ],
           "to": "booked",
           "window": {
@@ -4088,7 +4565,10 @@
           "window": {
             "from": {
               "at": "class.startsAt",
-              "minutesBefore": 60
+              "minutesBefore": {
+                "field": "class.classType.checkInOpensMinutes",
+                "setting": "checkInOpensMinutes"
+              }
             }
           }
         },
@@ -4138,6 +4618,48 @@
           "by": [
             "host"
           ],
+          "from": "booked",
+          "to": "given_away"
+        },
+        {
+          "by": [
+            "host"
+          ],
+          "from": "booked",
+          "to": "no_show_given"
+        },
+        {
+          "by": [
+            "host"
+          ],
+          "from": "no_show_given",
+          "to": "given_away"
+        },
+        {
+          "bindsStaff": true,
+          "by": [
+            "staff"
+          ],
+          "from": [
+            "given_away",
+            "no_show_given"
+          ],
+          "to": "booked",
+          "window": {
+            "from": {
+              "at": "class.startsAt",
+              "minutesBefore": {
+                "field": "class.classType.checkInOpensMinutes",
+                "setting": "checkInOpensMinutes"
+              }
+            },
+            "until": "class.endsAt"
+          }
+        },
+        {
+          "by": [
+            "host"
+          ],
           "final": true,
           "from": [
             "booked",
@@ -4145,7 +4667,8 @@
             "pending",
             "attended",
             "no_show",
-            "late_cancelled"
+            "late_cancelled",
+            "no_show_given"
           ],
           "to": "cancelled_by_us"
         },

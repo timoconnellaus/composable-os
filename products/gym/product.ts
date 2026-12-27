@@ -399,6 +399,9 @@ export const gym = defineProduct({
     leaves: [
       // Who has a class every week is on the class's page and the person's (stage 166).
       "bookings.repeat",
+      // Who else gives a class is on its card, and who has stopped coming is on Today (stage 173).
+      "bookings.classcoach",
+      "bookings.stopped",
       // Plans and passes is the way in to plans, which only its editor makes (ADR 2110).
       "memberships.plan",
       // Offers is a screen, with its editor; a code is made and seen on its offer (stage 170).

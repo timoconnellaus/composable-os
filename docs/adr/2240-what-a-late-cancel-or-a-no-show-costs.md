@@ -49,3 +49,8 @@ see must be the number they pay.
 ## Not done
 
 A rule that differs by the plan somebody holds, and stops counted apart for classes and rooms.
+
+## Amended 2026-12-27: a place given away can be a no-show (stage 173, [ADR 2331](2331-check-in-closes-and-a-place-can-go.md))
+
+`cancelRule.gone` names the state of a no-show whose place went to somebody else, and the state it
+goes to when it is forgiven. It costs what a no-show costs.

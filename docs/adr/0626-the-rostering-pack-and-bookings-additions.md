@@ -207,3 +207,8 @@ they now give. `myBalances` reads the host-verified caller's own, never an accou
 The notices' words stay the host's own, as this ADR's consequences said: each names the pack's
 screen to go to (My time, Time to approve, My time off, Time off), and none names a time, a note,
 a reason or an amount. Nothing in them is pack-specific enough to declare.
+
+## Amended 2026-12-27: the marks on a list (stage 173, [ADR 2334](2334-who-is-here-and-who-has-stopped.md))
+
+A coach also reads, for the classes whose list they may open, who is here for the first time, whose
+birthday it is (never a child's) and who owes money, as yes or no, and how many places are kept.

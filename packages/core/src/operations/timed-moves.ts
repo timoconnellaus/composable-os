@@ -379,6 +379,18 @@ export const stateAfter = defineOperation({
   },
 });
 
+const aheadItem = z.object({
+  id: z.string(),
+  at: z.string().describe("When it is looked at"),
+  to: z.string().describe("The state it is moved to"),
+  needs: z
+    .number()
+    .nullable()
+    .describe("Fewer than this and it is moved, or asked about; null: it needs no number"),
+  has: z.number().nullable(),
+  byItself: z.boolean().describe("False: nothing happens until a person says"),
+});
+
 export const stateAhead = defineOperation({
   name: "state.ahead",
   description:
@@ -392,19 +404,7 @@ export const stateAhead = defineOperation({
     ids: z.array(z.string().min(1).max(64)).min(1).max(200),
   }),
   output: z.object({
-    items: z.array(
-      z.object({
-        id: z.string(),
-        at: z.string().describe("When it is looked at"),
-        to: z.string().describe("The state it is moved to"),
-        needs: z
-          .number()
-          .nullable()
-          .describe("Fewer than this and it is moved, or asked about; null: it needs no number"),
-        has: z.number().nullable(),
-        byItself: z.boolean().describe("False: nothing happens until a person says"),
-      }),
-    ),
+    items: z.array(aheadItem),
   }),
   permission: "records:read",
   risk: "read",
@@ -431,7 +431,7 @@ export const stateAhead = defineOperation({
       .where(first.stateColumn, "in", states)
       .execute()) as Record<string, unknown>[];
     const [org, cache] = [orgReader(ctx.db), readCache()];
-    const items = new Map<string, z.infer<typeof stateAhead.output>["items"][number]>();
+    const items = new Map<string, z.infer<typeof aheadItem>>();
     for (const plan of plans) {
       const { rule } = plan;
       const fewer = rule.ifFewer;

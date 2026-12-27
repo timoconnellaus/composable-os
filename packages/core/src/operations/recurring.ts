@@ -382,7 +382,8 @@ export async function runRecurringDue(
       made += result.made;
       const object = getObject(row.object_type)?.recurring?.generates;
       // Each its own batch: one that cannot be given anybody never holds up the records.
-      for (const id of object ? result.records : []) {
+      for (const id of result.records) {
+        if (!object) break;
         await invoke("recurring.join", { object, id }, ctx).catch((error) =>
           console.error("recurring: nobody else could be put on a record", {
             object,

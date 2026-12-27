@@ -42,3 +42,7 @@ three times.
 
 A visit from a ticked class is at the class's location. Three hours are one visit at each location:
 someone who comes to a second one in that time has come to both.
+
+## Amended 2026-12-27: who has stopped coming (stage 173, [ADR 2334](2334-who-is-here-and-who-has-stopped.md))
+
+`visit.stopped` lists people with a running plan and no visit in so many days.

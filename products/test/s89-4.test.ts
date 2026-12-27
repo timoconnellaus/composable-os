@@ -1299,6 +1299,11 @@ describe("adopted by Bookings and Jobs", () => {
           delete after.fields[field];
         }
       }
+      if (name === "bookings.class") {
+        // Kept on by staff though few have booked, since stage 173 (ADR 2332).
+        expect(after.fields.keepOn).toBeDefined();
+        delete after.fields.keepOn;
+      }
       expect(Object.keys(after.fields), `${name}: fields and their order`).toEqual(
         Object.keys(before.fields as Obj),
       );
@@ -1314,8 +1319,12 @@ describe("adopted by Bookings and Jobs", () => {
       }
       if (name === "bookings.class") {
         // It says which setting shows who is going, since stage 156 (ADR 2160).
-        const { going, ...capacity } = after.capacity;
-        expect(going).toBeDefined();
+        // It keeps places for staff and for each who takes it, and calls itself off when too few
+        // have booked, since stage 173 (ADRs 2332, 2333).
+        const { going, keeps, ...capacity } = after.capacity;
+        expect([going, keeps]).not.toContain(undefined);
+        expect(after.states.after).toHaveLength(1);
+        delete after.states.after;
         after.capacity = capacity;
       }
       expect(behaviour(compared as Obj), name).toEqual(behaviour(before));

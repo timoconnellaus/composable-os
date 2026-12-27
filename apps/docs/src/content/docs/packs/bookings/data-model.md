@@ -47,6 +47,18 @@ A kind of class (Strength, Yoga, Kids): what a series and its classes are of, wi
 | `waitlistWay` | `select` | When a place comes free, it |   | one of `next`, `ask`, `all`; a person's to change | Before the waitlist stops. The next person is booked in without being asked; or is asked, and the place is kept for them while they decide; or everyone waiting is told, and the first to say yes has it. Empty: the organisation's setting. |
 | `answerMinutes` | `number` | Time to say yes (minutes) |   | min 5; max 2880; a person's to change | How long someone asked about a place has to say yes, before the next person is asked. It is never longer than the waitlist itself runs. Empty: the organisation's setting. |
 | `waitlistMost` | `number` | Most on the waitlist |   | min 1; max 200; a person's to change | Once this many are waiting for a class, customers cannot join its waitlist. Staff still can add someone. Empty: the organisation's setting. |
+| `checkInOpensMinutes` | `number` | Check-in opens (minutes before) |   | min 0; max 1440; a person's to change | How long before the start people can check in, and a list can be ticked. Empty: the organisation's setting. |
+| `checkInClosesMinutes` | `number` | Check-in closes (minutes after the start) |   | min 0; max 1440; a person's to change | How long after the start people can still check themselves in. After it they are sent to the desk. Staff can always tick somebody. Empty: the organisation's setting. |
+| `giveAwayMinutes` | `number` | Give the place away (minutes before) |   | min 0; max 120; a person's to change | The place of somebody who has not checked in by this long before the start goes to the waitlist by its own rule, and to anyone at the desk. The reminder says so. Empty: the organisation's setting. 0: never. |
+| `smallClassFewer` | `number` | Too few people: fewer than |   | min 0; max 100; a person's to change | A class with fewer people booked than this is called off, or staff are asked. Empty: the organisation's setting. 0: never. |
+| `smallClassMinutes` | `number` | Too few people: looked at (minutes before) |   | min 0; max 10080; a person's to change | How long before the start that is looked at. People are told then, never later. Empty: the organisation's setting. |
+| `smallClassThen` | `select` | Too few people: then |   | one of `ask`, `cancel`; a person's to change | Whether the host cancels it by itself, or asks staff on Today. Empty: the organisation's setting. |
+| `coachPlaces` | `number` | Places for each staff member |   | min 0; max 500; a person's to change | The most people for each staff member on a class. Another staff member on it adds as many. A class takes no more than its own places. Empty: the organisation's setting. 0: only the class's own places count. |
+| `youngUnder` | `number` | Younger children: under (years) |   | min 0; max 17; a person's to change | Children under this age have a number of their own for each staff member. Empty: everyone counts the same. |
+| `youngCoachPlaces` | `number` | Younger children for each staff member |   | min 1; max 100; a person's to change | How many children under that age one staff member can look after. A child whose age is not known counts as one of them. |
+| `staffPlaces` | `number` | Places kept for staff |   | min 0; max 500; a person's to change | Places only staff can book, until they are let go. Empty: the organisation's setting. 0: none. |
+| `staffPlacesMinutes` | `number` | Places kept for staff: let go (minutes before) |   | min 0; max 10080; a person's to change | How long before the start places kept for staff are open to everyone. Empty: the organisation's setting. |
+| `turnUp` | `boolean` | Just turn up |   | a person's to change | Nobody books its classes. They are on the timetable without a button, and staff tick in whoever comes. |
 | `reminderMinutes` | `number` | Reminder (minutes before) |   | min 0; max 2880; a person's to change | When customers booked into a class are emailed a reminder, at most two days before. Empty: the organisation's setting. |
 | `dropInPrice` | `number` | Drop-in price |   | min 0; max 100000; a person's to change | What one class costs someone paying for it on the website, in the organisation's currency. Empty: the organisation's setting; empty there too, no drop-ins. |
 | `staffOnly` | `boolean` | Booked by staff only |   | a person's to change | Customers cannot book its classes themselves; staff book them in. |
@@ -91,7 +103,8 @@ A kind of class (Strength, Yoga, Kids): what a series and its classes are of, wi
       "agesTo",
       "agesIn",
       "needs",
-      "askFirst"
+      "askFirst",
+      "turnUp"
     ],
     "when": [
       {
@@ -118,7 +131,8 @@ A kind of class (Strength, Yoga, Kids): what a series and its classes are of, wi
       "agesTo",
       "agesIn",
       "needs",
-      "askFirst"
+      "askFirst",
+      "turnUp"
     ]
   },
   "ages": {
@@ -1196,6 +1210,11 @@ One line of the timetable: a class type on chosen weekdays at a local time, from
       "usualStaffMember": "staffMember",
       "places": "places"
     },
+    "also": {
+      "object": "classcoach",
+      "on": "class",
+      "every": "everyWeek"
+    },
     "cancel": "cancelled",
     "ended": {
       "field": "state",
@@ -1269,6 +1288,7 @@ One dated class: made by a series, or a one-off. Customers book its places; its 
 | `changed` | `boolean` | Changed from its series |   | read-only | Moved, or its state changed, by hand: its series no longer changes it. A field changed by hand alone (another staff member that day) stays this class's own, and later changes to its series still reach the rest. |
 | `membersReason` | `text` | What customers read about the cancel |   |   | Shown on the timetable and in the email when the class is cancelled: Mia is away today. |
 | `cancelledReason` | `longText` | Why it was cancelled |   | read-only | The reason staff gave when they cancelled the class, for staff alone: customers read the one above. |
+| `keepOn` | `boolean` | On whoever comes |   | a person's to change | Staff said to run it though few are booked: it is never called off for that. |
 | `closed` | `formula` | Closed to customers |   |   |   |
 
 ### Relations
@@ -1368,6 +1388,44 @@ One dated class: made by a series, or a one-off. Customers book its places; its 
           "scheduled"
         ]
       }
+    },
+    "keeps": {
+      "each": {
+        "number": {
+          "field": "classType.coachPlaces",
+          "setting": "coachPlaces"
+        },
+        "first": "staffMember",
+        "also": {
+          "object": "bookings.classcoach",
+          "on": "class",
+          "in": [
+            "booked"
+          ]
+        },
+        "young": {
+          "under": {
+            "field": "classType.youngUnder"
+          },
+          "number": {
+            "field": "classType.youngCoachPlaces"
+          }
+        }
+      },
+      "staff": {
+        "number": {
+          "field": "classType.staffPlaces",
+          "setting": "staffPlaces"
+        },
+        "until": {
+          "at": "startsAt",
+          "minutesBefore": {
+            "field": "classType.staffPlacesMinutes",
+            "setting": "staffPlacesMinutes"
+          }
+        },
+        "made": "bookedBy"
+      }
     }
   },
   "public": {
@@ -1436,6 +1494,48 @@ One dated class: made by a series, or a one-off. Customers book its places; its 
   "states": {
     "field": "state",
     "initial": "scheduled",
+    "after": [
+      {
+        "from": "scheduled",
+        "to": "cancelled",
+        "at": "startsAt",
+        "minutesBefore": {
+          "field": "classType.smallClassMinutes",
+          "setting": "smallClassMinutes"
+        },
+        "lateBy": 15,
+        "when": [
+          {
+            "field": "classType.smallClassThen",
+            "setting": "smallClassThen",
+            "in": [
+              "cancel"
+            ]
+          }
+        ],
+        "unless": [
+          "keepOn",
+          "classType.turnUp"
+        ],
+        "ifFewer": {
+          "object": "bookings.booking",
+          "on": "class",
+          "states": [
+            "booked",
+            "attended",
+            "pending"
+          ],
+          "than": {
+            "field": "classType.smallClassFewer",
+            "setting": "smallClassFewer"
+          }
+        },
+        "sets": {
+          "membersReason": "Too few people booked",
+          "cancelledReason": "Fewer people booked than the class needs"
+        }
+      }
+    ],
     "moves": [
       {
         "from": "scheduled",
@@ -1463,6 +1563,143 @@ One dated class: made by a series, or a one-off. Customers book its places; its 
       }
     ]
   }
+}
+```
+
+</details>
+
+## Other staff member on a class (`bookings.classcoach`)
+
+A staff member on a class beside the one who takes it. While each is on it the class may have more places. Cancelled with the class, or when they are taken off it.
+
+|  |  |
+| --- | --- |
+| Plural | Other staff members on classes |
+| Title field | `title` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`states`](/reference/behaviours/#states), [`staffed`](/reference/behaviours/#staffed), [`unique`](/reference/behaviours/#unique) |
+| Indexes | `class`; `staffMember, startsAt` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `title` | `text` | Title |   |   |   |
+| `class` | `relation` | Class | yes | to `bookings.class` |   |
+| `staffMember` | `relation` | Staff member | yes | to `bookings.staffmember`; a person's to change |   |
+| `classType` | `relation` | Class type |   | to `bookings.classtype`; read-only | The class's, copied by the host. |
+| `startsAt` | `datetime` | Starts |   | read-only | The class's, copied by the host. |
+| `endsAt` | `datetime` | Ends |   | read-only | The class's, copied by the host. |
+| `timezone` | `timezone` | Time zone |   | read-only | The class's, copied by the host. |
+| `everyWeek` | `boolean` | Every week |   | a person's to change | On the later classes of the same weekly class too, as each is made. |
+| `state` | `select` | State |   | one of `booked`, `cancelled` |   |
+
+### Relations
+
+- `class` → `bookings.class`
+- `staffMember` → `bookings.staffmember`
+- `classType` → `bookings.classtype`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "states": {
+    "field": "state",
+    "initial": "booked",
+    "moves": [
+      {
+        "from": "booked",
+        "to": "cancelled",
+        "by": [
+          "host",
+          "staff"
+        ],
+        "final": true
+      }
+    ],
+    "follows": {
+      "relation": "class",
+      "when": {
+        "cancelled": "cancelled"
+      },
+      "from": [
+        "booked"
+      ]
+    }
+  },
+  "staffed": {
+    "who": {
+      "field": "staffMember",
+      "account": "user"
+    },
+    "starts": "startsAt",
+    "ends": "endsAt",
+    "zone": "timezone",
+    "kind": "classType",
+    "live": [
+      "booked"
+    ],
+    "timesFrom": "class"
+  },
+  "unique": [
+    {
+      "fields": [
+        "class",
+        "staffMember"
+      ],
+      "states": [
+        "booked"
+      ]
+    }
+  ]
+}
+```
+
+</details>
+
+## Stopped coming, dealt with (`bookings.stopped`)
+
+That staff have spoken to a customer who had not been in for a while, so Today says nothing more until they have come and stopped again.
+
+|  |  |
+| --- | --- |
+| Plural | Stopped coming, dealt with |
+| Title field | `title` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`unique`](/reference/behaviours/#unique) |
+| Indexes | `person` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `title` | `text` | Title |   |   |   |
+| `person` | `relation` | Customer | yes | to `person` |   |
+| `since` | `datetime` | Last came | yes |   | When they last came, or when their plan began. |
+
+### Relations
+
+- `person` → `person`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "unique": [
+    {
+      "fields": [
+        "person",
+        "since"
+      ]
+    }
+  ]
 }
 ```
 
@@ -1537,7 +1774,7 @@ One person's place in one class.
 | `title` | `text` | Title |   |   |   |
 | `class` | `relation` | Class | yes | to `bookings.class` |   |
 | `person` | `relation` | Person |   | to `person` |   |
-| `state` | `select` | State |   | one of `booked`, `pending`, `waiting`, `left`, `cancelled`, `late_cancelled`, `excused`, `attended`, `no_show`, `no_show_excused`, `cancelled_by_us`, `moved`, `expired` |   |
+| `state` | `select` | State |   | one of `booked`, `pending`, `waiting`, `left`, `cancelled`, `late_cancelled`, `excused`, `attended`, `no_show`, `no_show_excused`, `cancelled_by_us`, `moved`, `expired`, `given_away`, … |   |
 | `gear` | `document` | Gear |   |   | What they said about each thing they need: their own, borrow or buy. The host writes the names and prices. |
 | `gearDue` | `number` | Gear to pay |   | read-only | What the gear they borrow or buy comes to, worked out by the host. |
 | `gearPaid` | `select` | Gear paid |   | one of `with_booking`, `at_desk`; read-only | Paid with the booking, or at the desk. Empty: nothing paid yet. |
@@ -1555,6 +1792,7 @@ One person's place in one class.
 | `movedFrom` | `relation` | Moved from |   | to `bookings.booking`; read-only | The booking this one replaced when it was moved to this class. |
 | `repeat` | `relation` | Booked every week by |   | to `bookings.repeat`; read-only | The weekly booking that made this one. Empty when it was booked by hand. |
 | `note` | `longText` | Staff note |   |   |   |
+| `group` | `text` | Group |   |   | The group or lane staff put them in, for this class only. |
 | `anywayRules` | `multiSelect` | Let past |   | one of `ages`, `birth_date_needed`, `needs`, `person_on_hold`, `person_limited`, `who_can`, `not_open`, `closed`, `overlap`, `in_row`, `most_in_day`, `most_at_once`; read-only | What staff let them past when they were booked. |
 | `anywayReason` | `text` | Why they were let past |   | read-only | The reason given, if any. |
 | `markedAt` | `datetime` | Attendance marked |   | read-only | When a staff member ticked them as come, or marked them as not come. |
@@ -1642,7 +1880,8 @@ One person's place in one class.
       },
       "staffOnly": [
         "class.classType.staffOnly",
-        "class.classType.askFirst"
+        "class.classType.askFirst",
+        "class.classType.turnUp"
       ],
       "closed": "class.closed"
     },
@@ -1657,7 +1896,8 @@ One person's place in one class.
         "pending",
         "attended",
         "no_show",
-        "late_cancelled"
+        "late_cancelled",
+        "no_show_given"
       ]
     },
     "requests": {
@@ -1719,7 +1959,8 @@ One person's place in one class.
         },
         "staffOnly": [
           "class.classType.staffOnly",
-          "class.classType.askFirst"
+          "class.classType.askFirst",
+          "class.classType.turnUp"
         ]
       },
       {
@@ -1815,7 +2056,10 @@ One person's place in one class.
         "window": {
           "from": {
             "at": "class.startsAt",
-            "minutesBefore": 60
+            "minutesBefore": {
+              "field": "class.classType.checkInOpensMinutes",
+              "setting": "checkInOpensMinutes"
+            }
           }
         },
         "bindsStaff": true
@@ -1863,13 +2107,56 @@ One person's place in one class.
         "final": true
       },
       {
+        "from": "booked",
+        "to": "given_away",
+        "by": [
+          "host"
+        ]
+      },
+      {
+        "from": "booked",
+        "to": "no_show_given",
+        "by": [
+          "host"
+        ]
+      },
+      {
+        "from": "no_show_given",
+        "to": "given_away",
+        "by": [
+          "host"
+        ]
+      },
+      {
+        "from": [
+          "given_away",
+          "no_show_given"
+        ],
+        "to": "booked",
+        "by": [
+          "staff"
+        ],
+        "window": {
+          "from": {
+            "at": "class.startsAt",
+            "minutesBefore": {
+              "field": "class.classType.checkInOpensMinutes",
+              "setting": "checkInOpensMinutes"
+            }
+          },
+          "until": "class.endsAt"
+        },
+        "bindsStaff": true
+      },
+      {
         "from": [
           "booked",
           "waiting",
           "pending",
           "attended",
           "no_show",
-          "late_cancelled"
+          "late_cancelled",
+          "no_show_given"
         ],
         "to": "cancelled_by_us",
         "by": [
@@ -1923,6 +2210,44 @@ One person's place in one class.
         "ifAnyIn": [
           "attended",
           "no_show"
+        ]
+      },
+      {
+        "from": "booked",
+        "to": "given_away",
+        "at": "class.startsAt",
+        "minutesBefore": {
+          "field": "class.classType.giveAwayMinutes",
+          "setting": "giveAwayMinutes"
+        },
+        "lateBy": 15,
+        "sinceBefore": true,
+        "when": [
+          {
+            "setting": "giveAwayCounts",
+            "in": [
+              false
+            ]
+          }
+        ]
+      },
+      {
+        "from": "booked",
+        "to": "no_show_given",
+        "at": "class.startsAt",
+        "minutesBefore": {
+          "field": "class.classType.giveAwayMinutes",
+          "setting": "giveAwayMinutes"
+        },
+        "lateBy": 15,
+        "sinceBefore": true,
+        "when": [
+          {
+            "setting": "giveAwayCounts",
+            "in": [
+              true
+            ]
+          }
         ]
       }
     ]
@@ -1980,7 +2305,28 @@ One person's place in one class.
     "came": {
       "state": "attended",
       "ends": "class.endsAt",
-      "at": "markedAt"
+      "at": "markedAt",
+      "closes": [
+        {
+          "until": {
+            "at": "class.startsAt",
+            "minutesAfter": {
+              "field": "class.classType.checkInClosesMinutes",
+              "setting": "checkInClosesMinutes"
+            }
+          }
+        },
+        {
+          "until": {
+            "at": "class.startsAt",
+            "minutesBefore": {
+              "field": "class.classType.giveAwayMinutes",
+              "setting": "giveAwayMinutes"
+            }
+          },
+          "madeBefore": true
+        }
+      ]
     }
   },
   "claims": {
@@ -2173,7 +2519,8 @@ One person's place in one class.
         "cancelled",
         "excused",
         "no_show_excused",
-        "cancelled_by_us"
+        "cancelled_by_us",
+        "given_away"
       ],
       "price": {
         "field": "class.classType.dropInPrice",
@@ -2210,7 +2557,8 @@ One person's place in one class.
         "excused",
         "no_show_excused",
         "cancelled_by_us",
-        "moved"
+        "moved",
+        "given_away"
       ],
       "at": "class.startsAt",
       "copy": {
@@ -2298,6 +2646,8 @@ One person's place in one class.
       "attended": "came",
       "no_show": "missed",
       "no_show_excused": "missed",
+      "given_away": "missed",
+      "no_show_given": "missed",
       "cancelled": "cancelled",
       "late_cancelled": "cancelled",
       "excused": "cancelled",
@@ -2311,6 +2661,10 @@ One person's place in one class.
     "back": {
       "late": "excused",
       "missed": "no_show_excused"
+    },
+    "gone": {
+      "state": "no_show_given",
+      "back": "given_away"
     },
     "starts": "class.startsAt",
     "ends": "class.endsAt",

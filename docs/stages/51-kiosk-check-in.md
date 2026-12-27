@@ -741,3 +741,9 @@ Steps 4 and 6 are replaced by stage [169](169-getting-in.md): the check-in table
 ([ADR 2293](../adr/2293-the-check-in-tablet-is-the-hosts.md)), so Bookings declares no device role and
 no `doorNow` or `checkInHere`. The tablet's screen, and staff's At the door (called Who's in now), are
 built there. Step 5 was built with the member's app.
+
+## Note (2026-12-27, stage 173)
+
+Step 4's closing setting is built in stage [173](173-on-the-day.md): checking oneself in closes a set
+time after the start, and the tablet then says "Please see the desk"
+([ADR 2331](../adr/2331-check-in-closes-and-a-place-can-go.md)).

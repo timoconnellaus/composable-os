@@ -3463,13 +3463,48 @@ paused) is **passed over**: they stay waiting, first in line, with the reason re
 next is tried. A hold nobody can take goes back to everyone (ADR 0520).
 _Avoid_: upgrade, moving up
 
+### Given away
+
+(Bookings)
+
+A place whose person had not checked in by a set time before the class starts. It goes to the
+waitlist, or to anyone at the desk. It is a **no-show** only where the business says it counts
+(`no_show_given`); otherwise the class goes back on their plan (`given_away`; stage 173, ADR 2331).
+_Avoid_: released, forfeited, bumped
+
+### Kept places
+
+(a capacity's `keeps`)
+
+Places a class has that are not given out now: those past what its coaches can take, and those
+only staff give out until a set time. The host holds them on the counter, so what is left already
+leaves them out. A class with more people than it takes now is **over**; nobody loses a place
+(stage 173, ADR 2333).
+_Avoid_: reserved, buffer
+
+### Just turn up
+
+(a class type)
+
+A class type nobody books. Its classes are on the timetable with no button, and staff tick in
+whoever comes (stage 173).
+_Avoid_: drop-in (somebody who pays for one class), open class
+
+### Walk-in
+
+(Bookings)
+
+Somebody added to a class from its list with no booking, on file or new, and ticked in as they are
+added (stage 173).
+_Avoid_: drop-in
+
 ### Class list
 
 (Bookings)
 
 A class's bookings as its coach sees them (`roster`): each person's name, booked, **ticked**
-(attended), not come or waiting, and who marked it. A coach **ticks** a name from an hour before
-the class; of two ticks at once one is made and the other is told who was first. Nothing on it says
+(attended), not come or waiting, and who marked it. A coach **ticks** a name from when check-in
+opens (an hour before the class to begin with); of two ticks at once one is made and the other is told who was first. Nothing on it says
 what anyone paid with (stage 31, ADR 0553).
 _Avoid_: roll call, register, check-in (Ticketing's word)
 

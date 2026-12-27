@@ -35,7 +35,7 @@ No fields.
 
 ## visit.checkIn
 
-Check a person in: they came, with or without something booked. What they are booked into in the next hour, or are in now, is ticked once its own list is open. Someone the door would stop is refused with what stops them; a person on the staff may let them in anyway, with a reason that is kept. Two check-ins within three hours are one visit. Only a person on the staff can do this.
+Check a person in: they came, with or without something booked. What they are booked into in the next hour, or are in now, is ticked once its own list is open, even after checking in by themselves has closed. Someone the door would stop is refused with what stops them; a person on the staff may let them in anyway, with a reason that is kept. Two check-ins within three hours are one visit. Only a person on the staff can do this.
 
 |  |  |
 | --- | --- |
@@ -52,7 +52,7 @@ Check a person in: they came, with or without something booked. What they are bo
 | `personId` | string | yes | min length 1, max length 64 | The person (per_…) |
 | `location` | string |   | min length 1, max length 64 | The location (loc_…); left out, the main one |
 | `anyway` | object |   |   | Let them in although something stops them. Kept with the visit. |
-| `anyway.rules` | array of `"on_hold"`, `"paused"`, `"no_plan"`, `"not_here"`, `"closed"`, `"plan_hours"`, `"bookings_only"`, `"staffed_only"`, `"needs"`, `"birth_date_needed"`, `"too_young"`, `"sign_alone"`, `"sign"`, `"owing"` | yes | at least 1, at most 14 | The reasons you were shown. Any other still stops them |
+| `anyway.rules` | array of `"on_hold"`, `"paused"`, `"no_plan"`, `"not_here"`, `"closed"`, `"plan_hours"`, `"bookings_only"`, `"checkin_closed"`, `"staffed_only"`, `"needs"`, `"birth_date_needed"`, `"too_young"`, `"sign_alone"`, `"sign"`, `"owing"` | yes | at least 1, at most 15 | The reasons you were shown. Any other still stops them |
 | `anyway.reason` | string | yes | min length 1, max length 300 | Why, in your words |
 
 ### Output
@@ -61,7 +61,7 @@ Check a person in: they came, with or without something booked. What they are bo
 | --- | --- | --- | --- | --- |
 | `result` | `"checked_in"`, `"already"`, `"refused"` | yes |   |   |
 | `reason` | object or null | yes |   |   |
-| `reason.code` | `"on_hold"`, `"paused"`, `"no_plan"`, `"not_here"`, `"closed"`, `"plan_hours"`, `"bookings_only"`, `"staffed_only"`, `"needs"`, `"birth_date_needed"`, `"too_young"`, `"sign_alone"`, `"sign"`, `"owing"` | yes |   |   |
+| `reason.code` | `"on_hold"`, `"paused"`, `"no_plan"`, `"not_here"`, `"closed"`, `"plan_hours"`, `"bookings_only"`, `"checkin_closed"`, `"staffed_only"`, `"needs"`, `"birth_date_needed"`, `"too_young"`, `"sign_alone"`, `"sign"`, `"owing"` | yes |   |   |
 | `reason.label` | string | yes |   | What stops them, in a few words, for staff |
 | `reason.words` | string or null | yes |   | The sentence the person reads; null for an AI |
 | `reason.step` | `"message"`, `"pay"`, `"sign"`, `"birth_date"`, `"book"`, `"plans"`, `"wait"`, `"health"` | yes |   | What puts it right |
@@ -109,6 +109,35 @@ Visits, newest first: with personId one person's, else everyone who came to a lo
 | `items[].passed` | string or null | yes |   | What staff let them past, in a few words |
 | `items[].reason` | string or null | yes |   | Why, as staff said it; null for an AI |
 | `total` | number | yes |   |   |
+
+## visit.stopped
+
+People with a plan running who have not been in for so many days, longest away first, and when they last came (null: not since the plan began). Left out: someone on hold, whose plan is paused, or who is already leaving. Empty until the business has kept visits for that many days. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff` |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `days` | integer | yes | ≥ 1, ≤ 365 | No visit in this many days |
+| `limit` | integer |   | ≥ 1, ≤ 100, default `50` |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `items` | array of object | yes |   |   |
+| `items[].personId` | string | yes |   |   |
+| `items[].name` | string | yes |   |   |
+| `items[].lastAt` | string or null | yes |   |   |
+| `items[].since` | string | yes |   | When they last came, or when the plan began |
+| `items[].days` | number | yes |   | Whole days since then |
+| `items[].plan` | string | yes |   |   |
 
 ## visit.undo
 

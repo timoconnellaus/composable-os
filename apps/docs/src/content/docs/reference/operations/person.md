@@ -1140,6 +1140,36 @@ List live people, one page at a time. Filter with structured filter JSON over pe
 | `items[].updatedAt` | string |   |   |   |
 | `nextCursor` | string or null | yes |   |   |
 
+## person.listMarks
+
+For a list a pack declares (healthNotes on its object: a class's bookings): which of the People on it are here for the first time, have their birthday on the day (never said of a child), and owe money. Yes or no only, never a date or an amount. Pack code only. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff` |
+| Actors | `extension` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `records` | string | yes | min length 1, max length 80 | The calling pack's object (bookings.booking) |
+| `value` | string | yes | min length 1, max length 64 | The list's own record (the class's id) |
+| `at` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z\|([+-](?:[01]\d\|2[0-3]):[0-5]\d)))$` | When the list is for: the class's start |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `marks` | array of object | yes |   |   |
+| `marks[].personId` | string | yes |   |   |
+| `marks[].firstTime` | boolean | yes |   |   |
+| `marks[].birthday` | boolean | yes |   |   |
+| `marks[].owes` | boolean | yes |   |   |
+
 ## person.location.get
 
 A person's home location, and, with `to`, what they would pay with it there. Staff only. Read-only.

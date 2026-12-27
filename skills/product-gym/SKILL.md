@@ -287,6 +287,17 @@ with the front desk see every miss in **Bookings to sort** ("Missed and late" un
 tab, and **Let off** gives the fee, the visit and the count back. Say "late cancel", "no-show", "free one"
 and "let off", never strike, penalty or policy.
 
+**On the day** (stage 173, ADRs 2330 to 2336): Settings → Classes, On the day. When check-in opens (1 hour
+before) and closes (a new gym: 15 minutes after the start); giving away the place of somebody not checked
+in by a set time (off), and whether that is a no-show; a class with too few people, cancelled by itself or
+asked about on Today (off); so many places for each coach, with a number of their own for younger children;
+places kept for staff (none); walk-ins (on); and who has stopped coming (a new gym: 10 days, on Today).
+"Just turn up" is under "Who can book" on a class type. A coach's list shows first time, birthday (never a
+child's), owes money and the health note, and works with no signal once opened. A second coach goes on from
+the class's card, this one only or every week. Say "place", never "spot"; "give the place away", "call it
+off", "walk-in", "Let in". A gym already running connects the "Place given away" message before it turns
+that on.
+
 The members' phone app opens on **Home** and has five tabs along the foot, always these (ADR 2010),
 on the platform's app shell (ADR 1790): **Home** (the next booking, pressed to open it, then the
 three newest posts in the News category; "Nothing booked" with "Book a class" when there is none),
