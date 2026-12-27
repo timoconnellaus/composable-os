@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [community](/packs/community/screens/) |
 | Add it | `cos add community-check` |
 | Files | `check-screen.tsx`, `check-view.tsx`, `LICENSE` |
-| Depends on | [ui-avatar](/reference/blocks/ui-avatar/), [ui-button](/reference/blocks/ui-button/), [ui-dialog](/reference/blocks/ui-dialog/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-item](/reference/blocks/ui-item/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-today](/reference/blocks/ui-today/), [ui-utils](/reference/blocks/ui-utils/) |
+| Depends on | [ui-avatar](/reference/blocks/ui-avatar/), [ui-button](/reference/blocks/ui-button/), [ui-dialog](/reference/blocks/ui-dialog/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-item](/reference/blocks/ui-item/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-page-skeleton](/reference/blocks/ui-page-skeleton/), [ui-today](/reference/blocks/ui-today/), [ui-utils](/reference/blocks/ui-utils/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-community` |
 
 ## Operations it calls
