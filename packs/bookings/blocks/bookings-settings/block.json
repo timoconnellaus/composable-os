@@ -33,6 +33,7 @@
     "ui-field",
     "ui-input",
     "ui-needs-pick",
+    "ui-page-skeleton",
     "ui-select",
     "ui-setting-sentence"
   ],

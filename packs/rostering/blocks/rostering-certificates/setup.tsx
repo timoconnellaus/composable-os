@@ -32,6 +32,7 @@ import { Card } from "../ui-card/card.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { ItemButton, ItemContent, ItemDescription, ItemTitle } from "../ui-item/item.tsx";
 import { PageHeader } from "../ui-page-layout/page-layout.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { SelectItem } from "../ui-select/select.tsx";
 import { SettingChoice, SettingLine } from "../ui-setting-sentence/setting-sentence.tsx";
 import { BackTo, Rows, Said } from "./parts.tsx";
@@ -139,7 +140,10 @@ export function CertificateSetup({ rostering, links }: { rostering: Hooks; links
   const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const [refused, setRefused] = useState<string | null>(null);
-  if (asked.isPending) return <p aria-busy="true">{t("rostering.certificates.loading")}</p>;
+  if (asked.isPending)
+    return (
+      <PageSkeleton shape="form" label={t("rostering.certificates.setup")} className="p-4 sm:p-6" />
+    );
   if (asked.error || !asked.data) {
     return <FieldError>{rosterRefusal(asked.error).message}</FieldError>;
   }

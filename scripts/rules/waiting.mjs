@@ -21,12 +21,7 @@ const HEARD = /^(?:aria-label|accessibilityLabel|accessibilityHint)$/;
 function onlyHeard(node) {
   for (let at = node.parent; at; at = at.parent) {
     if (ts.isJsxAttribute(at)) return HEARD.test(at.name.getText());
-    if (ts.isJsxElement(at)) {
-      const shown = at.openingElement.attributes.properties.find(
-        (p) => ts.isJsxAttribute(p) && p.name.getText() === "className",
-      );
-      if (shown && /\bsr-only\b/.test(shown.getText())) return true;
-    }
+    if (ts.isJsxElement(at) && hiddenFromSight(at)) return true;
   }
   return false;
 }
@@ -43,22 +38,61 @@ function isCode(node) {
   );
 }
 
+/** Whether an element is shown to nobody but a screen reader. */
+function hiddenFromSight(element) {
+  const shown = element.openingElement.attributes.properties.find(
+    (p) => ts.isJsxAttribute(p) && p.name.getText() === "className",
+  );
+  return Boolean(shown && /\bsr-only\b/.test(shown.getText()));
+}
+
+/** Whether an element says it is busy now: `aria-busy` or `aria-busy="true"`, not worked out. */
+function isBusy(element) {
+  return element.openingElement.attributes.properties.some((p) => {
+    if (!ts.isJsxAttribute(p) || p.name.getText() !== "aria-busy") return false;
+    const value = p.initializer;
+    if (!value) return true;
+    if (ts.isStringLiteral(value)) return value.text === "true";
+    return ts.isJsxExpression(value) && value.expression?.kind === ts.SyntaxKind.TrueKeyword;
+  });
+}
+
+/** Whether an element has words of its own, written there or asked for (`t("…")`). */
+function hasWords(element) {
+  return element.children.some(
+    (child) =>
+      (ts.isJsxText(child) && child.text.trim() !== "") ||
+      (ts.isJsxExpression(child) &&
+        child.expression !== undefined &&
+        (ts.isStringLiteralLike(child.expression) ||
+          ts.isTemplateExpression(child.expression) ||
+          ts.isPropertyAccessExpression(child.expression) ||
+          (ts.isCallExpression(child.expression) &&
+            child.expression.expression.getText() === "t"))),
+  );
+}
+
 /** The waiting words one file shows: `{ line, say }`. */
 export function waitingIn(file, source) {
-  if (!NEAR.test(source)) return [];
+  if (!NEAR.test(source) && !source.includes("aria-busy")) return [];
   const kind = file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
   const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, kind);
   const found = [];
+  const add = (node, say) => {
+    const line = tree.getLineAndCharacterOfPosition(node.getStart()).line + 1;
+    if (!found.some((one) => one.line === line)) found.push({ line, say });
+  };
   const visit = (node) => {
     const words =
       ts.isJsxText(node) || ts.isStringLiteralLike(node) || ts.isTemplateHead(node)
         ? node.text
         : "";
     if (WAITS.test(words) && !isCode(node) && !onlyHeard(node)) {
-      const line = tree.getLineAndCharacterOfPosition(node.getStart()).line + 1;
-      const text = words.trim().replace(/\s+/g, " ").slice(0, 80);
-      found.push({ line, say: `"${text}" is waiting words` });
+      add(node, `"${words.trim().replace(/\s+/g, " ").slice(0, 80)}" is waiting words`);
     }
+    // "Searching…", or words from a pack's messages: whatever they say, a person reads them and waits.
+    if (ts.isJsxElement(node) && isBusy(node) && hasWords(node) && !hiddenFromSight(node))
+      add(node, "words in an element marked aria-busy are waiting words");
     ts.forEachChild(node, visit);
   };
   visit(tree);

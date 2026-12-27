@@ -1,0 +1,15 @@
+{
+  "name": "ui-load-more",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "load-more.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-button",
+    "ui-utils"
+  ],
+  "packages": {}
+}

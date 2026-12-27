@@ -10,6 +10,7 @@ import { Input } from "../ui-input/input.tsx";
 import { ItemSheet } from "../ui-item-sheet/item-sheet.tsx";
 import { PageCount } from "../ui-page-header/page-header.tsx";
 import { PageHeader } from "../ui-page-layout/page-layout.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import {
   Select,
   SelectContent,
@@ -86,7 +87,7 @@ export function Sources({
         actions={<Button onClick={() => setAdding(true)}>Add source</Button>}
       />
       <div className="grid gap-3 p-4 sm:p-6">
-        {sources.isPending && <p aria-busy="true">Loading…</p>}
+        {sources.isPending && <PageSkeleton shape="list" label="sources" />}
         {!sources.isPending && !sources.data && (
           <FieldError>The sources could not be loaded. Try again soon.</FieldError>
         )}

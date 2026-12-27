@@ -52,3 +52,20 @@ test("reads packs' message files, blocks and the apps a client starts from", () 
   ])
     assert.equal(count(source, file), 1, file);
 });
+
+test("refuses words in an element marked busy, whatever they say", () => {
+  for (const source of [
+    'const a = <p aria-busy="true">Searching…</p>;',
+    'const a = <p aria-busy="true">{t("gym.bring.reading")}</p>;',
+    "const a = <p aria-busy>{SAYS.reading}</p>;",
+    'const a = (\n  <p aria-busy="true">\n    {t("gym.bring.reading")}\n  </p>\n);',
+  ])
+    assert.equal(count(source), 1, source);
+  for (const source of [
+    'const a = <div aria-busy="true"><Skeleton /></div>;',
+    "const a = <Button aria-busy={busy}>Save</Button>;",
+    'const a = <ul aria-busy="true">{rows.map(row)}</ul>;',
+    'const a = <span aria-busy="true" className="sr-only">Searching…</span>;',
+  ])
+    assert.equal(count(source), 0, source);
+});

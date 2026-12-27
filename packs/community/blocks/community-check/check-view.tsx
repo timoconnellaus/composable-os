@@ -25,6 +25,7 @@ import {
   ItemTitle,
 } from "../ui-item/item.tsx";
 import { PageBack, PageBackMark, PageHeader } from "../ui-page-layout/page-layout.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { cn } from "../ui-utils/utils.ts";
 
 export interface CheckRow {
@@ -102,7 +103,7 @@ export function CheckListView({
         {refused ? <FieldError>{refused}</FieldError> : null}
         {rows === null ? (
           refused ? null : (
-            <p aria-busy="true">{t("community.check.loading")}</p>
+            <PageSkeleton shape="list" label={t("community.check.title")} />
           )
         ) : rows.length ? (
           <CheckRows rows={rows} onOpen={onOpen} />

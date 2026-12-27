@@ -1044,8 +1044,9 @@ fetches more keeps its own words while it does.
 **Why:** a word on an empty page says nothing about what is coming, and the page then jumps into
 place around it. A skeleton shows what will be where.
 
-**Check:** a pack's screen names its shape (`screens.<key>.skeleton`): the extension check and the
-app's build refuse one without it. With the host slowed, open the page from the menu, with and
+**Check:** `pnpm lint` refuses waiting words, and any words in an element marked `aria-busy`
+(`scripts/rules/waiting.mjs`); a button that fetches more is `LoadMore`. A pack's screen names its
+shape (`screens.<key>.skeleton`): the extension check and the app's build refuse one without it. With the host slowed, open the page from the menu, with and
 without hovering first.
 
 **Example:** Pipelines opening as columns of grey cards that fill in passes. A page with only

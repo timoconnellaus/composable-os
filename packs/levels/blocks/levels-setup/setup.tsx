@@ -21,6 +21,7 @@ import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { ItemButton, ItemContent, ItemDescription, ItemTitle } from "../ui-item/item.tsx";
 import { PageBack, PageBackMark, PageHeader } from "../ui-page-layout/page-layout.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { LevelsEditor } from "./editor.tsx";
 
 type Hooks = Pick<LevelsHooks, "useSets" | "useSave" | "useRemove" | "usePutBack">;
@@ -82,7 +83,8 @@ export function LevelsSetup({
   const [said, setSaid] = useState<Said | null>(null);
   const [failed, setFailed] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
-  if (asked.isPending) return <p aria-busy="true">{t("levels.loading")}</p>;
+  if (asked.isPending)
+    return <PageSkeleton shape="list" label={t("levels.levels")} className="p-4 sm:p-6" />;
   if (asked.error || !asked.data) return <FieldError>{t("levels.notLoaded")}</FieldError>;
   const { sets, classTypes, oneToOnes } = asked.data;
 

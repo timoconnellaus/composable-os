@@ -23,6 +23,7 @@ import { ClassGear } from "../bookings-one-to-one-parts/class-gear.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { ClassListView, type ClassListViewProps } from "./class-list-view.tsx";
 
 type Hooks = Pick<BookingsHooks, "useRoster" | "useMarkAttended" | "useUndoAttended">;
@@ -67,7 +68,8 @@ function TodayClasses({
 }) {
   const timeZone = viewerTimeZone();
   const day = bookings.useDay({ date: todayIn(timeZone), timeZone });
-  if (day.isPending) return <p aria-busy="true">Loading today's classes…</p>;
+  if (day.isPending)
+    return <PageSkeleton inPage shape="list" label="today's classes" className="p-4" />;
   if (day.error || !day.data) return <FieldError>We could not load today's classes.</FieldError>;
   if (!day.data.classes.length) return <EmptyState role="status" title="No classes today." />;
   return (
@@ -205,7 +207,7 @@ export function ClassList({
   const tick = bookings.useMarkAttended();
   const untick = bookings.useUndoAttended();
   const [message, setMessage] = useState<string | null>(null);
-  if (list.isPending) return <p aria-busy="true">Loading the list…</p>;
+  if (list.isPending) return <PageSkeleton shape="list" label="the class list" />;
   if (list.error || !list.data) return <FieldError>We could not load the list.</FieldError>;
   const say = async (done: Promise<MarkResult>) => {
     setMessage(null);

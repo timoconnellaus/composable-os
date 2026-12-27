@@ -82,10 +82,14 @@ function ScreenPage() {
     const box = held.current;
     if (!box) return;
     const look = () => {
-      // Still its skeleton: keep the guess. A screen that opens with nothing to show, or could not
+      // Still its skeleton: keep the guess, or go back to the page's title if the screen before it
+      // had a header of its own. A screen that opens with nothing to show, or could not
       // be loaded, draws no header, so the page has its title.
       const drawn = box.querySelector("[data-screen]");
-      if (!drawn && box.querySelector('[data-slot="page-skeleton"]')) return;
+      if (!drawn && box.querySelector('[data-slot="page-skeleton"]')) {
+        setHeader((was) => (was === "own" ? "waiting" : was));
+        return;
+      }
       setHeader(drawn?.querySelector('[data-slot="page-header"]') ? "own" : "page");
     };
     look();

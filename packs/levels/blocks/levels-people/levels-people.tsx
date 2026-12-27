@@ -14,6 +14,7 @@ import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { ItemButton, ItemContent, ItemDescription, ItemTitle } from "../ui-item/item.tsx";
 import { PageHeader } from "../ui-page-layout/page-layout.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import {
   Select,
   SelectContent,
@@ -82,7 +83,8 @@ export function LevelsPeople({ levels, recordId }: { levels: Hooks; recordId?: s
   const every = sets.data?.sets ?? [];
   const set = every.find((s) => s.id === picked) ?? every[0];
   const asked = levels.usePeople(set?.id ?? null);
-  if (sets.isPending) return <p aria-busy="true">{t("levels.loading")}</p>;
+  if (sets.isPending)
+    return <PageSkeleton shape="list" label={t("levels.levels")} className="p-4 sm:p-6" />;
   if (sets.error || !sets.data) return <FieldError>{t("levels.notLoaded")}</FieldError>;
   const { groups = [], skill = [] } = asked.data ?? {};
   const none = asked.data && !groups.length && !skill.length;
@@ -131,7 +133,7 @@ export function LevelsPeople({ levels, recordId }: { levels: Hooks; recordId?: s
         {set ? null : (
           <EmptyState title={t("levels.noneSetUp")} description={t("levels.noSetsHow")} />
         )}
-        {set && asked.isPending ? <p aria-busy="true">{t("levels.loading")}</p> : null}
+        {set && asked.isPending ? <PageSkeleton shape="list" label={t("levels.levels")} /> : null}
         {asked.error ? <FieldError>{t("levels.notLoaded")}</FieldError> : null}
         {none ? (
           <EmptyState title={t(set?.kind === "skill" ? "levels.nobodySkill" : "levels.nobody")} />

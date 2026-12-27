@@ -10,6 +10,7 @@ import { type PersonHooks, PersonLevelsView } from "../levels-parts/person-view.
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { PageHeader } from "../ui-page-layout/page-layout.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { DockPanel, SideDock } from "../ui-side-dock/side-dock.tsx";
 
 export function ClassLevels({
@@ -22,7 +23,8 @@ export function ClassLevels({
 }) {
   const asked = levels.useClassLevels(classId);
   const [open, setOpen] = useState<{ personId: string; setId: string } | null>(null);
-  if (asked.isPending) return <p aria-busy="true">{t("levels.loading")}</p>;
+  if (asked.isPending)
+    return <PageSkeleton shape="list" label={t("levels.levels")} className="p-4 sm:p-6" />;
   if (asked.error || !asked.data) return <FieldError>{t("levels.notLoaded")}</FieldError>;
   const { class: klass, sets } = asked.data;
   const chosen = sets

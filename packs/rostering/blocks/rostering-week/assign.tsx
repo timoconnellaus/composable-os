@@ -27,6 +27,7 @@ import { Button } from "../ui-button/button.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 
 export type AssignHooks = Pick<
   RosteringHooks,
@@ -159,7 +160,7 @@ export function Assign({
           {done}
         </p>
       ) : null}
-      {candidates.isPending ? <p aria-busy="true">Loading who could take it…</p> : null}
+      {candidates.isPending ? <PageSkeleton inPage shape="list" label="who could take it" /> : null}
       {candidates.error ? (
         <FieldError data-refusal={rosterRefusal(candidates.error).kind}>
           {rosterRefusal(candidates.error).message}

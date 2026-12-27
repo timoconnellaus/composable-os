@@ -16,6 +16,7 @@ import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { ItemButton, ItemContent, ItemDescription, ItemTitle } from "../ui-item/item.tsx";
 import { PageHeader } from "../ui-page-layout/page-layout.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import type { LocationHooks } from "./at-locations.tsx";
 import { blankDraft, type Draft, draftOf } from "./draft.ts";
 import { EditOneToOne } from "./edit.tsx";
@@ -52,11 +53,7 @@ export function OneToOneSetup({ bookings, links }: { bookings: Hooks; links?: Sc
     );
   }
   if (!setup.data) {
-    return (
-      <p aria-busy="true" className="p-4 sm:p-6">
-        {t("gym.oneToOne.loading")}
-      </p>
-    );
+    return <PageSkeleton shape="table" label={t("gym.oneToOne.title")} className="p-4 sm:p-6" />;
   }
   if (draft) {
     return (

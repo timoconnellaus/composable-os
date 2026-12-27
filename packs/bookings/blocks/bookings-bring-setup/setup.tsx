@@ -15,6 +15,7 @@ import { Button } from "../ui-button/button.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { ItemButton, ItemContent, ItemDescription, ItemTitle } from "../ui-item/item.tsx";
 import { PageHeader } from "../ui-page-layout/page-layout.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { SettingChoice } from "../ui-setting-sentence/setting-sentence.tsx";
 import { type DraftGear, GearSheet } from "./gear-sheet.tsx";
 import { PlaceSheet } from "./place-sheet.tsx";
@@ -114,9 +115,7 @@ export function BringSetup({ bookings }: { bookings: Hooks }) {
         </Button>
       </div>
     ) : (
-      <p aria-busy="true" className="p-4 sm:p-6">
-        {t("gym.oneToOne.loading")}
-      </p>
+      <PageSkeleton shape="table" className="p-4 sm:p-6" />
     );
   }
 
