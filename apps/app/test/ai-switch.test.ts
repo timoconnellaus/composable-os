@@ -10,7 +10,7 @@ import {
   resolveActingUser,
 } from "@composable-os/core";
 import { env } from "@composable-os/db/testing/env";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { aiEnvView, judgeOf } from "../src/server/ai.ts";
 import {
   type AssistantHttpEnv,
@@ -70,6 +70,37 @@ const rowsOf = async () =>
       "SELECT (SELECT count(*)::int FROM core_build_message) + (SELECT count(*)::int FROM core_build_turn) AS n",
     )
   )[0]?.n;
+
+/**
+ * No builder turn finishes until it is let go, so a message sent meanwhile always finds one
+ * running. The stand-in model can answer before the next request is in.
+ */
+function unfinishedTurns() {
+  let finish = () => {};
+  const finished = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const ends = new WeakSet<object>();
+  const query = env.DB.query.withPlugin({
+    transformQuery: ({ node, queryId }) => {
+      // The turn's last write: how it ended.
+      if (node.kind === "UpdateQueryNode" && JSON.stringify(node.table).includes("core_build_turn"))
+        ends.add(queryId);
+      return node;
+    },
+    transformResult: async ({ result, queryId }) => {
+      if (ends.has(queryId)) await finished;
+      return result;
+    },
+  });
+  // The handle itself, as the builder's lock is taken on it.
+  const spy = vi.spyOn(env.DB, "query", "get").mockReturnValue(query);
+  onTestFinished(() => {
+    finish();
+    spy.mockRestore();
+  });
+  return finish;
+}
 
 describe("with AI off", () => {
   it.each(["off", "OFF", "no"])(
@@ -147,6 +178,7 @@ describe("with AI off", () => {
           return now;
         },
       });
+      const letFinish = unfinishedTurns();
       const on = { ...withAi("on"), BUILDER: hub } as AppEnv;
       now = then === "gone" ? null : { ...withAi(then), BUILDER: hub };
       const entry = hub.entry("single");
@@ -157,7 +189,11 @@ describe("with AI off", () => {
         principal,
       );
       expect(first.status).toBe(200);
-      const second = await handleBuildTurn(post("/api/build/turn", { text }), on, principal);
+      const second = await handleBuildTurn(
+        post("/api/build/turn", { text }),
+        on,
+        principal,
+      ).finally(letFinish);
       expect(second.status).toBe(202);
       await first.text();
       await vi.waitFor(() => {
