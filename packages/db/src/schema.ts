@@ -5066,6 +5066,8 @@ export interface CoreSubscriptionCheckoutTable {
   leave_terms: Defaulted<string | null>;
   starts_at: Defaulted<Timestamp | null>;
   stops_at: Defaulted<Timestamp | null>;
+  /** Migration 2420 (stage 162): what pausing takes. */
+  pause_terms: Defaulted<string | null>;
 }
 
 /** Migration 0530: a subscription the provider runs and the host mirrors. */
@@ -5119,6 +5121,8 @@ export interface CoreSubscriptionTable {
   starts_at: Defaulted<Timestamp | null>;
   stops_at: Defaulted<Timestamp | null>;
   contract_told: Defaulted<Timestamp | null>;
+  /** Migration 2420 (stage 162): what pausing takes. */
+  pause_terms: Defaulted<string | null>;
 }
 
 /**
@@ -5192,6 +5196,19 @@ export interface CoreSubscriptionChangeTable {
   /** Migration 2410 (stage 161): what leaving takes, a later start and a stop. */
   to_leave_terms: Defaulted<string | null>;
   to_stops_at: Defaulted<Timestamp | null>;
+  /** Migration 2420 (stage 162): the pausing rules changed to, and what a pause was asked for with. */
+  to_pause_terms: Defaulted<string | null>;
+  pause_fee: Defaulted<string | null>;
+  pause_counts: Defaulted<boolean>;
+  pause_special: Defaulted<string | null>;
+  pause_no_end: Defaulted<boolean>;
+  pause_let_past: Defaulted<string | null>;
+  contract_was: Defaulted<Timestamp | null>;
+  contract_to: Defaulted<Timestamp | null>;
+  over_at: Defaulted<Timestamp | null>;
+  end_moved_to: Defaulted<Timestamp | null>;
+  move_outcome: Defaulted<"sent" | "pending" | "unknown" | "refused" | null>;
+  approval_id: Defaulted<string | null>;
 }
 
 /** Migration 2410 (stage 161, ADR 2211): somebody leaving a subscription, from the day they said so. */
@@ -5216,6 +5233,28 @@ export interface CoreSubscriptionLeavingTable {
   call_error: Defaulted<string | null>;
   called_at: Defaulted<Timestamp | null>;
   closed_at: Defaulted<Timestamp | null>;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+/** Migration 2420 (stage 162, ADR 2224): somebody asking staff for a pause. */
+export interface CoreSubscriptionPauseAskTable {
+  id: string;
+  subscription_id: string;
+  person_id: Defaulted<string | null>;
+  state: "asked" | "agreed" | "declined" | "withdrawn";
+  asked_at: Timestamp;
+  asked_by: string;
+  special_id: Defaulted<string | null>;
+  special_title: Defaulted<string | null>;
+  why: Defaulted<string | null>;
+  proof_file: Defaulted<string | null>;
+  from_day: Defaulted<string | null>;
+  until_day: Defaulted<string | null>;
+  change_id: Defaulted<string | null>;
+  decided_by: Defaulted<string | null>;
+  decided_at: Defaulted<Timestamp | null>;
+  answer: Defaulted<string | null>;
   created_at: Timestamp;
   updated_at: Timestamp;
 }
@@ -6572,6 +6611,7 @@ export interface CoreDatabase {
   core_subscription_grant: CoreSubscriptionGrantTable;
   core_subscription_change: CoreSubscriptionChangeTable;
   core_subscription_leaving: CoreSubscriptionLeavingTable;
+  core_subscription_pause_ask: CoreSubscriptionPauseAskTable;
   core_subscription_mail: CoreSubscriptionMailTable;
   core_subscription_cool_off: CoreSubscriptionCoolOffTable;
   core_subscription_cool_off_action: CoreSubscriptionCoolOffActionTable;

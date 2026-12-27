@@ -119,7 +119,11 @@ export async function mayOpen(
     if (caller.kind === "customer") return actsFor(ctx, row.person_id);
     return (await loadRecord(ctx, person, row.person_id)) !== null;
   }
-  if (row.use === "private" && row.object_type === LEAVING_PROOF) return mayOpenProof(ctx, row);
+  if (
+    row.use === "private" &&
+    (row.object_type === LEAVING_PROOF || row.object_type === PAUSE_PROOF)
+  )
+    return mayOpenProof(ctx, row);
   if (row.object_type === HEALTH_LETTER) return mayOpenLetter(ctx, row);
   if (row.object_type === PROOF_CARD.object) {
     const person = getObject("person");
@@ -155,11 +159,15 @@ export async function mayOpen(
 
 /** Where a private file that proves why somebody leaves is kept (ADR 2212): a core row, no pack's. */
 export const LEAVING_PROOF = "subscription_leaving";
+/** And one that proves a special reason to pause (ADR 2224). */
+export const PAUSE_PROOF = "subscription_pause_ask";
 
 /** The rule for a proof: the person it belongs to, and staff who look after subscriptions. */
 async function mayOpenProof(ctx: HandlerContext, row: MemberFileRow): Promise<boolean> {
   const held = await ctx.db
-    .selectFrom("core_subscription_leaving")
+    .selectFrom(
+      row.object_type === PAUSE_PROOF ? "core_subscription_pause_ask" : "core_subscription_leaving",
+    )
     .select("id")
     .where("id", "=", row.record_id ?? "")
     .where("proof_file", "=", row.id)
@@ -171,11 +179,12 @@ async function mayOpenProof(ctx: HandlerContext, row: MemberFileRow): Promise<bo
   return holdsPermission(ctx.user, ctx.permissionGrants, "subscriptions:manage");
 }
 
-/** Puts a private file the caller sent on the leaving it proves, in the calling batch. */
+/** Puts a private file the caller sent on the leaving or the ask it proves, in the calling batch. */
 export async function attachProof(
   ctx: HandlerContext,
-  leavingId: string,
+  recordId: string,
   file: string,
+  object: typeof LEAVING_PROOF | typeof PAUSE_PROOF = LEAVING_PROOF,
 ): Promise<void> {
   const caller = ctx.principal;
   const mine =
@@ -203,8 +212,8 @@ export async function attachProof(
     ctx.db
       .updateTable("core_member_file")
       .set({
-        object_type: LEAVING_PROOF,
-        record_id: leavingId,
+        object_type: object,
+        record_id: recordId,
         field: "proof_file",
         attached_at: ctx.now,
       })

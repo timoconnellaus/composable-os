@@ -9,6 +9,8 @@ const TABLES = [
   // Leaving, and the emails about it (stage 161).
   "core_subscription_leaving",
   "core_subscription_mail",
+  // Asking staff for a pause: about the health of whoever it is for (stage 162).
+  "core_subscription_pause_ask",
 ] as const;
 
 /** Everything owed by the merged Person is owed by the survivor. */

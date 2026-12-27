@@ -92,3 +92,10 @@ first period's order is not flagged when it is at most the price.
 - **A refused pause whose schedule cannot then be released** is an unknown outcome, not a refusal:
   the schedule may still be attached; the host keeps the pause asked for, and staff withdraw it.
 - A late paused read, for a pause that lapsed meanwhile, is followed as that pause (ADR 0530).
+
+## Amended 2026-12-27 (stage 162)
+Members pause by themselves where the plan says so ([ADR 2221](2221-a-member-pauses-by-themselves-inside-the-rules.md)),
+inside rules kept from when they joined ([ADR 2220](2220-what-pausing-takes-is-kept-on-the-subscription.md)).
+A pause can cost something ([ADR 2222](2222-a-pauses-fee.md)) and moves a contract's end
+([ADR 2223](2223-a-pause-moves-the-contracts-end.md)). A pause that is running can be made longer without
+ending it. A plan that says nothing new is paused by staff only, for free, as here.

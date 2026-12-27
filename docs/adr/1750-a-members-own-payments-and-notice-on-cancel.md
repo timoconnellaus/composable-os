@@ -68,3 +68,8 @@ Decision 2 is replaced by [ADR 2210](2210-what-leaving-takes-is-kept-on-the-subs
 months or payments. A new plan starts at 14 days, and a plan already on sale stays at none. It is still
 the notice in force when somebody joined that binds them. It is switched off until a person turns it on,
 because no lawyer has looked at it.
+
+## Amended 2026-12-27 (stage 162)
+Question 2 is answered. A member may pause by themselves when the plan says so, which a new plan does and
+a plan already on sale does not until the business changes it
+([ADR 2221](2221-a-member-pauses-by-themselves-inside-the-rules.md)).

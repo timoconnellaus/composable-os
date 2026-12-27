@@ -16,6 +16,7 @@ import type {
   GivesManifest,
   PersonRulesManifest,
   PlanLeavingSpec,
+  PlanPausingSpec,
   WorksAtManifest,
 } from "@composable-os/sdk";
 
@@ -821,6 +822,8 @@ export interface SellableDefinition {
         joiningFees?: JoiningFeesDefinition | undefined;
         /** What leaving takes (ADR 2210): the settings and the plan's own fields. */
         leaving?: PlanLeavingSpec | undefined;
+        /** What pausing takes (ADR 2220): the plan's own fields, and `reasons.object` as above. */
+        pausing?: PlanPausingSpec | undefined;
         /** One payment day for everybody (ADR 2112): the settings and the plan's own fields. */
         payDay?:
           | { settings: PayDayFieldsDefinition; plan?: PayDayFieldsDefinition | undefined }
@@ -875,6 +878,8 @@ export interface PlanPricesDefinition {
   contract?: string | undefined;
   stops?: string | undefined;
   leaveAmount?: string | undefined;
+  /** This price's own pausing (ADR 2220). */
+  pause?: { rule: string; max: string; most: string; amount: string } | undefined;
 }
 
 /** Where a plan's joining fees are (ADR 2200): the SDK's JoiningFeesSpec, `object` as above. */

@@ -87,6 +87,8 @@ export const ID_PREFIXES = {
   /** Somebody leaving a subscription, and an email about its terms (stage 161, ADR 2212). */
   subscriptionLeaving: "sbl",
   subscriptionMail: "sbm",
+  /** Somebody asking staff for a pause (stage 162, ADR 2224). */
+  subscriptionPauseAsk: "sbk",
   /** A native app's signed-in session on the HTTP surface (stage 23, ADR 0419). */
   deviceSession: "dvs",
   /** A change of a customer account's sign-in address, waiting for its code (stage 48, ADR 0712). */

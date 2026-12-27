@@ -42,3 +42,7 @@ webhook is delivered.
 ## Not done
 
 Money off a next payment (a negative amount) and paying one amount in several parts.
+
+## Amended 2026-12-27 (stage 162)
+A pause's fee waits on a subscription that is paused, and is given to the provider before it starts
+again ([ADR 2222](2222-a-pauses-fee.md)).

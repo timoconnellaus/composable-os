@@ -1614,6 +1614,23 @@ function sellableDefinition(object: ObjectState, own: FieldState[]): ObjectDefin
                 }
               : {}),
             ...(declared.recurring.leaving ? { leaving: declared.recurring.leaving } : {}),
+            ...(declared.recurring.pausing
+              ? {
+                  pausing: {
+                    plan: { ...declared.recurring.pausing.plan },
+                    ...(declared.recurring.pausing.reasons
+                      ? {
+                          reasons: {
+                            ...declared.recurring.pausing.reasons,
+                            object: declared.recurring.pausing.reasons.object.includes(".")
+                              ? declared.recurring.pausing.reasons.object
+                              : `${object.extensionId}.${declared.recurring.pausing.reasons.object}`,
+                          },
+                        }
+                      : {}),
+                  },
+                }
+              : {}),
             ...(declared.recurring.payDay ? { payDay: { ...declared.recurring.payDay } } : {}),
             ...(declared.recurring.tooOld ? { tooOld: { ...declared.recurring.tooOld } } : {}),
             ...(declared.recurring.grants
