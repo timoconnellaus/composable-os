@@ -68,6 +68,16 @@ function soonest(s: PauseStanding, terms: PauseTerms): Day {
   return terms.starts === "payment" ? (facts.payments.find((p) => p >= day) ?? day) : day;
 }
 
+/** The rule that keeps the soonest day from being today, said to the person; null when it is today. */
+function soonestWhy(s: PauseStanding, terms: PauseTerms): string | null {
+  const { today } = s.facts;
+  if (soonest(s, terms) <= today) return null;
+  const span = { from: today, back: plusUnits(today, terms.unit, Math.max(1, terms.min)) };
+  const rule = rulesBroken(s, terms, span).find((r) => STARTS.has(r));
+  return rule ? refusalOf(s, terms, span, rule).message : null;
+}
+const STARTS: ReadonlySet<string> = new Set(["pause_first", "pause_notice", "pause_day"]);
+
 export async function pausingAnswer(
   ctx: HandlerContext,
   row: SubscriptionRow,
@@ -153,6 +163,7 @@ export async function pausingAnswer(
     canAsk:
       canAsk && own !== null && own.who !== "staff" && (own.who === "ask" || s.reasons.length > 0),
     soonest: dateOf(terms ? soonest(s, terms) : facts.today),
+    soonestWhy: terms && !stopped ? soonestWhy(s, terms) : null,
     latest: dateOf(facts.today + LOOK_AHEAD_DAYS),
     paymentDays: facts.payments.slice(0, 60).map(dateOf),
     startsOn: dateOf(from),

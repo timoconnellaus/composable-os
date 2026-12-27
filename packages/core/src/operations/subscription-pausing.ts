@@ -146,6 +146,7 @@ const pausingSchema = z.object({
   reasons: z.array(reason).describe("The special reasons, given by staff"),
   canAsk: z.boolean().describe("Whether the person can ask staff: subscription.pauseAsk"),
   soonest: day.describe("The first day a pause may start"),
+  soonestWhy: z.string().nullable().describe("The rule that makes it later than today, in words"),
   latest: day.describe("The last day one may be planned for"),
   paymentDays: z
     .array(day)

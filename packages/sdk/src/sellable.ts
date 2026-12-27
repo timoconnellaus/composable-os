@@ -393,7 +393,8 @@ export interface RecurringSpec {
  * - `who`: a select of exactly PAUSE_WHO. Empty: staff only, by `pause`'s shortest and longest in days,
  *   free, and none of the rest is read.
  * - `unit`: a select of exactly PAUSE_UNITS, what every length here is counted in (empty: weeks).
- * - `min`, `max`, `step`: numbers: the shortest, the longest, and the steps between (empty: 1).
+ * - `min`, `max`, `step`: numbers: the shortest, the longest, and the steps between them (empty: any
+ *   day between, and whole weeks or months are what is offered).
  * - `mostIn`: a select of exactly PAUSE_MOST_IN; `most`: a number, the longest in one of them all
  *   together; `times`: a number, how many. Empty: no limit.
  * - `notice`: a number, days. Empty: none.

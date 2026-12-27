@@ -1298,6 +1298,30 @@
       "hostInternal": true
     },
     {
+      "name": "subscription.pause",
+      "audiences": ["staff", "customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
+      "name": "subscription.pauseAsk",
+      "audiences": ["customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
+      "name": "subscription.pauseUntil",
+      "audiences": ["staff", "customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
+      "name": "subscription.pausing",
+      "audiences": ["staff", "customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
       "name": "subscription.payments",
       "audiences": ["staff", "customer"],
       "risk": "read",
@@ -1342,6 +1366,12 @@
     {
       "name": "subscription.startInApp",
       "audiences": ["customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
+      "name": "subscription.unpause",
+      "audiences": ["staff", "customer"],
       "risk": "write",
       "hostInternal": true
     },

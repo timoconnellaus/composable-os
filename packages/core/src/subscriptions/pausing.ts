@@ -189,14 +189,12 @@ function judge(
   const who = whoStops(ctx, terms, options);
   if (who) broken.unshift(who);
   const past: readonly string[] = letPast(ctx, options.anyway, PAUSE_ANYWAY);
-  const stops = broken.find((rule) => !past.includes(rule));
+  // A failed payment is the provider's own rule too: nobody goes past it.
+  const failing = s.row.state === "past_due" || s.row.state === "unpaid";
+  const stops = broken.find((rule) => !past.includes(rule) || (rule === "pause_owes" && failing));
   if (stops) throw refuse(s.row, refusalOf(s, terms, span, stops));
   if (!broken.length) return null;
-  const reason = options.anyway?.reason?.trim();
-  if (!reason) {
-    throw new ValidationError("Say why", { field: "anyway", rule: "anyway_reason" });
-  }
-  return JSON.stringify({ rules: broken, reason });
+  return JSON.stringify({ rules: broken, reason: options.anyway?.reason });
 }
 
 /** Whether this caller may start one at all: a plan may leave it to staff, or to special reasons. */
@@ -551,16 +549,16 @@ export async function followPause(
   before: Row,
   read: ProviderSubscription,
   /** The pause this read shows started, or null. */
-  started: ChangeRow | null,
+  begun: ChangeRow | null,
   row: Row,
 ): Promise<Row> {
   const set = (id: string, values: Partial<ChangeRow>) =>
     ctx.write(ctx.db.updateTable("core_subscription_change").set(values).where("id", "=", id));
   if (read.status === "paused") {
-    if (before.state === "paused" || !started?.contract_to || !row.committed_until) return row;
-    set(started.id, { contract_was: row.committed_until });
+    if (before.state === "paused" || !begun?.contract_to || !row.committed_until) return row;
+    set(begun.id, { contract_was: row.committed_until });
     // With no set end, how much later is known when it is over.
-    return started.pause_no_end ? row : { ...row, ...contractColumns(row, started.contract_to) };
+    return begun.pause_no_end ? row : { ...row, ...contractColumns(row, begun.contract_to) };
   }
   // Over for good: nobody waits for an answer about pausing it.
   if (read.status === "canceled") {
@@ -576,14 +574,17 @@ export async function followPause(
   const pause = await lastPause(ctx.db as Db, row.id);
   if (!pause || pause.over_at) return row;
   const zone = await zoneOf(ctx.db as Db);
-  const over = read.currentPeriodStart ?? ctx.now;
+  const started = pauseStart(pause);
+  // A new period starts the moment it is over; one that ended while paused has none.
+  const again = read.status === "canceled" ? read.endedAt : read.currentPeriodStart;
+  const over = again && at(again) > at(started) ? again : ctx.now;
   const planned = plannedEnd(pause);
   const back = dayAt(at(over) < at(planned) ? over : planned, zone);
   set(pause.id, { over_at: over });
   // One that ended while it was paused has no payment coming: what is left is owed as an order.
   await settleFee(ctx, row, pause, back, read.status !== "canceled");
   if (!pause.contract_was || !row.committed_until) return row;
-  const days = back - dayAt(pauseStart(pause), zone);
+  const days = back - dayAt(started, zone);
   return { ...row, ...contractColumns(row, laterByDays(pause.contract_was, days, zone)) };
 }
 
@@ -633,14 +634,19 @@ export async function duePauses(db: Db, now: string): Promise<PauseDue> {
       }
       const kept = storedPauseFee(pause.pause_fee);
       if (!kept?.fee) continue;
-      const near = !pause.pause_no_end && at(end) - at(now) <= GIVE_WITHIN_MS;
       const start = pauseStart(pause);
-      const past = feeMoments(kept, start, end).filter((m) => at(m) <= at(now));
-      const day = near ? dayAt(end, zone) : past.length ? dayAt(past.at(-1) as string, zone) : null;
-      if (day === null) continue;
       const { taken } = await chargedFor(db, pause.id);
-      if (feeBy(kept.fee, kept.price, dayAt(start, zone), day) > taken) {
-        out.fees.push({ row, pause, day, onReturn: near });
+      const more = (day: Day) => feeBy(kept.fee, kept.price, dayAt(start, zone), day) > taken;
+      // A usual payment date first, as they were shown: only the rest goes on the last payment.
+      const usual = feeMoments(kept, start, end)
+        .filter((m) => at(m) <= at(now))
+        .at(-1);
+      const passed = usual ? dayAt(usual, zone) : null;
+      const near = !pause.pause_no_end && at(end) - at(now) <= GIVE_WITHIN_MS;
+      if (passed !== null && more(passed)) {
+        out.fees.push({ row, pause, day: passed, onReturn: false });
+      } else if (near && more(dayAt(end, zone))) {
+        out.fees.push({ row, pause, day: dayAt(end, zone), onReturn: true });
       }
       if (out.fees.length + out.renew.length >= PAUSES_A_TICK) break;
     }
