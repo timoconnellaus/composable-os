@@ -32,7 +32,7 @@ import {
   type QuestionItem,
   type Questions,
 } from "@composable-os/sdk/questions";
-import type { form, linkedForm, submit, submitLinked } from "../tools.ts";
+import type { accountForms, form, linkedForm, submit, submitLinked } from "../tools.ts";
 
 type Io<T extends { input: z.ZodType; output: z.ZodType }> = {
   input: z.input<T["input"]>;
@@ -42,6 +42,7 @@ type Io<T extends { input: z.ZodType; output: z.ZodType }> = {
 /** The operations this entry calls, as the generated client types them. */
 export type FormsOperations = {
   "x.forms.form": { kind: "query" } & Io<typeof form>;
+  "x.forms.accountForms": { kind: "query" } & Io<typeof accountForms>;
   "x.forms.linkedForm": { kind: "query" } & Io<typeof linkedForm>;
   "x.forms.submit": { kind: "mutation" } & Io<typeof submit>;
   "x.forms.submitLinked": { kind: "mutation" } & Io<typeof submitLinked>;
@@ -58,6 +59,7 @@ export type SubmitInput = In<"x.forms.submit">;
 /** What a client says about each operation at run time (a generated client's specs). */
 export const FORMS_OPERATIONS = {
   "x.forms.form": { kind: "query", invalidates: [] },
+  "x.forms.accountForms": { kind: "query", invalidates: [] },
   "x.forms.linkedForm": { kind: "query", invalidates: [] },
   "x.forms.submit": { kind: "mutation", invalidates: [] },
   "x.forms.submitLinked": { kind: "mutation", invalidates: ["me.attention"] },
@@ -472,10 +474,11 @@ export interface SendChecks {
 /**
  * The operations each hook calls (ADR 0453). A customer's or the public's client gets `useForm`
  * and `useAnswer`; a signed-in customer's also `useLinkedForm` and `useAnswerLinked`, for a form
- * from Needs your attention.
+ * from Needs your attention, and `useAccountForms`, for the forms in their Account.
  */
 export const FORMS_HOOKS_CALL = {
   useForm: ["x.forms.form"],
+  useAccountForms: ["x.forms.accountForms"],
   useLinkedForm: ["x.forms.linkedForm"],
   useAnswer: ["x.forms.submit"],
   useAnswerLinked: ["x.forms.submitLinked"],
@@ -581,6 +584,10 @@ function allFormsHooks(react: React, api: FormsClient) {
         ? api.query("x.forms.form", which)
         : { queryKey: ["x.forms.form", null], queryFn: async () => undefined as never };
       return useQuery<OpenedForm>({ ...options, enabled: which !== null, ...OPENED_FORM_QUERY });
+    },
+    /** The forms the business shows in Account that the signed-in member may answer now. */
+    useAccountForms() {
+      return useQuery<Out<"x.forms.accountForms">>(api.query("x.forms.accountForms", {}));
     },
     /** The form a signed-in member's own personal link is for (Needs your attention's `linkId`). */
     useLinkedForm(linkId: string | null) {

@@ -1,6 +1,7 @@
 // intake.* operations (stage 29 step 2, ADRs 0720 to 0722 and 0725): the public-write door.
 //
 //   intake.open    a pack's tool: staff, customers, the public   a form taking answers, to draw
+//   intake.account a pack's tool: signed-in customers            the forms listed in Account
 //   intake.submit  a pack's tool: staff, customers, the public   the answers, kept by the host
 //
 // Both are `toolOnly`: a pack's own tool calls them for its own forms (Forms' `x.forms.form` and
@@ -21,7 +22,7 @@ import {
   offersWords,
   takeFree,
 } from "../free-first/index.ts";
-import { formIdBySlug, openForm } from "../intake/forms.ts";
+import { accountForms, formIdBySlug, openForm } from "../intake/forms.ts";
 import { NO_INTAKE_RUNTIME } from "../intake/runtime.ts";
 import {
   askerOf,
@@ -118,6 +119,35 @@ export const intakeOpen = defineOperation({
       anonymous: form.anonymous,
       turnstile: visitor,
       shown: visitor ? await runtime.signShown(form.id, ctx.now) : null,
+    };
+  },
+});
+
+export const intakeAccount = defineOperation({
+  name: "intake.account",
+  description:
+    "From a pack's tool: its forms listed in Account that the signed-in customer may answer now, " +
+    "each by its address and title. A form that is a draft, closed, not published, out of its " +
+    "dates or not open to customers is left out. Read-only.",
+  input: z.object({ object: objectName }),
+  output: z.object({ items: z.array(z.object({ slug: z.string(), title: z.string() })) }),
+  permission: "records:read",
+  risk: "read",
+  audiences: ["customer"],
+  toolOnly: true,
+  hostInternal: true,
+  mcp: { expose: false },
+  async handler(input, ctx) {
+    assertCalledByOwner(ctx, "intake.account", input.object);
+    const forms = await accountForms(ctx, input.object);
+    return {
+      items: forms.flatMap((form) => {
+        const slug = form.values[form.object.publishable?.slug ?? ""];
+        const title = form.content[form.object.titleField ?? ""];
+        return typeof slug === "string" && slug && typeof title === "string"
+          ? [{ slug, title }]
+          : [];
+      }),
     };
   },
 });
@@ -305,6 +335,7 @@ export const intakeFirstBook = defineOperation({
 
 export const intakeOperations = [
   intakeOpen,
+  intakeAccount,
   intakeSubmit,
   intakeFirstOpen,
   intakeFirstBook,

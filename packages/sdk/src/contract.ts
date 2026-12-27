@@ -2094,7 +2094,9 @@ export interface PortalSectionSpec {
   /**
    * This pack's objects (`<id>.<object>`) that declare a customer, whose records mean the
    * customer has something here: the section shows only then. Never empty: a page anyone may
-   * open ("Buy a pass") is a page the client links to, not a section.
+   * open ("Buy a pass") is a page the client links to, not a section. A form object that lists
+   * its forms in Account (`intake.account`) may be named too: the section shows while there is one
+   * the customer may answer.
    */
   has: readonly string[];
 }

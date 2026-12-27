@@ -572,10 +572,10 @@ export function portalIssues(m: ExtensionManifest): { path: string; message: str
       const own = local !== null && Object.hasOwn(m.objects, local) ? m.objects[local] : undefined;
       if (!own) {
         add(at, `"${object}" must be an object of this pack (${m.id}.<object>)`);
-      } else if (!own.customer) {
+      } else if (!own.customer && !(own.intake?.role === "form" && own.intake.account)) {
         add(
           at,
-          `"${object}" declares no customer: a section shows on records that are the customer's own`,
+          `"${object}" declares no customer: a section shows on records that are the customer's own, or while a form is in Account`,
         );
       }
     });

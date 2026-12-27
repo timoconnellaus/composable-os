@@ -55,6 +55,50 @@ export const lowRating = defineAutomation({
   },
 });
 
+export const answerTask = defineAutomation({
+  label: "Make a task of an answer",
+  description:
+    "When answers arrive to a form set to make a task of each, makes one for whoever is told of its " +
+    "answers, so it stays on their list until they mark it done. Answers kept as spam make none.",
+  trigger: { type: "record", object: "forms.submission", on: ["created"] },
+  conditions: { field: "status", op: "neq", value: "spam" },
+  steps: [
+    {
+      name: "task",
+      label: "Make the task",
+      reads: [FORM],
+      writes: [
+        { object: "task", action: "create", count: 1, titles: ["Answer: the form's title"] },
+      ],
+    },
+  ],
+  async run(event, step, ctx) {
+    const submission = event.record;
+    const formId = submission?.data?.form;
+    if (!submission || typeof formId !== "string") return { made: false };
+    return step.do("task", async () => {
+      const form = await ctx.ops.call<{ values: Record<string, unknown> }>("record.get", {
+        object: FORM,
+        id: formId,
+      });
+      if (form.values.makesTask !== true) return { made: false };
+      const { person } = submission.data ?? {};
+      const told = form.values.notify;
+      // The title names the form and nothing that was answered: a task is read by more people
+      // than the answers are.
+      await ctx.ops.call("task.create", {
+        title: `Answer: ${String(form.values.title ?? "a form")}`,
+        assigneeId: typeof told === "string" && told ? told : null,
+        links: [
+          { object: "forms.submission", id: submission.id },
+          ...(typeof person === "string" && person ? [{ object: "person", id: person }] : []),
+        ],
+      });
+      return { made: true };
+    });
+  },
+});
+
 /**
  * The email-send connection the host sends receipts from: a person binds it to the automation,
  * which is their consent to the pack's mail going out from that address (ADR 0590).
@@ -102,4 +146,4 @@ export const receipt = defineAutomation({
   },
 });
 
-export const formsAutomations = { lowRating, receipt };
+export const formsAutomations = { lowRating, answerTask, receipt };

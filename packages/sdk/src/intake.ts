@@ -51,6 +51,9 @@ export const INTAKE_SOURCE = "website";
  *   registry name), `opensAt` and `closesAt` (datetime fields), `dailyCap` (a number field: at
  *   most so many in 24 hours) and `notify` (a user field: who is told; left empty, the admins)
  *   are optional.
+ * - `account` (optional): a boolean field: true lists the form in the Account of every signed-in
+ *   customer who may answer it now (stage 187, ADR 2476). A section of My account may then name
+ *   this object in `has`: it shows while there is one to open.
  * - `hourlyCap` (optional): a number setting of this extension, one a person approves
  *   (`personApproves`): at most so many submissions an hour across every form of the deployment.
  *   Left out, or the setting empty, the platform's 200.
@@ -70,6 +73,8 @@ export interface IntakeFormSpec {
   dailyCap?: string;
   notify?: string;
   hourlyCap?: string;
+  /** Whether the form is listed in a signed-in customer's Account: a boolean field. */
+  account?: string;
   /** What the form is for: a select, which the host copies to a submission that keeps it. */
   kind?: string;
 }
@@ -148,6 +153,7 @@ export const intakeManifestSchema = z.discriminatedUnion("role", [
       dailyCap: fieldName.optional(),
       notify: fieldName.optional(),
       hourlyCap: fieldName.optional(),
+      account: fieldName.optional(),
       kind: fieldName.optional(),
     })
     .strict(),
@@ -265,6 +271,7 @@ export function checkObjectIntake(
     need("dailyCap", intake.dailyCap, ["number"], "a number");
     need("notify", intake.notify, ["user"], "a user");
     need("kind", intake.kind, ["select"], "a select");
+    need("account", intake.account, ["boolean"], "a boolean");
     if (intake.hourlyCap !== undefined) {
       const setting = Object.hasOwn(m.settings, intake.hourlyCap)
         ? m.settings[intake.hourlyCap]

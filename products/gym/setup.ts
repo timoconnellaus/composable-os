@@ -32,6 +32,34 @@ export const setup = [
     key: "core:owing-tell-staff",
     call: { op: "owing.settings.update", input: { failedFee: null, tellStaffDays: 14 } },
   },
+  // Forms: feedback and complaints (stage 187, ADR 2476). A draft: nobody sees it until the gym has
+  // read it, said who is told, and opened it.
+  {
+    key: "forms:form:feedback",
+    record: {
+      object: "forms.form",
+      values: {
+        title: "Feedback or a complaint",
+        kind: "feedback",
+        answeredBy: "customers",
+        inAccount: true,
+        makesTask: true,
+        thanks: "Thank you. One of us will read this and get back to you if you asked us to.",
+        questions: {
+          items: [
+            {
+              kind: "text",
+              key: "said",
+              label: "What would you like to tell us?",
+              required: true,
+              long: true,
+            },
+            { kind: "yesNo", key: "reply", label: "Would you like a reply?", required: true },
+          ],
+        },
+      },
+    },
+  },
   // Knowledge: the sections staff procedures are filed under.
   {
     key: "knowledge:section:safety",
