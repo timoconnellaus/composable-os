@@ -52,24 +52,22 @@ export const KEPT = {
 };
 
 const S97 = "stage 97 step 4: a client web app on Cloudflare, bound to ClientApp";
-// The runner's products and two-client suites still run on the Workers pool, with no connections
-// process; stage 73 step 9 deleted the integration host and left them for stage 97 step 4.
-const S97R =
-  "stage 97 step 4: the runner's products and two-client suites, still on the Workers pool";
+// The runner's two-client suite still runs on the Workers pool, with no connections process; stage
+// 73 step 9 deleted the integration host and left it for stage 97 step 4.
+const S97R = "stage 97 step 4: the runner's two-client suite, still on the Workers pool";
 
 Object.assign(KEPT, {
   "apps/app/src/server/http/bound.ts": S97,
   "apps/app/vitest.config.ts":
     "stage 97: the Workers config of the files in test/on-workers.ts (stage 72 step 3 moved the assistant's and the builder's), deleted with the last",
   "apps/app/vitest.two-client.config.ts": S97,
-  "apps/runner/src/executor/host.ts": `${S97R}: RunHost is an RpcTarget for the Workers pool's Worker Loader, which those suites run packs on (stage 69 step 6 deleted it everywhere else)`,
+  "apps/runner/src/executor/host.ts": `${S97R}: RunHost is an RpcTarget for the Workers pool's Worker Loader, which that suite runs packs on (stage 69 step 6 deleted it everywhere else)`,
   "apps/runner/src/checker/entry.ts": `${S97R}: a WorkerEntrypoint for the Workers pool's Worker Loader, as RunHost is (the sandbox's entry shims cloudflare:workers)`,
-  "apps/runner/src/runner.ts": `${S97R}: they bind its entry (test/worker.ts)`,
+  "apps/runner/src/runner.ts": `${S97R}: it binds its entry (test/worker.ts)`,
   "apps/app/test/deployment-env.ts":
     "stage 97: the setup file of the app's Workers suites, deleted with the last",
-  "apps/runner/test/workers-env.ts": `${S97R}: their setup file`,
-  "apps/runner/test/worker.ts": `${S97R}: their main module`,
-  "apps/runner/test/products/runtime.ts": S97R,
+  "apps/runner/test/workers-env.ts": `${S97R}: its setup file`,
+  "apps/runner/test/worker.ts": `${S97R}: its main module`,
   "apps/runner/vitest.two-client.config.ts": S97R,
 });
 
