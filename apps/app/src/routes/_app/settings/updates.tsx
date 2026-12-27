@@ -38,11 +38,17 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { PageLayout } from "#/components/layout/page-layout";
 import { Markdown } from "#/components/markdown";
+import { opensWith, read } from "#/lib/page-reads";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 import { useProductName } from "../../../components/product-name.ts";
 
 export const Route = createFileRoute("/_app/settings/updates")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "form" },
+  loader: (page) =>
+    opensWith(page, [
+      page.context.isAdmin && read("update.status", {}),
+      page.context.isAdmin && read("update.releases", {}),
+    ]),
   component: UpdatesPage,
 });
 

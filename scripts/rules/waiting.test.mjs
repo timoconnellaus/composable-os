@@ -63,6 +63,11 @@ test("refuses words in an element marked busy, whatever they say", () => {
     "const a = <p aria-busy>{SAYS.reading}</p>;",
     'const a = <div aria-busy="true"><p>{t("gym.bring.reading")}</p></div>;',
     'const a = <p className={busy ? "sr-only" : ""}>Loading…</p>;',
+    'const a = <p aria-busy="true">{late ? t("gym.bring.reading") : null}</p>;',
+    'const a = <div aria-busy="true">{late && <p>Reading them now</p>}</div>;',
+    'const a = <p className={cn(late && "sr-only")}>Loading…</p>;',
+    'const a = <Button aria-busy="true">Searching…</Button>;',
+    'const a = <div aria-busy="true"><h2>Loading…</h2><Skeleton /></div>;',
     'const a = (\n  <p aria-busy="true">\n    {t("gym.bring.reading")}\n  </p>\n);',
   ])
     assert.equal(count(source), 1, source);
@@ -70,6 +75,12 @@ test("refuses words in an element marked busy, whatever they say", () => {
     'const a = <div aria-busy="true"><Skeleton /></div>;',
     "const a = <Button aria-busy={busy}>Save</Button>;",
     'const a = <div aria-busy="true"><span className="sr-only">Searching…</span></div>;',
+    'const a = <section aria-busy="true"><h2>Bookings</h2><Button>Add</Button><Skeleton /></section>;',
+    'const a = <div aria-busy="true"><CardTitle>{t("gym.bookings")}</CardTitle><Skeleton /></div>;',
+    'const a = <div aria-busy="true"><span aria-hidden="true">12</span></div>;',
+    'const a = <div aria-busy="true"><span className={"sr-only"}>Searching…</span></div>;',
+    'const a = <div aria-busy="true"><span className={cn("sr-only", x)}>Searching…</span></div>;',
+    'const a = <div aria-busy="true">{late ? <Skeleton /> : null}</div>;',
     'const a = <ul aria-busy="true">{rows.map(row)}</ul>;',
     'const a = <span aria-busy="true" className="sr-only">Searching…</span>;',
   ])

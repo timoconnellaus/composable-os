@@ -40,17 +40,33 @@ function isCode(node) {
   );
 }
 
+const attribute = (element, name) =>
+  element.openingElement.attributes.properties.find(
+    (p) => ts.isJsxAttribute(p) && p.name.getText() === name,
+  )?.initializer;
+
 /** Whether an element is shown to nobody but a screen reader. */
 function hiddenFromSight(element) {
-  const shown = element.openingElement.attributes.properties.find(
-    (p) => ts.isJsxAttribute(p) && p.name.getText() === "className",
-  );
+  let shown = attribute(element, "className");
+  if (shown && ts.isJsxExpression(shown)) shown = shown.expression;
   // Always hidden: a class put on only sometimes hides nothing the rest of the time.
-  return Boolean(
-    shown?.initializer &&
-      ts.isStringLiteral(shown.initializer) &&
-      /(?:^|\s)sr-only(?:\s|$)/.test(shown.initializer.text),
+  const always =
+    shown && ts.isCallExpression(shown) && shown.expression.getText() === "cn"
+      ? [...shown.arguments]
+      : [shown];
+  return always.some(
+    (one) => one && ts.isStringLiteralLike(one) && /(?:^|\s)sr-only(?:\s|$)/.test(one.text),
   );
+}
+
+/** A heading or a button that stands over what is coming: its words name it, and stay. */
+const STAYS = /^(?:h[1-6]|button|Button|\w+Title)$/;
+
+/** Whether words in it say nothing about waiting: a name that stays, or a drawing. */
+function isNoWait(element) {
+  if (STAYS.test(element.openingElement.tagName.getText())) return true;
+  const hidden = attribute(element, "aria-hidden");
+  return Boolean(hidden && /^\W*true\W*$/.test(hidden.getText()));
 }
 
 /** Whether an element says it is busy now: `aria-busy` or `aria-busy="true"`, not worked out. */
@@ -66,18 +82,23 @@ function isBusy(element) {
 
 /** Whether a person reads words in an element, written there or asked for (`t("…")`). */
 function hasWords(element) {
-  return element.children.some(
-    (child) =>
-      (ts.isJsxElement(child) && !hiddenFromSight(child) && hasWords(child)) ||
-      (ts.isJsxFragment(child) && hasWords(child)) ||
-      (ts.isJsxText(child) && child.text.trim() !== "") ||
-      (ts.isJsxExpression(child) &&
-        child.expression !== undefined &&
-        (ts.isStringLiteralLike(child.expression) ||
-          ts.isTemplateExpression(child.expression) ||
-          ts.isPropertyAccessExpression(child.expression) ||
-          (ts.isCallExpression(child.expression) &&
-            child.expression.expression.getText() === "t"))),
+  return element.children.some(isWords);
+}
+
+function isWords(node) {
+  if (ts.isJsxText(node)) return node.text.trim() !== "";
+  if (ts.isJsxElement(node)) return !hiddenFromSight(node) && !isNoWait(node) && hasWords(node);
+  if (ts.isJsxFragment(node)) return hasWords(node);
+  if (ts.isJsxExpression(node) || ts.isParenthesizedExpression(node))
+    return node.expression !== undefined && isWords(node.expression);
+  // Shown sometimes is shown.
+  if (ts.isConditionalExpression(node)) return isWords(node.whenTrue) || isWords(node.whenFalse);
+  if (ts.isBinaryExpression(node)) return isWords(node.right);
+  return (
+    (ts.isStringLiteralLike(node) && node.text.trim() !== "") ||
+    ts.isTemplateExpression(node) ||
+    ts.isPropertyAccessExpression(node) ||
+    (ts.isCallExpression(node) && node.expression.getText() === "t")
   );
 }
 

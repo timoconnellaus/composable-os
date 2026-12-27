@@ -40,6 +40,7 @@ import { useAiOn } from "#/lib/ai";
 import type { NavItem } from "#/lib/nav";
 import { olderNames, unplacedNav } from "#/lib/nav-unplaced";
 import { placeCommands, placeIcon, splitRoute, useMyPlaces } from "#/lib/places";
+import { usePreloadLit } from "#/lib/preload-href";
 import {
   type HighlightSegment,
   type SearchAdapter,
@@ -71,6 +72,8 @@ interface PaletteCommand {
   icon: LucideIcon;
   keywords?: string[];
   shortcut?: string;
+  /** The page it opens, fetched ahead while its row is lit. */
+  href?: string;
   run: () => void;
 }
 
@@ -183,6 +186,7 @@ export function CommandPalette({
     label: item.to === "/" ? "Go to Home" : `Go to ${item.label}`,
     icon: item.icon,
     keywords: [item.label, ...(item.keywords ?? [])],
+    href: item.to,
     run: close(() => navigate({ to: item.to })),
   });
 
@@ -214,6 +218,7 @@ export function CommandPalette({
       label: "Import CSV",
       icon: UploadIcon,
       keywords: ["import", "upload", "spreadsheet"],
+      href: "/import",
       run: close(() => navigate({ to: "/import" })),
     },
   ];
@@ -235,6 +240,7 @@ export function CommandPalette({
           ...command.keywords,
           ...olderNames(splitRoute(command.route).path),
         ],
+        href: command.route,
         run: close(() => navigate({ href: command.route })),
       }),
     ),
@@ -272,6 +278,11 @@ export function CommandPalette({
     paused.length >= RELATED_MIN_CHARS && paused === query.trim()
       ? (related.data ?? []).filter((hit) => !shown.has(`${hit.object}:${hit.id}`))
       : [];
+  const lit = usePreloadLit((value) => {
+    if (!open) return undefined;
+    const hit = [...searchHits, ...relatedHits].find((h) => `${h.object}:${h.id}` === value);
+    return hit?.href ?? [...create, ...nav].find((command) => command.id === value)?.href;
+  });
   const nothing =
     groups.every(([, list]) => list.length === 0) &&
     searchHits.length === 0 &&
@@ -336,6 +347,7 @@ export function CommandPalette({
           <DialogDescription>Search, or run a command</DialogDescription>
         </DialogHeader>
         <Command
+          {...lit}
           shouldFilter={false}
           className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-2.5"
         >
