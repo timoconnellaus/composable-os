@@ -42,7 +42,7 @@ const host = (operations: Fakes) =>
   });
 
 const answer = (operations: Fakes, yes = true) =>
-  host(operations).runTool("answerPlace", { bookingId: "bkg_1", yes }, { caller: MEMBER });
+  host(operations).runTool("answerFreePlace", { bookingId: "bkg_1", yes }, { caller: MEMBER });
 
 describe("what a business chooses", () => {
   const { settings, objects } = createTestHost(bookings).manifest;
@@ -72,7 +72,7 @@ describe("what a business chooses", () => {
   });
 });
 
-describe("answerPlace", () => {
+describe("answerFreePlace", () => {
   it("books them with yes, and says until when they may still cancel for free", async () => {
     const h = host({
       "my.get": reads(
@@ -82,7 +82,7 @@ describe("answerPlace", () => {
       "waitlist.answer": () => ({ id: "bkg_1", booked: true }),
     });
     expect(
-      await h.runTool("answerPlace", { bookingId: "bkg_1", yes: true }, { caller: MEMBER }),
+      await h.runTool("answerFreePlace", { bookingId: "bkg_1", yes: true }, { caller: MEMBER }),
     ).toEqual({
       result: "booked",
       bookingId: "bkg_1",
@@ -97,6 +97,33 @@ describe("answerPlace", () => {
     });
   });
 
+  it("passes on how they have what it needs, whichever way the place is taken", async () => {
+    const gear = [{ item: "gear_1", way: "borrow" }];
+    const taken = () => ({ "my.get": reads({ state: "waiting" }, { state: "booked" }) });
+    const yes = async (ops: Fakes) => {
+      const h = host(ops);
+      await h.runTool(
+        "answerFreePlace",
+        { bookingId: "bkg_1", yes: true, gear },
+        { caller: MEMBER },
+      );
+      return h.calls;
+    };
+    const asked = await yes({
+      ...taken(),
+      "waitlist.answer": () => ({ id: "bkg_1", booked: true }),
+    });
+    expect(asked.find((c) => c.operation === "waitlist.answer")?.input).toMatchObject({ gear });
+    const told = await yes({
+      ...taken(),
+      "waitlist.answer": refusal("waitlist", { reason: "not_asked" }),
+      "my.update": () => ({ id: "bkg_1", values: {} }),
+    });
+    expect(told.find((c) => c.operation === "my.update")?.input).toMatchObject({
+      values: { state: "booked", gear: { items: gear } },
+    });
+  });
+
   it("takes a place that everyone was told of, where nobody was asked", async () => {
     const h = host({
       "my.get": reads({ state: "waiting" }, { state: "booked" }),
@@ -104,7 +131,7 @@ describe("answerPlace", () => {
       "my.update": () => ({ id: "bkg_1", values: {} }),
     });
     expect(
-      await h.runTool("answerPlace", { bookingId: "bkg_1", yes: true }, { caller: MEMBER }),
+      await h.runTool("answerFreePlace", { bookingId: "bkg_1", yes: true }, { caller: MEMBER }),
     ).toMatchObject({ result: "booked" });
     // From waiting or not at all: two answers at once move them once.
     expect(h.calls.find((c) => c.operation === "my.update")?.input).toEqual({
@@ -153,6 +180,7 @@ describe("answerPlace", () => {
     expect(
       await answer({
         "my.get": reads({ state: "waiting" }),
+        "public.get": () => ({ id: "cls_1", values: { state: "scheduled" } }),
         "waitlist.answer": refusal("allowance", { reason: "not_covered" }),
       }),
     ).toMatchObject({ result: "refused", reason: "no_use" });

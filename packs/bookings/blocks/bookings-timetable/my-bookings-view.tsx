@@ -28,6 +28,8 @@ export interface MyBookingsViewRow {
   attention?: string | undefined;
   /** "Cancel booking", "Leave the waitlist"; none when there is nothing to do. */
   action?: { label: string; press?: ComponentProps<typeof RowAction>["buttonPress"] } | undefined;
+  /** A second press before it: "Change booking". */
+  more?: MyBookingsViewRow["action"];
   /** The class's link, once it is open. */
   link?: string | undefined;
 }
@@ -56,10 +58,12 @@ export interface MyBookingsViewQuestion {
 export interface MyBookingsViewProps {
   summary: string;
   groups: MyBookingsViewGroup[];
+  /** Under the bookings: the free late cancels they have used (stage 164). */
+  lines?: readonly string[];
   question?: MyBookingsViewQuestion | null;
 }
 
-export function MyBookingsView({ summary, groups, question }: MyBookingsViewProps) {
+export function MyBookingsView({ summary, groups, lines = [], question }: MyBookingsViewProps) {
   return (
     <div className="flex flex-col items-start gap-6 overflow-hidden px-4 pt-5 pb-8 md:px-40 md:pt-8 md:pb-12">
       <PageHeader
@@ -74,6 +78,13 @@ export function MyBookingsView({ summary, groups, question }: MyBookingsViewProp
       <div className="contents md:hidden">
         <Groups groups={groups} touch />
       </div>
+      {lines.length > 0 && (
+        <div className="grid gap-1 text-sm text-muted-foreground">
+          {lines.map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+        </div>
+      )}
       {question ? (
         <Dialog
           open
@@ -134,7 +145,7 @@ function Groups({ groups, touch }: { groups: MyBookingsViewGroup[]; touch: boole
           strongFact2={row.strong}
           fact2={row.status}
           hasFact3={false}
-          hasAction={Boolean(row.action || row.link)}
+          hasAction={Boolean(row.action || row.more || row.link)}
           action={
             <>
               {row.link ? (
@@ -147,6 +158,14 @@ function Groups({ groups, touch }: { groups: MyBookingsViewGroup[]; touch: boole
                     {t("gym.classes.openLink")}
                   </a>
                 </Button>
+              ) : null}
+              {row.more ? (
+                <RowAction
+                  className={touch ? "self-stretch" : undefined}
+                  touch={touch}
+                  label={row.more.label}
+                  buttonPress={row.more.press}
+                />
               ) : null}
               {row.action ? (
                 <RowAction

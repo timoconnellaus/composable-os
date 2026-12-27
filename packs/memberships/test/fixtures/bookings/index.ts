@@ -3,7 +3,7 @@
 // gives them (`bookings.booking`, with `paidBy` listing this pack), so the pack's holders are
 // spent exactly as they will be. It is not the Bookings pack: no timetable, windows, waitlist or
 // family link. The fields a holder's conditions read are the ones the host fills from the class:
-// its class type, and the local weekday and minute of its start in its zone.
+// its class type and location, and the local weekday and minute of its start in its zone.
 import { defineExtension } from "@composable-os/sdk";
 
 export default defineExtension({
@@ -44,6 +44,7 @@ export default defineExtension({
         classType: { type: "relation", label: "Class type", to: "bookings.classtype" },
         startsAt: { type: "datetime", label: "Starts" },
         zone: { type: "timezone", label: "Time zone" },
+        location: { type: "relation", label: "Location", to: "location" },
       },
     },
     booking: {
@@ -61,6 +62,7 @@ export default defineExtension({
           to: "bookings.classtype",
           readOnly: true,
         },
+        location: { type: "relation", label: "Location", to: "location", readOnly: true },
         weekday: { type: "number", label: "Weekday", readOnly: true },
         minute: { type: "number", label: "Minute", readOnly: true },
         state: {
@@ -88,7 +90,7 @@ export default defineExtension({
           spendIn: ["booked"],
           returnIn: ["cancelled"],
           at: "class.startsAt",
-          copy: { classType: "class.classType" },
+          copy: { classType: "class.classType", location: "class.location" },
           local: { weekday: "weekday", minute: "minute", zone: "class.zone" },
           paidBy: ["memberships"],
         },

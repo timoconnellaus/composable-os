@@ -62,7 +62,7 @@ One level of a set, in its order, and what it takes to reach it.
 | Title field | `name` |
 | Listed in | Settings (a set-up list) |
 | Suggested place | `people`, position 41 |
-| Behaviours | [`signedIn`](/reference/behaviours/#signedin) |
+| Behaviours | [`signedIn`](/reference/behaviours/#signedin), [`needed`](/reference/behaviours/#needed) |
 | Indexes | `set, order` |
 
 ### Fields
@@ -100,6 +100,16 @@ One level of a set, in its order, and what it takes to reach it.
       "timeUnit",
       "movedBy"
     ]
+  },
+  "needed": {
+    "by": "levels.standing",
+    "as": "level",
+    "person": "person",
+    "states": [
+      "given"
+    ],
+    "in": "set",
+    "order": "order"
   }
 }
 ```
@@ -116,7 +126,7 @@ One thing a person can do: part of what a level takes, or a set of its own.
 | Title field | `name` |
 | Listed in | Settings (a set-up list) |
 | Suggested place | `people`, position 42 |
-| Behaviours | [`signedIn`](/reference/behaviours/#signedin) |
+| Behaviours | [`signedIn`](/reference/behaviours/#signedin), [`needed`](/reference/behaviours/#needed) |
 | Indexes | `set, order` |
 
 ### Fields
@@ -150,6 +160,20 @@ One thing a person can do: part of what a level takes, or a set of its own.
       "video",
       "order",
       "runsOutAfter"
+    ]
+  },
+  "needed": {
+    "by": "levels.done",
+    "as": "skill",
+    "person": "person",
+    "states": [
+      "done"
+    ],
+    "in": "set",
+    "until": "runsOut",
+    "from": [
+      "fromClass",
+      "fromOneToOne"
     ]
   }
 }

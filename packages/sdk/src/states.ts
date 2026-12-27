@@ -38,6 +38,11 @@ export interface StateMove {
    */
   customerWindow?: MoveWindow;
   /**
+   * A boolean setting of this extension: while it is off, a customer may not make the move (stage
+   * 166, ADR 2262: "members can change to another time"). The move lists `customer`.
+   */
+  customerIf?: string;
+  /**
    * A boolean field (named as a window's `at` is), or several: while any is true, only staff and
    * the host may make the move ("this class type is booked by the gym"). A boolean formula counts
    * too (a class that is not scheduled).
@@ -129,14 +134,26 @@ export interface WindowNumberFrom {
  * `orLater` (stage 165, ADR 2253) is a datetime field, named as `at` is: when it has a value later
  * than the moment worked out, it is the moment. Somebody moved in from a waitlist close to a class
  * is given until then to cancel for free. Empty, it changes nothing.
+ *
+ * `nightBefore` is for something early in the day (stage 164, ADR 2241): what starts before
+ * `startsBefore` (minutes from local midnight) has its moment at `at` the evening before, in place
+ * of `minutesBefore`. Both numbers must have a value, from `field` or from `setting`. While the
+ * number at `unless` has a value of its own, the settings do not apply: only the fields do.
  */
 export interface WindowBound {
   at: string;
   daysBefore?: WindowNumber;
   atMinute?: WindowNumber;
   minutesBefore?: WindowNumber;
+  nightBefore?: { startsBefore: NightNumber; at: NightNumber; unless?: string };
   zone?: string;
   orLater?: string;
+}
+
+/** A clock time of `nightBefore`: the record's own field, else the extension's setting. */
+export interface NightNumber {
+  field?: string;
+  setting?: string;
 }
 
 /** A window on a move or a create (ADR 0503). */
@@ -239,6 +256,10 @@ export const windowNumber = (number: z.ZodNumber) =>
       .strict()
       .refine((n) => n.field !== undefined || n.setting !== undefined, "Name a field or a setting"),
   ]);
+const nightNumber = z
+  .object({ field: fieldPath.optional(), setting: z.string().min(1).max(40).optional() })
+  .strict()
+  .refine((n) => n.field !== undefined || n.setting !== undefined, "Name a field or a setting");
 export const windowBoundSchema = z.union([
   fieldPath,
   z
@@ -247,6 +268,10 @@ export const windowBoundSchema = z.union([
       daysBefore: windowNumber(z.number().min(-366).max(366)).optional(),
       atMinute: windowNumber(z.number().int().min(0).max(1439)).optional(),
       minutesBefore: windowNumber(z.number().int().min(-527_040).max(527_040)).optional(),
+      nightBefore: z
+        .object({ startsBefore: nightNumber, at: nightNumber, unless: fieldPath.optional() })
+        .strict()
+        .optional(),
       zone: fieldPath.optional(),
       orLater: fieldPath.optional(),
     })
@@ -271,6 +296,7 @@ export const statesManifestSchema = z.object({
         final: z.boolean().optional(),
         window: moveWindow.optional(),
         customerWindow: moveWindow.optional(),
+        customerIf: z.string().min(1).max(40).optional(),
         staffOnly: staffOnlyPaths.optional(),
         tools: z.array(z.string().min(1).max(40)).min(1).max(10).optional(),
         bindsStaff: z.boolean().optional(),
@@ -493,6 +519,18 @@ export function checkObjectStates(
       contract(`${mp}.customerWindow`, "customerWindow needs customer in by");
     }
     checkWindow(move.customerWindow, `${mp}.customerWindow`);
+    if (move.customerIf !== undefined) {
+      const settings = m.settings ?? {};
+      const setting = Object.hasOwn(settings, move.customerIf)
+        ? settings[move.customerIf]
+        : undefined;
+      if (setting?.type !== "boolean" || !move.by.includes("customer")) {
+        contract(
+          `${mp}.customerIf`,
+          `"${move.customerIf}" must be a boolean setting of ${m.id}, on a move by customer`,
+        );
+      }
+    }
     for (const p of staffOnlyPathsOf(move.staffOnly)) checkPath(p, `${mp}.staffOnly`, "boolean");
     // A move only named tools may make (ADR 0513): each a person's, with a permission.
     for (const tool of move.tools ?? []) {
@@ -721,6 +759,13 @@ export function windowChecks(
     checkPath(b.at, `${path}.at`, "datetime");
     for (const key of ["daysBefore", "atMinute", "minutesBefore"] as const) {
       checkNumber(b[key], `${path}.${key}`);
+    }
+    if (b.nightBefore) {
+      checkNumber(b.nightBefore.startsBefore, `${path}.nightBefore.startsBefore`);
+      checkNumber(b.nightBefore.at, `${path}.nightBefore.at`);
+      if (b.nightBefore.unless !== undefined) {
+        checkPath(b.nightBefore.unless, `${path}.nightBefore.unless`, "number");
+      }
     }
     if (typeof b.atMinute === "object" && b.atMinute.held !== undefined) {
       contract(`${path}.atMinute.held`, "What a person holds gives days and minutes, not a time");

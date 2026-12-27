@@ -17,6 +17,11 @@ export type BookingSettings = ExtensionSettings["values"];
 /** Settings to save: null goes back to the setting's own start value. */
 export type SettingChanges = Record<string, SettingValue>;
 
+/** What a location's own value may be. */
+export type ValueAt = string | number | boolean;
+/** Whose values differ: Bookings' settings, or one class type's rules. */
+export type ValuesOf = { extension: string } | { object: string; id: string };
+
 /** One choice of a sentence: the value saved (as text; "" is none) and the words shown. */
 export interface RuleChoice {
   value: string;
@@ -67,6 +72,9 @@ export const ANSWER_MINUTES = [15, 30, 60, 120, 240, 720, 1440] as const;
 export const DROP_FREE_MINUTES = [15, 30, 60, 120] as const;
 export const WAITLIST_MOST = [3, 5, 10, 15, 20] as const;
 export const REMINDER_MINUTES = [60, 120, 180, 720, 1440, 2880] as const;
+/** When an early class is one, and the time the night before it is free to cancel until. */
+export const NIGHT_BEFORE = [480, 540, 600, 660, 720] as const;
+export const NIGHT_AT = [1080, 1140, 1200, 1260, 1320] as const;
 /** Each hour of the day, in minutes after midnight. */
 export const OPENS_AT = Array.from({ length: 24 }, (_, hour) => hour * 60);
 
@@ -79,6 +87,11 @@ export const CLASS_TYPE_RULES = [
   "opensMinute",
   "closesMinutes",
   "lateMinutes",
+  "nightBeforeMinute",
+  "nightCutoffMinute",
+  "afterFree",
+  "lateFee",
+  "noShowFee",
   "waitlistWay",
   "answerMinutes",
   "promotionMinutes",
@@ -86,7 +99,22 @@ export const CLASS_TYPE_RULES = [
   "reminderMinutes",
   "dropInPrice",
 ] as const;
+/** Who books it, its ages, and what it needs first: "Who can book" on a class type's page. */
+export const CLASS_TYPE_WHO = [
+  "staffOnly",
+  "askFirst",
+  "agesFrom",
+  "agesTo",
+  "agesIn",
+  "needs",
+] as const;
 export type ClassTypeRule = (typeof CLASS_TYPE_RULES)[number];
+
+/** The free ones a year as the host reads them: as set, else one once there is a fee. */
+export function freeOnesOf(values: BookingSettings): number {
+  const fee = (numberOf(values.lateFee) ?? 0) + (numberOf(values.noShowFee) ?? 0);
+  return numberOf(values.freeMisses) ?? (fee > 0 ? 1 : 0);
+}
 
 /** What happens to a place that comes free (stage 165): the values of `waitlistWay`. */
 export const WAITLIST_WAYS = ["next", "ask", "all"] as const;
@@ -103,6 +131,8 @@ export interface PlanWindow {
   title: string;
   opensDays: number | null;
   closesMinutes: number | null;
+  /** Whether people on it can repeat a class, where that is for chosen plans (stage 166). */
+  repeatsClasses: boolean;
 }
 
 /** The plans and pass types of an answer of record.list, as Class settings lists them. */
@@ -116,6 +146,7 @@ export function planWindows(
     title: String(values.title ?? ""),
     opensDays: numberOf(values.opensDays),
     closesMinutes: numberOf(values.closesMinutes),
+    repeatsClasses: values.repeatsClasses === true || values.repeatsClasses === 1,
   }));
 }
 
@@ -147,10 +178,14 @@ export function previewOf(
       : opensMinute - Math.trunc(opensDays) * 1440;
   const closes = numberOf(values.closesMinutes) ?? 0;
   const late = numberOf(values.lateMinutes) ?? 60;
+  const early = numberOf(values.nightBeforeMinute);
+  const night = numberOf(values.nightCutoffMinute);
+  const cancel =
+    early !== null && night !== null && startMinute < early ? night - 1440 : startMinute - late;
   return {
     when: on(date, startMinute),
     opens: on(date, opens),
     closes: closes === 0 ? null : on(date, startMinute - closes),
-    cancel: on(date, startMinute - late),
+    cancel: on(date, cancel),
   };
 }

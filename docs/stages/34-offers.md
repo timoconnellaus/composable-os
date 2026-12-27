@@ -146,8 +146,10 @@ module (the till): whichever is built first builds it once, to this design.
   settings. Left for later: periods (6), vouchers (7), gift cards (8), referrals (9), blocks,
   screens, e2e and the site (10).
 
-- **Step 6** — not built — needs: step 4 — Subscriptions: a discount for 1 or N periods, plan
-  changes, a one-period discount on a running subscription.
+- **Step 6** — superseded — by stage 170 — Subscriptions: an offer on joining for 1 to 12 payments.
+  Amended 2026-12-25, ADR 2302: the host keeps the price, no coupon at the provider, and decision 6
+  is widened for families, proof and members of a plan, whose offer lasts as long as they qualify. A
+  one-payment discount on a running subscription is still not built (referrals, step 9).
 
 - **Step 7** — not built — needs: step 3, step 4 — Gift vouchers for a named thing.
 

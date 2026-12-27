@@ -215,6 +215,11 @@ A waiter who is on hold, or limited to other things, when their turn comes is pa
 reason `on_hold` or `limited`, stays on the waiting list, and the next is tried
 ([ADR 2060](2060-one-place-that-says-whether-a-person-may-book.md)).
 
+## Amended 2026-12-25 (stage 166, [ADR 2260](2260-a-class-every-week-is-a-record-the-host-books-from.md))
+
+The host may join the waitlist for someone whose weekly class is full, when their weekly booking says
+so. The join is judged as their own would be.
+
 ## Amended 2026-12-26: places offered, who is next, and how many wait (stage 165)
 
 Moving the first waiter in is now one of three ways a business chooses from: the next waiter may be

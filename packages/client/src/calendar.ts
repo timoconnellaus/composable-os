@@ -20,7 +20,6 @@ import {
   plural,
   todayIn,
 } from "./display.ts";
-import { ApiError } from "./errors.ts";
 import {
   type ClientHolding,
   type PackClient,
@@ -28,6 +27,7 @@ import {
   type UseMutation,
   type UseQuery,
 } from "./hooks.ts";
+import { type DeviceKeep, type DeviceStorage, hostRefused } from "./keep.ts";
 
 // --- What the host answers ------------------------------------------------------------------------
 
@@ -461,22 +461,11 @@ export const CALENDAR_LINK_SAYS = {
 
 // --- Kept on the device ----------------------------------------------------------------------------
 
-/** Somewhere to keep the last answers: AsyncStorage's shape, and localStorage's. */
-export interface CalendarStorage {
-  getItem(key: string): string | null | Promise<string | null>;
-  setItem(key: string, value: string): void | Promise<void>;
-  removeItem(key: string): void | Promise<void>;
-}
+/** Somewhere to keep the last answers. */
+export type CalendarStorage = DeviceStorage;
 
-/** Where an app keeps the last calendar it read, to show it with no signal. */
-export interface CalendarKeep {
-  storage: CalendarStorage;
-  /**
-   * The storage key: one for each signed-in person and host, so nobody is shown another's. The app
-   * calls `forgetCalendar` with it when they sign out.
-   */
-  key: string;
-}
+/** Where an app keeps the last calendar it read. It calls `forgetCalendar` when they sign out. */
+export type CalendarKeep = DeviceKeep;
 
 interface Kept {
   from: string;
@@ -484,10 +473,6 @@ interface Kept {
   at: string;
   answer: CalendarAnswer;
 }
-
-/** The host judged the call and turned it down (signed out, not allowed): nothing kept is shown. */
-const isAnswer = (error: unknown) =>
-  error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 429;
 
 async function readKept(keep: CalendarKeep): Promise<Kept[]> {
   try {
@@ -514,7 +499,7 @@ export async function readCalendar(
   try {
     answer = await read();
   } catch (error) {
-    if (!keep || isAnswer(error)) throw error;
+    if (!keep || hostRefused(error)) throw error;
     const kept = (await readKept(keep)).find((k) => k.from === range.from);
     if (!kept) throw error;
     return { ...kept.answer, keptAt: kept.at };

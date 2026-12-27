@@ -8,7 +8,7 @@ editUrl: false
 
 ## waitlist.answer
 
-Answer an ask about a place that came free: yes moves the waiting record into the place kept for it and spends what that spends; no passes the place to the next, and the record stays on the waitlist. A customer answers for their own record or a linked child's; staff for anyone. Refused when the time to say yes has passed or it was answered already (rule waitlist, reason gone), when it is not waiting (not_waiting) or was never asked (not_asked). A yes that cannot be booked is refused with the reason, and the ask stays open until its time.
+Answer an ask about a place that came free: yes moves the waiting record into the place kept for it and spends what that spends; no passes the place to the next, and the record stays on the waitlist. A customer answers for their own record or a linked child's; staff for anyone. Refused when the time to say yes has passed or it was answered already (rule waitlist, reason gone), when it is not waiting (not_waiting) or was never asked (not_asked). A yes that cannot be booked is refused with the reason (all that booking it themselves would ask of them: on hold, their age, what it needs first, a parent's signature, agreements, gear), and the ask stays open until its time.
 
 |  |  |
 | --- | --- |
@@ -24,6 +24,9 @@ Answer an ask about a place that came free: yes moves the waiting record into th
 | `object` | string | yes | min length 1, max length 81 |   |
 | `id` | string | yes | min length 1, max length 64 |   |
 | `yes` | boolean | yes |   |   |
+| `gear` | array of object |   | at most 20 | With yes: how they have each thing it needs, when that is asked for now |
+| `gear[].item` | string | yes | min length 1, max length 64 |   |
+| `gear[].way` | `"own"`, `"borrow"`, `"buy"`, `"none"` | yes |   |   |
 
 ### Output
 

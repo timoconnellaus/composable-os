@@ -20,6 +20,7 @@ import {
 import { t } from "@composable-os/pack-bookings/messages";
 import type { ReactNode } from "react";
 import { SettingLine } from "../ui-setting-sentence/setting-sentence.tsx";
+import { type AtLocations, RulesAt } from "./at-locations.tsx";
 import { RulePick, WordPick } from "./rule-choice.tsx";
 
 /** A week in minutes: the most any "minutes before" rule takes. */
@@ -61,10 +62,18 @@ export function OpensPick({
 }
 
 /** The choice of the time of day: "the same time of day", or a clock time. */
-export function OpensAtPick({ rule, same }: { rule: NumberRule; same: string }) {
+export function OpensAtPick({
+  rule,
+  same,
+  label = t("gym.classSettings.opens.atLabel"),
+}: {
+  rule: NumberRule;
+  same: string;
+  label?: string;
+}) {
   return (
     <RulePick
-      label={t("gym.classSettings.opens.atLabel")}
+      label={label}
       value={rule.value}
       choices={choicesOf(OPENS_AT, rule.value, minuteWords)}
       none={same}
@@ -107,19 +116,38 @@ export function BeforePick({
 export const beforeWord = (value: number | null) =>
   value ? <span>{t("gym.classSettings.before")}</span> : null;
 
-export function CancelLine({ rule, says }: { rule: NumberRule; says?: ReactNode }) {
+/** What one of the lines below is given: its rule, and what differs at a location. */
+export interface LineProps {
+  rule: NumberRule;
+  at: AtLocations;
+  says?: ReactNode;
+}
+
+const cancelPick = (rule: NumberRule, label: string) => (
+  <>
+    <BeforePick
+      label={label}
+      title={t("gym.classSettings.cancel.title")}
+      start={t("gym.classSettings.theClassStarts")}
+      usual={LATE_MINUTES}
+      rule={rule}
+    />
+    {beforeWord(rule.value)}
+  </>
+);
+
+export function CancelLine({ rule, at, says }: LineProps) {
+  const label = t("gym.classSettings.cancel.label");
   return (
-    <SettingLine says={says}>
-      <span>{t("gym.classSettings.cancel.free")}</span>
-      <BeforePick
-        label={t("gym.classSettings.cancel.label")}
-        title={t("gym.classSettings.cancel.title")}
-        start={t("gym.classSettings.theClassStarts")}
-        usual={LATE_MINUTES}
-        rule={rule}
-      />
-      {beforeWord(rule.value)}
-    </SettingLine>
+    <>
+      <SettingLine says={says}>
+        <span>{t("gym.classSettings.cancel.free")}</span>
+        {cancelPick(rule, label)}
+      </SettingLine>
+      <RulesAt at={at} label={label} usual={{ lateMinutes: rule.value }}>
+        {({ lateMinutes }, named) => cancelPick(lateMinutes, named)}
+      </RulesAt>
+    </>
   );
 }
 
@@ -137,24 +165,43 @@ export function WayPick({
         value: way,
         label: t(`gym.classSettings.waitlist.way.${way}`),
       }))}
-      onPick={rule.onPick}
+      onPick={(value) => rule.onPick(value || null)}
       {...(rule.none ? { none: rule.none } : {})}
     />
   );
 }
 
 /** When the waitlist stops: "2 hours before". */
-export function StopsPick({ rule }: { rule: NumberRule }) {
+export function StopsPick({
+  rule,
+  label = t("gym.classSettings.waitlist.label"),
+}: {
+  rule: NumberRule;
+  label?: string;
+}) {
   return (
     <>
       <BeforePick
-        label={t("gym.classSettings.waitlist.label")}
+        label={label}
         title={t("gym.classSettings.waitlist.title")}
         start={t("gym.classSettings.theClassStarts")}
         rule={rule}
       />
       {beforeWord(rule.value)}
     </>
+  );
+}
+
+/** Where a location's waitlist stops at another time. */
+export function StopsAt({ rule, at }: Pick<LineProps, "rule" | "at">) {
+  return (
+    <RulesAt
+      at={at}
+      label={t("gym.classSettings.waitlist.label")}
+      usual={{ promotionMinutes: rule.value }}
+    >
+      {({ promotionMinutes }, named) => <StopsPick rule={promotionMinutes} label={named} />}
+    </RulesAt>
   );
 }
 
@@ -210,44 +257,74 @@ export function MostWaitingLine({ rule }: { rule: NumberRule }) {
   );
 }
 
+const reminderPick = (rule: NumberRule, label: string, title: string) => (
+  <>
+    <BeforePick
+      label={label}
+      title={title}
+      start={t("gym.classSettings.asItStarts")}
+      usual={REMINDER_MINUTES}
+      most={2880}
+      rule={rule}
+    />
+    {beforeWord(rule.value)}
+  </>
+);
+
 export function ReminderLine({
   rule,
+  at,
+  setting = "reminderMinutes",
   label = t("gym.classSettings.reminder.label"),
   title = t("gym.classSettings.reminder.title"),
-}: {
-  rule: NumberRule;
-  /** What the choice is called, where it is not about a class. */
+}: LineProps & {
+  /** The setting it is, and what the choice is called, where it is not about a class. */
+  setting?: "reminderMinutes" | "appointmentReminderMinutes";
   label?: string;
   title?: string;
 }) {
   return (
-    <SettingLine>
-      <span>{t("gym.classSettings.reminder.remind")}</span>
-      <BeforePick
-        label={label}
-        title={title}
-        start={t("gym.classSettings.asItStarts")}
-        usual={REMINDER_MINUTES}
-        most={2880}
-        rule={rule}
-      />
-      {beforeWord(rule.value)}
-    </SettingLine>
+    <>
+      <SettingLine>
+        <span>{t("gym.classSettings.reminder.remind")}</span>
+        {reminderPick(rule, label, title)}
+      </SettingLine>
+      <RulesAt at={at} label={label} usual={{ [setting]: rule.value }}>
+        {(values, named) => reminderPick(values[setting] as NumberRule, named, title)}
+      </RulesAt>
+    </>
   );
 }
 
-export function PriceLine({ rule, currency }: { rule: NumberRule; currency: string | null }) {
+const pricePick = (rule: NumberRule, label: string, currency: string | null) => (
+  <RulePick
+    label={label}
+    value={rule.value}
+    choices={choicesOf([], rule.value, (n) => formatMajor(n, currency))}
+    none={rule.none ?? t("gym.classSettings.price.none")}
+    other={{ title: t("gym.classSettings.price.label"), unit: "money", min: 0, max: 100_000 }}
+    onPick={rule.onPick}
+  />
+);
+
+export function PriceLine({ rule, at, currency }: LineProps & { currency: string | null }) {
+  const label = t("gym.classSettings.price.label");
   return (
-    <SettingLine>
-      <span>{t("gym.classSettings.price.costs")}</span>
-      <RulePick
-        label={t("gym.classSettings.price.label")}
-        value={rule.value}
-        choices={choicesOf([], rule.value, (n) => formatMajor(n, currency))}
-        none={rule.none ?? t("gym.classSettings.price.none")}
-        other={{ title: t("gym.classSettings.price.label"), unit: "money", min: 0, max: 100_000 }}
-        onPick={rule.onPick}
-      />
-    </SettingLine>
+    <>
+      <SettingLine>
+        <span>{t("gym.classSettings.price.costs")}</span>
+        {pricePick(rule, label, currency)}
+      </SettingLine>
+      <RulesAt at={at} label={label} usual={{ dropInPrice: rule.value }}>
+        {({ dropInPrice }, named) =>
+          pricePick(
+            // Nothing of its own there is the usual price, never "not sold".
+            { ...dropInPrice, none: t("gym.classSettings.asUsual") },
+            named,
+            currency,
+          )
+        }
+      </RulesAt>
+    </>
   );
 }

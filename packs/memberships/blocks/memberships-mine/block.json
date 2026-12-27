@@ -7,20 +7,26 @@
     "x.memberships.plans",
     "me.family",
     "subscription.list",
+    "subscription.leaving",
     "subscription.cancel",
+    "photo.checkUpload",
     "subscription.resume",
     "subscription.change",
     "subscription.coolingOff",
     "subscription.coolOff",
     "me.birthDate.set"
   ],
-  "files": ["mine.tsx", "LICENSE"],
+  "files": ["mine.tsx", "cancel-membership.tsx", "LICENSE"],
   "dependsOn": [
     "ui-button",
     "ui-card",
     "web-account-subscriptions",
     "ui-select",
     "ui-field",
+    "ui-alert",
+    "ui-page-layout",
+    "ui-radio-group",
+    "ui-textarea",
     "web-birth-date"
   ],
   "packages": {

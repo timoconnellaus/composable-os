@@ -2,8 +2,8 @@
 // over the days chosen, what ran out among it (credit.report), and the gift cards bought
 // (giftCard.list). No names but a gift card's. A list, so wide.
 import { creditName } from "@composable-os/client";
-import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
+import { LoadMore } from "@composable-os/ui/components/load-more";
 import {
   Select,
   SelectContent,
@@ -174,14 +174,10 @@ function GiftCards() {
       )}
       {cards.hasNextPage && (
         <div>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={cards.isFetchingNextPage}
+          <LoadMore
+            fetching={cards.isFetchingNextPage}
             onClick={() => void cards.fetchNextPage()}
-          >
-            {cards.isFetchingNextPage ? "Loading…" : "Load more"}
-          </Button>
+          />
         </div>
       )}
     </section>

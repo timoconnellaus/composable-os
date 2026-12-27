@@ -88,7 +88,7 @@ out is an issue each.
 | 10. Attendance | **(a)**: the coach ticks names on the class list. Scanning a member's code at a desk is left out ([#236](https://github.com/timoconnellaus/composable-os/issues/236)) |
 | 11. No-shows | **(a)**: recorded, and the class is used; nothing else (a booking block after repeats, [#235](https://github.com/timoconnellaus/composable-os/issues/235)) |
 | 12. Standing bookings | **(a)**: none; members book each class ([#232](https://github.com/timoconnellaus/composable-os/issues/232)) |
-| 13. Who sees who is booked | **(a)**: members see only how many places are left; names are for coaches and staff ([#233](https://github.com/timoconnellaus/composable-os/issues/233)) |
+| 13. Who sees who is booked | **(a)**: members see only how many places are left; names are for coaches and staff ([#233](https://github.com/timoconnellaus/composable-os/issues/233)). Changed 2026-12-25 (stage 156): people who choose it are shown to others who could book |
 | 14. Booking for others | **(b)**: parents book for their children (kids' classes), **in scope**; a guest on a member's booking is left out ([#234](https://github.com/timoconnellaus/composable-os/issues/234)) |
 | 15. A class the gym cancels | **(a)**: a drop-in payer gets their money back to their card, a refund approved by staff as every refund is |
 | 16. Messages | **(b)**: an email on booking (with "add to calendar"), on a change or cancellation by the gym, and a reminder before each class; coach swaps are not emailed ([#238](https://github.com/timoconnellaus/composable-os/issues/238)). *Changed 2026-12-25 (stage 154, [ADR 2144](../adr/2144-a-stand-in-is-shown-and-telling-people-is-a-setting.md)): the business chooses, and it starts off* |
@@ -1239,6 +1239,12 @@ All were answered on 2026-11-22; each keeps its text and the decision.
 A closure (`bookings.closure`) and a special day in Settings → Opening hours are one thing to the
 person: making either shows in both (ADR 2053). A room says when it is open: the same as the
 business, only when staffed, or its own hours (ADR 2051).
+
+## Note (2026-12-25, stage 164)
+
+Decision 11 is amended: a no-show, and a late cancel, may now cost a fee, use one of the year's free ones,
+and count towards a stop on booking ahead ([stage 164](164-late-cancels-and-no-shows.md), ADRs 2240 to
+2242). All of it is off until a business sets it, and staff can let anyone off.
 
 **Amended 2026-12-26 (stage 165, [ADR 2250](../adr/2250-a-free-place-is-given-asked-about-or-anyones.md))**:
 decision 4 (the first on the waitlist is booked in) and decision 6 (a freed place goes to the

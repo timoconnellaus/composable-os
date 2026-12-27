@@ -8,7 +8,8 @@
 // - Leads comes before Deals in the Sales place; Lifecycle stage installs from Settings → Extensions.
 
 import { expect, type Page, test } from "@playwright/test";
-import { expectNoHorizontalScroll, open, openPlace, placeTabs, unique } from "./helpers.ts";
+import { expectNoHorizontalScroll, open, unique } from "./helpers.ts";
+import { byName } from "./names.ts";
 import { createOrganisation } from "./org-helpers.ts";
 import { TEST_USER } from "./test-user.ts";
 
@@ -126,11 +127,11 @@ test("a lead needs a person or an organisation", async ({ page }) => {
 
 test("Leads comes before Deals, and Lifecycle stage installs from Settings", async ({ page }) => {
   await open(page, "/");
-  // Both are tabs of the CRM's Sales place, Leads first (stage 79 step 6).
-  await openPlace(page, "sales");
-  const tabs = await placeTabs(page).allTextContents();
-  expect(tabs.indexOf("Leads")).toBeGreaterThanOrEqual(0);
-  expect(tabs.indexOf("Leads")).toBeLessThan(tabs.indexOf("Deals"));
+  // Both are pages of Sales, Leads first (ADR 2700).
+  await byName(page, "part:side-area-sales").click();
+  await expect(page).toHaveURL(/\/x\/leads\.lead/);
+  const pages = page.getByRole("list", { name: "Sales" }).getByRole("link");
+  await expect(pages).toHaveText(["Leads", "Deals"]);
 
   await open(page, "/settings/extensions");
   // Wait for the list: it shows one or the other, depending on an earlier run.

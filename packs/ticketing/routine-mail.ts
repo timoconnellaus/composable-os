@@ -104,6 +104,8 @@ export const ticketingRoutineMail = {
       time: { field: "event.startsAt", format: "time", zone: "event.timezone", optional: true },
       place: { field: "event.venue", max: 40, optional: true },
       short: { field: "event.name", max: 60 },
+      // The event's own lines (stage 179, ADR 2391).
+      know: { bring: "know", of: "event" },
     },
     messages: {
       one: {
@@ -111,6 +113,7 @@ export const ticketingRoutineMail = {
         text: [
           "{event} is tomorrow[, starting {when}][ at {venue}].",
           "You have a ticket: bring the code.",
+          "[Good to know: {know}]",
         ].join("\n"),
         textMessage: "Tomorrow: {event}[ at {time}][, {place}]. Bring your ticket's code.",
         push: { title: "Tomorrow[ at {time}]", body: "{short}[, {place}]. Bring your ticket." },
@@ -120,6 +123,7 @@ export const ticketingRoutineMail = {
         text: [
           "{event} is tomorrow[, starting {when}][ at {venue}].",
           "You have {count} tickets: bring the code.",
+          "[Good to know: {know}]",
         ].join("\n"),
         textMessage: "Tomorrow: {event}[ at {time}][, {place}]. Bring your {count} tickets' codes.",
         push: {

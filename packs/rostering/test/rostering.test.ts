@@ -276,12 +276,19 @@ describe("the manifest", () => {
         enterDays: "enterDays",
         finishMissingHours: "finishMissingHours",
         recordedFrom: "recordedFrom",
+        certificateRule: "certificateRule",
+        certificateRemindFirst: "certificateRemindFirst",
+        certificateRemindLast: "certificateRemindLast",
       },
     });
     // The pay period: fortnightly by default, from a date the business sets; a person's to change.
     expect(m.settings.payPeriod).toMatchObject({ default: "fortnightly", personApproves: true });
     expect(m.settings.payPeriodStart?.personApproves).toBe(true);
     expect(m.settings.payPeriodDay?.personApproves).toBe(true);
+    // Certificates (stage 186): a warning until the business says otherwise, and a person's to say.
+    expect(m.settings.certificateRule).toMatchObject({ default: "warn", personApproves: true });
+    expect(m.settings.certificateRemindFirst).toMatchObject({ default: 60, personApproves: true });
+    expect(m.settings.certificateRemindLast).toMatchObject({ default: 14, personApproves: true });
     // Pay counts recorded hours from a date (stage 58, ADR 0852): empty by default, a person's.
     expect(m.settings.recordedFrom).toMatchObject({ type: "text", personApproves: true });
     expect(m.settings.recordedFrom?.default).toBeUndefined();

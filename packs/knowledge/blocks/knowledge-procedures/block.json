@@ -11,12 +11,14 @@
   ],
   "files": ["procedures.tsx", "LICENSE"],
   "dependsOn": [
-    "ui-button",
-    "ui-input",
     "content-rich-text",
-    "ui-item",
+    "ui-button",
+    "ui-empty-state",
     "ui-field",
-    "ui-empty-state"
+    "ui-input",
+    "ui-item",
+    "ui-page-skeleton",
+    "ui-skeleton"
   ],
   "packages": {
     "@composable-os/pack-knowledge": "*"

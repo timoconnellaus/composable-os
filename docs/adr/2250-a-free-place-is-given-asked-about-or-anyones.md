@@ -26,7 +26,8 @@ somebody to pass the place on when no answer comes, at a sensible hour.
    once, or an answer and the clock, are settled by whichever commits first (`answerGuard`).
 4. **Nobody is asked who could not be booked.** The move is tried first with nothing written. If it
    would be refused (no plan, their age, on hold) they are passed over with the reason and told why.
-   The yes is judged again, since things change in an hour.
+   The yes is judged again, since things change in an hour, and as the person's own booking though
+   the host makes the move: what is to be signed, what the class needs first and its gear too.
 5. **Quiet hours hold the ask, not the place.** Nobody is asked between two times of day, by the
    class's own clock. The place waits, and the time to answer starts when they are asked. An ask
    already open runs out at its time, and the next person is asked when quiet hours end.

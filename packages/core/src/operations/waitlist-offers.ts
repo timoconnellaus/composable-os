@@ -9,6 +9,7 @@
 //
 // Nobody is asked who could not be booked: the move into the place is tried first, writing nothing,
 // so its refusal (nothing to spend, on hold, their age) is known before anyone is told of a place.
+import { GEAR_WAYS } from "@composable-os/sdk";
 import { z } from "zod";
 import {
   beforeCutoff,
@@ -33,6 +34,7 @@ import type { WaitlistOffersDefinition } from "../fields/types.ts";
 import { newId } from "../ids.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { hostView } from "../orders/moves.ts";
+import { callerMover } from "../records/lifecycle.ts";
 import { orgReader } from "../visibility/index.ts";
 import { loadRecord, type RecordOutput, updateRecord } from "./record.ts";
 import { requireExtensionObject } from "./record-shape.ts";
@@ -220,8 +222,19 @@ export const waitlistAnswer = defineOperation({
     "the waitlist. A customer answers for their own record or a linked child's; staff for anyone. " +
     "Refused when the time to say yes has passed or it was answered already (rule waitlist, reason " +
     "gone), when it is not waiting (not_waiting) or was never asked (not_asked). A yes that " +
-    "cannot be booked is refused with the reason, and the ask stays open until its time.",
-  input: z.object({ object: objectName, id: recordId, yes: z.boolean() }),
+    "cannot be booked is refused with the reason (all that booking it themselves would ask of them: " +
+    "on hold, their age, what it needs first, a parent's signature, agreements, gear), and the ask " +
+    "stays open until its time.",
+  input: z.object({
+    object: objectName,
+    id: recordId,
+    yes: z.boolean(),
+    gear: z
+      .array(z.object({ item: recordId, way: z.enum(GEAR_WAYS) }))
+      .max(20)
+      .optional()
+      .describe("With yes: how they have each thing it needs, when that is asked for now"),
+  }),
   output: z.object({ id: z.string(), booked: z.boolean() }),
   permission: "records:write",
   risk: "write",
@@ -250,6 +263,7 @@ export const waitlistAnswer = defineOperation({
     // Queued first: what follows writes the answer it looks for.
     if (!ctx.simulation) ctx.write(answerGuard(t, input.id, answerBy));
     const said = { [offers.answer]: input.yes ? "yes" : "no", [offers.answeredAt]: ctx.now };
+    const gear = t.object.bringOf?.choices;
     if (input.yes) {
       await updateRecord(
         host,
@@ -259,8 +273,10 @@ export const waitlistAnswer = defineOperation({
           [t.object.states?.field as string]: t.waitlist.promote,
           ...(await movedInValues(host, t, stored.values)),
           ...said,
+          ...(gear && input.gear ? { [gear]: { items: input.gear } } : {}),
         },
-        { by: "host", from: t.waitlist.state },
+        // The host's move, on their own word: asked all that booking it themselves would ask.
+        { by: "host", asks: callerMover(ctx), from: t.waitlist.state },
       );
     } else {
       await updateRecord(

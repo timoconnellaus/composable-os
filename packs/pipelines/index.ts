@@ -384,6 +384,7 @@ export default defineExtension({
       block: "pipelines-board",
       export: "PipelinesBoard",
       width: "wide",
+      skeleton: "board",
       place: { key: "people", order: 10 },
       opens: ["board", "cardMove"],
       writes: ["pipelines.card"],
@@ -396,6 +397,7 @@ export default defineExtension({
       block: "pipelines-setup",
       export: "PipelinesSetup",
       width: "standard",
+      skeleton: "list",
       opens: ["pipelines", "pipelineSave"],
     },
     followUps: {
@@ -403,6 +405,7 @@ export default defineExtension({
       block: "pipelines-setup",
       export: "FollowUpsLog",
       width: "wide",
+      skeleton: "table",
       opens: ["board", "cardMove"],
     },
     // One text written once for the people on a pipeline (stage 103 step 7). The host decides
@@ -412,6 +415,7 @@ export default defineExtension({
       block: "pipelines-campaigns",
       export: "PipelinesCampaigns",
       width: "wide",
+      skeleton: "table",
       place: { key: "people", order: 20 },
       opens: ["pipelines", "audience"],
     },

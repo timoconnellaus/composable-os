@@ -15,6 +15,7 @@
 // and every version the cron makes current, bumps core_agreement_rev in its own batch. Staff
 // audience only: nothing here is open to customers or the public.
 import { type CoreDatabase, jsonColumn } from "@composable-os/db";
+import type { SaidNumber } from "@composable-os/sdk";
 import { type Kysely, sql } from "kysely";
 import { z } from "zod";
 import { AGREEMENT_PDF_MAX_PAGES, fitsSignedPdf } from "../agreements/copy.ts";
@@ -39,6 +40,8 @@ import {
   versionHash,
   versionIntact,
 } from "../agreements/documents.ts";
+import { numbersChanged, statedIn, withNumbers } from "../agreements/numbers.ts";
+import { numbersSaid } from "../bring/numbers.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
 import { newId } from "../ids.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
@@ -63,6 +66,12 @@ const documentSummary = z.object({
   points: z.array(z.string()).describe("The agreement points it is attached to"),
   draftUpdatedAt: z.string(),
   retiredAt: z.string().nullable(),
+  numbersChanged: z
+    .array(z.object({ name: z.string(), words: z.string() }))
+    .describe(
+      "The business's numbers it states ({free cancel time}) that its newest version says as they " +
+        "were before: it needs a new version. Empty when it is up to date",
+    ),
 });
 
 const draftSchema = z.object({
@@ -92,7 +101,9 @@ const draftSchema = z.object({
   updatedBy: z.string(),
   updatedVia: z.string().describe("The actor of the last save: human, assistant, mcp, …"),
   updatedByName: z.string().nullable().describe("The name of the staff account it was saved for"),
-  hash: z.string().describe("Hash of everything a version made from it would hold"),
+  hash: z
+    .string()
+    .describe("Hash of everything a version made from it now would hold, its numbers put in"),
 });
 
 const versionSchema = z.object({
@@ -209,11 +220,17 @@ function summarise(
   versions: VersionRow[],
   points: string[],
   now: string,
+  numbers: readonly SaidNumber[],
 ): z.infer<typeof documentSummary> {
   const current = versions.find((v) => v.id === doc.current_version_id);
   // A retired document's scheduled version never takes effect (the cron reads live ones only).
   const scheduled =
     doc.state === "retired" ? undefined : versions.filter((v) => v.effective_from > now).at(-1);
+  const newest = versions.at(-1);
+  const behind =
+    newest && doc.state !== "retired"
+      ? numbersChanged(contentOf(doc), toVersion(newest, true), numbers)
+      : [];
   return {
     id: doc.id,
     kind: doc.kind,
@@ -225,6 +242,7 @@ function summarise(
     points,
     draftUpdatedAt: doc.draft_updated_at,
     retiredAt: doc.retired_at,
+    numbersChanged: behind.map(({ name, words }) => ({ name, words })),
   };
 }
 
@@ -238,23 +256,27 @@ async function nameOf(ctx: HandlerContext, userId: string): Promise<string | nul
   return row?.name ?? null;
 }
 
-async function draftOf(
-  doc: DocumentRow,
-  updatedByName: string | null = null,
-): Promise<z.infer<typeof draftSchema>> {
-  const body = parse<unknown>(doc.draft_body);
-  const questions = parse<Question[]>(doc.draft_questions);
-  const content = {
+/** What the working copy holds, the names of its numbers as they were typed. */
+function contentOf(doc: DocumentRow) {
+  return {
     title: doc.draft_title,
-    body,
+    body: parse<unknown>(doc.draft_body),
     tickLabel: doc.draft_tick_label,
     childTickLabel: doc.draft_child_tick_label,
-    questions,
+    questions: parse<Question[]>(doc.draft_questions),
     how: doc.draft_how,
     who: doc.draft_who,
     forWhom: doc.draft_for,
     askAgainMonths: doc.draft_ask_again_months,
   };
+}
+
+async function draftOf(
+  doc: DocumentRow,
+  numbers: readonly SaidNumber[],
+  updatedByName: string | null = null,
+): Promise<z.infer<typeof draftSchema>> {
+  const content = contentOf(doc);
   return {
     ...content,
     rev: doc.draft_rev,
@@ -262,7 +284,7 @@ async function draftOf(
     updatedBy: doc.draft_updated_by,
     updatedVia: doc.draft_updated_via,
     updatedByName,
-    hash: await versionHash({ kind: doc.kind, ...content }),
+    hash: await versionHash({ kind: doc.kind, ...withNumbers(content, numbers) }),
   };
 }
 
@@ -306,8 +328,13 @@ function toVersion(v: VersionRow, isIntact: boolean): z.infer<typeof versionSche
 }
 
 /** Why the working copy cannot be published as it stands (empty when it can). */
-function publishProblems(doc: DocumentRow): string[] {
+function publishProblems(doc: DocumentRow, numbers: readonly SaidNumber[]): string[] {
   const problems: string[] = [];
+  const known = new Set(numbers.map((n) => n.name));
+  const unknown = statedIn(contentOf(doc)).filter((name) => !known.has(name));
+  if (unknown.length) {
+    problems.push(`${unknown.map((n) => `{${n}}`).join(", ")} is not one of your numbers`);
+  }
   if (doc.state === "retired") problems.push("The document is retired");
   if (!bodyHasText(parse(doc.draft_body))) problems.push("The body has no text");
   if (!doc.draft_tick_label) problems.push("The tick label (the words beside the box) is empty");
@@ -317,11 +344,8 @@ function publishProblems(doc: DocumentRow): string[] {
   if (
     !problems.length &&
     !fitsSignedPdf({
-      title: doc.draft_title,
-      body: parse(doc.draft_body),
-      tickLabel: doc.draft_tick_label ?? "",
-      childTickLabel: doc.draft_child_tick_label,
-      questions: parse<Question[]>(doc.draft_questions),
+      ...withNumbers(contentOf(doc), numbers),
+      tickLabel: withNumbers(contentOf(doc), numbers).tickLabel ?? "",
     })
   ) {
     problems.push(`The signed PDF would be longer than ${AGREEMENT_PDF_MAX_PAGES} pages`);
@@ -389,6 +413,7 @@ export const agreementList = defineOperation({
           .execute()) as VersionRow[])
       : [];
     const points = await pointsOf(ctx, ids);
+    const numbers = await numbersSaid(ctx.db);
     return {
       items: docs.map((doc) =>
         summarise(
@@ -396,6 +421,7 @@ export const agreementList = defineOperation({
           versions.filter((v) => v.document_id === doc.id),
           points.get(doc.id) ?? [],
           ctx.now,
+          numbers,
         ),
       ),
     };
@@ -435,9 +461,10 @@ export const agreementGet = defineOperation({
           .execute()
       ).map((r) => [r.version_id, Number(r.n)]),
     );
+    const numbers = await numbersSaid(ctx.db);
     return {
-      ...summarise(doc, versions, points, ctx.now),
-      draft: await draftOf(doc, await nameOf(ctx, doc.draft_updated_by)),
+      ...summarise(doc, versions, points, ctx.now, numbers),
+      draft: await draftOf(doc, numbers, await nameOf(ctx, doc.draft_updated_by)),
       versions: (
         await Promise.all(
           versions.map(async (v) => {
@@ -634,7 +661,7 @@ export const agreementDraftSave = defineOperation({
         })
         .where("id", "=", doc.id),
     );
-    return draftOf(next, ctx.user.name);
+    return draftOf(next, await numbersSaid(ctx.db), ctx.user.name);
   },
 });
 
@@ -677,7 +704,12 @@ export const agreementPublishPreview = defineOperation({
   mcp: { idempotent: true },
   async handler(input, ctx) {
     const doc = await loadDocument(ctx, input.id);
-    const draft = await draftOf(doc, await nameOf(ctx, doc.draft_updated_by));
+    const numbers = await numbersSaid(ctx.db);
+    // What a version would hold: the numbers put in, as people will read and sign them.
+    const draft = withNumbers(
+      await draftOf(doc, numbers, await nameOf(ctx, doc.draft_updated_by)),
+      numbers,
+    );
     const latestRow = (await versionsOf(ctx, doc.id)).at(-1);
     const latest = latestRow
       ? toVersion(latestRow, await versionIntact(latestRow, doc.kind))
@@ -695,7 +727,7 @@ export const agreementPublishPreview = defineOperation({
       draftHash: draft.hash,
       draftRev: doc.draft_rev,
       latest,
-      problems: publishProblems(doc),
+      problems: publishProblems(doc, numbers),
       asksAgain: await currentAcceptors(ctx, doc.id),
     };
   },
@@ -718,7 +750,11 @@ export const agreementPublish = defineOperation({
     draftRev: z.number().int().min(0),
     number: z.number().int().min(1).describe("The version number the preview showed"),
   }),
-  output: z.object({ document: documentSummary, version: versionSchema }),
+  output: z.object({
+    document: documentSummary,
+    version: versionSchema,
+    draftRev: z.number().describe("The working copy's rev afterwards"),
+  }),
   permission: "agreements:manage",
   risk: "write",
   actors: ["human"],
@@ -735,9 +771,12 @@ export const agreementPublish = defineOperation({
     if (ctx.actor !== "human") throw new ForbiddenError("Only a person publishes a document");
     const doc = await loadDocument(ctx, input.documentId);
     refuseRetired(doc);
-    const draft = await draftOf(doc);
+    const numbers = await numbersSaid(ctx.db);
+    const typed = contentOf(doc);
+    const draft = withNumbers(await draftOf(doc, numbers), numbers);
+    // A number changed since the preview changes the hash too: what was read is what is published.
     if (draft.hash !== input.draftHash || doc.draft_rev !== input.draftRev) throw draftChanged();
-    const problems = publishProblems(doc);
+    const problems = publishProblems(doc, numbers);
     if (problems.length) {
       throw new ValidationError(`This document cannot be published yet: ${problems.join("; ")}`, {
         rule: "agreement_incomplete",
@@ -776,17 +815,34 @@ export const agreementPublish = defineOperation({
         );
       }
     }
+    // Whether it states a number: then the version holds the words, and the copy keeps the names.
+    const states = statedIn(typed).length > 0;
+    const filled = states
+      ? {
+          draft_title: draft.title,
+          draft_body: JSON.stringify(draft.body),
+          draft_tick_label: draft.tickLabel,
+          draft_child_tick_label: draft.childTickLabel,
+          draft_questions: draft.questions ? JSON.stringify(draft.questions) : null,
+        }
+      : {
+          draft_title: doc.draft_title,
+          draft_body: jsonText(doc.draft_body),
+          draft_tick_label: doc.draft_tick_label,
+          draft_child_tick_label: doc.draft_child_tick_label,
+          draft_questions: jsonText(doc.draft_questions),
+        };
     // The stored working copy's own columns, unchanged: the insert trigger compares each of them
     // with the document's at commit, so the version holds exactly the copy at input.draftRev.
     const row: VersionRow = {
       id: newId("agreementVersion"),
       document_id: doc.id,
       number: (latest?.number ?? 0) + 1,
-      title: doc.draft_title,
-      body: jsonText(doc.draft_body) ?? "null",
-      tick_label: doc.draft_tick_label ?? "",
-      child_tick_label: doc.draft_child_tick_label,
-      questions: jsonText(doc.draft_questions),
+      title: filled.draft_title,
+      body: filled.draft_body ?? "null",
+      tick_label: filled.draft_tick_label ?? "",
+      child_tick_label: filled.draft_child_tick_label,
+      questions: filled.draft_questions,
       how: doc.draft_how,
       who: doc.draft_who,
       for_whom: doc.draft_for,
@@ -795,17 +851,34 @@ export const agreementPublish = defineOperation({
       effective_from: effectiveFrom,
       published_at: ctx.now,
       published_by: ctx.user.id,
-      draft_rev: input.draftRev,
+      draft_rev: states ? input.draftRev + 1 : input.draftRev,
       hash: draft.hash,
     };
-    ctx.write(
-      ctx.db.insertInto("core_agreement_version").values(row),
-      // The reviewed rev is spent: the same hash and rev can never publish a second version.
-      ctx.db
-        .updateTable("core_agreement_document")
-        .set({ draft_rev: input.draftRev + 1 })
-        .where("id", "=", doc.id),
-    );
+    const document = (values: Partial<typeof filled> & { draft_rev: number }) =>
+      ctx.db.updateTable("core_agreement_document").set(values).where("id", "=", doc.id);
+    if (states) {
+      // A version is the working copy at one rev, and the database holds it to that. So the copy
+      // says the numbers for the moment the version is made from it, and their names again after:
+      // three writes of one batch, which nobody sees between.
+      ctx.write(
+        document({ ...filled, draft_rev: input.draftRev + 1 }),
+        ctx.db.insertInto("core_agreement_version").values(row),
+        document({
+          draft_title: doc.draft_title,
+          draft_body: jsonText(doc.draft_body),
+          draft_tick_label: doc.draft_tick_label,
+          draft_child_tick_label: doc.draft_child_tick_label,
+          draft_questions: jsonText(doc.draft_questions),
+          draft_rev: input.draftRev + 2,
+        }),
+      );
+    } else {
+      ctx.write(
+        ctx.db.insertInto("core_agreement_version").values(row),
+        // The reviewed rev is spent: the same hash and rev can never publish a second version.
+        document({ draft_rev: input.draftRev + 1 }),
+      );
+    }
     const timing: VersionTiming[] = [...versions, row];
     const effect = inEffect(timing, ctx.now);
     const next: DocumentRow = {
@@ -827,8 +900,9 @@ export const agreementPublish = defineOperation({
     );
     const points = (await pointsOf(ctx, [doc.id])).get(doc.id) ?? [];
     return {
-      document: summarise(next, [...versions, row], points, ctx.now),
+      document: summarise(next, [...versions, row], points, ctx.now, numbers),
       version: toVersion(row, true),
+      draftRev: input.draftRev + (states ? 2 : 1),
     };
   },
 });
@@ -891,7 +965,13 @@ export const agreementAttach = defineOperation({
       );
     }
     ctx.write(bumpRev(ctx.db));
-    return summarise(doc, await versionsOf(ctx, doc.id), [...had, ...adding].sort(), ctx.now);
+    return summarise(
+      doc,
+      await versionsOf(ctx, doc.id),
+      [...had, ...adding].sort(),
+      ctx.now,
+      await numbersSaid(ctx.db),
+    );
   },
 });
 
@@ -926,7 +1006,7 @@ export const agreementDetach = defineOperation({
       bumpRev(ctx.db),
     );
     const left = had.filter((p) => !input.points.includes(p));
-    return summarise(doc, await versionsOf(ctx, doc.id), left, ctx.now);
+    return summarise(doc, await versionsOf(ctx, doc.id), left, ctx.now, await numbersSaid(ctx.db));
   },
 });
 
@@ -959,6 +1039,7 @@ export const agreementRetire = defineOperation({
       await versionsOf(ctx, doc.id),
       [],
       ctx.now,
+      [],
     );
   },
 });

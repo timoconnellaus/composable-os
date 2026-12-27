@@ -81,6 +81,15 @@ A strike for leaving a waitlist late, holding places for a group, what a late ca
 - **The email's button opens My bookings**, where the question is.
 - **An alert about a child's bell opens Book**, not the class itself.
 
+- Since stage 164: inside the time someone who gets in late has to cancel for free, nothing is counted
+  or charged; after it, it is a late cancel like any other. A business that gives no such time keeps
+  stage 164's rule, that such a place never counts.
+- Saying yes to a place asks everything booking does: on hold, ages, what the class needs first,
+  health questions, what is to be signed, and gear. It is judged as the person's own booking,
+  though the host makes the move.
+- An alert about a place in a class at another location opens that class; the timetable goes back to
+  the location it showed once the class is closed.
+
 ## Status
 
 Numbers: stage 165, ADRs 2250 to 2253, no migration (2450 to 2459 were kept for this and are free).

@@ -34,6 +34,7 @@
     "ui-empty-state",
     "ui-field",
     "ui-item-sheet",
+    "ui-page-skeleton",
     "ui-record",
     "ui-table"
   ],

@@ -7,6 +7,7 @@ import {
   inputOf,
   type LevelForm,
   type LevelsHooks,
+  neededWords,
   newLevel,
   type Problem,
   type SetForm,
@@ -30,6 +31,7 @@ export function LevelsEditor({
   levels,
   start,
   classTypes,
+  oneToOnes,
   back,
   onSaved,
   onOpenList,
@@ -37,6 +39,7 @@ export function LevelsEditor({
   levels: Pick<LevelsHooks, "useSave">;
   start: SetForm;
   classTypes: readonly ClassType[] | null;
+  oneToOnes: readonly ClassType[];
   back: ReactNode;
   /** Something was saved: the list behind this is out of date. */
   onSaved: () => void;
@@ -127,6 +130,8 @@ export function LevelsEditor({
         setRefused(t("levels.sameName", { name: answer.name }));
       } else if (answer.result === "in_use") {
         setRefused(t("levels.inUse", { n: answer.people, level: answer.level }));
+      } else if (answer.result === "needed") {
+        setRefused(neededWords(answer));
       } else if (answer.result !== "saved") {
         setRefused(t(answer.result === "not_found" ? "levels.gone" : "levels.failed"));
       } else {
@@ -258,6 +263,7 @@ export function LevelsEditor({
                 <SkillSettings
                   skill={form.skill}
                   classTypes={classTypes}
+                  oneToOnes={oneToOnes}
                   problem={problem}
                   onChange={(what) => change({ skill: { ...form.skill, ...what } })}
                 />
@@ -271,6 +277,7 @@ export function LevelsEditor({
                 count={form.levels.length}
                 look={form.style}
                 classTypes={classTypes}
+                oneToOnes={oneToOnes}
                 problem={problem}
                 onChange={(what) => setLevel(open.key, what)}
                 onRemoveSkill={(skill) =>

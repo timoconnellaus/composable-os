@@ -10,7 +10,7 @@
     "x.rostering.awayList"
   ],
   "files": ["home.tsx", "home-view.tsx", "LICENSE"],
-  "dependsOn": ["ui-field", "ui-page-layout", "ui-queue", "ui-today"],
+  "dependsOn": ["ui-field", "ui-page-layout", "ui-page-skeleton", "ui-queue", "ui-today"],
   "packages": {
     "@composable-os/pack-rostering": "*"
   }

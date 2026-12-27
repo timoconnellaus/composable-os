@@ -6,8 +6,11 @@
 // and take their place by `order` (a pack's come first).
 //
 // Money in the app is the website's (ADR 0490, ADR 0714): the app shows orders and subscriptions,
-// and the card, cancelling and changing plan open the business's website account page in the
+// and the card and changing plan open the business's website account page in the
 // browser (`websiteUrl`). No block here calls a billing operation.
+//
+// The member's children are on the list's first page (stage 163, `native-account-family`): each opens
+// their own screen, and "Add a child" shows where the business lets parents add one.
 //
 // Which sections this customer has, in what order, and whether Payment method shows is the host's
 // answer (me.portal, ADR 0710). The app's own rows (`rows`: a gym's check-in code) come after them,
@@ -31,6 +34,9 @@ import {
   type AgreementsHooks,
   type CalendarHooks,
   type CreditHooks,
+  type FamilyHooks,
+  healthPeople,
+  healthStatus,
   portalSections,
 } from "@composable-os/client";
 import { type ComponentType, createElement, type ReactNode, useMemo, useState } from "react";
@@ -41,7 +47,13 @@ import { YourCredit } from "../native-account-credit/credit.tsx";
 import { DeleteAccount } from "../native-account-delete/delete.tsx";
 import { YourDetails } from "../native-account-details/details.tsx";
 import { SignInAndDevices } from "../native-account-devices/devices.tsx";
-import { YourFamily } from "../native-account-family/family.tsx";
+import {
+  type FamilyAt,
+  FamilyRows,
+  FamilyScreen,
+  hasFamilyPage,
+  useFamilyOf,
+} from "../native-account-family/family.tsx";
 import { YourOrders } from "../native-account-orders/orders.tsx";
 import { PaymentMethod } from "../native-account-payment/payment.tsx";
 import { Button } from "../native-base/button.tsx";
@@ -53,6 +65,7 @@ import { theme } from "../native-base/theme.ts";
 import { useBack } from "../native-base/use-back.ts";
 import { useWholeScreen } from "../native-base/whole-screen.ts";
 import { CalendarLink } from "../native-calendar/calendar-link.tsx";
+import { type HealthParts, HealthScreen } from "../native-health/health-screen.tsx";
 import { MyAgreementsScreen } from "../native-my-agreements/my-agreements-screen.tsx";
 
 /** What the shell gives a pack's screen: "Manage on the website" opens the website account page. */
@@ -69,20 +82,27 @@ export interface PackSection extends AccountSection {
 export interface AccountRow {
   key: string;
   label: string;
+  /** A line under the label: what there is to know without opening it. */
+  detail?: string;
   render: (screen: { onBack: () => void }) => ReactNode;
 }
 
 /** A section `account-sections.gen.ts` lists: a pack's native block's component and its hooks. */
 export type NativeSectionEntry = AccountSectionEntry<ComponentType<never>>;
 
+const NO_EXTRAS = {};
+
 /**
  * The packs' sections, from `account-sections.gen.ts`: each pack's hooks made once with the app's
- * React functions and its generated client, and its screen given them under the pack's id.
+ * React functions and its generated client, and its screen given them under the pack's id. `extras`
+ * is what the app gives one pack's screen besides, by the pack's id, made once: Memberships takes
+ * `addProof`, the app's camera for a photo of the proof.
  */
 export function usePackSections(
   entries: readonly NativeSectionEntry[],
   react: object,
   client: object,
+  extras: Readonly<Record<string, object>> = NO_EXTRAS,
 ): PackSection[] {
   return useMemo(
     () =>
@@ -95,10 +115,11 @@ export function usePackSections(
           key: entry.key,
           label: entry.label,
           order: entry.order,
-          render: (shell: ShellProps) => createElement(component, { ...props, ...shell }),
+          render: (shell: ShellProps) =>
+            createElement(component, { ...props, ...extras[entry.pack], ...shell }),
         };
       }),
-    [entries, react, client],
+    [entries, react, client, extras],
   );
 }
 
@@ -119,7 +140,7 @@ type Hooks = Pick<
   | "useConfirmEmail"
   | "useDeleteAccount"
 > &
-  Partial<Pick<AccountHooks, "useOwing">>;
+  Partial<FamilyHooks & Pick<AccountHooks, "useOwing">>;
 
 export function AccountScreen({
   title = "My account",
@@ -127,6 +148,8 @@ export function AccountScreen({
   agreements,
   credit,
   calendarLink,
+  health,
+  onBook,
   sections = [],
   rows = [],
   websiteUrl,
@@ -159,6 +182,13 @@ export function AccountScreen({
     >;
     hostUrl: string;
   };
+  /**
+   * Your health (native-health): a doctor's letter to send, and until when they are OK to train.
+   * Its row is there only while there is something to say.
+   */
+  health?: HealthParts;
+  /** Once they are OK to train: the way to book, in the app's words. */
+  onBook?: { label: string; onPress: () => void };
   /** The packs' sections the app has (`usePackSections`); the host says which of them show. */
   sections?: readonly PackSection[];
   /** The app's own rows, after the sections. */
@@ -189,7 +219,11 @@ export function AccountScreen({
 }) {
   const me = account.useMe();
   const portal = account.usePortal();
+  const asked = healthPeople(health?.health.useHealth().data);
+  const family = useFamilyOf(account);
   const [open, setOpen] = useState<string | null>(null);
+  // Where Family opens: its own page, a child, Add a child.
+  const [familyAt, setFamilyAt] = useState<FamilyAt>("list");
   const [signingOut, setSigningOut] = useState(false);
   const [stillIn, setStillIn] = useState(false);
   const toList = () => setOpen(null);
@@ -222,7 +256,6 @@ export function AccountScreen({
     ...(calendarLink ? { calendarLink: () => <CalendarLink {...calendarLink} /> } : {}),
     orders: () => <YourOrders account={account} openUrl={openUrl} onManage={manage} />,
     ...(credit ? { credit: () => <YourCredit credit={credit} /> } : {}),
-    family: () => <YourFamily account={account} />,
     payment: () => <PaymentMethod account={account} onManage={manage} />,
     details: () => <YourDetails account={account} signIn={signIn} />,
     contact: () => <ContactPreferences account={account} alerts={alerts} />,
@@ -243,10 +276,35 @@ export function AccountScreen({
   };
   // Only the base sections drawn here (Agreements has its own screen): one a newer host lists
   // that this copy has no part for is left out, never shown empty.
-  const shown = portalSections(portal.data, sections, [...Object.keys(base), "agreements"]);
+  const shown = portalSections(portal.data, sections, [
+    ...Object.keys(base),
+    "agreements",
+    "family",
+  ]);
 
+  if (open === "row:health" && health) {
+    return (
+      <HealthScreen
+        {...health}
+        back={title}
+        onBack={toList}
+        {...(onBook ? { book: onBook } : {})}
+      />
+    );
+  }
   const row = rows.find((r) => `row:${r.key}` === open);
   if (row) return row.render({ onBack: toList });
+  if (open === "family") {
+    return (
+      <FamilyScreen
+        account={account}
+        at={familyAt}
+        back={title}
+        onBack={toList}
+        onManage={manage}
+      />
+    );
+  }
   const section = shown.find((s) => s.key === open);
   if (section) {
     const content = base[section.key];
@@ -280,31 +338,58 @@ export function AccountScreen({
     );
   }
 
+  // The children are on this page; Family is a row of its own only for what else it says.
+  const listed = shown.filter((s) => s.key !== "family" || hasFamilyPage(family.data));
   return (
     <Screen title={title}>
       {me.data ? <Text style={styles.muted}>{me.data.displayName}</Text> : null}
       <NeedsAttention
         account={account}
         sections={shown}
-        onSection={setOpen}
+        onSection={(key) => {
+          setFamilyAt("list");
+          setOpen(key);
+        }}
         onManage={manage}
         onFillForm={onFillForm}
       />
+      {family.data ? (
+        <FamilyRows
+          family={family.data}
+          onOpen={(at) => {
+            setFamilyAt(at);
+            setOpen("family");
+          }}
+        />
+      ) : null}
       <List>
-        {shown.map((s) => (
+        {listed.map((s) => (
           <ItemRow
             key={s.key}
             title={s.label}
             hasDetail={false}
             hasStatus={false}
-            onPress={() => setOpen(s.key)}
+            onPress={() => {
+              setFamilyAt("list");
+              setOpen(s.key);
+            }}
           />
         ))}
+        {asked.length ? (
+          <ItemRow
+            key="row:health"
+            title="Your health"
+            detail={healthStatus(asked)}
+            hasStatus={false}
+            onPress={() => setOpen("row:health")}
+          />
+        ) : null}
         {rows.map((r) => (
           <ItemRow
             key={`row:${r.key}`}
             title={r.label}
-            hasDetail={false}
+            hasDetail={Boolean(r.detail)}
+            detail={r.detail}
             hasStatus={false}
             onPress={() => setOpen(`row:${r.key}`)}
           />

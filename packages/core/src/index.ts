@@ -121,6 +121,7 @@ export * from "./automations/simulate.ts";
 export * from "./automations/sources.ts";
 export * from "./automations/summary.ts";
 export * from "./automations/types.ts";
+export * from "./bring/index.ts";
 export * from "./build/copy.ts";
 export * from "./build/draft.ts";
 export * from "./build/extension.ts";
@@ -203,6 +204,9 @@ export * from "./extensions/schema.ts";
 export * from "./extensions/seed.ts";
 export * from "./extensions/shipped.ts";
 export * from "./extensions/tools.ts";
+export { sendFamilyMail } from "./family/mail.ts";
+export { runFamilySweep } from "./family/sweep.ts";
+export { reportTooYoungToSignIn } from "./family/too-young.ts";
 export { FEED_MAX_EVENTS, feedWindow, newFeedToken } from "./feeds/token.ts";
 export * from "./fields/field-types.ts";
 export * from "./fields/index.ts";
@@ -212,6 +216,8 @@ export { PAYOUT_CALLS_PER_RUN } from "./finance/payout-sync.ts";
 export * from "./follow-ups/index.ts";
 export * from "./gate.ts";
 export * from "./guesses.ts";
+export { sendHealthMail } from "./health/mail.ts";
+export { runHealthRetention, runHealthSweep } from "./health/sweep.ts";
 export * from "./http/index.ts";
 export * from "./ids.ts";
 // The shared inbox's writers (stage 36, ADR 0740): the host's own code writes conversations and
@@ -272,6 +278,7 @@ export * from "./live/index.ts";
 export * from "./log.ts";
 export * from "./mcp-oauth-store.ts";
 export * from "./models.ts";
+export * from "./needs/index.ts";
 export * from "./notifications/channels.ts";
 export * from "./notifications/delivery.ts";
 export * from "./notifications/digest.ts";
@@ -322,6 +329,7 @@ export * from "./operations/me-portal.ts";
 export * from "./operations/media.ts";
 export * from "./operations/media-video.ts";
 export * from "./operations/memory.ts";
+export { type MissesDueOptions, runMissesDue } from "./operations/misses.ts";
 export * from "./operations/my.ts";
 export * from "./operations/notification.ts";
 export * from "./operations/notification-delivery.ts";
@@ -336,6 +344,11 @@ export * from "./operations/record.ts";
 export * from "./operations/record-import.ts";
 export * from "./operations/record-versions.ts";
 export { type RecurringDueOptions, runRecurringDue } from "./operations/recurring.ts";
+export {
+  type RepeatsDueOptions,
+  type RepeatsDueResult,
+  runRepeatsDue,
+} from "./operations/repeats.ts";
 export * from "./operations/retention.ts";
 export * from "./operations/routine.ts";
 export * from "./operations/screen-versions.ts";
@@ -439,7 +452,9 @@ export {
   productHasBuild,
   productIdOf,
   setDeployedProduct,
+  sideMenuOn,
 } from "./product.ts";
+export * from "./proof/index.ts";
 export * from "./public-limits.ts";
 export { runTrashPurge, type TrashPurgeOptions } from "./purge.ts";
 export * from "./push/devices.ts";
@@ -575,6 +590,7 @@ export * from "./texts/blanks.ts";
 export * from "./texts/history.ts";
 export * from "./texts/send.ts";
 export * from "./time/local.ts";
+export { joinsUnit, needsApprovalInUnit, notInUnit } from "./unit-operations.ts";
 export * from "./updates.ts";
 export { type PrincipalLike, resolveActingUser, SYSTEM_USER } from "./users.ts";
 export * from "./views/spec.ts";
@@ -584,3 +600,4 @@ export * from "./visibility/index.ts";
 export { getVisible, listVisible, type VisibleRecord } from "./visibility/records.ts";
 export * from "./visibility/stock.ts";
 export { assertVisibleWrites } from "./visibility/writes.ts";
+export * from "./who-can/index.ts";

@@ -87,6 +87,12 @@ const WHY = {
    * a yes or no and never the order.
    */
   owing: "on hold: whether a Person the host was given owes money past its date",
+  /**
+   * Parents and children (ADRs 2230 to 2234): the names, date of birth and address of a child a
+   * parent added or a live link covers, read after the operation checked that link (or staff's
+   * permission), and the host's own birthday jobs. A parent is never shown a match.
+   */
+  family: "parents and children: a Person reached through a checked family link or a host job",
   /** Scheduled and background work for the whole org, with no caller (ADR 0244: org-wide). */
   org: "org-wide: a job or check with no caller",
   /** A staff write reading what it is about to change: uniqueness, snapshots, merge, import, erase. */
@@ -178,11 +184,24 @@ const WHY = {
    */
   ages: "ages: the name a refusal says, and the birthday a date of birth sets, of one settled Person",
   /**
+   * Who can have something (stage 170, ADRs 2300 and 2301), about one settled Person: whether they
+   * have a family, how many of a parent's children came before them, and the first name a refusal
+   * says; and the names of whose cards wait to be checked, for `proof:check` holders only.
+   */
+  who: "who can have something: family facts and the name of one settled Person, and whose card waits",
+  /**
    * The accounting outbox's runner (stage 61 step 6, ADR 1660), org-wide with no caller: an issued
    * invoice or credit note it sends to the books, its lines and its bill-to as printed, which the
    * `rec_*` views do not carry (the bill-to's own columns; lines are no object).
    */
   accounting: "accounting: the runner's read of an issued document it sends to the books",
+  /**
+   * Late cancels and no-shows (stage 164, ADR 2240): one Person's own bookings counted, the
+   * bookings of the class a late cancel gave its place back to, the day a Person joined, and what
+   * the minute step settles. The caller read the booking, or the Person, through the seam first;
+   * what is answered is a number, or why one cost nothing, never anyone else's booking.
+   */
+  misses: "misses: a count of a settled Person's bookings, whether a place was taken, what is due",
 } as const;
 type Why = (typeof WHY)[keyof typeof WHY];
 
@@ -198,11 +217,16 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // Stage 36 (ADR 0740): a private mark deletes the summaries built from its conversation's
   // activities, found by the conversation in one statement.
   "ai/summaries.ts": [17, WHY.later],
+  "misses/count.ts": [6, WHY.misses],
+  "misses/settle.ts": [2, WHY.misses],
+  "operations/misses.ts": [4, WHY.misses],
   "finance/book.ts": [9, WHY.finance],
   "accounting/documents.ts": [5, WHY.accounting],
   "accounting/readback.ts": [1, WHY.accounting],
   // Stage 32b (ADR 0493): a spend checks its Person is not in the Trash, in the write's own path.
   "ages/enforce.ts": [1, WHY.ages],
+  "who-can/enforce.ts": [1, WHY.who],
+  "who-can/facts.ts": [3, WHY.who],
   "agreements/due.ts": [2, WHY.agreements],
   // Stage 44 step 4 (ADR 0645): the signed PDF names whom it is for, and a paper copy goes to
   // the Person's own address; read only after the operation checked who may have it. A child's
@@ -241,6 +265,9 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "assistant/producers.ts": [5, WHY.sql],
   "assistant/routine-backtest.ts": [1, WHY.sql],
   "assistant/routines.ts": [2, WHY.sql],
+  // More than one location (stage 168, ADR 2280): the location a record is at, through the record
+  // it is reached by, inside a time automation's own query of what is due.
+  "automations/moments.ts": [1, WHY.org],
   "automations/records.ts": [7, WHY.org],
   // The waitlist (ADR 0520): the host's own conditions, its reads of who waits on a class and
   // of an erased booking's class and state. A waiter's place in line and the count of who waits
@@ -251,6 +278,8 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "capacity/waitlist-offers.ts": [8, WHY.org],
   "dashboards/describe.ts": [5, WHY.sql],
   "dashboards/overview.ts": [12, WHY.sql],
+  // Which order was a membership's first payment, as one of its orders is refunded (ADR 2302).
+  "discounts/uses.ts": [1, WHY.host],
   // The Person's row locked, so two signs of one arrival are taken in turn (ADR 2290).
   "door/visits.ts": [1, WHY.write],
   "duplicates/check.ts": [5, WHY.write],
@@ -292,6 +321,12 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // Measures (stage 82 step 1, ADR 1020): a counted signal tallies on the day it is about, read
   // by id from the records the write itself names (a class's startsAt), in the write's own batch.
   "journeys/measures.ts": [1, WHY.write],
+  // More than one location (stage 168, ADRs 2282 to 2284): who a parent acts for and when a Person
+  // joined, read by the host for the one it was asked about; and opening a location, which counts
+  // who holds a plan and copies rooms, never a Person.
+  "locations/home-move.ts": [1, WHY.write],
+  "locations/home.ts": [1, WHY.write],
+  "locations/opening.ts": [3, WHY.write],
   "notifications/routes.ts": [2, WHY.org],
   // Recipient resolution reads the record's user field, and a deleted record's title from its
   // table so the note names it (COS-62).
@@ -311,6 +346,10 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "operations/invoice.ts": [2, WHY.invoices],
   "operations/erasure.ts": [2, WHY.write],
   "operations/import.ts": [8, WHY.write],
+  // Health answers that hold (stage 177, ADR 2371): the names of the People whose checks a reader of
+  // health answers was given, and the name on the form a person takes to their doctor.
+  "operations/health.ts": [1, WHY.agreements],
+  "operations/me-health.ts": [1, WHY.agreements],
   "operations/inbox.ts": [2, WHY.inbox],
   "operations/text.ts": [4, WHY.texts],
   "texts/history.ts": [3, WHY.texts],
@@ -337,6 +376,7 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "operations/document-link.ts": [2, WHY.documents],
   "operations/ages.ts": [2, WHY.ages],
   "operations/person.ts": [7, WHY.write],
+  "operations/proof.ts": [1, WHY.who],
   // Stage 35 step 6: the deposit invoice's number and total, after an acceptance by the link.
   "operations/quote.ts": [1, WHY.documents],
   // A record coming back from the Trash (ADR 1340): its own document, read to write a deleted
@@ -353,6 +393,8 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "operations/setup.ts": [1, WHY.write],
   "operations/suggestions.ts": [6, WHY.write],
   "orders/checkout.ts": [1, WHY.host],
+  // Whose a held record on the order is, to ask a code of who it is for (stage 170, ADR 2303).
+  "orders/codes.ts": [1, WHY.host],
   "orders/grants.ts": [1, WHY.host],
   "orders/guests.ts": [1, WHY.host],
   "orders/holds.ts": [1, WHY.host],
@@ -373,6 +415,10 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "extensions/reconcile/data.ts": [1, WHY.write],
   // Stage 44 step 3 (ADR 0644): honouring a late payment reads the order's lines for their points.
   "orders/late.ts": [3, WHY.host],
+  // Paying in the app (stage 171, ADRs 2310 and 2312): the subscription the signed-in person pays
+  // for, whose card they may use, and how one they started in the app stands, once its checkout is
+  // known to be theirs.
+  "orders/in-app.ts": [2, WHY.host],
   // ADR 0560: a record an order moves, read as the host (its values, a twin of it for its Person, who a buyer may point at, members' unpaid holds, unsettled guest holds, a Person in the Trash; ADR 0694: whether a payment taken another way moves one).
   "orders/moves.ts": [10, WHY.host],
   // ADR 0560: an owed refund's order, read by the minute cron to settle the row.
@@ -418,6 +464,9 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // publish's guard above).
   "records/still-in-state.ts": [1, WHY.write],
   "records/tags.ts": [1, WHY.part],
+  // The same class every week (stage 166, ADR 2260): the host's job finds the repeats due, the
+  // classes they are for and what is already booked. Listed since stage 165, as `pack-role-today`.
+  "repeats/index.ts": [8, WHY.org],
   "retention.ts": [1, WHY.org],
   // Routine mail (ADR 0590): the host reads the record it is about, its order, its person and
   // the orders an address paid itself, for a shipped pack's automation run with no caller.
@@ -437,6 +486,9 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "staffing/week.ts": [3, WHY.host],
   "operations/staffing.ts": [2, WHY.host],
   "operations/staffing-screens.ts": [2, WHY.host],
+  // A coach's shown certificates (stage 186, ADR 2460): from a profile's id to its account's, and
+  // the names of the certificates it chose to show. Nothing of the profile is answered.
+  "operations/staffing-certificates.ts": [1, WHY.host],
   // Open hours (stage 49 step 3, ADR 0762): that the kinds an entry is for exist, by id only.
   "operations/staffing-hours.ts": [1, WHY.host],
   // Free times (stage 49 step 4, ADR 0763): the qualified providers' profiles (id and account),
@@ -473,12 +525,18 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // payer checked by the host itself (a customer's own is the one they pay for, ADR 0487), their
   // paid orders and the refunds owed on them, and (in the end's batch and its follow-ups) the
   // bookings ahead the cooled-off membership paid for and the member's own waiting places, by the
-  // host.
-  "subscriptions/cooling-off.ts": [4, WHY.host],
+  // host. The fifth: which of those orders is the first, whose ticked fees are kept (ADR 2214).
+  "subscriptions/cooling-off.ts": [5, WHY.host],
+  // Leaving (stage 161, ADR 2212): the dates of one subscription's last paid period, to work out
+  // what ending its pause takes, and of those paid since notice was given. The caller's right to
+  // that subscription is checked before.
+  "subscriptions/leaving.ts": [2, WHY.host],
+  // The names on staff's list of people who asked to leave (subscriptions:manage).
+  "subscriptions/leaving-read.ts": [1, WHY.host],
   // `hasBought` (ADR 0458, #221): whose address it is, before anyone has signed in (no caller).
   // `samePeople` (ADR 0692): the ids of the People sharing a folded address with one the host
   // already has, for its own one-per-Person checks; never answered to a caller.
-  "customers/accounts.ts": [5, WHY.org],
+  "customers/accounts.ts": [2, WHY.org],
   // Changing a sign-in address (stage 48, ADR 0712): whether another Person holds the new address,
   // and the member's own emails the host is about to rewrite.
   "customers/email-change.ts": [2, WHY.write],
@@ -489,6 +547,11 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // live Person, and the staff report's names (subscriptions:manage); the customer's own offers
   // read only rows of their own account and Person.
   "subscriptions/offers.ts": [3, WHY.write],
+  "family/requests.ts": [5, WHY.family],
+  "family/signing.ts": [2, WHY.family],
+  "family/too-old.ts": [1, WHY.family],
+  "family/turning.ts": [3, WHY.family],
+  "operations/family.ts": [4, WHY.family],
   // What is owed (stage 160, ADR 2203): the orders owed by the People the host was given, or by
   // everybody for the staff list, whose operation asks for `subscriptions:manage`.
   "owing/owed.ts": [3, WHY.owing],

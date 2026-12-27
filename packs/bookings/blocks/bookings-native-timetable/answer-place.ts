@@ -1,7 +1,7 @@
 // Saying yes or no to a place that came free (stage 165), from its page on the phone: the two
 // buttons and what a press does. Whether the place is still theirs is the host's answer. The
 // timetable, the bookings list and the calendar share it.
-import { purchaseErrorWords, withAgreements } from "@composable-os/client";
+import { purchaseErrorWords, signingRefusal, withAgreements } from "@composable-os/client";
 import type { BookingsHooks, MyBooking } from "@composable-os/pack-bookings/client";
 import { answered, placeAsk } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
@@ -13,13 +13,13 @@ export function useAnswerPlace({
   onDone,
   onRefused,
 }: {
-  bookings: Pick<BookingsHooks, "useAnswerPlace">;
+  bookings: Pick<BookingsHooks, "useAnswerFreePlace">;
   /** Booked in, or passed on: what to say of it. */
   onDone: (booking: MyBooking, done: { booked: boolean; said: string }) => void;
   /** The host refused, or could not be reached: what is on the screen may be old. */
   onRefused: () => void;
 }) {
-  const answer = bookings.useAnswerPlace();
+  const answer = bookings.useAnswerFreePlace();
   // Kept with the booking it was refused for: an answer that comes back late never lands on another.
   const [problem, setProblem] = useState<{ bookingId: string; text: string } | null>(null);
   // Which of the two was pressed, so that only it says it is busy.
@@ -52,15 +52,20 @@ export function useAnswerPlace({
         });
       }
     } catch (error) {
-      refuse(purchaseErrorWords(error) ?? t("gym.waitlist.failed"));
+      refuse(
+        signingRefusal(error)?.message || (purchaseErrorWords(error) ?? t("gym.waitlist.failed")),
+      );
     } finally {
       setPressed(null);
     }
   }
 
   return {
-    /** The two buttons for a booking with a place to answer about; null for any other. */
-    footOf(booking: MyBooking): { actions: ClassViewAction[] } | null {
+    /**
+     * The two buttons for a booking with a place to answer about; null for any other. `ready`
+     * says whether how they have what it needs is said, and shows them where when it is not.
+     */
+    footOf(booking: MyBooking, ready: () => boolean): { actions: ClassViewAction[] } | null {
       const ask = placeAsk(booking);
       if (!ask) return null;
       return {
@@ -69,7 +74,9 @@ export function useAnswerPlace({
             label: ask.yes,
             busy: pressed === "yes",
             disabled: pressed === "no",
-            onPress: () => void press(booking, true),
+            onPress: () => {
+              if (ready()) void press(booking, true);
+            },
           },
           {
             label: ask.no,

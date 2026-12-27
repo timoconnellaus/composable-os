@@ -5,6 +5,7 @@
 //
 // The "due soon" view waits for reply targets (step 5), which set the due times it sorts by.
 import { Button } from "@composable-os/ui/components/button";
+import { LoadMore } from "@composable-os/ui/components/load-more";
 import {
   Select,
   SelectContent,
@@ -254,14 +255,7 @@ function ConversationList({
       </ul>
       {list.hasNextPage && (
         <div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => void list.fetchNextPage()}
-            disabled={list.isFetchingNextPage}
-          >
-            {list.isFetchingNextPage ? "Loading…" : "Load more"}
-          </Button>
+          <LoadMore fetching={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()} />
         </div>
       )}
     </div>

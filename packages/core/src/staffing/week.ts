@@ -5,8 +5,12 @@ import { objectTableOf } from "../extensions/schema.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import type { HandlerContext } from "../operation.ts";
+import { isStaffPersonsCall } from "../records/anyway.ts";
 import { jsonList } from "../records/common.ts";
+import { loadGeneralSettings } from "../settings.ts";
+import { localParts } from "../time/local.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
+import { certificateBook, gapsOn, gapWords, lacksOne, shiftDates } from "./certificates.ts";
 import type { StaffWarning } from "./index.ts";
 import { regularOverlaps } from "./index.ts";
 import { kindObjectOf } from "./kinds.ts";
@@ -376,6 +380,11 @@ async function addWarnings(
         .limit(2000)
         .execute()
     : [];
+  // The certificates their work needs and they lack (ADR 2460), read once for everybody.
+  const book = await certificateBook(ctx.db, accounts);
+  const timezone = book ? (await loadGeneralSettings(ctx.db)).timezone : "UTC";
+  const today = localParts(ctx.now, timezone).date;
+  const person = isStaffPersonsCall(ctx);
   for (const s of shifts) {
     const out: StaffWarning[] = [];
     const label = (getObject(s.object)?.label ?? "shift").toLowerCase();
@@ -406,6 +415,13 @@ async function addWarnings(
           : !anyFor.has(s.kind.object);
         if (!ok)
           warn("not_qualified", `${name} is not marked as qualified for this kind of ${label}.`);
+      }
+      if (book && starts !== null) {
+        const dates = shiftDates(starts, ends, s.zone ?? timezone);
+        const gaps = gapsOn(book, s.account, s.kind, dates.from, dates.until);
+        // Which, and when it ends, is a person's to read: an assistant learns that one is lacked.
+        if (gaps.length && !person) warn("certificate", lacksOne(name));
+        else for (const gap of gaps) warn("certificate", gapWords(name, gap, today));
       }
     }
     s.warnings = out;

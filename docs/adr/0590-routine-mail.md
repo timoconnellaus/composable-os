@@ -475,10 +475,23 @@ A booked shift's end that is its start and the kind's length, and a customer's s
 offered as a free time, stand as the length does. A confirmation naming them is routine. An end that is
 not that length is whoever wrote it's, and an AI's stays an AI's.
 
+## Amended 2026-12-25: what to bring
+
+A slot may be `{ bring }`, which the host words from what the record's person said they have ([ADR
+2391](2391-a-reminder-says-what-is-still-needed.md)). A document a person gave a tool as one value is
+marked as one, and documents are compared with their keys in one order.
+
 ## Amended 2026-12-25: rooms, and up to 20 kinds (stage 158, [ADR 2183](2183-rooms-members-book-in-bookings.md))
 
 A pack may declare up to 20 kinds of routine mail, up from 12. Bookings adds two: a room booked or
 moved, and one cancelled by the business. The minutes kept free after a booking are never in the email.
+
+## Amended 2026-12-25: what a late cancel cost (stage 164, [ADR 2242](2242-settled-once-and-taken-back-whole.md))
+
+The fee and the credit the host writes on a late cancel or a no-show (`missFee`, `missCredit`) are routine
+in an email about that booking, though the host wrote them. They are worked out from settings only a person
+may change, which the contract check of `cancelRule` now requires, and nobody else can write them. One an
+AI's cancel led to is still held.
 
 ## Amended 2026-12-26: the two times of a waitlist (stage 165, [ADR 2250](2250-a-free-place-is-given-asked-about-or-anyones.md))
 

@@ -3,6 +3,7 @@
 // Every rule is the host's (waitlist.answer, waitlist.offer, waitlist.moveUp): who is asked, how
 // long they have, whether the place is still there. A tool asks, and says what the host answered.
 import { defineTool, OpsCallError, z } from "@composable-os/sdk";
+import { gearIn } from "./gear-said.ts";
 import {
   booked,
   bookingRefusal,
@@ -42,7 +43,7 @@ const isGone = (error: unknown) => {
   return rule === "capacity" || (rule === "waitlist" && reason === "gone");
 };
 
-export const answerPlace = defineTool({
+export const answerFreePlace = defineTool({
   description:
     "Answer for a place that came free in a class the signed-in customer waits for (one of their " +
     "bookings, or a linked child's, that mine shows with a place). With yes they are booked, and " +
@@ -54,6 +55,7 @@ export const answerPlace = defineTool({
   input: z.object({
     bookingId: id,
     yes: z.boolean().describe("true: they want the place. false: no thanks"),
+    gear: gearIn,
   }),
   output: z.union([
     booked,
@@ -62,7 +64,7 @@ export const answerPlace = defineTool({
   ]),
   risk: "write",
   audiences: ["customer"],
-  async handler({ bookingId, yes }, ctx) {
+  async handler({ bookingId, yes, gear }, ctx) {
     const read = () => ctx.ops.call<RecordShape>("my.get", { object: BOOKING, id: bookingId });
     let booking: RecordShape;
     try {
@@ -96,7 +98,7 @@ export const answerPlace = defineTool({
     const over = notWaiting(booking);
     if (over) return over;
     try {
-      return await sayYes(ctx, bookingId);
+      return await sayYes(ctx, bookingId, gear);
     } catch (error) {
       // It may have moved meanwhile: answered on another phone, or the class cancelled.
       const now = await read();

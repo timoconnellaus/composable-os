@@ -25,3 +25,10 @@ that would lose a class for changing plans they made when they had no place.
 Empty is no extra time, which is how a business already running stays. The gym's setup starts a new
 gym at 30 minutes. What a late cancel costs is read after this rule, so later fees
 (piece 24) follow it without knowing about waitlists.
+
+## Amended 2026-12-27: with what a late cancel costs (stage 164, [ADR 2240](2240-what-a-late-cancel-or-a-no-show-costs.md))
+
+The cancel rule's first step starts from the same moment, `orLater` included, so nothing is counted
+or charged inside somebody's own free time. Once it is over, a cancel is late like anyone's and costs
+the same. Where the business gives no such time, stage 164's rule stands: a place that came from the
+waitlist after free cancelling had ended never counts, however late it is given back.

@@ -10,6 +10,7 @@ import { spenderOf } from "../allowance/records.ts";
 import { NotFoundError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
+import { loadLocation } from "../locations/index.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { FREE_MAX_DAYS, FREE_MAX_PROVIDERS, freeTimes, lastsOf } from "../staffing/free.ts";
@@ -48,6 +49,7 @@ async function untilOf(
   kind: string,
   request: string,
   startsAt: string,
+  location: string | undefined,
 ): Promise<string | null> {
   const def = object.staffed;
   const anchor = spenderOf(object)?.movedFrom?.anchor;
@@ -56,6 +58,10 @@ async function untilOf(
     [def.kind]: kind,
     [def.starts]: startsAt,
     ...(anchor ? { [anchor.field]: startsAt } : {}),
+    // How late is still in time may be the location's own (stage 168).
+    ...(location && object.located && !object.located.via
+      ? { [object.located.field]: location }
+      : {}),
   });
   return Object.hasOwn(ends, request) ? (ends[request] ?? null) : null;
 }
@@ -93,6 +99,7 @@ export const staffingFree = defineOperation({
     to: z.string().datetime().optional(),
     providers: z.array(z.string().min(1).max(64)).min(1).max(FREE_MAX_PROVIDERS).optional(),
     client: z.string().min(1).max(64).optional().describe("A Person id"),
+    location: z.string().min(1).max(64).optional().describe("Only at this location (loc_…)"),
     until: z
       .string()
       .min(1)
@@ -105,7 +112,11 @@ export const staffingFree = defineOperation({
   }),
   output: z.object({
     times: z.array(timeSchema),
-    zone: z.string().describe("The organisation's time zone, which days and times are shown in"),
+    zone: z
+      .string()
+      .describe(
+        "The location's time zone, else the organisation's: days and times are shown in it",
+      ),
   }),
   permission: "records:read",
   risk: "read",
@@ -164,6 +175,7 @@ export const staffingFree = defineOperation({
         throw new NotFoundError(object.name, input.moving);
       }
     }
+    const place = input.location ? await loadLocation(ctx, input.location) : undefined;
     const times = await freeTimes(ctx, {
       object,
       kind: input.kind,
@@ -173,6 +185,7 @@ export const staffingFree = defineOperation({
       to,
       providers: input.providers,
       client,
+      location: input.location,
       customerRules: outside,
     });
     // Who is free is named by the shift's person value: a staff profile. Where the person is a
@@ -185,11 +198,11 @@ export const staffingFree = defineOperation({
       ? await Promise.all(
           times
             .slice(0, UNTIL_MOST)
-            .map((t) => untilOf(ctx, object, input.kind, until, iso(t.starts))),
+            .map((t) => untilOf(ctx, object, input.kind, until, iso(t.starts), input.location)),
         )
       : [];
     return {
-      zone: (await loadGeneralSettings(ctx.db)).timezone,
+      zone: place?.timezone ?? (await loadGeneralSettings(ctx.db)).timezone,
       times: times.map((t, i) => ({
         ...(until ? { until: ends[i] ?? null } : {}),
         startsAt: iso(t.starts),

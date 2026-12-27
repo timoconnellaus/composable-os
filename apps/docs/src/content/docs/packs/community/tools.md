@@ -12,7 +12,7 @@ Each tool is called as `x.community.<tool>`. Its description is the one a model 
 
 ### feed
 
-For the signed-in customer: the community's posts they may read, newest first, with how many liked and commented on each. `only` narrows it to the business's news or to one group. A post says its author's first name and last initial and nothing else about them. Also says whether this person may post now, and which of their own posts were removed. Empty for someone who does not take part. Read-only.
+For the signed-in customer: Home's one list, newest first: the business's news and posts, and what people posted to everyone or to a group they are in, with how many liked and commented. Pinned posts come first on the first page. `only` narrows it to the business's news or to one group. A post says its author's first name, last initial and picture and nothing else about them. Also says whether this person may post now, and which of their own posts were removed. Someone who does not take part gets the news alone. Read-only.
 
 |  |  |
 | --- | --- |
@@ -24,7 +24,7 @@ For the signed-in customer: the community's posts they may read, newest first, w
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `only` | object |   |   |   |
-| `cursor` | string |   | max length 1000 |   |
+| `cursor` | string |   | max length 4000 | nextCursor from the page before |
 | `limit` | integer |   | ≥ 1, ≤ 50, default `20` |   |
 
 #### Output
@@ -37,6 +37,8 @@ For the signed-in customer: the community's posts they may read, newest first, w
 | `you.pausedUntil` | string or null | yes |   |   |
 | `you.toEveryone` | boolean | yes |   | A post may be for everyone |
 | `you.replies` | boolean | yes |   | Liking and commenting are on |
+| `you.photos` | boolean | yes |   | A post may have photos |
+| `you.name` | string | yes |   | How others see them |
 | `you.houseRules` | string or null | yes |   | Shown before a first post; null once read |
 | `you.contact` | string or null | yes |   | How to reach the business |
 | `posts` | array of object | yes |   |   |
@@ -44,11 +46,20 @@ For the signed-in customer: the community's posts they may read, newest first, w
 | `posts[].words` | string | yes |   |   |
 | `posts[].name` | string | yes |   | Who posted it: "Tom F", or the business |
 | `posts[].business` | boolean | yes |   | Posted by the business |
+| `posts[].picture` | string or null | yes |   | The writer's picture (mfl_…): photo.open opens it |
 | `posts[].group` | object or null | yes |   |   |
 | `posts[].group.id` | string | yes |   |   |
 | `posts[].group.name` | string | yes |   |   |
 | `posts[].at` | string or null | yes |   |   |
 | `posts[].yours` | boolean | yes |   |   |
+| `posts[].pinned` | boolean | yes |   | Kept on top by the business |
+| `posts[].photos` | array of string | yes |   | Its photos (mfl_…), in order: photo.open opens them |
+| `posts[].news` | object or null | yes |   | Set on news from the business's site, which nobody likes or comments on |
+| `posts[].news.title` | string | yes |   |   |
+| `posts[].news.slug` | string or null | yes |   | Where it is read: content.get |
+| `posts[].news.cover` | object or null | yes |   |   |
+| `posts[].news.cover.media` | string | yes |   |   |
+| `posts[].news.cover.alt` | string | yes |   |   |
 | `posts[].likes` | object | yes |   |   |
 | `posts[].likes.count` | number | yes |   |   |
 | `posts[].likes.mine` | boolean | yes |   |   |
@@ -64,7 +75,7 @@ For the signed-in customer: the community's posts they may read, newest first, w
 
 ### comments
 
-For the signed-in customer: the comments on one post they may read, oldest first, each with its author's first name and last initial. Read-only.
+For the signed-in customer: the comments on one post they may read, oldest first, each with its author's first name, last initial and picture. Read-only.
 
 |  |  |
 | --- | --- |
@@ -86,6 +97,7 @@ For the signed-in customer: the comments on one post they may read, oldest first
 | `comments[].id` | string | yes |   |   |
 | `comments[].words` | string | yes |   |   |
 | `comments[].name` | string | yes |   |   |
+| `comments[].picture` | string or null | yes |   | The writer's picture (mfl_…), when they have one |
 | `comments[].at` | string or null | yes |   |   |
 | `comments[].yours` | boolean | yes |   |   |
 | `nextCursor` | string or null | yes |   |   |
@@ -118,7 +130,7 @@ No fields.
 
 ### write
 
-Posts to the community as the signed-in customer: to everyone, or to one group they are in. It shows at once, under their first name and last initial. Refused for someone who does not take part, is paused, has not read the house rules, or uses a blocked word. Up to 2,000 letters. Only post what the person asked to say.
+Posts to the community as the signed-in customer: to everyone, or to one group they are in. It shows at once, under their first name, last initial and picture. Up to four photos, each added with photo.upload (`shared`) first; words may be left empty when there is one. Refused for someone who does not take part, is paused, has not read the house rules, or uses a blocked word, and with photos where the business has them off. Up to 2,000 letters. Only post what the person asked to say.
 
 |  |  |
 | --- | --- |
@@ -129,7 +141,8 @@ Posts to the community as the signed-in customer: to everyone, or to one group t
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
-| `words` | string | yes | min length 1, max length 2000 |   |
+| `words` | string |   | max length 2000, default `""` |   |
+| `photos` | array of string (starts_with) |   | at most 4, default `[]` |   |
 | `group` | string |   | min length 1, max length 64 | A group they are in. Left out: everyone. |
 
 #### Output
@@ -374,9 +387,57 @@ Asks the business to look again at one of the signed-in customer's own posts or 
 | --- | --- | --- | --- | --- |
 | `asked` | boolean | yes |   |   |
 
+### whatOthersSee
+
+For the signed-in customer: the name others see (first name and last initial) and where they chose to be shown, each off until they turn it on: on class lists, on challenge boards, in shout-outs. `offered` is false for someone under 18, who is never shown. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `customer` |
+
+#### Input
+
+No fields.
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `onClassLists` | boolean | yes |   |   |
+| `onChallengeBoards` | boolean | yes |   |   |
+| `inShoutOuts` | boolean | yes |   |   |
+| `offered` | boolean | yes |   |   |
+| `name` | string | yes |   |   |
+
+### showMe
+
+Turns on or off where the signed-in customer is shown to others, by picture and short name: on class lists, on challenge boards, in shout-outs. Off takes effect everywhere at once. Refused for someone under 18. A person's own choice: never make it for them.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `onClassLists` | boolean |   |   |   |
+| `onChallengeBoards` | boolean |   |   |   |
+| `inShoutOuts` | boolean |   |   |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `onClassLists` | boolean | yes |   |   |
+| `onChallengeBoards` | boolean | yes |   |   |
+| `inShoutOuts` | boolean | yes |   |   |
+
 ### gymPost
 
-Posts to the community as the business: news for everyone, or for one group. It shows under the business's name at once, whether or not people's posts are switched on, to everyone who takes part. Up to 2,000 letters. An AI's call waits for a person.
+Posts to the community as the business: news for everyone, or for one group, with up to four photos (each added with photo.upload first). It shows under the business's name at once, or from `at`, whether or not people's posts are switched on, to everyone who takes part. `pinUntil` keeps it on top of Home to the end of that day. Up to 2,000 letters. An AI's call waits for a person.
 
 |  |  |
 | --- | --- |
@@ -388,14 +449,98 @@ Posts to the community as the business: news for everyone, or for one group. It 
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
-| `words` | string | yes | min length 1, max length 2000 |   |
+| `words` | string |   | max length 2000, default `""` |   |
+| `photos` | array of string (starts_with) |   | at most 4, default `[]` |   |
 | `group` | string |   | min length 1, max length 64 | One group. Left out: everyone. |
+| `at` | string (date-time) |   | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z\|([+-](?:[01]\d\|2[0-3]):[0-5]\d)))$` | When it shows (ISO 8601). Left out: now. |
+| `pinUntil` | string (date) |   | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))$` | On top until the end of this day (YYYY-MM-DD). |
 
 #### Output
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `id` | string | yes |   |   |
+
+### gymPosts
+
+The business's own posts on Home, the ones still to come first, then the newest: the words, who they are for, when each shows and until when it is pinned. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `limit` | integer |   | ≥ 1, ≤ 100, default `30` |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `posts` | array of object | yes |   |   |
+| `posts[].id` | string | yes |   |   |
+| `posts[].words` | string | yes |   |   |
+| `posts[].photos` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `posts[].group` | object or null | yes |   |   |
+| `posts[].group.id` | string | yes |   |   |
+| `posts[].group.name` | string | yes |   |   |
+| `posts[].at` | string or null | yes |   |   |
+| `posts[].waiting` | boolean | yes |   | Written for later: nobody reads it yet |
+| `posts[].pinnedUntil` | string or null | yes |   | The last day it is on top (YYYY-MM-DD); null when it is not |
+| `groups` | array of object | yes |   | The groups a post may be for |
+| `groups[].id` | string | yes |   |   |
+| `groups[].name` | string | yes |   |   |
+| `timeZone` | string | yes |   | The business's, which its days and times are in |
+
+### changeGymPost
+
+Changes one of the business's own posts: its words, when it shows (only one nobody has read yet), or until which day it is pinned (null: not pinned). Who it is for stays. An AI's call waits for a person.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Approval | a person approves anyone else's call (`personApproves`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `postId` | string | yes | min length 1, max length 64 |   |
+| `words` | string |   | max length 2000 |   |
+| `at` | string (date-time) |   | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z\|([+-](?:[01]\d\|2[0-3]):[0-5]\d)))$` |   |
+| `pinUntil` | string (date) or null |   |   |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+
+### takeDownGymPost
+
+Takes one of the business's own posts off Home, whether it shows now or was written for later. An AI's call waits for a person.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Approval | a person approves anyone else's call (`personApproves`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `postId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `takenDown` | boolean | yes |   |   |
 
 ### toCheck
 
@@ -668,9 +813,12 @@ A group whose people are whoever books a class type, added as they book. On only
 
 The operations its code may call through `ctx.ops`, as its manifest asks for them.
 
+- [`circle.pictures`](/reference/operations/circle/#circlepictures)
 - [`circle.replies`](/reference/operations/circle/#circlereplies)
 - [`circle.standing`](/reference/operations/circle/#circlestanding)
+- [`content.list`](/reference/operations/content/#contentlist)
 - [`notification.send`](/reference/operations/notification/#notificationsend)
+- [`public.list`](/reference/operations/public/#publiclist)
 - [`settings.get`](/reference/operations/settings/#settingsget)
 
 Host modules it asks for: `ops`.

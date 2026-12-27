@@ -94,3 +94,10 @@ deployment trusts already.
   back the copying and the round trips without the shared transaction ADR 2601 needs.
 - **Trusting the record's `source` alone.** The record says how a pack was installed, not that its
   code is what this release was reviewed with. The hash does.
+
+## Amendment (2026-12-26): Leads
+
+The release lists a second pack as proved, Leads. Its files needed no change to pass the build's
+check, and its runner tests (tools, both automations, parties) pass in the sandbox and in the host.
+Its `convert` tool still saves in separate operations and finishes when it is run again; it does not
+use a unit ([ADR 2601](2601-several-saves-as-one-unit.md)), so it runs the same in both places.

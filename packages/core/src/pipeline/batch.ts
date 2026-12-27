@@ -34,6 +34,8 @@ export function operationObject(op: AnyOperation, input: unknown): string | null
     op.name.startsWith("recurring.") ||
     // waitlist.* moves, asks and answers for the waiting record it names (ADR 0520).
     op.name.startsWith("waitlist.") ||
+    // misses.* is about the object with the cancel rule it names (ADR 2240).
+    op.name.startsWith("misses.") ||
     op.name === "state.resolve"
   ) {
     const object = (input as { object?: unknown } | null)?.object;

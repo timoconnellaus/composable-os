@@ -520,6 +520,16 @@ async function assertJoin(
   if (by === "customer") await assertListRoom(ctx, t, id, on, after);
 }
 
+/** A join the host makes for someone (a repeat, ADR 2260), judged as their own would be. */
+export async function assertWaiting(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  after: Record<string, unknown>,
+): Promise<void> {
+  const t = requireWaitlist(object.name);
+  await assertJoin(ctx, t, "", String(after[t.claims.on] ?? ""), after, "customer");
+}
+
 /** The kind of place a state holds: held, confirmed, or none (never one that holds no place). */
 function placeKind(
   claims: ClaimsDefinition,

@@ -206,3 +206,14 @@ the same reads is left open.
   and ended included) waits for a person, whatever the pack lists as `live`. And an approval of a
   waiting call that names a discount is refused if the discount's terms changed since it was
   asked for (ADR 0699).
+
+**Amended 2026-12-25** (stage 170, ADRs [2300](2300-one-rule-for-who-can-have-something.md),
+[2302](2302-an-offer-on-a-membership.md), [2303](2303-once-each-is-by-person.md)):
+
+- Who a discount is for is `whoCan`. The older `who` stays for discounts made with it.
+- A discount may be on memberships: money off the first payments or for as long as it stands, and
+  percentages for a family's children. Its use is a subscription's then, not an order's.
+- A discount may give something free, granted when the sale is paid.
+- `discount.onSale` says what an automatic discount makes each thing on sale cost, to a visitor too: an
+  offer that applies by itself is now shown before anything is in a basket. Codes are still
+  answered only at `discount.check` and a quote, with the one refusal.

@@ -34,8 +34,10 @@ describe("a bespoke product's menu", () => {
   });
 
   it("is refused for a pack product.ts does not list, and for one the release does not carry", () => {
+    // Without the side menu, whose own check would name the place it lacks too.
+    const { sideMenu: _, ...slicesOnly } = fixture.menu;
     const menu: Menu = {
-      ...fixture.menu,
+      ...slicesOnly,
       places: [
         ...fixture.menu.places,
         { key: "shop", label: "Shop", icon: "shopping-bag", holds: [{ list: "shop.item" }] },

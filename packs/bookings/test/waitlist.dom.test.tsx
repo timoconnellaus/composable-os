@@ -130,7 +130,7 @@ describe("in the phone app", () => {
     const answers: unknown[] = [];
     await show(app, {
       ...mineIs(asked),
-      "x.bookings.answerPlace": (input: unknown) => {
+      "x.bookings.answerFreePlace": (input: unknown) => {
         answers.push(input);
         return { result: "booked", freeUntil: minutes(30) };
       },
@@ -148,7 +148,7 @@ describe("in the phone app", () => {
   it("says the host's own words when the place could not be theirs", async () => {
     await show(app, {
       ...mineIs(asked),
-      "x.bookings.answerPlace": {
+      "x.bookings.answerFreePlace": {
         result: "refused",
         reason: "gone",
         message: "It's gone. You're still on the list.",
@@ -204,7 +204,7 @@ describe("on the website", () => {
     const answers: unknown[] = [];
     await show((bookings) => <MyBookings bookings={bookings} />, {
       ...mineIs(asked),
-      "x.bookings.answerPlace": (input: unknown) => {
+      "x.bookings.answerFreePlace": (input: unknown) => {
         answers.push(input);
         return { result: "passed" };
       },

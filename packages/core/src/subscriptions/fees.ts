@@ -13,6 +13,8 @@ import type { CoreDatabase } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
 import { getObject } from "../fields/index.ts";
 import type { JoiningFeesDefinition, ObjectDefinition } from "../fields/types.ts";
+import { homeOf } from "../locations/home.ts";
+import { byLocationFields, everyValue } from "../locations/values.ts";
 import { toMinorUnits } from "../orders/settings.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { type AnyRow, orgReader, visibleSource } from "../visibility/index.ts";
@@ -33,6 +35,8 @@ export interface JoiningFee {
   id: string;
   name: string;
   amount: number;
+  /** Not given back when they leave in the cooling-off days (ADR 2214). */
+  kept?: true;
 }
 
 export const feesTotal = (fees: readonly { amount: number }[]): number =>
@@ -53,6 +57,8 @@ export async function joiningFees(
   planId: string,
   priceId: string | null,
   currency: string,
+  /** The home location whose own amounts are read (ADR 2283); null: the usual ones. */
+  location: string | null,
 ): Promise<JoiningFee[]> {
   const found = feesOf(plan);
   if (!found) return [];
@@ -74,14 +80,36 @@ export async function joiningFees(
     const column = columnOf(name);
     return column ? (row[column] ?? null) : null;
   };
+  const differs = byLocationFields(object).includes(declared.amount);
+  const own = new Map(
+    (location && differs
+      ? await everyValue(
+          db,
+          object.name,
+          rows.map((row) => String(row.id)),
+        )
+      : []
+    )
+      .filter((v) => v.location === location && v.field === declared.amount)
+      .map((v) => [v.record, v.value]),
+  );
   return rows
     .flatMap((row) => {
       const on = read(row, declared.price);
       if (on !== null && on !== "" && on !== priceId) return [];
-      const amount = toMinorUnits(read(row, declared.amount), currency);
+      const amount = toMinorUnits(own.get(String(row.id)) ?? read(row, declared.amount), currency);
       const name = String(read(row, declared.name) ?? "").trim();
       if (amount === null || amount <= 0 || !name) return [];
-      return [{ id: String(row.id), name, amount, order: Number(read(row, declared.order) ?? 0) }];
+      const kept = read(row, declared.kept);
+      return [
+        {
+          id: String(row.id),
+          name,
+          amount,
+          ...(kept === true || kept === 1 ? { kept: true as const } : {}),
+          order: Number(read(row, declared.order) ?? 0),
+        },
+      ];
     })
     .sort((a, b) => a.order - b.order)
     .slice(0, MAX_JOINING_FEES)
@@ -118,7 +146,8 @@ export async function alreadyMember(
     .selectFrom("core_order as o")
     .innerJoin("core_order_line as l", "l.order_id", "o.id")
     .select("o.id")
-    .where("o.person_id", "=", personId)
+    // Bought for a child, it is the child who joined, not the parent who paid (ADR 2231).
+    .where((eb) => eb(eb.fn.coalesce("o.for_person_id", "o.person_id"), "=", personId))
     .where("o.state", "=", "paid")
     .where("o.period_end", ">", since)
     .where("l.price_id", "is not", null)
@@ -133,6 +162,8 @@ export interface Joiner {
   personId: string | null;
   /** Fees staff left out for this person. */
   leaveOut?: readonly string[] | undefined;
+  /** The home location they join at (ADR 2283); left out, the one they have. */
+  location?: string | null | undefined;
 }
 
 /** The fees this person is charged on joining. */
@@ -142,7 +173,9 @@ export async function feesFor(
   bought: { planId: string; priceId: string | null; currency: string; now: string },
   joiner: Joiner,
 ): Promise<JoiningFee[]> {
-  const fees = await joiningFees(db, plan, bought.planId, bought.priceId, bought.currency);
+  const location = joiner.location ?? (await homeOf(db, joiner.personId));
+  const { planId, priceId, currency } = bought;
+  const fees = await joiningFees(db, plan, planId, priceId, currency, location);
   if (!fees.length) return [];
   if (joiner.personId && (await alreadyMember(db, joiner.personId, plan.name, bought.now))) {
     return [];

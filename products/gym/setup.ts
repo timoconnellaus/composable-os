@@ -12,6 +12,12 @@ export const setup = [
     key: "core:member-app",
     settings: { pack: "core", values: { memberApp: "dark" } },
   },
+  // A new gym's parents add their own children (stage 163, ADR 2230). The gym changes it in Settings,
+  // Ages and families. A gym already running keeps adding them at the desk until it turns this on.
+  {
+    key: "core:parents-add",
+    call: { op: "ages.updateSettings", input: { parentsAdd: true } },
+  },
   // When a payment fails (stage 160, ADR 2202): bookings and getting in go on hold after 7 days
   // owed, and staff are told after 14. No fee. The gym changes them in Settings, Orders. A gym
   // already running has none of them set, and nothing new happens there until it sets one.
@@ -77,6 +83,18 @@ export const setup = [
   {
     key: "bookings:settings:waitlist",
     settings: { pack: "bookings", values: { waitlistMost: 10, dropFreeMinutes: 30 } },
+  },
+  // Free to cancel until 4 hours before (stage 164, ADR 2240). New gyms only: a running one keeps
+  // the hour it had. Fees and stops stay off until the gym turns them on.
+  {
+    key: "bookings:settings:cancelling",
+    settings: { pack: "bookings", values: { lateMinutes: 240 } },
+  },
+  // Rostering: the certificates every gym asks its coaches for (stage 186, ADR 2460). New gyms only,
+  // and nobody has to hold one until the gym says who needs it.
+  {
+    key: "rostering:certificates:start",
+    call: { op: "staffing.certificates.start", input: { names: ["First aid", "CPR"] } },
   },
   // Pipelines (stage 103, ADR 1370 as amended 2026-12-22): what a gym's boards start from. Each
   // is an ordinary record the gym changes or removes in Pipeline settings; none is made again.

@@ -15,11 +15,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyCalendar, familyCalendar } from "../../apps/screens/previews/data/calendar.ts";
 import { type Answers, fakeClient, NOW, react } from "../../apps/screens/src/fake.ts";
-import {
-  addToPhone,
-  calendarHooks,
-  forgetCalendar,
-} from "../../templates/client/apps/mobile/src/calendar.ts";
+import { addToPhone, calendarHooks } from "../../templates/client/apps/mobile/src/calendar.ts";
+import { forgetKept } from "../../templates/client/apps/mobile/src/kept.ts";
 import { CalendarLink as NativeCalendarLink } from "../native-calendar/calendar-link.tsx";
 import { YourCalendar } from "../web-calendar/calendar.tsx";
 import { CalendarLink } from "../web-calendar/calendar-link.tsx";
@@ -46,7 +43,11 @@ afterEach(() => {
   Object.assign(phone, { action: "saved", granted: true, asked: 0, events: [] });
 });
 
-const settle = () => act(async () => void (await new Promise((done) => setTimeout(done, 20))));
+// Turns, not a wait in milliseconds: on a busy machine an answer can take longer than any one wait.
+const settle = () =>
+  act(async () => {
+    for (let i = 0; i < 20; i++) await new Promise((done) => setTimeout(done, 0));
+  });
 const words = () => el.textContent ?? "";
 const button = (name: string | RegExp) => {
   const found = [...el.querySelectorAll("rn-pressable, button, a")].find((b) => {
@@ -274,11 +275,11 @@ describe("the template's phone app", () => {
     expect(await reads(noSignal)).toBe("failed");
     expect(await reads(() => familyCalendar(range))).toBe("6 new");
     expect(await reads(noSignal)).toBe("6 kept");
-    await forgetCalendar();
+    forgetKept();
     expect(files.size).toBe(0);
     expect(await reads(noSignal)).toBe("failed");
     // Nothing kept is nothing to take away.
-    await expect(forgetCalendar()).resolves.toBeUndefined();
+    expect(() => forgetKept()).not.toThrow();
   });
 
   it("opens the phone's own new event page with the booking in it", async () => {

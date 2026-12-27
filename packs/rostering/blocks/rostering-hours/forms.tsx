@@ -31,6 +31,7 @@ import { Alert, AlertDescription } from "../ui-alert/alert.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { Field, FieldDescription, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import {
   Select,
   SelectContent,
@@ -165,7 +166,7 @@ export function ChangeUsualHours({
         </div>
       }
     >
-      {usual.isPending ? <p aria-busy="true">Loading…</p> : null}
+      {usual.isPending ? <PageSkeleton inPage shape="form" label="usual hours" /> : null}
       {usual.error ? <FieldError>{rosterRefusal(usual.error).message}</FieldError> : null}
       <form id={`${id}-form`} className="grid gap-4" onSubmit={submit} noValidate>
         {all.map((row, i) => (
