@@ -173,7 +173,7 @@ part of it.
 
 ## Amended 2026-12-26: one side menu in place of slices ([ADR 2700](2700-one-side-menu-behind-a-switch.md))
 
-Agreed with the owner that day, for a business whose switch is on:
+Agreed with the owner that day, and for every business since 2026-12-27:
 
 - **Decision 2, slices across the top, is replaced** by one menu down the side that is the same on
   every page. The cap of five items per role is replaced by twelve areas, Settings among them, and
@@ -183,4 +183,5 @@ Agreed with the owner that day, for a business whose switch is on:
 - **What stays:** one Today, one person page, one search, no switcher with one choice, and
   decisions 1, 3, 4 and 5.
 
-A business not yet moved keeps its slices as decided here.
+Slices still group a product's places for Settings and for the names of the app's pages; nobody sees
+them as a menu.

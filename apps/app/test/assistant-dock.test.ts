@@ -62,8 +62,8 @@ describe("resizing", () => {
   });
 
   it("gives way so the page keeps its minimum width", () => {
-    expect(dockWidthCss(400, "var(--sidebar-width)")).toBe(
-      `clamp(${PANEL_MIN}px, 400px, calc(100vw - var(--sidebar-width) - ${MAIN_MIN}px))`,
+    expect(dockWidthCss(400)).toBe(
+      `clamp(${PANEL_MIN}px, 400px, calc(100vw - 15rem - ${MAIN_MIN}px))`,
     );
   });
 });

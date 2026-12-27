@@ -51,15 +51,15 @@ import {
   type SideWhere,
   sideAt,
 } from "#/lib/side";
-import { screenNameOf, useSliceWhere, useToday, waitingBySlice } from "#/lib/slices";
+import { screenNameOf, useSliceWhere, useToday, waitingByArea } from "#/lib/slices";
 // A pack's screen draws its head from the base layer's own copy of the page parts, which has its
 // own context: the frame's words reach both.
 import { PageFrameContext as BlockPageFrameContext } from "../../../../../blocks/ui-page-layout/page-layout.tsx";
 import { HrefLink } from "../href-link.tsx";
+import type { Badge } from "../places/place-badges.ts";
 import { useProductName } from "../product-name.ts";
 import { MenuLink } from "./menu-link.tsx";
 import { PageViews } from "./page-views.tsx";
-import type { Badge } from "./slice-frame.tsx";
 
 const MENU_ID = "phone-menu";
 const FOOT_MENU = cosName("part", "foot-menu");
@@ -92,9 +92,11 @@ interface Waits {
   some: boolean;
 }
 
+const countShown = (count: number): string => (count > 99 ? "99+" : `${count}`);
+
 /** An area's accessible name: its words, and what waits in it. */
 function nameOf(area: MySideArea, waits: Waits): string | undefined {
-  if (waits.count > 0) return `${area.label}, ${waits.count} waiting`;
+  if (waits.count > 0) return `${area.label}, ${countShown(waits.count)} waiting`;
   return waits.some ? `${area.label}, something waiting` : undefined;
 }
 
@@ -102,7 +104,7 @@ function Waiting({ waits }: { waits: Waits }) {
   if (waits.count > 0) {
     return (
       <SideCount className="ml-auto" aria-hidden>
-        {waits.count > 99 ? "99+" : waits.count}
+        {countShown(waits.count)}
       </SideCount>
     );
   }
@@ -145,6 +147,7 @@ function AreaLink({
       >
         <Icon aria-hidden />
         <span className="min-w-0 truncate">{area.label}</span>
+        {/* A space, so what is read by eye ("Today 3") starts the accessible name. */}{" "}
         <Waiting waits={waits} />
       </MenuLink>
     </SideItem>
@@ -320,8 +323,7 @@ function PhoneMenu({
                     area.pages.length > 1 ? (
                       <SideHeading size="area" aria-label={nameOf(area, waits)}>
                         <Icon aria-hidden />
-                        {area.label}
-                        <Waiting waits={waits} />
+                        {area.label} <Waiting waits={waits} />
                       </SideHeading>
                     ) : (
                       <AreaLink area={area} where={where} waits={waits} id="menu" />
@@ -564,7 +566,7 @@ export function SideFrame({
   useKeepTrail(side);
   const where = useSideWhere(side);
   const today = useToday();
-  const waiting = waitingBySlice(today.data?.items ?? [], side?.areas ?? []);
+  const waiting = waitingByArea(today.data?.items ?? [], side?.areas ?? []);
   const waitsIn = (area: MySideArea): Waits => {
     const counted = area.pages.map((page) => badgeOf(page)).find((badge) => badge?.count);
     if (counted) return { count: counted.count, some: true };

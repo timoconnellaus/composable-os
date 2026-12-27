@@ -452,7 +452,6 @@ export {
   productHasBuild,
   productIdOf,
   setDeployedProduct,
-  sideMenuOn,
 } from "./product.ts";
 export * from "./proof/index.ts";
 export * from "./public-limits.ts";

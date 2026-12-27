@@ -1,4 +1,4 @@
-// "New organisation" dialog (`c` on Organisations, or from the command palette). Creates via
+// "New organisation" dialog (`c` on Organisations, or from search). Creates via
 // organisation.create and opens the new record.
 import { Button } from "@composable-os/ui/components/button";
 import {
