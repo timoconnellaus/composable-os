@@ -151,6 +151,7 @@ function checkSendValues(
       "link" in slot ||
       "each" in slot ||
       "formLink" in slot ||
+      "bring" in slot ||
       "business" in slot ||
       "staff" in slot ||
       "setting" in slot

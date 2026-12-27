@@ -27,6 +27,7 @@ import {
   forPacks,
   OWNER_CLIENT_OPERATIONS,
   ownerClientOperations,
+  PACK_ROLE_PRIVATE_FILES,
   type PackRolesFile,
   packRoleReaches,
   withPacks,
@@ -75,6 +76,15 @@ const computedRoles: PackRolesFile = {
           // The records it makes or changes itself (ADR 1001): the record writes.
           ...(role.writes ? { writes: role.writes } : {}),
         };
+        // The private files of the People it looks after (ADR 2320): the host asks the installed
+        // objects (`opensPrivateFiles`), and here none is installed, so the manifest's are read.
+        const files = Object.keys(role.looksAfter ?? {}).some((name) => {
+          const object = manifest.objects?.[name.slice(manifest.id.length + 1)];
+          return (
+            object?.customer?.private === true &&
+            Object.values(object.fields).some((f) => f.type === "file" && f.members === "private")
+          );
+        });
         return {
           name: held.name,
           pack: manifest.id,
@@ -83,9 +93,10 @@ const computedRoles: PackRolesFile = {
           read: [...role.read].sort(),
           operations: ops
             // Not what only a pack's tool may call: no client of the role ever does.
+            .filter((op) => audiencesOf(op).includes("staff") && !op.toolOnly)
             .filter(
               (op) =>
-                audiencesOf(op).includes("staff") && !op.toolOnly && packRoleReaches(held, op),
+                packRoleReaches(held, op) || (files && PACK_ROLE_PRIVATE_FILES.includes(op.name)),
             )
             .map((op) => op.name)
             .sort(),
@@ -254,9 +265,6 @@ describe("the committed roles file", () => {
       "content.search",
       "content.staffGet",
       "content.staffList",
-      // The photo or file on a record it may open (ADRs 2100, 2360).
-      "photo.open",
-      "photo.serve",
       // Its menu of them (stage 79, ADR 1000): every pack role reaches it, as screens.mine.
       "places.mine",
       "record.get",

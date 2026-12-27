@@ -21,6 +21,7 @@ import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { ItemButton } from "../ui-item/item.tsx";
 import { MessageWriter, type WriterDetail } from "../ui-message-writer/message-writer.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import {
   Select,
   SelectContent,
@@ -68,7 +69,7 @@ export function SavedTexts({
   const list = texts.useSavedTexts();
   const [chosen, setChosen] = useState<string | null>(null);
 
-  if (list.isPending) return <p aria-busy="true">Loading…</p>;
+  if (list.isPending) return <PageSkeleton inPage shape="list" label="the saved messages" />;
   if (list.error || !list.data) {
     return <FieldError>The saved messages could not be loaded. Try again soon.</FieldError>;
   }

@@ -34,6 +34,7 @@ import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldDescription, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { PageBackMark } from "../ui-page-layout/page-layout.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { MoneyLine, Paper, PaperHead, PaperText } from "../ui-paper/paper.tsx";
 import { Pressable } from "../ui-pressable/pressable.tsx";
 import { QueueGroup, WorkRow } from "../ui-queue/queue.tsx";
@@ -133,7 +134,7 @@ export function Invoices({
           {said}
         </p>
       ) : null}
-      {answer.isPending ? <p aria-busy="true">Loading invoices…</p> : null}
+      {answer.isPending ? <PageSkeleton shape="table" label="invoices" /> : null}
       {answer.error ? <FieldError data-refusal>{refusalWords(answer.error)}</FieldError> : null}
       {answer.data && !rows.length ? <EmptyState data-empty={tab} title={EMPTY[tab]} /> : null}
       {rows.length ? (
@@ -231,7 +232,7 @@ function OpenInvoice({
   const send = hooks.useSend?.();
   const [paying, setPaying] = useState(false);
   const sheet = answer.data;
-  if (answer.isPending) return <p aria-busy="true">Loading the invoice…</p>;
+  if (answer.isPending) return <PageSkeleton shape="record" label="the invoice" />;
   if (answer.error) return <FieldError data-refusal>{refusalWords(answer.error)}</FieldError>;
   if (!sheet) return null;
   const who = sheet.billTo.name || "the customer";

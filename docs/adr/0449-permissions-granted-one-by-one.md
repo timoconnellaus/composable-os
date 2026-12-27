@@ -124,3 +124,8 @@ link or unlink an outside person or coach) joins the core permissions an admin m
 one. It is never granted to an account with a pack's fixed role. Loading, removing, linking and
 unlinking stay a person's whatever is granted (`actors: ["human"]`), and the booking-system settings
 stay a human admin's (`settings:manage`). See [ADR 0922](0922-the-outside-copy.md).
+
+## Amendment, 2026-12-25 (stage 186, ADR 2461)
+
+`user.setManager` gives an account a named set of these permissions at once and calls it a manager. The
+checks still read each grant, and any of them can still be given alone. See [ADR 2461](2461-managers-and-where-people-work.md).

@@ -15,7 +15,8 @@ export interface CircleWhen {
 /**
  * One object's part in its extension's circle (ADR 2090). Every part but a group is a record its
  * maker owns (`customer`); a circle has one `post`, any number of `reply` objects and at most one of
- * each other part.
+ * each other part. A group's people may also chat (`message`, ADR 2190): the same rules hold for a
+ * message as for a post in that group.
  *
  * What the host holds for every caller outside the business, on every read (a list, a count, a
  * record by its id, a tool, an AI) and every write:
@@ -39,6 +40,17 @@ export type CircleSpec =
       name: string;
       /** Others read it only while this holds (it was not removed). */
       when: CircleWhen;
+      /**
+       * A datetime: others read the post only once it has passed (a post the business wrote for
+       * later, ADR 2161). Empty: at once.
+       */
+      from?: string;
+      /** The post's photos: `members: "shared"` file fields, which a post may fill while `on` holds. */
+      photos?: {
+        fields: readonly string[];
+        /** A boolean setting: off, nobody but the business adds a photo. */
+        on: string;
+      };
       rules: {
         /** A boolean setting: off, others' posts and every reply are gone, and none is made. */
         on: string;
@@ -62,8 +74,31 @@ export type CircleSpec =
       };
     }
   | {
+      role: "message";
+      /** The relation to the group whose chat it is in. */
+      to: string;
+      read: readonly string[];
+      /** As a post's: the host writes the maker's first name and last initial. */
+      name: string;
+      /** Others read it only while this holds. */
+      when: CircleWhen;
+      /** Taken back by its maker: a change to one of these is theirs to make at any time. */
+      gone: CircleWhen;
+      /** Said by the business's own people: never hidden by a count of reports. */
+      always?: CircleWhen;
+      /** A boolean setting: off, every chat is closed and nothing is said in one. */
+      on: string;
+      /** A relation to the message it answers, which must be in the same chat. */
+      answers?: string;
+      /**
+       * The fields that hold what was said. No audit row keeps one: a message taken back, or
+       * deleted after its time, is in no log either.
+       */
+      said: readonly string[];
+    }
+  | {
       role: "reply";
-      /** The relation to the post. */
+      /** The relation to the post, or to the message in a chat. */
       to: string;
       /** Left out, nobody reads another's (a like): it is counted, never listed. */
       read?: readonly string[];
@@ -80,6 +115,8 @@ export type CircleSpec =
       who: string;
       /** The report still counts towards hiding while this holds. */
       open: CircleWhen;
+      /** Fields that copy what was reported: as a message's `said`, no audit row keeps one. */
+      said?: readonly string[];
     }
   | {
       role: "block";
@@ -97,6 +134,12 @@ export type CircleSpec =
       role: "pause";
       /** A datetime: until then the person reads, and makes nothing but reports and blocks. */
       until: string;
+      /**
+       * Boolean fields a person turns on to be shown to others, by picture and short name
+       * (ADR 2160): among who is going to a class, on challenge boards, in shout-outs. Off until
+       * they say so. The host shows no child, whatever one holds, and refuses a child's yes.
+       */
+      shows?: { [K in CircleShown]?: string };
     }
   | {
       role: "group";
@@ -108,6 +151,11 @@ export type CircleSpec =
       open: CircleWhen;
       /** A boolean field: members may post in it. */
       posting: string;
+      /**
+       * Its people chat (ADR 2190). Two boolean fields: whether it has a chat, and whether its
+       * people write in it (off: only the business does).
+       */
+      chat?: { on: string; writing: string };
     }
   | {
       role: "member";
@@ -115,7 +163,17 @@ export type CircleSpec =
       of: string;
       /** In the group while this holds. */
       in: CircleWhen;
+      /**
+       * A relation to many people: the children this member is there for (ADR 2191). Such a place
+       * counts only while one of them is a live dependant of theirs and, where the business asks for
+       * a plan, holds one; the member needs none of their own to read the chat. Empty: themselves.
+       */
+      for?: string;
     };
+
+/** Where a person can choose to be shown (ADR 2160). */
+export const CIRCLE_SHOWN = ["classLists", "boards", "shoutOuts"] as const;
+export type CircleShown = (typeof CIRCLE_SHOWN)[number];
 
 export type CircleRole = CircleSpec["role"];
 
@@ -131,6 +189,11 @@ export const circleManifestSchema = z.discriminatedUnion("role", [
       read: names.min(1),
       name,
       when: whenSchema,
+      from: name.optional(),
+      photos: z
+        .object({ fields: z.array(name).min(1).max(10), on: name })
+        .strict()
+        .optional(),
       rules: z
         .object({
           on: name,
@@ -141,6 +204,20 @@ export const circleManifestSchema = z.discriminatedUnion("role", [
         })
         .strict(),
       group: z.object({ field: name, everyone: name.optional() }).strict().optional(),
+    })
+    .strict(),
+  z
+    .object({
+      role: z.literal("message"),
+      to: name,
+      read: names.min(1),
+      name,
+      when: whenSchema,
+      gone: whenSchema,
+      always: whenSchema.optional(),
+      on: name,
+      answers: name.optional(),
+      said: names.min(1),
     })
     .strict(),
   z
@@ -159,10 +236,24 @@ export const circleManifestSchema = z.discriminatedUnion("role", [
       of: z.array(name).min(1).max(4),
       who: name,
       open: whenSchema,
+      said: names.optional(),
     })
     .strict(),
   z.object({ role: z.literal("block"), of: z.array(name).min(1).max(4), who: name, name }).strict(),
-  z.object({ role: z.literal("pause"), until: name }).strict(),
+  z
+    .object({
+      role: z.literal("pause"),
+      until: name,
+      shows: z
+        .object({
+          classLists: name.optional(),
+          boards: name.optional(),
+          shoutOuts: name.optional(),
+        })
+        .strict()
+        .optional(),
+    })
+    .strict(),
   z
     .object({
       role: z.literal("group"),
@@ -171,9 +262,10 @@ export const circleManifestSchema = z.discriminatedUnion("role", [
       everyone: whenSchema,
       open: whenSchema,
       posting: name,
+      chat: z.object({ on: name, writing: name }).strict().optional(),
     })
     .strict(),
-  z.object({ role: z.literal("member"), of: name, in: whenSchema }).strict(),
+  z.object({ role: z.literal("member"), of: name, in: whenSchema, for: name.optional() }).strict(),
 ]);
 export type CircleManifest = z.infer<typeof circleManifestSchema>;
 
@@ -257,6 +349,11 @@ export function checkObjectCircle(
       contract(`${at}.${key}`, `"${value}" names another person: customer.read may not list it`);
     }
   };
+  const checkSaid = (said: readonly string[]) => {
+    for (const key of said) {
+      if (!field(key)) contract(`${at}.said`, `"${key}" is not a field of ${objectName}`);
+    }
+  };
   const checkRelation = (key: string, value: string, roles: readonly CircleRole[]) => {
     const f = field(value);
     const role = f?.type === "relation" && !f.many ? partOf(f.to)?.role : undefined;
@@ -292,6 +389,22 @@ export function checkObjectCircle(
       checkRead(circle.read);
       checkHostField("name", circle.name, "text");
       checkWhen("when", circle.when);
+      if (circle.from && field(circle.from)?.type !== "datetime") {
+        contract(`${at}.from`, `"${circle.from}" must be a datetime field of ${objectName}`);
+      }
+      if (circle.from && object.customer?.write.includes(circle.from)) {
+        contract(
+          `${at}.from`,
+          "Its extension says when a post shows: customer.write may not list it",
+        );
+      }
+      for (const photo of circle.photos?.fields ?? []) {
+        const f = field(photo);
+        if (f?.type !== "file" || f.members !== "shared") {
+          contract(`${at}.photos.fields`, `"${photo}" must be a file field customers share`);
+        }
+      }
+      if (circle.photos) checkSetting("photos.on", circle.photos.on, "boolean");
       if (circle.rules.always) checkWhen("rules.always", circle.rules.always);
       checkSetting("rules.on", circle.rules.on, "boolean");
       checkSetting("rules.holders", circle.rules.holders, "boolean");
@@ -306,8 +419,22 @@ export function checkObjectCircle(
         if (circle.group.everyone) checkSetting("group.everyone", circle.group.everyone, "boolean");
       }
       break;
+    case "message":
+      checkRelation("to", circle.to, ["group"]);
+      if (!Object.values(m.objects).some((o) => o.circle?.role === "group" && o.circle.chat)) {
+        contract(`${at}.to`, "Its group declares no chat");
+      }
+      checkRead(circle.read);
+      checkHostField("name", circle.name, "text");
+      checkWhen("when", circle.when);
+      checkWhen("gone", circle.gone);
+      if (circle.always) checkWhen("always", circle.always);
+      checkSetting("on", circle.on, "boolean");
+      if (circle.answers) checkRelation("answers", circle.answers, ["message"]);
+      checkSaid(circle.said);
+      break;
     case "reply":
-      checkRelation("to", circle.to, ["post"]);
+      checkRelation("to", circle.to, ["post", "message"]);
       if (circle.read) {
         checkRead(circle.read);
         if (!circle.name) contract(`${at}.name`, "A reply others read names who made it");
@@ -317,12 +444,13 @@ export function checkObjectCircle(
       if (circle.on) checkSetting("on", circle.on, "boolean");
       break;
     case "report":
-      for (const key of circle.of) checkRelation("of", key, ["post", "reply"]);
+      for (const key of circle.of) checkRelation("of", key, ["post", "reply", "message"]);
       checkHostField("who", circle.who, "person");
       checkWhen("open", circle.open);
+      checkSaid(circle.said ?? []);
       break;
     case "block":
-      for (const key of circle.of) checkRelation("of", key, ["post", "reply", "report"]);
+      for (const key of circle.of) checkRelation("of", key, ["post", "reply", "message", "report"]);
       checkHostField("who", circle.who, "person");
       checkHostField("name", circle.name, "text");
       break;
@@ -333,6 +461,14 @@ export function checkObjectCircle(
       if (object.customer?.write.includes(circle.until)) {
         contract(`${at}.until`, "Staff pause a person: customer.write may not list it");
       }
+      for (const [where, key] of Object.entries(circle.shows ?? {})) {
+        const f = field(key);
+        if (f?.type !== "boolean") {
+          contract(`${at}.shows.${where}`, `"${key}" must be a boolean field of ${objectName}`);
+        } else if (f.default === true) {
+          contract(`${at}.shows.${where}`, `"${key}" starts off: a person says yes to being shown`);
+        }
+      }
       break;
     case "group":
       checkRead(circle.read);
@@ -342,10 +478,24 @@ export function checkObjectCircle(
       if (field(circle.posting)?.type !== "boolean") {
         contract(`${at}.posting`, `"${circle.posting}" must be a boolean field of ${objectName}`);
       }
+      for (const [key, value] of Object.entries(circle.chat ?? {})) {
+        if (field(value)?.type !== "boolean") {
+          contract(`${at}.chat.${key}`, `"${value}" must be a boolean field of ${objectName}`);
+        }
+      }
       break;
     case "member":
       checkRelation("of", circle.of, ["group"]);
       checkWhen("in", circle.in);
+      if (circle.for) {
+        const child = field(circle.for);
+        if (child?.type !== "relation" || child.to !== "person" || !child.many) {
+          contract(`${at}.for`, `"${circle.for}" must be a relation to many people`);
+        }
+        if (object.customer?.write.includes(circle.for)) {
+          contract(`${at}.for`, `The business says who someone is there for: not customer.write`);
+        }
+      }
       break;
   }
 }

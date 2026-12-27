@@ -44,3 +44,24 @@ export function queueStillInState(
   const guard = stillInStateGuard(ctx, object, id, state);
   if (guard) ctx.write(guard);
 }
+
+/**
+ * Fails the batch at commit when the record has been written, or put in the Trash, since `updatedAt`
+ * (`record.update { unchangedSince }`, ADR 0865 amended). It takes the row by writing its stamp
+ * back as it was, and only where that is still the stamp: of two such writes made at once, the
+ * second waits for the first, then finds the stamp it left. Nothing of the record is read.
+ */
+export function queueUnchangedSince(
+  ctx: Pick<HandlerContext, "db" | "write">,
+  object: ObjectDefinition,
+  id: string,
+  updatedAt: string,
+): void {
+  const table = objectTableOf(object.name);
+  if (!table) return;
+  ctx.write(
+    sql`WITH same AS (UPDATE ${sql.table(table)} SET updated_at = updated_at WHERE id = ${id} AND updated_at = ${updatedAt} AND deleted_at IS NULL RETURNING id) INSERT INTO core_write_guard (kind, object_type, record_id, expected) SELECT 'unmoved', CAST(${object.name} AS text), CAST(${id} AS text), -1 WHERE NOT EXISTS (SELECT 1 FROM same)`.compile(
+      ctx.db,
+    ),
+  );
+}

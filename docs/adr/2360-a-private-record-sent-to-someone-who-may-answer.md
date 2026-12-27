@@ -29,8 +29,9 @@ whoever looks after them now. Three things were missing:
 3. **Their change is as private as the customer's.** The audit log says that the record changed, with
    no value. It raises no event, no live update, no embedding and no field marks.
 4. **A private file field on a record its object always keeps private names no `readers`.** Whoever
-   reads the record opens the file, and nobody opens it by a permission. An account that holds a pack
-   role may call `photo.open` for this, and it is answered for these files only.
+   reads the record opens the file, and nobody opens it by a permission. A pack role reaches it the way
+   ADR 2320 opens (`PACK_ROLE_PRIVATE_FILES`): a file of somebody its holder looks after, and here only on
+   a record sent to them.
 5. **`customer.adults`: none is made for someone under 18**, whoever asks. Only the coach would read what a
    child said, and neither their parent nor the business could. The host refuses the write by its own answer
    to who is a child (`isMinor`: marked by staff, by date of birth, or somebody's dependant), so a photo sent

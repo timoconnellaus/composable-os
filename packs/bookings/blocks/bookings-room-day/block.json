@@ -9,6 +9,7 @@
     "x.bookings.roomMoveFor",
     "x.bookings.roomCancelFor",
     "x.bookings.roomPaid",
+    "x.bookings.gearPaid",
     "x.bookings.roomBlock",
     "x.bookings.roomUnblock",
     "x.bookings.findPeople"

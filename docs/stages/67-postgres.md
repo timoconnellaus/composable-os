@@ -709,7 +709,7 @@ here (CONTRIBUTING.md, Working in parallel).
 - **Step 5** — built — PR #858 — Core's SQL moved to Postgres, the lint check reporting; with it search's four readers onto `@composable-os/db/search` (step 6 says which and how)
   **Foundation** (PR #823): core runs on both databases until the switch, one code path, the
   Postgres form where they differ and SQLite's beside it only where no common form exists
-  (`dialectSql`; `packages/db/postgres/README.md`, "Core during the overlap", for the
+  (`dialectSql`; `packages/db/postgres/README.md`, "How core reads and writes a column", for the
   coordinator to confirm); `@composable-os/db`'s `overlap.ts` (`flag`, `jsonColumn`, `jsonRows`,
   `typed`, the dialect helpers) and `catalogue.ts`; the Postgres handle rewrites `jsonList`,
   `.orIgnore()` and a raw statement's `?` once, for every call; a values codemod

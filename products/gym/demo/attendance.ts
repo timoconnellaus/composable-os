@@ -1,7 +1,7 @@
 // Eight weeks of bookings and attendance, and two weeks booked ahead, through Bookings' own tools
 // at a carried clock (ADR 1060): each booking made by the desk the day before its class, so the
 // windows and each member's uses are the host's as they were, and each past class's list ticked
-// during it: a few no-shows, then everyone else. One evening class next week is full with a
+// during it: a few no-shows, then everyone else. Now and then someone cancels an hour before. One evening class next week is full with a
 // waitlist. A booking the host refuses (no use left that week) is left out, as the desk is told.
 import { addMinutes, type DemoStep, type Random, ref } from "@composable-os/demo-data";
 import type { Member } from "./members.ts";
@@ -22,6 +22,7 @@ export function attendanceSteps(r: Random, list: Member[], classes: PlannedClass
   const steps: DemoStep[] = [];
   const perWeek = new Map<string, number>();
   const full = waitlistClass(classes);
+  let late = 0;
   for (const c of classes) {
     if (c.offset > 14 || c.key === full?.key) continue;
     const past = c.offset < 0;
@@ -67,9 +68,20 @@ export function attendanceSteps(r: Random, list: Member[], classes: PlannedClass
       });
     }
     if (!past) continue;
+    // Every so often someone rings the desk an hour before to call off: a late cancel.
+    const calledOff = late++ % 12 === 5 ? booked[0] : undefined;
+    if (calledOff) {
+      steps.push({
+        key: `latecancel:${c.key}:${calledOff.n}`,
+        op: "x.bookings.cancelFor",
+        input: { bookingId: ref(`booking:${c.key}:${calledOff.n}`) },
+        at: addMinutes(c.startsAt, -60),
+        tolerate: ["refused"],
+      });
+    }
     // During the class its list is ticked: a no-show or two marked, then everyone else.
     for (const m of booked) {
-      if (!r.chance(0.07)) continue;
+      if (!r.chance(0.07) || m === calledOff) continue;
       steps.push({
         key: `noshow:${c.key}:${m.n}`,
         op: "x.bookings.markNoShow",
@@ -115,4 +127,26 @@ export function waitlistSteps(list: Member[], classes: PlannedClass[]): DemoStep
     makes: { object: "bookings.booking", idField: "bookingId" },
     tolerate: ["refused"],
   }));
+}
+
+/**
+ * Regulars who have their class every week, set at the desk on next week's: the host books each week
+ * from here on as it opens. Members with a membership or a pass that lasts.
+ */
+export function weeklySteps(list: Member[], classes: PlannedClass[]): DemoStep[] {
+  const steps: DemoStep[] = [];
+  for (const m of list) {
+    if (steps.length === 12) break;
+    if (m.habit !== "regular" || !covered(m, 14)) continue;
+    const next = classes.find((c) => c.offset >= 7 && m.slots.includes(c.series.key));
+    if (!next) continue;
+    steps.push({
+      key: `weekly:${m.n}`,
+      op: "x.bookings.repeatSetFor",
+      input: { classId: classRef(next), personId: ref(m.key) },
+      makes: { object: "bookings.repeat", idField: "repeatId" },
+      tolerate: ["refused"],
+    });
+  }
+  return steps;
 }

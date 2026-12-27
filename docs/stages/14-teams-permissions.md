@@ -541,3 +541,7 @@ default, open to override.
    manage teams, as today.
 4. **Owner-only writes** ("everyone can see it, only its owner can change it"): not now. Whoever can
    see a record and has a role that writes may change it.
+
+> 2026-12-25: [stage 186](186-coach-profiles-and-certificates.md) (ADR 2461) made a manager a member with a
+> named set of grants, and gave each account the locations it works at. A manager gains no settings and
+> does not invite, as answers 2 and 3 above say.

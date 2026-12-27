@@ -10,21 +10,25 @@ import {
   minutesWith,
   oneToOneTime,
   paidLine,
+  useBring,
   useOneToOneChange,
+  whereLabel,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { Fragment, useState } from "react";
 import { Linking, StyleSheet, View } from "react-native";
+import { WhatToBring } from "../bookings-native-parts/what-to-bring.tsx";
 import { Button } from "../native-base/button.tsx";
 import { Fact } from "../native-base/fact.tsx";
 import { GroupHeading } from "../native-base/group-heading.tsx";
 import { List } from "../native-base/list.tsx";
 import { Notice } from "../native-base/notice.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Sheet } from "../native-base/sheet.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
 import { BirthDateStep } from "../native-birth-date/birth-date-step.tsx";
-import { CouldNotLoad, Loading, Times } from "./book-one-to-one.tsx";
+import { CouldNotLoad, Times } from "./book-one-to-one.tsx";
 import { Page } from "./page.tsx";
 
 export function MyOneToOnePage({
@@ -42,7 +46,12 @@ export function MyOneToOnePage({
 }: {
   bookings: Pick<
     BookingsHooks,
-    "useOneToOneTimes" | "useCancelOneToOne" | "useMoveOneToOne" | "useGiveBirthDate"
+    | "useOneToOneTimes"
+    | "useCancelOneToOne"
+    | "useMoveOneToOne"
+    | "useGiveBirthDate"
+    | "useWhatToBring"
+    | "useChangeGear"
   >;
   one: MyOneToOne;
   /** The child it is for; nothing for the member's own. */
@@ -65,6 +74,12 @@ export function MyOneToOnePage({
     changed: onChanged,
     stale: onStale,
   });
+  const bring = useBring(
+    { useState },
+    bookings,
+    one.state === "booked" ? { appointmentId: one.id } : null,
+    { locked: Date.parse(one.startsAt ?? "") <= Date.now(), who: forName ?? null },
+  );
   const title = one.title ?? t("gym.oneToOne.one");
   const { birth } = run;
   if (birth) {
@@ -92,7 +107,7 @@ export function MyOneToOnePage({
         {run.times.error ? (
           <CouldNotLoad onAgain={() => void run.times.refetch?.()} />
         ) : run.times.isPending ? (
-          <Loading />
+          <PageSkeleton shape="list" label="the times" />
         ) : days.length ? (
           days.map((day) => (
             <Fragment key={day.date}>
@@ -117,7 +132,7 @@ export function MyOneToOnePage({
   const facts: { label: string; value: string }[] = [
     { label: t("gym.bookings.coach"), value: one.staffMember?.name ?? "" },
     { label: t("gym.oneToOne.for"), value: forName ?? "" },
-    { label: t("gym.bookings.where"), value: one.video ? "" : (one.room ?? "") },
+    { label: t("gym.bookings.where"), value: one.video ? "" : whereLabel(one) },
     { label: t("gym.oneToOne.paidWith"), value: paidLine(one, currency) },
     { label: t("gym.oneToOne.freeToChange"), value: one.freeUntil ? freeUntilLabel(one) : "" },
     ...(state ? [state] : []),
@@ -145,6 +160,8 @@ export function MyOneToOnePage({
               : t("gym.oneToOne.nowUses", { count: one.uses })}
           </Text>
         ) : null}
+        <WhatToBring bring={bring} />
+        {bring.line ? <Text tone="muted">{bring.line}</Text> : null}
         {link ? (
           <Button
             size="large"

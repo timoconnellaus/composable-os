@@ -259,6 +259,16 @@ describe("cos deploy with a bespoke menu", () => {
       icon: "graduation-cap",
       places: ["lessons"],
     });
+    // And its side menu has a page for everything the places hold (ADR 2700).
+    const { sideMenu } = menu;
+    if (!sideMenu?.roles.admin) throw new Error("the fixture has a side menu, with an admin's");
+    sideMenu.areas.push({
+      key: "lessons",
+      label: "Lessons",
+      icon: "graduation-cap",
+      pages: [{ key: "allLessons", label: "Lessons", holds: [{ list: "studio.lesson" }] }],
+    });
+    sideMenu.roles.admin.areas = [...sideMenu.roles.admin.areas, "lessons"];
     setProduct(dir, [...fixture.packs], menu);
     const deployed = await cos("deploy", "--skip-build", "--no-typecheck");
     expect(deployed.code, deployed.output).toBe(0);

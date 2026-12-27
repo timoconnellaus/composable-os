@@ -9,11 +9,12 @@
 // with. Every pack role reaches it (`PACK_ROLE_CORE_READS`): its answer is the account's own.
 
 import { jsonColumn } from "@composable-os/db";
-import { CORE_PAGES, type CorePageId } from "@composable-os/products";
-import type { ExtensionManifest } from "@composable-os/sdk";
+import { CORE_PAGES, type CorePageId, SIDE_CREATES, SIDE_MANAGER } from "@composable-os/products";
+import type { ExtensionManifest, ViewFilter } from "@composable-os/sdk";
 import { z } from "zod";
 import { aiOff } from "../ai/switch.ts";
 import { extensionLabel } from "../extensions/label.ts";
+import { filterSchema } from "../filter.ts";
 import { type AnyOperation, defineOperation } from "../operation.ts";
 import { loadStaffRights, personMayCall, type StaffRights } from "../pack-roles.ts";
 import {
@@ -28,6 +29,7 @@ import {
   type SettingsOffer,
 } from "../places.ts";
 import { currentGlossary, currentProduct, inProductWords } from "../product.ts";
+import { buildSideMenu } from "../side-menu.ts";
 import { activityList } from "./activity.ts";
 import { agesSettings, agesUpdateSettings } from "./ages.ts";
 import { agreementCreate, agreementList } from "./agreement.ts";
@@ -37,23 +39,27 @@ import { dashboardList } from "./dashboard.ts";
 import { doorSettingsGet, doorSettingsUpdate } from "./door.ts";
 import { duplicateList, duplicateSettings, duplicateUpdateSettings } from "./duplicate.ts";
 import { extensionSettingsUpdate } from "./extension-ui.ts";
+import { healthSettingsGet, healthSettingsSet } from "./health.ts";
 import { inboxList } from "./inbox.ts";
 import { inboxSettingsGet, inboxSettingsUpdate } from "./inbox-settings.ts";
+import { locationCreate, locationList } from "./location.ts";
 import { noteKindsList, noteKindsSave } from "./note-kind.ts";
 import { openingHoursGet, openingHoursSet } from "./opening-hours.ts";
 import { orderList, orderSettingsGet, orderSettingsUpdate } from "./order.ts";
-import { organisationList } from "./organisation.ts";
+import { organisationCreate, organisationList } from "./organisation.ts";
 import { owingList } from "./owing.ts";
-import { personList } from "./person.ts";
+import { personCreate, personList } from "./person.ts";
 import { personFind } from "./person-basics.ts";
+import { proofKindSave, proofKinds, proofToCheck } from "./proof.ts";
 import { recordCreate, recordList } from "./record.ts";
 import { routineMailGet, routineMailSettingsUpdate } from "./routine-mail.ts";
 import { hasDoor, myScreens } from "./screens.ts";
 import { settingsGet, settingsUpdate } from "./settings.ts";
 import { subscriptionList } from "./subscription.ts";
 import { suggestedContactList } from "./suggestions.ts";
-import { taskListMine } from "./task.ts";
+import { taskCreate, taskListMine } from "./task.ts";
 import { todayGet } from "./today.ts";
+import { isManager } from "./user-places.ts";
 
 const partOut = z.object({
   kind: z.enum(["screen", "list", "core"]),
@@ -61,6 +67,108 @@ const partOut = z.object({
   label: z.string(),
   route: z.string(),
 });
+
+const tabOut = z.object({
+  key: z.string(),
+  label: z.string(),
+  parts: z.array(partOut).min(1),
+  keywords: z.array(z.string()),
+});
+
+const placeOut = z.object({
+  key: z.string(),
+  label: z.string(),
+  icon: z.string().nullable(),
+  group: z.string().nullable(),
+  tabs: z.array(tabOut),
+});
+
+/** One tab of a side menu's page; `view`, how a page with views shows it. */
+const sideTabOut = tabOut.extend({
+  view: z
+    .object({
+      shown: z.enum(["always", "any", "search"]),
+      count: z.boolean(),
+      reads: z.object({ object: z.string(), filter: filterSchema.nullable() }).nullable(),
+      core: z.enum(["owing", "inbox"]).nullable(),
+      row: z
+        .object({
+          kind: z.string(),
+          name: z.string().nullable(),
+          cells: z.record(z.string(), z.string()),
+          at: z.string(),
+        })
+        .nullable(),
+    })
+    .nullable(),
+});
+
+const sidePageOut = placeOut.extend({
+  tabs: z.array(sideTabOut),
+  words: z.array(z.string()),
+  /** One page with views, a button for each, in place of tabs. */
+  views: z.boolean(),
+  /** Its first view is one list of several things: the list's columns. */
+  columns: z.array(z.object({ key: z.string(), label: z.string() })).nullable(),
+  add: z.string().nullable(),
+  oldest: z.boolean(),
+});
+
+/** The one side menu (ADR 2700): areas, each with its pages, the foot of a phone and Settings. */
+const sideOut = z.object({
+  areas: z.array(
+    z.object({
+      key: z.string(),
+      label: z.string(),
+      icon: z.string().nullable(),
+      line: z.boolean(),
+      /** Each a place in shape: a page of several things shows them as tabs. */
+      pages: z.array(sidePageOut).min(1),
+      settings: z.object({ label: z.string(), route: z.string() }).nullable(),
+      packs: z.array(z.string()),
+    }),
+  ),
+  add: z.array(
+    z.object({
+      key: z.string(),
+      label: z.string(),
+      icon: z.string(),
+      /** A form of the app's own, else `route`. */
+      create: z.enum(SIDE_CREATES).nullable(),
+      route: z.string().nullable(),
+      /** `route` is a list that opens with its form. */
+      form: z.boolean(),
+    }),
+  ),
+  bar: z.array(z.string()),
+  more: z.boolean(),
+  settings: z
+    .object({
+      route: z.string(),
+      back: z.string(),
+      groups: z.array(
+        z.object({
+          label: z.string(),
+          entries: z.array(
+            z.object({
+              label: z.string(),
+              route: z.string(),
+              words: z.array(z.string()),
+              under: z.array(z.object({ label: z.string(), route: z.string() })),
+            }),
+          ),
+        }),
+      ),
+    })
+    .nullable(),
+});
+
+/** The operations the app's own forms save with, for what Add offers. */
+const CREATES = {
+  person: personCreate,
+  organisation: organisationCreate,
+  task: taskCreate,
+} as const;
 
 const placesOut = z.object({
   /**
@@ -70,22 +178,7 @@ const placesOut = z.object({
   preset: z.string().nullable(),
   /** The role whose menu this is: `admin`, `member`, `viewer`, or the pack role's key (`staffmember`). */
   role: z.string(),
-  places: z.array(
-    z.object({
-      key: z.string(),
-      label: z.string(),
-      icon: z.string().nullable(),
-      group: z.string().nullable(),
-      tabs: z.array(
-        z.object({
-          key: z.string(),
-          label: z.string(),
-          parts: z.array(partOut).min(1),
-          keywords: z.array(z.string()),
-        }),
-      ),
-    }),
-  ),
+  places: z.array(placeOut),
   /**
    * The words in force for the business's product (stage 78 step 10, ADR 1400): each of the
    * platform's terms with its words for one and for other, the product's where it gives its own.
@@ -152,6 +245,11 @@ const placesOut = z.object({
    * right to what it shows.
    */
   leftOut: z.array(z.string()),
+  /**
+   * The one side menu (ADR 2700), for a business whose switch is on: `places` arranged into areas
+   * and pages, opening nothing they do not. Absent while the switch is off.
+   */
+  side: sideOut.optional(),
 });
 export type MyPlaces = z.infer<typeof placesOut>;
 
@@ -164,6 +262,7 @@ const CORE_PAGE_GATES: Readonly<Record<CorePageId, AnyOperation | "staff" | null
   organisations: organisationList as AnyOperation,
   suggestedContacts: suggestedContactList as AnyOperation,
   duplicates: duplicateList as AnyOperation,
+  proofs: proofToCheck as AnyOperation,
   activity: activityList as AnyOperation,
   inbox: inboxList as AnyOperation,
   orders: orderList as AnyOperation,
@@ -185,6 +284,7 @@ const CORE_PAGE_GATES: Readonly<Record<CorePageId, AnyOperation | "staff" | null
 const CORE_SETTINGS_GATES: Readonly<Record<string, { reads: AnyOperation; writes: AnyOperation }>> =
   {
     general: { reads: settingsGet as AnyOperation, writes: settingsUpdate as AnyOperation },
+    locations: { reads: locationList as AnyOperation, writes: locationCreate as AnyOperation },
     openingHours: {
       reads: openingHoursGet as AnyOperation,
       writes: openingHoursSet as AnyOperation,
@@ -198,7 +298,12 @@ const CORE_SETTINGS_GATES: Readonly<Record<string, { reads: AnyOperation; writes
       writes: routineMailSettingsUpdate as AnyOperation,
     },
     agreements: { reads: agreementList as AnyOperation, writes: agreementCreate as AnyOperation },
+    health: {
+      reads: healthSettingsGet as AnyOperation,
+      writes: healthSettingsSet as AnyOperation,
+    },
     ages: { reads: agesSettings as AnyOperation, writes: agesUpdateSettings as AnyOperation },
+    proof: { reads: proofKinds as AnyOperation, writes: proofKindSave as AnyOperation },
     notes: { reads: noteKindsList as AnyOperation, writes: noteKindsSave as AnyOperation },
     duplicates: {
       reads: duplicateSettings as AnyOperation,
@@ -294,6 +399,7 @@ function offersOf(
     }
   }
   let anyAges = false;
+  let anyWho = false;
   let anyDoor = false;
   for (const row of rows) {
     let manifest: ExtensionManifest;
@@ -306,6 +412,7 @@ function offersOf(
     for (const [name, object] of Object.entries(manifest.objects ?? {})) {
       const ref = `${row.id}.${name}`;
       if (object.ages) anyAges = true;
+      if (object.whoCan) anyWho = true;
       if (hasDoor(object)) anyDoor = true;
       if (object.navigation === "settings") {
         if (!isPackRole && mayList(ref)) {
@@ -362,6 +469,7 @@ function offersOf(
         // A saved view is held only by a preset naming it: it suggests no place of its own.
         suggests: null,
         passes: object.passes,
+        filter: view.filter as ViewFilter | undefined,
       });
     }
     if (Object.keys(manifest.settings ?? {}).length > 0 && !isPackRole) {
@@ -381,9 +489,15 @@ function offersOf(
       });
     }
   }
-  // Ages are for a business with something to set them on (ADR 2041), and getting in for one people
-  // come to (ADR 2290): a trades business has neither.
-  const none = new Set([...(anyAges ? [] : ["ages"]), ...(anyDoor ? [] : ["gettingIn"])]);
+  // Ages, and proof for a price, are for a business with something to set them on (ADRs 2041 and
+  // 2301), and getting in is for one people come to (ADR 2290), as health holds are (stage 177): a
+  // trades business has none of them.
+  if (!anyWho) offers.delete("proofs");
+  const none = new Set([
+    ...(anyAges ? [] : ["ages"]),
+    ...(anyWho ? [] : ["proof"]),
+    ...(anyDoor ? [] : ["gettingIn", "health"]),
+  ]);
   return {
     offers,
     settings: settings.filter(({ entry }) => entry.kind !== "core" || !none.has(entry.ref)),
@@ -450,7 +564,17 @@ export const placesMine = defineOperation({
     const page = offers.get("settings");
     if (page && ctx.user.role !== "admin" && !changes)
       offers.set("settings", { ...page, passes: false });
-    const places = buildPlaces({ menu, role, packRole: rights.packRole !== null, offers });
+    const packRole = rights.packRole !== null;
+    const isAdmin = ctx.user.role === "admin" && !packRole;
+    const places = buildPlaces({ menu, role, packRole, offers });
+    const platform = buildPlatform(menu, isAdmin, ai);
+    const sideMenu = menu?.sideMenu;
+    // A manager is a member with more granted (ADR 2461): the side menu may arrange theirs its own way.
+    const manager =
+      !packRole &&
+      ctx.user.role === "member" &&
+      sideMenu?.roles[SIDE_MANAGER] !== undefined &&
+      (await isManager(ctx.db, ctx.user.id));
     return {
       preset: product?.id ?? null,
       role,
@@ -458,8 +582,31 @@ export const placesMine = defineOperation({
       places,
       ...buildSlices(menu, places, business),
       settings: business,
-      platform: buildPlatform(menu, ctx.user.role === "admin" && rights.packRole === null, ai),
+      platform,
       leftOut: pagesLeftOut(menu, ai),
+      ...(menu && sideMenu
+        ? {
+            side: buildSideMenu({
+              menu: { ...menu, sideMenu },
+              role: manager ? SIDE_MANAGER : role,
+              packRole,
+              offers,
+              places,
+              settings: business,
+              platform,
+              isAdmin,
+              mayCreate: (what) => {
+                const own = CREATES[what as keyof typeof CREATES];
+                return own
+                  ? personMayCall(own as AnyOperation, ctx.user, rights)
+                  : personMayCall(recordCreate as AnyOperation, ctx.user, rights, {
+                      object: what,
+                      values: {},
+                    });
+              },
+            }),
+          }
+        : {}),
     };
   },
 });

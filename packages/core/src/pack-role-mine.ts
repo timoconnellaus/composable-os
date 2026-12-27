@@ -33,10 +33,12 @@ import type { ObjectDefinition } from "./fields/types.ts";
 import type { ExtensionCaller } from "./operation.ts";
 import {
   fitObjectOf,
+  PACK_ROLE_CHATS,
   PACK_ROLE_CORE_READS,
   PACK_ROLE_FIT,
   PACK_ROLE_OWN,
   PACK_ROLE_PEOPLE,
+  PACK_ROLE_PRIVATE_FILES,
   PACK_ROLE_STAFF_READS,
   PACK_ROLE_TEXTS,
   PACK_ROLE_TODAY,
@@ -81,8 +83,11 @@ const LIMIT_PASSES: ReadonlySet<string> = new Set([
   ...PACK_ROLE_PEOPLE,
   // Their texts (stage 98): `text.thread` holds the looks-after limit itself.
   ...PACK_ROLE_TEXTS,
+  ...PACK_ROLE_CHATS,
   // A waiting upload of the account's own (ADR 0834): it names no record, and never a note.
   ...PACK_ROLE_UPLOADS,
+  // Private files (ADR 2320): the looks-after limit, without which no role reaches them, holds them.
+  ...PACK_ROLE_PRIVATE_FILES,
 ]);
 
 const DAY_MS = 86_400_000;

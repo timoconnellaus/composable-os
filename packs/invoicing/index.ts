@@ -46,6 +46,7 @@ export default defineExtension({
       block: "invoicing-invoices",
       export: "Invoices",
       width: "wide",
+      skeleton: "table",
       place: { key: "money", order: 20 },
       opens: ["invoices", "invoice"],
     },

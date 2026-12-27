@@ -70,9 +70,22 @@ of the promises ADR 0834 makes.
 - Adding the table is the only change to the database. An older host runs beside it.
 - The screen that lists what to check is the Community piece's (09); the operations are here.
 
-## Amended 2026-12-26: a private file on a private record (stage 176)
+## Amended 2026-12-26 (stage 172, [ADR 2320](2320-a-private-record-their-coach-may-write.md))
 
-A `members: "private"` field names no `readers` on an object whose records are all private
-([ADR 2360](2360-a-private-record-sent-to-someone-who-may-answer.md)): whoever reads the record opens the
-file, and no permission does. An account with a pack role opens such a file and no other, which is the
-case "Pack roles" above left for later.
+- **Private files.** On an object whose every record is private, the file's readers are the record's:
+  its customer and the staff who look after them now. Its field names no `readers`, and a guardian does
+  not open it.
+- **Pack roles.** A role limited to the people its holder looks after sends and opens such files for
+  those people, and no others.
+
+## Amendment, 2026-12-26 (stage 170, ADR 2301)
+
+A private file can be attached to one thing of the host's own: a proof waiting to be checked
+(`personProof`, `card`). It is opened by the person it belongs to, their parent or guardian, and staff who
+hold `proof:check` and may read the person. It is deleted when staff answer, not a day later.
+
+## Note, 2026-12-25: a letter to staff (stage 177)
+
+[ADR 2372](2372-a-doctors-letter-is-a-private-file-of-the-check.md) keeps a private file on a health
+check rather than on a pack's record. It has its own three readers, is not taken back once sent, and
+may be kept without a person after an erase.

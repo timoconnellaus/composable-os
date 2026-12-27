@@ -10,8 +10,9 @@
 // The app gives what only a phone has: `DemoVideo` plays an exercise's video in place (for
 // example expo-video), `onRestDone` and `onHoldDone` buzz (for example expo-haptics), and `kept`
 // is where the member's own workouts are kept on the phone (AsyncStorage, with a key for the
-// signed-in person): with it, closing the app part-way loses nothing. `photos` is the camera and
-// how a photo is sent and shown, for an update that asks for one (stage 176).
+// signed-in person): with it, closing the app part-way loses nothing. `files` is its camera, its
+// files and how it sends one (native-photos), for the picture or PDF kept with a body scan and for a
+// coach's update that asks for a photo (stage 176).
 
 import { plural } from "@composable-os/client";
 import {
@@ -37,13 +38,13 @@ import {
 } from "../programs-native-own/own-flow.tsx";
 import { GoalSheet, StartSheet } from "../programs-native-own/start-sheet.tsx";
 import { ProgressScreen } from "../programs-native-progress/progress-screen.tsx";
+import type { ScanFiles } from "../programs-native-progress/scans-tab.tsx";
 import { SessionScreen } from "../programs-native-session/session-screen.tsx";
 import { TodayScreen } from "../programs-native-today/today-screen.tsx";
 import type { TrainingViewOwn } from "../programs-native-today/training-view.tsx";
 import {
   EMPTY_DRAFT,
   type UpdateDraft,
-  type UpdatePhotos,
   type UpdatesAt,
   type UpdatesHooks,
   UpdatesScreen,
@@ -71,7 +72,7 @@ type At =
   | { on: "saved"; workout: OwnShown; kept: boolean }
   | { on: "updates"; at: UpdatesAt };
 
-type Props = { programs: TrainingHooks; kept?: OwnKept; photos?: UpdatePhotos } & Pick<
+type Props = { programs: TrainingHooks; kept?: OwnKept; files?: ScanFiles } & Pick<
   SessionProps,
   "DemoVideo" | "onRestDone" | "onHoldDone" | "defaultRest"
 >;
@@ -86,15 +87,14 @@ export function TrainingTab(props: Props) {
 interface Updates {
   hooks: UpdatesHooks;
   mine: UpdatesMine | undefined;
-  photos: UpdatePhotos | undefined;
+  waiting: boolean;
 }
 
-function WithUpdates({ photos, ...props }: Props & { own: Own | null }) {
+function WithUpdates(props: Props & { own: Own | null }) {
   const { useUpdatesMine, useSendUpdate, useShareUpdates } = props.programs;
   return useUpdatesMine && useSendUpdate ? (
     <ReadUpdates
       {...props}
-      photos={photos}
       hooks={{
         useUpdatesMine,
         useSendUpdate,
@@ -106,17 +106,9 @@ function WithUpdates({ photos, ...props }: Props & { own: Own | null }) {
   );
 }
 
-function ReadUpdates({
-  hooks,
-  photos,
-  ...props
-}: Omit<Props, "photos"> & {
-  own: Own | null;
-  hooks: UpdatesHooks;
-  photos: UpdatePhotos | undefined;
-}) {
+function ReadUpdates({ hooks, ...props }: Props & { own: Own | null; hooks: UpdatesHooks }) {
   const mine = hooks.useUpdatesMine();
-  return <Tab {...props} updates={{ hooks, mine: mine.data, photos }} />;
+  return <Tab {...props} updates={{ hooks, mine: mine.data, waiting: mine.isPending }} />;
 }
 
 function WithOwn({
@@ -139,8 +131,9 @@ function Tab({
   own,
   updates,
   kept: _,
+  files,
   ...device
-}: Omit<Props, "photos"> & { own: Own | null; updates: Updates | null }) {
+}: Props & { own: Own | null; updates: Updates | null }) {
   const [at, setAt] = useState<At>({ on: "today" });
   const [sheet, setSheet] = useState<"start" | "goal" | null>(null);
   const gymToday = programs.useGymToday();
@@ -195,7 +188,7 @@ function Tab({
       <UpdatesScreen
         updates={updates.hooks}
         mine={mine}
-        photos={updates.photos}
+        photos={files}
         drafts={drafts}
         onDraft={(id, change) =>
           setDrafts((all) => ({ ...all, [id]: change(all[id] ?? EMPTY_DRAFT) }))
@@ -225,7 +218,7 @@ function Tab({
         />
       );
     case "progress":
-      return <ProgressScreen programs={programs} onBack={toToday} />;
+      return <ProgressScreen programs={programs} onBack={toToday} files={files} />;
     default:
       return (
         <>
@@ -235,6 +228,7 @@ function Tab({
             onHistory={() => setAt({ on: "history" })}
             onProgress={() => setAt({ on: "progress" })}
             fallbackDay={own?.offline ? today : null}
+            waiting={updates?.waiting}
             top={
               mine ? (
                 <UpdatesTop

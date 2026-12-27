@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [levels](/packs/levels/screens/) |
 | Add it | `cos add levels-mine` |
 | Files | `my-levels.tsx`, `LICENSE` |
-| Depends on | [levels-parts](/reference/blocks/levels-parts/), [ui-badge](/reference/blocks/ui-badge/), [ui-card](/reference/blocks/ui-card/), [ui-field](/reference/blocks/ui-field/) |
+| Depends on | [levels-parts](/reference/blocks/levels-parts/), [ui-badge](/reference/blocks/ui-badge/), [ui-card](/reference/blocks/ui-card/), [ui-field](/reference/blocks/ui-field/), [ui-page-skeleton](/reference/blocks/ui-page-skeleton/) |
 | Packages | `@composable-os/pack-levels`, `lucide-react` |
 
 ## Operations it calls

@@ -230,7 +230,7 @@ Create a record of an extension object (`<extension>.<object>`, see schema.objec
 | `createdAt` | string or null | yes |   |   |
 | `updatedAt` | string or null | yes |   |   |
 | `warnings` | array of object |   |   | A shift's warnings (ADR 0622): its person away or not qualified, or nobody on it. The write was made. |
-| `warnings[].code` | `"unavailable"`, `"not_qualified"`, `"uncovered"`, `"outside_hours"`, `"client_busy"` | yes |   |   |
+| `warnings[].code` | `"unavailable"`, `"not_qualified"`, `"uncovered"`, `"certificate"`, `"outside_hours"`, `"client_busy"` | yes |   |   |
 | `warnings[].object` | string | yes |   |   |
 | `warnings[].id` | string | yes |   |   |
 | `warnings[].account` | string or null | yes |   |   |
@@ -680,6 +680,7 @@ Update field values of a record. On extension objects any writable field; on cor
 | `values` | map of any | yes |   | Field values by registry field name (see schema.objects) |
 | `from` | string |   | min length 1, max length 64 | Only move the record if it is still in this state (or stage id), and move it out of it: for a write two people may make at once, such as checking a ticket in. Refused as a conflict (reason not_in_position or moved_meanwhile) when the record has left it. |
 | `while` | string |   | min length 1, max length 64 | Only write if the record is still in this state, and leave it there: for a correction that holds only in one state (why an item is out of service). Refused as a conflict (reason not_in_position) when it is elsewhere, and when it moves before the write commits. |
+| `unchangedSince` | string |   | min length 1, max length 64 | Only write if nobody has changed the record since you read it: its updatedAt, exactly as it was returned. For a write that replaces a whole document made from that copy. An extension's records only. Refused as a conflict (reason changed_meanwhile): read the record again, bring your change to it and write that. |
 
 ### Output
 
@@ -692,7 +693,7 @@ Update field values of a record. On extension objects any writable field; on cor
 | `createdAt` | string or null | yes |   |   |
 | `updatedAt` | string or null | yes |   |   |
 | `warnings` | array of object |   |   | A shift's warnings (ADR 0622): its person away or not qualified, or nobody on it. The write was made. |
-| `warnings[].code` | `"unavailable"`, `"not_qualified"`, `"uncovered"`, `"outside_hours"`, `"client_busy"` | yes |   |   |
+| `warnings[].code` | `"unavailable"`, `"not_qualified"`, `"uncovered"`, `"certificate"`, `"outside_hours"`, `"client_busy"` | yes |   |   |
 | `warnings[].object` | string | yes |   |   |
 | `warnings[].id` | string | yes |   |   |
 | `warnings[].account` | string or null | yes |   |   |

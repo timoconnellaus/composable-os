@@ -25,8 +25,9 @@ import { holderTrash, setAllowanceRecordUpdate } from "../allowance/records.ts";
 import { assertChecklistHolderMove, checklistRecordRestored } from "../checklists/writes.ts";
 import { NotFoundError, ValidationError } from "../errors.ts";
 import { fieldStorage, objectTableOf } from "../extensions/schema.ts";
-import { listObjects } from "../fields/index.ts";
+import { getObject, listObjects } from "../fields/index.ts";
 import { listInputSchema, pageSchema, runListQuery } from "../list.ts";
+import { oneLocation } from "../locations/index.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { looksAfterWhere } from "../pack-role-looks-after.ts";
 import { mineWhere } from "../pack-role-mine.ts";
@@ -65,7 +66,7 @@ import {
   trashRecord,
   trashRecordAsHost,
 } from "./record-trash.ts";
-import { updateRecord } from "./record-update.ts";
+import { explainUnchangedSince, updateRecord } from "./record-update.ts";
 
 export { createRecord } from "./record-create.ts";
 export {
@@ -169,15 +170,28 @@ export const recordUpdate = defineOperation({
           "that holds only in one state (why an item is out of service). Refused as a conflict " +
           "(reason not_in_position) when it is elsewhere, and when it moves before the write commits.",
       ),
+    unchangedSince: z
+      .string()
+      .min(1)
+      .max(64)
+      .optional()
+      .describe(
+        "Only write if nobody has changed the record since you read it: its updatedAt, exactly as " +
+          "it was returned. For a write that replaces a whole document made from that copy. An " +
+          "extension's records only. Refused as a conflict (reason changed_meanwhile): read the " +
+          "record again, bring your change to it and write that.",
+      ),
   }),
   output: recordWriteSchema,
   permission: "records:write",
   risk: "write",
+  explainFailure: explainUnchangedSince,
   async handler(input, ctx) {
     const object = requireObject(input.object);
     await updateRecord(ctx, object, input.id, input.values, {
       from: input.from,
       while: input.while,
+      unchangedSince: input.unchangedSince,
     });
     const warnings = warningsOf(ctx, object.name, input.id);
     return ctx.afterCommit(() => withWarnings(ctx, object, input.id, warnings));
@@ -313,9 +327,10 @@ export const recordRestore = defineOperation({
     // Its documents may name a record put in the Trash meanwhile (ADR 1340): its replacement.
     const replaced = await restoredDocumentRefs(ctx, object, input.id);
     ctx.write(
-      CompiledQuery.raw(`UPDATE ${table} SET deleted_at = NULL, deleted_by = NULL WHERE id = ?`, [
-        input.id,
-      ]),
+      CompiledQuery.raw(
+        `UPDATE ${table} SET deleted_at = NULL, deleted_by = NULL, updated_at = ? WHERE id = ?`,
+        [ctx.now, input.id],
+      ),
       ...replaced,
       ...(await holderTrash(ctx, object, input.id)),
     );
@@ -387,6 +402,22 @@ export const recordList = defineOperation({
   },
 });
 
+/** An object as a business with one location sees it: nothing about where a record is. */
+function withoutLocations(info: ReturnType<typeof objectInfo>): ReturnType<typeof objectInfo> {
+  const works = getObject(info.name)?.worksAt?.field;
+  const hidden = (f: { name: string; options: Record<string, unknown> | null }) =>
+    f.options?.to === "location" || f.name === works;
+  if (!info.fields.some(hidden)) return info;
+  const gone = new Set(info.fields.filter(hidden).map((f) => f.name));
+  return {
+    ...info,
+    fields: info.fields.map((f) => (gone.has(f.name) ? { ...f, internal: true } : f)),
+    ...(info.byHand
+      ? { byHand: { ...info.byHand, fields: info.byHand.fields.filter((f) => !gone.has(f)) } }
+      : {}),
+  };
+}
+
 export const schemaObjects = defineOperation({
   name: "schema.objects",
   description:
@@ -402,9 +433,11 @@ export const schemaObjects = defineOperation({
   permission: "records:read",
   risk: "read",
   mcp: { idempotent: true },
-  async handler(input) {
+  async handler(input, ctx) {
     const objects = input.object ? [requireObject(input.object)] : listObjects();
-    return { objects: objects.map(objectInfo) };
+    const infos = objects.map(objectInfo);
+    // With one location nobody chooses or reads one (stage 168): the host fills it.
+    return { objects: (await oneLocation(ctx.db)) ? infos.map(withoutLocations) : infos };
   },
 });
 

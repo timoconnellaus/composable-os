@@ -317,6 +317,8 @@ describe("the pack in a product (criterion 1)", () => {
         name: "ticketing.door",
         label: "Door",
         description: expect.any(String),
+        // A line of the product's own (ADR 2461): this host has none.
+        line: null,
         permissions: ["ticketing:checkin"],
         read: [EVENT, TICKET_TYPE, TICKET],
         packs: ["ticketing"],
@@ -510,6 +512,7 @@ function hostClient(
       mutationKey: [name],
       mutationFn: (input: unknown) => run(name, input, ctx),
     })) as TicketingClient["mutation"],
+    call: ((name: string, input: unknown) => run(name, input, ctx)) as TicketingClient["call"],
   };
 }
 
@@ -1513,9 +1516,6 @@ describe("the door role (criterion 6b, ADR 0436)", () => {
     // Every pack role's own read-and-understood list and confirmations (ADR 0702).
     "ack.confirm",
     "ack.mine",
-    // The photo or file on a record it may open (ADRs 2100, 2360).
-    "photo.open",
-    "photo.serve",
     // The published versions every staff account reads (ADR 0701), on a staff-read object only.
     "content.search",
     "content.staffGet",

@@ -4,6 +4,7 @@
   "skin": "web",
   "operations": [
     "x.ticketing.orderStart",
+    "order.quote",
     "order.checkout",
     "order.get",
     "order.view",
@@ -22,7 +23,9 @@
     "ui-input",
     "ui-radio-group",
     "web-agree",
-    "web-pay"
+    "web-pay",
+    "web-who-can",
+    "ui-page-skeleton"
   ],
   "packages": {
     "@composable-os/client": "*",

@@ -25,6 +25,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 
 type HistoryHooks = PastSessionsHooks & Pick<ProgramsHooks, "useSession" | "useUpdateSet">;
 
@@ -49,7 +50,7 @@ export function SessionHistory({
     ...(cursor ? { cursor } : {}),
   });
   const [open, setOpen] = useState<string | null>(null);
-  if (page.isPending) return <p aria-busy="true">Loading past sessions…</p>;
+  if (page.isPending) return <PageSkeleton inPage shape="list" label="past sessions" />;
   if (page.error || !page.data) return <FieldError>We could not load past sessions.</FieldError>;
   const { sessions, nextCursor } = page.data;
   return (
@@ -116,7 +117,7 @@ function PastSession({
   personId: string | undefined;
 }) {
   const detail = programs.useSession({ sessionId, ...(personId ? { personId } : {}) });
-  if (detail.isPending) return <p aria-busy="true">Loading the session…</p>;
+  if (detail.isPending) return <PageSkeleton inPage shape="record" label="the session" />;
   if (detail.error || !detail.data) return <FieldError>We could not load this session.</FieldError>;
   const { session, exercises, logged } = detail.data;
   const names = new Map(exercises.map((e) => [e.id, e.name]));

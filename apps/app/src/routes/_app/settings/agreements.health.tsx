@@ -7,10 +7,12 @@ import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageLayout } from "#/components/layout/page-layout";
 import { formatDateTime } from "#/lib/format";
+import { opensWith, read } from "#/lib/page-reads";
 import { errorMessage, useOp } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/agreements/health")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "list" },
+  loader: (page) => opensWith(page, [read("agreement.healthReviews", {})]),
   component: HealthFormsPage,
 });
 

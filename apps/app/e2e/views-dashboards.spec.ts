@@ -124,7 +124,7 @@ test("the Overview renders, follows its filters and clicks through", { tag: "@ph
   // Clicking the KPI opens People filtered to exactly those records.
   await kpi.getByRole("button", { name: /Open the/ }).click();
   await expect(page).toHaveURL(/\/people\?filter=/);
-  await expect(page.getByRole("heading", { level: 1, name: "People" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Everyone" })).toBeVisible();
   await expect(page.getByTestId("page-header")).toContainText(`${counted} people`);
 });
 

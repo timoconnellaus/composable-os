@@ -10,7 +10,10 @@ import { agesManifestSchema, agesOfManifestSchema } from "../ages.ts";
 import { agreementsManifestSchema, healthNotesManifestSchema } from "../agreements.ts";
 import { allowanceManifestSchema } from "../allowance.ts";
 import { billableManifestSchema } from "../billable.ts";
+import { bringManifestSchema, bringOfManifestSchema, gearManifestSchema } from "../bring.ts";
+import { worksAtManifestSchema } from "../by-location.ts";
 import { calendarEntryManifestSchema } from "../calendar-entry.ts";
+import { cancelRuleManifestSchema } from "../cancel-rule.ts";
 import { capacityManifestSchema, claimsManifestSchema } from "../capacity.ts";
 import { checklistsManifestSchema } from "../checklists.ts";
 import { circleManifestSchema } from "../circle.ts";
@@ -21,17 +24,20 @@ import { intakeManifestSchema } from "../intake.ts";
 import { keepsHoursManifestSchema } from "../keeps-hours.ts";
 import { limitsManifestSchema } from "../limits.ts";
 import { agreeManifestSchema, locatedManifestSchema } from "../located.ts";
+import { neededManifestSchema, needsManifestSchema } from "../needs.ts";
 import { occupiesManifestSchema } from "../occupies.ts";
 import { partiesManifestSchema } from "../parties.ts";
 import { personRulesManifestSchema } from "../person-rules.ts";
 import { quotedManifestSchema } from "../quoted.ts";
 import { recurringManifestSchema } from "../recurring.ts";
+import { repeatsManifestSchema } from "../repeats.ts";
 import { sellableManifestSchema } from "../sellable.ts";
 import { staffedManifestSchema } from "../staffed.ts";
 import { statesManifestSchema } from "../states.ts";
 import { stockManifestSchema, stockMovesManifestSchema } from "../stock.ts";
 import { teamManifestSchema } from "../team.ts";
 import { uniqueManifestSchema } from "../unique.ts";
+import { joinedManifestSchema, whoCanManifestSchema } from "../who-can.ts";
 import { workedOnManifestSchema } from "../worked-on.ts";
 import { fieldManifestSchema } from "./fields.ts";
 
@@ -191,12 +197,21 @@ export const objectManifestSchema = z.object({
   agreements: agreementsManifestSchema.optional(),
   ages: agesManifestSchema.optional(),
   agesOf: agesOfManifestSchema.optional(),
+  gear: gearManifestSchema.optional(),
+  bring: bringManifestSchema.optional(),
+  bringOf: bringOfManifestSchema.optional(),
+  whoCan: whoCanManifestSchema.optional(),
+  joined: joinedManifestSchema.optional(),
+  needs: needsManifestSchema.optional(),
+  needed: neededManifestSchema.optional(),
   healthNotes: healthNotesManifestSchema.optional(),
   personRules: personRulesManifestSchema.optional(),
   states: statesManifestSchema.optional(),
   claims: claimsManifestSchema.optional(),
   unique: uniqueManifestSchema.optional(),
   limits: limitsManifestSchema.optional(),
+  cancelRule: cancelRuleManifestSchema.optional(),
+  repeats: repeatsManifestSchema.optional(),
   recurring: recurringManifestSchema.optional(),
   staffed: staffedManifestSchema.optional(),
   workedOn: workedOnManifestSchema.optional(),
@@ -206,6 +221,7 @@ export const objectManifestSchema = z.object({
   occupies: occupiesManifestSchema.optional(),
   keepsHours: keepsHoursManifestSchema.optional(),
   located: locatedManifestSchema.optional(),
+  worksAt: worksAtManifestSchema.optional(),
   agree: agreeManifestSchema.optional(),
   calendarEntry: calendarEntryManifestSchema.optional(),
   circle: circleManifestSchema.optional(),
@@ -244,6 +260,7 @@ export const objectManifestSchema = z.object({
             .strict(),
         ])
         .optional(),
+      teamWrites: z.boolean().optional(),
       adults: z.boolean().optional(),
       // What the staff who look after them may do with a private record (ADR 2360).
       carers: z

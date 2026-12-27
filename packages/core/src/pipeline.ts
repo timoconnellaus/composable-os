@@ -28,7 +28,7 @@ import {
 } from "./approvals/simulation.ts";
 import { isAssignmentConflict } from "./assignment/index.ts";
 import { outsideSession } from "./assistant/grants.ts";
-import { allowsAudience, isOpenOutside } from "./audiences.ts";
+import { allowsAudience, fromPackCode, isOpenOutside } from "./audiences.ts";
 import { eventOriginOf, isBulkOperation, recordEventMessages } from "./automations/events.ts";
 import type { TestSimulation } from "./automations/simulate.ts";
 import type { AutomationQueueMessage } from "./automations/types.ts";
@@ -119,7 +119,7 @@ import {
   simulateWrite,
 } from "./pipeline/dry-run.ts";
 import { invokeOutside, isOutside } from "./pipeline/outside.ts";
-import { isPrivateChange, PRIVATE_DIFF } from "./pipeline/private-changes.ts";
+import { auditedDiff, isPrivateChange, PRIVATE_DIFF } from "./pipeline/private-changes.ts";
 import { ACTORS, staffPrincipal } from "./principals.ts";
 import { BUILD_OFF_MESSAGE, productHasBuild } from "./product.ts";
 import { touchesPersonApproves } from "./records/person-approves.ts";
@@ -127,6 +127,8 @@ import { ALWAYS_REVIEWED_PUBLISHERS } from "./records/publish.ts";
 import { resolveInputFilter } from "./relative.ts";
 import { type MarkedChange, markStatements, type Standing } from "./routine-mail/marks.ts";
 import { loadApprovalPolicy } from "./settings.ts";
+import { joinsUnit, needsApprovalInUnit, notInUnit } from "./unit-operations.ts";
+import { assertWorksThere } from "./user-locations.ts";
 import { SYSTEM_USER } from "./users.ts";
 import { recordAccess } from "./visibility/records.ts";
 
@@ -238,6 +240,8 @@ async function invokeInScope<O extends AnyOperation>(
   // A call for a customer or the public takes its own short path: no role, no queue, no
   // staff capabilities (invokeOutside below). Which path is decided by the context's shape,
   // set by the adapter from the session it verified, never by anything in the input.
+  // No unit is opened for a customer or a device (ADR 2601), so none of their calls joins one.
+  if (isOutside(ctx) && ctx.db.unit) throw notInUnit(op.name);
   if (isOutside(ctx)) return invokeOutside(op, rawInput, ctx);
   if ((ctx as { principal?: unknown }).principal !== undefined || !ctx.user) {
     throw new OperationError("internal", "An invocation is for staff or for a principal, not both");
@@ -277,9 +281,26 @@ async function invokeOnce<O extends AnyOperation>(
     throw new OperationError("internal", "Unknown actor");
   }
   if (!allowsAudience(op, staffPrincipal(ctx.user))) throw new UnknownOperationError(op.name);
-  // A staff-only tool-only operation (ADR 0621) is reached only from a tool's run. One open to
+  // In an open unit (ADR 2601), whoever asks: a handler's own nested calls are held to it too.
+  if (ctx.db.unit && !joinsUnit(op.name)) {
+    const error = notInUnit(op.name);
+    await auditAlone({
+      id: newId("audit"),
+      op,
+      ctx,
+      input: rawInput,
+      at: now,
+      pendingActionId: ctx.approval?.actionId ?? null,
+      gate: "deny",
+      outcome: "forbidden",
+      error,
+    });
+    throw error;
+  }
+  // A staff-only tool-only operation (ADR 0621) is reached only from a tool's run,
+  // or an automation's where it says so. One open to
   // customers too is tool-only for them alone (ADR 0414): staff call it directly.
-  if (op.toolOnly && !isOpenOutside(op) && !(ctx.actor === "extension" && ctx.extension?.tool)) {
+  if (op.toolOnly && !isOpenOutside(op) && !fromPackCode(op, ctx)) {
     throw new UnknownOperationError(op.name);
   }
   // Build is the product's to turn off (ADR 1420): then every `build.*` operation is refused here,
@@ -853,7 +874,12 @@ async function invokeOnce<O extends AnyOperation>(
   // An operation whose input is never stored (ADR 0923) is never queued: where it would wait for
   // approval, it is refused, saying why, and its input is kept nowhere (a pending action would
   // hold it whole). The audit row takes the operation's redactions.
-  if (op.neverQueued && decision === "review" && !ctx.approval) {
+  // Nor is a write of a private record a coach may make (`teamWrites`, ADR 2320): whoever approves
+  // would read what only its customer and their coach may.
+  const forNobodyElse =
+    op.risk !== "read" &&
+    getObject(operationObject(op, input) ?? "")?.customer?.teamWrites === true;
+  if ((op.neverQueued || forNobodyElse) && decision === "review" && !ctx.approval) {
     const error = new GateDeniedError(
       `${op.name} would have to wait for approval here, and it cannot: a waiting call keeps its ` +
         "input, and this one's input is never kept. Ask an admin to let a " +
@@ -895,6 +921,13 @@ async function invokeOnce<O extends AnyOperation>(
       source: reviewSource,
       origin: ctx.origin,
     });
+    throw error;
+  }
+
+  // A unit is kept or undone whole, so no part of it can wait for a person (ADR 2601).
+  if (decision === "review" && !ctx.approval && ctx.db.unit) {
+    const error = needsApprovalInUnit(op.name, reviewSource);
+    await auditAlone({ ...base, gate: "review", outcome: "denied", error });
     throw error;
   }
 
@@ -1001,6 +1034,8 @@ async function invokeOnce<O extends AnyOperation>(
     // record a bulk write touched), queued last, in this same batch.
     for (let i = 0; i < beforeCommits.length; i++)
       await (beforeCommits[i] as () => Promise<void>)();
+    // Nothing at a location its account doesn't work at (stage 186, ADR 2461).
+    if (op.risk !== "read" && changes.length) await assertWorksThere(handlerCtx, changes);
   } catch (error) {
     if (ctx.simulate && op.risk === "read" && isDryRunRefusal(error)) {
       return notRunRead(error) as OperationOutput<O>;
@@ -1043,8 +1078,9 @@ async function invokeOnce<O extends AnyOperation>(
   const statements: (Compilable | CompiledQuery)[] = [...writes];
   const changeRows: { o: string; r: string; a: string; d: string }[] = [];
   const marked: MarkedChange[] = [];
-  // A private record's change (a coach's answer to an update sent to them, ADR 2360) is audited
-  // without what it says, and nothing else hears of it, as when its customer makes it.
+  // A private record's change is audited without what it says, and nothing else hears of it
+  // (ADR 2030): one a coach made for somebody they look after (ADR 2320), or their answer to one
+  // sent to them (ADR 2360).
   const open = changes.filter((change) => !isPrivateChange(change));
   for (const change of changes) {
     if (!open.includes(change)) {
@@ -1057,7 +1093,8 @@ async function invokeOnce<O extends AnyOperation>(
     if (assigned && change.assignment) assigned.assignedBy = change.assignment.rule;
     const timeline = timelineActivity(op.name, change, diff);
     if (timeline) handlerCtx.postActivity(timeline);
-    changeRows.push({ o: change.object, r: change.id, a: change.action, d: JSON.stringify(diff) });
+    const d = JSON.stringify(auditedDiff(change.object, diff));
+    changeRows.push({ o: change.object, r: change.id, a: change.action, d });
     marked.push(markedChange(change, diff));
   }
   // Who stands behind each value written (ADR 0590), in this batch: what routine mail reads.
@@ -1105,16 +1142,21 @@ async function invokeOnce<O extends AnyOperation>(
     : op.auditSummary && !deferred
       ? op.auditSummary(output, input)
       : defaultSummary(output, changes);
+  // What was read stays read when an open unit is undone (ADR 2601), so its row does not go with it.
+  const auditRows = (...rows: (Compilable | CompiledQuery)[]) => {
+    if (op.risk === "read" && ctx.db.unit) ctx.db.unit.apart(rows);
+    else statements.push(...rows);
+  };
   if (readAudit.summary) {
     // A read of restricted text: its own row, a person's included, naming ids only.
-    statements.push(
+    auditRows(
       auditInsert(ctx.db, { ...base, gate: decision, outcome: "ok", result: readAudit.summary }),
     );
   } else if (audited && op.risk === "read" && !op.auditReads) {
     // A successful non-human read: counted, not audited row by row (ADR 0090).
     if (!ctx.simulate) await countRead(op, ctx, now, false);
   } else if (audited) {
-    statements.push(
+    auditRows(
       auditInsert(ctx.db, { ...base, gate: decision, outcome: "ok", result: summary ?? null }),
       ...auditChangeInserts(ctx.db, auditId, now, changeRows),
     );
@@ -1167,12 +1209,13 @@ async function invokeOnce<O extends AnyOperation>(
     } catch (error) {
       // A round-robin assignment state moved under this call (ADR 0246): nothing was written,
       // so the call runs again from the start with fresh state.
-      if (isAssignmentConflict(error) && attempt < ASSIGNMENT_RETRIES) {
+      // (Never in an open unit: it holds the client's lock, so nothing moves, and it has ended.)
+      if (isAssignmentConflict(error) && !ctx.db.unit && attempt < ASSIGNMENT_RETRIES) {
         throw new AssignmentRetry();
       }
       // An automatic discount's last use taken a moment before (ADR 0693): priced again once,
       // the order then goes through without it. Nothing of this attempt was written.
-      if (isDealTaken(error) && attempt < 1) throw new AssignmentRetry();
+      if (isDealTaken(error) && !ctx.db.unit && attempt < 1) throw new AssignmentRetry();
       // A race the database decided: the operation may read again and say what happened.
       if (op.explainFailure) {
         const explained = await op
@@ -1188,21 +1231,26 @@ async function invokeOnce<O extends AnyOperation>(
   // Committed: a call an approved action made reports what it made, for that action's bindings.
   ctx.applying?.report(applyingLog);
 
-  if (statements.length && ctx.onCommitted) {
-    try {
-      ctx.onCommitted({
-        operation: op.name,
-        changes: open.map(({ object, id, action }) => ({ object, id, action })),
-        embeddingsQueued: Boolean(embedding) || SELF_ENQUEUEING.has(op.name),
-        topics,
-      });
-    } catch (error) {
-      console.error("post-commit hook failed", op.name, errorForLog(error));
-    }
+  // In an open unit nothing is committed yet: what others are told waits until it is.
+  const onceKept = (tell: () => void) => (ctx.db.unit ? ctx.db.unit.kept(tell) : tell());
+  const { onCommitted } = ctx;
+  if (statements.length && onCommitted) {
+    onceKept(() => {
+      try {
+        onCommitted({
+          operation: op.name,
+          changes: open.map(({ object, id, action }) => ({ object, id, action })),
+          embeddingsQueued: Boolean(embedding) || SELF_ENQUEUEING.has(op.name),
+          topics,
+        });
+      } catch (error) {
+        console.error("post-commit hook failed", op.name, errorForLog(error));
+      }
+    });
   }
 
   // Committed: the events' jobs with it.
-  if (events.length) ctx.events?.committed?.(events);
+  if (events.length) onceKept(() => ctx.events?.committed?.(events));
 
   if (deferred) {
     const checked = op.output.safeParse(await runAfterCommit(deferred));

@@ -10,6 +10,7 @@ import { isCountryCode } from "../fields/places.ts";
 import { helpLineOf } from "../help-lines.ts";
 import { defineOperation } from "../operation.ts";
 import { currentProduct } from "../product.ts";
+import { MAX_LOGO_LENGTH, smallPicture } from "../small-picture.ts";
 import { rowUserId } from "../users.ts";
 import { followOrganisation } from "./location.ts";
 
@@ -30,8 +31,7 @@ import {
   ORG_TIMEZONE_SETTING,
 } from "../settings.ts";
 
-/** Logos are stored inline (a data: URL), so keep them small. */
-export const MAX_LOGO_LENGTH = 200_000;
+export { MAX_LOGO_LENGTH };
 
 const generalSettings = z.object({
   baseCurrency: z
@@ -39,10 +39,7 @@ const generalSettings = z.object({
     .regex(/^[A-Z]{3}$/)
     .describe("ISO 4217 code of the deployment's one currency, e.g. USD, EUR, AUD"),
   orgName: z.string().trim().max(120).nullable().describe("The organisation's name"),
-  logo: z
-    .string()
-    .max(MAX_LOGO_LENGTH)
-    .regex(/^data:image\/(png|jpeg|gif|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/)
+  logo: smallPicture
     .nullable()
     .describe("A small logo image as a data: URL (PNG, JPEG, GIF, WebP or SVG), or null"),
   timezone: z

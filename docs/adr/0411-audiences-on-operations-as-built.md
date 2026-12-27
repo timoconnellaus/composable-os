@@ -49,3 +49,7 @@ operations is produced and checked.
   left out of stage 22.
 - A fixture operation is never in the generated file. The spec's words "the generated list holds
   only a test fixture" are met by a fixture registry in the tests.
+
+**Amendment proposed 2026-12-26, not in force** (stage 200, [ADR 2800](2800-a-member-connects-their-own-ai-agent.md)):
+the staff's `/mcp` would go on listing only what staff may call. A second MCP address, for customers
+only, would list the customer operations a pack names for a member's own agent.

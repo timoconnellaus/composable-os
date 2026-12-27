@@ -78,6 +78,9 @@ interface StaffingDeclaration {
     finishMissingHours?: string;
     matchMinutes?: string;
     recordedFrom?: string;
+    certificateRule?: string;
+    certificateRemindFirst?: string;
+    certificateRemindLast?: string;
   };
 }
 
@@ -92,7 +95,15 @@ const SETTING_KEYS = [
   "finishMissingHours",
   "matchMinutes",
   "recordedFrom",
+  "certificateRule",
+  "certificateRemindFirst",
+  "certificateRemindLast",
 ] as const;
+
+/** The permissions whose grant makes an account a rosterer now (a manager starts with them). */
+export function rosterPermissions(db: Kysely<CoreDatabase>): Promise<string[]> {
+  return rosterGrants(db);
+}
 
 /** The installed, active, shipped packs that declare the roster's rules (ADR 0626). */
 async function declarations(db: Kysely<CoreDatabase>): Promise<StaffingDeclaration[]> {
@@ -222,14 +233,14 @@ export async function holdsPackPermission(
 export async function packPermissionHolders(
   db: Kysely<CoreDatabase>,
   permissions: readonly string[],
-  except: string,
+  except: string | null,
 ): Promise<string[]> {
   const rows = await db
     .selectFrom("core_user")
     .select(["id", "role", "granted_permissions", "pack_role"])
     .where("kind", "=", "human")
     .where("deactivated_at", "is", null)
-    .where("id", "!=", except)
+    .$if(except !== null, (q) => q.where("id", "!=", except as string))
     .where((eb) =>
       eb.or([
         eb("role", "=", "admin"),
@@ -451,6 +462,32 @@ export async function timeSettings(db: Kysely<CoreDatabase>): Promise<TimeSettin
       30,
       DEFAULT_MATCH_MINUTES,
     ),
+  };
+}
+
+/** The days before a certificate ends its two reminders go unless a pack's settings say. */
+export const DEFAULT_CERTIFICATE_REMINDERS: readonly number[] = [60, 14];
+
+/** What a certificate that has run out does, and when its reminders go (stage 186, ADR 2460). */
+export interface CertificateSettings {
+  /** `block`: its person can't be put on work that needs it. `warn`: they can, with a warning. */
+  rule: "warn" | "block";
+  /** Days before its end, most first; none when both are 0. */
+  remindDays: number[];
+}
+
+/** The certificate settings of the pack declaring the roster's rules, or the host's defaults. */
+export async function certificateSettings(db: Kysely<CoreDatabase>): Promise<CertificateSettings> {
+  const declared = (await declarations(db)).find((d) => d.settings.certificateRule);
+  if (!declared) return { rule: "warn", remindDays: [...DEFAULT_CERTIFICATE_REMINDERS] };
+  const values = await extensionSettingValues(db, declared.extension);
+  const { certificateRule, certificateRemindFirst, certificateRemindLast } = declared.settings;
+  const days = [certificateRemindFirst, certificateRemindLast].map((name, i) =>
+    bounded(name ? values[name] : undefined, 0, 365, DEFAULT_CERTIFICATE_REMINDERS[i] ?? 0),
+  );
+  return {
+    rule: certificateRule && values[certificateRule] === "block" ? "block" : "warn",
+    remindDays: [...new Set(days.filter((d) => d > 0))].sort((a, b) => b - a),
   };
 }
 

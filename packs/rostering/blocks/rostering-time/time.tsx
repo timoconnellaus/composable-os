@@ -6,6 +6,7 @@ import { formatMinutes } from "@composable-os/client";
 import { dayLabel, type RosteringHooks, rosterRefusal } from "@composable-os/pack-rostering/client";
 import { t } from "@composable-os/pack-rostering/messages";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { TimesheetsView, type TimesheetsViewProps } from "./time-view.tsx";
 
 type Hooks = Pick<RosteringHooks, "useTimeWaiting">;
@@ -138,7 +139,7 @@ export function timeProps(waiting: Waiting | undefined, locale = "en-AU"): Times
 
 export function Timesheets({ rostering, locale = "en-AU" }: { rostering: Hooks; locale?: string }) {
   const waiting = rostering.useTimeWaiting({});
-  if (waiting.isPending) return <p aria-busy="true">{t("trade.time.loading")}</p>;
+  if (waiting.isPending) return <PageSkeleton shape="table" label={t("trade.time.title")} />;
   if (waiting.error) return <FieldError>{rosterRefusal(waiting.error).message}</FieldError>;
   return <TimesheetsView {...timeProps(waiting.data, locale)} />;
 }

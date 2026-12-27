@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [programs](/packs/programs/screens/) |
 | Add it | `cos add programs-updates` |
 | Files | `update-rows.tsx`, `update-set-up.tsx`, `update-words.ts`, `updates-screen.tsx`, `updates-today.tsx`, `updates-view.tsx`, `LICENSE` |
-| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-item](/reference/blocks/ui-item/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-select](/reference/blocks/ui-select/), [ui-table](/reference/blocks/ui-table/), [ui-textarea](/reference/blocks/ui-textarea/), [ui-today](/reference/blocks/ui-today/) |
+| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-item](/reference/blocks/ui-item/), [ui-load-more](/reference/blocks/ui-load-more/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-page-skeleton](/reference/blocks/ui-page-skeleton/), [ui-select](/reference/blocks/ui-select/), [ui-table](/reference/blocks/ui-table/), [ui-textarea](/reference/blocks/ui-textarea/), [ui-today](/reference/blocks/ui-today/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-programs`, `lucide-react` |
 
 ## Operations it calls

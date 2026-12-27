@@ -2,14 +2,18 @@
 // membership, and to staff in the plan editor's preview, which must say what members see. Words
 // only: what a price comes to for a person, today and after, is the host's (`subscription.quote`).
 import {
-  currencyDigits,
   eachWords,
   everyWords,
   formatDay,
   formatMinor,
   formatRate,
   inSentence,
+  type OfferAnswer,
+  offerPriceWords,
   type PaidEvery,
+  rateWords,
+  showsWho,
+  type WhoAnswer,
   weeksWorth,
 } from "@composable-os/client";
 import { t } from "../messages/en.ts";
@@ -31,6 +35,8 @@ export interface PriceLike {
   count: number;
   lengthUnit: "none" | "weeks" | "months" | "payments";
   length: number | null;
+  /** It stops by itself when its length is over. */
+  stops?: boolean | undefined;
 }
 export type ShowAs = "weeks" | "always" | "never";
 type Currency = string | null | undefined;
@@ -38,13 +44,7 @@ type Currency = string | null | undefined;
 export const everyOf = (price: Pick<PriceLike, "unit" | "count">): PaidEvery | null =>
   price.unit === "once" ? null : { interval: price.unit, count: price.count };
 
-const major = (minor: number, currency: Currency) => minor / 10 ** currencyDigits(currency);
-
-/** "$64 every 2 weeks", from an amount in the minor unit. */
-export const rateWords = (minor: number, currency: Currency, every: PaidEvery | null) =>
-  every
-    ? `${formatRate(major(minor, currency), currency)} ${everyWords(every)}`
-    : formatMinor(minor, currency);
+export { rateWords };
 
 /** Whether members see this price as a week's worth, as the plan says. */
 export function showsWeekly(price: PriceLike, as: ShowAs): boolean {
@@ -72,17 +72,24 @@ export function lengthWords(price: Pick<PriceLike, "lengthUnit" | "length">): st
   return `${price.length} ${unit}`;
 }
 
-/** What happens when its length is over, or that there is none. */
-export function afterWords(price: PriceLike, next: PriceLike | null, currency: Currency): string {
+/**
+ * What happens when its length is over, or how to cancel one that has none. `cancel`: those words
+ * (`cancelWords`), where the plan may ask for notice.
+ */
+export function afterWords(
+  price: PriceLike,
+  next: PriceLike | null,
+  currency: Currency,
+  cancel: string = t("gym.memberships.plans.cancelAnyTime"),
+): string {
   if (price.unit === "once") return t("gym.memberships.plans.endsByItself");
   if (next) {
     return t("gym.memberships.plans.thenPrice", {
       price: `${formatRate(next.amount, currency)} ${everyWords(everyOf(next))}`,
     });
   }
-  return price.lengthUnit === "none"
-    ? t("gym.memberships.plans.cancelAnyTime")
-    : t("gym.memberships.plans.keepsGoing");
+  if (price.stops) return t("gym.memberships.plans.thenStops");
+  return price.lengthUnit === "none" ? cancel : t("gym.memberships.plans.keepsGoing");
 }
 
 const WEEKS = { weeks: 1, months: 146_097 / 4800 / 7, payments: 0 } as const;
@@ -130,6 +137,63 @@ export function leadPriceWords(lead: ReturnType<typeof leadPrice>): string {
   const price = `${lead.amount} ${lead.per}`;
   return lead.from ? t("gym.memberships.plans.fromPrice", { price }) : price;
 }
+
+// --- Who a price is for, and the offer on it (stage 170) ----------------------------------------------
+
+interface OnSale {
+  who: WhoAnswer;
+  offer: OfferAnswer | null;
+}
+
+/**
+ * The plans someone is shown: without the ones, and the prices, that are for other people. What they
+ * could open (with their card, their postcode, by signing in) stays, and says so.
+ */
+export function plansShown<P extends PriceLike & OnSale, T extends { who: WhoAnswer; prices: P[] }>(
+  plans: readonly T[],
+): T[] {
+  return plans.flatMap((plan) => {
+    if (!showsWho(plan.who)) return [];
+    const prices = plan.prices.filter((price) => showsWho(price.who));
+    // A plan with no price at all says to ask; one whose every price is for others is not theirs.
+    return plan.prices.length && !prices.length ? [] : [{ ...plan, prices }];
+  });
+}
+
+/** What opens a price of a plan: the plan's own need first, then the price's. Null: nothing does. */
+export const needOf = (plan: { who: WhoAnswer }, price: { who: WhoAnswer } | null) =>
+  plan.who.needs ? plan.who : price?.who.needs ? price.who : null;
+
+/** A price with its offer: the usual one, the offer's and what follows it. Null: no offer on it. */
+export function offered(price: PriceLike & { offer: OfferAnswer | null }, currency: Currency) {
+  const { offer } = price;
+  if (!offer) return null;
+  const every = everyOf(price);
+  return {
+    title: offer.title,
+    gift: offer.gift,
+    // Something free with it, at the usual price.
+    cheaper: offer.amount < offer.usual,
+    usual: rateWords(offer.usual, currency, every),
+    now: offerPriceWords(offer, every, currency),
+  };
+}
+
+/** The offer a list of plans says beside a plan: the first of its prices that has one. */
+export const planOffer = (
+  prices: readonly (PriceLike & { offer: OfferAnswer | null })[],
+  currency: Currency,
+) => {
+  const first = prices.find((price) => price.offer !== null);
+  const words = first ? offered(first, currency) : null;
+  return words
+    ? {
+        ...words,
+        // Crossed out only when the offer is on everything the lead price stands for.
+        crossed: words.cheaper && prices.every((price) => price.offer !== null),
+      }
+    : null;
+};
 
 // --- Before joining: what the host says it comes to -------------------------------------------------
 

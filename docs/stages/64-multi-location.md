@@ -72,7 +72,10 @@ as best practice without asking, below). Build may start.
   emails, dashboards.
 
 - **Step 5** — not built — needs: step 2 — Staff limits: `core_user_location` (1391), `user.locations.*`,
-  the limit beside "today", the registry-wide test.
+  the limit beside "today", the registry-wide test. Part of it came with
+  [stage 186](186-coach-profiles-and-certificates.md) (2026-12-25, ADR 2461): `core_user_location`
+  (migration 2660), `user.setLocations`, and the limit on what an account other than an admin
+  changes, at one place in the pipeline. Left: what each may read.
 
 - **Step 6** — not built — needs: step 5 — Rostering: duty series and duty shifts located, the grid
   filter, offers and notices by location, the warning.
@@ -646,3 +649,11 @@ between them, which staff work at both, and whether one plan should cover every 
 
 Opening hours, staffed hours and special days are kept for each location (ADR 2050). Settings sets
 the main location's until a switcher between locations is built.
+
+## Note (2026-12-25, stage 168)
+
+Steps 3 and 4, and the screens of step 7 for Bookings and Memberships, were built as stage
+[168](168-more-than-one-location.md), ahead of steps 5 and 6. Two rules changed: a plan says where
+it works in three ways, not by a list alone (ADR 2281), and one plan may have its own price at a
+location (ADR 2283). Not built: staff limited to their locations (step 5), Rostering (step 6) and
+emails that name the location.

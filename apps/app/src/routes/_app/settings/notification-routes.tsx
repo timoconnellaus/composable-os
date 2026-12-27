@@ -31,11 +31,18 @@ import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState, ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
+import { opensWith, read, readQuery } from "#/lib/page-reads";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
-import { type ObjectInfo, useSchemaObjects } from "#/lib/schema";
+import { type ObjectInfo, schemaObjectsQuery, useSchemaObjects } from "#/lib/schema";
 
 export const Route = createFileRoute("/_app/settings/notification-routes")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "list" },
+  loader: (page) =>
+    opensWith(page, [
+      page.context.isAdmin && read("notification.routes", {}),
+      page.context.isAdmin && read("notification.deliverySettings", {}),
+      page.context.isAdmin && readQuery(schemaObjectsQuery()),
+    ]),
   component: NotificationRoutesPage,
 });
 

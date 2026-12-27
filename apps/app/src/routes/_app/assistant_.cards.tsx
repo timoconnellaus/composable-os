@@ -9,13 +9,15 @@ import { z } from "zod";
 import { ApprovalView } from "#/components/assistant/cards/approval";
 import { type CardHost, CardHostContext } from "#/components/assistant/cards/host";
 import { Card } from "#/components/assistant/cards/index";
+import { readsNothing } from "#/lib/page-reads";
 
 export const Route = createFileRoute("/_app/assistant_/cards")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "cards" },
   validateSearch: z.object({ width: z.number().int().optional() }),
   beforeLoad: ({ context }) => {
     if (!import.meta.env.DEV || !context.ai) throw notFound();
   },
+  loader: readsNothing("drawn from made-up cards, for development only"),
   component: CardGallery,
 });
 

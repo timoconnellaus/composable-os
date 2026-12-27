@@ -7,6 +7,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { AgreeForm } from "../agree-form.tsx";
 import { signedOut } from "../agreements.ts";
+import { PageComing } from "../page-coming.tsx";
 import { useScreenHost } from "../screen-host/index.ts";
 
 export const Route = createFileRoute("/before-you-go-on")({ component: BeforeYouGoOn });
@@ -43,7 +44,7 @@ function BeforeYouGoOn() {
       </main>
     );
   }
-  if (!people) return <main aria-busy="true">Loading…</main>;
+  if (!people) return <PageComing label="what to agree to" />;
   // Someone a parent or guardian agrees for cannot agree here: those are left for their parent.
   const step = dueSteps(people).find((s) => s.person.canAgree);
   return (

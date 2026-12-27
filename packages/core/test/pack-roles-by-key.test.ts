@@ -85,7 +85,13 @@ describe("the release's roles (U13: one word, one meaning)", () => {
     // (one person counts both); the door and the team are their pack's own.
     const declaring = (key: string) =>
       manifests.filter((m) => Object.hasOwn(m.roles ?? {}, key)).map((m) => m.id);
-    expect(declaring("staffmember")).toEqual(["bookings", "levels", "programs", "rostering"]);
+    expect(declaring("staffmember")).toEqual([
+      "bookings",
+      "community",
+      "levels",
+      "programs",
+      "rostering",
+    ]);
     expect(declaring("stockroom")).toEqual(["shop", "stockkeeping"]);
     for (const key of ["door", "team"]) expect(declaring(key)).toHaveLength(1);
   });
@@ -146,6 +152,8 @@ describe("one role per key", () => {
       // Phases and warm-ups, read whole by the class builder (stage 93 step 21, ADR 1300).
       "programs.phase",
       "programs.warmup",
+      "programs.test",
+      "programs.bodynumber",
       // What a client is asked for, and whether each was sent: never an answer (stage 176, ADR 2364).
       "programs.update",
       "programs.updatedue",

@@ -150,6 +150,8 @@ export function toManifest(extension: Extension): ExtensionManifest {
                 export: screen.export,
                 // A pack compiled before ADR 1316 names no width: the check says what to write.
                 ...(screen.width !== undefined ? { width: screen.width } : {}),
+                // Nor one from before ADR 2900 the shape it loads as.
+                ...(screen.skeleton !== undefined ? { skeleton: screen.skeleton } : {}),
                 // `nav` (before ADR 1000) is carried only so the check can refuse it by name.
                 ...("nav" in screen ? { nav: (screen as { nav?: unknown }).nav } : {}),
                 ...(screen.place

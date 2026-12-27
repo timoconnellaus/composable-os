@@ -7,7 +7,9 @@ import type { ReactNode } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldDescription, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
+import { LoadMore } from "../ui-load-more/load-more.tsx";
 import { PageBack, PageBackMark, PageHeader } from "../ui-page-layout/page-layout.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import {
   Table,
   TableBody,
@@ -91,7 +93,7 @@ export function UpdatesListView({ groups, off, said, refused, onSetUp }: Updates
         <Saying said={said} refused={refused} />
         {groups === null ? (
           refused ? null : (
-            <p aria-busy="true">{t("gym.updates.loading")}</p>
+            <PageSkeleton shape="list" label="weekly updates" />
           )
         ) : shown.length ? (
           shown.map((group) => (
@@ -282,15 +284,9 @@ export function EarlierUpdates({
 }) {
   if (!updates)
     return (
-      <Button
-        variant="outline"
-        size="touch"
-        className="justify-self-start"
-        disabled={loading}
-        onClick={onShow}
-      >
+      <LoadMore size="touch" className="justify-self-start" fetching={loading} onClick={onShow}>
         {t("gym.updates.showEarlier")}
-      </Button>
+      </LoadMore>
     );
   return (
     <section className="grid gap-3">

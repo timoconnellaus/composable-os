@@ -64,6 +64,13 @@ records, and the next one written would forget.
   finds nothing.
 - Automations cannot start on a private record. A later stage that needs one asks for it by name.
 
+## Amended 2026-12-26 (stage 172, [ADR 2320](2320-a-private-record-their-coach-may-write.md))
+
+- **Decision 4.** An object may let the staff who look after the customer now write its private records
+  too (`teamWrites`), and may refuse any for a child (`adults`). Without them, only the customer
+  writes one, as here.
+- **Decision 5.** A file on a private record is deleted with the record, not a day later.
+
 ## Amended 2026-12-26: a record sent to somebody, who may answer it (stage 176)
 
 [ADR 2360](2360-a-private-record-sent-to-someone-who-may-answer.md) adds `customer.carers`. `named` narrows

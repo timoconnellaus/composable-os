@@ -35,8 +35,8 @@ import {
   todayIn,
 } from "@composable-os/client";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Screen } from "../native-base/screen.tsx";
-import { Text } from "../native-base/text.tsx";
 import { useWholeScreen } from "../native-base/whole-screen.ts";
 import { type CalendarNotice, CalendarView } from "./calendar-view.tsx";
 import { type EntryFact, EntryPage } from "./entry-page.tsx";
@@ -76,6 +76,8 @@ export function CalendarScreen({
   at,
   book,
   addToPhone,
+  above,
+  more,
 }: {
   title?: string;
   calendar: Pick<CalendarHooks, "useCalendar">;
@@ -86,6 +88,10 @@ export function CalendarScreen({
   book?: { label: string; onPress: () => void };
   /** Saves to the phone's calendar. Left out, the row is not offered. */
   addToPhone?: AddToPhone;
+  /** Over the month: what waits for the member's answer. It may say what came of it below. */
+  above?: (calendar: Pick<OpenedEntry, "say" | "refresh">) => ReactNode;
+  /** What a pack knows of a row beyond the list: that it comes round again, a line of its own. */
+  more?: (entry: CalendarEntry) => { repeats?: string; detail?: string } | null;
 }) {
   // The answer before this one: its zone, its children and whose month it was stay on the screen
   // while another month is on its way.
@@ -115,9 +121,7 @@ export function CalendarScreen({
   if (opened && !entry && read.isPending) {
     return (
       <Screen title={title}>
-        <Text tone="muted" size="body" accessibilityRole="progressbar">
-          {CALENDAR_SAYS.loading}
-        </Text>
+        <PageSkeleton shape="record" label="the booking" />
       </Screen>
     );
   }
@@ -152,6 +156,7 @@ export function CalendarScreen({
   return (
     <CalendarView
       title={title}
+      above={above?.({ say: setNotice, refresh: () => void read.refetch?.() })}
       kept={read.data?.keptAt ? keptWords(read.data.keptAt) : null}
       month={{
         title: monthTitle(month, today),
@@ -173,7 +178,8 @@ export function CalendarScreen({
         rows: group.entries.map((one) => ({
           key: `${one.kind}:${one.id}`,
           title: entryTitle(one),
-          detail: entryDetail(one),
+          detail: more?.(one)?.detail ?? entryDetail(one),
+          repeats: more?.(one)?.repeats,
           whose: one.person.self ? undefined : (one.person.name ?? undefined),
           state: entryState(one) ?? undefined,
           onPress: () => {

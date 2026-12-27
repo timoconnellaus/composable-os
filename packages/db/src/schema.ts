@@ -1247,6 +1247,10 @@ export interface CoreUserInviteTable {
   accepted_user_id: string | null;
   revoked_at: string | null;
   revoked_by: string | null;
+  /** Migration 2660 (ADR 2461): invited as a manager, and the locations they will work at. */
+  manager: Defaulted<boolean>;
+  /** JSON list of location ids, or null for everywhere. */
+  locations: Defaulted<string | null>;
 }
 
 /** A pending confirmation of a staff account's own address (migration 0492, ADR 0457). */
@@ -1488,6 +1492,99 @@ export interface CorePersonLinkTable {
   ended_at: Defaulted<string | null>;
   ended_by: Defaulted<string | null>;
   end_reason: Defaulted<string | null>;
+  kept_at: Defaulted<string | null>;
+  told_at: Defaulted<string | null>;
+}
+
+/** A kind of proof a business takes (migration 2500, ADR 2300): Student, Senior, a company. */
+export interface CoreProofKindTable {
+  id: string;
+  name: string;
+  ask: Defaulted<string | null>;
+  lasts: Defaulted<"months" | "until">;
+  months: Defaulted<number | null>;
+  until_month: Defaulted<number | null>;
+  until_day: Defaulted<number | null>;
+  state: Defaulted<"open" | "closed">;
+  created_at: string;
+  created_by: Defaulted<string | null>;
+  updated_at: string;
+  updated_by: Defaulted<string | null>;
+}
+
+/** One person's proof (ADR 2301): it counts while approved and its day has not passed. */
+export interface CorePersonProofTable {
+  id: string;
+  person_id: string;
+  kind_id: string;
+  state: "waiting" | "approved" | "refused" | "ended";
+  sent_by: "person" | "guardian" | "staff";
+  sent_at: string;
+  good_until: Defaulted<string | null>;
+  decided_by: Defaulted<string | null>;
+  decided_at: Defaulted<string | null>;
+  words: Defaulted<string | null>;
+  told_at: Defaulted<string | null>;
+  rev: Defaulted<number>;
+}
+
+/** A person's postcode, for what is for locals (ADR 2300). Never on core_person. */
+export interface CorePersonPostcodeTable {
+  person_id: string;
+  postcode: string;
+  given_by: "person" | "guardian" | "staff";
+  set_by: Defaulted<string | null>;
+  set_at: string;
+}
+
+/** The emails about proof and a price that will change (ADRs 2301 and 2302), sent once each. */
+export interface CoreOfferMailTable {
+  id: string;
+  person_id: string;
+  what: "proof_approved" | "proof_refused" | "proof_ending" | "price_changing";
+  about_id: string;
+  detail: Defaulted<string | null>;
+  to_address: string;
+  state: "queued" | "sending" | "sent" | "waiting" | "failed" | "cancelled";
+  send_key: string;
+  attempts: Defaulted<number>;
+  next_at: Defaulted<string | null>;
+  claimed_at: Defaulted<string | null>;
+  sent_at: Defaulted<string | null>;
+  pending_action_id: Defaulted<string | null>;
+  error: Defaulted<string | null>;
+  created_at: string;
+}
+
+/** What a membership is paid instead of its usual price, and why (ADR 2302). */
+export interface CoreSubscriptionDealTable {
+  subscription_id: string;
+  source: "offer" | "price";
+  kind: Defaulted<"code" | "automatic" | null>;
+  discount_object: Defaulted<string | null>;
+  discount_id: Defaulted<string | null>;
+  title: string;
+  off_kind: Defaulted<"percent" | "amount" | "price" | null>;
+  off_value: Defaulted<number | null>;
+  plan_id: string;
+  price_id: Defaulted<string | null>;
+  amount: number;
+  interval: "week" | "month" | "year";
+  interval_count: number;
+  usual_amount: number;
+  usual_price_id: Defaulted<string | null>;
+  usual_interval: "week" | "month" | "year";
+  usual_interval_count: number;
+  payments: Defaulted<number | null>;
+  holds: Defaulted<string | null>;
+  steps: Defaulted<string | null>;
+  child: Defaulted<number | null>;
+  next: Defaulted<string | null>;
+  state: "opened" | "running" | "over";
+  check_at: Defaulted<string | null>;
+  told_amount: Defaulted<number | null>;
+  created_at: string;
+  updated_at: string;
 }
 
 /** Migration 2260 (ADR 2060): a hold on one Person, live from `starts_at` until it ends, by the clock. */
@@ -1507,6 +1604,176 @@ export interface CorePersonStopTable {
   ended_at: Defaulted<string | null>;
   ended_by: Defaulted<string | null>;
   rev: Defaulted<number>;
+}
+
+/** Migration 2570 (ADR 2370). What a yes does, question by question. */
+export interface CoreHealthQuestionTable {
+  document_id: string;
+  question_key: string;
+  does: "tell" | "read" | "letter" | "days";
+  days: Defaulted<number | null>;
+  only_records: Defaulted<string>;
+  updated_at: string;
+  updated_by: Defaulted<string | null>;
+}
+
+/** Migration 2570 (ADR 2370). One thing to look at about one Person, and what came of it. No answer is in it. */
+export interface CoreHealthCheckTable {
+  id: string;
+  person_id: Defaulted<string | null>;
+  source: "form" | "hurt";
+  document_id: Defaulted<string | null>;
+  acceptance_id: Defaulted<string | null>;
+  need: "read" | "letter" | "form" | "days";
+  only_records: Defaulted<string>;
+  state: "open" | "ok";
+  opened_at: string;
+  opened_by: Defaulted<string | null>;
+  note: Defaulted<string | null>;
+  waiting_since: Defaulted<string | null>;
+  ends_at: Defaulted<string | null>;
+  asked: Defaulted<string | null>;
+  coach_line: Defaulted<string | null>;
+  good_until: Defaulted<string | null>;
+  decided_by: Defaulted<string | null>;
+  decided_at: Defaulted<string | null>;
+  told_at: Defaulted<string | null>;
+  reminded_at: Defaulted<string | null>;
+  erased_at: Defaulted<string | null>;
+  keep_until: Defaulted<string | null>;
+  rev: Defaulted<number>;
+}
+
+/** Migration 2570 (ADR 2370). What the Person sent for it: a letter, or their own words. */
+export interface CoreHealthSentTable {
+  id: string;
+  check_id: string;
+  file_id: Defaulted<string | null>;
+  words: Defaulted<string | null>;
+  sent_at: string;
+  sent_by: Defaulted<string | null>;
+}
+
+/** Migration 2570 (ADR 2370). Each thing staff said about it, kept. */
+export interface CoreHealthDecisionTable {
+  id: string;
+  check_id: string;
+  what: "ok" | "limits" | "more";
+  good_until: Defaulted<string | null>;
+  coach_line: Defaulted<string | null>;
+  asked: Defaulted<string | null>;
+  by_user: string;
+  at: string;
+}
+
+/** Migration 2570 (ADR 2370). The host's own emails about it. */
+export interface CoreHealthMailTable {
+  id: string;
+  check_id: string;
+  person_id: string;
+  what: "read" | "again" | "started";
+  to_address: string;
+  state: "queued" | "sending" | "sent" | "waiting" | "failed" | "cancelled";
+  send_key: string;
+  attempts: Defaulted<number>;
+  next_at: Defaulted<string | null>;
+  claimed_at: Defaulted<string | null>;
+  sent_at: Defaulted<string | null>;
+  pending_action_id: Defaulted<string | null>;
+  error: Defaulted<string | null>;
+  created_at: string;
+}
+
+/** Migration 2570 (ADR 2370). A membership not charged until its holder can train. */
+export interface CoreHealthWaitTable {
+  subscription_id: string;
+  terms: string;
+  state: "waiting" | "started" | "over";
+  created_at: string;
+  asked_at: Defaulted<string | null>;
+  error: Defaulted<string | null>;
+  starts_at: Defaulted<string | null>;
+}
+
+/** Migration 2430 (ADR 2230): what a parent asked of their family that staff read or answer. */
+export interface CoreFamilyRequestTable {
+  id: string;
+  guardian_id: string;
+  kind: "add" | "remove" | "sign_in";
+  person_id: Defaulted<string | null>;
+  given_name: Defaulted<string | null>;
+  family_name: Defaulted<string | null>;
+  birth_date: Defaulted<string | null>;
+  email: Defaulted<string | null>;
+  note: Defaulted<string | null>;
+  state: "waiting" | "done" | "refused";
+  created_at: string;
+  decided_at: Defaulted<string | null>;
+  decided_by: Defaulted<string | null>;
+}
+
+/** Migration 2430 (ADR 2232): a parent or guardian signs for a child. */
+export interface CoreGuardianSigningTable {
+  id: string;
+  person_id: string;
+  by: "guardian" | "link" | "paper";
+  state: "waiting" | "signed" | "cancelled";
+  guardian_id: Defaulted<string | null>;
+  signer_name: string;
+  signer_email: Defaulted<string | null>;
+  relationship: Defaulted<string | null>;
+  statement: Defaulted<string | null>;
+  token_hash: Defaulted<string | null>;
+  expires_at: Defaulted<string | null>;
+  signed_on: Defaulted<string | null>;
+  signed_at: Defaulted<string | null>;
+  recorded_by: Defaulted<string | null>;
+  created_at: string;
+}
+
+/** Migration 2430 (ADR 2233): a child too old for their plan on a birthday. */
+export interface CoreAgeStepTable {
+  id: string;
+  subscription_id: string;
+  person_id: string;
+  plan_id: string;
+  plan_title: string;
+  birthday: string;
+  age: number;
+  what: "move" | "end" | "ask";
+  happens_at: string;
+  to_plan_id: Defaulted<string | null>;
+  to_plan_title: Defaulted<string | null>;
+  to_price_id: Defaulted<string | null>;
+  to_amount: Defaulted<number | null>;
+  to_interval: Defaulted<SubscriptionInterval | null>;
+  to_interval_count: Defaulted<number | null>;
+  state: "told" | "done" | "kept" | "cancelled";
+  answered_by: Defaulted<string | null>;
+  answered_at: Defaulted<string | null>;
+  resume_asked_at: Defaulted<string | null>;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Migration 2430 (ADRs 2232 to 2234): the emails about a family, sent once each. */
+export interface CoreFamilyMailTable {
+  id: string;
+  what: "sign" | "signed" | "added" | "too_old" | "turning_18" | "turned_18";
+  child_id: string;
+  person_id: Defaulted<string | null>;
+  subject_id: string;
+  to_address: string;
+  token: Defaulted<string | null>;
+  state: "queued" | "sending" | "sent" | "waiting" | "failed" | "cancelled";
+  send_key: string;
+  attempts: Defaulted<number>;
+  next_at: Defaulted<string | null>;
+  claimed_at: Defaulted<string | null>;
+  sent_at: Defaulted<string | null>;
+  pending_action_id: Defaulted<string | null>;
+  error: Defaulted<string | null>;
+  created_at: string;
 }
 
 /** Migration 2260 (ADR 2063): what one Person can book, until a moment. */
@@ -2003,6 +2270,7 @@ export interface CoreAgreementAcceptanceTable {
   signed_by: Defaulted<string | null>;
   note: Defaulted<string | null>;
   erased_at: Defaulted<string | null>;
+  signing_id: Defaulted<string | null>;
 }
 
 /** Migration 0851 (ADR 0642): a drawn signature's strokes, beside its acceptance. */
@@ -2817,6 +3085,59 @@ export interface CoreStaffQualificationTable {
   set_at: string;
 }
 
+/** Migration 2660 (stage 186, ADR 2460): a certificate the business asks its staff for. */
+export interface CoreCertificateTable {
+  id: string;
+  name: string;
+  needed: Defaulted<boolean>;
+  lasts_months: Defaulted<number | null>;
+  created_at: string;
+  updated_at: string;
+  updated_by: Defaulted<string | null>;
+  removed_at: Defaulted<string | null>;
+}
+
+/** Migration 2660 (ADR 2460): who needs one: a kind of work with its record, or `role`. */
+export interface CoreCertificateNeedTable {
+  certificate_id: string;
+  object_type: string;
+  record_id: string;
+}
+
+/** Migration 2660 (ADR 2460): a certificate a member of the staff holds. In no `rec_*` view. */
+export interface CoreStaffCertificateTable {
+  id: string;
+  account_id: string;
+  certificate_id: string;
+  number: Defaulted<string | null>;
+  from_date: Defaulted<string | null>;
+  until_date: Defaulted<string | null>;
+  file_id: Defaulted<string | null>;
+  shown: Defaulted<boolean>;
+  added_by: string;
+  added_at: string;
+  checked_by: Defaulted<string | null>;
+  checked_at: Defaulted<string | null>;
+  /** JSON list of the days before its end a reminder went at. */
+  reminded: Defaulted<string>;
+  updated_at: string;
+}
+
+/** Migration 2660 (ADR 2461): the accounts called managers. */
+export interface CoreStaffManagerTable {
+  account_id: string;
+  set_by: string;
+  set_at: string;
+}
+
+/** Migration 2660 (ADR 2461): where an account works; none is everywhere. */
+export interface CoreUserLocationTable {
+  account_id: string;
+  location_id: string;
+  set_by: string;
+  set_at: string;
+}
+
 /** Migration 0811 (stage 45, ADR 0622): when someone said they cannot work. */
 export interface CoreStaffAwayTable {
   id: string;
@@ -2920,6 +3241,8 @@ export interface CoreStaffHoursTable {
   set_at: string;
   /** Migration 1961: the unpaid break inside the entry's hours, in minutes. */
   break_minutes: Generated<number>;
+  /** Migration 2480: where they can be booked then; null: anywhere. */
+  location: Defaulted<string | null>;
 }
 
 /**
@@ -3209,6 +3532,40 @@ export interface CoreConversationTable {
   created_at: Timestamp;
   updated_at: Timestamp;
   version: Defaulted<number>;
+  /**
+   * Migration 2390 (ADR 2193): `app` is a person's one chat with the business, `direct` a private
+   * chat with one staff account (`with_user_id`), left out of every read but the chat's own.
+   */
+  kind: Defaulted<"inbox" | "app" | "direct">;
+  with_user_id: Defaulted<string | null>;
+  person_read_at: Defaulted<Timestamp | null>;
+  staff_read_at: Defaulted<Timestamp | null>;
+}
+
+/** Migration 2390 (ADR 1070): an admin opened one private chat to read it, and why. */
+export interface CoreChatOpeningTable {
+  id: string;
+  conversation_id: string;
+  admin_id: string;
+  admin_name: string;
+  reason: string;
+  opened_at: Timestamp;
+  ends_at: Timestamp;
+  ended_at: Defaulted<Timestamp | null>;
+}
+
+/** Migration 2390 (ADR 1070): words from a private chat that one of its two sent the business. */
+export interface CoreChatReportTable {
+  id: string;
+  conversation_id: string;
+  person_id: string;
+  user_id: string;
+  reported_by: "person" | "staff";
+  note: Defaulted<string | null>;
+  messages: JsonText;
+  created_at: Timestamp;
+  answered_at: Defaulted<Timestamp | null>;
+  answered_by: Defaulted<string | null>;
 }
 
 /**
@@ -4297,6 +4654,9 @@ export interface CoreOrderTable {
    * `total - paid - credited`; only an invoice's order has one, and it never goes down.
    */
   credited: Generated<number>;
+  /** Migration 2480: the location it belongs to; null: made before, the main one. */
+  location: Defaulted<string | null>;
+  for_person_id: Defaulted<string | null>;
 }
 
 /**
@@ -4407,7 +4767,7 @@ export interface CoreDiscountUseTable {
   code_id: string | null;
   kind: "code" | "automatic";
   person_id: string | null;
-  order_id: string;
+  order_id: string | null;
   state: "held" | "used" | "released";
   amount: number;
   max_uses: number | null;
@@ -4415,6 +4775,17 @@ export interface CoreDiscountUseTable {
   code_max_uses: number | null;
   created_at: Timestamp;
   updated_at: Timestamp;
+  /** A membership's (ADR 2302): its subscription, instead of an order. */
+  subscription_id: Defaulted<string | null>;
+  /** A membership's held use counts until its page can no longer be paid. */
+  expires_at: Defaulted<string | null>;
+  /** Something given instead of money off, in words; and the record the host made for it. */
+  gift: Defaulted<string | null>;
+  gift_object: Defaulted<string | null>;
+  gift_id: Defaulted<string | null>;
+  gift_given_at: Defaulted<string | null>;
+  /** The record made for it, void when the order is refunded in full. */
+  gift_record_id: Defaulted<string | null>;
 }
 
 /** A record a paid order line granted (stage 27, ADR 0435, migration 0450). */
@@ -4725,6 +5096,10 @@ export interface CoreSubscriptionCheckoutTable {
   first_until: Defaulted<Timestamp | null>;
   /** Migration 2400 (stage 160): the joining fees agreed. Null: none. */
   fees: Defaulted<string | null>;
+  /** Migration 2410 (stage 161): what leaving takes, a later start and a stop. */
+  leave_terms: Defaulted<string | null>;
+  starts_at: Defaulted<Timestamp | null>;
+  stops_at: Defaulted<Timestamp | null>;
 }
 
 /** Migration 0530: a subscription the provider runs and the host mirrors. */
@@ -4771,6 +5146,13 @@ export interface CoreSubscriptionTable {
   then_amount: Defaulted<number | null>;
   then_interval: Defaulted<SubscriptionInterval | null>;
   then_interval_count: Defaulted<number | null>;
+  then_plan_id: Defaulted<string | null>;
+  then_plan_title: Defaulted<string | null>;
+  /** Migration 2410 (stage 161): what leaving takes, a later start and a stop. */
+  leave_terms: Defaulted<string | null>;
+  starts_at: Defaulted<Timestamp | null>;
+  stops_at: Defaulted<Timestamp | null>;
+  contract_told: Defaulted<Timestamp | null>;
 }
 
 /**
@@ -4841,6 +5223,54 @@ export interface CoreSubscriptionChangeTable {
   to_interval_count: Defaulted<number | null>;
   to_committed_until: Defaulted<Timestamp | null>;
   part_amount: Defaulted<number | null>;
+  /** Migration 2410 (stage 161): what leaving takes, a later start and a stop. */
+  to_leave_terms: Defaulted<string | null>;
+  to_stops_at: Defaulted<Timestamp | null>;
+}
+
+/** Migration 2410 (stage 161, ADR 2211): somebody leaving a subscription, from the day they said so. */
+export interface CoreSubscriptionLeavingTable {
+  id: string;
+  subscription_id: string;
+  person_id: Defaulted<string | null>;
+  state: "asked" | "leaving" | "left" | "kept" | "declined" | "withdrawn";
+  how: "notice" | "contract" | "date" | "stops";
+  asked_at: Timestamp;
+  asked_by: string;
+  why: Defaulted<string | null>;
+  free_reason: Defaulted<string | null>;
+  proof_file: Defaulted<string | null>;
+  ends_at: Defaulted<Timestamp | null>;
+  fee: Defaulted<number>;
+  fee_charge_id: Defaulted<string | null>;
+  decided_by: Defaulted<string | null>;
+  decided_at: Defaulted<Timestamp | null>;
+  answer: Defaulted<string | null>;
+  call_outcome: Defaulted<"sent" | "pending" | "unknown" | "refused" | null>;
+  call_error: Defaulted<string | null>;
+  called_at: Defaulted<Timestamp | null>;
+  closed_at: Defaulted<Timestamp | null>;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+/** Migration 2410 (stage 161): the host's emails about a subscription's terms. */
+export interface CoreSubscriptionMailTable {
+  id: string;
+  subscription_id: string;
+  person_id: Defaulted<string | null>;
+  what: "joined" | "contract_ends" | "leaving" | "declined";
+  about: string;
+  to_address: string;
+  state: "queued" | "sending" | "sent" | "waiting" | "failed" | "cancelled";
+  send_key: string;
+  attempts: Defaulted<number>;
+  next_at: Defaulted<Timestamp | null>;
+  claimed_at: Defaulted<Timestamp | null>;
+  sent_at: Defaulted<Timestamp | null>;
+  pending_action_id: Defaulted<string | null>;
+  error: Defaulted<string | null>;
+  created_at: Timestamp;
 }
 
 /**
@@ -4971,6 +5401,7 @@ export interface CrmOrderView {
   invoice_id: string | null;
   /** Migration 1031 (ADR 0735): what credit notes took off what was owed. */
   credited: number;
+  for_person_id: string | null;
 }
 
 export interface CrmOrderLineView {
@@ -5013,6 +5444,22 @@ export interface CrmOrderAdjustmentView {
   currency: string;
 }
 
+/** Migration 2500: the kinds of proof a business takes (stage 170, ADR 2301). */
+export interface RecProofKindView {
+  id: string;
+  name: string;
+  ask: string | null;
+  lasts: "months" | "until";
+  months: number | null;
+  until_month: number | null;
+  until_day: number | null;
+  state: "open" | "closed";
+  created_at: Timestamp;
+  created_by: string | null;
+  updated_at: Timestamp;
+  updated_by: string | null;
+}
+
 /** Migration 0953: discount uses, for reports. */
 export interface CrmDiscountUseView {
   id: string;
@@ -5022,14 +5469,18 @@ export interface CrmDiscountUseView {
   code_id: string | null;
   kind: "code" | "automatic";
   person_id: string | null;
-  order_id: string;
+  order_id: string | null;
   state: "held" | "used" | "released";
   amount: number;
   created_at: Timestamp;
   updated_at: Timestamp;
-  order_state: OrderState;
+  order_state: OrderState | null;
   currency: string;
-  order_total: number;
+  order_total: number | null;
+  /** Stage 170: a membership's use has its subscription instead of an order. */
+  subscription_id: string | null;
+  gift: string | null;
+  gift_given_at: Timestamp | null;
 }
 
 /** Migration 0952: an order's payments by method, for reports. */
@@ -5685,6 +6136,36 @@ export interface CoreLocationTable {
   created_by: string | null;
   updated_at: Timestamp;
   updated_by: string | null;
+  /** Migration 2480 (ADR 2286): the location's own page. */
+  phone: Defaulted<string | null>;
+  map_url: Defaulted<string | null>;
+  photo: Defaulted<string | null>;
+  getting_there: Defaulted<string | null>;
+  /** A JSON list of what it has: step_free, lift, showers… */
+  has: Generated<string>;
+}
+
+/**
+ * `core_location_value` (migration 2480, ADR 2280): a setting's or a record field's value at one
+ * location. `owner` is the extension's id for a setting (`record_id` empty), or the object.
+ */
+export interface CoreLocationValueTable {
+  location_id: string;
+  owner: string;
+  record_id: Generated<string>;
+  field: string;
+  value: string;
+  set_at: Timestamp;
+  set_by: string | null;
+}
+
+/** `core_person_location` (migration 2480, ADR 2282): the location a Person calls home. */
+export interface CorePersonLocationTable {
+  person_id: string;
+  location_id: string;
+  moved_at: Timestamp | null;
+  set_at: Timestamp;
+  set_by: string | null;
 }
 
 /** How a special day's hours stand (migration 2250, ADR 2050). */
@@ -5788,6 +6269,12 @@ export interface CoreDoorEventTable {
 
 /** `rec_location` (migration 1390): every location, with `listed` for the public (ADR 0916). */
 export type RecLocationView = CoreLocationTable & { listed: "yes" | "no" };
+
+/** `rec_person_location` (migration 2480): every Person's home location, for reports. */
+export interface RecPersonLocationView {
+  person_id: string;
+  location: string;
+}
 
 /** `core_import_key` (migration 0501): what an import made, and the values it last wrote. */
 export interface CoreImportKeyTable {
@@ -6118,6 +6605,8 @@ export interface CoreDatabase {
   core_subscription_offer: CoreSubscriptionOfferTable;
   core_subscription_grant: CoreSubscriptionGrantTable;
   core_subscription_change: CoreSubscriptionChangeTable;
+  core_subscription_leaving: CoreSubscriptionLeavingTable;
+  core_subscription_mail: CoreSubscriptionMailTable;
   core_subscription_cool_off: CoreSubscriptionCoolOffTable;
   core_subscription_cool_off_action: CoreSubscriptionCoolOffActionTable;
   core_sellable_once: CoreSellableOnceTable;
@@ -6224,9 +6713,24 @@ export interface CoreDatabase {
   core_agreement_copy: CoreAgreementCopyTable;
   core_agreement_hold: CoreAgreementHoldTable;
   core_person_link_guard: CorePersonLinkGuardTable;
+  core_proof_kind: CoreProofKindTable;
+  core_person_proof: CorePersonProofTable;
+  core_person_postcode: CorePersonPostcodeTable;
+  core_offer_mail: CoreOfferMailTable;
+  core_subscription_deal: CoreSubscriptionDealTable;
   core_person_stop: CorePersonStopTable;
   core_person_limit: CorePersonLimitTable;
   core_person_stop_mail: CorePersonStopMailTable;
+  core_health_question: CoreHealthQuestionTable;
+  core_health_check: CoreHealthCheckTable;
+  core_health_sent: CoreHealthSentTable;
+  core_health_decision: CoreHealthDecisionTable;
+  core_health_mail: CoreHealthMailTable;
+  core_health_wait: CoreHealthWaitTable;
+  core_family_request: CoreFamilyRequestTable;
+  core_guardian_signing: CoreGuardianSigningTable;
+  core_age_step: CoreAgeStepTable;
+  core_family_mail: CoreFamilyMailTable;
   core_sellable_refund_due: CoreSellableRefundDueTable;
   core_routine_mail: CoreRoutineMailTable;
   core_text_message: CoreTextMessageTable;
@@ -6254,6 +6758,11 @@ export interface CoreDatabase {
   core_thing_share: CoreThingShareTable;
   core_thing_time: CoreThingTimeTable;
   core_staff_qualification: CoreStaffQualificationTable;
+  core_certificate: CoreCertificateTable;
+  core_certificate_need: CoreCertificateNeedTable;
+  core_staff_certificate: CoreStaffCertificateTable;
+  core_staff_manager: CoreStaffManagerTable;
+  core_user_location: CoreUserLocationTable;
   core_staff_away: CoreStaffAwayTable;
   core_leave_type: CoreLeaveTypeTable;
   core_leave_request: CoreLeaveRequestTable;
@@ -6277,6 +6786,8 @@ export interface CoreDatabase {
   core_identify_lockout: CoreIdentifyLockoutTable;
   core_checklist: CoreChecklistTable;
   core_conversation: CoreConversationTable;
+  core_chat_opening: CoreChatOpeningTable;
+  core_chat_report: CoreChatReportTable;
   core_saved_reply: CoreSavedReplyTable;
   core_checklist_step: CoreChecklistStepTable;
   core_checklist_run: CoreChecklistRunTable;
@@ -6317,6 +6828,8 @@ export interface CoreDatabase {
   core_content_generation: CoreContentGenerationTable;
   core_media: CoreMediaTable;
   core_location: CoreLocationTable;
+  core_location_value: CoreLocationValueTable;
+  core_person_location: CorePersonLocationTable;
   core_location_hours: CoreLocationHoursTable;
   core_own_hours: CoreOwnHoursTable;
   core_special_day: CoreSpecialDayTable;
@@ -6356,6 +6869,8 @@ export interface CoreDatabase {
   core_outside_unlinked: CoreOutsideUnlinkedTable;
   rec_media: RecMediaView;
   rec_location: RecLocationView;
+  rec_person_location: RecPersonLocationView;
+  rec_proof_kind: RecProofKindView;
   rec_publish_version: RecPublishVersionView;
   rec_stage_history: CrmStageHistoryView;
   rec_state_history: RecStateHistoryView;

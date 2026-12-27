@@ -27,10 +27,10 @@ import { sql } from "kysely";
 import { z } from "zod";
 import { NotFoundError, OperationError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
+import { HEALTH_LETTER } from "../health/people.ts";
 import { newId } from "../ids.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import { defineOperation, type HandlerContext, type RecordChange } from "../operation.ts";
-import { loadStaffRights } from "../pack-roles.ts";
 import {
   PHOTO_LINK_TTL_MS,
   PHOTO_SIZES,
@@ -452,10 +452,15 @@ export const photoOpen = defineOperation({
   mcp: { expose: false },
   async handler(input, ctx) {
     const items: z.infer<typeof pictureOut>[] = [];
-    const fixedRole = await holdsFixedRole(ctx);
     for (const id of new Set(input.ids)) {
       const row = await memberFile(ctx.db, id);
-      if (row && (await mayOpen(ctx, row, { fixedRole }))) items.push(await signed(ctx, row));
+      if (!row) continue;
+      if (await mayOpen(ctx, row, { looking: true })) items.push(await signed(ctx, row));
+      // Someone on the staff who may not read health answers tried a doctor's letter: kept on
+      // record, though they are told no more than anyone.
+      else if (row.object_type === HEALTH_LETTER && ctx.principal.kind === "staff") {
+        ctx.auditRead?.({ refused: [row.id] });
+      }
     }
     return { items };
   },
@@ -493,22 +498,15 @@ export const photoServe = defineOperation({
     }
     const row = await memberFile(ctx.db, id);
     const key = size === "large" ? row?.key : row?.small_key;
-    const opening = { checking: checks(ctx), fixedRole: await holdsFixedRole(ctx) };
     // One asked to be taken down is sent only to staff who check them (who alone were given its
     // address, by photo.toCheck).
-    if (!row || !key || !(await mayOpen(ctx, row, opening))) {
+    if (!row || !key || !(await mayOpen(ctx, row, { checking: checks(ctx), looking: true }))) {
       throw photoNotFound();
     }
     if (row.use === "private") ctx.auditRead?.({ files: [row.id], person: row.person_id });
     return { key, type: row.type };
   },
 });
-
-/** Whether the caller is a staff account with a pack role (a coach's), which opens far less. */
-async function holdsFixedRole(ctx: HandlerContext): Promise<boolean> {
-  if (ctx.principal.kind !== "staff") return false;
-  return (await loadStaffRights(ctx.db, ctx.user.id)).packRole !== null;
-}
 
 /** Whether the caller is staff who check what was asked to be taken down. */
 function checks(ctx: HandlerContext): boolean {

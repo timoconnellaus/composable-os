@@ -15,10 +15,12 @@ import { sql } from "kysely";
 import { ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition, PlanPricesDefinition } from "../fields/types.ts";
+import { byLocationFields, everyValue } from "../locations/values.ts";
 import { toMinorUnits } from "../orders/settings.ts";
 import type { Principal } from "../principals.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { type AnyRow, buyableSource, orgReader, visibleSource } from "../visibility/index.ts";
+import { type WhoCanValues, whoCanIn } from "../who-can/enforce.ts";
 
 export type PriceInterval = "week" | "month" | "year";
 export type LengthUnit = "weeks" | "months" | "payments";
@@ -43,6 +45,12 @@ export interface PlanPrice {
   /** Members see it. */
   shown: boolean;
   position: number;
+  /** It moves to another when its length is over, and the length is a contract (ADR 2211). */
+  contract?: boolean;
+  /** The subscription ends by itself when the length is over. */
+  stops?: boolean;
+  /** This price's own amount for leaving inside the contract, minor units. */
+  leaveAmount?: number | null;
 }
 
 export type PriceRule =
@@ -103,6 +111,15 @@ function readPrice(
   }
   const position = whole(read(declared.order)) || 0;
   const shown = declared.shown ? read(declared.shown) === "shown" : true;
+  const yes = (name: string | undefined) => {
+    const value = read(name);
+    return value === true || value === 1;
+  };
+  const leaving = {
+    contract: yes(declared.contract),
+    stops: yes(declared.stops),
+    leaveAmount: declared.leaveAmount ? toMinorUnits(read(declared.leaveAmount), currency) : null,
+  };
   if (unit === "once") {
     if (amount === 0) return { problem: "a price paid once needs an amount" };
     if (!length || length.unit === "payments") {
@@ -125,7 +142,17 @@ function readPrice(
   ) {
     return { problem: "it lasts less than one payment covers" };
   }
-  return { id, amount, every: { interval: unit, count }, length, next: null, shown, position };
+  if (leaving.stops && !length) return { problem: "it stops, and does not say after how long" };
+  return {
+    id,
+    amount,
+    every: { interval: unit, count },
+    length,
+    next: null,
+    shown,
+    position,
+    ...leaving,
+  };
 }
 
 /** The price object of a plan object, and its declaration; null for a plan with its own price. */
@@ -139,8 +166,9 @@ export function pricesOf(
 }
 
 const readerOf =
-  (object: ObjectDefinition, row: AnyRow): Reader =>
+  (object: ObjectDefinition, row: AnyRow, at?: ReadonlyMap<string, unknown>): Reader =>
   (name) => {
+    if (name && at?.has(name)) return at.get(name);
     const field = name ? object.fields.find((f) => f.name === name) : undefined;
     const column = field ? viewColumnOf(field) : null;
     return column ? (row[column] ?? null) : null;
@@ -149,6 +177,9 @@ const readerOf =
 /** A price as the plan's records say, with what the sale window needs. */
 interface PriceRow {
   id: string;
+  /** Who it is for, when only for some people (stage 170), and the price they move to after. */
+  who: WhoCanValues | null;
+  after: string | null;
   price: PlanPrice | { problem: string };
   window: { from: unknown; until: unknown };
 }
@@ -163,6 +194,7 @@ async function readRows(
   planId: string,
   currency: string,
   buyer: Principal | undefined,
+  location: string | null | undefined,
 ): Promise<{ rows: Map<string, PriceRow>; buyable: ReadonlySet<string> }> {
   const found = pricesOf(plan);
   if (!found) return { rows: new Map(), buyable: new Set() };
@@ -177,13 +209,19 @@ async function readRows(
     .orderBy("id")
     .limit(MAX_PRICES)
     .execute()) as AnyRow[];
+  const own = await ownPrices(db, object, raw, location);
   const rows = new Map<string, PriceRow>();
   const nextOf = new Map<string, unknown>();
   for (const row of raw) {
-    const read = readerOf(object, row);
     const id = String(row.id);
+    const read = readerOf(object, row, own.get(id));
+    const values = Object.fromEntries(object.fields.map((f) => [f.name, read(f.name)]));
+    const who = whoCanIn(object, values);
+    const after = read(declared.after);
     rows.set(id, {
       id,
+      who: who.who.length ? who : null,
+      after: after == null || after === "" ? null : String(after),
       price: readPrice(declared, id, read, currency),
       window: { from: read(declared.saleWindow?.from), until: read(declared.saleWindow?.until) },
     });
@@ -212,6 +250,25 @@ async function readRows(
   return { rows, buyable };
 }
 
+/** What one location's prices say of their own (ADR 2283), by price record and field. */
+async function ownPrices(
+  db: Kysely<CoreDatabase>,
+  object: ObjectDefinition,
+  rows: readonly AnyRow[],
+  location: string | null | undefined,
+): Promise<Map<string, Map<string, unknown>>> {
+  const out = new Map<string, Map<string, unknown>>();
+  if (!location || !rows.length || !byLocationFields(object).length) return out;
+  const ids = rows.map((r) => String(r.id));
+  for (const v of await everyValue(db, object.name, ids)) {
+    if (v.location !== location) continue;
+    const fields = out.get(v.record) ?? new Map<string, unknown>();
+    fields.set(v.field, v.value);
+    out.set(v.record, fields);
+  }
+  return out;
+}
+
 /** The most prices one plan's are read of. */
 export const MAX_PRICES = 100;
 
@@ -219,6 +276,7 @@ function withNext(price: PlanPrice, next: PlanPrice | null): PlanPrice | { probl
   if (!next) return { problem: "the price it moves to cannot be sold" };
   if (!price.every || !next.every) return { problem: "a price paid once does not move" };
   if (!price.length) return { problem: "it does not say when it moves to the next price" };
+  if (price.stops) return { problem: "it stops and moves to another price" };
   if (next.id === price.id) return { problem: "it moves to itself" };
   return { ...price, next: { ...next, next: null } };
 }
@@ -226,21 +284,116 @@ function withNext(price: PlanPrice, next: PlanPrice | null): PlanPrice | { probl
 /** Whether a sale window's ends (a record's own values) let it be sold now. */
 export type PriceWindow = (from: unknown, until: unknown) => boolean;
 
-/** The prices of a plan `buyer` may choose now, in the order the business set. */
+/**
+ * What one price of a plan is at a location, as its record says now, or null when it is gone or
+ * cannot be sold: what a running subscription moves to with its holder's home (ADR 2283).
+ */
+export async function priceAt(
+  db: Kysely<CoreDatabase>,
+  plan: ObjectDefinition,
+  planId: string,
+  priceId: string,
+  options: { currency: string; location: string | null },
+): Promise<PlanPrice | null> {
+  const { rows } = await readRows(db, plan, planId, options.currency, undefined, options.location);
+  const price = rows.get(priceId)?.price;
+  return price && !("problem" in price) ? price : null;
+}
+
+/** The prices of a plan `buyer` may choose now, in the order the business set; `forSome`: not anybody's. */
 export async function planPrices(
   db: Kysely<CoreDatabase>,
   plan: ObjectDefinition,
   planId: string,
-  options: { currency: string; buyer?: Principal | undefined; onSale: PriceWindow },
-): Promise<PlanPrice[]> {
-  const { rows, buyable } = await readRows(db, plan, planId, options.currency, options.buyer);
+  options: {
+    currency: string;
+    buyer?: Principal | undefined;
+    onSale: PriceWindow;
+    /** The home location whose own prices are read (ADR 2283); none: the usual ones. */
+    location?: string | null | undefined;
+  },
+): Promise<(PlanPrice & { forSome: boolean })[]> {
+  const { rows, buyable } = await readRows(
+    db,
+    plan,
+    planId,
+    options.currency,
+    options.buyer,
+    options.location,
+  );
   return [...rows.values()]
     .flatMap((r) =>
       "problem" in r.price || !buyable.has(r.id) || !options.onSale(r.window.from, r.window.until)
         ? []
-        : [r.price],
+        : [{ ...r.price, forSome: r.who !== null }],
     )
     .sort((a, b) => a.position - b.position || a.amount - b.amount);
+}
+
+/** A plan's price as a record who-can-have-it is asked of; none for a plan with one price of its own. */
+export function priceItem(
+  plan: string,
+  priceId: string | null | undefined,
+): { object: string; id: string }[] {
+  const object = getObject(plan);
+  const found = object ? pricesOf(object) : null;
+  return found && priceId ? [{ object: found.object.name, id: priceId }] : [];
+}
+
+/** How a deal sees a plan paid upfront: `"set"` when its price is only for some people. */
+export async function planLine(
+  db: Kysely<CoreDatabase>,
+  plan: string,
+  planId: string,
+  priceId: string | null,
+  currency: string,
+): Promise<true | "set"> {
+  const object = getObject(plan);
+  return object && (await priceForSome(db, object, planId, priceId, currency, null)) ? "set" : true;
+}
+
+/** A price only some people can have, and what they pay once they stop being one of them. */
+export interface PriceForSome {
+  who: WhoCanValues;
+  object: ObjectDefinition;
+  /** The price the business chose, else the plan's usual one; null: there is none to move to. */
+  after: PlanPrice | null;
+}
+
+/**
+ * Who `priceId` is for, when only for some people; null when it is anybody's. The usual price is the
+ * first one, in the order the business set, that is anybody's, goes on, and is paid as often; else
+ * the first that goes on.
+ */
+export async function priceForSome(
+  db: Kysely<CoreDatabase>,
+  plan: ObjectDefinition,
+  planId: string,
+  priceId: string | null | undefined,
+  currency: string,
+  /** The home location whose own prices are read (ADR 2283); null: the usual ones. */
+  location: string | null,
+): Promise<PriceForSome | null> {
+  const found = pricesOf(plan);
+  if (!found || !priceId) return null;
+  const { rows } = await readRows(db, plan, planId, currency, undefined, location);
+  const row = rows.get(priceId);
+  if (!row?.who || "problem" in row.price) return null;
+  const { every } = row.price;
+  const goesOn = (r: PriceRow | undefined): PlanPrice | null =>
+    r && !r.who && !("problem" in r.price) && r.price.every && !r.price.next && r.price.amount > 0
+      ? r.price
+      : null;
+  const chosen = row.after ? goesOn(rows.get(row.after)) : null;
+  const usual = [...rows.values()]
+    .flatMap((r) => goesOn(r) ?? [])
+    .sort(
+      (a, b) => Number(b.shown) - Number(a.shown) || a.position - b.position || a.amount - b.amount,
+    );
+  const alike = usual.find(
+    (p) => p.every?.interval === every?.interval && p.every?.count === every?.count,
+  );
+  return { who: row.who, object: found.object, after: chosen ?? alike ?? usual[0] ?? null };
 }
 
 /**
@@ -260,10 +413,19 @@ export async function choosePrice(
     buyer?: Principal | undefined;
     onSale: PriceWindow;
     purpose: "join" | "change" | "once";
+    /** The home location whose own prices are read (ADR 2283); none: the usual ones. */
+    location?: string | null | undefined;
   },
 ): Promise<PlanPrice> {
   const { priceId, purpose } = options;
-  const { rows, buyable } = await readRows(db, plan, planId, options.currency, options.buyer);
+  const { rows, buyable } = await readRows(
+    db,
+    plan,
+    planId,
+    options.currency,
+    options.buyer,
+    options.location,
+  );
   const fits = (price: PlanPrice) =>
     purpose === "once" ? !price.every : price.every !== null && (purpose === "join" || !price.next);
   if (priceId !== undefined) {

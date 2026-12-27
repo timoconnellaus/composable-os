@@ -13,9 +13,10 @@
 //     automation, whoever it works for;
 //   - the host while it writes for that customer (`orgReaderFor`), and for nobody else's rows.
 // Where an object says who a record was sent to (`carers.named`, ADR 2360), only the account it
-// names. `orgReader` reads none of them. Only their customer changes one, but for the fields an
-// object lets those staff answer in (`carers.write`) (`assertPrivateWriter`), what the
-// pipeline does with the change is in pipeline/private-changes.ts.
+// names. `orgReader` reads none of them. Their customer changes one, and where the object declares
+// `teamWrites` (ADR 2320) a person who looks after that customer now (`assertPrivateWriter`), or
+// where it declares `carers.write` (ADR 2360) one who reads it, in those fields alone
+// (`writesAsCarer`); what the pipeline does with the change is in pipeline/private-changes.ts.
 import { type RawBuilder, sql } from "kysely";
 import { ForbiddenError } from "../errors.ts";
 import { fieldStorage, privateViewOf } from "../extensions/schema.ts";
@@ -198,14 +199,14 @@ export function writesAsCarer(
 
 /**
  * Refuses a staff caller's write of a private record: it is its customer's, and a coach who
- * reads it changes only what the object lets them (`writesAsCarer`). The host writing for that
- * customer passes.
+ * reads it does not change it, unless the object lets who looks after them (`teamWrites`), or lets
+ * them answer in some fields (`writesAsCarer`). The host writing for that customer passes.
  */
-export function assertPrivateWriter(
-  ctx: Pick<HandlerContext, "principal">,
+export async function assertPrivateWriter(
+  ctx: Pick<HandlerContext, "principal" | "db">,
   object: ObjectDefinition,
   ...states: (Readonly<Record<string, unknown>> | null | undefined)[]
-): void {
+): Promise<void> {
   if (!states.some((values) => isPrivateRecord(object, values))) return;
   const { principal } = ctx;
   const owner = object.customer?.field;
@@ -214,6 +215,17 @@ export function assertPrivateWriter(
     principal.privateOf !== undefined &&
     owner !== undefined &&
     states.every((values) => !values || values[owner] === principal.privateOf)
+  ) {
+    return;
+  }
+  // One record stays one person's, and stays private, whoever writes it.
+  const held = states.filter((values) => values);
+  if (
+    object.customer?.teamWrites &&
+    owner !== undefined &&
+    held.every((values) => isPrivateRecord(object, values)) &&
+    new Set(held.map((values) => values?.[owner])).size === 1 &&
+    (await looksAfterOwner(ctx, object, held[0]?.[owner]))
   ) {
     return;
   }

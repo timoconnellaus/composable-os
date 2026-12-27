@@ -28,6 +28,10 @@ declare module "virtual:cos-screens" {
   export const SCREEN_BLOCKS: Readonly<Record<string, string>>;
   /** Each screen's page width as its pack's manifest gives it, by `<pack>/<screen>` (ADR 1316). */
   export const SCREEN_WIDTHS: Readonly<Record<string, "wide" | "standard" | "narrow">>;
+  /** The shape each screen loads as, by `<pack>/<screen>` (its manifest's `skeleton`, ADR 2900). */
+  export const SCREEN_SKELETONS: Readonly<
+    Record<string, "board" | "table" | "calendar" | "form" | "record" | "cards" | "list">
+  >;
   /** Every pack's hooks factory by pack id, for the development page (`/blocks`). */
   export const PACK_HOOKS: Readonly<
     Record<

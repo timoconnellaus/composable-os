@@ -1,7 +1,7 @@
 // Stage 34 step 2 (ADR 0692, #225): the folded address. `foldAddress` (code), `foldedSql` (the
 // SQL the checks run) and migration 0955's index are the same rule written three times, so this
 // holds them together.
-// `samePeople` is every Person sharing a folded address, in two bound values however many there
+// `samePeople` is every Person sharing a folded address, in one bound value however many there
 // are. The rules that use it (trials, intro offers) are tested where they are:
 // subscription-access and memberships-platform.
 import { sql } from "kysely";
@@ -91,7 +91,7 @@ describe("the folded address", () => {
     expect(await same(trashed)).toEqual(all);
     expect(await same(dotted)).toEqual([dotted]);
     expect(await same(none)).toEqual([none]);
-    expect(samePeople(db.query, one).compile().parameters).toHaveLength(2);
+    expect(samePeople(db.query, one).compile().parameters).toHaveLength(1);
     // foldedSql binds nothing: the index serves only the same expression.
     expect(sql`${foldedSql("e.email")}`.compile(db.query).parameters).toEqual([]);
   });

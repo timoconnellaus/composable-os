@@ -2,7 +2,13 @@
   "name": "programs-coach-client",
   "pack": "programs",
   "skin": "web",
-  "operations": ["record.list"],
+  "operations": [
+    "record.list",
+    "x.programs.clientScanAdd",
+    "x.programs.clientScanRemove",
+    "x.programs.clientTargetSave",
+    "x.programs.clientTargetRemove"
+  ],
   "files": [
     "coach-client.tsx",
     "client-session-view.tsx",
@@ -11,14 +17,15 @@
     "LICENSE"
   ],
   "dependsOn": [
-    "programs-session",
+    "programs-parts",
     "programs-progress",
+    "programs-session",
+    "ui-at-width",
     "ui-button",
     "ui-empty-state",
     "ui-field",
-    "programs-parts",
-    "ui-at-width",
     "ui-page-layout",
+    "ui-page-skeleton",
     "ui-queue",
     "ui-record",
     "ui-set-line",

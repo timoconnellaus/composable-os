@@ -8,6 +8,7 @@ import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 
 // An event's times are shown in its own zone, with the zone said when it is not the viewer's.
 const when = (event: EventOnSale, at: "startsAt" | "endsAt" = "startsAt") =>
@@ -22,7 +23,7 @@ export function EventList({
   onOpen: (event: EventOnSale) => void;
 }) {
   const { data, isPending, error } = ticketing.useEventsOnSale();
-  if (isPending) return <p aria-busy="true">Loading events…</p>;
+  if (isPending) return <PageSkeleton inPage shape="stack" label="events" />;
   if (error) return <FieldError>We could not load the events. Try again in a moment.</FieldError>;
   if (!data?.events.length) return <EmptyState title="Nothing is on sale right now." />;
   return (
@@ -64,6 +65,16 @@ export function EventSection({ event, children }: { event: EventOnSale; children
         {[when(event), when(event, "endsAt"), event.venue].filter(Boolean).join(" · ")}
       </p>
       {event.description ? <p className="whitespace-pre-line">{event.description}</p> : null}
+      {event.know.length ? (
+        <div className="grid gap-1">
+          <h3 className="font-medium">Good to know</h3>
+          <ul className="list-disc pl-5">
+            {event.know.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       <ul className="grid gap-2">
         {event.ticketTypes.map((type) => (
           <li key={type.id} className="flex justify-between gap-4">

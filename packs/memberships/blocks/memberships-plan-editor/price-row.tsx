@@ -1,12 +1,15 @@
 // One price in the plan editor (stage 151): the amount, how often it is paid and how long it lasts
-// in one line, what members see it as under it, and after a length whether it keeps going or moves
-// to another of the plan's prices.
+// in one line, what members see it as under it, and after a length whether it keeps going, moves to
+// another of the plan's prices or stops (stage 161).
 import { priceWords } from "@composable-os/client";
 import {
+  afterChoices,
+  amountOf,
   EVERY_CHOICES,
   everyLabel,
   everyOf,
   everyValue,
+  forSome,
   LENGTH_CHOICES,
   lengthLabel,
   lengthValue,
@@ -18,9 +21,10 @@ import {
   withHeld,
 } from "@composable-os/pack-memberships/client";
 import { t } from "@composable-os/pack-memberships/messages";
-import { XIcon } from "lucide-react";
+import { PlusIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { DifferentAt } from "../ui-different-at/different-at.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import {
@@ -31,17 +35,29 @@ import {
   SelectValue,
 } from "../ui-select/select.tsx";
 import { SettingSentence } from "../ui-setting-sentence/setting-sentence.tsx";
+import { type WhoChoice, WhoPick } from "../ui-who-pick/who-pick.tsx";
 import { AmountInput } from "./amount-input.tsx";
+
+/** What staff can pick from for "Who can have it": the plan's, and each price's. */
+export interface WhoChoices {
+  proofs: readonly WhoChoice[];
+  plans: readonly WhoChoice[];
+  proofsHref?: string | undefined;
+}
 
 const OTHER = "other";
 const KEEPS = "keeps";
+const STOPS = "stops";
+const USUAL = "usual";
 
 export function PriceRow({
   form,
   price,
   at,
   currency,
+  locations,
   problem,
+  who,
   onChange,
   onRemove,
 }: {
@@ -50,11 +66,15 @@ export function PriceRow({
   /** Its place in the plan, from 0. */
   at: number;
   currency: string | null;
+  /** Where it can be another amount; empty while there is one location. */
+  locations: { id: string; name: string }[];
   problem?: string | undefined;
+  who: WhoChoices;
   onChange: (change: Partial<PriceForm>) => void;
   onRemove?: (() => void) | undefined;
 }) {
   const [other, setOther] = useState(false);
+  const [asks, setAsks] = useState(false);
   const n = at + 1;
   const once = price.unit === "once";
   const lengths = withHeld(LENGTH_CHOICES, price, lengthValue).filter(
@@ -63,10 +83,14 @@ export function PriceRow({
   const shownAs = shownAsWords(price, form.showAs, currency);
   const moves = movesToChoices(form, price).filter((p) => priceOf(p));
   const next = moves.find((p) => p.key === price.next);
+  const some = forSome(price);
+  const afters = some && !once ? afterChoices(form, price).filter((p) => priceOf(p)) : [];
+  const after = afters.find((p) => p.key === price.after);
   const wordsOf = (p: PriceForm) => {
     const typed = priceOf(p);
     return typed ? priceWords(typed.amount, currency, everyOf(typed)) : "";
   };
+  const movesWords = (p: PriceForm) => t("gym.memberships.plans.afterMoves", { price: wordsOf(p) });
   const errorId = `plan-price-${price.key}-error`;
   return (
     <div
@@ -169,28 +193,118 @@ export function PriceRow({
         // Its line is kept while the price is empty, so typing one does not move the form.
         <span className="min-h-4 text-xs text-muted-foreground">{shownAs}</span>
       )}
-      {(moves.length > 0 || next) && price.length ? (
+      <DifferentAt
+        locations={locations}
+        label={t("gym.memberships.plans.amount", { n })}
+        value={price.at}
+        start={price.amount}
+        onChange={(at) => onChange({ at })}
+      >
+        {({ value, set, label }) => (
+          <AmountInput
+            currency={currency}
+            label={label}
+            errorId={problem && amountOf(value) === null ? errorId : undefined}
+            value={value}
+            onChange={set}
+          />
+        )}
+      </DifferentAt>
+      {price.length && !once ? (
         <SettingSentence
           control="pick"
           before={t("gym.memberships.plans.afterLength", { length: lengthLabel(price) })}
           hasAfter={false}
-          value={next ? wordsOf(next) : t("gym.memberships.plans.afterKeeps")}
+          value={
+            next
+              ? movesWords(next)
+              : t(
+                  price.stops
+                    ? "gym.memberships.plans.afterStops"
+                    : "gym.memberships.plans.afterKeeps",
+                )
+          }
           selectTriggerProps={{
-            value: next?.key ?? KEEPS,
-            onValueChange: (value) => onChange({ next: value === KEEPS ? null : value }),
+            value: next?.key ?? (price.stops ? STOPS : KEEPS),
+            onValueChange: (value) =>
+              onChange({
+                next: value === KEEPS || value === STOPS ? null : value,
+                stops: value === STOPS,
+              }),
           }}
           selectTriggerChildren={
             <>
               <SelectItem value={KEEPS}>{t("gym.memberships.plans.afterKeeps")}</SelectItem>
               {moves.map((p) => (
                 <SelectItem key={p.key} value={p.key}>
-                  {wordsOf(p)}
+                  {movesWords(p)}
                 </SelectItem>
               ))}
+              <SelectItem value={STOPS}>{t("gym.memberships.plans.afterStops")}</SelectItem>
             </>
           }
         />
       ) : null}
+      {next && price.length ? (
+        // A short price to begin with holds nobody; a contract that then costs more does.
+        <SettingSentence
+          control="switch"
+          before={t("gym.memberships.plans.afterContract", { length: lengthLabel(price) })}
+          hasAfter={false}
+          switchProps={{
+            checked: price.contract,
+            onCheckedChange: (contract) => onChange({ contract }),
+          }}
+        />
+      ) : null}
+      {some || asks ? (
+        <div className="flex flex-col items-start gap-2 border-t border-border pt-3">
+          <span className="text-sm font-medium">{t("gym.memberships.plans.who")}</span>
+          <WhoPick
+            value={price.who}
+            onChange={(next) => {
+              setAsks(true);
+              onChange({ who: { ...price.who, ...next } });
+            }}
+            proofs={who.proofs}
+            plans={who.plans}
+            proofsHref={who.proofsHref}
+          />
+          {afters.length ? (
+            <SettingSentence
+              control="pick"
+              before={t("gym.memberships.plans.whoAfter")}
+              hasAfter={false}
+              value={after ? wordsOf(after) : t("gym.memberships.plans.whoAfterUsual")}
+              selectTriggerProps={{
+                value: after?.key ?? USUAL,
+                onValueChange: (value) => onChange({ after: value === USUAL ? null : value }),
+              }}
+              selectTriggerChildren={
+                <>
+                  <SelectItem value={USUAL}>{t("gym.memberships.plans.whoAfterUsual")}</SelectItem>
+                  {afters.map((p) => (
+                    <SelectItem key={p.key} value={p.key}>
+                      {wordsOf(p)}
+                    </SelectItem>
+                  ))}
+                </>
+              }
+            />
+          ) : null}
+        </div>
+      ) : (
+        <Button
+          type="button"
+          variant="ghost"
+          className="-ml-3 self-start max-sm:h-11"
+          aria-label={t("gym.memberships.plans.whoN", { n })}
+          onClick={() => setAsks(true)}
+        >
+          <PlusIcon />
+          {t("gym.memberships.plans.who")}
+        </Button>
+      )}
       {onRemove ? (
         <Button
           type="button"

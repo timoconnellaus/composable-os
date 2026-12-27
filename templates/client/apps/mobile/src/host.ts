@@ -14,7 +14,9 @@
 // a local host.
 import {
   ApiError,
+  createPhotoUpload,
   type FetchLike,
+  type PhotosHost,
   startBrowserSignIn,
   type TokenStore,
   tokenSession,
@@ -80,10 +82,16 @@ export function hostSession(options: HostOptions) {
     randomKey: () => hex(random.bytes(16)),
   });
 
+  const headers = () => session.headers();
+
   return {
     api,
-    /** This device's sign-in, for a photo sent to the host or shown from it. */
-    headers: () => session.headers(),
+    /** Where members' photos are, and what they are asked for with (`createPhotosHooks`). */
+    photos: { baseUrl: base, headers } satisfies PhotosHost,
+    /** The session's headers, for a file the app fetches or sends itself. */
+    headers,
+    /** Sends one photo or private file (createPhotoUpload). */
+    sendPhoto: createPhotoUpload(api, { baseUrl: base, headers }),
     /** Asks the host to email a sign-in code. The answer is the same whoever the address is. */
     async requestCode(email: string): Promise<boolean> {
       await session.requestCode(email, "customer");

@@ -2,8 +2,8 @@
 // over the days chosen, what ran out among it (credit.report), and the gift cards bought
 // (giftCard.list). No names but a gift card's. A list, so wide.
 import { creditName } from "@composable-os/client";
-import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
+import { LoadMore } from "@composable-os/ui/components/load-more";
 import {
   Select,
   SelectContent,
@@ -21,15 +21,24 @@ import { EmptyState, ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { localDay } from "#/lib/format";
 import { formatMoney } from "#/lib/money";
+import { opensWith, read, readFirst } from "#/lib/page-reads";
 import { useInfiniteOp, useOp } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/orders/credit")({
-  staticData: { pageWidth: "wide" },
+  staticData: { pageWidth: "wide", skeleton: "cards" },
+  loader: (page) =>
+    opensWith(page, [
+      page.context.navPermissions.includes("finance:read") &&
+        read("credit.report", { from: daysAgo("30") }),
+      readFirst("giftCard.list", GIFT_CARDS),
+    ]),
   component: CreditPage,
 });
 
 const PERIODS = { "30": "Last 30 days", "90": "Last 90 days", "365": "Last 12 months" } as const;
 type Period = keyof typeof PERIODS;
+const daysAgo = (period: Period) => localDay(new Date(Date.now() - Number(period) * 86_400_000));
+const GIFT_CARDS = { limit: 50 };
 
 function CreditPage() {
   const { reports } = useCreditAccess();
@@ -49,8 +58,7 @@ function CreditPage() {
 
 function Report() {
   const [period, setPeriod] = useState<Period>("30");
-  const from = localDay(new Date(Date.now() - Number(period) * 86_400_000));
-  const report = useOp("credit.report", { from });
+  const report = useOp("credit.report", { from: daysAgo(period) });
   if (report.isError) {
     return (
       <ErrorState
@@ -138,7 +146,7 @@ function Figure({
 }
 
 function GiftCards() {
-  const cards = useInfiniteOp("giftCard.list", { limit: 50 });
+  const cards = useInfiniteOp("giftCard.list", GIFT_CARDS);
   const items = cards.data?.pages.flatMap((page) => page.items) ?? [];
   return (
     <section aria-labelledby="gift-cards" className="grid grid-cols-1 gap-3">
@@ -174,14 +182,10 @@ function GiftCards() {
       )}
       {cards.hasNextPage && (
         <div>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={cards.isFetchingNextPage}
+          <LoadMore
+            fetching={cards.isFetchingNextPage}
             onClick={() => void cards.fetchNextPage()}
-          >
-            {cards.isFetchingNextPage ? "Loading…" : "Load more"}
-          </Button>
+          />
         </div>
       )}
     </section>

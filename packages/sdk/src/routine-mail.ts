@@ -89,7 +89,11 @@ export interface RoutineFieldSlot {
   format?: "text" | "datetime" | "time" | "date" | "money" | "count";
   /** For a time: the path to the time zone field it is read in. */
   zone?: string;
-  /** For money: the path to the currency (an order's own `currency`). */
+  /**
+   * For money: the path to the currency (an order's own `currency`), the amount in its minor
+   * units. Left out, the amount is in the major unit of the business's one currency, as a pack's
+   * record holds a price.
+   */
   currency?: string;
   /** For a date or a time: include the year. */
   year?: boolean;
@@ -149,6 +153,14 @@ export type RoutineSlotSpec =
    * one line of at most `max` letters (default 120, at most 300) (ADR 2363).
    */
   | { setting: string; max?: number }
+  /**
+   * What the record's person should bring (ADR 2391), which the host words from its `bringOf`:
+   * `gear`, only what they still need, never what they said they have; `know`, the "Good to know"
+   * lines. Nothing to say, or `setting` (a true or false one of this extension) off: its optional
+   * part is left out. `of` names, for `know` on an object with no `bringOf`, the relation to the
+   * record that has the lines (a ticket's `event`).
+   */
+  | { bring: "gear" | "know"; of?: string; setting?: string }
   /** One line per record of `object` whose `via` is this record (a buyer's tickets). */
   | {
       each: {
@@ -320,6 +332,9 @@ const slotSchema = z.union([
   z.object({ business: z.literal(true) }).strict(),
   z.object({ staff: name, max: z.number().int().min(1).max(120).optional() }).strict(),
   z.object({ setting: name, max: z.number().int().min(1).max(300).optional() }).strict(),
+  z
+    .object({ bring: z.enum(["gear", "know"]), of: name.optional(), setting: name.optional() })
+    .strict(),
   z
     .object({
       formLink: z
@@ -743,7 +758,8 @@ function slotMaxLength(slot: RoutineSlotSpec, guardian: boolean): number | null 
   if ("flag" in slot) return 0;
   if ("business" in slot) return TEXT_SENDER_MAX;
   if ("staff" in slot) return slot.max ?? STAFF_NAME_MAX;
-  if ("setting" in slot) return slot.max ?? 120;
+  // A thing to bring may name a setting too, that turns it off.
+  if ("setting" in slot && !("bring" in slot)) return slot.max ?? 120;
   return null;
 }
 
@@ -791,6 +807,8 @@ interface CheckManifest {
       fields: Record<string, CheckFieldManifest>;
       customer?: { field: string } | undefined;
       intake?: { role: string; form?: string } | undefined;
+      bringOf?: object | undefined;
+      bring?: { know?: string | undefined } | undefined;
     }
   >;
   settings: Record<string, { type: string; personApproves?: boolean | undefined }>;
@@ -863,10 +881,8 @@ export function routineFieldSlotIssues(
     else if (zone.type !== "timezone" && zone.type !== "text")
       issues.push({ at: "zone", message: "zone must be a time zone field" });
   }
-  if (format === "money") {
-    const currency = slot.currency
-      ? routinePathType(manifest, from, slot.currency)
-      : { problem: "money needs currency" };
+  if (format === "money" && slot.currency) {
+    const currency = routinePathType(manifest, from, slot.currency);
     if ("problem" in currency) issues.push({ at: "currency", message: currency.problem });
   }
   return issues;
@@ -941,6 +957,26 @@ export function routineMailIssues(manifest: CheckManifest): { path: string; mess
           manifest.objects[about]?.fields[slot.staff]?.type !== "user"
         ) {
           contract(`${at}.staff`, `"${slot.staff}" is not a user field of ${about}`);
+        }
+      } else if ("bring" in slot) {
+        if (slot.of !== undefined) {
+          const fields = manifest.objects[about]?.fields ?? {};
+          const to = Object.hasOwn(fields, slot.of) ? fields[slot.of]?.to : undefined;
+          const own = to?.startsWith(`${manifest.id}.`) ? to.slice(manifest.id.length + 1) : "";
+          if (slot.bring !== "know" || !manifest.objects[own]?.bring?.know) {
+            contract(
+              `${at}.of`,
+              `"${slot.of}" must be a relation to one of this extension's objects with "Good to know" lines, for bring: "know"`,
+            );
+          }
+        } else if (!manifest.objects[about]?.bringOf) {
+          contract(`${at}.bring`, `"${about}" keeps nothing to bring (bringOf)`);
+        }
+        if (slot.setting !== undefined && manifest.settings[slot.setting]?.type !== "boolean") {
+          contract(
+            `${at}.setting`,
+            `"${slot.setting}" is not a true or false setting of this extension`,
+          );
         }
       } else if ("setting" in slot) {
         const setting = manifest.settings[slot.setting];
@@ -1056,6 +1092,7 @@ export function routineMailIssues(manifest: CheckManifest): { path: string; mess
           const mayBeEmpty =
             "link" in slot ||
             "flag" in slot ||
+            "bring" in slot ||
             (("field" in slot || "at" in slot) && slot.optional === true);
           if (mayBeEmpty && !parsed.optionalOnly.has(used)) {
             contract(where, `{${used}} may be empty: put it in an optional part [...]`);
@@ -1228,6 +1265,10 @@ function channelIssues(
       }
       if ("formLink" in slot) {
         contract(at, `{${used}} is a personal link: it goes by email only`);
+        continue;
+      }
+      if ("bring" in slot) {
+        contract(at, `{${used}} is a list: it goes by email only`);
         continue;
       }
       if (channel === "push" && "link" in slot) {

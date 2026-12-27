@@ -8,6 +8,7 @@ import { sql } from "kysely";
 import { MAIN_LOCATION_ID } from "../fields/location.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import { newId } from "../ids.ts";
+import { locationOfRecord } from "../locations/index.ts";
 import type { HandlerContext } from "../operation.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { onEveryRecordMove, type RecordMove } from "../records/lifecycle.ts";
@@ -35,7 +36,7 @@ export interface NewVisit {
 }
 
 /**
- * Records a visit, or adds the booking to the one there is. A visit made by ticking a class keeps
+ * Records a visit, or adds the booking to the one there is at that location. A visit made by ticking a class keeps
  * how they came in when the tablet then says it.
  */
 export function queueVisit(ctx: HandlerContext, visit: NewVisit): void {
@@ -43,7 +44,7 @@ export function queueVisit(ctx: HandlerContext, visit: NewVisit): void {
   const from = new Date(at - VISIT_HOURS * 3_600_000).toISOString();
   const until = new Date(at + VISIT_HOURS * 3_600_000).toISOString();
   const same = sql`SELECT v.id FROM core_visit v WHERE v.person_id = ${visit.personId}
-    AND v.at > ${from} AND v.at < ${until}
+    AND v.location_id = ${visit.location} AND v.at > ${from} AND v.at < ${until}
     ORDER BY v.at DESC LIMIT 1`;
   const record = visit.record ?? null;
   const passed = visit.passed?.length ? JSON.stringify(visit.passed) : null;
@@ -88,6 +89,7 @@ export async function visitOnMove(ctx: HandlerContext, move: RecordMove): Promis
   if (is && ctx.origin.surface === "system") return;
   const personId = move.after[rules.person];
   if (typeof personId !== "string" || !personId) return;
+  const location = (await locationOfRecord(ctx, move.object, move.after)) ?? MAIN_LOCATION_ID;
   const paths = pathReader(orgReader(ctx.db), move.object, move.after);
   const [starts, ends] = await Promise.all([paths.read(rules.at), paths.read(rules.came.ends)]);
   if (!is) {
@@ -111,12 +113,13 @@ export async function visitOnMove(ctx: HandlerContext, move: RecordMove): Promis
         personId,
         new Date(around - VISIT_HOURS * 3_600_000).toISOString(),
         new Date(around + VISIT_HOURS * 3_600_000).toISOString(),
+        location,
       )
     ).find((b) => b.marked && b.id !== move.id);
     if (other) {
       queueVisit(ctx, {
         personId,
-        location: MAIN_LOCATION_ID,
+        location,
         at: other.startsAt < ctx.now ? other.startsAt : ctx.now,
         how: "class",
         record: { object: other.object.name, id: other.id },
@@ -128,7 +131,7 @@ export async function visitOnMove(ctx: HandlerContext, move: RecordMove): Promis
   const late = typeof ends === "string" && ends < ctx.now && typeof starts === "string";
   queueVisit(ctx, {
     personId,
-    location: MAIN_LOCATION_ID,
+    location,
     at: late ? starts : ctx.now,
     how: "class",
     byUser: move.by === "staff" ? ctx.user.id : null,

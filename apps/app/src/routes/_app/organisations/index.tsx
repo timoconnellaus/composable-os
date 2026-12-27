@@ -13,13 +13,7 @@ import { Building2Icon, PlusIcon } from "lucide-react";
 import { useCallback } from "react";
 import { useAppCommands } from "#/components/app-commands";
 import { ColumnPicker } from "#/components/data-table/column-picker";
-import {
-  DataTable,
-  type ListPage,
-  type ListPageRequest,
-  listFields,
-  listQueryOptions,
-} from "#/components/data-table/data-table";
+import { DataTable, type ListPage, type ListPageRequest } from "#/components/data-table/data-table";
 import { EmptyState } from "#/components/empty-state";
 import { FilterBuilder } from "#/components/filter-builder/filter-builder";
 import { PageCount, PageLayout } from "#/components/layout/page-layout";
@@ -30,6 +24,7 @@ import {
   ORGANISATION_LIST_DEFAULTS,
   type OrganisationRow,
 } from "#/components/organisations/config";
+import { listReads, openOnItsView } from "#/components/views/list-reads";
 import { ObjectViewBody, scrollFor, ViewTypeSwitcher } from "#/components/views/object-views";
 import { SavedViewsMenu } from "#/components/views/saved-views-menu";
 import {
@@ -38,9 +33,10 @@ import {
   useViewState,
   type ViewSearch,
 } from "#/components/views/view-state";
-import { countQueryOptions, useRecordCount } from "#/lib/count";
+import { useRecordCount } from "#/lib/count";
 import { initials } from "#/lib/format";
 import { callOp } from "#/lib/operations";
+import { opensWith } from "#/lib/page-reads";
 import { useTabTitle } from "#/lib/places";
 import { useObjectInfo } from "#/lib/schema";
 import { useUserLabel } from "#/lib/users-adapter";
@@ -51,30 +47,25 @@ const fetchOrganisations = (input: ListPageRequest): Promise<ListPage<Organisati
   callOp("organisation.list", input);
 
 export const Route = createFileRoute("/_app/organisations/")({
-  staticData: { pageWidth: "wide" },
+  staticData: { pageWidth: "wide", skeleton: "table" },
   validateSearch: (search: Record<string, unknown>): ViewSearch =>
     parseViewSearch(organisationObject, search),
   loaderDeps: ({ search }) => ({ search }),
-  // Intent preloading: warm the first page and the count (browser only).
-  loader: ({ context, deps }) => {
-    if (typeof window === "undefined") return;
-    const state = searchToViewState(organisationObject, deps.search, ORGANISATION_LIST_DEFAULTS);
-    const { fields } = listFields(
-      organisationObject,
-      state.columns,
-      ORGANISATION_COLUMNS,
-      EXTRA_FIELDS,
+  loader: async (page) => {
+    await openOnItsView(page, "organisation", ORGANISATION_LIST_DEFAULTS, (search) =>
+      parseViewSearch(organisationObject, search),
     );
-    void context.queryClient.ensureInfiniteQueryData(
-      listQueryOptions({
+    return opensWith(
+      page,
+      listReads({
+        definition: organisationObject,
+        state: searchToViewState(organisationObject, page.deps.search, ORGANISATION_LIST_DEFAULTS),
+        available: ORGANISATION_COLUMNS,
+        extraFields: EXTRA_FIELDS,
         queryKey: QUERY_KEY,
         fetchPage: fetchOrganisations,
-        filter: state.filter,
-        sort: state.sort,
-        fields,
       }),
     );
-    void context.queryClient.ensureQueryData(countQueryOptions("organisation", state.filter));
   },
   component: OrganisationsPage,
 });

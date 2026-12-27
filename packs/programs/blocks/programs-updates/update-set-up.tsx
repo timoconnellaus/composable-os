@@ -26,6 +26,7 @@ import { Button } from "../ui-button/button.tsx";
 import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { PageHeader } from "../ui-page-layout/page-layout.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import {
   Select,
   SelectContent,
@@ -286,7 +287,7 @@ function SetUpForm({
           {error ? (
             <FieldError>{wordsOf(error)}</FieldError>
           ) : (
-            <p aria-busy="true">{t("gym.updates.loading")}</p>
+            <PageSkeleton shape="form" label={t("gym.updates.askNamed", { name })} />
           )}
         </div>
       </>

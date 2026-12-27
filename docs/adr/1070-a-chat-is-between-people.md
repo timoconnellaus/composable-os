@@ -15,6 +15,12 @@ it amends ADR 0740 (a pack-role account may answer the business's chat; a second
 conversation) and ADR 0402 (the reviewed opening of the private chat operations to customers),
 each with a dated note.
 
+Amended 2026-12-26 by [ADR 2194](2194-a-private-chat-lasts-while-they-look-after-you.md) (stage 159,
+which builds it): a private chat is open only while that account looks after the person now, for
+both sides, and never with a child, so decision 4's "may write in any chat that exists" and decision
+10 are not built. [ADR 2193](2193-a-persons-chat-with-the-business-is-in-the-inbox.md) is decision
+1's chat with the business. Decision 9 (`inbox:chat`) is not built yet.
+
 ## Context
 
 Stage 36 gave a business one shared inbox. Its chat is with the business: any staff member with
@@ -63,7 +69,8 @@ chat, and nothing needs to close.
    except by an opening.
 8. **A report is the reporter's own disclosure.** Either person may report a message to the
    business. The report copies that message, and the messages before it that the reporter chose to
-   include (up to 10), into a report only admins read. The other person is not told.
+   include (up to 10), into a report only admins read. The other person is not told, an admin
+   included (ADR 2194, decision 5).
 9. **Coaches may answer the business's chat.** A new core permission, `inbox:chat`, reads and
    answers the chat conversations of the shared inbox and nothing else of it. It is grantable to a
    pack-role account (beside `people:cards` and `agreements:desk`). The gym product gives it, and

@@ -22,6 +22,7 @@ import { Button } from "../ui-button/button.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { ItemButton } from "../ui-item/item.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import {
   Select,
   SelectContent,
@@ -39,7 +40,7 @@ export function Patterns({ rostering, locale = "en-AU" }: { rostering: Hooks; lo
   const people = rostering.usePeople(rosters);
   const [editing, setEditing] = useState<Pattern | null>(null);
   const headingId = useId();
-  if (me.isPending) return <p aria-busy="true">Loading…</p>;
+  if (me.isPending) return <PageSkeleton shape="list" label="the regular week" />;
   if (me.error || !me.data) return <FieldError>{rosterRefusal(me.error).message}</FieldError>;
   if (!rosters) {
     return (
@@ -54,7 +55,7 @@ export function Patterns({ rostering, locale = "en-AU" }: { rostering: Hooks; lo
       <h2 id={headingId} className="text-lg font-medium">
         Regular week
       </h2>
-      {patterns.isPending ? <p aria-busy="true">Loading the regular week…</p> : null}
+      {patterns.isPending ? <PageSkeleton inPage shape="list" label="the regular week" /> : null}
       {patterns.error ? <FieldError>{rosterRefusal(patterns.error).message}</FieldError> : null}
       {patterns.data?.truncated ? (
         <p role="status" className="text-sm">

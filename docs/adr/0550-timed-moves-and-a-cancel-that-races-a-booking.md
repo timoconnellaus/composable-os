@@ -86,3 +86,10 @@ counter guard taken out it fails every run).
 - **A tick's cascades share one budget** of records they may move (`FOLLOWERS_MAX`, ADR 0841):
   a move whose followers do not fit what the tick has left stays due, is not counted as failed,
   and moves on a later tick; a move that fails gives its followers back.
+
+## Amended 2026-12-25: a no-show may cost something (stage 164)
+
+The timed move still only marks the no-show. An object with a `cancelRule` then has it settled 30 minutes
+after the end, once: the visit, a fee, or one of the year's free ones
+([ADR 2242](2242-settled-once-and-taken-back-whole.md)). With nothing set, a no-show keeps its use as
+before.

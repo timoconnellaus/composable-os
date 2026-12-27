@@ -97,3 +97,7 @@ fails without it.
   rows stayed theirs; they count now.
 - **The refusal's words** named the other People's purchase as "this person's"; they now say "for
   someone with this address (a +tag aside)".
+
+- **Amended 2026-12-25** ([ADR 2303](2303-once-each-is-by-person.md)): the rules that count a person also
+  count another record of theirs with the same mobile, or the same name and date of birth. The folded
+  address stands.

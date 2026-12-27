@@ -112,6 +112,9 @@ export type Role = (typeof ROLES)[number];
  * - `people:hold` put a person on hold, end it, and limit what one person can book (stage 146,
  *   ADR 2060): it also opens why someone is on hold and the private note. Admins only by default,
  *   grantable as `orders:refund` is, and a person only whatever is granted.
+ * - `proof:check` check the proof people send for a price (a student card) and record one shown at
+ *   the desk (stage 170, ADR 2301). Admins only by default, grantable, and a person only whatever
+ *   is granted.
  * - `agreements:manage` write agreement documents, and publish, attach, detach and retire them
  *   (stage 44, ADR 0640). Admins only by default, grantable as `orders:refund` is. Publishing,
  *   attaching, detaching and retiring are a person's whatever is granted (`actors: ["human"]`);
@@ -151,6 +154,11 @@ export type Role = (typeof ROLES)[number];
  * - `inbox:work` take, assign, close and reopen conversations, write notes and mark one private.
  *   Admins and members.
  * - `inbox:manage` the inbox's settings and shared saved replies. Admins.
+ * - `chat:private` hold private chats with the people one looks after (stage 159, ADR 2194). Admins
+ *   and members; a pack role limited to the people its holder looks after reaches the same
+ *   operations (`PACK_ROLE_CHATS`). A person only, never on MCP.
+ * - `chat:open` open one private chat for a stated reason that both people see, and read what was
+ *   reported from one (ADR 1070). Admins only, not grantable; a person only.
  * - `texts:read` read a person's texts, in and out (stage 98, ADR 1320 decision 9). Admins and
  *   members; never a viewer, a pack role or an AI caller, and not grantable.
  * - `texts:send` send a text to one person (`text.send`), a person's own act. Admins and members.
@@ -218,6 +226,7 @@ export const PERMISSIONS = [
   "subscriptions:manage",
   "people:link",
   "people:hold",
+  "proof:check",
   "agreements:manage",
   "agreements:paper",
   "agreements:health",
@@ -231,6 +240,8 @@ export const PERMISSIONS = [
   "inbox:read",
   "inbox:work",
   "inbox:manage",
+  "chat:private",
+  "chat:open",
   "texts:read",
   "texts:send",
   "notes:clients",
@@ -271,6 +282,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     "people:cards",
     "inbox:read",
     "inbox:work",
+    "chat:private",
     "texts:read",
     "texts:send",
   ],
@@ -293,6 +305,7 @@ export const GRANTABLE_PERMISSIONS = [
   "subscriptions:manage",
   "people:link",
   "people:hold",
+  "proof:check",
   "agreements:manage",
   "agreements:paper",
   "agreements:health",

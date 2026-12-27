@@ -14,5 +14,6 @@
     "types": ["@types/node"],
     "rootDirs": ["../blocks", "../../../blocks"]
   },
-  "include": ["*.tsx"]
+  "include": ["*.tsx"],
+  "exclude": ["native-*.tsx"]
 }
