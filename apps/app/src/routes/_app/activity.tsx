@@ -17,7 +17,7 @@ import { TimelineEntry, TimelineFilter, TimelineSkeleton } from "#/components/re
 import { parseFilter } from "#/components/views/view-state";
 import { countQueryOptions, useRecordCount } from "#/lib/count";
 import { opensWith, readFirst, readQuery } from "#/lib/page-reads";
-import { preloadInfiniteOp, useInfiniteOp } from "#/lib/query";
+import { useInfiniteOp } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/activity")({
   staticData: { pageWidth: "narrow", skeleton: "list" },

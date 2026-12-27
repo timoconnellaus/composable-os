@@ -21,7 +21,7 @@ import { PageCount, PageLayout } from "#/components/layout/page-layout";
 import { OwingMessageDialog } from "#/components/owing/message-dialog";
 import { amountsWords, howLong, type Owing, triedWords } from "#/components/owing/words";
 import { opensWith, read } from "#/lib/page-reads";
-import { preloadOp, useOp } from "#/lib/query";
+import { useOp } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/owing")({
   staticData: { pageWidth: "wide", skeleton: "table" },

@@ -23,6 +23,7 @@ import { PublishCard } from "#/components/record/publish-card";
 import { RecordActionButtons } from "#/components/record/record-actions";
 import { RecordLayout, RecordLayoutSkeleton } from "#/components/record/record-layout";
 import { useRecordName } from "#/components/record/record-name";
+import { recordReads } from "#/components/record/record-reads";
 import {
   type CoreSections,
   isRecordTabValue,
@@ -32,38 +33,44 @@ import { Timeline } from "#/components/record/timeline";
 import { useCoveredFields, useRecordPageScreen } from "#/components/screens/screens";
 import { formatDateTime } from "#/lib/format";
 import { OperationCallError } from "#/lib/operations";
-import { errorMessage, preloadOp, useOp, useOpMutation } from "#/lib/query";
+import { opensWith, read, usePageComing } from "#/lib/page-reads";
+import { errorMessage, readCached, useOp, useOpMutation } from "#/lib/query";
 import {
   fieldsByExtension,
   type ObjectInfo,
   recordErrorMessage,
+  schemaObjectsQuery,
   toObjectDefinition,
   useExtensionLabel,
   useSuspenseSchemaObjects,
 } from "#/lib/schema";
 
 export const Route = createFileRoute("/_app/x/$object/$id")({
-  staticData: { pageWidth: "standard" },
+  staticData: { pageWidth: "standard", skeleton: "record" },
   // A tab key (`bookings`), or a value from before named tabs, which opens the tab holding it.
   validateSearch: (search: Record<string, unknown>): { tab?: string } =>
     isRecordTabValue(search.tab) ? { tab: search.tab } : {},
   // Rendered in the browser only: its data is read there, never in the server render (ADR 1250).
   ssr: false,
-  // The objects (awaited: the page is drawn from them) and the record, warmed on hover.
-  loader: async ({ context, params }) => {
-    await preloadOp(context.queryClient, "schema.objects", {}, { staleTime: 5 * 60_000 });
-    void preloadOp(context.queryClient, "record.get", {
-      object: params.object,
-      id: params.id,
-    }).catch(() => undefined);
+  loaderDeps: ({ search }) => ({ tab: search.tab }),
+  // The objects first: the page is drawn from them.
+  loader: async (page) => {
+    const { object, id } = page.params;
+    await readCached(page.context.queryClient, schemaObjectsQuery());
+    return opensWith(page, [
+      read("record.get", { object, id }),
+      recordReads(page.context, object, id, page.deps.tab),
+    ]);
   },
   pendingComponent: RecordLayoutSkeleton,
   component: ExtensionRecordPage,
 });
 
 function ExtensionRecordPage() {
+  const coming = usePageComing();
   const { object: name, id } = Route.useParams();
   const object = useSuspenseSchemaObjects().data.objects.find((o) => o.name === name);
+  if (coming) return <RecordLayoutSkeleton />;
   if (!object) {
     return (
       <EmptyState

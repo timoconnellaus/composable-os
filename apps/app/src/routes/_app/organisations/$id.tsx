@@ -57,7 +57,6 @@ import {
 } from "#/components/organisations/record-adapters";
 import {
   type ActivityType,
-  timelineQueryOptions,
   useLogActivity,
   useRecordHistory,
   useRecordTasks,
@@ -66,6 +65,7 @@ import {
 } from "#/components/record/adapters";
 import { HistoryList } from "#/components/record/history";
 import { RecordLayout, RecordLayoutSkeleton } from "#/components/record/record-layout";
+import { recordReads } from "#/components/record/record-reads";
 import {
   type CoreSections,
   isRecordTabValue,
@@ -74,36 +74,35 @@ import {
 import { TasksCard } from "#/components/record/tasks";
 import { ActivityComposer, Timeline, TimelineFilter } from "#/components/record/timeline";
 import { formatDate } from "#/lib/format";
-import { callOp, OperationCallError } from "#/lib/operations";
-import { errorMessage, opKey, useOp, useOpMutation } from "#/lib/query";
+import { OperationCallError } from "#/lib/operations";
+import { opensWith, read, usePageComing } from "#/lib/page-reads";
+import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/organisations/$id")({
-  staticData: { pageWidth: "standard" },
+  staticData: { pageWidth: "standard", skeleton: "record" },
   // A tab key (`people`), or a value from before named tabs, which opens the tab holding it.
   validateSearch: (search: Record<string, unknown>): { tab?: string } =>
     isRecordTabValue(search.tab) ? { tab: search.tab } : {},
-  // Intent preloading: hovering a link to this record warms the record and its timeline.
-  loader: ({ context, params }) => {
-    if (typeof window === "undefined") return;
-    const input = { id: params.id, includeDeleted: true };
-    void context.queryClient.ensureQueryData({
-      queryKey: opKey("organisation.get", input),
-      queryFn: () => callOp("organisation.get", input),
-    });
-    void context.queryClient.ensureInfiniteQueryData(
-      timelineQueryOptions("organisation", params.id),
-    );
+  loaderDeps: ({ search }) => ({ tab: search.tab }),
+  loader: (page) => {
+    const { id } = page.params;
+    return opensWith(page, [
+      read("organisation.get", { id, includeDeleted: true }),
+      recordReads(page.context, "organisation", id, page.deps.tab),
+      read("affiliation.list", { organisationId: id, limit: 500 }),
+    ]);
   },
   component: OrganisationPage,
 });
 
 function OrganisationPage() {
+  const coming = usePageComing();
   const { id } = Route.useParams();
   const { tab } = Route.useSearch();
   const navigate = useNavigate({ from: "/organisations/$id" });
   const organisation = useOp("organisation.get", { id, includeDeleted: true });
 
-  if (organisation.isPending) return <RecordLayoutSkeleton />;
+  if (coming || organisation.isPending) return <RecordLayoutSkeleton />;
   if (organisation.isError) {
     const notFound =
       organisation.error instanceof OperationCallError && organisation.error.code === "not_found";

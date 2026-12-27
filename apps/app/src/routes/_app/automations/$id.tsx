@@ -4,7 +4,7 @@
 // `?tab=runs&run=arn_…` opens a run's detail (notifications link there).
 import type { AutomationTestReport } from "@composable-os/core";
 import { Button } from "@composable-os/ui/components/button";
-import { Skeleton } from "@composable-os/ui/components/skeleton";
+import { PageSkeleton } from "@composable-os/ui/components/page-skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@composable-os/ui/components/tabs";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { PauseIcon, PlayIcon, PlugIcon, WorkflowIcon } from "lucide-react";
@@ -62,11 +62,9 @@ function AutomationPage() {
   const query = useAutomation(id);
   if (query.isPending) {
     return (
-      <div className="grid gap-4 p-6" aria-busy="true" data-testid="automation-skeleton">
-        <Skeleton className="h-8 w-72" />
-        <Skeleton className="h-4 w-96 max-w-full" />
-        <Skeleton className="h-64" />
-      </div>
+      <PageLayout title="Automation" back={{ to: "/automations", label: "Automations" }}>
+        <PageSkeleton shape="record" label="Automation" />
+      </PageLayout>
     );
   }
   if (query.error || !query.data) {

@@ -26,7 +26,7 @@ import { SubscriptionStateBadge } from "#/components/subscriptions/subscription-
 import { formatDate } from "#/lib/format";
 import { formatMoney, paidEvery } from "#/lib/money";
 import { opensWith, readFirst } from "#/lib/page-reads";
-import { preloadInfiniteOp, useInfiniteOp } from "#/lib/query";
+import { useInfiniteOp } from "#/lib/query";
 
 type SubscriptionsView = "all" | "trials" | "failing" | "ending" | "offers";
 const VIEWS: readonly SubscriptionsView[] = ["all", "trials", "failing", "ending", "offers"];

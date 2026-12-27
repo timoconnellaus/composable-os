@@ -2,6 +2,7 @@
 // owes money through `owing.list`, and the inbox's conversations and texts through their own
 // reads, so a line is there only for whoever may read it.
 import type { CoreOutput } from "@composable-os/core";
+import { infiniteQueryOptions } from "@tanstack/react-query";
 import { useTextsAccess } from "#/components/inbox/access";
 import { CHANNEL_LABELS, type Conversation, conversationWho } from "#/components/inbox/labels";
 import type { Owing } from "#/components/owing/words";
@@ -68,8 +69,15 @@ export const lineKind = (line: Line): string =>
 
 /** The lists the page's lines come from. */
 export function useSources(page: MySidePage): Source[] {
-  const { objects } = useSuspenseSchemaObjects().data;
-  const texts = useTextsAccess().reads;
+  return sourcesOf(page, useSuspenseSchemaObjects().data.objects, useTextsAccess().reads);
+}
+
+/** The same, for the page's loader. */
+export function sourcesOf(
+  page: MySidePage,
+  objects: readonly ObjectInfo[],
+  texts: boolean,
+): Source[] {
   return page.tabs.flatMap((tab): Source[] => {
     const { key, view } = tab;
     if (!view?.row) return [];
@@ -197,6 +205,26 @@ export async function readMixed(
     if (answer?.next) page.next[source.key] = answer.next;
   }
   return page;
+}
+
+/** The page's lines, shared with its loader. */
+export function mixedQuery({ key, oldest }: MySidePage, sources: readonly Source[]) {
+  return infiniteQueryOptions({
+    // Under `record.list`, so what a record's write refreshes refreshes this too.
+    queryKey: [
+      "op",
+      "record.list",
+      "mixed",
+      key,
+      oldest,
+      sources.map((s) =>
+        s.from === "records" ? [s.info.name, s.filter, s.row.at, fieldsOf(s)] : s.from,
+      ),
+    ],
+    queryFn: ({ pageParam }) => readMixed(sources, pageParam, oldest),
+    initialPageParam: null as Record<string, string> | null,
+    getNextPageParam: (last) => (Object.keys(last.next).length ? last.next : undefined),
+  });
 }
 
 /** How many lines the core reads have so far, and whether there are more than that. */

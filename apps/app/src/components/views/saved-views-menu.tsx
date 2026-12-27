@@ -22,7 +22,7 @@ import {
 } from "@composable-os/ui/components/dropdown-menu";
 import { Field, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CalendarIcon,
   CheckIcon,
@@ -64,6 +64,13 @@ const TYPE_ICONS = {
   gallery: LayoutGridIcon,
 } as const;
 
+/** An object's saved views, shared with the loaders of the pages that show this menu. */
+export const savedViewsQuery = (object: string, adapter: SavedViewsAdapter = savedViews) =>
+  queryOptions({
+    queryKey: ["saved-views", object],
+    queryFn: () => adapter.list(object),
+  });
+
 export function SavedViewsMenu({
   object,
   defaultLabel,
@@ -71,8 +78,9 @@ export function SavedViewsMenu({
   adapter = savedViews,
 }: SavedViewsMenuProps) {
   const client = useQueryClient();
-  const key = ["saved-views", object];
-  const { data: views = [] } = useQuery({ queryKey: key, queryFn: () => adapter.list(object) });
+  const query = savedViewsQuery(object, adapter);
+  const key = query.queryKey;
+  const { data: views = [] } = useQuery(query);
   const [saving, setSaving] = useState(false);
   const [share, setShare] = useState(false);
   const active = views.find((v) => v.id === view.viewId);

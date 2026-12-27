@@ -34,7 +34,7 @@ import {
 import { jobChangeEvidence } from "#/components/suggestions/evidence";
 import { formatDateTime, formatRelative } from "#/lib/format";
 import { opensWith, read } from "#/lib/page-reads";
-import { errorMessage, preloadOp, useOp, useOpMutation } from "#/lib/query";
+import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/suggested-contacts")({
   staticData: { pageWidth: "narrow", skeleton: "list" },

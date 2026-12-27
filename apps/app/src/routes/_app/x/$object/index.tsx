@@ -18,13 +18,7 @@ import { toast } from "sonner";
 import { useManualAutomations } from "#/components/automations/hooks";
 import { AutomationBulkActions } from "#/components/automations/record-automations";
 import { ColumnPicker } from "#/components/data-table/column-picker";
-import {
-  DataTable,
-  type ListPage,
-  type ListPageRequest,
-  listFields,
-  listQueryOptions,
-} from "#/components/data-table/data-table";
+import { DataTable, type ListPage, type ListPageRequest } from "#/components/data-table/data-table";
 import { EmptyState } from "#/components/empty-state";
 import { CreateRecordDialog } from "#/components/fields/create-record-dialog";
 import { FieldDisplay } from "#/components/fields/field-widgets";
@@ -34,6 +28,7 @@ import { PageCount, PageLayout } from "#/components/layout/page-layout";
 import { AssignByRules } from "#/components/list/assign-by-rules";
 import { exportListCsv } from "#/components/list/export-csv";
 import { RecordName } from "#/components/record/record-name";
+import { listReads } from "#/components/views/list-reads";
 import { ObjectViewBody, scrollFor, ViewTypeSwitcher } from "#/components/views/object-views";
 import { SavedViewsMenu } from "#/components/views/saved-views-menu";
 import {
@@ -44,8 +39,9 @@ import {
   type ViewSearch,
 } from "#/components/views/view-state";
 import { useAddAsked } from "#/lib/back-trail";
-import { countQueryOptions, useRecordCount } from "#/lib/count";
+import { useRecordCount } from "#/lib/count";
 import { callOp } from "#/lib/operations";
+import { opensWith } from "#/lib/page-reads";
 import { errorMessage, readCached } from "#/lib/query";
 import {
   type ObjectInfo,
@@ -89,30 +85,28 @@ function listSetup(info: ObjectInfo) {
 const listKey = (object: string) => ["op", "record.list", object] as const;
 
 export const Route = createFileRoute("/_app/x/$object/")({
-  staticData: { pageWidth: "wide" },
+  staticData: { pageWidth: "wide", skeleton: "table" },
   validateSearch: (search: Record<string, unknown>): ViewSearch => parseViewSearchLoose(search),
   // Rendered in the browser only: its data is read there, never in the server render (ADR 1250).
   ssr: false,
   loaderDeps: ({ search }) => ({ search }),
-  // The objects (awaited: the page is drawn from them), then the first page and the count, warmed
-  // on hover so the list opens with its rows.
-  loader: async ({ context, params, deps }) => {
-    const { objects } = await readCached(context.queryClient, schemaObjectsQuery());
-    const info = objects.find((o) => o.name === params.object);
-    if (!info) return;
-    const { definition, available, defaults, titleField, fetchPage } = listSetup(info);
-    const state = searchToViewState(definition, deps.search, defaults);
-    void context.queryClient.ensureQueryData(countQueryOptions(info.name, state.filter));
-    if (state.type !== "table") return;
-    const { fields } = listFields(definition, state.columns, available, [titleField]);
-    void context.queryClient.ensureInfiniteQueryData(
-      listQueryOptions({
-        queryKey: listKey(info.name),
-        fetchPage,
-        filter: state.filter,
-        sort: state.sort,
-        fields,
-      }),
+  // The objects first: the page is drawn from them, and what its list reads is theirs.
+  loader: async (page) => {
+    const { objects } = await readCached(page.context.queryClient, schemaObjectsQuery());
+    const info = objects.find((o) => o.name === page.params.object);
+    const setup = info && listSetup(info);
+    return opensWith(
+      page,
+      setup
+        ? listReads({
+            definition: setup.definition,
+            state: searchToViewState(setup.definition, page.deps.search, setup.defaults),
+            available: setup.available,
+            extraFields: [setup.titleField],
+            queryKey: listKey(info.name),
+            fetchPage: setup.fetchPage,
+          })
+        : [],
     );
   },
   component: ExtensionListPage,

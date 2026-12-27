@@ -1,5 +1,5 @@
 // One dashboard: /dashboards/<id>, with its filter values in the URL.
-import { Skeleton } from "@composable-os/ui/components/skeleton";
+import { PageSkeleton } from "@composable-os/ui/components/page-skeleton";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { DashboardPage, validateFiltersSearch } from "#/components/dashboards/dashboard-page";
 import { ErrorState } from "#/components/empty-state";
@@ -22,8 +22,8 @@ function DashboardRoute() {
   const dashboard = useOp("dashboard.get", { id });
   if (dashboard.isPending) {
     return (
-      <PageLayout title={<Skeleton className="h-7 w-40" />}>
-        <Skeleton className="h-64" />
+      <PageLayout title="Dashboard" back={{ to: "/dashboards", label: "Dashboards" }}>
+        <PageSkeleton shape="cards" label="Dashboard" />
       </PageLayout>
     );
   }

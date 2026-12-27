@@ -55,7 +55,6 @@ import { PersonHoldBanner } from "#/components/people/person-hold";
 import {
   type ActivityType,
   type AffiliationItem,
-  timelineQueryOptions,
   useAffiliations,
   useLogActivity,
   useRecordHistory,
@@ -75,6 +74,7 @@ import { FamilyCard } from "#/components/record/family-card";
 import { familyCount } from "#/components/record/family-checks";
 import { HistoryList } from "#/components/record/history";
 import { RecordLayout, RecordLayoutSkeleton } from "#/components/record/record-layout";
+import { recordReads } from "#/components/record/record-reads";
 import {
   type CoreSections,
   isRecordTabValue,
@@ -84,32 +84,42 @@ import { personSidePanels } from "#/components/record/side-panels";
 import { ActivityComposer, Timeline, TimelineFilter } from "#/components/record/timeline";
 import { PersonSubscriptionsCard } from "#/components/subscriptions/person-subscriptions-card";
 import { formatDate } from "#/lib/format";
-import { callOp, OperationCallError } from "#/lib/operations";
-import { errorMessage, opKey, useOp, useOpMutation } from "#/lib/query";
+import { OperationCallError } from "#/lib/operations";
+import { opensWith, read, usePageComing } from "#/lib/page-reads";
+import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/people/$id")({
-  staticData: { pageWidth: "standard" },
+  staticData: { pageWidth: "standard", skeleton: "record" },
   // A tab key (`payments`), or a value from before named tabs, which opens the tab holding it.
   validateSearch: (search: Record<string, unknown>): { tab?: string } =>
     isRecordTabValue(search.tab) ? { tab: search.tab } : {},
-  // Intent preloading: hovering a link to this record warms the record and its timeline.
-  loader: ({ context, params }) => {
+  loaderDeps: ({ search }) => ({ tab: search.tab }),
+  loader: (page) => {
+    const { packRole, isAdmin, navPermissions } = page.context;
+    const { id } = page.params;
     // A coach reads a person's basics only (stage 79 step 12).
-    if (typeof window === "undefined" || context.packRole) return;
-    const input = { id: params.id, includeDeleted: true };
-    void context.queryClient.ensureQueryData({
-      queryKey: opKey("person.get", input),
-      queryFn: () => callOp("person.get", input),
-    });
-    void context.queryClient.ensureInfiniteQueryData(timelineQueryOptions("person", params.id));
+    if (packRole) return opensWith(page, [read("person.basics", { id })]);
+    return opensWith(page, [
+      read("person.get", { id, includeDeleted: true }),
+      recordReads(page.context, "person", id, page.deps.tab),
+      navPermissions.includes("people:hold") && read("person.limit.get", { personId: id }),
+      // The side column.
+      read("affiliation.list", { personId: id }),
+      read("person.link.list", { personId: id }),
+      read("family.get", { personId: id }),
+      read("carer.list", { personId: id }),
+      isAdmin && read("customer.list", { personId: id, limit: 1 }, { staleTime: 30_000 }),
+    ]);
   },
   component: PersonRoute,
 });
 
 /** A person's page, or for a fixed-role account their basics (`person.basics`). */
 function PersonRoute() {
+  const coming = usePageComing();
   const { packRole } = Route.useRouteContext();
   const { id } = Route.useParams();
+  if (coming) return <RecordLayoutSkeleton />;
   return packRole ? <CoachPersonBasics id={id} /> : <PersonPage />;
 }
 

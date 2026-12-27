@@ -9,12 +9,15 @@ import { EmptyState, ErrorState } from "../empty-state.tsx";
 import { ChangeSetCard } from "./change-set-card.tsx";
 
 /** The change sets with actions waiting. Read again on focus and every minute (D6). */
+/** The queue's input, shared with the loaders of the pages that show it. */
+export const AWAITING_REVIEW = { status: "awaiting_review", limit: 50 } as const;
+
 export function useAwaitingReview() {
-  return useOp(
-    "approval.list",
-    { status: "awaiting_review", limit: 50 },
-    { refetchOnWindowFocus: true, refetchInterval: 60_000, staleTime: 0 },
-  );
+  return useOp("approval.list", AWAITING_REVIEW, {
+    refetchOnWindowFocus: true,
+    refetchInterval: 60_000,
+    staleTime: 0,
+  });
 }
 
 export function AwaitingReview({

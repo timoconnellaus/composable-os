@@ -34,7 +34,7 @@ import { RefundDialog } from "#/components/orders/refund-dialog";
 import { formatDateTime, formatDueDay } from "#/lib/format";
 import { formatMoney, ORDER_STATE_LABELS, type OrderStateName } from "#/lib/money";
 import { opensWith, read, readFirst } from "#/lib/page-reads";
-import { errorMessage, preloadInfiniteOp, useInfiniteOp, useOp, useOpMutation } from "#/lib/query";
+import { errorMessage, useInfiniteOp, useOp, useOpMutation } from "#/lib/query";
 
 type OrdersView = "all" | "overdue" | "paid-late";
 const VIEWS: readonly OrdersView[] = ["all", "overdue", "paid-late"];
@@ -53,7 +53,7 @@ export const Route = createFileRoute("/_app/orders/")({
     opensWith(page, [
       !page.deps.view && readFirst("order.list", ordersInput(null, page.deps.location)),
       page.deps.view === "overdue" && read("order.overdue", { limit: 200 }),
-      page.deps.view === "paidLate" && read("order.paidLate", { limit: 200 }),
+      page.deps.view === "paid-late" && read("order.paidLate", { limit: 200 }),
       read("location.list", {}),
     ]),
   component: OrdersPage,

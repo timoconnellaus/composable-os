@@ -12,7 +12,7 @@
 // Name only what this person may read (`page.context.isAdmin`, `navPermissions`), as the page does.
 // `pnpm lint` refuses a page that says neither this nor its skeleton (scripts/rules/pages.mjs), and
 // e2e/pages-open.spec.ts one that opens without something it should have named.
-import type { CoreInput, CoreOperationName } from "@composable-os/core";
+import type { CoreInput, CoreOperationName, CoreOutput } from "@composable-os/core";
 import type {
   EnsureQueryDataOptions,
   FetchInfiniteQueryOptions,
@@ -26,14 +26,14 @@ import { inBrowser, opInfiniteQueryOptions, opQueryOptions, readCached } from ".
 import { fetchReads } from "./screen-reads.ts";
 
 /** One thing a page reads: fetched into the cache, or already there. */
-export type PageRead = (client: QueryClient) => Promise<unknown>;
+export type PageRead<T = unknown> = (client: QueryClient) => Promise<T>;
 
 /** An operation the page reads with `useOp`. */
 export function read<N extends CoreOperationName>(
   name: N,
   input: CoreInput<N>,
   options: { staleTime?: number } = {},
-): PageRead {
+): PageRead<CoreOutput<N>> {
   return (client) => readCached(client, opQueryOptions(name, input, options));
 }
 

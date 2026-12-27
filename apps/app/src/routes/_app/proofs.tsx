@@ -14,7 +14,7 @@ import { GoodUntil } from "#/components/proof/good-until";
 import { ProofCard } from "#/components/proof/proof-card";
 import { formatDate } from "#/lib/format";
 import { opensWith, read } from "#/lib/page-reads";
-import { errorMessage, preloadOp, useOp, useOpMutation } from "#/lib/query";
+import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/proofs")({
   staticData: { pageWidth: "narrow", skeleton: "list" },

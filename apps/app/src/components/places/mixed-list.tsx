@@ -20,7 +20,7 @@ import {
   ItemTitle,
 } from "@composable-os/ui/components/item";
 import { LoadMore } from "@composable-os/ui/components/load-more";
-import { Skeleton } from "@composable-os/ui/components/skeleton";
+import { PageSkeleton } from "@composable-os/ui/components/page-skeleton";
 import {
   Table,
   TableBody,
@@ -53,12 +53,11 @@ import type { FieldInfo } from "#/lib/schema";
 import type { MySidePage } from "#/lib/side";
 import {
   coreCount,
-  fieldsOf,
   type Line,
   lineKind,
   lineWho,
+  mixedQuery,
   type RecordSource,
-  readMixed,
   useSources,
 } from "./mixed-read.ts";
 import { RouteLink } from "./route-link.tsx";
@@ -360,20 +359,7 @@ export function MixedList({
   const records = sources.filter((s): s is RecordSource => s.from === "records");
   const [writing, setWriting] = useState<Owing | null>(null);
   const list = useInfiniteQuery({
-    // Under `record.list`, so what a record's write refreshes refreshes this too.
-    queryKey: [
-      "op",
-      "record.list",
-      "mixed",
-      page.key,
-      oldest,
-      sources.map((s) =>
-        s.from === "records" ? [s.info.name, s.filter, s.row.at, fieldsOf(s)] : s.from,
-      ),
-    ],
-    queryFn: ({ pageParam }) => readMixed(sources, pageParam, oldest),
-    initialPageParam: null as Record<string, string> | null,
-    getNextPageParam: (last) => (Object.keys(last.next).length ? last.next : undefined),
+    ...mixedQuery(page, sources),
     // What someone owes, and a message, change by writes of their own: never kept from before.
     refetchOnMount: "always",
   });
@@ -412,10 +398,7 @@ export function MixedList({
           onRetry={() => void list.refetch()}
         />
       ) : list.isPending ? (
-        <div className="grid gap-2" aria-busy="true">
-          <Skeleton className="h-10 w-full" />
-          <Skeleton className="h-64 w-full" />
-        </div>
+        <PageSkeleton shape="table" inPage label={page.label} />
       ) : lines.length ? (
         <>
           <Lines

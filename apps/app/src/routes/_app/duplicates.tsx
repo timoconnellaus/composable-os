@@ -9,7 +9,7 @@ import {
 } from "#/components/duplicates/duplicate-review";
 import { PageCount, PageLayout } from "#/components/layout/page-layout";
 import { opensWith, read } from "#/lib/page-reads";
-import { preloadOp, useOp } from "#/lib/query";
+import { useOp } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/duplicates")({
   staticData: { pageWidth: "narrow", skeleton: "list" },
