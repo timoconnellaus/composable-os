@@ -101,3 +101,10 @@ The release lists a second pack as proved, Leads. Its files needed no change to 
 check, and its runner tests (tools, both automations, parties) pass in the sandbox and in the host.
 Its `convert` tool still saves in separate operations and finishes when it is run again; it does not
 use a unit ([ADR 2601](2601-several-saves-as-one-unit.md)), so it runs the same in both places.
+
+## Amendment (2026-12-27): more packs
+
+These are proved too. Each pack's files are unchanged, and its runner tests pass in the sandbox and in
+the host. None uses a unit.
+
+- Lifecycle: its one automation.
