@@ -31,6 +31,7 @@ import {
 import { InboxTabs } from "#/components/inbox/tabs";
 import { PageLayout } from "#/components/layout/page-layout";
 import { formatDateTime, formatRelative } from "#/lib/format";
+import { opensWith, read, readFirst } from "#/lib/page-reads";
 import { useInfiniteOp, useOp } from "#/lib/query";
 
 type InboxView = "mine" | "unassigned" | "all";
@@ -48,11 +49,22 @@ const STATUS_FILTERS: Record<StatusFilter, { label: string; status: Conversation
 };
 
 export const Route = createFileRoute("/_app/inbox/")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "list" },
   validateSearch: (search: Record<string, unknown>): { view?: InboxView } =>
     VIEWS.includes(search.view as InboxView) && search.view !== "all"
       ? { view: search.view as InboxView }
       : {},
+  loaderDeps: ({ search }) => ({ view: search.view ?? "all" }),
+  loader: (page) =>
+    opensWith(page, [
+      page.context.navPermissions.includes("inbox:read") && read("inbox.categories", {}),
+      page.context.navPermissions.includes("inbox:read") &&
+        readFirst("inbox.list", {
+          view: page.deps.view,
+          status: ["open", "waiting"],
+          limit: 25,
+        }),
+    ]),
   component: InboxPage,
 });
 

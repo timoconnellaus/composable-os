@@ -28,11 +28,19 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { PageLayout, SaveBar } from "#/components/layout/page-layout";
 import { DemoDataCard } from "#/components/settings/demo-data-card";
+import { opensWith, read } from "#/lib/page-reads";
 import { useGlossary } from "#/lib/places";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/general")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "form" },
+  loader: (page) =>
+    opensWith(page, [
+      read("settings.get", {}),
+      read("settings.memberApp", {}),
+      page.context.isAdmin && read("setup.status", {}),
+      page.context.isAdmin && read("demo.status", {}),
+    ]),
   component: GeneralPage,
 });
 

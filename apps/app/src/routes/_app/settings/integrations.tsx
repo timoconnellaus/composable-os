@@ -15,10 +15,21 @@ import { AvailableIntegrations, type CatalogueItem } from "#/components/integrat
 import { type Connection, ConnectionCard } from "#/components/integrations/connection-card";
 import { useConnectFlow } from "#/components/integrations/use-connect";
 import { PageLayout } from "#/components/layout/page-layout";
+import { opensWith, read } from "#/lib/page-reads";
 import { useOp } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/integrations")({
-  staticData: { pageWidth: "standard" },
+  staticData: { pageWidth: "standard", skeleton: "cards" },
+  loader: (page) =>
+    opensWith(page, [
+      read("integration.catalogue", {}),
+      read("connection.list", { scope: "mine", includeDisconnected: false }),
+      read("connection.list", { scope: "org", includeDisconnected: false }),
+      page.context.isAdmin && read("connection.list", { scope: "all", includeDisconnected: false }),
+      page.context.isAdmin && read("customer.settings.get", {}),
+      page.context.isAdmin && read("sync.getSettings", {}),
+      page.context.isAdmin && read("outbound.kinds", {}),
+    ]),
   component: IntegrationsPage,
 });
 

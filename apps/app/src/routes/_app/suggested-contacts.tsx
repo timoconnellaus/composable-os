@@ -26,24 +26,24 @@ import { type FormEvent, useId, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState, ErrorState } from "#/components/empty-state";
 import { PageCount, PageLayout } from "#/components/layout/page-layout";
-import { LaterParts, useCompositeTab } from "#/components/places/later-parts";
+import { LaterParts, laterPartsReads, useCompositeTab } from "#/components/places/later-parts";
 import {
   OrganisationPicker,
   type PickedOrganisation,
 } from "#/components/record/organisation-picker";
 import { jobChangeEvidence } from "#/components/suggestions/evidence";
 import { formatDateTime, formatRelative } from "#/lib/format";
-import { errorMessage, preloadOp, useOp, useOpMutation } from "#/lib/query";
+import { opensWith, read } from "#/lib/page-reads";
+import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/suggested-contacts")({
-  staticData: { pageWidth: "narrow" },
-  // Both lists, read on hover (in the browser): the page opens with them (ADR 1250).
-  loader: async ({ context }) => {
-    await Promise.all([
-      preloadOp(context.queryClient, "suggestedContact.list", { limit: 100 }),
-      preloadOp(context.queryClient, "jobChange.list", { limit: 200 }),
-    ]);
-  },
+  staticData: { pageWidth: "narrow", skeleton: "list" },
+  loader: (page) =>
+    opensWith(page, [
+      read("suggestedContact.list", { limit: 100 }),
+      read("jobChange.list", { limit: 200 }),
+      laterPartsReads(page.context, "suggestedContacts", page.location.pathname),
+    ]),
   component: SuggestedContactsPage,
 });
 

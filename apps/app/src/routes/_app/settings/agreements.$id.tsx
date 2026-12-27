@@ -52,10 +52,19 @@ import {
 } from "#/components/settings/agreement-labels";
 import { formatDateTime } from "#/lib/format";
 import { callOp } from "#/lib/operations";
+import { opensWith, read } from "#/lib/page-reads";
 import { errorMessage, invalidateOps, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/agreements/$id")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "form" },
+  loader: (page) =>
+    opensWith(page, [
+      read("agreement.get", { id: page.params.id }),
+      read("wording.numbers", {}),
+      read("health.questions.get", {}),
+      read("agreement.points", {}),
+      read("agreement.publishPreview", { id: page.params.id }),
+    ]),
   component: AgreementPage,
 });
 

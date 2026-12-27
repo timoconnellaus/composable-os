@@ -30,11 +30,13 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { PageLayout, SaveBar } from "#/components/layout/page-layout";
 import { useBusinessPlace } from "#/lib/business-place";
+import { opensWith, read } from "#/lib/page-reads";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 import { supportedTimeZones } from "#/lib/time-zones";
 
 export const Route = createFileRoute("/_app/settings/automations")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "form" },
+  loader: (page) => opensWith(page, [read("automation.settings", {})]),
   component: AutomationSettingsPage,
 });
 

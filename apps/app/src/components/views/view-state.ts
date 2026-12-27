@@ -181,6 +181,17 @@ const sameSort = (a: Sort, b: Sort) => a.field === b.field && a.direction === b.
 const sameColumns = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((col, i) => col === b[i]);
 
+/** A state from part of one, e.g. what a saved view sets: the rest is the list's defaults. */
+export function wholeState(partial: Partial<ViewState>, defaults: ViewDefaults): ViewState {
+  return {
+    type: partial.type ?? "table",
+    filter: partial.filter,
+    sort: partial.sort ?? defaults.sort,
+    columns: partial.columns ?? [...defaults.columns],
+    layout: partial.layout ?? {},
+  };
+}
+
 /** The search params for a state, leaving out anything equal to the defaults. */
 export function viewStateToSearch(state: ViewState, defaults: ViewDefaults): ViewSearch {
   const search: ViewSearch = {};
@@ -274,13 +285,7 @@ export function useViewState<S extends ViewSearch>({
     setLayout: (layout) => write((current) => ({ ...current, layout })),
     apply: (partial, viewId) =>
       write(
-        () => ({
-          type: partial.type ?? "table",
-          filter: partial.filter,
-          sort: partial.sort ?? defaults.sort,
-          columns: partial.columns ?? [...defaults.columns],
-          layout: partial.layout ?? {},
-        }),
+        () => wholeState(partial, defaults),
         () => viewId,
       ),
     reset: () =>

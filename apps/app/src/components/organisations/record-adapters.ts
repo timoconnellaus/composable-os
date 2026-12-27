@@ -2,6 +2,7 @@
 // cover: its people (current and past affiliations) and its child organisations. Timeline,
 // composer, tasks and history come straight from the generic adapters with
 // `("organisation", id)`.
+import type { CoreInput } from "@composable-os/core";
 import {
   type AdapterResult,
   type AffiliationItem,
@@ -22,13 +23,16 @@ export interface ChildOrganisation {
   primaryDomain: string | null;
 }
 
-/** Live organisations whose parent is `id`. */
-export function useChildOrganisations(id: string): AdapterResult<ChildOrganisation[]> {
-  const query = useOp("organisation.list", {
+export const childOrganisationsInput = (id: string) =>
+  ({
     filter: { field: "parentId", op: "eq", value: id },
     limit: 100,
     fields: ["name", "primaryDomain"],
-  });
+  }) satisfies CoreInput<"organisation.list">;
+
+/** Live organisations whose parent is `id`. */
+export function useChildOrganisations(id: string): AdapterResult<ChildOrganisation[]> {
+  const query = useOp("organisation.list", childOrganisationsInput(id));
   return {
     data: (query.data?.items ?? []).map((o) => ({
       id: o.id,
