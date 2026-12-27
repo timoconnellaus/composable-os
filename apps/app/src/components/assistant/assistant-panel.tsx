@@ -14,7 +14,6 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@composable-os/ui/components/sheet";
-import { useSidebar } from "@composable-os/ui/components/sidebar";
 import { Toggle } from "@composable-os/ui/components/toggle";
 import { useIsMobile } from "@composable-os/ui/hooks/use-mobile";
 import { cn } from "@composable-os/ui/lib/utils";
@@ -276,7 +275,6 @@ function AssistantDock({
   onClose: () => void;
   children: ReactNode;
 }) {
-  const { open: navOpen } = useSidebar();
   const [width, setWidth] = useState(readDockWidth);
   const [dragging, setDragging] = useState(false);
   const ref = useRef<HTMLElement>(null);
@@ -328,7 +326,7 @@ function AssistantDock({
         "relative flex h-full min-h-0 shrink-0 flex-col border-l bg-background pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)]",
         dragging && "select-none",
       )}
-      style={{ width: dockWidthCss(width, navOpen ? "var(--sidebar-width)" : "0px") }}
+      style={{ width: dockWidthCss(width) }}
       onKeyDown={(event) => {
         if (event.key === "Escape" && !event.defaultPrevented) {
           event.preventDefault();

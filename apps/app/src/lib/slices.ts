@@ -1,8 +1,8 @@
-// The frame's reading of the caller's menu (stage 86 Parts B and C, ADR 1080): which slice the page
-// is in, what the top bar's links are with their dots, and what the sidebar lists. All from
-// `places.mine` (the host decides the slices and what each holds for this person) and `today.get`
-// (what waits). Pure, so the rules are tested without a browser; the hooks below read the two
-// answers once, shared with the rest of the app.
+// A page among the caller's slices (ADR 1080): what names a page's elements (ADR 1331) and groups
+// what waits on Today. The menu a person sees is the side menu (ADR 2700, lib/side.ts), not
+// these. All from `places.mine` (the host decides the slices and what each holds for this person)
+// and `today.get` (what waits). Pure, so the rules are tested without a browser; the hooks below
+// read the two answers once, shared with the rest of the app.
 import type { MyPlaces } from "@composable-os/core";
 import { type CosName, cosName } from "@composable-os/ui/lib/cos-name";
 import { useRouterState } from "@tanstack/react-router";
@@ -79,141 +79,7 @@ export function waitingBySlice(
   return out;
 }
 
-/** A link across the top: Today, or a slice. */
-export interface TopLink {
-  key: string;
-  label: string;
-  route: string;
-  current: boolean;
-  /** What waits in a slice: its dot, and the count in its name. */
-  waiting: number;
-  /** Today's count beside its words: what waits for the person's review. */
-  count: number;
-}
-
-/** The route a place opens: its first tab's. */
-export const placeRoute = (place: Place): string => place.tabs[0]?.parts[0]?.route ?? "/";
-
-/**
- * The links across the top: Today, then each slice (its first place's route) in the product's
- * order. None when the person sees fewer than two slices: one slice's menu is the app (U29).
- */
-export function topLinks(
-  menu: SliceMenu,
-  where: SliceWhere | null,
-  waiting: ReadonlyMap<string, number>,
-  reviewCount = 0,
-): TopLink[] {
-  if (menu.slices.length < 2) return [];
-  const byKey = new Map(menu.places.map((p) => [p.key, p]));
-  const links: TopLink[] = [];
-  const landing = menu.landing ? byKey.get(menu.landing) : undefined;
-  if (landing) {
-    links.push({
-      key: landing.key,
-      label: landing.label,
-      route: placeRoute(landing),
-      current: where?.kind === "landing",
-      waiting: 0,
-      count: reviewCount,
-    });
-  }
-  for (const slice of menu.slices) {
-    const first = byKey.get(slice.places[0] ?? "");
-    links.push({
-      key: slice.key,
-      label: slice.label,
-      route: first ? placeRoute(first) : (slice.settingsRoute ?? "/"),
-      current: where?.kind === "slice" && where.slice.key === slice.key,
-      waiting: waiting.get(slice.key) ?? 0,
-      count: 0,
-    });
-  }
-  return links;
-}
-
-/** One entry of the sidebar: a place, or a slice's settings link. */
-export interface SidebarEntry {
-  key: string;
-  label: string;
-  /** A lucide icon name (a settings link's is `settings`). */
-  icon: string | null;
-  route: string;
-  active: boolean;
-  /** The place it opens, or null for a settings link. */
-  place: Place | null;
-  testId: string;
-}
-
-export interface SidebarModel {
-  /** The open slice's menu: its places, then its settings link; with one slice, Today first. */
-  own: SidebarEntry[];
-  /** The places across every slice, under "Across the business". */
-  across: SidebarEntry[];
-  /** No slices: the places are one flat menu (`own`), as before stage 86. */
-  flat: boolean;
-}
-
-/**
- * What the sidebar lists for the page at `where` (stage 86 Part C): the open slice's places and its
- * settings link, then the places across. On Today, or a page across, the places across only. A
- * person who sees one slice has no links across the top, so their sidebar is Today, that slice's
- * menu and the places across. A product without slices: every place, flat, as before.
- */
-export function sidebarModel(menu: SliceMenu, where: SliceWhere | null): SidebarModel {
-  const byKey = new Map(menu.places.map((p) => [p.key, p]));
-  const here = where && "place" in where ? where.place?.key : undefined;
-  const entry = (place: Place): SidebarEntry => ({
-    key: place.key,
-    label: place.label,
-    icon: place.icon,
-    route: placeRoute(place),
-    active: here === place.key,
-    place,
-    testId: `place-nav-${place.key}`,
-  });
-  const placesOf = (keys: readonly string[]) =>
-    keys.map((k) => byKey.get(k)).filter((p): p is Place => p !== undefined);
-  if (menu.slices.length === 0) {
-    return { own: menu.places.map(entry), across: [], flat: true };
-  }
-  const settingsOf = (slice: MySlice): SidebarEntry[] =>
-    slice.settingsRoute
-      ? [
-          {
-            key: `${slice.key}:settings`,
-            label: slice.settingsLabel,
-            icon: "settings",
-            route: slice.settingsRoute,
-            active:
-              where?.kind === "slice" && where.slice.key === slice.key && where.at === "settings",
-            place: null,
-            testId: `slice-settings-${slice.key}`,
-          },
-        ]
-      : [];
-  const across = placesOf(menu.across).map(entry);
-  if (menu.slices.length === 1) {
-    const slice = menu.slices[0] as MySlice;
-    return {
-      own: [
-        ...placesOf(menu.landing ? [menu.landing] : []).map(entry),
-        ...placesOf(slice.places).map(entry),
-        ...settingsOf(slice),
-      ],
-      across,
-      flat: false,
-    };
-  }
-  if (where?.kind !== "slice") return { own: [], across, flat: false };
-  return {
-    own: [...placesOf(where.slice.places).map(entry), ...settingsOf(where.slice)],
-    across,
-    flat: false,
-  };
-}
-
-/** `today.get`, shared by Today and the dots across the top: read again every minute and on focus. */
+/** `today.get`, shared by what shows it: read again every minute and on focus. */
 export function useToday() {
   return useOp("today.get", {}, { refetchOnWindowFocus: true, refetchInterval: 60_000 });
 }

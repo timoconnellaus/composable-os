@@ -56,10 +56,10 @@ import { screenNameOf, useSliceWhere, useToday, waitingBySlice } from "#/lib/sli
 // own context: the frame's words reach both.
 import { PageFrameContext as BlockPageFrameContext } from "../../../../../blocks/ui-page-layout/page-layout.tsx";
 import { HrefLink } from "../href-link.tsx";
+import type { Badge } from "../places/place-badges.ts";
 import { useProductName } from "../product-name.ts";
 import { MenuLink } from "./menu-link.tsx";
 import { PageViews } from "./page-views.tsx";
-import type { Badge } from "./slice-frame.tsx";
 
 const MENU_ID = "phone-menu";
 const FOOT_MENU = cosName("part", "foot-menu");

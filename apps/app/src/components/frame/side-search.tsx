@@ -1,4 +1,4 @@
-// Search with the one side menu (ADR 2700, U16): one box over everything the person may open. What
+// Search (ADR 2700, U16): one box over everything the person may open. What
 // is found, in order: people and other records, pages, settings, then something to add and the
 // app's own pages no menu holds. A page is found by its name, its area and the names it had before.
 // Each result says where it lives. Empty, it lists what was opened lately on this page.
@@ -37,7 +37,7 @@ import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { moveState, openedLately } from "#/lib/back-trail";
 import { olderNames } from "#/lib/nav-unplaced";
 import { placeIcon } from "#/lib/places";
-import type { SearchAdapter, SearchHit } from "#/lib/search-adapter";
+import type { HighlightSegment, SearchAdapter, SearchHit } from "#/lib/search-adapter";
 import {
   areaAt,
   areaOfRecord,
@@ -51,7 +51,6 @@ import {
 } from "#/lib/side";
 import { useDebounced } from "#/lib/use-debounced";
 import type { CreateKind } from "../app-commands.tsx";
-import { Highlighted } from "../command-palette.tsx";
 import { Searching } from "../searching.tsx";
 
 /** As many as are shown; records leave room for a page of the same name. */
@@ -69,6 +68,28 @@ const people = (hits: readonly SearchHit[]) => [
   ...hits.filter((h) => h.object === "person"),
   ...hits.filter((h) => h.object !== "person"),
 ];
+
+/** Highlighted text from search segments: matching words in <mark>, never raw HTML. */
+function Highlighted({ segments }: { segments: HighlightSegment[] }) {
+  return (
+    <>
+      {segments.map((segment, i) =>
+        segment.match ? (
+          <mark
+            // biome-ignore lint/suspicious/noArrayIndexKey: segments are positional and static
+            key={i}
+            className="rounded-sm bg-yellow-200/70 px-0.5 text-inherit dark:bg-yellow-500/30"
+          >
+            {segment.text}
+          </mark>
+        ) : (
+          // biome-ignore lint/suspicious/noArrayIndexKey: segments are positional and static
+          <span key={i}>{segment.text}</span>
+        ),
+      )}
+    </>
+  );
+}
 
 function Row({
   value,

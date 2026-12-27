@@ -246,8 +246,8 @@ const placesOut = z.object({
    */
   leftOut: z.array(z.string()),
   /**
-   * The one side menu (ADR 2700), for a business whose switch is on: `places` arranged into areas
-   * and pages, opening nothing they do not. Absent while the switch is off.
+   * The one side menu (ADR 2700): `places` arranged into areas and pages, opening nothing they do
+   * not. Absent for anyone but a person.
    */
   side: sideOut.optional(),
 });
@@ -568,12 +568,11 @@ export const placesMine = defineOperation({
     const isAdmin = ctx.user.role === "admin" && !packRole;
     const places = buildPlaces({ menu, role, packRole, offers });
     const platform = buildPlatform(menu, isAdmin, ai);
-    const sideMenu = menu?.sideMenu;
     // A manager is a member with more granted (ADR 2461): the side menu may arrange theirs its own way.
     const manager =
       !packRole &&
       ctx.user.role === "member" &&
-      sideMenu?.roles[SIDE_MANAGER] !== undefined &&
+      menu?.sideMenu?.roles[SIDE_MANAGER] !== undefined &&
       (await isManager(ctx.db, ctx.user.id));
     return {
       preset: product?.id ?? null,
@@ -584,29 +583,25 @@ export const placesMine = defineOperation({
       settings: business,
       platform,
       leftOut: pagesLeftOut(menu, ai),
-      ...(menu && sideMenu
-        ? {
-            side: buildSideMenu({
-              menu: { ...menu, sideMenu },
-              role: manager ? SIDE_MANAGER : role,
-              packRole,
-              offers,
-              places,
-              settings: business,
-              platform,
-              isAdmin,
-              mayCreate: (what) => {
-                const own = CREATES[what as keyof typeof CREATES];
-                return own
-                  ? personMayCall(own as AnyOperation, ctx.user, rights)
-                  : personMayCall(recordCreate as AnyOperation, ctx.user, rights, {
-                      object: what,
-                      values: {},
-                    });
-              },
-            }),
-          }
-        : {}),
+      side: buildSideMenu({
+        menu,
+        role: manager ? SIDE_MANAGER : role,
+        packRole,
+        offers,
+        places,
+        settings: business,
+        platform,
+        isAdmin,
+        mayCreate: (what) => {
+          const own = CREATES[what as keyof typeof CREATES];
+          return own
+            ? personMayCall(own as AnyOperation, ctx.user, rights)
+            : personMayCall(recordCreate as AnyOperation, ctx.user, rights, {
+                object: what,
+                values: {},
+              });
+        },
+      }),
     };
   },
 });

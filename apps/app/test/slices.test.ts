@@ -1,16 +1,8 @@
-// Stage 86 Part C (ADR 1080): the frame's reading of the caller's menu: which slice a page is in,
-// the links across the top with their dots, and what the sidebar lists, for a menu with slices, a
-// person who sees one slice (no links, U29) and a product without slices.
+// A page among the caller's slices (stage 86, ADR 1080): which slice a page is in, and what waits in
+// each.
 import { describe, expect, it } from "vitest";
 import { type Place, whereIs } from "../src/lib/places.ts";
-import {
-  type MySlice,
-  type SliceMenu,
-  sidebarModel,
-  sliceAt,
-  topLinks,
-  waitingBySlice,
-} from "../src/lib/slices.ts";
+import { type MySlice, type SliceMenu, sliceAt, waitingBySlice } from "../src/lib/slices.ts";
 
 const place = (key: string, label: string, ...routes: string[]): Place => ({
   key,
@@ -84,19 +76,8 @@ describe("where a page is among the slices", () => {
   });
 });
 
-describe("the links across the top", () => {
-  it("are Today, then each slice opening its first place, the open one current", () => {
-    const links = topLinks(GYM, at(GYM, "/x/bookings.booking"), new Map(), 2);
-    expect(links.map((l) => [l.label, l.route, l.current])).toEqual([
-      ["Today", "/", false],
-      ["Classes", "/s/bookings/timetable", true],
-      ["Members", "/people", false],
-    ]);
-    // Today carries what waits for review.
-    expect(links[0]?.count).toBe(2);
-  });
-
-  it("carry a dot where a slice's pack has something that needs attention", () => {
+describe("what waits in each slice", () => {
+  it("is what needs attention in the slice's packs", () => {
     const waiting = waitingBySlice(
       [
         { key: "bookings.fullClasses", state: "attention", format: "count", value: 3 },
@@ -113,54 +94,5 @@ describe("the links across the top", () => {
       ["classes", 3],
       ["members", 1],
     ]);
-    const links = topLinks(GYM, null, waiting);
-    expect(links.map((l) => l.waiting)).toEqual([0, 3, 1]);
-  });
-
-  it("are none for a person who sees one slice, or a product without slices (U29)", () => {
-    const coach: SliceMenu = { ...GYM, slices: [GYM.slices[0] as MySlice] };
-    expect(topLinks(coach, null, new Map())).toEqual([]);
-    expect(topLinks({ ...GYM, landing: null, slices: [], across: [] }, null, new Map())).toEqual(
-      [],
-    );
-  });
-});
-
-describe("the sidebar", () => {
-  const labels = (entries: { label: string }[]) => entries.map((e) => e.label);
-
-  it("is the open slice's places and its settings link, then the places across", () => {
-    const model = sidebarModel(GYM, at(GYM, "/s/bookings/timetable"));
-    expect(labels(model.own)).toEqual(["Timetable", "Bookings", "Classes settings"]);
-    expect(model.own.map((e) => e.active)).toEqual([true, false, false]);
-    expect(labels(model.across)).toEqual(["People", "Settings"]);
-    expect(model.flat).toBe(false);
-    // On its settings page, the settings link is the current one.
-    const settings = sidebarModel(GYM, at(GYM, "/settings/business/classes"));
-    expect(settings.own.map((e) => e.active)).toEqual([false, false, true]);
-    // A slice with no settings the person may read has no link.
-    expect(labels(sidebarModel(GYM, at(GYM, "/people")).own)).toEqual(["Members"]);
-  });
-
-  it("is the places across only on Today and on a page across", () => {
-    expect(sidebarModel(GYM, at(GYM, "/")).own).toEqual([]);
-    expect(sidebarModel(GYM, at(GYM, "/activity")).own).toEqual([]);
-    expect(labels(sidebarModel(GYM, at(GYM, "/")).across)).toEqual(["People", "Settings"]);
-  });
-
-  it("is Today and the one slice's menu for a person who sees one slice", () => {
-    const coach: SliceMenu = { ...GYM, slices: [GYM.slices[0] as MySlice], across: ["people"] };
-    const model = sidebarModel(coach, at(coach, "/"));
-    expect(labels(model.own)).toEqual(["Today", "Timetable", "Bookings", "Classes settings"]);
-    expect(model.own[0]?.active).toBe(true);
-    expect(labels(model.across)).toEqual(["People"]);
-  });
-
-  it("is every place, flat, for a product without slices", () => {
-    const flat: SliceMenu = { ...GYM, landing: null, slices: [], across: [] };
-    const model = sidebarModel(flat, at(flat, "/people"));
-    expect(model.flat).toBe(true);
-    expect(labels(model.own)).toEqual(GYM.places.map((p) => p.label));
-    expect(model.across).toEqual([]);
   });
 });

@@ -1,4 +1,4 @@
-// The way back from a record (ADR 2700): with the one side menu on, a record's back link names
+// The way back from a record (ADR 2700): a record's back link names
 // where the person came from ("‹ Classes", "‹ Sam Okafor") rather than always its own list.
 //
 // The way back is kept per history entry (as the scroll positions are, scroll-memory.ts), in this
@@ -139,13 +139,13 @@ export function useTrail(): readonly Step[] {
 }
 
 /**
- * The way back with the one side menu on: where the person came from, else the page's own way back
- * by the menu's words for it. Null when the menu is off: the page draws its own, as before.
+ * The way back: where the person came from, else the page's own way back by the menu's words for it.
+ * Null until the menu is read: the page draws its own.
  */
 export function useWayBack(own: () => Step | null): Step | null {
   const side = useSide();
   const trail = useTrail();
-  if (!side || side === "loading") return null;
+  if (!side) return null;
   const last = trail.at(-1);
   if (last) return last;
   const step = own();
