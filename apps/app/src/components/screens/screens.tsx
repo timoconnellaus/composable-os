@@ -297,8 +297,11 @@ export function ScreenView({
   screen,
   recordId,
   viewer,
+  page,
 }: {
   screen: MyScreen;
+  /** It is the whole page, not a part of another: its skeleton is as long as a page. */
+  page?: boolean;
   /**
    * The record a record screen is shown on, or the one of its own records another screen has open
    * (`?record=`); absent when opened from the navigation.
@@ -313,6 +316,7 @@ export function ScreenView({
       screen={screen}
       {...(recordId ? { recordId } : {})}
       {...(viewer ? { viewer } : {})}
+      {...(page ? { page } : {})}
     />
   );
 }
@@ -430,14 +434,19 @@ function screenProps(
 }
 
 /** Loads the screen's code, then what it reads, found by drawing it in memory (ADR 2900). */
-async function fetchScreen(drawing: Drawing, queryClient: QueryClient): Promise<QueryKey[]> {
+async function fetchScreen(
+  drawing: Drawing,
+  queryClient: QueryClient,
+  found: (key: QueryKey) => void,
+): Promise<void> {
   const { pack, key } = drawing.screen;
   const loaded = (await loadScreenCode(pack, key)) as Loaded | null;
-  if (!loaded) return [];
+  if (!loaded) return;
   const hooks = screenHooks(loaded, `${pack}/${key}`, queryClient);
-  return fetchReads(
+  await fetchReads(
     queryClient,
     createElement(loaded.Component, screenProps(loaded, hooks, drawing, queryClient)),
+    found,
   );
 }
 
@@ -464,7 +473,7 @@ export async function prepareScreen(
   await preloadScreen(screen.pack, screen.key);
   if (screen.pack === "core") return;
   const scope = `${screen.pack}/${screen.key}`;
-  const fetch = () =>
+  const fetch = (found: (key: QueryKey) => void) =>
     fetchScreen(
       {
         screen,
@@ -475,6 +484,7 @@ export async function prepareScreen(
         go: () => undefined,
       },
       queryClient,
+      found,
     );
   const id = openingId(scope, recordId);
   if (ahead) openScreens(queryClient).openAhead(id, scope, fetch);
@@ -485,8 +495,11 @@ function PackScreenView({
   screen,
   recordId,
   viewer,
+  page,
 }: {
   screen: MyScreen;
+  /** It is the whole page, not a part of another: its skeleton is as long as a page. */
+  page?: boolean;
   recordId?: string;
   viewer?: ScreenViewer;
 }) {
@@ -512,7 +525,7 @@ function PackScreenView({
       viewer: reader,
       basicsOnly,
       words,
-      go: (href) => void navigate({ to: href }),
+      go: (href) => void navigate({ href }),
     }),
     [screen, recordId, reader, basicsOnly, words, navigate],
   );
@@ -531,7 +544,9 @@ function PackScreenView({
       loadScreenCode(latest.current.screen.pack, latest.current.screen.key)
         .then((loaded) => {
           if (!loaded) throw new Error("not in this build");
-          return screens.open(id, scope, () => fetchScreen(latest.current, queryClient));
+          return screens.open(id, scope, (found) =>
+            fetchScreen(latest.current, queryClient, found),
+          );
         })
         .then(
           () => live && setReady(true),
@@ -574,7 +589,11 @@ function PackScreenView({
     return inHeader ? (
       <Skeleton className="h-9 w-28" aria-busy="true" />
     ) : (
-      <PageSkeleton shape={screenSkeleton(screen.pack, screen.key)} label={screen.label} />
+      <PageSkeleton
+        shape={screenSkeleton(screen.pack, screen.key)}
+        label={screen.label}
+        inPage={!page}
+      />
     );
   }
   const Screen = loaded.Component;

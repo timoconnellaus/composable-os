@@ -28,10 +28,13 @@ export type SkeletonShape = (typeof SKELETON_SHAPES)[number];
 
 const times = (n: number) => Array.from({ length: n }, (_, i) => i);
 
-function Board() {
+/** `inPage`: drawn inside another page, so with fewer lines. */
+type Drawn = { inPage: boolean };
+
+function Board({ inPage }: Drawn) {
   return (
     <div className="flex items-start gap-3 overflow-hidden">
-      {[4, 3, 5, 2, 3].map((cards, column) => (
+      {(inPage ? [2, 1, 2, 1, 1] : [4, 3, 5, 2, 3]).map((cards, column) => (
         <div
           // biome-ignore lint/suspicious/noArrayIndexKey: a fixed drawing, never reordered.
           key={column}
@@ -51,7 +54,7 @@ function Board() {
   );
 }
 
-function Rows({ rows = 10 }: { rows?: number }) {
+function Rows({ rows }: { rows: number }) {
   return (
     <div className="overflow-hidden rounded-md border">
       <div className="flex h-10 items-center gap-6 border-b px-3">
@@ -70,16 +73,16 @@ function Rows({ rows = 10 }: { rows?: number }) {
   );
 }
 
-function Table() {
+function Table({ inPage }: Drawn) {
   return (
     <div className="grid gap-4">
-      <Skeleton className="h-9 w-56 max-w-full" />
-      <Rows />
+      {inPage ? null : <Skeleton className="h-9 w-56 max-w-full" />}
+      <Rows rows={inPage ? 3 : 10} />
     </div>
   );
 }
 
-function Calendar() {
+function Calendar({ inPage }: Drawn) {
   return (
     <div className="grid gap-4">
       <div className="flex gap-2">
@@ -90,7 +93,7 @@ function Calendar() {
         {times(7).map((day) => (
           <div key={day} className={cn("grid content-start gap-2", day > 1 && "max-md:hidden")}>
             <Skeleton className="h-5 w-16" />
-            {times(3 + (day % 3)).map((entry) => (
+            {times(inPage ? 1 : 3 + (day % 3)).map((entry) => (
               <Skeleton key={entry} className="h-16 w-full" />
             ))}
           </div>
@@ -100,10 +103,10 @@ function Calendar() {
   );
 }
 
-function Fields() {
+function Fields({ inPage }: Drawn) {
   return (
     <div className="grid gap-6">
-      {times(6).map((field) => (
+      {times(inPage ? 3 : 6).map((field) => (
         <div key={field} className="grid gap-2">
           <Skeleton className="h-4 w-32" />
           <Skeleton className="h-9 w-full" />
@@ -113,10 +116,10 @@ function Fields() {
   );
 }
 
-function List() {
+function List({ inPage }: Drawn) {
   return (
     <div className="grid divide-y">
-      {times(8).map((line) => (
+      {times(inPage ? 3 : 8).map((line) => (
         <div key={line} className="flex items-center gap-3 py-3">
           <Skeleton className="size-9 shrink-0 rounded-full" />
           <div className="grid flex-1 gap-1.5">
@@ -129,7 +132,7 @@ function List() {
   );
 }
 
-function RecordPage() {
+function RecordPage({ inPage }: Drawn) {
   return (
     <div className="grid gap-4">
       <div className="grid gap-3 rounded-lg border p-4">
@@ -143,15 +146,15 @@ function RecordPage() {
           ))}
         </div>
       </div>
-      <Rows rows={5} />
+      {inPage ? null : <Rows rows={5} />}
     </div>
   );
 }
 
-function Cards() {
+function Cards({ inPage }: Drawn) {
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {times(6).map((card) => (
+      {times(inPage ? 3 : 6).map((card) => (
         <div key={card} className="grid content-start gap-3 rounded-lg border p-4">
           <Skeleton className="h-5 w-1/2" />
           <Skeleton className="h-4 w-full" />
@@ -162,7 +165,7 @@ function Cards() {
   );
 }
 
-const SHAPES: Readonly<Record<SkeletonShape, () => React.ReactNode>> = {
+const SHAPES: Readonly<Record<SkeletonShape, (props: Drawn) => React.ReactNode>> = {
   board: Board,
   table: Table,
   calendar: Calendar,
@@ -175,12 +178,15 @@ const SHAPES: Readonly<Record<SkeletonShape, () => React.ReactNode>> = {
 export function PageSkeleton({
   shape,
   label,
+  inPage = false,
   className,
   ...props
 }: Omit<ComponentProps<"div">, "children"> & {
   shape: SkeletonShape;
   /** What is coming, for a screen reader: "Enquiries". */
   label?: string;
+  /** Drawn inside another page (a card on Today, a record's tab), so shorter. */
+  inPage?: boolean;
 }) {
   const Shape = SHAPES[shape];
   return (
@@ -194,7 +200,7 @@ export function PageSkeleton({
       {...props}
     >
       <div aria-hidden="true">
-        <Shape />
+        <Shape inPage={inPage} />
       </div>
     </div>
   );

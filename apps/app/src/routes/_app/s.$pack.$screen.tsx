@@ -36,16 +36,20 @@ export const Route = createFileRoute("/_app/s/$pack/$screen")({
   // The list of the person's screens (cached, ADR 1250), the screen's code and what it reads
   // (ADR 2900), on hover and focus and as it opens: the screen opens finished, or as its skeleton
   // while this waits. What it read is forgotten when it closes (ADR 0660).
-  loader: async ({ context, params, deps, cause }) => {
-    const mine = await readMyScreens(context.queryClient, context.user.id);
-    const screen = mine.screens.find((s) => s.pack === params.pack && s.key === params.screen);
-    if (!screen || !isBuiltScreen(params.pack, params.screen)) return;
-    await prepareScreen(context.queryClient, screen, {
-      reader: context,
-      words: mine.words,
-      ...(deps.record ? { recordId: deps.record } : {}),
-      ahead: cause === "preload",
-    });
+  loader: {
+    // Opened again, the page waits for its data as it did the first time, as its skeleton.
+    staleReloadMode: "blocking",
+    handler: async ({ context, params, deps, cause }) => {
+      const mine = await readMyScreens(context.queryClient, context.user.id);
+      const screen = mine.screens.find((s) => s.pack === params.pack && s.key === params.screen);
+      if (!screen || !isBuiltScreen(params.pack, params.screen)) return;
+      await prepareScreen(context.queryClient, screen, {
+        reader: context,
+        words: mine.words,
+        ...(deps.record ? { recordId: deps.record } : {}),
+        ahead: cause === "preload",
+      });
+    },
   },
   component: ScreenPage,
 });
@@ -88,6 +92,7 @@ function ScreenPage() {
         <ScreenView
           key={`${pack}/${screen}/${record ?? ""}`}
           screen={found}
+          page
           {...(record ? { recordId: record } : {})}
         />
       </div>

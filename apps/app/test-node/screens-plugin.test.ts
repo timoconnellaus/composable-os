@@ -23,6 +23,7 @@ import {
   resolveScreens,
   resolveView,
   SCREENS_MODULE,
+  serverRegistrySource,
   viewsSource,
 } from "../screens-plugin.ts";
 
@@ -227,6 +228,17 @@ describe("the screens registry (ADR 0660)", () => {
     expect(width("rostering/settings")).toBe("narrow");
     for (const s of screens) expect(["wide", "standard", "narrow"], s.key).toContain(s.width);
     expect(registrySource(screens)).toContain('"bookings/timetable":"wide"');
+  });
+
+  it("tells the server how each screen's page waits, and gives it no screen's code (ADR 2900)", async () => {
+    const screens = await resolveScreens(ROOT);
+    const server = serverRegistrySource(screens);
+    expect(server).not.toContain("import(");
+    const line = (source: string, name: string) =>
+      source.split("\n").find((l) => l.startsWith(`export const ${name} =`));
+    for (const name of ["OWN_HEADER", "SCREEN_WIDTHS", "SCREEN_SKELETONS", "SCREEN_BLOCKS"]) {
+      expect(line(server, name), name).toBe(line(registrySource(screens), name));
+    }
   });
 
   it("the admin's source names no pack: the registry is generated (criterion 10)", () => {

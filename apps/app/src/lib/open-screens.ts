@@ -11,12 +11,17 @@ import { forgetScreen } from "./staff-client.ts";
 /** A slow read never keeps a screen from being shown: it opens after this with what has come. */
 const OPEN_AFTER_MS = 8_000;
 
+/** Fetches a screen's reads, naming each before it is sent. */
+type Fetch = (found: (key: QueryKey) => void) => Promise<void>;
+
 interface Opening {
   scope: string;
-  /** The hashes of what was fetched for it. */
+  /** The hashes of what is read for it, noted before each is sent. */
   keys: Set<string>;
-  /** Fetching, or null when it is here. */
+  /** Its reads on their way, or null. */
   coming: Promise<void> | null;
+  /** Its reads were fetched: it opens finished. A screen can be on the page before they are. */
+  fetched: boolean;
   /** How many times it is on the page now. */
   shown: number;
   timer?: ReturnType<typeof setTimeout>;
@@ -32,37 +37,37 @@ export class OpenScreens {
   /** Whether the screen's data is here, so it opens finished. */
   ready(id: string): boolean {
     const opening = this.openings.get(id);
-    return Boolean(opening && !opening.coming);
+    return Boolean(opening?.fetched);
   }
 
   /** Fetches the screen's data, once however often it is asked for. */
-  open(id: string, scope: string, fetch: () => Promise<QueryKey[]>): Promise<void> {
-    const held = this.openings.get(id);
-    if (held?.coming) return held.coming;
-    if (held?.shown) return Promise.resolve();
-    clearTimeout(held?.timer);
-    const opening: Opening = { scope, keys: held?.keys ?? new Set(), coming: null, shown: 0 };
-    this.openings.set(id, opening);
+  open(id: string, scope: string, fetch: Fetch): Promise<void> {
+    const opening = this.opening(id, scope);
+    if (opening.coming) return opening.coming;
+    if (opening.fetched) {
+      // Fetched on hover: held until the page is drawn, which asks again for what is stale by then.
+      if (!opening.shown) this.forgetLater(id, HOLD_MS);
+      return Promise.resolve();
+    }
+    clearTimeout(opening.timer);
     let late: ReturnType<typeof setTimeout>;
-    const done = fetch().then(
-      (keys) => {
-        for (const key of keys) opening.keys.add(hashKey(key));
-      },
-      () => undefined,
-    );
+    const done = fetch((key) => opening.keys.add(hashKey(key))).catch(() => undefined);
     const limit = new Promise<void>((resolve) => {
       late = setTimeout(resolve, OPEN_AFTER_MS);
     });
     opening.coming = Promise.race([done, limit]).then(() => {
       clearTimeout(late);
       opening.coming = null;
-      if (!opening.shown) this.forgetLater(id, HOLD_MS);
+      opening.fetched = true;
+      // Closed before its reads came: another opening may stand in its place.
+      if (!opening.shown && this.openings.get(id) === opening) this.forgetLater(id, HOLD_MS);
     });
     return opening.coming;
   }
 
   /** The same for a link hovered or focused: one at a time, and the last one asked for is next. */
-  openAhead(id: string, scope: string, fetch: () => Promise<QueryKey[]>): void {
+  openAhead(id: string, scope: string, fetch: Fetch): void {
+    if (this.ready(id)) return;
     const run = () => this.open(id, scope, fetch);
     if (this.ahead) {
       this.waiting = run;
@@ -80,8 +85,7 @@ export class OpenScreens {
 
   /** The screen is on the page; the answer is called when it leaves. */
   show(id: string, scope: string): () => void {
-    const opening = this.openings.get(id) ?? { scope, keys: new Set(), coming: null, shown: 0 };
-    this.openings.set(id, opening);
+    const opening = this.opening(id, scope);
     clearTimeout(opening.timer);
     opening.shown += 1;
     return () => {
@@ -89,6 +93,15 @@ export class OpenScreens {
       // After this turn: React may take it away and put it straight back.
       if (!opening.shown) this.forgetLater(id, 0);
     };
+  }
+
+  private opening(id: string, scope: string): Opening {
+    let opening = this.openings.get(id);
+    if (!opening) {
+      opening = { scope, keys: new Set(), coming: null, fetched: false, shown: 0 };
+      this.openings.set(id, opening);
+    }
+    return opening;
   }
 
   private forgetLater(id: string, ms: number): void {
@@ -105,9 +118,7 @@ export class OpenScreens {
         opening.scope,
         others.length
           ? (query) =>
-              query.getObserversCount() > 0 ||
-              query.state.fetchStatus === "fetching" ||
-              others.some((o) => o.keys.has(query.queryHash))
+              query.getObserversCount() > 0 || others.some((o) => o.keys.has(query.queryHash))
           : undefined,
       );
     }, ms);

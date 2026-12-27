@@ -717,7 +717,7 @@
     "skin": "web",
     "width": 1280,
     "height": 535,
-    "fingerprint": "30b51c6244d1ccc5"
+    "fingerprint": "d955a988abab7227"
   },
   "pipelines-campaigns": {
     "skin": "web",
@@ -1340,8 +1340,8 @@
   "ui-page-skeleton": {
     "skin": "web",
     "width": 1100,
-    "height": 3499,
-    "fingerprint": "cd68d3934128c140"
+    "height": 3721,
+    "fingerprint": "cf6e54023f0bf19a"
   },
   "ui-paper": {
     "skin": "web",

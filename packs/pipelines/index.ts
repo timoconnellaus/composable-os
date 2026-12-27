@@ -397,7 +397,7 @@ export default defineExtension({
       block: "pipelines-setup",
       export: "PipelinesSetup",
       width: "standard",
-      skeleton: "form",
+      skeleton: "list",
       opens: ["pipelines", "pipelineSave"],
     },
     followUps: {

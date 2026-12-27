@@ -1,6 +1,6 @@
 // Getting the page behind a link ready before it is followed, for a link whose address is known
 // only at run time (HrefLink). The router's own Link does this itself, after the same wait.
-import { useRouter } from "@tanstack/react-router";
+import { type AnyRouter, useRouter } from "@tanstack/react-router";
 import { useEffect, useMemo } from "react";
 
 /**
@@ -9,6 +9,15 @@ import { useEffect, useMemo } from "react";
  */
 export const PRELOAD_DELAY_MS = 100;
 
+/** Fetches the code and data of the page at `href`: its path, and what its address asks for. */
+export async function preloadPage(router: AnyRouter, href: string | undefined): Promise<void> {
+  // An address of the app only: never a mail or phone link, nor another site.
+  if (!href?.startsWith("/") || href.startsWith("//")) return;
+  // `href` decides, and its search is read; `to` takes a path only, and would read `?record=` as part
+  // of it (its type asks for one). A page that cannot be fetched ahead opens as it would have.
+  await router.preloadRoute({ to: ".", href }).catch(() => undefined);
+}
+
 export function usePreloadHref(href: string | undefined) {
   const router = useRouter();
   const preload = useMemo(() => {
@@ -16,10 +25,7 @@ export function usePreloadHref(href: string | undefined) {
     const cancel = () => clearTimeout(timer);
     const now = () => {
       cancel();
-      // An address of the app only: never a mail or phone link, nor another site.
-      if (!href?.startsWith("/") || href.startsWith("//")) return;
-      // A page that cannot be fetched ahead opens as it would have.
-      void router.preloadRoute({ to: href }).catch(() => undefined);
+      void preloadPage(router, href);
     };
     const soon = () => {
       cancel();

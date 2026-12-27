@@ -11,6 +11,7 @@ export function HrefLink({
   onMouseEnter,
   onMouseLeave,
   onFocus,
+  onBlur,
   onTouchStart,
   ...props
 }: ComponentProps<"a">) {
@@ -31,6 +32,10 @@ export function HrefLink({
       onFocus={(event) => {
         onFocus?.(event);
         preload.soon();
+      }}
+      onBlur={(event) => {
+        onBlur?.(event);
+        preload.cancel();
       }}
       onTouchStart={(event) => {
         onTouchStart?.(event);

@@ -8,6 +8,7 @@ export default function Preview() {
       {SKELETON_SHAPES.map((shape) => (
         <PageSkeleton key={shape} shape={shape} label={shape} />
       ))}
+      <PageSkeleton shape="list" label="in another page" inPage />
     </div>
   );
 }

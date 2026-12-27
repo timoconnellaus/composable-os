@@ -1,7 +1,13 @@
 // What a pack's screen reads is found by drawing it in memory (ADR 2900, src/lib/screen-reads.ts),
 // and is held and forgotten by src/lib/open-screens.ts.
-import { QueryClient, skipToken, useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { createElement, useEffect } from "react";
+import {
+  QueryClient,
+  type QueryKey,
+  skipToken,
+  useInfiniteQuery,
+  useQuery,
+} from "@tanstack/react-query";
+import { createElement, type ReactElement, useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OpenScreens } from "../src/lib/open-screens.ts";
 import { fetchReads, HOLD_MS } from "../src/lib/screen-reads.ts";
@@ -64,14 +70,18 @@ function Stops({ read }: { read: Reads }): never {
   throw new Error("needs the page");
 }
 
+/** Fetches a screen's reads, and the names of those it found. */
+async function found(queryClient: QueryClient, screen: ReactElement) {
+  const keys: QueryKey[] = [];
+  await fetchReads(queryClient, screen, (key) => keys.push(key));
+  return keys;
+}
+
 describe("finding what a screen reads", () => {
   it("fetches its reads, then the ones that need their answers", async () => {
     const sent: string[] = [];
     const queryClient = client();
-    const keys = await fetchReads(
-      queryClient,
-      createElement(BoardAndOwner, { read: reader(sent) }),
-    );
+    const keys = await found(queryClient, createElement(BoardAndOwner, { read: reader(sent) }));
     expect(sent).toEqual(["board", "person ana"]);
     expect(keys.map((key) => key[2])).toEqual(["board", "person ana"]);
     expect(queryClient.getQueryData(["screen", "gym/board", "board"])).toEqual({ owner: "ana" });
@@ -81,7 +91,7 @@ describe("finding what a screen reads", () => {
     const sent: string[] = [];
     const ran = vi.fn();
     expect(
-      await fetchReads(client(), createElement(NothingToRead, { read: reader(sent), ran })),
+      await found(client(), createElement(NothingToRead, { read: reader(sent), ran })),
     ).toEqual([]);
     expect(sent).toEqual([]);
     expect(ran).not.toHaveBeenCalled();
@@ -89,7 +99,7 @@ describe("finding what a screen reads", () => {
 
   it("fetches the first page of a list read page by page", async () => {
     const queryClient = client();
-    await fetchReads(queryClient, createElement(Pages));
+    await found(queryClient, createElement(Pages));
     expect(queryClient.getQueryData(["screen", "gym/list"])).toEqual({
       pages: ["page 1"],
       pageParams: [1],
@@ -98,13 +108,13 @@ describe("finding what a screen reads", () => {
 
   it("leaves a read that fails to the screen, and asks once", async () => {
     const asked = vi.fn();
-    await fetchReads(client(), createElement(Refused, { asked }));
+    await found(client(), createElement(Refused, { asked }));
     expect(asked).toHaveBeenCalledTimes(1);
   });
 
   it("still fetches what a screen asked for before it stopped", async () => {
     const sent: string[] = [];
-    await fetchReads(client(), createElement(Stops, { read: reader(sent) }));
+    await found(client(), createElement(Stops, { read: reader(sent) }));
     expect(sent).toEqual(["board"]);
   });
 });
@@ -121,13 +131,14 @@ describe("holding what was read", () => {
   /** A screen's reads, answered when the test says. */
   function slow(queryClient: QueryClient, name: string, sent: string[]) {
     let answer = () => {};
-    const fetch = () => {
+    const fetch = (note: (key: QueryKey) => void) => {
       sent.push(name);
-      return new Promise<string[][]>((resolve) => {
+      const key = ["screen", SCOPE, name];
+      note(key);
+      return new Promise<void>((resolve) => {
         answer = () => {
-          const key = ["screen", SCOPE, name];
           queryClient.setQueryData(key, name);
-          resolve([key]);
+          resolve();
         };
       });
     };
@@ -200,6 +211,62 @@ describe("holding what was read", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(held(queryClient, "one")).toBeUndefined();
     expect(held(queryClient, "two")).toBe("two");
+  });
+
+  it("keeps the next record's first answers while the reads that need them are on their way", async () => {
+    const queryClient = client();
+    const screens = new OpenScreens(queryClient);
+    const [one, two] = [slow(queryClient, "one", []), slow(queryClient, "two", [])];
+    void screens.open("one", SCOPE, one.fetch);
+    one.answer();
+    await vi.advanceTimersByTimeAsync(0);
+    const leave = screens.show("one", SCOPE);
+    void screens.open("two", SCOPE, async (note) => {
+      await two.fetch(note);
+      // The reads that need the first answers.
+      await new Promise(() => {});
+    });
+    two.answer();
+    await vi.advanceTimersByTimeAsync(0);
+    leave();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(held(queryClient, "one")).toBeUndefined();
+    expect(held(queryClient, "two")).toBe("two");
+  });
+
+  it("fetches for a screen that is on the page already, as part of another", async () => {
+    const queryClient = client();
+    const screens = new OpenScreens(queryClient);
+    const sent: string[] = [];
+    const read = slow(queryClient, "a", sent);
+    const leave = screens.show("a", SCOPE);
+    expect(screens.ready("a")).toBe(false);
+    void screens.open("a", SCOPE, read.fetch);
+    expect(sent).toEqual(["a"]);
+    expect(screens.ready("a")).toBe(false);
+    read.answer();
+    await vi.advanceTimersByTimeAsync(HOLD_MS * 2);
+    expect(screens.ready("a")).toBe(true);
+    expect(held(queryClient, "a")).toBe("a");
+    leave();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(held(queryClient, "a")).toBeUndefined();
+  });
+
+  it("opens at once what a hover fetched, and sends nothing more for it", async () => {
+    const queryClient = client();
+    const screens = new OpenScreens(queryClient);
+    const sent: string[] = [];
+    const read = slow(queryClient, "a", sent);
+    screens.openAhead("a", SCOPE, read.fetch);
+    read.answer();
+    await vi.advanceTimersByTimeAsync(HOLD_MS - 1);
+    screens.openAhead("a", SCOPE, read.fetch);
+    void screens.open("a", SCOPE, read.fetch);
+    expect(screens.ready("a")).toBe(true);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(screens.ready("a")).toBe(true);
+    expect(sent).toEqual(["a"]);
   });
 
   it("opens a screen whose read never answers", async () => {

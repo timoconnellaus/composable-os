@@ -5053,6 +5053,17 @@
       "variants": [
         {
           "values": {
+            "shape": "list",
+            "inPage": "true"
+          },
+          "props": {
+            "shape": "list",
+            "label": "Classes today",
+            "inPage": true
+          }
+        },
+        {
+          "values": {
             "shape": "board"
           },
           "props": {

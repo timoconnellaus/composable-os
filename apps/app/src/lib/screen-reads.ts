@@ -52,13 +52,17 @@ function wanted(client: QueryClient, read: Read): boolean {
 }
 
 /**
- * Fetches what `screen` reads as it opens, and answers with the keys. A read that fails is left to
+ * Fetches what `screen` reads as it opens; `found` is told each read's key before it is sent. A read that fails is left to
  * the screen, which asks again and says so; a screen that cannot be drawn this way opens as it
  * would have without it.
  */
-export async function fetchReads(client: QueryClient, screen: ReactElement): Promise<QueryKey[]> {
+export async function fetchReads(
+  client: QueryClient,
+  screen: ReactElement,
+  found: (key: QueryKey) => void,
+): Promise<void> {
   const { renderToStaticMarkup } = await import("react-dom/server");
-  const fetched = new Map<string, QueryKey>();
+  const fetched = new Set<string>();
   for (let round = 0; round < ROUNDS; round += 1) {
     const reads = new Map<string, Read>();
     try {
@@ -72,7 +76,10 @@ export async function fetchReads(client: QueryClient, screen: ReactElement): Pro
       (read) => !fetched.has(read.queryHash) && wanted(client, read),
     );
     if (!next.length) break;
-    for (const read of next) fetched.set(read.queryHash, read.queryKey);
+    for (const read of next) {
+      fetched.add(read.queryHash);
+      found(read.queryKey);
+    }
     await Promise.all(
       next.map((read) => {
         // Asked once: the screen tries again itself, so a failing read does not hold its skeleton.
@@ -84,5 +91,4 @@ export async function fetchReads(client: QueryClient, screen: ReactElement): Pro
       }),
     );
   }
-  return [...fetched.values()];
 }

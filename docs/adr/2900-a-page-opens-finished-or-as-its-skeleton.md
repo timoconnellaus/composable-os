@@ -30,12 +30,15 @@ pack's screen had the same fault.
 3. **A screen's shape is declared.** `skeleton` in the pack's manifest (`ScreenSpec`), one of
    `board`, `table`, `calendar`, `form`, `record`, `cards` and `list`, drawn by one shared part,
    `PageSkeleton`. A screen without one fails the extension check and the app's build, as one
-   without a width does (ADR 1316).
+   without a width does (ADR 1316). A screen drawn inside another page (Today, a record's tab)
+   fetches its reads the same way and shows a shorter skeleton (`inPage`).
 4. **Hovering fetches one screen's data at a time.** A link must be hovered or focused for 100 ms;
    while one screen's reads are on their way only the last screen hovered waits its turn
    (`apps/app/src/lib/open-screens.ts`). A click never waits for another screen's reads.
 5. **What a screen read is still forgotten when it closes** (ADR 0660). Data fetched for a screen
-   that is never opened is forgotten after 30 seconds.
+   that is never opened is forgotten after 30 seconds; opened before that, it opens at once and asks
+   again in the background for what is over 15 seconds old. Opened again after it closed, it waits as
+   its skeleton again, as the first time.
 6. **A slow or failed read does not hold a page.** After eight seconds the screen is drawn with what
    has come. A read that fails is left to the screen, which asks again and says what went wrong.
 
