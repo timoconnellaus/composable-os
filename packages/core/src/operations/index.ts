@@ -40,6 +40,7 @@ import { capacityOperations } from "./capacity.ts";
 import { capacityEntryOperations } from "./capacity-entry.ts";
 import { capacityKeepsOperations } from "./capacity-keeps.ts";
 import { carerOperations } from "./carer.ts";
+import { chatOperations } from "./chat.ts";
 import { checklistOperations } from "./checklist.ts";
 import { checklistDayOperations } from "./checklist-days.ts";
 import { circleOperations } from "./circle.ts";
@@ -254,6 +255,7 @@ export const coreOperations = [
   ...automationOperations,
   ...automationBindingOperations,
   ...myWriteOperations,
+  ...chatOperations,
   ...circleOperations,
   ...restrictedOperations,
   ...publicReadOperations,

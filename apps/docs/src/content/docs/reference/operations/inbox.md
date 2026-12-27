@@ -55,6 +55,7 @@ The shared inbox: conversations with people by email and chat, most recent first
 | `items` | array of object | yes |   |   |
 | `items[].id` | string | yes |   |   |
 | `items[].channel` | `"email"`, `"chat"` | yes |   |   |
+| `items[].app` | boolean | yes |   | Their chat from the app: message.send answers it |
 | `items[].subject` | string or null | yes |   |   |
 | `items[].status` | `"open"`, `"waiting"`, `"closed"` | yes |   |   |
 | `items[].person` | object or null | yes |   | The Person it is with; null while the sender is unknown |
@@ -87,7 +88,7 @@ The shared inbox: conversations with people by email and chat, most recent first
 
 ## inbox.settings.get
 
-Read the shared inbox's settings: the categories conversations are filed under, in the order they are offered. A human admin in the app only.
+Read the shared inbox's settings: the categories conversations are filed under, in the order they are offered, and whether people message the business and the staff who look after them from the app. A human admin in the app only.
 
 |  |  |
 | --- | --- |
@@ -106,6 +107,8 @@ No fields.
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `categories` | array of string | yes |   | The categories offered, in order |
+| `messageUs` | boolean | yes | default `true` |   |
+| `coachChats` | boolean | yes | default `true` |   |
 
 ## inbox.settings.update
 
@@ -124,11 +127,17 @@ Change the shared inbox's settings: the categories conversations are filed under
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `categories` | array of string |   | at most 50 |   |
+| `messageUs` | boolean |   |   | People message the business from the app |
+| `coachChats` | boolean |   |   | People and the staff who look after them have private chats in the app |
 
 ### Output
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `categories` | array of string | yes |   | The categories offered, in order |
+| `messageUs` | boolean | yes | default `true` |   |
+| `coachChats` | boolean | yes | default `true` |   |
 | `previous` | object | yes |   |   |
 | `previous.categories` | array of string | yes |   | The categories offered, in order |
+| `previous.messageUs` | boolean | yes | default `true` |   |
+| `previous.coachChats` | boolean | yes | default `true` |   |

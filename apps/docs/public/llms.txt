@@ -30,7 +30,7 @@
 - [Bookings: operations and tools](https://docs.composableos.dev/packs/bookings/tools/)
 - [Community: data model](https://docs.composableos.dev/packs/community/data-model/)
 - [Community: decisions](https://docs.composableos.dev/packs/community/decisions/)
-- [Community](https://docs.composableos.dev/packs/community/): People and the business post, like and comment, to everyone or to one group. Anything reported is hidden until someone on the team looks. It is switched off until the business turns it on.
+- [Community](https://docs.composableos.dev/packs/community/): People and the business post, like and comment, to everyone or to one group, and a group can chat. Anything reported is hidden until someone on the team looks. It is switched off until the business turns it on.
 - [Community: messages](https://docs.composableos.dev/packs/community/messages/)
 - [Community: permissions and roles](https://docs.composableos.dev/packs/community/permissions/)
 - [Community: screens](https://docs.composableos.dev/packs/community/screens/)
@@ -375,9 +375,12 @@
 - [bookings-timetable](https://docs.composableos.dev/reference/blocks/bookings-timetable/): The timetable for a gym's site (stage 31a; drawn by TimetableView, stage 96 step 8): the week's classes, and for a signed-in member a Book or Cancel button on each.
 - [bookings-today](https://docs.composableos.dev/reference/blocks/bookings-today/): Today's classes on the Today page, still to run and done, for the front desk or the owner.
 - [bookings-weekly](https://docs.composableos.dev/reference/blocks/bookings-weekly/): Who has a class every week, for the desk (stage 166): on a class's page, the people booked into it each week in the order the host books them, with a way to add someone; on a person's page, what they have every week.
+- [community-chats](https://docs.composableos.dev/reference/blocks/community-chats/): Chats, for the business's own people (stage 159): every group's chat, read and answered under a first name marked Staff, and the reader's own private chats with the people they look after.
 - [community-check](https://docs.composableos.dev/reference/blocks/community-check/): To check (stage 149): what was reported in Community, for those who hold `community:check`.
+- [community-native-chats](https://docs.composableos.dev/reference/blocks/community-native-chats/): The way to Chats from a tab's title (stage 159; the mock-up .kim/mockups/gym/community/member-app.html#home): a speech bubble with how many messages are new.
 - [community-native-feed](https://docs.composableos.dev/reference/blocks/community-native-feed/): The community in the app (stages 149 and 156): reads the feed and makes what a person asks for.
 - [community-native-seen](https://docs.composableos.dev/reference/blocks/community-native-seen/): \"What others see\", in Account (stage 156): reads what the person chose and saves each switch as it is pressed.
+- [community-people](https://docs.composableos.dev/reference/blocks/community-people/): Who is in a group, on the group's own page (stage 159): added by name, and taken out with Undo.
 - [community-posts](https://docs.composableos.dev/reference/blocks/community-posts/): The business posting to Home (stage 156): to everyone or one group, now or at a time, on top until a day.
 - [community-settings](https://docs.composableos.dev/reference/blocks/community-settings/): Community's settings (stage 149), over core's extensionSettings: a switch or a choice is saved as it is picked, words in a box with Save.
 - [content-native-news](https://docs.composableos.dev/reference/blocks/content-native-news/): The newest posts of one category, as a section of a phone app's tab (a gym's Home): its heading and up to three rows, each opening the post to read over the tab.
@@ -454,6 +457,7 @@
 - [native-base](https://docs.composableos.dev/reference/blocks/native-base/): The native base layer's look, in one place.
 - [native-birth-date](https://docs.composableos.dev/reference/blocks/native-birth-date/): A date of birth asked for in place, for the mobile app (stage 144, ADR 2041; agreed mock-up: .kim/mockups/gym/ages/member.html): the whole phone, when the host refused a booking for want of one (`birth_date_needed`).
 - [native-calendar](https://docs.composableos.dev/reference/blocks/native-calendar/): The Calendar tab (stage 142, ADR 2020): everything booked for the member and the children they act for, whichever pack it is: a month to press a day of, and the list under it by day.
+- [native-chat](https://docs.composableos.dev/reference/blocks/native-chat/): An open chat's page (stage 159; the mock-up .kim/mockups/gym/community/member-app.html#run): who it is with along the top, what was said, and the box to write in along the foot, over the keyboard.
 - [native-family](https://docs.composableos.dev/reference/blocks/native-family/): A page of the family screens, for the mobile app: its way back, what went wrong, and its buttons at the bottom.
 - [native-get-in](https://docs.composableos.dev/reference/blocks/native-get-in/): Get in, for a customer's phone app (stage 169, ADR 2291): the small button across from a tab's title (the shell's `headerRight`), which opens the door code or says why the door won't open yet.
 - [native-health](https://docs.composableos.dev/reference/blocks/native-health/): Your health (stage 177, ADR 2372), in a member's phone app: what staff need before they, or their child, can train, sent from here, and once it is read, until when they are OK to train and the one line their coaches see.
@@ -680,6 +684,7 @@
 - [carer.* operations](https://docs.composableos.dev/reference/operations/carer/): The core operations named carer.*
 - [changeset.* operations](https://docs.composableos.dev/reference/operations/changeset/): The core operations named changeset.*
 - [charge.* operations](https://docs.composableos.dev/reference/operations/charge/): The core operations named charge.*
+- [chat.* operations](https://docs.composableos.dev/reference/operations/chat/): The core operations named chat.*
 - [checklist.* operations](https://docs.composableos.dev/reference/operations/checklist/): The core operations named checklist.*
 - [circle.* operations](https://docs.composableos.dev/reference/operations/circle/): The core operations named circle.*
 - [code.* operations](https://docs.composableos.dev/reference/operations/code/): The core operations named code.*

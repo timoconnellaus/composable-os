@@ -28,7 +28,7 @@ import {
 } from "./approvals/simulation.ts";
 import { isAssignmentConflict } from "./assignment/index.ts";
 import { outsideSession } from "./assistant/grants.ts";
-import { allowsAudience, isOpenOutside } from "./audiences.ts";
+import { allowsAudience, fromPackCode, isOpenOutside } from "./audiences.ts";
 import { eventOriginOf, isBulkOperation, recordEventMessages } from "./automations/events.ts";
 import type { TestSimulation } from "./automations/simulate.ts";
 import type { AutomationQueueMessage } from "./automations/types.ts";
@@ -119,7 +119,7 @@ import {
   simulateWrite,
 } from "./pipeline/dry-run.ts";
 import { invokeOutside, isOutside } from "./pipeline/outside.ts";
-import { isPrivateChange, PRIVATE_DIFF } from "./pipeline/private-changes.ts";
+import { auditedDiff, isPrivateChange, PRIVATE_DIFF } from "./pipeline/private-changes.ts";
 import { ACTORS, staffPrincipal } from "./principals.ts";
 import { BUILD_OFF_MESSAGE, productHasBuild } from "./product.ts";
 import { touchesPersonApproves } from "./records/person-approves.ts";
@@ -297,9 +297,10 @@ async function invokeOnce<O extends AnyOperation>(
     });
     throw error;
   }
-  // A staff-only tool-only operation (ADR 0621) is reached only from a tool's run. One open to
+  // A staff-only tool-only operation (ADR 0621) is reached only from a tool's run,
+  // or an automation's where it says so. One open to
   // customers too is tool-only for them alone (ADR 0414): staff call it directly.
-  if (op.toolOnly && !isOpenOutside(op) && !(ctx.actor === "extension" && ctx.extension?.tool)) {
+  if (op.toolOnly && !isOpenOutside(op) && !fromPackCode(op, ctx)) {
     throw new UnknownOperationError(op.name);
   }
   // Build is the product's to turn off (ADR 1420): then every `build.*` operation is refused here,
@@ -1091,7 +1092,8 @@ async function invokeOnce<O extends AnyOperation>(
     if (assigned && change.assignment) assigned.assignedBy = change.assignment.rule;
     const timeline = timelineActivity(op.name, change, diff);
     if (timeline) handlerCtx.postActivity(timeline);
-    changeRows.push({ o: change.object, r: change.id, a: change.action, d: JSON.stringify(diff) });
+    const d = JSON.stringify(auditedDiff(change.object, diff));
+    changeRows.push({ o: change.object, r: change.id, a: change.action, d });
     marked.push(markedChange(change, diff));
   }
   // Who stands behind each value written (ADR 0590), in this batch: what routine mail reads.
