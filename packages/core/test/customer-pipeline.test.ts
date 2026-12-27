@@ -93,6 +93,9 @@ describe("default closed (criterion 1)", () => {
       "ages.adults",
       // Stage 44 step 5 (ADR 0644 amended): the words of what a visitor is asked, no Person read.
       "agreement.guestVersions",
+      // Stage 178 (ADR 2381): a guest reads and signs from the link staff emailed them, by its token.
+      "agreement.link.sign",
+      "agreement.link.view",
       // Stage 32b (ADR 0493): a customer's own pass or membership, its uses spent and left.
       "allowance.get",
       // Stage 32b review (ADR 0513): up to 50 of their own holders at once, as allowance.get.
@@ -155,6 +158,9 @@ describe("default closed (criterion 1)", () => {
       "me.calendarFeed.revoke",
       "me.calendarFeed.rotate",
       "me.calendarFeed.status",
+      // Stage 178 (ADRs 2382, 2383): the caller's own photo answers and whom to call, and their child's.
+      "me.care.update",
+      "me.care.view",
       // Stage 51 step 3 (ADR 0783): their own check-in code (and their dependants'), and PIN.
       "me.code",
       // Stage 30 step 5 (ADR 0675): their own contact preferences and their live dependants'.
@@ -331,6 +337,9 @@ describe("default closed (criterion 1)", () => {
       "ages.adults",
       // Stage 44 step 5 (ADR 0644 amended): the words of what a visitor is asked to agree to.
       "agreement.guestVersions",
+      // Stage 178 (ADR 2381): a guest reads and signs from the link staff emailed them, by its token.
+      "agreement.link.sign",
+      "agreement.link.view",
       // Stage 153 (ADR 2130): when a place may be taken by someone holding nothing.
       "capacity.entry",
       "capacity.get",
@@ -672,6 +681,9 @@ describe("the closed handler context (ADR 0413)", () => {
       "ages.adults",
       // Stage 44 step 5 (ADR 0644 amended): the versions a guest may be asked, from core tables.
       "agreement.guestVersions",
+      // Stage 178 (ADR 2381): a guest reads and signs from the link staff emailed them, by its token.
+      "agreement.link.sign",
+      "agreement.link.view",
       // Stage 32b (ADR 0493): it reads a holder's counters once the seam shows the holder.
       "allowance.get",
       // Stage 32b review (ADR 0513): allowance.get for up to 50 of a customer's own holders at once.
@@ -773,6 +785,9 @@ describe("the closed handler context (ADR 0413)", () => {
       "me.calendarFeed.revoke",
       "me.calendarFeed.rotate",
       "me.calendarFeed.status",
+      // Stage 178 (ADRs 2382, 2383): the caller's own photo answers and whom to call, and their child's.
+      "me.care.update",
+      "me.care.view",
       // Stage 51 step 3 (ADR 0783): codes and PINs are core tables, for the caller's own sign-in.
       "me.code",
       // Stage 30 step 5 (ADR 0675): the consent register is a core table: the caller's own and

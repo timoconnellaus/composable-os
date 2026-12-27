@@ -881,6 +881,7 @@ export const bookingsRoutineMail = {
           limit: "it would go past how much one person can book",
           agreement: "there is something to read and agree to first",
           signs: "a parent or guardian signs first",
+          contact: "we need to know who to call in an emergency first",
           needs: "it needs a level or a skill first",
           ages: "it is for other ages",
           birthDate: "it needs a date of birth first",

@@ -6,6 +6,7 @@
     "x.bookings.day",
     "x.bookings.dayLocations",
     "x.bookings.classList",
+    "x.bookings.careOf",
     "x.bookings.gearPaid",
     "settings.get",
     "x.bookings.cancelFor",

@@ -245,6 +245,34 @@ describe("the adult's own place asks what a booking of theirs would", { timeout:
     expect(await bookingsOn(id)).toHaveLength(2);
   });
 
+  it("whom to call in an emergency, with a pass and paid for on the website", async () => {
+    const { priya, leo } = await family();
+    const contact = { firstName: "Sam", relation: "Brother", phone: "0400 000 000" };
+    const tell = (personId?: string) =>
+      run("me.care.update", { ...(personId ? { personId } : {}), contact }, as(priya));
+    await run("care.updateSettings", { emergency: "needed" }, staff());
+    try {
+      const id = await klass(await typeOf());
+      await tell(leo);
+      for (const tool of ["x.bookings.book", "x.bookings.buy"]) {
+        await expect(both(priya, leo, id, {}, tool), tool).rejects.toMatchObject({
+          details: {
+            details: {
+              rule: "emergency_contact_needed",
+              self: true,
+              forAdult: { personId: priya.personId },
+            },
+          },
+        });
+      }
+      expect(await bookingsOn(id)).toEqual([]);
+      await tell();
+      expect(await both(priya, leo, id)).toMatchObject({ result: "booked" });
+    } finally {
+      await run("care.updateSettings", { emergency: "off" }, staff());
+    }
+  });
+
   it("a hold on them, each week as well, and the week says why", async () => {
     const { priya, leo } = await family();
     const [first, second] = await everyWeek(await typeOf({ opensDays: 3 }));

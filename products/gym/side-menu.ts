@@ -591,6 +591,11 @@ export const sideMenu: SideMenu = {
           { setting: "routineEmail", label: "Messages we send" },
           { setting: "agreements", label: "Agreements" },
           {
+            setting: "waivers",
+            label: "Waivers and photos",
+            words: ["photo consent", "emergency contact", "witness", "accident"],
+          },
+          {
             setting: "health",
             label: "Health and waivers",
             words: ["health questions", "doctor's letter", "injury"],

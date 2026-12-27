@@ -211,6 +211,7 @@ export const SIDE_SETTINGS: readonly string[] = [
   "gettingIn",
   "routineEmail",
   "agreements",
+  "waivers",
   "health",
   "ages",
   "proof",

@@ -18,6 +18,7 @@ import { heldTerms } from "../allowance/held.ts";
 import { openUse } from "../allowance/records.ts";
 import type { EventSink } from "../automations/types.ts";
 import { boughtOnce, gearForRepeat } from "../bring/enforce.ts";
+import { enforceContactEntry } from "../care/enforce.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
 import { requireSigned } from "../family/signed.ts";
 import { getObject } from "../fields/index.ts";
@@ -180,6 +181,7 @@ export const repeatTake = defineOperation({
     // out since the last. Ages, and the adult with a child, are asked as it is made (`asPerson`).
     await enforceNeedsEntry(early, t.makes, null, values, "customer", { written: values });
     await requireSigned(early, bookedPerson(t.makes, null, values));
+    await enforceContactEntry(early, t.makes, null, values, "customer", false);
     await enforceEntry(early, t.makes, null, values, "customer");
     if (input.wait) {
       const { assertWaiting } = await import("../capacity/waitlist.ts");

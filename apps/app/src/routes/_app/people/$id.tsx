@@ -23,7 +23,14 @@ import {
   DropdownMenuTrigger,
 } from "@composable-os/ui/components/dropdown-menu";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { EllipsisIcon, PlusIcon, RotateCcwIcon, Trash2Icon, UserXIcon } from "lucide-react";
+import {
+  EllipsisIcon,
+  PlusIcon,
+  RotateCcwIcon,
+  Trash2Icon,
+  TriangleAlertIcon,
+  UserXIcon,
+} from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { PersonAgreements } from "#/components/agreements/person-agreements";
@@ -36,6 +43,7 @@ import {
   ManualAutomationButtons,
   useRecordRuns,
 } from "#/components/automations/record-automations";
+import { PersonCare } from "#/components/care/person-care";
 import { PersonCreditCard } from "#/components/credit/person-credit-card";
 import { PersonGettingIn } from "#/components/door/person-getting-in";
 import { EmptyState } from "#/components/empty-state";
@@ -160,16 +168,19 @@ function PersonPayments({
 function PersonPaperwork({
   personId,
   name,
+  givenName,
   readOnly = false,
 }: {
   personId: string;
   name: string;
+  givenName?: string | null;
   readOnly?: boolean;
 }) {
   return (
     <div className="grid gap-4">
       {readOnly ? null : <PersonHealth personId={personId} />}
       <PersonAgreements personId={personId} personName={name} readOnly={readOnly} />
+      <PersonCare personId={personId} name={givenName || name} readOnly={readOnly} />
     </div>
   );
 }
@@ -397,7 +408,12 @@ function PersonRecord({
     },
     agreements: {
       content: (
-        <PersonPaperwork personId={person.id} name={person.displayName} readOnly={deleted} />
+        <PersonPaperwork
+          personId={person.id}
+          name={person.displayName}
+          givenName={person.givenName}
+          readOnly={deleted}
+        />
       ),
     },
     history: {
@@ -572,6 +588,12 @@ function DeleteAction({ id, name }: { id: string; name: string }) {
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           {merge.item}
+          <DropdownMenuItem asChild>
+            <Link to="/people/$id/accident" params={{ id }}>
+              <TriangleAlertIcon />
+              Write down an accident
+            </Link>
+          </DropdownMenuItem>
           <DropdownMenuItem variant="destructive" onSelect={() => setOpen(true)}>
             <Trash2Icon />
             Delete person

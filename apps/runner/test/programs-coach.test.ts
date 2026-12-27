@@ -470,6 +470,8 @@ describe("the coach role (ADR 0889)", () => {
     expect([...BOOKINGS_PART].filter((n) => n.startsWith("x.bookings.")).sort()).toEqual([
       // Booking someone in (stage 79 step 12).
       "x.bookings.bookFor",
+      // A class's people in an emergency (stage 178): only on the class's own day.
+      "x.bookings.careOf",
       // How somebody has the things a class needs, asked as they are booked in (stage 179).
       "x.bookings.changeGear",
       // Their own one to ones: the list, one of them, marking it and booking the next (stage 152).

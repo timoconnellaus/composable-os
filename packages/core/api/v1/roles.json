@@ -24,6 +24,7 @@
         "today.get",
         "today.rows",
         "x.bookings.bookFor",
+        "x.bookings.careOf",
         "x.bookings.changeGear",
         "x.bookings.coachBookNext",
         "x.bookings.coachMark",

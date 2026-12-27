@@ -107,6 +107,7 @@ export function notBookedWords(reason: string): string {
     class_moved: "gym.repeat.why.moved",
     agreements_due: "gym.repeat.why.agreement",
     guardian_signs: "gym.repeat.why.signs",
+    emergency_contact_needed: "gym.repeat.why.contact",
     needs: "gym.repeat.why.needs",
     ages: "gym.repeat.why.ages",
     birth_date_needed: "gym.repeat.why.birthDate",

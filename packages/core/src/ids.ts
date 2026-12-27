@@ -121,6 +121,10 @@ export const ID_PREFIXES = {
   guardianSigning: "gsg",
   ageStep: "ags",
   familyMail: "fml",
+  /** A guest's link to sign, an email about a waiver, and an answer about photos (stage 178). */
+  agreementLink: "agl",
+  waiverMail: "wvm",
+  photoConsent: "phc",
   /** A yes on a health form to look at (stage 177, ADR 2370), what was sent, said and emailed. */
   healthCheck: "hck",
   healthSent: "hst",

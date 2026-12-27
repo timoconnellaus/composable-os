@@ -2350,6 +2350,102 @@ export interface CoreAgreementAcceptanceTable {
   note: Defaulted<string | null>;
   erased_at: Defaulted<string | null>;
   signing_id: Defaulted<string | null>;
+  /** Migration 2580 (ADR 2380): the last day it counts, YYYY-MM-DD; null is for ever. */
+  ends_on: Defaulted<string | null>;
+  /** The link a guest signed it from (ADR 2381). */
+  link_id: Defaulted<string | null>;
+}
+
+/** Migration 2580 (stage 178, ADR 2380): what a business changes about a document without a new version. */
+export interface CoreAgreementRuleTable {
+  document_id: string;
+  lasts_months: Defaulted<number | null>;
+  asks: string;
+  witness_from: Defaulted<string | null>;
+  part_of: Defaulted<string | null>;
+  updated_at: string;
+  updated_by: string;
+}
+
+/** Migration 2580 (ADR 2380): the locations a document is asked at; no row is all of them. */
+export interface CoreAgreementPlaceTable {
+  document_id: string;
+  location_id: string;
+}
+
+/** Migration 2580 (ADR 2380): the member of staff who witnessed an acceptance. */
+export interface CoreAgreementWitnessTable {
+  acceptance_id: string;
+  user_id: string;
+  typed_name: string;
+  witnessed_at: string;
+}
+
+/** Migration 2580 (ADR 2381): a link a guest signs from. */
+export interface CoreAgreementLinkTable {
+  id: string;
+  person_id: string;
+  as: "guest" | "watching";
+  state: "waiting" | "signed" | "cancelled";
+  email: Defaulted<string | null>;
+  token_hash: Defaulted<string | null>;
+  expires_at: string;
+  signed_at: Defaulted<string | null>;
+  sent_by: string;
+  created_at: string;
+}
+
+/** Migration 2580 (stage 178): the host's own emails about waivers. */
+export interface CoreWaiverMailTable {
+  id: string;
+  what: "link" | "ends";
+  person_id: string;
+  to_person_id: Defaulted<string | null>;
+  subject_id: string;
+  to_address: string;
+  token: Defaulted<string | null>;
+  state: "queued" | "sending" | "sent" | "waiting" | "failed" | "cancelled";
+  send_key: string;
+  attempts: Defaulted<number>;
+  next_at: Defaulted<string | null>;
+  claimed_at: Defaulted<string | null>;
+  sent_at: Defaulted<string | null>;
+  pending_action_id: Defaulted<string | null>;
+  error: Defaulted<string | null>;
+  created_at: string;
+}
+
+/** Migration 2580 (ADR 2382): one answer about photos; the newest counts. */
+export interface CorePhotoConsentTable {
+  id: string;
+  person_id: string;
+  use: "app" | "ads";
+  answer: boolean;
+  by: "self" | "guardian" | "staff";
+  by_person_id: Defaulted<string | null>;
+  by_user_id: Defaulted<string | null>;
+  answered_at: string;
+}
+
+/** Migration 2580 (ADR 2383): whom to call. In no `rec_*` view. */
+export interface CoreEmergencyContactTable {
+  person_id: string;
+  first_name: string;
+  last_name: string;
+  relation: string;
+  phone: string;
+  updated_at: string;
+  updated_by: "self" | "guardian" | "staff";
+}
+
+/** Migration 2580 (ADR 2383): what a coach needs to know about a child. In no `rec_*` view. */
+export interface CoreCareDetailTable {
+  person_id: string;
+  allergies: Defaulted<string | null>;
+  medicine: Defaulted<string | null>;
+  collect: Defaulted<string | null>;
+  updated_at: string;
+  updated_by: "guardian" | "staff";
 }
 
 /** Migration 0851 (ADR 0642): a drawn signature's strokes, beside its acceptance. */
@@ -6823,6 +6919,14 @@ export interface CoreDatabase {
   core_agreement_point: CoreAgreementPointTable;
   core_agreement_rev: CoreAgreementRevTable;
   core_agreement_acceptance: CoreAgreementAcceptanceTable;
+  core_agreement_rule: CoreAgreementRuleTable;
+  core_agreement_place: CoreAgreementPlaceTable;
+  core_agreement_witness: CoreAgreementWitnessTable;
+  core_agreement_link: CoreAgreementLinkTable;
+  core_waiver_mail: CoreWaiverMailTable;
+  core_photo_consent: CorePhotoConsentTable;
+  core_emergency_contact: CoreEmergencyContactTable;
+  core_care_detail: CoreCareDetailTable;
   core_agreement_signature: CoreAgreementSignatureTable;
   core_agreement_answer: CoreAgreementAnswerTable;
   core_agreement_minor: CoreAgreementMinorTable;

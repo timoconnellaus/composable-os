@@ -153,7 +153,8 @@ test("a record's way back names the page it was opened from", async ({ page }) =
   await createPerson(page, { given: other });
   await open(page, "/people");
   const id = await createPerson(page, { given });
-  await open(page, "/people");
+  // Newest first: late in a shard the list by name is longer than its first page.
+  await open(page, "/people?sort=createdAt.desc");
   await page.getByRole("link", { name: given }).first().click();
   await expect(page).toHaveURL(new RegExp(id));
   const back = page.getByTestId("record-page").getByRole("link", { name: "Everyone" });

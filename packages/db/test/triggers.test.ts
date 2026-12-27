@@ -48,11 +48,13 @@ const REPLACED: Record<string, string> = {
  * payment settles once. Migration 2390 (stage 159): a private chat keeps its two sides, and nothing
  * outside it is linked to its messages.
  * Migration 2570 (stage 177): a yes on a health question opens a check, and one is kept its time.
+ * Migration 2580 (stage 178): the day a signature ends and an answer about photos are never changed.
  */
 const ADDED = {
   functions: [
     "core_activity_direct",
     "core_activity_links_direct",
+    "core_agreement_acceptance_end_fixed",
     "core_agreement_rev_birth_date",
     "core_agreement_rev_signing_age",
     "core_conversation_direct_fixed",
@@ -65,6 +67,7 @@ const ADDED = {
     "core_member_file_fixed",
     "core_member_file_guard_check",
     "core_pending_charge_settles",
+    "core_photo_consent_fixed",
     "core_stock_level_guard",
     "core_stock_level_move",
     "core_stored_value_balance",
@@ -79,6 +82,7 @@ const ADDED = {
   views: ["rec_person_location", "rec_proof_kind", "rec_stored_value", "rec_stored_value_entry"],
   codes: [
     "core_activity_direct",
+    "core_agreement_link_not_open",
     "core_agreement_not_a_minor",
     "core_guardian_signing_not_open",
     "core_health_check_kept",
@@ -92,6 +96,7 @@ const ADDED = {
     "core_member_file_fixed",
     "core_member_file_person_full",
     "core_pending_charge_settled",
+    "core_photo_consent_immutable",
     "core_stock_level_derived",
     "core_stock_place_short",
     "core_stored_value_fixed",

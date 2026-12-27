@@ -10,6 +10,7 @@ import { flag } from "@composable-os/db";
 import { AGE_RULES, type Anyway, NEEDS_RULE } from "@composable-os/sdk";
 import { enforceAgesPurchase } from "../ages/enforce.ts";
 import { enforcePurchase, type GuestAcceptance, pointsOfObjects } from "../agreements/enforce.ts";
+import { enforceContactPurchase } from "../care/enforce.ts";
 import type { DealBuyer } from "../discounts/deal.ts";
 import { ConfigError, ConflictError, NotFoundError, ValidationError } from "../errors.ts";
 import { heldBy } from "../family/held-by.ts";
@@ -253,6 +254,8 @@ export async function startSubscription(
   };
   // Nor before a parent or guardian signed that they may join (ADR 2232), where that is on.
   await enforceSignedPurchase(ctx, [plan.object], caller.kind === "public" ? null : holderPersonId);
+  // Nor a member joining before the emergency contact the business needs (ADR 2383).
+  await enforceContactPurchase(ctx, [plan.object], holderPersonId);
   // Nobody starts a membership without the agreements they need (stage 44 step 3, ADR 0644): a
   // continuation offer is a start too (ADR 0491), so a moved member agrees before their first
   // charge here. Asked before the provider's page is opened or handed out again (an open page
@@ -263,7 +266,12 @@ export async function startSubscription(
   const agreed = await enforcePurchase(
     ctx,
     pointsOfObjects([plan.object]),
-    { guest: caller.kind === "public", participant: holderPersonId, payer: personId },
+    {
+      guest: caller.kind === "public",
+      participant: holderPersonId,
+      payer: personId,
+      location: home,
+    },
     input.agreements,
   );
   const guestRows = await agreed.guestRows({ subscriptionCheckout: id, email });

@@ -39,7 +39,7 @@ export function MemberAgreementStep({
   onAgreed: (said: string | null) => void;
   onCancel: () => void;
 }) {
-  const due = agreements.useDue();
+  const due = agreements.useDue(documents.map((d) => d.documentId));
   const accept = agreements.useAccept();
   const [said, setSaid] = useState<string | null>(null);
   const steps = due.data ? dueForRefusal(due.data.people, documents) : null;

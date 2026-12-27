@@ -62,6 +62,7 @@ import {
   sendReadyTexts,
   sendScheduledTexts,
   sendSubscriptionMail,
+  sendWaiverMail,
   sendWarningMail,
   setDeployedProduct,
   setDeployedTestEnvironment,
@@ -610,6 +611,7 @@ export async function minuteTick(env: Env, at: Date) {
       healthForms: null,
       offerMail: null,
       familyMail: null,
+      waiverMail: null,
       owing: null,
       warningMail: null,
       subscriptionMail: null,
@@ -794,6 +796,13 @@ export async function minuteTick(env: Env, at: Date) {
       { waiting: hostMail?.family },
     ),
   );
+  // Emails about waivers (stage 178): a guest's link to sign, and a signature that runs out.
+  const waiverMail = await minuteStep("waiver emails", () =>
+    sendWaiverMail(
+      { db: env.DB.query, integrations: integrationRuntime(env), clock: () => at },
+      { waiting: hostMail?.waivers },
+    ),
+  );
   // Money owed (stage 160, ADRs 2201 and 2202): emails about it, and amounts to give the payment
   // provider for someone's next payment.
   const owing = await minuteStep("money owed", () =>
@@ -897,6 +906,7 @@ export async function minuteTick(env: Env, at: Date) {
     healthForms,
     offerMail,
     familyMail,
+    waiverMail,
     owing,
     warningMail,
     subscriptionMail,

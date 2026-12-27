@@ -7,6 +7,7 @@ import { enforceEntry } from "../agreements/enforce.ts";
 import { settleGear } from "../bring/enforce.ts";
 import { assertClaimRelationKept, claimantMove } from "../capacity/claimants.ts";
 import { waitlistMove } from "../capacity/waitlist.ts";
+import { enforceContactEntry } from "../care/enforce.ts";
 import { ForbiddenError, ValidationError } from "../errors.ts";
 import { enforceSignedEntry } from "../family/signed.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
@@ -221,6 +222,15 @@ export async function applyTransition(
     );
     // Nor before a parent or guardian signed that they may join (ADR 2232), where that is on.
     await enforceSignedEntry(
+      ctx,
+      object,
+      before,
+      { ...(before ?? {}), ...written, ...outcome.values },
+      asks,
+      options.imported === true,
+    );
+    // Nor a member for themselves before the emergency contact the business needs (ADR 2383).
+    await enforceContactEntry(
       ctx,
       object,
       before,

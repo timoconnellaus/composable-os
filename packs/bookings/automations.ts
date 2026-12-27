@@ -363,6 +363,7 @@ export function weeklyWord(reason: string): { message: string; why?: string } | 
         closed: "full",
         agreements_due: "agreement",
         guardian_signs: "signs",
+        emergency_contact_needed: "contact",
         needs: "needs",
         ages: "ages",
         birth_date_needed: "birthDate",

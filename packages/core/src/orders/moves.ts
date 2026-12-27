@@ -24,6 +24,7 @@ import { listWords } from "@composable-os/sdk";
 import { aboutAdult } from "../ages/adults.ts";
 import { type GuestAcceptance, guestMinorNotice } from "../agreements/enforce.ts";
 import { gearForHeld } from "../bring/enforce.ts";
+import { requireContact } from "../care/enforce.ts";
 import { normaliseCustomerEmail, sameEmailPeople } from "../customers/accounts.ts";
 import type { Deal } from "../discounts/deal.ts";
 import {
@@ -552,7 +553,11 @@ export async function startHeld(ctx: HandlerContext, input: StartHeldInput): Pro
   );
   // Nor before a parent or guardian signed that they may join (ADR 2232), as for a booking of their
   // own: the record above is the host's, which is not asked.
-  if (caller.kind === "customer") await requireSigned(ctx, holder);
+  // Nor with nobody to call in an emergency, where the business needs that (ADR 2383).
+  if (caller.kind === "customer") {
+    await requireSigned(ctx, holder);
+    await requireContact(ctx, holder);
+  }
   const started = await createOrder(ctx, {
     id: orderId,
     priced,

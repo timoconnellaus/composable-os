@@ -275,14 +275,18 @@ describe("publishing is a person's", () => {
     } finally {
       await invoke("user.setPermissions", { id: member.id, permissions: [] }, context(admin));
     }
-    // A customer or the public cannot reach any of it: staff audience only. The one exception is
-    // the words of what a visitor is asked (stage 44 step 5), a read of published text.
+    // A customer or the public cannot reach any of it: staff audience only. The exceptions are
+    // the words of what a visitor is asked (stage 44 step 5), a read of published text, and the two a
+    // person signs with from the link emailed to them (ADR 2381), which its token opens.
     const { audiencesOf } = await import("../src/audiences.ts");
     const { coreOperations } = await import("../src/index.ts");
+    const open: Record<string, string[]> = {
+      "agreement.guestVersions": ["customer", "public"],
+      "agreement.link.view": ["staff", "customer", "public"],
+      "agreement.link.sign": ["staff", "customer", "public"],
+    };
     for (const op of coreOperations.filter((o) => o.name.startsWith("agreement."))) {
-      expect(audiencesOf(op), op.name).toEqual(
-        op.name === "agreement.guestVersions" ? ["customer", "public"] : ["staff"],
-      );
+      expect(audiencesOf(op), op.name).toEqual(open[op.name] ?? ["staff"]);
     }
   });
 

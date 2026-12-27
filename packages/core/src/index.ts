@@ -68,6 +68,7 @@ export {
 export { hostMailWaiting } from "./agreements/host-mail.ts";
 export { runAgreementRetention } from "./agreements/retention.ts";
 export { runAgreementsDue } from "./agreements/schedule.ts";
+export { sendWaiverMail } from "./agreements/waiver-mail.ts";
 export * from "./ai/cache-review.ts";
 export * from "./ai/embedding.ts";
 export * from "./ai/hybrid.ts";

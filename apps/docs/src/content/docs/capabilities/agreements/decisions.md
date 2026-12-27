@@ -27,5 +27,7 @@ The decisions this capability rests on, as recorded in the repository's ADRs.
 | [ADR 0753](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0753-acceptance-of-a-record.md) | The acceptance of a record |
 | [ADR 0780](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0780-the-enrolled-device.md) | The enrolled device: one record, one use, a credential that rotates |
 | [ADR 1900](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/1900-a-child-asks-a-parent-to-agree.md) | A child asks a parent to agree, and the parent's words name the child |
+| [ADR 2380](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2380-a-waiver-ends-on-a-day-and-its-rules-sit-beside-it.md) | A waiver ends on a day, and its rules sit beside it |
+| [ADR 2381](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2381-a-guest-signs-from-a-link.md) | A guest signs from a link |
 
 The specification is stage 44's, [44-agreements.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/stages/44-agreements.md).

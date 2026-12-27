@@ -23,6 +23,7 @@ import {
   guestMinorNotice,
   pointsOfObjects,
 } from "../agreements/enforce.ts";
+import { enforceContactPurchase } from "../care/enforce.ts";
 import {
   CODE_NOT_VALID,
   type CodeOutcome,
@@ -993,6 +994,12 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
     lines.map((line) => line.object),
     input.placedAs === "public" ? null : participant,
   );
+  // Nor a member joining before the emergency contact the business needs (ADR 2383).
+  await enforceContactPurchase(
+    ctx,
+    lines.map((line) => line.object),
+    input.placedAs === "public" ? null : participant,
+  );
   // Nobody pays without the agreements they need (stage 44 step 3, ADR 0644): asked at the points
   // the bought objects declare, before anything is written, with the guard in this batch. A
   // visitor's acceptances in the call are checked now and recorded after the order (below).
@@ -1003,6 +1010,7 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
       guest: input.placedAs === "public",
       participant,
       payer: input.personId,
+      location: input.location,
     },
     input.agreements,
   );

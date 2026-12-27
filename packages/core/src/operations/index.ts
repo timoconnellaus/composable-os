@@ -38,6 +38,7 @@ import { buildUsageOperations } from "./build-usage.ts";
 import { campaignOperations } from "./campaign.ts";
 import { capacityOperations } from "./capacity.ts";
 import { capacityEntryOperations } from "./capacity-entry.ts";
+import { careOperations } from "./care.ts";
 import { carerOperations } from "./carer.ts";
 import { chatOperations } from "./chat.ts";
 import { checklistOperations } from "./checklist.ts";
@@ -183,6 +184,7 @@ import { viewOperations } from "./view.ts";
 import { voiceOperations } from "./voice.ts";
 import { waitlistOperations } from "./waitlist.ts";
 import { waitlistOfferOperations } from "./waitlist-offers.ts";
+import { waiverOperations } from "./waivers.ts";
 import { warningOperations } from "./warning.ts";
 import { warningBackOperations } from "./warning-back.ts";
 import { warningGiveOperations } from "./warning-give.ts";
@@ -299,6 +301,8 @@ export const coreOperations = [
   ...needsOperations,
   ...personLinkOperations,
   ...familyOperations,
+  ...waiverOperations,
+  ...careOperations,
   ...owingOperations,
   ...personHoldOperations,
   ...warningOperations,

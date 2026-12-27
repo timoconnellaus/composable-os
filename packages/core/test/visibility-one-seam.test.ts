@@ -191,6 +191,12 @@ const WHY = {
    */
   who: "who can have something: family facts and the name of one settled Person, and whose card waits",
   /**
+   * Photos, whom to call and care details (stage 178, ADRs 2382 and 2383): after the operation
+   * settled who may read one Person's, the name of who gave an answer; and, for a list a pack
+   * declares, the list's own record and the People on it, to check that the one asked for is there.
+   */
+  care: "care: who answered for one settled Person, and who is on a pack's declared list",
+  /**
    * Warnings (stage 180, ADR 2400): the given names of the caller's own Person and of a child
    * linked to them now, beside their own warnings; and for `people:hold` staff, whose words an
    * answer is and what the Person last paid, after the Person was read through the seam.
@@ -247,6 +253,14 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // The child who asks and the guardians linked to them (ADR 1900), for the host's own email.
   "agreements/ask.ts": [2, WHY.agreements],
   "agreements/copy.ts": [8, WHY.agreements],
+  // Stage 178 (ADR 2381): that the Person a signing link was sent to is not in the Trash. The
+  // caller proved the link's token; nothing of the Person is read here.
+  "agreements/links.ts": [1, WHY.agreements],
+  // Whether a signature is the witness's own: by their address.
+  "operations/waivers.ts": [1, WHY.agreements],
+  // Its own two tables, by name, when one Person is merged into another.
+  "care/store.ts": [2, WHY.care],
+  "operations/care.ts": [5, WHY.care],
   // Stage 39 step 4 (ADR 0753): acceptance of a record. After the operation established who may
   // act at the point (staff with its permission, the hand-over's token, the record's own
   // customer), the host reads the record and its covered children (`viewRow`, 2; the children, 2)

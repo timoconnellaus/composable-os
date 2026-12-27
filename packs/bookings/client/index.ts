@@ -122,6 +122,7 @@ import type {
   cancel,
   cancelClass,
   cancelFor,
+  careOf,
   classAdd,
   classGet,
   classList,
@@ -158,6 +159,7 @@ import type { BringOf } from "./bring.ts";
 import type { ExtensionSettings, SettingChanges, ValueAt, ValuesOf } from "./settings.ts";
 
 export * from "./bring.ts";
+export * from "./care.ts";
 export * from "./make-ups.ts";
 export * from "./needs.ts";
 export * from "./settings.ts";
@@ -238,6 +240,7 @@ export type BookingsOperations = SigningOperations & {
     output: { url: string };
   };
   "x.bookings.roster": { kind: "query" } & Io<typeof roster>;
+  "x.bookings.careOf": { kind: "query" } & Io<typeof careOf>;
   "x.bookings.markAttended": { kind: "mutation" } & Io<typeof markAttended>;
   "x.bookings.undoAttended": { kind: "mutation" } & Io<typeof undoAttended>;
   "x.bookings.markNoShow": { kind: "mutation" } & Io<typeof markNoShow>;
@@ -928,6 +931,7 @@ export const BOOKINGS_HOOKS_CALL = {
   // Paying for one class (a drop-in): a purchase, so web only (native blocks are noPurchase).
   useBuy: ["x.bookings.buy", "order.checkout"],
   useRoster: ["x.bookings.roster"],
+  useCareOf: ["x.bookings.careOf"],
   useMarkAttended: ["x.bookings.markAttended"],
   useUndoAttended: ["x.bookings.undoAttended"],
   useMarkNoShow: ["x.bookings.markNoShow"],
@@ -1217,6 +1221,18 @@ function allBookingsHooks(
     /** A coach or staff: a class's list with names and marks (nothing of what anyone paid). */
     useRoster(input: In<"x.bookings.roster">) {
       return useQuery(api.query("x.bookings.roster", input));
+    },
+    /**
+     * Whom to call for one person on a class, and a child's care details. A press, not a query: the
+     * host records every read, so nothing reads it again by itself, and `reset` forgets it.
+     */
+    useCareOf() {
+      return useMutation({
+        mutationKey: ["x.bookings.careOf"],
+        mutationFn: (input: In<"x.bookings.careOf">) =>
+          api.query("x.bookings.careOf", input).queryFn(),
+        gcTime: 0,
+      });
     },
     /** A coach or staff: tick a name; the host says if someone ticked it first, and who. */
     useMarkAttended() {

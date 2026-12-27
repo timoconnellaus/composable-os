@@ -473,7 +473,8 @@ export async function grantable(
     "photos:check": "Check photos someone asked to be taken down, and put back or remove them",
     "agreements:manage": "Write agreement documents, and publish, attach and retire them",
     "agreements:paper": "Record that someone signed an agreement on paper",
-    "agreements:health": "Read {term:customers}' health form answers (every read is logged)",
+    "agreements:health":
+      "Read {term:customers}' health form answers, and a child's allergies and medicine (every read is logged)",
     "agreements:desk": "Start a desk signing session for a {term:customer} on an enrolled tablet",
     "checklists:write": "Write the checklists staff tick off (their steps, and which are in use)",
     "invoices:write": "Draft quotes, invoices and credit notes",

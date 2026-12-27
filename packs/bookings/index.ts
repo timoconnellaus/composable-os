@@ -134,6 +134,7 @@ import {
   cancelAppointmentByUs,
   cancelClass,
   cancelFor,
+  careOf,
   classAdd,
   classGet,
   classList,
@@ -494,6 +495,8 @@ export default defineExtension({
     // agreement.listHealthNotes: the "health note" mark beside a name on a class list (stage 44,
     // decision 18), a yes or no per Person on the class's bookings (the host reads them) and
     // nothing of the form; the host gives it only when a person called the tool themselves.
+    // care.listMarks and person.careOnList (stage 178): who does not want photos, who still has to
+    // sign, and whom to call for one person on the list when a member of staff presses for it.
     // person.may: the "on hold" mark beside a name on a class list (stage 146), never why.
     // outside.classes: the day's classes in the booking system's loaded timetable, for the classes
     // view on a screen (stage 83 step 5, decision 17): times, names and coaches' first names only.
@@ -526,6 +529,8 @@ export default defineExtension({
       "extensionSettings.list",
       "notification.send",
       "agreement.listHealthNotes",
+      "care.listMarks",
+      "person.careOnList",
       "person.may",
       // What a class or a room asks of an adult with a child, and who can come (stage 167).
       "ages.adults",
@@ -3728,6 +3733,7 @@ export default defineExtension({
     roster,
     offerPlace,
     moveUpWaitlist,
+    careOf,
     markAttended,
     undoAttended,
     markNoShow,

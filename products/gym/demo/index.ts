@@ -22,6 +22,7 @@ import {
   waitingSteps,
   websiteSteps,
 } from "./business.ts";
+import { careSteps } from "./care.ts";
 import { communitySteps } from "./community.ts";
 import { doorSteps } from "./door.ts";
 import { familySteps } from "./family.ts";
@@ -66,6 +67,7 @@ function steps(o: DemoOptions): DemoStep[] {
     ...appointmentSteps(o, r, people),
     ...bringSteps(classes, attendance),
     ...familySteps(o, classes),
+    ...careSteps(o, people),
     ...roomSteps(o, random(o.seed + 2), people),
     ...levelSteps(o),
     ...healthSteps(),
@@ -85,12 +87,13 @@ export const gym: DemoDataset = {
   summary:
     "About 180 members with memberships and passes, a weekly timetable with eight weeks of " +
     "classes and attendance and two weeks booked ahead, a parent with two children, children " +
-    "working through their belts, a class that needs Barbell Basics first and one that is asked " +
+    "working through their belts, what members said about photos and whom to call, a class that needs Barbell Basics first and one that is asked " +
     "for, programs and test results, courses, an event, a shop, " +
     "the team's roster, equipment, procedures, a form and tasks, offers with a price for " +
     "students, and day passes; and memberships, orders and " +
     "tickets paid through a pretend payment provider when no real one is connected.",
   gaps: [
+    "There is no waiver: the words are yours to write, in Settings, Waivers and photos.",
     "The Inbox is empty: it fills from email the business receives.",
     "Community shows the gym's own posts: members' posts are off until you turn them on, and only a member can write one.",
     "Nobody has a body scan or a goal: scans are off until you turn them on, and both are private to a member and their own coach, who are the only ones who can add one.",

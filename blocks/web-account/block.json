@@ -14,6 +14,8 @@
     "me.sessions.revoke",
     "me.contact.choices",
     "me.contact.setChoices",
+    "me.care.view",
+    "me.care.update",
     "me.family",
     "me.family.view",
     "me.family.add",
@@ -49,6 +51,7 @@
   "dependsOn": [
     "web-calendar",
     "web-account-attention",
+    "web-account-care",
     "web-account-contact",
     "web-account-credit",
     "web-account-delete",

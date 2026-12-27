@@ -111,6 +111,21 @@ function host(operations: Record<string, (input: Record<string, unknown>) => unk
           notes: [{ personId: "per_ann", healthNote: true, line: "No jumping until 1 May" }],
         };
       },
+      // Photos, signing and whether there is somebody to call (stage 178): marks, never the words.
+      "care.listMarks": (input) => {
+        expect(input).toEqual({ records: "bookings.booking", value: "cls_1" });
+        return {
+          marks: [
+            {
+              personId: "per_ann",
+              photos: { app: false, ads: null },
+              sign: "due",
+              contact: false,
+              details: true,
+            },
+          ],
+        };
+      },
       // Whether each may book, as the host says (stage 146); nobody is on hold.
       "person.may": (input) => ({
         items: (input as { personIds: string[] }).personIds.map((personId) => ({
@@ -408,6 +423,9 @@ describe("bookings pack (test host)", () => {
       "notification.send",
       // A class list's "health note" mark (stage 44, decision 18).
       "agreement.listHealthNotes",
+      // Photos and signing beside a name, and whom to call for one person (stage 178).
+      "care.listMarks",
+      "person.careOnList",
       // Its "On hold" mark (stage 146).
       "person.may",
       // What a class or a room asks of an adult with a child, and who can come (stage 167).
@@ -1409,6 +1427,7 @@ describe("bookings pack (test host)", () => {
         cancelBy: "2098-12-31T23:00:00.000Z",
         healthNote: true,
         healthLine: "No jumping until 1 May",
+        care: { photos: { app: false, ads: null }, sign: "due", care: true },
         onHold: false,
         passedOver: null,
         waitlist: null,
@@ -1669,6 +1688,7 @@ describe("bookings pack (test host)", () => {
         waitlist: null,
         healthNote: true,
         healthLine: "No jumping until 1 May",
+        care: { photos: { app: false, ads: null }, sign: "due", care: true },
         online: false,
         onHold: false,
         adult: null,
@@ -1687,6 +1707,39 @@ describe("bookings pack (test host)", () => {
       { caller: STAFF },
     );
     expect(unmarked.bookings[0]).toMatchObject({ healthNote: null, healthLine: null });
+  });
+
+  it("careOf asks the host about one person on the class, for a person's own press", async () => {
+    const asked: unknown[] = [];
+    const contact = {
+      firstName: "Priya",
+      lastName: "Nair",
+      relation: "Mother",
+      phone: "0400 000 000",
+    };
+    const h = host({
+      "person.careOnList": (input) => {
+        asked.push(input);
+        return { personId: "per_ann", contact, details: null };
+      },
+    });
+    const ask = { classId: "cls_1", personId: "per_ann" };
+    expect(await h.runTool("careOf", ask, { caller: STAFF })).toEqual({
+      contact: { name: "Priya Nair", relation: "Mother", phone: "0400 000 000" },
+      details: null,
+    });
+    expect(asked).toEqual([{ records: "bookings.booking", value: "cls_1", personId: "per_ann" }]);
+    // An AI reading a list is given no marks, and the list is as it was.
+    const none = await host({
+      "care.listMarks": () => {
+        throw new ExtensionToolError("forbidden", "For a person on the staff");
+      },
+    }).runTool<{ bookings: { care: unknown }[] }>(
+      "roster",
+      { classId: "cls_1" },
+      { caller: STAFF },
+    );
+    expect(none.bookings[0]?.care).toBeNull();
   });
 
   it("both lists say who is on hold and nothing of why, and make no mark for a caller not told", async () => {

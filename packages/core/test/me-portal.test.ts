@@ -8,7 +8,7 @@
 // nothing; check and install refuse a runtime extension's `portal`.
 //
 // It also counts what one call runs (the local runtime enforces neither 1,000 statements
-// per invocation nor 100 bound variables per statement): two statements of its own beside the
+// per invocation nor 100 bound variables per statement): three statements of its own beside the
 // pipeline's, the same after three more packs with sections are installed.
 import type { CrmDb } from "@composable-os/db";
 import type { ExtensionManifest } from "@composable-os/sdk";
@@ -180,9 +180,9 @@ async function subscription(payer: Buyer, state: string): Promise<string> {
   return id;
 }
 
-/** The base sections every customer has: Payment method, credit, warnings and the calendar's wait for a reason. */
+/** The base sections every customer has: Payment method, credit, warnings, the calendar's and photos wait for a reason. */
 const BASE = BASE_PORTAL_SECTIONS.map((s) => s.key as string).filter(
-  (key) => !["payment", "credit", "warnings", "calendar", "calendarLink"].includes(key),
+  (key) => !["payment", "credit", "warnings", "calendar", "calendarLink", "care"].includes(key),
 );
 
 beforeAll(async () => {
@@ -322,12 +322,12 @@ describe("me.portal is bounded (stage 48 criterion 4)", () => {
     return [...meter.bound];
   }
 
-  it("reads two statements, each well under 100 bound variables, whatever the packs", async () => {
+  it("reads the same statements, each well under 100 bound variables, whatever the packs", async () => {
     const buyer = await createBuyer(admin, "bounded");
     await create(`${gym.id}.booking`, { name: "Class", person: buyer.principal.personId });
     const before = await measure(buyer);
-    // Its own two, beside the pipeline's (the registry's freshness, the read count).
-    expect(before.length).toBe(4);
+    // Its own three, beside the pipeline's (the registry's freshness, the read count).
+    expect(before.length).toBe(5);
     expect(Math.max(...before)).toBeLessThan(100);
     // Three more packs with sections, one of them held: nothing more is read.
     for (const prefix of ["prq", "prs", "prt"]) {

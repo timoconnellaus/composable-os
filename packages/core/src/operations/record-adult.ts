@@ -3,6 +3,7 @@
 
 import { placeForAdult, releaseAdult } from "../ages/adults.ts";
 import { enforceAdultEntry } from "../agreements/enforce.ts";
+import { enforceContactEntry } from "../care/enforce.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import { enforceNeedsEntry } from "../needs/enforce.ts";
 import { asHostChange, type HandlerContext } from "../operation.ts";
@@ -15,13 +16,20 @@ type Values = Record<string, unknown>;
 
 const codeFor = (ctx: HandlerContext, object: ObjectDefinition, by: Mover, asks?: Mover) => ({
   create: async (values: Values, seamSet: ReadonlySet<string>) => {
-    // The host's own records are not asked what somebody needs first, nor for agreements; this adult
+    // The host's own records are not asked what somebody needs first, nor for whom to call or
+    // agreements; this adult
     // has not been asked yet. A hold and a health answer stop any booking, the host's too.
     if (by === "host") {
       await enforceNeedsEntry(ctx, object, null, values, "customer", { written: values });
-      // With `asks`, the engine asks for the agreements as it makes it.
+      // With `asks`, the engine asks for whom to call and the agreements as it makes it.
       if (!asks) {
-        await enforceAdultEntry(ctx, object, String(values[object.agesOf?.person as string]));
+        await enforceContactEntry(ctx, object, null, values, "customer", false);
+        await enforceAdultEntry(
+          ctx,
+          object,
+          String(values[object.agesOf?.person as string]),
+          values,
+        );
       }
     }
     return createRecord(ctx, object, values, { by, asks, seamSet });

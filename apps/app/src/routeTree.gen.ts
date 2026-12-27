@@ -39,6 +39,7 @@ import { Route as InvoiceIdRouteImport } from './routes/invoice.$id'
 import { Route as OrderIdRouteImport } from './routes/order.$id'
 import { Route as QuoteIdRouteImport } from './routes/quote.$id'
 import { Route as SignIdRouteImport } from './routes/sign.$id'
+import { Route as WaiverIdRouteImport } from './routes/waiver.$id'
 import { Route as AppAssistantCardsRouteImport } from './routes/_app/assistant_.cards'
 import { Route as AppAutomationsIndexRouteImport } from './routes/_app/automations/index'
 import { Route as AppAutomationsIdRouteImport } from './routes/_app/automations/$id'
@@ -92,6 +93,7 @@ import { Route as AppSettingsSupportAccessRouteImport } from './routes/_app/sett
 import { Route as AppSettingsUpdatesRouteImport } from './routes/_app/settings/updates'
 import { Route as AppSettingsUsersRouteImport } from './routes/_app/settings/users'
 import { Route as AppSettingsVoiceRouteImport } from './routes/_app/settings/voice'
+import { Route as AppSettingsWaiversRouteImport } from './routes/_app/settings/waivers'
 import { Route as AppSettingsWarningsRouteImport } from './routes/_app/settings/warnings'
 import { Route as AppSubscriptionsIndexRouteImport } from './routes/_app/subscriptions/index'
 import { Route as AppSubscriptionsIdRouteImport } from './routes/_app/subscriptions/$id'
@@ -100,6 +102,7 @@ import { Route as ApiAssistantTurnRouteImport } from './routes/api/assistant/tur
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiBuildChatRouteImport } from './routes/api/build/chat'
 import { Route as ApiBuildTurnRouteImport } from './routes/api/build/turn'
+import { Route as AppPeopleIdAccidentRouteImport } from './routes/_app/people/$id_.accident'
 import { Route as AppPeopleIdHoldRouteImport } from './routes/_app/people/$id_.hold'
 import { Route as AppPeopleIdHurtRouteImport } from './routes/_app/people/$id_.hurt'
 import { Route as AppPeopleIdWarningRouteImport } from './routes/_app/people/$id_.warning'
@@ -270,6 +273,11 @@ const QuoteIdRoute = QuoteIdRouteImport.update({
 const SignIdRoute = SignIdRouteImport.update({
   id: '/sign/$id',
   path: '/sign/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WaiverIdRoute = WaiverIdRouteImport.update({
+  id: '/waiver/$id',
+  path: '/waiver/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppAssistantCardsRoute = AppAssistantCardsRouteImport.update({
@@ -546,6 +554,11 @@ const AppSettingsVoiceRoute = AppSettingsVoiceRouteImport.update({
   path: '/settings/voice',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSettingsWaiversRoute = AppSettingsWaiversRouteImport.update({
+  id: '/settings/waivers',
+  path: '/settings/waivers',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSettingsWarningsRoute = AppSettingsWarningsRouteImport.update({
   id: '/settings/warnings',
   path: '/settings/warnings',
@@ -585,6 +598,11 @@ const ApiBuildTurnRoute = ApiBuildTurnRouteImport.update({
   id: '/api/build/turn',
   path: '/api/build/turn',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AppPeopleIdAccidentRoute = AppPeopleIdAccidentRouteImport.update({
+  id: '/people/$id_/accident',
+  path: '/people/$id/accident',
+  getParentRoute: () => AppRoute,
 } as any)
 const AppPeopleIdHoldRoute = AppPeopleIdHoldRouteImport.update({
   id: '/people/$id_/hold',
@@ -738,6 +756,7 @@ export interface FileRoutesByFullPath {
   '/order/$id': typeof OrderIdRoute
   '/quote/$id': typeof QuoteIdRoute
   '/sign/$id': typeof SignIdRoute
+  '/waiver/$id': typeof WaiverIdRoute
   '/assistant/cards': typeof AppAssistantCardsRoute
   '/automations/$id': typeof AppAutomationsIdRoute
   '/dashboards/$id': typeof AppDashboardsIdRoute
@@ -784,6 +803,7 @@ export interface FileRoutesByFullPath {
   '/settings/updates': typeof AppSettingsUpdatesRoute
   '/settings/users': typeof AppSettingsUsersRoute
   '/settings/voice': typeof AppSettingsVoiceRoute
+  '/settings/waivers': typeof AppSettingsWaiversRoute
   '/settings/warnings': typeof AppSettingsWarningsRoute
   '/subscriptions/$id': typeof AppSubscriptionsIdRoute
   '/api/assistant/thread': typeof ApiAssistantThreadRouteWithChildren
@@ -799,6 +819,7 @@ export interface FileRoutesByFullPath {
   '/people/': typeof AppPeopleIndexRoute
   '/settings/': typeof AppSettingsIndexRoute
   '/subscriptions/': typeof AppSubscriptionsIndexRoute
+  '/people/$id/accident': typeof AppPeopleIdAccidentRoute
   '/people/$id/hold': typeof AppPeopleIdHoldRoute
   '/people/$id/hurt': typeof AppPeopleIdHurtRoute
   '/people/$id/warning': typeof AppPeopleIdWarningRoute
@@ -851,6 +872,7 @@ export interface FileRoutesByTo {
   '/order/$id': typeof OrderIdRoute
   '/quote/$id': typeof QuoteIdRoute
   '/sign/$id': typeof SignIdRoute
+  '/waiver/$id': typeof WaiverIdRoute
   '/': typeof AppIndexRoute
   '/assistant/cards': typeof AppAssistantCardsRoute
   '/automations/$id': typeof AppAutomationsIdRoute
@@ -898,6 +920,7 @@ export interface FileRoutesByTo {
   '/settings/updates': typeof AppSettingsUpdatesRoute
   '/settings/users': typeof AppSettingsUsersRoute
   '/settings/voice': typeof AppSettingsVoiceRoute
+  '/settings/waivers': typeof AppSettingsWaiversRoute
   '/settings/warnings': typeof AppSettingsWarningsRoute
   '/subscriptions/$id': typeof AppSubscriptionsIdRoute
   '/api/assistant/thread': typeof ApiAssistantThreadRouteWithChildren
@@ -913,6 +936,7 @@ export interface FileRoutesByTo {
   '/people': typeof AppPeopleIndexRoute
   '/settings': typeof AppSettingsIndexRoute
   '/subscriptions': typeof AppSubscriptionsIndexRoute
+  '/people/$id/accident': typeof AppPeopleIdAccidentRoute
   '/people/$id/hold': typeof AppPeopleIdHoldRoute
   '/people/$id/hurt': typeof AppPeopleIdHurtRoute
   '/people/$id/warning': typeof AppPeopleIdWarningRoute
@@ -967,6 +991,7 @@ export interface FileRoutesById {
   '/order/$id': typeof OrderIdRoute
   '/quote/$id': typeof QuoteIdRoute
   '/sign/$id': typeof SignIdRoute
+  '/waiver/$id': typeof WaiverIdRoute
   '/_app/': typeof AppIndexRoute
   '/_app/assistant_/cards': typeof AppAssistantCardsRoute
   '/_app/automations/$id': typeof AppAutomationsIdRoute
@@ -1014,6 +1039,7 @@ export interface FileRoutesById {
   '/_app/settings/updates': typeof AppSettingsUpdatesRoute
   '/_app/settings/users': typeof AppSettingsUsersRoute
   '/_app/settings/voice': typeof AppSettingsVoiceRoute
+  '/_app/settings/waivers': typeof AppSettingsWaiversRoute
   '/_app/settings/warnings': typeof AppSettingsWarningsRoute
   '/_app/subscriptions/$id': typeof AppSubscriptionsIdRoute
   '/api/assistant/thread': typeof ApiAssistantThreadRouteWithChildren
@@ -1029,6 +1055,7 @@ export interface FileRoutesById {
   '/_app/people/': typeof AppPeopleIndexRoute
   '/_app/settings/': typeof AppSettingsIndexRoute
   '/_app/subscriptions/': typeof AppSubscriptionsIndexRoute
+  '/_app/people/$id_/accident': typeof AppPeopleIdAccidentRoute
   '/_app/people/$id_/hold': typeof AppPeopleIdHoldRoute
   '/_app/people/$id_/hurt': typeof AppPeopleIdHurtRoute
   '/_app/people/$id_/warning': typeof AppPeopleIdWarningRoute
@@ -1084,6 +1111,7 @@ export interface FileRouteTypes {
     | '/order/$id'
     | '/quote/$id'
     | '/sign/$id'
+    | '/waiver/$id'
     | '/assistant/cards'
     | '/automations/$id'
     | '/dashboards/$id'
@@ -1130,6 +1158,7 @@ export interface FileRouteTypes {
     | '/settings/updates'
     | '/settings/users'
     | '/settings/voice'
+    | '/settings/waivers'
     | '/settings/warnings'
     | '/subscriptions/$id'
     | '/api/assistant/thread'
@@ -1145,6 +1174,7 @@ export interface FileRouteTypes {
     | '/people/'
     | '/settings/'
     | '/subscriptions/'
+    | '/people/$id/accident'
     | '/people/$id/hold'
     | '/people/$id/hurt'
     | '/people/$id/warning'
@@ -1197,6 +1227,7 @@ export interface FileRouteTypes {
     | '/order/$id'
     | '/quote/$id'
     | '/sign/$id'
+    | '/waiver/$id'
     | '/'
     | '/assistant/cards'
     | '/automations/$id'
@@ -1244,6 +1275,7 @@ export interface FileRouteTypes {
     | '/settings/updates'
     | '/settings/users'
     | '/settings/voice'
+    | '/settings/waivers'
     | '/settings/warnings'
     | '/subscriptions/$id'
     | '/api/assistant/thread'
@@ -1259,6 +1291,7 @@ export interface FileRouteTypes {
     | '/people'
     | '/settings'
     | '/subscriptions'
+    | '/people/$id/accident'
     | '/people/$id/hold'
     | '/people/$id/hurt'
     | '/people/$id/warning'
@@ -1312,6 +1345,7 @@ export interface FileRouteTypes {
     | '/order/$id'
     | '/quote/$id'
     | '/sign/$id'
+    | '/waiver/$id'
     | '/_app/'
     | '/_app/assistant_/cards'
     | '/_app/automations/$id'
@@ -1359,6 +1393,7 @@ export interface FileRouteTypes {
     | '/_app/settings/updates'
     | '/_app/settings/users'
     | '/_app/settings/voice'
+    | '/_app/settings/waivers'
     | '/_app/settings/warnings'
     | '/_app/subscriptions/$id'
     | '/api/assistant/thread'
@@ -1374,6 +1409,7 @@ export interface FileRouteTypes {
     | '/_app/people/'
     | '/_app/settings/'
     | '/_app/subscriptions/'
+    | '/_app/people/$id_/accident'
     | '/_app/people/$id_/hold'
     | '/_app/people/$id_/hurt'
     | '/_app/people/$id_/warning'
@@ -1415,6 +1451,7 @@ export interface RootRouteChildren {
   OrderIdRoute: typeof OrderIdRoute
   QuoteIdRoute: typeof QuoteIdRoute
   SignIdRoute: typeof SignIdRoute
+  WaiverIdRoute: typeof WaiverIdRoute
   ApiAssistantThreadRoute: typeof ApiAssistantThreadRouteWithChildren
   ApiAssistantTurnRoute: typeof ApiAssistantTurnRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
@@ -1632,6 +1669,13 @@ declare module '@tanstack/react-router' {
       path: '/sign/$id'
       fullPath: '/sign/$id'
       preLoaderRoute: typeof SignIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/waiver/$id': {
+      id: '/waiver/$id'
+      path: '/waiver/$id'
+      fullPath: '/waiver/$id'
+      preLoaderRoute: typeof WaiverIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/assistant_/cards': {
@@ -2005,6 +2049,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsVoiceRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/settings/waivers': {
+      id: '/_app/settings/waivers'
+      path: '/settings/waivers'
+      fullPath: '/settings/waivers'
+      preLoaderRoute: typeof AppSettingsWaiversRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/settings/warnings': {
       id: '/_app/settings/warnings'
       path: '/settings/warnings'
@@ -2060,6 +2111,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/build/turn'
       preLoaderRoute: typeof ApiBuildTurnRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_app/people/$id_/accident': {
+      id: '/_app/people/$id_/accident'
+      path: '/people/$id/accident'
+      fullPath: '/people/$id/accident'
+      preLoaderRoute: typeof AppPeopleIdAccidentRouteImport
+      parentRoute: typeof AppRoute
     }
     '/_app/people/$id_/hold': {
       id: '/_app/people/$id_/hold'
@@ -2279,6 +2337,7 @@ interface AppRouteChildren {
   AppSettingsUpdatesRoute: typeof AppSettingsUpdatesRoute
   AppSettingsUsersRoute: typeof AppSettingsUsersRoute
   AppSettingsVoiceRoute: typeof AppSettingsVoiceRoute
+  AppSettingsWaiversRoute: typeof AppSettingsWaiversRoute
   AppSettingsWarningsRoute: typeof AppSettingsWarningsRoute
   AppSubscriptionsIdRoute: typeof AppSubscriptionsIdRoute
   AppAutomationsIndexRoute: typeof AppAutomationsIndexRoute
@@ -2289,6 +2348,7 @@ interface AppRouteChildren {
   AppPeopleIndexRoute: typeof AppPeopleIndexRoute
   AppSettingsIndexRoute: typeof AppSettingsIndexRoute
   AppSubscriptionsIndexRoute: typeof AppSubscriptionsIndexRoute
+  AppPeopleIdAccidentRoute: typeof AppPeopleIdAccidentRoute
   AppPeopleIdHoldRoute: typeof AppPeopleIdHoldRoute
   AppPeopleIdHurtRoute: typeof AppPeopleIdHurtRoute
   AppPeopleIdWarningRoute: typeof AppPeopleIdWarningRoute
@@ -2370,6 +2430,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSettingsUpdatesRoute: AppSettingsUpdatesRoute,
   AppSettingsUsersRoute: AppSettingsUsersRoute,
   AppSettingsVoiceRoute: AppSettingsVoiceRoute,
+  AppSettingsWaiversRoute: AppSettingsWaiversRoute,
   AppSettingsWarningsRoute: AppSettingsWarningsRoute,
   AppSubscriptionsIdRoute: AppSubscriptionsIdRoute,
   AppAutomationsIndexRoute: AppAutomationsIndexRoute,
@@ -2380,6 +2441,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppPeopleIndexRoute: AppPeopleIndexRoute,
   AppSettingsIndexRoute: AppSettingsIndexRoute,
   AppSubscriptionsIndexRoute: AppSubscriptionsIndexRoute,
+  AppPeopleIdAccidentRoute: AppPeopleIdAccidentRoute,
   AppPeopleIdHoldRoute: AppPeopleIdHoldRoute,
   AppPeopleIdHurtRoute: AppPeopleIdHurtRoute,
   AppPeopleIdWarningRoute: AppPeopleIdWarningRoute,
@@ -2446,6 +2508,7 @@ const rootRouteChildren: RootRouteChildren = {
   OrderIdRoute: OrderIdRoute,
   QuoteIdRoute: QuoteIdRoute,
   SignIdRoute: SignIdRoute,
+  WaiverIdRoute: WaiverIdRoute,
   ApiAssistantThreadRoute: ApiAssistantThreadRouteWithChildren,
   ApiAssistantTurnRoute: ApiAssistantTurnRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,

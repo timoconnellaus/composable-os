@@ -123,6 +123,7 @@ export const CORE_SETTINGS: Readonly<
   gettingIn: { label: "Getting in", route: "/settings/getting-in", suggests: null },
   routineEmail: { label: "Messages", route: "/settings/routine-email", suggests: null },
   agreements: { label: "Agreements", route: "/settings/agreements", suggests: "people" },
+  waivers: { label: "Waivers and photos", route: "/settings/waivers", suggests: "people" },
   health: { label: "Health and waivers", route: "/settings/health", suggests: "people" },
   ages: { label: "Ages and families", route: "/settings/ages", suggests: "people" },
   proof: { label: "Proof for prices", route: "/settings/proof", suggests: "people" },
