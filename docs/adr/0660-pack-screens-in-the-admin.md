@@ -253,3 +253,7 @@ screens on the same record.
 **Amended 2026-12-25 (stage 153, ADR 2132):** a screen may be its pack's own settings page
 (`onSettings`), drawn in the pack's part of Settings in place of the host's form; and a record
 screen may name the fields it shows (`record.covers`), which Details then leaves out.
+
+**Amended 2026-12-27 ([ADR 2900](2900-a-page-opens-finished-or-as-its-skeleton.md)):** a screen
+names the shape it loads as (`skeleton`), and what it reads is fetched before it is drawn. That data
+is forgotten when the screen closes, as before, or after 30 seconds when it is never opened.

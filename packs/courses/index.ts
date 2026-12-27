@@ -644,6 +644,7 @@ export default defineExtension({
       block: "courses-builder",
       export: "CourseBuilder",
       width: "wide",
+      skeleton: "record",
       writes: ["courses.course"],
       record: { object: "courses.course", as: "courseId", tab: "content" },
     },

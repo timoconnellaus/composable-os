@@ -7,18 +7,21 @@
 // that is not a record screen is given it as `recordId`, the one of its own records it has open
 // (the program builder's open program, so the browser's back and the place's tab work); the
 // block, and the host behind it, decide what that record shows.
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { Skeleton } from "@composable-os/ui/components/skeleton";
+import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { PageLayout } from "#/components/layout/page-layout";
 import {
   drawsOwnHeader,
   isBuiltScreen,
   myScreensQuery,
   NotFoundPage,
-  preloadScreen,
+  prepareScreen,
   readMyScreens,
   ScreenView,
+  screenReady,
   screenWidth,
 } from "#/components/screens/screens";
 
@@ -32,13 +35,24 @@ export const Route = createFileRoute("/_app/s/$pack/$screen")({
       ? { record: search.record }
       : {},
   head: () => ({ meta: [{ name: "robots", content: "noindex" }] }),
-  // The list of the person's screens (cached, ADR 1250) and the screen's code, both on hover: the
-  // screen opens drawn, its own data asked for as it mounts (a pack's block reads through its
-  // hooks, and what it read is forgotten when it closes, ADR 0660).
-  loader: async ({ context, params }) => {
-    const mine = await readMyScreens(context.queryClient, context.user.id);
-    if (!mine.screens.some((s) => s.pack === params.pack && s.key === params.screen)) return;
-    if (isBuiltScreen(params.pack, params.screen)) await preloadScreen(params.pack, params.screen);
+  loaderDeps: ({ search }) => ({ record: search.record }),
+  // The list of the person's screens (cached, ADR 1250), the screen's code and what it reads
+  // (ADR 2900), on hover and focus and as it opens: the screen opens finished, or as its skeleton
+  // while this waits. What it read is forgotten when it closes (ADR 0660).
+  loader: {
+    // Opened again, the page waits for its data as it did the first time, as its skeleton.
+    staleReloadMode: "blocking",
+    handler: async ({ context, params, deps, cause }) => {
+      const mine = await readMyScreens(context.queryClient, context.user.id);
+      const screen = mine.screens.find((s) => s.pack === params.pack && s.key === params.screen);
+      if (!screen || !isBuiltScreen(params.pack, params.screen)) return;
+      await prepareScreen(context.queryClient, screen, {
+        reader: context,
+        words: mine.words,
+        ...(deps.record ? { recordId: deps.record } : {}),
+        ahead: cause === "preload",
+      });
+    },
   },
   component: ScreenPage,
 });
@@ -50,37 +64,53 @@ function ScreenPage() {
   const mine = useSuspenseQuery(myScreensQuery(user.id));
   const found = mine.data.screens.find((s) => s.pack === pack && s.key === screen);
   // Listed by the host and held by this build (an org extension's screens are not built in).
-  const [ownHeader, setOwnHeader] = useState(() => drawsOwnHeader(pack, screen));
+  // Opened before what it reads is here (a click while its hover still fetched the code), the page
+  // shows the title over the skeleton, as the pending page does, until the screen is drawn.
+  const queryClient = useQueryClient();
+  const firstHeader = useCallback((): "own" | "page" | "waiting" => {
+    if (!drawsOwnHeader(pack, screen)) return "page";
+    return found && screenReady(queryClient, found, record) ? "own" : "waiting";
+  }, [pack, screen, record, found, queryClient]);
+  const [header, setHeader] = useState(firstHeader);
   const held = useRef<HTMLDivElement>(null);
   // One title per page: a screen drawn from its design brings its own header (its title and its
   // actions, such as the exercise bank's Add exercise), and the page then draws none. The build
   // says which screens draw one (the first guess, so the page opens right); what the screen shows
   // decides, since a screen can show a part with no design yet (an open program in the builder).
   useLayoutEffect(() => {
-    setOwnHeader(drawsOwnHeader(pack, screen));
+    setHeader(firstHeader());
     const box = held.current;
     if (!box) return;
     const look = () => {
-      // Still loading (no screen drawn yet): keep the guess.
+      // Still its skeleton: keep the guess. A screen that opens with nothing to show, or could not
+      // be loaded, draws no header, so the page has its title.
       const drawn = box.querySelector("[data-screen]");
-      if (!drawn?.childElementCount) return;
-      setOwnHeader(Boolean(drawn.querySelector('[data-slot="page-header"]')));
+      if (!drawn && box.querySelector('[data-slot="page-skeleton"]')) return;
+      setHeader(drawn?.querySelector('[data-slot="page-header"]') ? "own" : "page");
     };
     look();
-    const watch = new MutationObserver(look);
+    // Before the browser paints: never two titles, nor none.
+    const watch = new MutationObserver(() => flushSync(look));
     watch.observe(box, { childList: true, subtree: true });
     return () => watch.disconnect();
-  }, [pack, screen]);
+  }, [firstHeader]);
   if (!found || !isBuiltScreen(pack, screen)) return <NotFoundPage />;
   return (
     // The screen's width is its own (its pack's manifest says it), not the route's: one route
     // draws every pack's screens.
-    <PageLayout title={found.label} width={screenWidth(pack, screen)} header={!ownHeader}>
+    <PageLayout
+      title={found.label}
+      width={screenWidth(pack, screen)}
+      header={header !== "own"}
+      // The screen's own actions, on their way.
+      actions={header === "waiting" ? <Skeleton className="h-9 w-24" /> : null}
+    >
       <div ref={held} className="contents">
         {/* Keyed by the screen and its record: moving between them closes one and opens the other. */}
         <ScreenView
           key={`${pack}/${screen}/${record ?? ""}`}
           screen={found}
+          page
           {...(record ? { recordId: record } : {})}
         />
       </div>
