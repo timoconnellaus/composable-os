@@ -80,6 +80,7 @@ export function fakeClient<T extends Ops>(
     mutationKey: readonly unknown[];
     mutationFn: (input: unknown) => Promise<never>;
   };
+  call: (name: string, input: unknown) => Promise<never>;
 } {
   // A preview's business has one location unless it says otherwise, so nothing names it.
   const held = {
@@ -110,6 +111,7 @@ export function fakeClient<T extends Ops>(
       mutationKey: ["preview", name],
       mutationFn: async (input) => (answer(held, name, input) ?? {}) as never,
     }),
+    call: async (name, input) => (answer(held, name, input) ?? {}) as never,
   };
 }
 
