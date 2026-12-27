@@ -17,7 +17,7 @@
 //     setup may not call (`setupRefusal`: what sends; identity, approval policy, billing,
 //     extension authoring, starters; reads and removals; and what a record or settings entry is).
 // Whether each value is one its field takes, and whether each entry really applies, is the dry
-// run's and the workerd test's (step 2).
+// run's and the product test's (step 2).
 import type { Catalog, FieldFacts, SettingFacts } from "./catalog.ts";
 import type { ProductIssue } from "./check.ts";
 import type { Product } from "./product.ts";

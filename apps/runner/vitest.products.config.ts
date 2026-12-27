@@ -10,8 +10,8 @@
 // harness's runtime is given to, and vitest is the runner's.
 import { isAbsolute, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { postgresSuite } from "@composable-os/db/testing/postgres-suite";
 import { mergeConfig } from "vitest/config";
+import { BaseSequencer, type TestSpecification } from "vitest/node";
 import { runnerTestConfig } from "./vitest.shared.ts";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
@@ -28,15 +28,29 @@ export function productRepositoryTests(root: string): string[] {
   ];
 }
 
-const config = postgresSuite(
-  runnerTestConfig(
-    repository
-      ? productRepositoryTests(repository)
-      : ["../../products/*/scenarios/**/*.test.ts", "../../products/test/workerd/**/*.test.ts"],
-    ["./test/products/harness.ts"],
-  ),
-  { root: here },
-);
+/**
+ * The product tests first (`products/test/workerd/<id>.test.ts`): each loads its product's whole
+ * demo, and the gym's takes longer than every other file together. Vitest starts a file it has no
+ * timings for by its size, and these are the smallest files here.
+ */
+class LongestFirst extends BaseSequencer {
+  override async sort(files: TestSpecification[]): Promise<TestSpecification[]> {
+    const first = (file: TestSpecification) => /\/test\/workerd\/(?!modules-)/.test(file.moduleId);
+    const sorted = await super.sort(files);
+    return [...sorted.filter(first), ...sorted.filter((file) => !first(file))];
+  }
+}
+
+const config = runnerTestConfig({
+  include: repository
+    ? productRepositoryTests(repository)
+    : ["../../products/*/scenarios/**/*.test.ts", "../../products/test/workerd/**/*.test.ts"],
+  setupFiles: [resolve(here, "test/products/harness.ts")],
+  // No payment provider: a demo's paid parts are left out, as they are for a business that takes no
+  // payments (test/no-payments-demo.test.ts). test/demo.test.ts loads the fixture's paid ones.
+  bindings: { PAYMENTS_FAKE_PROVIDER: "", PAYMENTS_FAKE_WEBHOOK_SECRET: "" },
+  test: { sequence: { sequencer: LongestFirst }, passWithNoTests: true },
+});
 
 export default repository
   ? mergeConfig(config, {

@@ -44,7 +44,7 @@ no live screens until stages 71 to 74 bring them to Node: those say they are not
   `@composable-os/db/testing/env`, and their configs use `defineNodeTestConfig`
   (`packages/config/vitest.ts`; the app's and the runner's `vitest.node.config.ts`). Still on the
   Workers pool: the app's files in `apps/app/test/on-workers.ts` (each with the stage that moves
-  it), the runner's products suite, the app's and the runner's two-client suites, one file of
+  it), the app's and the runner's two-client suites, one file of
   `packages/db`, and the suites of `packages/auth`, `packages/client`, `packages/agent-a2ui`,
   `packs/feedback` and `apps/marketing`. Prefer integration tests against real bindings over mocks.
 - A change to a shared pack is tried in two kinds of business, a gym and a trades business (ADR

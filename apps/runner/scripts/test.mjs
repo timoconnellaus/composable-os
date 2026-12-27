@@ -4,13 +4,12 @@
 // the Workers bundle budget went with the lazy main module, stage 68 step 7). Unsharded, all of them, in that order. Every suite runs on Postgres
 // (stage 67): `node scripts/postgres.mjs` locally, the service container in CI.
 //
-// With CI's `--shard=i/n` (scripts/ci-unit-shards.mjs) the Node suite is split by file across the
-// n shards, and the two other suites, each a few files that a file split could leave some shard
-// without (vitest fails a run that finds no test file), run whole in the last shards: the products
-// suite in shard n-1, the two-client suite in shard n. Every file still runs once.
-// On Namespace's 8 vCPU (Dec 2026) the main suite took ~325 s, products ~142 s, two-client ~92 s.
-// n is three on Namespace and five on GitHub's runners, where the tests take about three times as
-// long (scripts/ci-unit-shards.mjs, RUNNER_SHARDS).
+// With CI's `--shard=i/n` (scripts/ci-unit-shards.mjs) the products suite has the last shard, n, to
+// itself: one of its files, the gym's setup and demo, takes longer than any other shard. The Node
+// suite is split by file across the shards before it, and the two-client suite, a few files, runs
+// whole after its part in shard n-1. Every file still runs once.
+// n is three on Namespace and five on GitHub's runners, where the tests take longer
+// (scripts/ci-unit-shards.mjs, RUNNER_SHARDS).
 //
 // The packs that may run in the host process (in-host-packs.mjs, ADR 2600) have their own files,
 // test/<pack>*.test.ts, run a second time there, in shard 1: the first time was in the sandbox.
@@ -22,12 +21,9 @@ const m = args.map((arg) => /^--shard=(\d+)\/(\d+)$/.exec(arg)).find(Boolean);
 const [i, n] = m ? [Number(m[1]), Number(m[2])] : [1, 1];
 const rest = args.filter((arg) => !/^--shard=/.test(arg));
 
-/** The suites after the main one, and the shard each runs in: the last ones. */
-const extras = [
-  [["vitest", ["run", "--config", "vitest.products.config.ts", ...rest]]],
-  [["vitest", ["run", "--config", "vitest.two-client.config.ts", ...rest]]],
-];
-const shardOf = (j) => ((((j + n - extras.length) % n) + n) % n) + 1;
+/** How many shards the main suite is split across: all but the products' own. */
+const main = Math.max(1, n - 1);
+const split = m ? [`--shard=${i}/${main}`] : [];
 
 /** The packs' own files, run in the host process. */
 const inHost = [
@@ -38,9 +34,12 @@ const inHost = [
 
 const runs = [
   ["node", ["scripts/bundle.mjs"]],
-  ["vitest", ["run", "--config", "vitest.node.config.ts", ...args]],
+  ...(i <= main
+    ? [["vitest", ["run", "--config", "vitest.node.config.ts", ...split, ...rest]]]
+    : []),
   ...(i === 1 && IN_HOST_PACKS.length ? [inHost] : []),
-  ...extras.flatMap((cmds, j) => (shardOf(j) === i ? cmds : [])),
+  ...(i === main ? [["vitest", ["run", "--config", "vitest.two-client.config.ts", ...rest]]] : []),
+  ...(i === n ? [["vitest", ["run", "--config", "vitest.products.config.ts", ...rest]]] : []),
 ];
 for (const [cmd, cmdArgs, extra] of runs) {
   const run = spawnSync(cmd, cmdArgs, { stdio: "inherit", env: { ...process.env, ...extra } });

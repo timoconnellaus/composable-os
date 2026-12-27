@@ -4,8 +4,8 @@
 // (postgres-env-db.ts) and the test's `./database.ts` (postgres-database.ts) share it: a setup file
 // runs in the test file's own module graph.
 
-import { createPostgresCrmDb } from "../src/postgres.ts";
-import { hyperdriveConnection } from "../src/postgres-fleet.ts";
+import { createPostgresCrmDb, createPostgresPool } from "../src/postgres.ts";
+import { hyperdriveConnection, useHyperdriveConnection } from "../src/postgres-fleet.ts";
 import { meterPostgres } from "./database-meter.ts";
 import { env } from "./env.ts";
 import { FILE_SCHEMA } from "./file-database.ts";
@@ -19,11 +19,32 @@ if (!hyperdrive) {
 /** The local Postgres, through the Hyperdrive binding's local connection string. */
 export const connectionString = hyperdrive.connectionString;
 
+/** Whether this file runs in workerd (the two-client suites' pool), not in Node. */
+const inWorkerd =
+  (globalThis as { navigator?: { userAgent?: string } }).navigator?.userAgent ===
+  "Cloudflare-Workers";
+
 /**
- * A connection of its own for each unit of work, as a deployment's Hyperdrive connection is
- * (hyperdriveConnection), not a pool: a socket is bound to the I/O context that opened it, and the
- * Durable Objects under test (an outbox, a gatekeeper) reach the same `env.DB` from their own. A
- * connect refused while the server is busy is taken again (postgres-connect-retry.ts).
+ * The file's connections kept open between units, in Node: what the Node host's own pool does
+ * (pooledDatabase), and core's suite (packages/core/test/postgres/schema.ts). Every handle the code
+ * makes over `env.HYPERDRIVE` takes its connections here too. Opening one per unit, as these suites
+ * did until December 2026, was most of a slow test's time: each is a new server process and a
+ * password check. As many at once as a test's races ask for, up to 20.
+ *
+ * In workerd, a connection of its own for each unit of work: a socket is bound to the I/O context
+ * that opened it.
+ */
+const pool = inWorkerd ? null : createPostgresPool(connectionString, { max: 20 });
+if (pool) useHyperdriveConnection(hyperdrive, pool);
+
+/** Ends the file's kept connections, before its database is dropped. */
+export async function closeConnections(): Promise<void> {
+  await pool?.end();
+}
+
+/**
+ * The file's connections. A connect refused while the server is busy is taken again
+ * (postgres-connect-retry.ts).
  */
 export const connection = retryingConnect(hyperdriveConnection(hyperdrive));
 

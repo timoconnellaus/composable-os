@@ -758,7 +758,7 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   through operations; they and each product's product test (`products/test/workerd/<id>.test.ts`,
   `productTest`: setup new, twice, the demo on top of an edited setup, then the upgrade entries)
   start from the harness `productHost` (`products/src/testing`, `@composable-os/products/testing`)
-  and run in workerd on cos-runner's test host, in a run of their own (`vitest.products.config.ts`,
+  and run in Node on cos-runner's test host, in a run of their own (`vitest.products.config.ts`,
   `test:products`), whose setup file gives the harness its runtime (the
   runner's host, install, setup runner and pipeline; `apps/runner/test/products/`), since core
   depends on the products package. `checkProduct` fails a product with no scenario unless it is on

@@ -11,7 +11,7 @@ import { singleClientDraftSchema } from "../src/postgres-draft.ts";
 import { previewCopyOverSchema } from "../src/postgres-preview.ts";
 import { env } from "./env.ts";
 import { dropFileDatabase, makeFileDatabase } from "./file-database.ts";
-import { connection, db, schema } from "./postgres-schema.ts";
+import { closeConnections, connection, db, schema } from "./postgres-schema.ts";
 
 const bindings = env as unknown as Record<string, unknown>;
 bindings.DB = db;
@@ -29,5 +29,6 @@ beforeAll(async () => {
 
 afterAll(async () => {
   // The builder's preview copy, if a test filled one, goes with the database.
+  await closeConnections();
   await dropFileDatabase();
 });

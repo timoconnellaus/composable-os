@@ -381,8 +381,9 @@ jobs:
         with:
           fetch-depth: 0
       - uses: ./.github/actions/setup
-      # The client repo's `cos product test` runs the products suite, on Postgres (stage 67).
+      # The client repo's `cos product test` runs the products suite, on Postgres and the local S3.
       - run: node scripts/postgres.mjs --throwaway
+      - run: node scripts/s3.mjs
       - name: The release bundle (for the client repo the check makes)
         run: node scripts/release/build-release.ts --version 0.0.0-beta.0 --out release-out
       - name: The npm packages, and a fresh client repo built from them

@@ -1,4 +1,4 @@
-// Every shared module, on one product (stage 78): run in workerd for a gym and for a trades
+// Every shared module, on one product (stage 78): run for a gym and for a trades
 // business by `products/test/workerd/modules-*.test.ts`, so a change to a module, or to what they
 // all stand on, is tried in both kinds of business before it merges. A product repository calls
 // `modulesTest` with its own product in a test file of its own.

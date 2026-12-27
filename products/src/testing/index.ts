@@ -1,7 +1,7 @@
 // The product test harness (stage 91 Part H, `@composable-os/products/testing`): a host installed
 // with a product's packs and setup (and optionally its demo), and the people who work in it, for
 // the product's scenarios (`products/<id>/scenarios/*.test.ts`) and the product test
-// (`products/test/workerd/`), both run in workerd by cos-runner's suite.
+// (`products/test/workerd/`), both run by cos-runner's products suite.
 //
 // It is built on the runner's own test host, not a second one: `@composable-os/core` depends on
 // this package, so the harness cannot import core. cos-runner's test setup gives it the host's
@@ -114,7 +114,7 @@ async function runtime(): Promise<HarnessRuntime> {
   const load = (globalThis as RuntimeSlot)[RUNTIME];
   if (!load) {
     throw new Error(
-      "No product harness runtime: scenarios and the product test run in workerd on cos-runner's test host (pnpm --filter @composable-os/runner test:products), which provides it.",
+      "No product harness runtime: scenarios and the product test run on cos-runner's test host (pnpm --filter @composable-os/runner test:products), which provides it.",
     );
   }
   return load();

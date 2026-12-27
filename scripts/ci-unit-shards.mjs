@@ -76,8 +76,9 @@ const NAMED = [
     filter: ["@composable-os/core"],
     args: [`--shard=${k + 1}/${CORE_SHARDS}`],
   })),
-  // The runner in three (apps/runner/scripts/test.mjs), or more (RUNNER_SHARDS): its main suite
-  // split by file, the products suite in the last but one, the two-client suite in the last.
+  // The runner in three (apps/runner/scripts/test.mjs), or more (RUNNER_SHARDS): the products
+  // suite alone in the last, its main suite split by file across the others, and the two-client
+  // suite in the last but one.
   // Whole, it took ~11 min on the fast lane and set the pace of every run (Dec 2026).
   ...Array.from({ length: RUNNER_SHARDS }, (_, k) => ({
     name: `runner ${k + 1}/${RUNNER_SHARDS}`,
