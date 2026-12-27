@@ -23,7 +23,7 @@ import { ConflictError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import { newId } from "../ids.ts";
 import type { HandlerContext } from "../operation.ts";
-import { type MoveHook, onRecordMove } from "../records/lifecycle.ts";
+import { type MoveHook, onRecordMove } from "../records/move-hooks.ts";
 
 export interface OnceLine {
   object: string;

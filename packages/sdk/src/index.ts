@@ -100,6 +100,7 @@ export * from "./slug.ts";
 export * from "./staffed.ts";
 export * from "./states.ts";
 export * from "./stock.ts";
+export * from "./tally.ts";
 export * from "./team.ts";
 export * from "./tier.ts";
 export * from "./unique.ts";

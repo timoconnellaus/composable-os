@@ -277,6 +277,7 @@ export interface ObjectDefinition {
     on?: string;
     zone?: string;
     enter: readonly string[];
+    who?: boolean;
     anyway?: string;
   };
   /** Extension objects: a thing people need, and what a record asks for (stage 179, ADR 2390). */
@@ -294,6 +295,10 @@ export interface ObjectDefinition {
     until?: string;
     plan?: string;
   };
+  /** Extension objects: a record is something its person did (stage 184, ADR 2440), as declared. */
+  counted?: import("@composable-os/sdk").CountedManifest;
+  /** Extension objects: a record puts its person in something counted (ADR 2440), as declared. */
+  tally?: import("@composable-os/sdk").TallyManifest;
   /** Extension objects: what someone must have first (stage 157, ADR 2170), its document field. */
   needs?: { field: string };
   /** Extension objects: a record is something that can be needed (ADR 2170), as declared. */

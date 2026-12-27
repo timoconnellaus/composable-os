@@ -25,7 +25,7 @@ import { confirmStatements, releaseStatements } from "../capacity/holds.ts";
 import { queueClaim } from "../capacity/records.ts";
 import { getObject } from "../fields/index.ts";
 import type { HandlerContext } from "../operation.ts";
-import { type MoveHook, onRecordMove } from "../records/lifecycle.ts";
+import { type MoveHook, onRecordMove } from "../records/move-hooks.ts";
 import { soldStatements } from "../stock/index.ts";
 
 export const ORDER_CLAIM_TYPE = "order";

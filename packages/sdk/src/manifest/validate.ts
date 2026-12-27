@@ -58,6 +58,7 @@ import { checkObjectSellable } from "../sellable.ts";
 import { checkObjectStaffed } from "../staffed.ts";
 import { checkObjectStates, resolveFieldPath } from "../states.ts";
 import { checkObjectStock, checkObjectStockMoves } from "../stock.ts";
+import { checkObjectTally } from "../tally.ts";
 import { checkObjectTeam } from "../team.ts";
 import { checkObjectUnique } from "../unique.ts";
 import { checkObjectWhoCan } from "../who-can.ts";
@@ -627,6 +628,7 @@ function validateWhole(
     checkObjectAges(m, name, object, contract);
     checkObjectBring(m, name, object, contract);
     checkObjectWhoCan(m, name, object, contract);
+    checkObjectTally(m, name, object, contract);
     checkObjectNeeds(m, name, object, contract);
     checkObjectHealthNotes(m, name, object, contract);
     checkObjectPersonRules(m, name, object, contract);
