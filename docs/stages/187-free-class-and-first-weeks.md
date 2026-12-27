@@ -13,7 +13,7 @@ Pass), stage [103](103-pipelines-follow-ups-and-campaigns.md) (The free class pa
 **Spec agreed (owner, 2026-12-25).** Piece 47 of the gym app plan (issue #1196). Numbers: migrations
 2670 to 2679 (none expected), ADRs 2470 to 2479.
 
-- **All steps** — built — PR #PRNUM — A free first class on the website, enquiries and first chats on the board, free passes once in so many months, starter courses and assessments, what comes with a plan, the first weeks' messages, and a feedback form in Account; no migration, ADRs 2470-2476
+- **All steps** — built — PR #1431 — A free first class on the website, enquiries and first chats on the board, free passes once in so many months, starter courses and assessments, what comes with a plan, the first weeks' messages, and a feedback form in Account; no migration, ADRs 2470-2476
 
 Different from the plan:
 
