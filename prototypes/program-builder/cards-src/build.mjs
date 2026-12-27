@@ -9,5 +9,5 @@ const font = fs.readFileSync(path.join(here, '../../../node_modules/.pnpm/@fonts
 fs.writeFileSync(path.join(here, '../8-cards.html'), `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Exercises</title>
 <style>${read('app.css').replace('__FONT__', () => font)}</style></head>
-<body><div id="app"></div><div id="pop"></div><div id="pad"></div>
+<body><div id="app"></div><div id="pop"></div><div id="pad"></div><div id="over"></div><div id="toast" role="status"></div>
 <script>${read('app.js')}</script></body></html>`);
