@@ -339,6 +339,31 @@ describe("the adult's own place asks what a booking of theirs would", { timeout:
       expect(await of(second, leo)).toMatchObject({ state: "booked" });
       expect(await of(second, priya.personId)).toMatchObject({ gearDue: 0 });
     });
+
+    it("goes with them to another time, still to be handed over and paid for", async () => {
+      for (const [how, due] of [
+        ["buy", 15],
+        ["borrow", 3.5],
+      ] as const) {
+        const { priya, leo } = await family();
+        const [from, to] = [await klass(kind), await klass(kind, 50)];
+        const { bookingId } = await both(priya, leo, from, {
+          gear: way("own"),
+          adultGear: way(how),
+        });
+        const had = await of(from, priya.personId);
+        expect(had).toMatchObject({ gearDue: due });
+        const moved = await run<Out>("x.bookings.change", { bookingId, toClassId: to }, as(priya));
+        expect(moved, JSON.stringify(moved)).toMatchObject({ result: "changed" });
+        expect(await of(to, leo)).toMatchObject({ state: "booked", gearDue: 0 });
+        expect(await of(to, priya.personId)).toMatchObject({
+          state: "booked",
+          withChild: true,
+          gearDue: due,
+          gear: had?.gear,
+        });
+      }
+    });
   });
 
   it("a yes to a place that came free keeps who comes with the child", async () => {

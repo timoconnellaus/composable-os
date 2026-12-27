@@ -573,9 +573,13 @@ export async function placeForAdult(
         .map((name) => [name, after[name]]),
     ),
     ...(by && text(after[by]) ? { [by]: after[by] } : {}),
-    ...(moved && old?.person === adult ? { [moved]: old.id } : {}),
-    // Their own gear (ADR 2390), said with the child's.
-    ...(gear && spec.gear && after[spec.gear] ? { [gear]: after[spec.gear] } : {}),
+    // Their own gear (ADR 2390): what their old place had when it moves with them, at the price agreed
+    // and as it was paid for; else what was said with the child's.
+    ...(moved && old?.person === adult
+      ? { [moved]: old.id }
+      : gear && spec.gear && after[spec.gear]
+        ? { [gear]: after[spec.gear] }
+        : {}),
     ...paid,
   };
   try {
