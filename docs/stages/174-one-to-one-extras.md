@@ -80,12 +80,12 @@ coaches in one session, payers and referrals, reports to doctors, video on class
 
 ## Status
 
-- **Step 1** — built — PR #PRNUM — Cancel steps by share and amount, `staffed.open.held`, `requiresOne`, and
+- **Step 1** — built — PR #1426 — Cancel steps by share and amount, `staffed.open.held`, `requiresOne`, and
   why a time is not free. No migration. ADRs 2340, 2341 and 2343.
 
-- **Step 2** — built — PR #PRNUM — Weekly times, a free one, stand-ins, coach asks, reviews and paid directly.
+- **Step 2** — built — PR #1426 — Weekly times, a free one, stand-ins, coach asks, reviews and paid directly.
   ADRs 2342 and 2344 to 2347.
 
-- **Step 3** — built — PR #PRNUM — Email, text and phone alerts for each; no video link is ever in one.
+- **Step 3** — built — PR #1426 — Email, text and phone alerts for each; no video link is ever in one.
 
-- **Step 4** — built — PR #PRNUM — The member's screens, the coach's day, Cover a coach, coach asks and the set-up.
+- **Step 4** — built — PR #1426 — The member's screens, the coach's day, Cover a coach, coach asks and the set-up.
