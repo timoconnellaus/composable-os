@@ -47,10 +47,16 @@ function host() {
     values: { layout: program(5, 5), title: "Strength", guidance: null },
     updatedAt: stamp(),
   };
+  /** The answers of saves that were made, by key: the same key again has the same answer. */
+  const answers = new Map<string, WorkingRecord>();
   const it = {
     reachable: true,
     refusal: null as Error | null,
     saves: 0,
+    /** The host saves, and its answer is lost on the way back: the next one, or all. */
+    lose: null as "one" | "all" | null,
+    /** What happens as the answer is lost. */
+    after: () => undefined as unknown,
     /** Called while a save is on its way. */
     during: null as (() => void) | null,
     get reps() {
@@ -68,11 +74,13 @@ function host() {
       if (!it.reachable) throw new NetworkError("Could not reach the host");
       return structuredClone(record);
     },
-    async send(values: Record<string, unknown>, unchangedSince: string | undefined) {
+    async send(values: Record<string, unknown>, unchangedSince: string | undefined, key: string) {
       await Promise.resolve(); // On its way.
       it.during?.();
       it.during = null;
       if (!it.reachable) throw new NetworkError("Could not reach the host");
+      const before = key && answers.get(key);
+      if (before) return structuredClone(before);
       if (it.refusal) throw it.refusal;
       if (unchangedSince && unchangedSince !== record.updatedAt)
         throw new ApiError("conflict", "Changed somewhere else", 409, {
@@ -83,6 +91,12 @@ function host() {
         values: structuredClone({ ...record.values, ...values }),
         updatedAt: stamp(),
       };
+      answers.set(key, structuredClone(record));
+      if (it.lose) {
+        if (it.lose === "one") it.lose = null;
+        it.after();
+        throw new NetworkError("The answer was lost");
+      }
       return structuredClone(record);
     },
   };
@@ -301,11 +315,10 @@ describe("no signal (finding 8)", () => {
   it("is saved, not a clash, when the save landed and only its answer was lost", async () => {
     const h = host();
     const { store } = tab(h).open();
+    h.lose = "one";
     store.change({ layout: program(6, 5) });
-    h.during = () => h.elsewhere({ layout: program(6, 5) });
-    h.reachable = false;
     await pause();
-    h.reachable = true;
+    expect(store.getState().state).toBe("refused");
     await vi.advanceTimersByTimeAsync(60_000);
     expect(store.getState()).toMatchObject({ state: "saved", clash: false });
   });
@@ -409,13 +422,9 @@ describe("a store left behind by one opened since", () => {
   it("knows its own save when only the answer was lost and the number changed again", async () => {
     const h = host();
     const { store } = tab(h).open();
-    h.during = () => {
-      h.elsewhere({ layout: program(6, 5) });
-      h.reachable = false;
-    };
+    h.lose = "one";
     store.change({ layout: program(6, 5) });
     await pause();
-    h.reachable = true;
     store.change({ layout: program(7, 5) });
     await pause();
     expect(h.reps).toEqual([7, 5]);
@@ -567,25 +576,18 @@ describe("undo after the program came in changed (finding 7)", () => {
 });
 
 describe("another's save that lands beside this one", () => {
-  /** The host saves, and the answer is lost on its way back. */
+  /** The next save lands, and its answer is lost on its way back. */
   const loseOne = (h: ReturnType<typeof host>, after: () => void = () => undefined) => {
-    const send = h.send;
-    let lose = true;
-    h.send = async (values, since) => {
-      const out = await send(values, since);
-      if (!lose) return out;
-      lose = false;
-      after();
-      throw new NetworkError("The answer was lost");
-    };
+    h.lose = "one";
+    h.after = after;
   };
 
   it("is kept when it came back in the answer to this one", async () => {
     const h = host();
     const send = h.send;
     let once = true;
-    h.send = async (values, since) => {
-      const out = await send(values, since);
+    h.send = async (values, since, key) => {
+      const out = await send(values, since, key);
       if (!once) return out;
       once = false;
       h.elsewhere({ layout: program(6, 9) }); // The host reads its answer after it saves.
@@ -646,6 +648,159 @@ describe("another's save that lands beside this one", () => {
     store.settle("mine");
     await settle();
     expect(h.reps).toEqual([5, 5]);
+  });
+});
+
+describe("a save without an answer", () => {
+  const lost = async (h: ReturnType<typeof host>, reps: number[]) => {
+    const t = tab(h);
+    const { store } = t.open();
+    h.reachable = false;
+    store.change({ layout: program(...reps) });
+    await pause();
+    return { t, store };
+  };
+
+  it("that never landed is not taken for one that did", async () => {
+    const h = host();
+    const { store } = await lost(h, [6, 7]);
+    store.change({ layout: program(8, 7) });
+    h.reachable = true;
+    h.elsewhere({ layout: program(8, 5) });
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(h.reps).toEqual([8, 7]);
+    expect(store.getState()).toMatchObject({ state: "saved", clash: false });
+  });
+
+  it("that never landed does not make a clash of another's change elsewhere", async () => {
+    const h = host();
+    const { store } = await lost(h, [6, 7]);
+    store.change({ layout: program(5, 7) });
+    h.reachable = true;
+    h.elsewhere({ layout: program(8, 5) });
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(store.getState()).toMatchObject({ state: "saved", clash: false });
+    expect(h.reps).toEqual([8, 7]);
+  });
+
+  it("does not write a block added in it twice", async () => {
+    const h = host();
+    const { store } = tab(h).open();
+    h.lose = "one";
+    h.after = () => h.elsewhere({ layout: program(9, 5, 5) });
+    store.change({ layout: program(5, 5, 5) });
+    await pause();
+    store.change({ layout: program(5, 5, 5, 4) });
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(h.reps).toEqual([9, 5, 5, 4]);
+    expect(store.getState()).toMatchObject({ state: "saved", clash: false });
+  });
+
+  it("keeps the other's change elsewhere when the coach keeps theirs", async () => {
+    const h = host();
+    const { store } = tab(h).open();
+    h.lose = "one";
+    h.after = () => h.elsewhere({ layout: program(8, 9), title: "Other" });
+    store.change({ layout: program(6, 5) });
+    await pause();
+    store.change({ layout: program(7, 5) });
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(store.getState().clash).toBe(true);
+    store.settle("mine");
+    await settle();
+    expect(h.reps).toEqual([7, 9]);
+    expect(h.title).toBe("Other");
+  });
+
+  it("is told apart after a refresh too", async () => {
+    const h = host();
+    const t = tab(h);
+    h.lose = "one";
+    h.after = () => h.elsewhere({ layout: program(6, 9) });
+    const { store } = t.open();
+    store.change({ layout: program(6, 5) });
+    await pause();
+    store.change({ layout: program(5, 5) });
+    const again = t.open().store;
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(h.reps).toEqual([5, 9]);
+    expect(again.getState()).toMatchObject({ state: "saved", clash: false });
+  });
+
+  it("is sent at once when the page goes, with nothing read first", async () => {
+    const h = host();
+    const { t } = await lost(h, [6, 5]);
+    h.reachable = true;
+    h.read = () => new Promise(() => undefined);
+    t.tell("pagehide");
+    await settle();
+    expect(h.reps).toEqual([6, 5]);
+  });
+
+  it("answered with a fault of the host's after it landed is still known", async () => {
+    const h = host();
+    const { store } = tab(h).open();
+    const send = h.send;
+    const failed = new Set<string>();
+    h.send = async (values, since, key) => {
+      const fault = new ApiError("internal", "Something went wrong", 500);
+      if (failed.has(key)) throw fault; // The host keeps that answer for the key.
+      const out = await send(values, since, key);
+      if (failed.size) return out;
+      failed.add(key);
+      throw fault;
+    };
+    store.change({ layout: program(6, 5) });
+    await pause();
+    store.change({ layout: program(7, 5) });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(h.reps).toEqual([7, 5]);
+    expect(store.getState()).toMatchObject({ state: "saved", clash: false });
+  });
+
+  it("landed, when the host says so without its answer", async () => {
+    const h = host();
+    const { store } = tab(h).open();
+    const send = h.send;
+    let first: string | null = null;
+    h.send = async (values, since, key) => {
+      if (key === first)
+        throw new ApiError("conflict", "Applied", 409, { reason: "idempotency_response_lost" });
+      return send(values, since, key);
+    };
+    h.lose = "one";
+    h.after = () => h.elsewhere({ layout: program(6, 9) });
+    const { send: through } = h;
+    h.send = async (values, since, key) => {
+      try {
+        return await through(values, since, key);
+      } finally {
+        first ??= key;
+      }
+    };
+    store.change({ layout: program(6, 5) });
+    await pause();
+    store.change({ layout: program(5, 5) });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(h.reps).toEqual([5, 9]);
+    expect(store.getState()).toMatchObject({ state: "saved", clash: false });
+  });
+});
+
+describe("a clash in a tab that is another person's now", () => {
+  it("is let go of, whatever is chosen", async () => {
+    const h = host();
+    const t = tab(h);
+    const { store } = t.open();
+    h.elsewhere({ layout: program(3, 9) });
+    store.change({ layout: program(6, 5) });
+    await pause();
+    expect(store.getState().clash).toBe(true);
+    t.kept.clear();
+    expect(store.settle("mine")).toBeNull();
+    await pause();
+    expect(h.reps).toEqual([3, 9]);
+    expect(store.getState().clash).toBe(false);
   });
 });
 

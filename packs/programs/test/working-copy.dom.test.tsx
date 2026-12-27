@@ -37,19 +37,16 @@ const client = {
     queryKey: [name, input],
     queryFn: async () => structuredClone(record),
   }),
-  mutation: (name: string) => ({
-    networkMode: "always" as const,
-    mutationKey: [name],
-    mutationFn: async (input: { values: Record<string, unknown>; unchangedSince?: string }) => {
-      if (!reachable) throw new NetworkError("Could not reach the host");
-      if (input.unchangedSince && input.unchangedSince !== record.updatedAt)
-        throw Object.assign(new Error("Changed"), {
-          code: "conflict",
-          details: { reason: "changed_meanwhile" },
-        });
-      return structuredClone(saved(structuredClone(input.values)));
-    },
-  }),
+  mutation: (name: string) => ({ mutationKey: [name], mutationFn: async () => undefined }),
+  call: async (_: string, input: { values: Record<string, unknown>; unchangedSince?: string }) => {
+    if (!reachable) throw new NetworkError("Could not reach the host");
+    if (input.unchangedSince && input.unchangedSince !== record.updatedAt)
+      throw Object.assign(new Error("Changed"), {
+        code: "conflict",
+        details: { reason: "changed_meanwhile" },
+      });
+    return structuredClone(saved(structuredClone(input.values)));
+  },
 };
 
 function Screen({ hooks, show }: { hooks: ProgramsHooks; show: (copy: Copy) => void }) {
