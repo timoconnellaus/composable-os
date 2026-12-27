@@ -811,6 +811,13 @@
       "toolOnly": true
     },
     {
+      "name": "misses.terms",
+      "audiences": ["staff", "customer"],
+      "risk": "read",
+      "hostInternal": true,
+      "toolOnly": true
+    },
+    {
       "name": "my.create",
       "audiences": ["customer"],
       "risk": "write",
@@ -1407,6 +1414,12 @@
       "pack": "bookings"
     },
     {
+      "name": "x.bookings.askAboutCoach",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "bookings"
+    },
+    {
       "name": "x.bookings.askPlace",
       "audiences": ["customer"],
       "risk": "write",
@@ -1560,6 +1573,12 @@
       "pack": "bookings"
     },
     {
+      "name": "x.bookings.myCoach",
+      "audiences": ["customer"],
+      "risk": "read",
+      "pack": "bookings"
+    },
+    {
       "name": "x.bookings.myMisses",
       "audiences": ["customer"],
       "risk": "read",
@@ -1573,6 +1592,12 @@
     },
     {
       "name": "x.bookings.myRooms",
+      "audiences": ["customer"],
+      "risk": "read",
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.myWeeklyTimes",
       "audiences": ["customer"],
       "risk": "read",
       "pack": "bookings"
@@ -1668,7 +1693,19 @@
       "pack": "bookings"
     },
     {
+      "name": "x.bookings.stopWeeklyTime",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "bookings"
+    },
+    {
       "name": "x.bookings.takeBackAsk",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.takeBackCoachAsk",
       "audiences": ["customer"],
       "risk": "write",
       "pack": "bookings"
