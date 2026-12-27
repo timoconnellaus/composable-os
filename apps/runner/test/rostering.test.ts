@@ -473,7 +473,8 @@ describe("the coach's reach (criterion 6)", () => {
     expect((await noticesFor(kim.user, since)).map((n) => n.title).join("\n")).toContain(
       "Coach Lee took your shift",
     );
-  });
+    // About 20 tool calls: 7 to 10 seconds on GitHub's machines, and 20 on a slow one.
+  }, 120_000);
 
   it("a registry walk of a coach's account: Rostering's team tools with no grant, and the grant adds nothing", async () => {
     // Stage 79 step 12: Rostering declares a part of the coach role (ADR 0990).
