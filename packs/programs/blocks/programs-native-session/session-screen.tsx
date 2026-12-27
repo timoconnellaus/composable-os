@@ -186,7 +186,15 @@ export function sessionProps(
           return {
             id: exerciseKey(item.label, p.exercise),
             exerciseName: names.get(p.exercise)?.name ?? "Exercise",
-            detail: describeSets(p.sets),
+            // Of a level's alternatives the person does one.
+            detail: [
+              state.exercises[exerciseKey(item.label, p.exercise)]?.oneOf
+                ? t("gym.programs.oneOfThese")
+                : "",
+              describeSets(p.sets),
+            ]
+              .filter(Boolean)
+              .join(" · "),
             status: t("gym.session.setsOf", { done: done.length, total: p.sets.length }),
             started: done.length > 0,
             onPress: () => onOpen(step),

@@ -577,7 +577,7 @@ function levelTitle(level: Level, names: BankNames | null): string {
   return exercisesTitle(
     levelExercises(level),
     names,
-    level.mode === "alternatives" ? " or " : " + ",
+    level.mode === "alternatives" ? " or " : " then ",
   );
 }
 

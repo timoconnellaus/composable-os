@@ -201936,7 +201936,7 @@
     },
     {
       "name": "x.programs.bankUsage",
-      "description": "How many programs use each bank exercise: the working copy of every program this person may read, counted once a program however often it names the exercise. Give exerciseIds for those only; an exercise no program uses is 0. What the bank's list shows beside each exercise. Read-only. Whoever may read the bank: any member of staff, and a coach. (Extension tool from Programs 0.1.0.)",
+      "description": "How many programs use each bank exercise: the working copy of every program this person may read, counted once a program however often it names the exercise, on its own or in a level it covers of a progression. Give exerciseIds for those only; an exercise no program uses is 0. What the bank's list shows beside each exercise. Read-only. Whoever may read the bank: any member of staff, and a coach. (Extension tool from Programs 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -205239,12 +205239,30 @@
                       "type": "number"
                     },
                     "exerciseId": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "Its exercise, or its first"
+                    },
+                    "exerciseIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "one",
+                        "together",
+                        "alternatives"
+                      ],
+                      "description": "How a level is done: its one exercise, all of them together, or one of them"
                     }
                   },
                   "required": [
                     "level",
-                    "exerciseId"
+                    "exerciseId",
+                    "exerciseIds",
+                    "mode"
                   ],
                   "additionalProperties": false
                 }
@@ -205388,11 +205406,27 @@
             "description": "How many levels the progression has"
           },
           "exerciseId": {
-            "description": "The bank exercise at this level",
+            "description": "The bank exercise at this level, or its first",
             "type": [
               "string",
               "null"
             ]
+          },
+          "exerciseIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Every exercise at this level"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "one",
+              "together",
+              "alternatives"
+            ],
+            "description": "How a level is done: its one exercise, all of them together, or one of them"
           },
           "changedByName": {
             "type": [
@@ -205413,6 +205447,8 @@
           "level",
           "levels",
           "exerciseId",
+          "exerciseIds",
+          "mode",
           "changedByName",
           "changedAt"
         ],
@@ -205500,11 +205536,27 @@
             "description": "How many levels the progression has"
           },
           "exerciseId": {
-            "description": "The bank exercise at this level",
+            "description": "The bank exercise at this level, or its first",
             "type": [
               "string",
               "null"
             ]
+          },
+          "exerciseIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Every exercise at this level"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "one",
+              "together",
+              "alternatives"
+            ],
+            "description": "How a level is done: its one exercise, all of them together, or one of them"
           },
           "changedByName": {
             "type": [
@@ -205525,6 +205577,8 @@
           "level",
           "levels",
           "exerciseId",
+          "exerciseIds",
+          "mode",
           "changedByName",
           "changedAt"
         ],
@@ -205617,11 +205671,27 @@
             "description": "How many levels the progression has"
           },
           "exerciseId": {
-            "description": "The bank exercise at this level",
+            "description": "The bank exercise at this level, or its first",
             "type": [
               "string",
               "null"
             ]
+          },
+          "exerciseIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Every exercise at this level"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "one",
+              "together",
+              "alternatives"
+            ],
+            "description": "How a level is done: its one exercise, all of them together, or one of them"
           },
           "changedByName": {
             "type": [
@@ -205642,6 +205712,8 @@
           "level",
           "levels",
           "exerciseId",
+          "exerciseIds",
+          "mode",
           "changedByName",
           "changedAt"
         ],
@@ -205725,11 +205797,27 @@
                   "description": "How many levels the progression has"
                 },
                 "exerciseId": {
-                  "description": "The bank exercise at this level",
+                  "description": "The bank exercise at this level, or its first",
                   "type": [
                     "string",
                     "null"
                   ]
+                },
+                "exerciseIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Every exercise at this level"
+                },
+                "mode": {
+                  "type": "string",
+                  "enum": [
+                    "one",
+                    "together",
+                    "alternatives"
+                  ],
+                  "description": "How a level is done: its one exercise, all of them together, or one of them"
                 },
                 "changedByName": {
                   "type": [
@@ -205821,6 +205909,8 @@
                 "level",
                 "levels",
                 "exerciseId",
+                "exerciseIds",
+                "mode",
                 "changedByName",
                 "changedAt",
                 "moves"
@@ -206234,7 +206324,7 @@
           "level": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 5
+            "maximum": 12
           },
           "progressionLevel": {
             "type": "integer",
@@ -208392,7 +208482,7 @@
                                       },
                                       "levels": {
                                         "minItems": 1,
-                                        "maxItems": 5,
+                                        "maxItems": 12,
                                         "type": "array",
                                         "items": {
                                           "type": "object",
@@ -208400,8 +208490,8 @@
                                             "level": {
                                               "type": "integer",
                                               "minimum": 1,
-                                              "maximum": 5,
-                                              "description": "The level's number as the coach wrote it, 1 to 5; levels may skip (1, 3 and 5)"
+                                              "maximum": 12,
+                                              "description": "The level's number as the coach wrote it, 1 to 12; levels may skip (1, 3 and 5)"
                                             },
                                             "exercises": {
                                               "minItems": 1,
@@ -208715,6 +208805,29 @@
                                                 "alternatives"
                                               ],
                                               "description": "For two to five exercises: together (all of them, one after another; the default) or alternatives (written \"or\" or \"|\": the member does one of them)"
+                                            },
+                                            "notes": {
+                                              "maxItems": 10,
+                                              "type": "array",
+                                              "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "text": {
+                                                    "type": "string",
+                                                    "minLength": 1,
+                                                    "maxLength": 800
+                                                  },
+                                                  "members": {
+                                                    "type": "boolean",
+                                                    "description": "true: shown to members (in the app and on the gym's TV). Left out: for coaches only, never shown to a member or on the TV"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "text"
+                                                ],
+                                                "additionalProperties": false
+                                              },
+                                              "description": "At most ten notes"
                                             }
                                           },
                                           "required": [
@@ -208723,7 +208836,7 @@
                                           ],
                                           "additionalProperties": false
                                         },
-                                        "description": "Up to five levels, each its own number; a member takes one"
+                                        "description": "Up to twelve levels, each its own number; a member takes one"
                                       },
                                       "progression": {
                                         "type": "object",
@@ -209019,14 +209132,356 @@
                                                 },
                                                 "rx": {
                                                   "type": "string",
-                                                  "minLength": 1,
                                                   "maxLength": 160,
-                                                  "description": "The target as written"
+                                                  "description": "The target in the coach's own words, shown as written on the gym's TV and to members in place of the sets read out: 20-30 sec, 4 reps with a 6 sec hold each rep, 45 sec easy then 4 x 6 sec hard. Give it whenever the document says more than the sets can (a range of seconds, one rep held longer, parts in a row, 2+1); the sets stay the nearest numbers. Empty text: no target shown (a level that is only a choice of set-up)"
                                                 },
                                                 "note": {
                                                   "type": "string",
                                                   "minLength": 1,
-                                                  "maxLength": 300
+                                                  "maxLength": 300,
+                                                  "description": "The coach's words beside the numbers, kept as written and shown to members: knees soft, a video link"
+                                                },
+                                                "eachSide": {
+                                                  "type": "boolean",
+                                                  "description": "Done on each side: 8 each side"
+                                                },
+                                                "byRound": {
+                                                  "type": "boolean",
+                                                  "description": "In a rounds block: one set a round (R1, R2, R3); left out, one set done each round"
+                                                },
+                                                "coachNote": {
+                                                  "type": "string",
+                                                  "minLength": 1,
+                                                  "maxLength": 600,
+                                                  "description": "For coaches only: never shown to a member or on the TV"
+                                                },
+                                                "exercises": {
+                                                  "minItems": 1,
+                                                  "maxItems": 5,
+                                                  "type": "array",
+                                                  "items": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "exercise": {
+                                                        "type": "string",
+                                                        "minLength": 1,
+                                                        "maxLength": 200,
+                                                        "description": "The bank exercise: its id, or its exact name in the bank (case and punctuation aside). A name the bank does not have is a problem, never guessed: add the exercise to the bank first (record.create on programs.exercise) or use the bank's name for it"
+                                                      },
+                                                      "sets": {
+                                                        "minItems": 1,
+                                                        "maxItems": 12,
+                                                        "type": "array",
+                                                        "items": {
+                                                          "oneOf": [
+                                                            {
+                                                              "type": "object",
+                                                              "properties": {
+                                                                "kind": {
+                                                                  "type": "string",
+                                                                  "const": "reps"
+                                                                },
+                                                                "reps": {
+                                                                  "type": "integer",
+                                                                  "minimum": 1,
+                                                                  "maximum": 999,
+                                                                  "description": "Reps, or the bottom of a range"
+                                                                },
+                                                                "repsMax": {
+                                                                  "type": "integer",
+                                                                  "minimum": 1,
+                                                                  "maximum": 999,
+                                                                  "description": "The top of a range: 8-12 reps is reps 8, repsMax 12"
+                                                                },
+                                                                "load": {
+                                                                  "type": "number",
+                                                                  "minimum": 0,
+                                                                  "maximum": 1000,
+                                                                  "multipleOf": 0.25,
+                                                                  "description": "Kilograms added to the body (a vest, a belt, a bar), in quarters"
+                                                                },
+                                                                "percent": {
+                                                                  "type": "number",
+                                                                  "minimum": 30,
+                                                                  "maximum": 110,
+                                                                  "multipleOf": 0.5,
+                                                                  "description": "% of best: the load as a percentage of the person's one-rep max, 70"
+                                                                },
+                                                                "rpe": {
+                                                                  "type": "number",
+                                                                  "minimum": 1,
+                                                                  "maximum": 10,
+                                                                  "multipleOf": 0.5,
+                                                                  "description": "How hard it should feel, RPE 1 to 10 in halves"
+                                                                },
+                                                                "tempo": {
+                                                                  "type": "string",
+                                                                  "pattern": "^[0-9X]{4}$",
+                                                                  "description": "Tempo as written, four characters: lowering, pause, lifting, pause, X for explosive (32X1)"
+                                                                },
+                                                                "rest": {
+                                                                  "type": "integer",
+                                                                  "minimum": 0,
+                                                                  "maximum": 1800,
+                                                                  "description": "Seconds of rest after the set"
+                                                                }
+                                                              },
+                                                              "required": [
+                                                                "kind",
+                                                                "reps"
+                                                              ],
+                                                              "additionalProperties": false
+                                                            },
+                                                            {
+                                                              "type": "object",
+                                                              "properties": {
+                                                                "kind": {
+                                                                  "type": "string",
+                                                                  "const": "time"
+                                                                },
+                                                                "seconds": {
+                                                                  "type": "integer",
+                                                                  "minimum": 1,
+                                                                  "maximum": 7200,
+                                                                  "description": "Seconds of work: 30 sec is 30, 2 min is 120"
+                                                                },
+                                                                "load": {
+                                                                  "type": "number",
+                                                                  "minimum": 0,
+                                                                  "maximum": 1000,
+                                                                  "multipleOf": 0.25,
+                                                                  "description": "Kilograms added to the body (a vest, a belt, a bar), in quarters"
+                                                                },
+                                                                "percent": {
+                                                                  "type": "number",
+                                                                  "minimum": 30,
+                                                                  "maximum": 110,
+                                                                  "multipleOf": 0.5,
+                                                                  "description": "% of best: the load as a percentage of the person's one-rep max, 70"
+                                                                },
+                                                                "rpe": {
+                                                                  "type": "number",
+                                                                  "minimum": 1,
+                                                                  "maximum": 10,
+                                                                  "multipleOf": 0.5,
+                                                                  "description": "How hard it should feel, RPE 1 to 10 in halves"
+                                                                },
+                                                                "rest": {
+                                                                  "type": "integer",
+                                                                  "minimum": 0,
+                                                                  "maximum": 1800,
+                                                                  "description": "Seconds of rest after the set"
+                                                                }
+                                                              },
+                                                              "required": [
+                                                                "kind",
+                                                                "seconds"
+                                                              ],
+                                                              "additionalProperties": false
+                                                            },
+                                                            {
+                                                              "type": "object",
+                                                              "properties": {
+                                                                "kind": {
+                                                                  "type": "string",
+                                                                  "const": "hold"
+                                                                },
+                                                                "seconds": {
+                                                                  "type": "integer",
+                                                                  "minimum": 1,
+                                                                  "maximum": 600,
+                                                                  "description": "Seconds each hold"
+                                                                },
+                                                                "holds": {
+                                                                  "type": "integer",
+                                                                  "minimum": 2,
+                                                                  "maximum": 10,
+                                                                  "description": "Holds in the set when more than one: 4 reps with a 6 sec hold is seconds 6, holds 4"
+                                                                },
+                                                                "load": {
+                                                                  "type": "number",
+                                                                  "minimum": 0,
+                                                                  "maximum": 1000,
+                                                                  "multipleOf": 0.25,
+                                                                  "description": "Kilograms added to the body (a vest, a belt, a bar), in quarters"
+                                                                },
+                                                                "percent": {
+                                                                  "type": "number",
+                                                                  "minimum": 30,
+                                                                  "maximum": 110,
+                                                                  "multipleOf": 0.5,
+                                                                  "description": "% of best: the load as a percentage of the person's one-rep max, 70"
+                                                                },
+                                                                "rpe": {
+                                                                  "type": "number",
+                                                                  "minimum": 1,
+                                                                  "maximum": 10,
+                                                                  "multipleOf": 0.5,
+                                                                  "description": "How hard it should feel, RPE 1 to 10 in halves"
+                                                                },
+                                                                "rest": {
+                                                                  "type": "integer",
+                                                                  "minimum": 0,
+                                                                  "maximum": 1800,
+                                                                  "description": "Seconds of rest after the set"
+                                                                }
+                                                              },
+                                                              "required": [
+                                                                "kind",
+                                                                "seconds"
+                                                              ],
+                                                              "additionalProperties": false
+                                                            },
+                                                            {
+                                                              "type": "object",
+                                                              "properties": {
+                                                                "kind": {
+                                                                  "type": "string",
+                                                                  "const": "distance"
+                                                                },
+                                                                "metres": {
+                                                                  "type": "integer",
+                                                                  "minimum": 1,
+                                                                  "maximum": 100000,
+                                                                  "description": "Metres: a 30 m carry is 30"
+                                                                },
+                                                                "load": {
+                                                                  "type": "number",
+                                                                  "minimum": 0,
+                                                                  "maximum": 1000,
+                                                                  "multipleOf": 0.25,
+                                                                  "description": "Kilograms added to the body (a vest, a belt, a bar), in quarters"
+                                                                },
+                                                                "rpe": {
+                                                                  "type": "number",
+                                                                  "minimum": 1,
+                                                                  "maximum": 10,
+                                                                  "multipleOf": 0.5,
+                                                                  "description": "How hard it should feel, RPE 1 to 10 in halves"
+                                                                },
+                                                                "rest": {
+                                                                  "type": "integer",
+                                                                  "minimum": 0,
+                                                                  "maximum": 1800,
+                                                                  "description": "Seconds of rest after the set"
+                                                                }
+                                                              },
+                                                              "required": [
+                                                                "kind",
+                                                                "metres"
+                                                              ],
+                                                              "additionalProperties": false
+                                                            },
+                                                            {
+                                                              "type": "object",
+                                                              "properties": {
+                                                                "kind": {
+                                                                  "type": "string",
+                                                                  "const": "max"
+                                                                },
+                                                                "of": {
+                                                                  "type": "string",
+                                                                  "enum": [
+                                                                    "reps",
+                                                                    "time"
+                                                                  ],
+                                                                  "description": "As many reps as they can, or as long as they can"
+                                                                },
+                                                                "load": {
+                                                                  "type": "number",
+                                                                  "minimum": 0,
+                                                                  "maximum": 1000,
+                                                                  "multipleOf": 0.25,
+                                                                  "description": "Kilograms added to the body (a vest, a belt, a bar), in quarters"
+                                                                },
+                                                                "percent": {
+                                                                  "type": "number",
+                                                                  "minimum": 30,
+                                                                  "maximum": 110,
+                                                                  "multipleOf": 0.5,
+                                                                  "description": "% of best: the load as a percentage of the person's one-rep max, 70"
+                                                                },
+                                                                "rpe": {
+                                                                  "type": "number",
+                                                                  "minimum": 1,
+                                                                  "maximum": 10,
+                                                                  "multipleOf": 0.5,
+                                                                  "description": "How hard it should feel, RPE 1 to 10 in halves"
+                                                                },
+                                                                "rest": {
+                                                                  "type": "integer",
+                                                                  "minimum": 0,
+                                                                  "maximum": 1800,
+                                                                  "description": "Seconds of rest after the set"
+                                                                }
+                                                              },
+                                                              "required": [
+                                                                "kind",
+                                                                "of"
+                                                              ],
+                                                              "additionalProperties": false
+                                                            }
+                                                          ],
+                                                          "description": "One set's target: reps (an exercise counted in reps), time (worked for seconds), hold (a static hold), distance (metres) or max (as many as they can). A class program carries no load: use percent or rpe"
+                                                        },
+                                                        "description": "One entry per set. An exercise in a block of 4 rounds has four sets: 4 rounds of 8 reps is four of {\"kind\":\"reps\",\"reps\":8}"
+                                                      },
+                                                      "note": {
+                                                        "type": "string",
+                                                        "minLength": 1,
+                                                        "maxLength": 300,
+                                                        "description": "The coach's words beside the numbers, kept as written and shown to members: knees soft, a video link"
+                                                      },
+                                                      "rx": {
+                                                        "type": "string",
+                                                        "maxLength": 160,
+                                                        "description": "The target in the coach's own words, shown as written on the gym's TV and to members in place of the sets read out: 20-30 sec, 4 reps with a 6 sec hold each rep, 45 sec easy then 4 x 6 sec hard. Give it whenever the document says more than the sets can (a range of seconds, one rep held longer, parts in a row, 2+1); the sets stay the nearest numbers. Empty text: no target shown (a level that is only a choice of set-up)"
+                                                      },
+                                                      "eachSide": {
+                                                        "type": "boolean",
+                                                        "description": "Done on each side: 8 each side"
+                                                      },
+                                                      "byRound": {
+                                                        "type": "boolean",
+                                                        "description": "In a rounds block: one set a round (R1, R2, R3); left out, one set done each round"
+                                                      },
+                                                      "coachNote": {
+                                                        "type": "string",
+                                                        "minLength": 1,
+                                                        "maxLength": 600,
+                                                        "description": "For coaches only: never shown to a member or on the TV"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "exercise",
+                                                      "sets"
+                                                    ],
+                                                    "additionalProperties": false
+                                                  },
+                                                  "description": "Only for a level of several exercises that do not all do the same: those with sets of their own. One left out does the level's sets"
+                                                },
+                                                "notes": {
+                                                  "maxItems": 10,
+                                                  "type": "array",
+                                                  "items": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "text": {
+                                                        "type": "string",
+                                                        "minLength": 1,
+                                                        "maxLength": 800
+                                                      },
+                                                      "members": {
+                                                        "type": "boolean",
+                                                        "description": "true: shown to members (in the app and on the gym's TV). Left out: for coaches only, never shown to a member or on the TV"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "text"
+                                                    ],
+                                                    "additionalProperties": false
+                                                  },
+                                                  "description": "At most ten notes"
                                                 }
                                               },
                                               "required": [
@@ -209045,7 +209500,7 @@
                                           "levels"
                                         ],
                                         "additionalProperties": false,
-                                        "description": "A progression's levels instead of exercises: each person does their own level's exercise"
+                                        "description": "A progression's levels instead of exercises: each person does their own level's exercise, or exercises (which ones, and whether all or one of them, is the progression's to say)"
                                       },
                                       "name": {
                                         "type": "string",
@@ -209267,7 +209722,7 @@
     },
     {
       "name": "x.programs.programSave",
-      "description": "Make or change a program from structured data: how an agent loads a coach's program from their document (programs are data; there is no text form). Give the whole program: title, kind (class, client or course), guidance, its phases (the gym's, by name, over runs of weeks; a later week of a phase may repeat its first) and weeks of sessions, numbered by their order (an optional name, a focus, a warm-up or a saved one; a client program may give a day 1 to 7, a class program never), blocks (A, B, … with a kind and its settings, or rounds as a number and as words such as 'About 3-5 rounds') and items (labels as written, A1, B3). An item has exercises for everyone, up to five levels (a level is one exercise, or two to five done together or as alternatives), both, or a progression. Each exercise is a bank exercise by id or exact name, with one entry per set (reps with a range, time, holds, a distance or max; % of best, RPE, tempo, rest; load in kilograms, never on a class program), each side, its target in the coach's own words when the sets cannot say it (rx: 20-30 sec, 4 reps with a 6 sec hold each rep; shown as written), its note (members see it) and a coach's note (they never do). Notes are for coaches only unless marked members: true. A name the bank lacks is a problem, never guessed. With programId it replaces that program; with key it makes one program per key, changed while it holds what was last saved under it, unchanged when the same, and a conflict when edited since. dryRun checks and writes nothing. Always a working copy, which a person publishes. Read it back with x.programs.programGet. (Extension tool from Programs 0.1.0.)",
+      "description": "Make or change a program from structured data: how an agent loads a coach's program from their document (programs are data; there is no text form). Give the whole program: title, kind (class, client or course), guidance, its phases (the gym's, by name, over runs of weeks; a later week of a phase may repeat its first) and weeks of sessions, numbered by their order (an optional name, a focus, a warm-up or a saved one; a client program may give a day 1 to 7, a class program never), blocks (A, B, … with a kind and its settings, or rounds as a number and as words such as 'About 3-5 rounds') and items (labels as written, A1, B3). An item has exercises for everyone, up to twelve levels (a level is one exercise, or two to five done together or as alternatives), both, or a progression. Each exercise is a bank exercise by id or exact name, with one entry per set (reps with a range, time, holds, a distance or max; % of best, RPE, tempo, rest; load in kilograms, never on a class program), each side, its target in the coach's own words when the sets cannot say it (rx: 20-30 sec, 4 reps with a 6 sec hold each rep; shown as written), its note (members see it) and a coach's note (they never do). Notes are for coaches only unless marked members: true. A name the bank lacks is a problem, never guessed. With programId it replaces that program; with key it makes one program per key, changed while it holds what was last saved under it, unchanged when the same, and a conflict when edited since. dryRun checks and writes nothing. Always a working copy, which a person publishes. Read it back with x.programs.programGet. (Extension tool from Programs 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -210243,7 +210698,7 @@
                                       },
                                       "levels": {
                                         "minItems": 1,
-                                        "maxItems": 5,
+                                        "maxItems": 12,
                                         "type": "array",
                                         "items": {
                                           "type": "object",
@@ -210251,8 +210706,8 @@
                                             "level": {
                                               "type": "integer",
                                               "minimum": 1,
-                                              "maximum": 5,
-                                              "description": "The level's number as the coach wrote it, 1 to 5; levels may skip (1, 3 and 5)"
+                                              "maximum": 12,
+                                              "description": "The level's number as the coach wrote it, 1 to 12; levels may skip (1, 3 and 5)"
                                             },
                                             "exercises": {
                                               "minItems": 1,
@@ -210566,6 +211021,29 @@
                                                 "alternatives"
                                               ],
                                               "description": "For two to five exercises: together (all of them, one after another; the default) or alternatives (written \"or\" or \"|\": the member does one of them)"
+                                            },
+                                            "notes": {
+                                              "maxItems": 10,
+                                              "type": "array",
+                                              "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "text": {
+                                                    "type": "string",
+                                                    "minLength": 1,
+                                                    "maxLength": 800
+                                                  },
+                                                  "members": {
+                                                    "type": "boolean",
+                                                    "description": "true: shown to members (in the app and on the gym's TV). Left out: for coaches only, never shown to a member or on the TV"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "text"
+                                                ],
+                                                "additionalProperties": {}
+                                              },
+                                              "description": "At most ten notes"
                                             }
                                           },
                                           "required": [
@@ -210574,7 +211052,7 @@
                                           ],
                                           "additionalProperties": {}
                                         },
-                                        "description": "Up to five levels, each its own number; a member takes one"
+                                        "description": "Up to twelve levels, each its own number; a member takes one"
                                       },
                                       "progression": {
                                         "type": "object",
@@ -210870,14 +211348,356 @@
                                                 },
                                                 "rx": {
                                                   "type": "string",
-                                                  "minLength": 1,
                                                   "maxLength": 160,
-                                                  "description": "The target as written"
+                                                  "description": "The target in the coach's own words, shown as written on the gym's TV and to members in place of the sets read out: 20-30 sec, 4 reps with a 6 sec hold each rep, 45 sec easy then 4 x 6 sec hard. Give it whenever the document says more than the sets can (a range of seconds, one rep held longer, parts in a row, 2+1); the sets stay the nearest numbers. Empty text: no target shown (a level that is only a choice of set-up)"
                                                 },
                                                 "note": {
                                                   "type": "string",
                                                   "minLength": 1,
-                                                  "maxLength": 300
+                                                  "maxLength": 300,
+                                                  "description": "The coach's words beside the numbers, kept as written and shown to members: knees soft, a video link"
+                                                },
+                                                "eachSide": {
+                                                  "type": "boolean",
+                                                  "description": "Done on each side: 8 each side"
+                                                },
+                                                "byRound": {
+                                                  "type": "boolean",
+                                                  "description": "In a rounds block: one set a round (R1, R2, R3); left out, one set done each round"
+                                                },
+                                                "coachNote": {
+                                                  "type": "string",
+                                                  "minLength": 1,
+                                                  "maxLength": 600,
+                                                  "description": "For coaches only: never shown to a member or on the TV"
+                                                },
+                                                "exercises": {
+                                                  "minItems": 1,
+                                                  "maxItems": 5,
+                                                  "type": "array",
+                                                  "items": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "exercise": {
+                                                        "type": "string",
+                                                        "minLength": 1,
+                                                        "maxLength": 200,
+                                                        "description": "The bank exercise: its id, or its exact name in the bank (case and punctuation aside). A name the bank does not have is a problem, never guessed: add the exercise to the bank first (record.create on programs.exercise) or use the bank's name for it"
+                                                      },
+                                                      "sets": {
+                                                        "minItems": 1,
+                                                        "maxItems": 12,
+                                                        "type": "array",
+                                                        "items": {
+                                                          "oneOf": [
+                                                            {
+                                                              "type": "object",
+                                                              "properties": {
+                                                                "kind": {
+                                                                  "type": "string",
+                                                                  "const": "reps"
+                                                                },
+                                                                "reps": {
+                                                                  "type": "integer",
+                                                                  "minimum": 1,
+                                                                  "maximum": 999,
+                                                                  "description": "Reps, or the bottom of a range"
+                                                                },
+                                                                "repsMax": {
+                                                                  "type": "integer",
+                                                                  "minimum": 1,
+                                                                  "maximum": 999,
+                                                                  "description": "The top of a range: 8-12 reps is reps 8, repsMax 12"
+                                                                },
+                                                                "load": {
+                                                                  "type": "number",
+                                                                  "minimum": 0,
+                                                                  "maximum": 1000,
+                                                                  "multipleOf": 0.25,
+                                                                  "description": "Kilograms added to the body (a vest, a belt, a bar), in quarters"
+                                                                },
+                                                                "percent": {
+                                                                  "type": "number",
+                                                                  "minimum": 30,
+                                                                  "maximum": 110,
+                                                                  "multipleOf": 0.5,
+                                                                  "description": "% of best: the load as a percentage of the person's one-rep max, 70"
+                                                                },
+                                                                "rpe": {
+                                                                  "type": "number",
+                                                                  "minimum": 1,
+                                                                  "maximum": 10,
+                                                                  "multipleOf": 0.5,
+                                                                  "description": "How hard it should feel, RPE 1 to 10 in halves"
+                                                                },
+                                                                "tempo": {
+                                                                  "type": "string",
+                                                                  "pattern": "^[0-9X]{4}$",
+                                                                  "description": "Tempo as written, four characters: lowering, pause, lifting, pause, X for explosive (32X1)"
+                                                                },
+                                                                "rest": {
+                                                                  "type": "integer",
+                                                                  "minimum": 0,
+                                                                  "maximum": 1800,
+                                                                  "description": "Seconds of rest after the set"
+                                                                }
+                                                              },
+                                                              "required": [
+                                                                "kind",
+                                                                "reps"
+                                                              ],
+                                                              "additionalProperties": {}
+                                                            },
+                                                            {
+                                                              "type": "object",
+                                                              "properties": {
+                                                                "kind": {
+                                                                  "type": "string",
+                                                                  "const": "time"
+                                                                },
+                                                                "seconds": {
+                                                                  "type": "integer",
+                                                                  "minimum": 1,
+                                                                  "maximum": 7200,
+                                                                  "description": "Seconds of work: 30 sec is 30, 2 min is 120"
+                                                                },
+                                                                "load": {
+                                                                  "type": "number",
+                                                                  "minimum": 0,
+                                                                  "maximum": 1000,
+                                                                  "multipleOf": 0.25,
+                                                                  "description": "Kilograms added to the body (a vest, a belt, a bar), in quarters"
+                                                                },
+                                                                "percent": {
+                                                                  "type": "number",
+                                                                  "minimum": 30,
+                                                                  "maximum": 110,
+                                                                  "multipleOf": 0.5,
+                                                                  "description": "% of best: the load as a percentage of the person's one-rep max, 70"
+                                                                },
+                                                                "rpe": {
+                                                                  "type": "number",
+                                                                  "minimum": 1,
+                                                                  "maximum": 10,
+                                                                  "multipleOf": 0.5,
+                                                                  "description": "How hard it should feel, RPE 1 to 10 in halves"
+                                                                },
+                                                                "rest": {
+                                                                  "type": "integer",
+                                                                  "minimum": 0,
+                                                                  "maximum": 1800,
+                                                                  "description": "Seconds of rest after the set"
+                                                                }
+                                                              },
+                                                              "required": [
+                                                                "kind",
+                                                                "seconds"
+                                                              ],
+                                                              "additionalProperties": {}
+                                                            },
+                                                            {
+                                                              "type": "object",
+                                                              "properties": {
+                                                                "kind": {
+                                                                  "type": "string",
+                                                                  "const": "hold"
+                                                                },
+                                                                "seconds": {
+                                                                  "type": "integer",
+                                                                  "minimum": 1,
+                                                                  "maximum": 600,
+                                                                  "description": "Seconds each hold"
+                                                                },
+                                                                "holds": {
+                                                                  "type": "integer",
+                                                                  "minimum": 2,
+                                                                  "maximum": 10,
+                                                                  "description": "Holds in the set when more than one: 4 reps with a 6 sec hold is seconds 6, holds 4"
+                                                                },
+                                                                "load": {
+                                                                  "type": "number",
+                                                                  "minimum": 0,
+                                                                  "maximum": 1000,
+                                                                  "multipleOf": 0.25,
+                                                                  "description": "Kilograms added to the body (a vest, a belt, a bar), in quarters"
+                                                                },
+                                                                "percent": {
+                                                                  "type": "number",
+                                                                  "minimum": 30,
+                                                                  "maximum": 110,
+                                                                  "multipleOf": 0.5,
+                                                                  "description": "% of best: the load as a percentage of the person's one-rep max, 70"
+                                                                },
+                                                                "rpe": {
+                                                                  "type": "number",
+                                                                  "minimum": 1,
+                                                                  "maximum": 10,
+                                                                  "multipleOf": 0.5,
+                                                                  "description": "How hard it should feel, RPE 1 to 10 in halves"
+                                                                },
+                                                                "rest": {
+                                                                  "type": "integer",
+                                                                  "minimum": 0,
+                                                                  "maximum": 1800,
+                                                                  "description": "Seconds of rest after the set"
+                                                                }
+                                                              },
+                                                              "required": [
+                                                                "kind",
+                                                                "seconds"
+                                                              ],
+                                                              "additionalProperties": {}
+                                                            },
+                                                            {
+                                                              "type": "object",
+                                                              "properties": {
+                                                                "kind": {
+                                                                  "type": "string",
+                                                                  "const": "distance"
+                                                                },
+                                                                "metres": {
+                                                                  "type": "integer",
+                                                                  "minimum": 1,
+                                                                  "maximum": 100000,
+                                                                  "description": "Metres: a 30 m carry is 30"
+                                                                },
+                                                                "load": {
+                                                                  "type": "number",
+                                                                  "minimum": 0,
+                                                                  "maximum": 1000,
+                                                                  "multipleOf": 0.25,
+                                                                  "description": "Kilograms added to the body (a vest, a belt, a bar), in quarters"
+                                                                },
+                                                                "rpe": {
+                                                                  "type": "number",
+                                                                  "minimum": 1,
+                                                                  "maximum": 10,
+                                                                  "multipleOf": 0.5,
+                                                                  "description": "How hard it should feel, RPE 1 to 10 in halves"
+                                                                },
+                                                                "rest": {
+                                                                  "type": "integer",
+                                                                  "minimum": 0,
+                                                                  "maximum": 1800,
+                                                                  "description": "Seconds of rest after the set"
+                                                                }
+                                                              },
+                                                              "required": [
+                                                                "kind",
+                                                                "metres"
+                                                              ],
+                                                              "additionalProperties": {}
+                                                            },
+                                                            {
+                                                              "type": "object",
+                                                              "properties": {
+                                                                "kind": {
+                                                                  "type": "string",
+                                                                  "const": "max"
+                                                                },
+                                                                "of": {
+                                                                  "type": "string",
+                                                                  "enum": [
+                                                                    "reps",
+                                                                    "time"
+                                                                  ],
+                                                                  "description": "As many reps as they can, or as long as they can"
+                                                                },
+                                                                "load": {
+                                                                  "type": "number",
+                                                                  "minimum": 0,
+                                                                  "maximum": 1000,
+                                                                  "multipleOf": 0.25,
+                                                                  "description": "Kilograms added to the body (a vest, a belt, a bar), in quarters"
+                                                                },
+                                                                "percent": {
+                                                                  "type": "number",
+                                                                  "minimum": 30,
+                                                                  "maximum": 110,
+                                                                  "multipleOf": 0.5,
+                                                                  "description": "% of best: the load as a percentage of the person's one-rep max, 70"
+                                                                },
+                                                                "rpe": {
+                                                                  "type": "number",
+                                                                  "minimum": 1,
+                                                                  "maximum": 10,
+                                                                  "multipleOf": 0.5,
+                                                                  "description": "How hard it should feel, RPE 1 to 10 in halves"
+                                                                },
+                                                                "rest": {
+                                                                  "type": "integer",
+                                                                  "minimum": 0,
+                                                                  "maximum": 1800,
+                                                                  "description": "Seconds of rest after the set"
+                                                                }
+                                                              },
+                                                              "required": [
+                                                                "kind",
+                                                                "of"
+                                                              ],
+                                                              "additionalProperties": {}
+                                                            }
+                                                          ],
+                                                          "description": "One set's target: reps (an exercise counted in reps), time (worked for seconds), hold (a static hold), distance (metres) or max (as many as they can). A class program carries no load: use percent or rpe"
+                                                        },
+                                                        "description": "One entry per set. An exercise in a block of 4 rounds has four sets: 4 rounds of 8 reps is four of {\"kind\":\"reps\",\"reps\":8}"
+                                                      },
+                                                      "note": {
+                                                        "type": "string",
+                                                        "minLength": 1,
+                                                        "maxLength": 300,
+                                                        "description": "The coach's words beside the numbers, kept as written and shown to members: knees soft, a video link"
+                                                      },
+                                                      "rx": {
+                                                        "type": "string",
+                                                        "maxLength": 160,
+                                                        "description": "The target in the coach's own words, shown as written on the gym's TV and to members in place of the sets read out: 20-30 sec, 4 reps with a 6 sec hold each rep, 45 sec easy then 4 x 6 sec hard. Give it whenever the document says more than the sets can (a range of seconds, one rep held longer, parts in a row, 2+1); the sets stay the nearest numbers. Empty text: no target shown (a level that is only a choice of set-up)"
+                                                      },
+                                                      "eachSide": {
+                                                        "type": "boolean",
+                                                        "description": "Done on each side: 8 each side"
+                                                      },
+                                                      "byRound": {
+                                                        "type": "boolean",
+                                                        "description": "In a rounds block: one set a round (R1, R2, R3); left out, one set done each round"
+                                                      },
+                                                      "coachNote": {
+                                                        "type": "string",
+                                                        "minLength": 1,
+                                                        "maxLength": 600,
+                                                        "description": "For coaches only: never shown to a member or on the TV"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "exercise",
+                                                      "sets"
+                                                    ],
+                                                    "additionalProperties": {}
+                                                  },
+                                                  "description": "Only for a level of several exercises that do not all do the same: those with sets of their own. One left out does the level's sets"
+                                                },
+                                                "notes": {
+                                                  "maxItems": 10,
+                                                  "type": "array",
+                                                  "items": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "text": {
+                                                        "type": "string",
+                                                        "minLength": 1,
+                                                        "maxLength": 800
+                                                      },
+                                                      "members": {
+                                                        "type": "boolean",
+                                                        "description": "true: shown to members (in the app and on the gym's TV). Left out: for coaches only, never shown to a member or on the TV"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "text"
+                                                    ],
+                                                    "additionalProperties": {}
+                                                  },
+                                                  "description": "At most ten notes"
                                                 }
                                               },
                                               "required": [
@@ -210896,7 +211716,7 @@
                                           "levels"
                                         ],
                                         "additionalProperties": {},
-                                        "description": "A progression's levels instead of exercises: each person does their own level's exercise"
+                                        "description": "A progression's levels instead of exercises: each person does their own level's exercise, or exercises (which ones, and whether all or one of them, is the progression's to say)"
                                       },
                                       "name": {
                                         "type": "string",
@@ -211397,7 +212217,7 @@
     },
     {
       "name": "x.programs.progressionWrite",
-      "description": "Make a progression, or change one: a name and its levels in order, 2 to 12, each an exercise of the bank (front lever: tuck, advanced tuck, straddle, full). Level 1 is the first. Each exercise is named by its bank id or its exact bank name (case, spaces and punctuation aside); a name the bank does not have, or has twice, is refused, never guessed: add it first with x.programs.exercisesUpsert. With id it changes that progression; without, a progression of the same name is changed rather than made twice. A program item names it next, through x.programs.programSave. Example: { name: \"Front lever\", levels: [{ exercise: \"Tuck front lever\", moveOn: \"3 x 10 s\" }, { exercise: \"Straddle front lever\" }] } (Extension tool from Programs 0.1.0.)",
+      "description": "Make a progression, or change one: a name and its levels in order, 2 to 12, each an exercise of the bank (front lever: tuck, advanced tuck, straddle, full), or two to five (exercises, with mode: together or alternatives). It is one level whichever a member does. Level 1 is the first. The levels given replace the ones it had. Each exercise is named by its bank id or its exact bank name (case, spaces and punctuation aside); a name the bank does not have, or has twice, is refused, never guessed: add it first with x.programs.exercisesUpsert. With id it changes that progression; without, a progression of the same name is changed rather than made twice. A program item names it next, through x.programs.programSave. Example: { name: \"Front lever\", levels: [{ exercise: \"Tuck front lever\", moveOn: \"3 x 10 s\" }, { exercise: \"Straddle front lever\" }] } (Extension tool from Programs 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -211434,6 +212254,25 @@
                   "maxLength": 200,
                   "description": "The level's bank exercise: its id, or its exact name (case and punctuation aside)"
                 },
+                "exercises": {
+                  "minItems": 1,
+                  "maxItems": 5,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "description": "Instead of exercise: one to five exercises, done together or as alternatives (mode)"
+                },
+                "mode": {
+                  "type": "string",
+                  "enum": [
+                    "together",
+                    "alternatives"
+                  ],
+                  "description": "For two to five exercises: together (all of them, one after another; the default) or alternatives (the member does one of them)"
+                },
                 "label": {
                   "type": "string",
                   "minLength": 1,
@@ -211447,9 +212286,6 @@
                   "description": "The standard to move up from it: 3 x 10 s clean"
                 }
               },
-              "required": [
-                "exercise"
-              ],
               "additionalProperties": {}
             }
           }

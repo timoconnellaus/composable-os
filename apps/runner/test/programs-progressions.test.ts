@@ -362,3 +362,172 @@ describe("each person's level", () => {
     expect(itemOf(today).progression).toMatchObject({ level: 2 });
   });
 });
+
+describe("a level with more than one exercise", () => {
+  let row: string;
+  let bar: string[];
+  let session: string;
+  const LEVELS = [
+    { exercises: ["Ring row", "Band row"], mode: "alternatives" },
+    { exercise: "Chin-up", moveOn: "5 in a row" },
+    { exercises: ["Pull-up", "Hollow hold"] },
+  ];
+  const write = (levels: unknown, name = "Pull-up line") =>
+    run<{ progressionId: string; outcome: string }>(
+      "x.programs.progressionWrite",
+      { name, levels },
+      staff(admin),
+    );
+
+  beforeAll(async () => {
+    bar = [];
+    for (const name of ["Ring row", "Band row", "Chin-up", "Pull-up", "Hollow hold"])
+      bar.push(await create(admin, EXERCISE, { name, measure: "reps" }));
+    const made = await write(LEVELS);
+    expect(made.outcome).toBe("made");
+    row = made.progressionId;
+    const type = await create(admin, CLASSTYPE, { name: "Pulling", order: 2 });
+    const levels = [
+      {
+        level: 1,
+        sets: [{ kind: "reps", reps: 8 }],
+        exercises: [{ exercise: bar[1], sets: [{ kind: "reps", reps: 12 }] }],
+      },
+    ];
+    const plan = layout();
+    const item = plan.weeks[0]?.sessions[0]?.blocks[0]?.items[0] as unknown as Record<
+      string,
+      unknown
+    >;
+    Object.assign(item, { progression: row, levels });
+    const pulling = await classFromBefore(admin, { title: "Pulling", layout: plan });
+    await run(
+      "x.programs.assign",
+      { programId: pulling, classTypeId: type, startDate: "2027-08-02" },
+      staff(admin),
+    );
+    for (const [who, level] of [
+      [a, 1],
+      [b, 3],
+    ] as const)
+      await run(
+        "x.programs.levelSet",
+        { personId: who.personId, progressionId: row, level },
+        staff(admin),
+      );
+    const read = await run<Read>(
+      "x.programs.classToday",
+      { classTypeId: type, date: "2027-08-02" },
+      as(a),
+    );
+    session = read.sessions[0]?.id as string;
+    // Either of the two, each with its own sets: one step, whichever they do.
+    expect(itemOf(read)).toMatchObject({
+      kind: "all",
+      exercises: [
+        { exercise: bar[0], sets: [{ reps: 8 }] },
+        { exercise: bar[1], sets: [{ reps: 12 }] },
+      ],
+      progression: { id: row, level: 1, levelSet: true, mode: "alternatives" },
+    });
+  });
+
+  it("is written again unchanged, and refuses what a level can't be", async () => {
+    expect((await write(LEVELS)).outcome).toBe("unchanged");
+    const refused = async (level: unknown) =>
+      (await refusal(write([level, { exercise: "Chin-up" }], "Never made"))) as unknown;
+    expect(await refused({ exercises: ["Ring row", "ring row"] })).toBeTruthy();
+    expect(await refused({ exercise: "Ring row", exercises: ["Band row"] })).toBeTruthy();
+    expect(await refused({ moveOn: "No exercise" })).toBeTruthy();
+    expect(JSON.stringify(await refused({ exercises: ["Ring row", "Not here"] }))).toContain(
+      "Not here",
+    );
+  });
+
+  it("shows a class every exercise of every level", async () => {
+    const read = await run<{ session: Read["sessions"][number] }>(
+      "x.programs.sessionGet",
+      { sessionId: session },
+      staff(admin),
+    );
+    expect(read.session.plan.blocks[0]?.items[0]).toMatchObject({
+      kind: "levels",
+      levels: [
+        { level: 1, mode: "alternatives", exercises: [{ exercise: bar[0] }, { exercise: bar[1] }] },
+        { level: 2, mode: "one", exercise: { exercise: bar[2] } },
+        { level: 3, mode: "together", exercises: [{ exercise: bar[3] }, { exercise: bar[4] }] },
+      ],
+    });
+  });
+
+  it("logs the exercise done, and leaves the level and its moves as they were", async () => {
+    const before = await run("x.programs.levels", {}, as(a));
+    const logged = await run<Record<string, unknown>>(
+      "x.programs.logAdd",
+      { sessionId: session, item: "A1", exerciseId: bar[1], setNumber: 1, actual: { reps: 12 } },
+      as(a),
+    );
+    expect(logged).toMatchObject({
+      exercise: bar[1],
+      progression: row,
+      progressionLevel: 1,
+      target: { reps: 12 },
+    });
+    expect(await run("x.programs.levels", {}, as(a))).toEqual(before);
+    const up = await run<Position>(
+      "x.programs.levelMove",
+      { progressionId: row, direction: "up" },
+      as(a),
+    );
+    expect(up).toMatchObject({ level: 2, levels: 3, exerciseId: bar[2] });
+  });
+
+  it("counts for the bank every exercise a program's levels hold", async () => {
+    const { usage } = await run<{ usage: { exerciseId: string; programs: number }[] }>(
+      "x.programs.bankUsage",
+      { exerciseIds: bar },
+      staff(admin),
+    );
+    expect(usage.map((u) => u.programs)).toEqual([1, 1, 1, 1, 1]);
+  });
+
+  it("logs a level typed into a class above the fifth, as a copy of a long progression has", async () => {
+    const type = await create(admin, CLASSTYPE, { name: "Long ladder", order: 3 });
+    const plan = layout();
+    const block = plan.weeks[0]?.sessions[0]?.blocks[0] as unknown as { items: unknown[] };
+    block.items = [
+      {
+        kind: "levels",
+        label: "A1",
+        levels: Array.from({ length: 12 }, (_, i) => ({
+          mode: "one",
+          level: i + 1,
+          exercise: { exercise: bar[i % bar.length], sets: [{ kind: "reps", reps: i + 1 }] },
+        })),
+      },
+    ];
+    const long = await classFromBefore(admin, { title: "Long ladder", layout: plan });
+    await run(
+      "x.programs.assign",
+      { programId: long, classTypeId: type, startDate: "2027-08-02" },
+      staff(admin),
+    );
+    const read = await run<Read>(
+      "x.programs.classToday",
+      { classTypeId: type, date: "2027-08-02" },
+      as(a),
+    );
+    const logged = await run<Record<string, unknown>>(
+      "x.programs.logAdd",
+      {
+        sessionId: read.sessions[0]?.id,
+        item: "A1",
+        level: 12,
+        setNumber: 1,
+        actual: { reps: 12 },
+      },
+      as(a),
+    );
+    expect(logged).toMatchObject({ level: 12, target: { reps: 12 } });
+  });
+});

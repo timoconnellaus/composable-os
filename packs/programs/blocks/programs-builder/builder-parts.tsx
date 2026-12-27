@@ -31,8 +31,13 @@ import {
   initialsOf,
   inRounds,
   kgOfPercent,
+  type LadderLevel,
   type Layout,
+  ladderExercises,
+  ladderMode,
   layoutEdits,
+  levelNames,
+  MAX_CARD_LEVELS,
   newSet,
   notInBank,
   type Prescription,
@@ -233,8 +238,7 @@ export function ExercisePicker({
   const exact = found.some((entry) => entry.name.toLowerCase() === typed.toLowerCase());
   const offerNew = Boolean(onAddToBank) && typed.length > 0 && !exact;
   // Progressions whose name, or a level's, holds what was typed: listed before the exercises.
-  const levelName = (p: ProgressionChoice, n: number) =>
-    p.labels?.[n] || names?.get(p.levels[n] ?? "")?.name || "";
+  const levelName = (p: ProgressionChoice, n: number) => rungName(p, n, names);
   const ladders = onPickProgression
     ? progressions
         .filter((p) => {
@@ -251,7 +255,7 @@ export function ExercisePicker({
   const levelOf = (exercise: string) => {
     if (!onPickProgression) return null;
     for (const p of progressions) {
-      const n = p.levels.indexOf(exercise);
+      const n = p.levels.findIndex((_, i) => rungExercises(p, i).includes(exercise));
       if (n >= 0) return { progression: p, level: n + 1 };
     }
     return null;
@@ -1241,7 +1245,7 @@ function ItemRow({
                     />
                   )
                 ) : null}
-                {item.kind === "levels" && item.levels.length < 5 ? (
+                {item.kind === "levels" && item.levels.length < MAX_CARD_LEVELS ? (
                   <RowLink
                     compact={compact}
                     label={t("gym.programs.addLevel")}
@@ -1451,6 +1455,30 @@ export interface ProgressionChoice {
   labels?: readonly string[] | undefined;
   /** Each level's standard to move on, as the coach wrote it. */
   moveOn?: readonly string[] | undefined;
+  /** Each level as stored, where one may have more exercises than its first (`levels`). */
+  ladder?: readonly LadderLevel[] | undefined;
+}
+
+/** Every exercise of a progression's level (`index` from 0), its first first. */
+export function rungExercises(p: ProgressionChoice | undefined, index: number): string[] {
+  const level = p?.ladder?.[index];
+  return level ? ladderExercises(level) : [p?.levels[index] ?? ""].filter(Boolean);
+}
+
+/** A level's own name, or its exercises': all of them (then), or one of them (or). */
+function rungName(
+  p: ProgressionChoice | undefined,
+  index: number,
+  names: BankNames | null | undefined,
+): string {
+  const level = p?.ladder?.[index];
+  return (
+    p?.labels?.[index] ||
+    levelNames(
+      rungExercises(p, index).flatMap((id) => names?.get(id)?.name ?? []),
+      level && ladderMode(level),
+    )
+  );
 }
 
 /** Where a program's people are on a progression, as `x.programs.levelCounts` answers it. */
@@ -1521,15 +1549,16 @@ function ProgressionItemRow({
   const own = new Map(item.levels.map((entry, index) => [entry.level, index]));
   const exerciseAt = (level: number) => progression?.levels[level - 1] ?? "";
   const nameAt = (level: number) =>
-    progression?.labels?.[level - 1] ||
-    names?.get(exerciseAt(level))?.name ||
-    t("gym.programs.levelN", { n: level });
+    rungName(progression, level - 1, names) || t("gym.programs.levelN", { n: level });
   const person = audience?.kind === "person" ? audience : null;
   const here = person
     ? (where?.people.find((p) => p.personId === person.id) ?? where?.people[0])
     : undefined;
   const columns = setColumns(
-    item.levels.flatMap((entry) => entry.sets),
+    item.levels.flatMap((entry) => [
+      ...entry.sets,
+      ...(entry.exercises ?? []).flatMap((p) => p.sets),
+    ]),
     [],
     true,
   );
@@ -1664,9 +1693,19 @@ function ProgressionItemRow({
                   index === undefined
                     ? ([...item.levels].filter((x) => x.level < level).at(-1) ?? item.levels[0])
                     : item.levels[index];
+                // The row is the level's first exercise: its own sets, when the level gives it any.
+                const firstOwn = (entry?.exercises ?? []).findIndex(
+                  (p) => p.exercise === exerciseAt(level),
+                );
+                const given = entry?.exercises?.[firstOwn] ?? entry;
                 const people = where?.counts.find((c) => c.level === level)?.people ?? 0;
                 const isHere = Boolean(here && here.level === level);
-                const stands = isHere ? person?.standing?.get(exerciseAt(level)) : undefined;
+                // Of a level's exercises, the first they have a standing at.
+                const stands = isHere
+                  ? rungExercises(progression, level - 1)
+                      .map((id) => person?.standing?.get(id))
+                      .find(Boolean)
+                  : undefined;
                 const words = stands ? standingWords(stands) : null;
                 const since = here?.since
                   ? t("gym.programs.hereSince", { day: formatDay(here.since, { year: false }) })
@@ -1727,8 +1766,12 @@ function ProgressionItemRow({
                             ) : null}
                             <SetRows
                               layout={base}
-                              at={{ ...at, level: place }}
-                              p={{ exercise: exerciseAt(level), sets: entry?.sets ?? [] }}
+                              at={{
+                                ...at,
+                                level: place,
+                                ...(firstOwn < 0 ? {} : { exercise: firstOwn }),
+                              }}
+                              p={{ exercise: exerciseAt(level), sets: given?.sets ?? [] }}
                               measure={names?.get(exerciseAt(level))?.measure}
                               change={change}
                               rounds={rounds}

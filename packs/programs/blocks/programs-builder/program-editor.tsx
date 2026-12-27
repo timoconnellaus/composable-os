@@ -86,6 +86,7 @@ import {
   type BankEntry,
   PrescriptionSets,
   ProgramDocument,
+  rungExercises,
   ToCheckList,
   type UseBankSearch,
   type UseLevelCounts,
@@ -347,8 +348,9 @@ export function SheetEditor({
       }
       // A progression's levels are exercises too: the person's own level shows their best at it.
       if (item.kind === "progression")
-        for (const exercise of progressions.find((p) => p.id === item.progression)?.levels ?? [])
-          if (!asked.has(exercise)) asked.set(exercise, new Set<number>());
+        for (const p of progressions.filter((p) => p.id === item.progression))
+          for (const exercise of p.levels.flatMap((_, i) => rungExercises(p, i)))
+            if (!asked.has(exercise)) asked.set(exercise, new Set<number>());
     }
   const stands = programs.useStanding(
     {

@@ -28,11 +28,16 @@ import {
   classProblems,
   datedByDay,
   type Ladder,
+  type LadderLevel,
   type Layout,
+  ladderExercises,
+  ladderLevel,
+  ladderMode,
   MAX_SESSIONS_PER_WEEK,
   MAX_WEEKS,
   type Prescription,
   type ProgressionFacts,
+  type ProgressionItem,
   type ProgressionShape,
   phaseRunOf,
   prescriptions,
@@ -1719,7 +1724,7 @@ export const logAdd = defineTool({
     sessionId: id,
     item: z.string().min(1).max(6),
     exerciseId: id.optional(),
-    level: z.number().int().min(1).max(5).optional(),
+    level: z.number().int().min(1).max(12).optional(),
     progressionLevel: z
       .number()
       .int()
@@ -2102,21 +2107,39 @@ export const history = defineTool({
   },
 });
 
-/** Every bank exercise a layout names, wherever it is (a warm-up, an item, a level). */
-function exercisesNamed(layout: unknown, into = new Set<string>()): Set<string> {
-  if (Array.isArray(layout)) for (const v of layout) exercisesNamed(v, into);
-  else if (layout && typeof layout === "object")
+/**
+ * Every bank exercise a layout names, wherever it is (a warm-up, an item, a level). With
+ * `ladders`, a progression item names the exercises of the levels it covers.
+ */
+function exercisesNamed(
+  layout: unknown,
+  ladders?: ReadonlyMap<string, Ladder["levels"]>,
+  into = new Set<string>(),
+): Set<string> {
+  if (Array.isArray(layout)) for (const v of layout) exercisesNamed(v, ladders, into);
+  else if (layout && typeof layout === "object") {
+    const item = layout as Partial<ProgressionItem>;
+    if (ladders && item.kind === "progression") {
+      const covered = (ladders.get(item.progression ?? "") ?? []).slice(
+        (item.from ?? 1) - 1,
+        item.to,
+      );
+      for (const e of covered.flatMap(ladderExercises)) into.add(e);
+      return into;
+    }
     for (const [k, v] of Object.entries(layout)) {
       if (k === "exercise" && typeof v === "string") into.add(v);
-      else exercisesNamed(v, into);
+      else exercisesNamed(v, ladders, into);
     }
+  }
   return into;
 }
 
 export const bankUsage = defineTool({
   description:
     "How many programs use each bank exercise: the working copy of every program this person " +
-    "may read, counted once a program however often it names the exercise. Give exerciseIds for " +
+    "may read, counted once a program however often it names the exercise, on its own or in a " +
+    "level it covers of a progression. Give exerciseIds for " +
     "those only; an exercise no program uses is 0. What the bank's list shows beside each " +
     "exercise. Read-only. Whoever may read the bank: any member of staff, and a coach.",
   input: z.object({ exerciseIds: z.array(id).max(500).optional() }),
@@ -2135,9 +2158,22 @@ export const bankUsage = defineTool({
       { field: "updatedAt", direction: "desc" },
       2000,
     );
+    const named = programs.items.flatMap((p) =>
+      ((p.values.layout as Layout | null)?.weeks ?? []).flatMap((w) =>
+        w.sessions.flatMap(progressionsIn),
+      ),
+    );
+    const ladders = new Map(
+      named.length
+        ? (
+            await all(ctx, PROGRESSION, undefined, { field: "name", direction: "asc" }, 2000)
+          ).items.map((r) => [r.id, ladderOf(r)])
+        : [],
+    );
     const counts = new Map<string, number>();
     for (const p of programs.items)
-      for (const e of exercisesNamed(p.values.layout)) counts.set(e, (counts.get(e) ?? 0) + 1);
+      for (const e of exercisesNamed(p.values.layout, ladders))
+        counts.set(e, (counts.get(e) ?? 0) + 1);
     const ids = input.exerciseIds ?? [...counts.keys()].sort();
     return {
       usage: ids.map((exerciseId) => ({ exerciseId, programs: counts.get(exerciseId) ?? 0 })),
@@ -2692,7 +2728,7 @@ export const programSave = defineTool({
     "their order (an optional name, a focus, a warm-up or a saved one; a client program may give " +
     "a day 1 to 7, a class program never), blocks (A, B, … with a kind and its settings, or " +
     "rounds as a number and as words such as 'About 3-5 rounds') and items (labels as written, " +
-    "A1, B3). An item has exercises for everyone, up to five levels (a level is one exercise, or " +
+    "A1, B3). An item has exercises for everyone, up to twelve levels (a level is one exercise, or " +
     "two to five done together or as alternatives), both, or a progression. Each exercise is a " +
     "bank exercise by id or exact name, with one entry per set (reps with a range, time, holds, " +
     "a distance or max; % of best, RPE, tempo, rest; load in kilograms, never on a class " +
@@ -2865,13 +2901,7 @@ export const programGet = defineTool({
       },
       layout,
     );
-    const used = new Set<string>();
-    for (const w of layout.weeks) {
-      for (const s of w.sessions) {
-        for (const p of s.warmup?.exercises ?? []) used.add(p.exercise);
-        for (const x of prescriptions(s)) used.add(x.prescription.exercise);
-      }
-    }
+    const used = exercisesNamed(layout.weeks);
     const bank = used.size > 0 ? await bankOf(ctx) : [];
     return {
       programId: record.id,
@@ -3380,13 +3410,26 @@ function factsOf(plan: unknown, item: string): ProgressionFacts | null {
   return null;
 }
 
+const ladderExerciseIn = z.string().trim().min(1).max(200);
 const ladderLevelIn = z.object({
-  exercise: z
-    .string()
-    .trim()
-    .min(1)
-    .max(200)
+  exercise: ladderExerciseIn
+    .optional()
     .describe("The level's bank exercise: its id, or its exact name (case and punctuation aside)"),
+  exercises: z
+    .array(ladderExerciseIn)
+    .min(1)
+    .max(5)
+    .optional()
+    .describe(
+      "Instead of exercise: one to five exercises, done together or as alternatives (mode)",
+    ),
+  mode: z
+    .enum(["together", "alternatives"])
+    .optional()
+    .describe(
+      "For two to five exercises: together (all of them, one after another; the default) or " +
+        "alternatives (the member does one of them)",
+    ),
   label: z
     .string()
     .trim()
@@ -3406,10 +3449,12 @@ const ladderLevelIn = z.object({
 export const progressionWrite = defineTool({
   description:
     "Make a progression, or change one: a name and its levels in order, 2 to 12, each an " +
-    "exercise of the bank (front lever: tuck, advanced tuck, straddle, full). Level 1 is the " +
-    "first. Each exercise is named by its bank id or its exact bank name (case, spaces and " +
-    "punctuation aside); a name the bank does not have, or has twice, is refused, never " +
-    "guessed: add it first with x.programs.exercisesUpsert. With id it changes that progression; " +
+    "exercise of the bank (front lever: tuck, advanced tuck, straddle, full), or two to five " +
+    "(exercises, with mode: together or alternatives). It is one level whichever a member does. " +
+    "Level 1 is the first. The levels given replace the ones it had. Each exercise is named by " +
+    "its bank id or its exact bank name (case, spaces and punctuation aside); a name the bank " +
+    "does not have, or has twice, is refused, never guessed: add it first with " +
+    "x.programs.exercisesUpsert. With id it changes that progression; " +
     "without, a progression of the same name is changed rather than made twice. A program item " +
     'names it next, through x.programs.programSave. Example: { name: "Front lever", levels: ' +
     '[{ exercise: "Tuck front lever", moveOn: "3 x 10 s" }, { exercise: "Straddle front lever" }] }',
@@ -3431,18 +3476,29 @@ export const progressionWrite = defineTool({
     for (const e of bank) byName.set(norm(e.name), [...(byName.get(norm(e.name)) ?? []), e]);
     const problems: string[] = [];
     const levels = input.levels.map((l, i) => {
-      const hit = bank.find((e) => e.id === l.exercise);
-      const named = byName.get(norm(l.exercise)) ?? [];
-      const found = hit ?? (named.length === 1 ? named[0] : undefined);
-      if (!found) {
-        problems.push(
-          named.length > 1
-            ? `level ${i + 1}: ${named.length} exercises are called "${l.exercise}": name it by its id`
-            : `level ${i + 1}: no exercise in the bank is called "${l.exercise}"`,
-        );
+      const at = `level ${i + 1}`;
+      const given = l.exercises ?? (l.exercise ? [l.exercise] : []);
+      if (!given.length || (l.exercises && l.exercise))
+        problems.push(`${at}: give exercise, or exercises, and not both`);
+      const ids = given.map((exercise) => {
+        const hit = bank.find((e) => e.id === exercise);
+        const named = byName.get(norm(exercise)) ?? [];
+        const found = hit ?? (named.length === 1 ? named[0] : undefined);
+        if (!found) {
+          problems.push(
+            named.length > 1
+              ? `${at}: ${named.length} exercises are called "${exercise}": name it by its id`
+              : `${at}: no exercise in the bank is called "${exercise}"`,
+          );
+        }
+        return found?.id ?? exercise;
+      });
+      for (const twice of new Set(ids.filter((x, n) => ids.indexOf(x) !== n))) {
+        const name = bank.find((e) => e.id === twice)?.name ?? twice;
+        problems.push(`${at}: "${name}" is there twice`);
       }
       return {
-        exercise: found?.id ?? l.exercise,
+        ...ladderLevel(ids, l.mode ?? "together"),
         ...(l.label ? { label: l.label } : {}),
         ...(l.moveOn ? { moveOn: l.moveOn } : {}),
       };
@@ -3485,12 +3541,25 @@ export const progressionWrite = defineTool({
   },
 });
 
+const LEVEL_MODE = z
+  .enum(["one", "together", "alternatives"])
+  .describe("How a level is done: its one exercise, all of them together, or one of them");
+
+/** What a level has a person do, for the reads that say where they are. */
+const levelDone = (level: LadderLevel | undefined) => ({
+  exerciseId: level?.exercise ?? null,
+  exerciseIds: level ? ladderExercises(level) : [],
+  mode: level ? ladderMode(level) : ("one" as const),
+});
+
 const positionOut = z.object({
   progressionId: z.string(),
   progressionName: z.string().nullable(),
   level: z.number(),
   levels: z.number().describe("How many levels the progression has"),
-  exerciseId: z.string().nullable().describe("The bank exercise at this level"),
+  exerciseId: z.string().nullable().describe("The bank exercise at this level, or its first"),
+  exerciseIds: z.array(z.string()).describe("Every exercise at this level"),
+  mode: LEVEL_MODE,
   changedByName: z.string().nullable(),
   changedAt: z.string().nullable(),
 });
@@ -3596,7 +3665,7 @@ async function writeLevel(
     progressionName: name,
     level: at.to,
     levels: ladder.length,
-    exerciseId: ladder[at.to - 1]?.exercise ?? null,
+    ...levelDone(ladder[at.to - 1]),
     changedByName: values.changedByName,
     changedAt: now,
   };
@@ -3744,7 +3813,7 @@ export const levels = defineTool({
           progressionName: shape?.name ?? null,
           level,
           levels: shape?.levels.length ?? 0,
-          exerciseId: shape?.levels[level - 1]?.exercise ?? null,
+          ...levelDone(shape?.levels[level - 1]),
           changedByName: text(p.values.changedByName),
           changedAt: text(p.values.changedAt),
           moves: moves.items.filter((m) => m.values.progression === progressionId).map(moveOf),
@@ -3768,7 +3837,14 @@ export const levelCounts = defineTool({
     progression: z.object({
       id: z.string(),
       name: z.string(),
-      levels: z.array(z.object({ level: z.number(), exerciseId: z.string() })),
+      levels: z.array(
+        z.object({
+          level: z.number(),
+          exerciseId: z.string().describe("Its exercise, or its first"),
+          exerciseIds: z.array(z.string()),
+          mode: LEVEL_MODE,
+        }),
+      ),
     }),
     counts: z
       .array(z.object({ level: z.number(), people: z.number() }))
@@ -3794,7 +3870,7 @@ export const levelCounts = defineTool({
     const shape = {
       id: progression.id,
       name: text(progression.values.name) ?? "",
-      levels: ladder.map((l, i) => ({ level: i + 1, exerciseId: l.exercise })),
+      levels: ladder.map((l, i) => ({ level: i + 1, ...levelDone(l), exerciseId: l.exercise })),
     };
     const assignments = await all(
       ctx,

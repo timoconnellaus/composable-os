@@ -53535,11 +53535,27 @@
             "description": "How many levels the progression has"
           },
           "exerciseId": {
-            "description": "The bank exercise at this level",
+            "description": "The bank exercise at this level, or its first",
             "type": [
               "string",
               "null"
             ]
+          },
+          "exerciseIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Every exercise at this level"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "one",
+              "together",
+              "alternatives"
+            ],
+            "description": "How a level is done: its one exercise, all of them together, or one of them"
           },
           "changedByName": {
             "type": [
@@ -53560,6 +53576,8 @@
           "level",
           "levels",
           "exerciseId",
+          "exerciseIds",
+          "mode",
           "changedByName",
           "changedAt"
         ],
@@ -53669,11 +53687,27 @@
             "description": "How many levels the progression has"
           },
           "exerciseId": {
-            "description": "The bank exercise at this level",
+            "description": "The bank exercise at this level, or its first",
             "type": [
               "string",
               "null"
             ]
+          },
+          "exerciseIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Every exercise at this level"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "one",
+              "together",
+              "alternatives"
+            ],
+            "description": "How a level is done: its one exercise, all of them together, or one of them"
           },
           "changedByName": {
             "type": [
@@ -53694,6 +53728,8 @@
           "level",
           "levels",
           "exerciseId",
+          "exerciseIds",
+          "mode",
           "changedByName",
           "changedAt"
         ],
@@ -53799,11 +53835,27 @@
                   "description": "How many levels the progression has"
                 },
                 "exerciseId": {
-                  "description": "The bank exercise at this level",
+                  "description": "The bank exercise at this level, or its first",
                   "type": [
                     "string",
                     "null"
                   ]
+                },
+                "exerciseIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Every exercise at this level"
+                },
+                "mode": {
+                  "type": "string",
+                  "enum": [
+                    "one",
+                    "together",
+                    "alternatives"
+                  ],
+                  "description": "How a level is done: its one exercise, all of them together, or one of them"
                 },
                 "changedByName": {
                   "type": [
@@ -53895,6 +53947,8 @@
                 "level",
                 "levels",
                 "exerciseId",
+                "exerciseIds",
+                "mode",
                 "changedByName",
                 "changedAt",
                 "moves"
@@ -53940,7 +53994,7 @@
           "level": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 5
+            "maximum": 12
           },
           "progressionLevel": {
             "type": "integer",

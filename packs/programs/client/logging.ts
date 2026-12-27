@@ -20,7 +20,7 @@
 // the host's: a save it refuses comes back with the host's message. A save is idempotent per set
 // on the host (`x.programs.logAdd` changes a set already logged, `x.programs.logRemove` of a set
 // not logged changes nothing), so a retry never logs a set twice.
-import type { Session, SetTarget } from "../layout.ts";
+import { isOneOf, type Prescription, type Session, type SetTarget } from "../layout.ts";
 
 // --- The state ------------------------------------------------------------------------------------
 
@@ -38,6 +38,8 @@ export interface LogExercise {
   exercise: string;
   /** The level it is at, for an item with levels. */
   level: number | null;
+  /** One of a level's alternatives: the person does one of them. */
+  oneOf?: boolean;
   targets: SetTarget[];
   /** The person's sets of it last time, in order. */
   last: { reps: number | null; seconds: number | null; load: number | null }[];
@@ -132,26 +134,31 @@ export function logExercisesOf(
   const out: LogExercise[] = [];
   for (const block of plan?.blocks ?? []) {
     for (const item of block.items) {
-      const entries =
+      type Entry = { p: Prescription; level: number | null; oneOf?: boolean };
+      const everyone = (list: readonly Prescription[]): Entry[] =>
+        list.map((p) => ({ p, level: null }));
+      const entries: Entry[] =
         item.kind === "progression"
           ? []
           : item.kind === "all"
-            ? item.exercises.map((p) => ({ p, level: null as number | null }))
+            ? everyone(item.exercises).map((e) => (isOneOf(item) ? { ...e, oneOf: true } : e))
             : [
                 // Everyone's exercises beside the levels, then each level's.
-                ...(item.exercises ?? []).map((p) => ({ p, level: null as number | null })),
+                ...everyone(item.exercises ?? []),
                 ...item.levels.flatMap((l) =>
                   (l.mode === "one" ? [l.exercise] : l.exercises).map((p) => ({
                     p,
-                    level: l.level as number | null,
+                    level: l.level,
+                    ...(l.mode === "alternatives" ? { oneOf: true } : {}),
                   })),
                 ),
               ];
-      for (const { p, level } of entries) {
+      for (const { p, level, oneOf } of entries) {
         out.push({
           item: item.label,
           exercise: p.exercise,
           level,
+          ...(oneOf ? { oneOf } : {}),
           targets: p.sets,
           last: last.get(p.exercise) ?? [],
         });
@@ -518,7 +525,10 @@ export function levelOf(state: LogState, item: string): number | null {
   return levels.size === 1 ? ([...levels][0] as number) : null;
 }
 
-/** The exercises being done: everyone's, and at an item with levels the level taken (else its first). */
+/**
+ * The exercises being done: everyone's, and at an item with levels the level taken (else its
+ * first). Of alternatives, the ones with a set ticked, or the first while none has.
+ */
 export function exercisesInPlay(state: LogState): LogExercise[] {
   const firstLevel = new Map<string, number>();
   for (const e of Object.values(state.exercises)) {
@@ -526,10 +536,21 @@ export function exercisesInPlay(state: LogState): LogExercise[] {
     const seen = firstLevel.get(e.item);
     if (seen === undefined || e.level < seen) firstLevel.set(e.item, e.level);
   }
-  return Object.values(state.exercises).filter(
+  const taken = Object.values(state.exercises).filter(
     (e) => e.level === null || e.level === (levelOf(state, e.item) ?? firstLevel.get(e.item)),
   );
+  return taken.filter((e) => {
+    if (!e.oneOf) return true;
+    const choices = taken.filter((c) => c.oneOf && c.item === e.item);
+    const did = choices.filter((c) => anyDone(state, c));
+    return did.length ? did.includes(e) : choices[0] === e;
+  });
 }
+
+const anyDone = (state: LogState, e: LogExercise) => {
+  const at = `${exerciseKey(e.item, e.exercise)}|`;
+  return Object.entries(state.sets).some(([key, set]) => set.done && key.startsWith(at));
+};
 
 const isDone = (state: LogState, e: LogExercise, setNumber: number) =>
   Boolean(state.sets[setKey(e.item, e.exercise, setNumber)]?.done);

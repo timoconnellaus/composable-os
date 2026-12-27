@@ -53,6 +53,12 @@ Publishing, assigning, the exercise bank and a person's history live elsewhere.
      it opens it. The bars widen on hover and stay wide while it is open. It has no caret.
    - Editing a library progression's exercise offers two choices: change it in the library, or
      make a copy for this program. "Save to library" promotes a program's own progression.
+   - *Amended 2026-12-28 (ADR 1270):* a level holds one to five exercises in the library too, so
+     "Save to library" and the copy keep them all, with their mode, sets and notes. Levels are
+     numbered from 1 when saved. What everyone does beside the levels becomes its own card after
+     the progression; a block with no room for it refuses the save and says so. Before this, a
+     save kept only each level's first exercise. A level's exercises read "then" (together) and
+     "or" (alternatives), as on the class TV.
 7. **The exercise card (52)** is a summary (4 × 8, 5 · 4 · 3 · 2, 0:20, 8–12, max, each side,
    tempo) that opens to edit.
    - *Changed by the owner, 2026-12-16:* a card is always open on its set table, and a library

@@ -401,7 +401,7 @@ it("says what a program has too many of, wherever the host would refuse it", () 
     ["exercises", 12, (n: number) => holds(block(cards(n)))],
     ["blocks", 10, (n: number) => holds([{ blocks: blocks(n) }])],
     ["sessions", 14, (n: number) => holds(Array.from({ length: n }, () => day))],
-    ["levels", 5, (n: number) => holds(block([levels(n)]))],
+    ["levels", 12, (n: number) => holds(block([levels(n)]))],
     ["weeks", 52, weeksOf],
   ] as const) {
     expect(tooMany(make(most)), name).toBeNull();
@@ -413,7 +413,7 @@ it("says what a program has too many of, wherever the host would refuse it", () 
 
 it("a level added takes a number no other has", () => {
   const at = (...levels: number[]) => freeLevel(levels.map((level) => ({ level })));
-  expect([at(1, 2), at(1, 3), at(1, 5), at(2, 5)]).toEqual([3, 4, 2, 1]);
+  expect([at(1, 2), at(1, 3), at(1, 12), at(2, 12)]).toEqual([3, 4, 2, 1]);
 });
 
 it("a search left open adds nothing to a block that has filled since", async () => {

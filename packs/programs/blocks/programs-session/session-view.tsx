@@ -25,6 +25,7 @@ import {
   exerciseKey,
   howDone,
   type Item,
+  isOneOf,
   type LogState,
   levelExercises,
   levelLabel,
@@ -429,7 +430,7 @@ function ItemToDo({
           ))}
         </ToggleGroup>
       ) : null}
-      {level?.mode === "alternatives" ? (
+      {level?.mode === "alternatives" || isOneOf(item) ? (
         <p className="text-xs text-muted-foreground">Do one of these.</p>
       ) : null}
       {prescriptions.map((p) => (

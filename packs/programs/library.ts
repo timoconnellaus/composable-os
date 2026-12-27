@@ -145,7 +145,11 @@ export function withoutLoads(blocks: readonly Block[]): Block[] {
       if (item.kind === "progression") {
         return {
           ...item,
-          levels: item.levels.map((l) => ({ ...l, sets: l.sets.map(withoutLoad) })),
+          levels: item.levels.map((l) => ({
+            ...l,
+            sets: l.sets.map(withoutLoad),
+            ...(l.exercises ? { exercises: l.exercises.map(prescriptionWithoutLoads) } : {}),
+          })),
         };
       }
       return {
