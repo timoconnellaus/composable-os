@@ -12,6 +12,7 @@
   ],
   "dependsOn": [
     "bookings-native-check-in",
+    "bookings-native-make-ups",
     "bookings-native-parts",
     "bookings-native-timetable",
     "native-account",

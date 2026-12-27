@@ -58,3 +58,9 @@ then the other can stop half way, and leaves a child alone or an adult paying fo
 `apps/runner/test/bookings-adults.test.ts` ("an adult who needs a place", "an adult's
 place, given back by somebody else", "what must be agreed to first") and
 `apps/runner/test/bookings-adults-asked.test.ts` (needs, holds, gear, and the one fee).
+
+## Amended
+
+2026-12-27 (stage 182, [ADR 2422](2422-a-make-up-stands-in-place-of-the-class.md)): an adult whose place goes back
+with the child's gets a make-up class of their own where their place used a class of theirs and it was said in
+time, as if they had cancelled it. They are told with the child's, before the yes.

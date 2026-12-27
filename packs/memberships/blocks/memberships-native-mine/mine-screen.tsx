@@ -23,7 +23,7 @@ import {
   contractLeftWords,
   coolingOffClosedWords,
   coolOffProgressWords,
-  day,
+  daysOf,
   declinedWords,
   isLive,
   leavingNow,
@@ -211,14 +211,7 @@ function holdingRows(holdings: readonly Holding[]) {
     <Row
       key={h.id}
       title={h.title ?? ""}
-      detail={[
-        leftWords(h),
-        allowsWords(h),
-        worksWhere(h),
-        h.until ? `until ${day(h.until)}` : null,
-      ]
-        .filter(Boolean)
-        .join(" · ")}
+      detail={[leftWords(h), allowsWords(h), worksWhere(h), daysOf(h)].filter(Boolean).join(" · ")}
     />
   ));
 }

@@ -86,6 +86,7 @@ describe("the manifest", () => {
       "dropInOrder",
       // Stage 29 step 5: feedback after a class, by a personal link to a Forms form.
       "feedbackAfterClass",
+      "makeUpEnding",
       "missSettled",
       "noAttendanceTaken",
       // Stage 152: one to ones.
@@ -116,6 +117,7 @@ describe("the manifest", () => {
       "confirmation",
       "dropIn",
       "feedback",
+      "makeUpEnding",
       "missed",
       "oneToOneCancellation",
       "oneToOneChange",

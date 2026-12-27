@@ -560,6 +560,7 @@ Cancel one of the signed-in customer's bookings. First without `confirm`: the ho
 | `expect` | `"cancelled"`, `"late_cancelled"` |   |   | What the preview said; with confirm, cancel only into this state |
 | `withChildren` | boolean |   | default `false` | Cancel the children there with them too (adult_has_children) |
 | `expectFee` | integer |   | ≥ 0, ≤ 9007199254740991 | The fee the preview said, in minor units; with confirm, never charge more |
+| `expectMakeUp` | boolean |   |   | The preview said they get a make-up class; with confirm, refused if they don't now |
 
 #### Output
 
@@ -1181,6 +1182,7 @@ A class's list for staff: the class (as on the day view) and every booking of it
 | `bookings[].miss.why` | `"waitlist"`, `"taken"`, `"changed"`, `"rebooked"` or null | yes |   |   |
 | `bookings[].miss.reason` | string or null | yes |   | Why staff let them off |
 | `bookings[].lateSays` | string or null | yes |   | While booked and a cancel would be late: what it costs them, in words |
+| `bookings[].makeUpIfCancelled` | boolean | yes |   | Cancelled now they get a make-up class, in place of the class back |
 | `bookings[].gear` | array of object | yes |   |   |
 | `bookings[].gear[].item` | string | yes |   |   |
 | `bookings[].gear[].name` | string | yes |   |   |
@@ -3970,6 +3972,247 @@ Staff stop someone's weekly booking. Those already booked stay booked with keep 
 
 No fields.
 
+### makeUps
+
+The make-up classes the signed-in customer, and each child linked to them, still has to use: whose each is, its last day, the class types it can be used in, and the class it was for missing. A make-up is used by booking a class it is for (`book`, naming it as holderId, or left to the host), and only for the person whose it is, never a brother or sister. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `customer` |
+
+#### Input
+
+No fields.
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `people` | array of object | yes |   | Only those with one still to use |
+| `people[].personId` | string | yes |   |   |
+| `people[].name` | string | yes |   |   |
+| `people[].self` | boolean | yes |   |   |
+| `people[].makeUps` | array of object | yes |   |   |
+| `people[].makeUps[].id` | string | yes |   |   |
+| `people[].makeUps[].until` | string or null | yes |   | The end of its last day; null: no last day |
+| `people[].makeUps[].lastDay` | string or null | yes |   | Its last day, YYYY-MM-DD where the business is |
+| `people[].makeUps[].withinHours` | number or null | yes |   | A class can be booked with it only this many hours before; null: at any time |
+| `people[].makeUps[].classTypes` | array of object | yes |   |   |
+| `people[].makeUps[].classTypes[].id` | string | yes |   |   |
+| `people[].makeUps[].classTypes[].name` | string | yes |   |   |
+| `people[].makeUps[].missed` | object or null | yes |   | The class it is for missing; null when staff added it |
+| `people[].makeUps[].missed.title` | string or null | yes |   |   |
+| `people[].makeUps[].missed.startsAt` | string or null | yes |   |   |
+
+### makeUpClasses
+
+The classes that take one of the signed-in customer's make-ups (or a child's): of its class types, with room, up to its last day, soonest first. `takesFrom` is when each can be booked with it, where that is only shortly before. Booking one is `book` with the make-up as holderId; the host decides. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `makeUpId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `classes` | array of object | yes |   |   |
+| `classes[].id` | string | yes |   |   |
+| `classes[].title` | string or null | yes |   | The class's name (its class type's, unless renamed) |
+| `classes[].classType` | string or null | yes |   |   |
+| `classes[].stream` | object or null | yes |   | The stream the class's class type is in; null when it is in none |
+| `classes[].stream.id` | string | yes |   |   |
+| `classes[].stream.name` | string or null | yes |   |   |
+| `classes[].stream.colour` | string or null | yes |   | The stream's colour, by its key (teal, orange) |
+| `classes[].stream.icon` | string or null | yes |   | The stream's icon, by its key (dumbbell, flame) |
+| `classes[].startsAt` | string or null | yes |   | When it starts (ISO 8601, UTC) |
+| `classes[].endsAt` | string or null | yes |   |   |
+| `classes[].timeZone` | string or null | yes |   | The class's IANA time zone: show its times in this zone. |
+| `classes[].location` | object or null | yes |   | The location it is at; null when the business has one |
+| `classes[].location.id` | string | yes |   |   |
+| `classes[].location.name` | string or null | yes |   |   |
+| `classes[].room` | object or null | yes |   |   |
+| `classes[].room.id` | string | yes |   |   |
+| `classes[].room.name` | string or null | yes |   |   |
+| `classes[].staffMember` | object or null and object or null | yes |   |   |
+| `classes[].notes` | string or null | yes |   |   |
+| `classes[].places` | object | yes |   |   |
+| `classes[].places.status` | `"available"`, `"low"`, `"sold_out"` | yes |   |   |
+| `classes[].places.available` | number or null |   |   | Places left; null when unlimited |
+| `classes[].places.places` | number or null |   |   | How many places the class has; null when unlimited |
+| `classes[].waitlist` | object or null | yes |   | The class's waitlist, as the host tells anyone; null when the host gave none |
+| `classes[].waitlist.waiting` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | How many wait for a place (never who) |
+| `classes[].waitlist.closesAt` | string or null | yes |   | When the waitlist stops moving people in (ISO 8601); null when not known |
+| `classes[].waitlist.way` | `"next"`, `"ask"`, `"all"` |   |   | What happens to a place that comes free before then. next: the next person is booked in. ask: they are asked, and it is kept while they decide. all: everyone waiting is told, and the first to say yes has it |
+| `classes[].waitlist.answerMinutes` | number or null |   |   | With ask: how many minutes someone asked has to say yes |
+| `classes[].waitlist.most` | number or null |   |   | The most who may wait; null for no limit |
+| `classes[].waitlist.freeMinutes` | number or null |   |   | Moved in late, for how many minutes they may still cancel for free, if set |
+| `classes[].ages` | string or null | yes |   | Who it is for by age: "Ages 6 to 12", "16 and over"; null when for everyone |
+| `classes[].adult` | object | yes |   | What it asks of an adult with a child, and what is ticked before booking |
+| `classes[].adult.under` | integer or null | yes |   | Under this age an adult is with them; null: none |
+| `classes[].adult.most` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | How many children one adult can bring |
+| `classes[].adult.place` | boolean | yes |   | The adult needs a place too, booked with the child's |
+| `classes[].adult.tick` | string or null | yes |   | The business's own words, ticked before booking |
+| `classes[].watching` | string or null | yes |   | Anyone may come and watch, in the business's words; null when nothing is said |
+| `classes[].needs` | object or null | yes |   | What somebody needs before they can book it; null when nothing |
+| `classes[].needs.words` | string | yes |   | What it needs: "Needs Reformer Intro" |
+| `classes[].needs.met` | boolean or null | yes |   | Whether the person asking, or the child they book for, has it; null when not known: nobody is signed in, or it depends on an age and no date of birth is held |
+| `classes[].needs.message` | string or null | yes |   | When they do not have it: why, and what to do |
+| `classes[].needs.from` | array of object | yes |   | Where they get it. Empty: they ask the business |
+| `classes[].needs.from[].object` | string | yes |   | bookings.classtype, bookings.service |
+| `classes[].needs.from[].id` | string | yes |   |   |
+| `classes[].needs.from[].title` | string | yes |   |   |
+| `classes[].askFirst` | boolean | yes |   | Nobody books it themselves: they ask for a place (askPlace) and staff say yes or no |
+| `classes[].asked` | object or null | yes |   | Their ask for a place in it, or their child's; null when there is none to show |
+| `classes[].asked.id` | string | yes |   |   |
+| `classes[].asked.state` | `"asked"`, `"no"` | yes |   | asked: staff have not answered. no: they said no |
+| `classes[].turnUp` | boolean | yes |   | Nobody books it: whoever comes is ticked in when they arrive (stage 173) |
+| `classes[].cancelBy` | string or null | yes |   | Until when a place booked now may be cancelled in time, giving the class back (ISO 8601, as the host works it out); null when not known. Later a cancel is late. |
+| `classes[].state` | `"scheduled"`, `"cancelled"` | yes |   | Cancelled: it is off, and is not booked |
+| `classes[].running` | boolean | yes |   | It has started and not ended: it can no longer be booked |
+| `classes[].cancelled` | object or null | yes |   | Only of a cancelled class |
+| `classes[].cancelled.reason` | string or null | yes |   | What the business wrote for customers |
+| `classes[].cancelled.next` | object or null | yes |   | The next class of its kind after it; null when none is on the timetable |
+| `classes[].cancelled.next.id` | string | yes |   |   |
+| `classes[].cancelled.next.startsAt` | string | yes |   |   |
+| `classes[].cancelled.next.timeZone` | string or null | yes |   | The class's IANA time zone: show its times in this zone. |
+| `classes[].standsInFor` | object or null | yes |   | Who usually takes it, when its staff member is standing in |
+| `classes[].standsInFor.id` | string | yes |   |   |
+| `classes[].standsInFor.name` | string or null | yes |   |   |
+| `classes[].labels` | array of object | yes |   | The business's words |
+| `classes[].labels[].id` | string | yes |   |   |
+| `classes[].labels[].name` | string | yes |   |   |
+| `classes[].online` | object or null | yes |   | Joined online; the link itself is joinLink's, for whoever is booked |
+| `classes[].online.only` | boolean | yes |   | Online only; otherwise in the room or online |
+| `classes[].online.opensAt` | string or null | yes |   | From when whoever is booked is given the link |
+| `classes[].online.closesAt` | string or null | yes |   |   |
+| `classes[].wetPlace` | string or null | yes |   | Where it moves in wet weather |
+| `classes[].opensAt` | string or null | yes |   | When booking opens for the person asking, by the class's rules and the plan or pass they hold (ISO 8601); in the past once it is open, null when not known. |
+| `classes[].takesFrom` | string or null | yes |   | When it can be booked with a make-up; null: once booking is open |
+
+### makeUpsFor
+
+For staff: one person's make-up classes still to use, each with its last day, what it can be used in, the class it was for missing, and why staff added it. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `bookings:desk` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `makeUps` | array of object | yes |   |   |
+| `makeUps[].id` | string | yes |   |   |
+| `makeUps[].until` | string or null | yes |   | The end of its last day; null: no last day |
+| `makeUps[].lastDay` | string or null | yes |   | Its last day, YYYY-MM-DD where the business is |
+| `makeUps[].withinHours` | number or null | yes |   | A class can be booked with it only this many hours before; null: at any time |
+| `makeUps[].classTypes` | array of object | yes |   |   |
+| `makeUps[].classTypes[].id` | string | yes |   |   |
+| `makeUps[].classTypes[].name` | string | yes |   |   |
+| `makeUps[].missed` | object or null | yes |   | The class it is for missing; null when staff added it |
+| `makeUps[].missed.title` | string or null | yes |   |   |
+| `makeUps[].missed.startsAt` | string or null | yes |   |   |
+| `makeUps[].reason` | string or null | yes |   |   |
+| `on` | boolean | yes |   | Whether the business gives make-ups by itself |
+| `classTypes` | array of object | yes |   | Every class type; `has`: its missed classes can be made up |
+| `classTypes[].id` | string | yes |   |   |
+| `classTypes[].name` | string | yes |   |   |
+| `classTypes[].has` | boolean | yes |   |   |
+
+### makeUpGive
+
+Give a person a make-up class by hand, with the reason: one class of the class types named, until the end of `lastDay`. Not counted against the most one person gets by themselves. A person on the staff only, with the bookings:desk permission. Returns the make-up.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `bookings:desk` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes | min length 1, max length 64 |   |
+| `classTypeIds` | array of string | yes | at least 1, at most 50 |   |
+| `lastDay` | string or null | yes |   | YYYY-MM-DD, that day included; null: no last day |
+| `reason` | string | yes | min length 3, max length 500 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `makeUpId` | string | yes |   |   |
+| `until` | string or null | yes |   |   |
+
+### makeUpTakeOff
+
+Take a make-up class off a person, with the reason: it pays for nothing more. A class already booked with it stays booked. A person on the staff only, with the bookings:desk permission.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `bookings:desk` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `makeUpId` | string | yes | min length 1, max length 64 |   |
+| `reason` | string | yes | min length 3, max length 500 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `makeUpId` | string | yes |   |   |
+
+### payWith
+
+What the signed-in customer, or a child linked to them, holds that can pay for a class: the one the host would use first, then the others, each with the classes left on it and when it ends. Pass the one they pick to `book` as holderId. Empty when nothing they hold pays for it: booking it says why. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `classId` | string | yes | min length 1, max length 64 |   |
+| `forPersonId` | string |   | min length 1, max length 64 | A child linked to them |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `options` | array of object | yes |   |   |
+| `options[].id` | string | yes |   |   |
+| `options[].title` | string or null | yes |   |   |
+| `options[].left` | number or null | yes |   | Classes left on it; null is unlimited |
+| `options[].until` | string or null | yes |   | When it ends; null: it goes on |
+
 ### withAdult
 
 Whether somebody needs an adult with them in a class or a room, by the age set on it, and who can come: the adults linked to them (self: the caller), or anyone else by name. Ask before booking a child: the answer goes to book, buy, bookFor, bookRoom or roomFor as `adult`. needed is null when no date of birth is held. A customer asks about themselves or a child linked to them; staff about anyone they see. Read-only.
@@ -4280,6 +4523,16 @@ No fields.
 | Steps | `compose` Check a feedback form is chosen and they came; `send` Email the customer (or their guardians) the form's link |
 | Gatekeepers | `email-send` |
 
+### makeUpEnding
+
+**Tell people their make-up class is running out.** Every morning, emails each customer (and their parents or guardians) who has a make-up class they haven't used: one that ends in 3 days, with a link to book, and one that ended yesterday, to say it is gone. Routine email: Make-up classes running out.
+
+|  |  |
+| --- | --- |
+| Trigger | schedule, 0 9 * * * |
+| Steps | `decide` Find the unused make-ups that end in 3 days, or ended yesterday; `send` Email each customer (and their guardians) |
+| Gatekeepers | `email-send` |
+
 ## Gear from the shop
 
 Gear a class needs can be bought with the booking, at the shop's price. On only while [shop](/packs/shop/) is installed and on.
@@ -4328,6 +4581,9 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`staffing.free`](/reference/operations/staffing/#staffingfree)
 - [`staffing.week`](/reference/operations/staffing/#staffingweek)
 - [`allowance.options`](/reference/operations/allowance/#allowanceoptions)
+- [`allowance.makeUp`](/reference/operations/allowance/#allowancemakeup)
+- [`allowance.list`](/reference/operations/allowance/#allowancelist)
+- [`settings.timezone`](/reference/operations/settings/#settingstimezone)
 - [`staffing.qualify`](/reference/operations/staffing/#staffingqualify)
 - [`staffing.qualifications`](/reference/operations/staffing/#staffingqualifications)
 - [`staffing.hours.list`](/reference/operations/staffing/#staffinghourslist)

@@ -82,6 +82,11 @@ following their subscriptions and keep giving.
 - The core fixture's and the pack's pass void moves are the host's only (the pack's, and
   `voidPass`'s). A holder's own staff-made state moves (an allowance test's pause) are unchanged.
 
+## Amended 2026-12-26 (stage 182)
+The terms now include when a holder starts, its days, how many uses a thing takes and how close to the time
+it pays (ADRs 2420, 2421 and 2424). A make-up's terms are kept the same way
+([ADR 2422](2422-a-make-up-stands-in-place-of-the-class.md)).
+
 ## Note (2026-12-25, stage 168, ADR 2281): where it works
 
 A membership and a pass keep where they work as they keep the rest. One thing changes it after: the

@@ -13,6 +13,7 @@ import type { CoreDatabase } from "@composable-os/db";
 import type { MissOutcome, MissReason } from "@composable-os/sdk";
 import { type Kysely, sql } from "kysely";
 import { firstNameOf } from "../agreements/copy.ts";
+import { makeUpOf } from "../allowance/make-ups.ts";
 import { rowValues } from "../allowance/records.ts";
 import { keptBack } from "../capacity/keeps.ts";
 import { ConflictError, NotFoundError } from "../errors.ts";
@@ -344,6 +345,8 @@ export async function letOffMiss(
   }
   const back = backFrom(rule, state);
   const visit = !part && back !== null;
+  // A make-up was given for it: they keep that, and the visit is not back as well (ADR 2422).
+  const instead = visit && (await makeUpOf(ctx, object, id)) !== null;
   await updateRecord(
     ctx,
     object,
@@ -360,5 +363,5 @@ export async function letOffMiss(
     },
     { by: "host", ...(visit ? { from: state as string } : {}) },
   );
-  return { id, fee: charged ? numberOf(values.missFee) : null, visit, lifted };
+  return { id, fee: charged ? numberOf(values.missFee) : null, visit: visit && !instead, lifted };
 }

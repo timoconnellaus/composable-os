@@ -103,7 +103,7 @@ const CLASSES = [
 // Who has asked for a place (stage 157), on Today: whoever holds the desk, a coach only when granted it.
 const ASKS = "bookings/asks";
 /** Who has a class every week, on the class and on the person, for the desk (stage 166). */
-const WEEKLY = ["bookings/classWeekly", "bookings/personWeekly"];
+const WEEKLY = ["bookings/classWeekly", "bookings/personMakeUps", "bookings/personWeekly"];
 // On Today (stage 173): who has stopped coming, the desk's; and classes with too few people, whose
 // two answers are for whoever may cancel a class.
 const STOPPED = "bookings/stopped";

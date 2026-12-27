@@ -107,6 +107,9 @@ export interface PlanForm extends LeavingForm {
   locations: string[];
   who: WhoPick;
   /** On the birthday that makes someone too old for it; null: as Ages and families says. */
+  /** How many of its classes a one to one takes; empty: one. */
+  sessionUses: string;
+  makeUps: boolean;
   tooOld: StaffPlan["tooOld"];
   tooOldPlan: string | null;
   tooOldPrice: string | null;
@@ -217,6 +220,8 @@ export const blankPlan = (): PlanForm => ({
   worksAt: "every",
   locations: [],
   who: anyone(),
+  sessionUses: "",
+  makeUps: true,
   tooOld: null,
   tooOldPlan: null,
   tooOldPrice: null,
@@ -259,6 +264,8 @@ export const formOf = (plan: StaffPlan): PlanForm => ({
   worksAt: plan.worksAt,
   locations: plan.locations,
   who: whoPickOf(plan),
+  sessionUses: plan.sessionUses === null ? "" : String(plan.sessionUses),
+  makeUps: plan.makeUps,
   tooOld: plan.tooOld,
   tooOldPlan: plan.tooOldPlan,
   tooOldPrice: plan.tooOldPrice,
@@ -604,6 +611,8 @@ export function inputOf(form: PlanForm, status: PlanForm["status"]): PlanInput {
     per: form.per,
     classTypes: form.classes || !form.sessions ? form.classTypes : [],
     services: form.sessions ? form.services : [],
+    sessionUses: form.sessions && form.uses ? wholeOf(form.sessionUses) : null,
+    makeUps: form.makeUps,
     includesOnline: form.includesOnline,
     trialDays: wholeOf(form.trialDays) || null,
     payDay: form.payDay,

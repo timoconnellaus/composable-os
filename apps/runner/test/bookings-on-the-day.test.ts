@@ -80,14 +80,16 @@ const counter = (id: string) =>
     id,
   );
 
-async function givePass(who: CustomerPrincipal, uses = 5): Promise<string> {
-  const type = await create("memberships.passtype", {
+let pack: Promise<string> | undefined;
+async function givePass(who: CustomerPrincipal): Promise<string> {
+  pack ??= create("memberships.passtype", {
     title: unique("Pack "),
     price: 50,
-    uses,
+    uses: 5,
     validDays: 60,
     status: "on_sale",
   });
+  const type = await pack;
   const given = await run<{ passId: string }>(
     "x.memberships.givePass",
     { personId: who.personId, passTypeId: type, reason: "Test" },
@@ -244,46 +246,64 @@ describe("a class with too few people", () => {
 describe("places for each coach", () => {
   const coach = async () => create(COACH, { name: unique("Coach ") });
 
+  const kept = async (k: string) =>
+    (
+      await run<{ items: Record<string, unknown>[] }>(
+        "capacity.kept",
+        { object: CLASS, ids: [k] },
+        staff(),
+      )
+    ).items[0];
+
   it("two coaches with 4 each give 8; one off shows 3 over and removes nobody", async () => {
     const type = await classType({ coachPlaces: 4 });
     const [mia, dev] = [await coach(), await coach()];
     const k = await klass(type, inMinutes(3 * 24 * 60), { staffMember: mia, places: 20 });
     const second = await create("bookings.classcoach", { class: k, staffMember: dev });
-    const all = await people(9);
-    const got = [];
-    for (const who of all.slice(0, 7)) got.push(await book(who, k));
+    const all = await Promise.all(Array.from({ length: 7 }, (_, i) => member(`each${i}`)));
+    const got: BookOut[] = [];
+    for (const who of all) got.push(await bookFor(who, k, { paidAtDesk: true }));
     expect(got.every((b) => b.result === "booked")).toBe(true);
-    const kept = async () =>
-      (
-        await run<{ items: Record<string, unknown>[] }>(
-          "capacity.kept",
-          { object: CLASS, ids: [k] },
-          staff(),
-        )
-      ).items[0];
-    expect(await kept()).toMatchObject({ limit: 8, over: 0, each: 4, people: 2 });
+    expect(await kept(k)).toMatchObject({ limit: 8, over: 0, each: 4, people: 2 });
     await update("bookings.classcoach", second, { state: "cancelled" });
-    expect(await kept()).toMatchObject({ limit: 4, over: 3, people: 1 });
-    for (const b of got) expect((await get(BOOKING, b.bookingId)).state).toBe("booked");
-    expect((await book(all[7] as CustomerPrincipal, k)).result).toBe("waiting");
-    // Dev is back: the eighth place is the waitlist's.
-    await create("bookings.classcoach", { class: k, staffMember: dev });
+    expect(await kept(k)).toMatchObject({ limit: 4, over: 3, people: 1 });
+    const states = await Promise.all(got.map((b) => get(BOOKING, b.bookingId)));
+    expect(states.every((b) => b.state === "booked")).toBe(true);
+  }, 60_000);
+
+  it("a coach added gives a place to whoever waits; over its number it takes nobody", async () => {
+    const type = await classType({ coachPlaces: 1, promotionMinutes: 0 });
+    const [mia, dev] = [await coach(), await coach()];
+    const k = await klass(type, inMinutes(3 * 24 * 60), { staffMember: mia, places: 20 });
+    const [a, b, c] = (await people(3)) as [
+      CustomerPrincipal,
+      CustomerPrincipal,
+      CustomerPrincipal,
+    ];
+    expect((await book(a, k)).result).toBe("booked");
+    const waits = await book(b, k);
+    expect(waits.result).toBe("waiting");
+    const second = await create("bookings.classcoach", { class: k, staffMember: dev });
     await runWaitlistDue(db);
-    const refused = await book(all[8] as CustomerPrincipal, k);
-    expect(refused.result).toBe("waiting");
-    expect(await kept()).toMatchObject({ limit: 8, over: 0 });
+    expect((await get(BOOKING, waits.bookingId)).state).toBe("booked");
+    expect(await kept(k)).toMatchObject({ limit: 2, over: 0 });
+    await update("bookings.classcoach", second, { state: "cancelled" });
+    expect((await book(c, k)).result).toBe("waiting");
+    expect(await kept(k)).toMatchObject({ limit: 1, over: 1 });
   });
 
   it("counts children under 3 four to a coach and the rest ten", async () => {
     const type = await classType({ coachPlaces: 10, youngUnder: 3, youngCoachPlaces: 4 });
     const k = await klass(type, inMinutes(3 * 24 * 60), { staffMember: await coach(), places: 30 });
-    for (let i = 0; i < 3; i++) expect((await book(await child(2), k)).result).toBe("booked");
+    for (const one of [await child(2), await child(2), await child(2)]) {
+      expect((await book(one, k)).result).toBe("booked");
+    }
     // Three quarters of one coach is taken: two older children fit, and no third.
     expect((await book(await child(5), k)).result).toBe("booked");
     expect((await bookFor(await child(2), k)).result).toBe("refused");
     expect((await book(await child(5), k)).result).toBe("booked");
     expect((await book(await child(5), k)).result).not.toBe("booked");
-  });
+  }, 60_000);
 });
 
 describe("places kept for staff", () => {

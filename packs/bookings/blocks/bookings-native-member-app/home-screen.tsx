@@ -6,7 +6,9 @@
 import type { BookingsHooks, MyBooking } from "@composable-os/pack-bookings/client";
 import { hasPlace, startsLabel } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
+import type { ComponentProps } from "react";
 import { StyleSheet, View } from "react-native";
+import { MakeUpsPart } from "../bookings-native-make-ups/make-ups-part.tsx";
 import { Button } from "../native-base/button.tsx";
 import { Hero } from "../native-base/hero.tsx";
 import { PageSkeleton } from "../native-base/page-skeleton.tsx";
@@ -31,11 +33,14 @@ export function HomeScreen({
   bookings,
   onOpenBooking,
   onBook,
+  show,
   bookLabel = t("gym.app.home.bookAClass"),
 }: {
-  bookings: Pick<BookingsHooks, "useMyBookings">;
+  bookings: Pick<BookingsHooks, "useMyBookings"> & ComponentProps<typeof MakeUpsPart>["bookings"];
   onOpenBooking: (bookingId: string) => void;
   onBook: () => void;
+  /** Opens a screen over Home. */
+  show: ComponentProps<typeof MakeUpsPart>["context"]["show"];
   /** What "Nothing booked" offers. */
   bookLabel?: string;
 }) {
@@ -67,6 +72,7 @@ export function HomeScreen({
       ) : (
         <PageSkeleton inPage shape="cards" label="your next booking" />
       )}
+      <MakeUpsPart bookings={bookings} context={{ from: t("gym.app.titleHome"), show }} />
     </TabScreen>
   );
 }

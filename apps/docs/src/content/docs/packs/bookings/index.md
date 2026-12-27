@@ -71,6 +71,9 @@ training, requires Bookings and assigns its class programs to Bookings' class ty
 - **Weekly booking** (`bookings.repeat`): one Person's class at one weekday and local time every week,
   with an optional first and last day, the weeks they skip, and whether to join the waitlist. The
   host books each week from it. It is active, asking (its class moved to another time) or ended.
+- **Make-up class** (`bookings.makeup`): one class to use in place of one its person said in time they
+  could not come to. Theirs alone, for the class types it names, until its last day.
+- **Term** (`bookings.term`): a first and a last day, for make-ups that can be used until a term ends.
 - **Ask for a place** (`bookings.ask`): one person asking for a place in one class of a class type
   nobody books themselves ("Ask first"). It holds no place and spends nothing. Staff say yes or no.
 - **Closure** (`bookings.closure`): dates on which a series makes no classes, at the locations it
@@ -276,6 +279,9 @@ are booked, from the day view. It is placed in no menu: the screen says it leads
    back) or cancelled late; asked without `confirm`, it says first what a late one costs: the class, a fee
    on the next payment, or one of the year's free ones. Where the business lets nobody cancel after that,
    it is refused. The email with what it came to follows the class.
+   Where the business gives make-ups for the class type, saying so in time gives one in place of the class
+   going back or staying used, unless the class would last longer than the make-up; the preview says that beside
+   any fee, for everyone the cancel is for, and why there is none (too late, or as many as one person may have).
 6. **Book it every week.** On a booked class a member turns on every week (`repeatSet`), or books the
    next dates at once (`bookDates`, up to ten). They read theirs (`repeats`), skip a week or put it back
    (`repeatSkip`), and stop it, keeping or cancelling what is booked (`repeatStop`). When the class
@@ -344,15 +350,19 @@ are booked, from the day view. It is placed in no menu: the screen says it leads
    room or a one to one yet.
 20. **Set a room up.** Rooms in the settings reads and saves a room whole (`roomSetup`, `roomSave`, a person
    only). With Memberships installed, the plans that include it are set there too.
+22. **Use a make-up.** A member sees how many they and their children have and the last day (`makeUps`), and
+   the classes that take one (`makeUpClasses`), and books with it (`book` with `holderId`). When several
+   things they hold can pay, they see which will and may pick another (`payWith`). Staff add one or take one
+   off, with a reason (`makeUpGive`, `makeUpTakeOff`, `makeUpsFor`).
 21. **Read about a coach.** Anybody opens the list of coaches (`coaches`) or one coach's page
    (`coachPage`), from a class, a one to one or the site, while `coachPages` is on. A coach reads and
    changes their own words (`myCoachPage`, `myCoachPageSave`), which show straight away, or wait when
    `coachWords` is "checked": somebody else on the staff then reads them (`coachWords`) and shows or drops
    them (`coachWordsCheck`).
-22. **Tell people.** The host emails confirmations, waitlist news, changes, cancellations, a
+23. **Tell people.** The host emails confirmations, waitlist news, changes, cancellations, a
    reminder before the class with an add-to-calendar file, and drop-in refunds; staff are told of
-   a class whose list was not taken.
-23. **Ask for feedback.** Choose a Forms form in the settings; members ticked as come are asked
+   a class whose list was not taken. An unused make-up is told of 3 days before its last day, and the day after.
+24. **Ask for feedback.** Choose a Forms form in the settings; members ticked as come are asked
    by email (`feedbackAfterClass`) and in the app, and answer once by their personal link.
 
 ## What is built
@@ -387,6 +397,8 @@ Stage 31a's steps 3 to 9, as the code has them:
 - an adult with a child (stage 167): who is coming, asked on the phone, the website and at the desk; who
   came with whom on the class lists and in the member's calendar; the rule on a class type and a room;
   and the business's own words to tick;
+- make-up classes (stage 182): the rules in Class settings and on a class type, the member's own on the phone's
+  Home and the website's My bookings, a person's on their page for staff, and the messages before one ends;
 - rooms members book (stage 158): whole or by the place, prices by length and time of day, plans that
   include one, the phone, website and My account screens, the desk's day of rooms with blocked times, the
   set-up screen, and the booked and cancelled emails;

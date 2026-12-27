@@ -19,6 +19,7 @@
 import { needsSchema } from "@composable-os/sdk";
 import { z } from "zod";
 import { attachedDocuments } from "../agreements/due.ts";
+import { startAtDoor } from "../allowance/visits.ts";
 import { type BookedNow, bookedBetween } from "../door/booked.ts";
 import {
   DOOR_CODE_RE,
@@ -711,6 +712,7 @@ export const visitCheckIn = defineOperation({
       ...(passed.length ? { passed, reason: input.anyway?.reason ?? null } : {}),
     });
     if (ticks) await tick(ctx, ticks);
+    if (!bookings.length) await startAtDoor(ctx, input.personId);
     return {
       result: "checked_in" as const,
       reason: null,
@@ -1041,6 +1043,7 @@ export const meGetInCode = defineOperation({
       .executeTakeFirst();
     await queueDoorEvent(ctx, { location, personId: me, what: "shown" });
     queueVisit(ctx, { personId: me, location, at: ctx.now, how: "code" });
+    if (!(await cameFor(ctx, me, location)).length) await startAtDoor(ctx, me);
     return {
       code,
       showFor: SHOWN_SECONDS,
@@ -1134,6 +1137,7 @@ export const visitArrive = defineOperation({
       record: next ? { object: next.object.name, id: next.id } : null,
     });
     if (next?.opens) await tick(ctx, next);
+    if (!bookings.length) await startAtDoor(ctx, personId);
     const person = await ctx.db
       .selectFrom(visibleSource(orgReader(ctx.db), "person"))
       .select(["given_name", "display_name"])

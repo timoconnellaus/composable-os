@@ -5,9 +5,11 @@
 // should and passes on what the host answered. The host's rules themselves (windows by its clock,
 // places refused by the database, a spend and its give-back) are tested against the real host in
 // apps/runner/test/bookings.test.ts, which runs this same pack in the sandbox.
+
 import { createTestHost, ExtensionToolError } from "@composable-os/sdk/testing";
 import { describe, expect, it } from "vitest";
 import bookings from "../index.ts";
+import { MAKE_UP_SPEC } from "../make-ups.ts";
 import { classKeeps, giveAwayMoves } from "../on-the-day.ts";
 import { localMidnight } from "../tools.ts";
 
@@ -173,6 +175,9 @@ describe("bookings pack (test host)", () => {
       "stopped",
       "closure",
       "booking",
+      // Stage 182: a class to use in place of one they missed, and the terms one may end with.
+      "makeup",
+      "term",
       // Stage 165: somebody who asked to be told if a place opens in a full class.
       "placebell",
       // Stage 166 (ADR 2260): the same class every week.
@@ -227,6 +232,9 @@ describe("bookings pack (test host)", () => {
       "staffOnly",
       // Whose places are asked for (stage 157, ADR 2172).
       "askFirst",
+      // Missed classes made up (stage 182).
+      "makeUps",
+      "makeUpIn",
       // Who it is for (stage 144, ADR 2041).
       "agesFrom",
       "agesTo",
@@ -382,7 +390,11 @@ describe("bookings pack (test host)", () => {
         copy: { classType: "class.classType", location: "class.location" },
         local: { weekday: "weekday", minute: "minute", zone: "class.timezone" },
         movedFrom: { field: "movedFrom", state: "moved" },
-        paidBy: ["memberships.membership", "memberships.pass"],
+        // Its own make-up classes too (stage 182).
+        paidBy: ["memberships.membership", "memberships.pass", "bookings.makeup"],
+        // Coming is what starts a pass that starts at the first visit.
+        came: ["attended"],
+        makeUp: MAKE_UP_SPEC,
         waived: "paidOtherwise",
         // A membership ended by cooling off cancels its bookings ahead as the gym's (ADR 0647).
         released: "cancelled_by_us",
@@ -449,6 +461,11 @@ describe("bookings pack (test host)", () => {
       "staffing.week",
       // One to ones (stage 152): what would pay, and who gives one, on its set-up screen.
       "allowance.options",
+      // Make-ups (stage 182): what saying they can't come gives, whose are still to use, and the
+      // business's own clock for a last day.
+      "allowance.makeUp",
+      "allowance.list",
+      "settings.timezone",
       "staffing.qualify",
       "staffing.qualifications",
       "staffing.hours.list",
@@ -579,6 +596,10 @@ describe("bookings pack (test host)", () => {
       ["repeatFollow", ["customer"], "write"],
       ["changeOptions", ["customer"], "read"],
       ["change", ["customer"], "write"],
+      // Stage 182: their make-up classes, the classes that take one, and what pays for a class.
+      ["makeUps", ["customer"], "read"],
+      ["makeUpClasses", ["customer"], "read"],
+      ["payWith", ["customer"], "read"],
       // Stage 167: the adult with a child, asked for and changed.
       ["withAdult", ["staff", "customer"], "read"],
       ["setAdult", ["staff", "customer"], "write"],
@@ -1331,7 +1352,12 @@ describe("bookings pack (test host)", () => {
     const h = host();
     expect(
       await h.runTool("cancelFor", { bookingId: "bkg_1", keepUse: true }, { caller: STAFF }),
-    ).toEqual({ result: "late_cancelled", bookingId: "bkg_1", late: true });
+    ).toEqual({
+      result: "late_cancelled",
+      bookingId: "bkg_1",
+      late: true,
+      makeUp: null,
+    });
     const update = h.calls.find((c) => c.operation === "record.update");
     expect(update?.input).toMatchObject({ from: "booked", values: { state: "late_cancelled" } });
     // Already moved on: the host's conflict, reported as changed.
@@ -1435,6 +1461,7 @@ describe("bookings pack (test host)", () => {
         passedOver: null,
         waitlist: null,
         lateSays: null,
+        makeUpIfCancelled: false,
         miss: null,
         online: false,
         adult: null,

@@ -63,6 +63,8 @@ A kind of class (Strength, Yoga, Kids): what a series and its classes are of, wi
 | `dropInPrice` | `number` | Drop-in price |   | min 0; max 100000; a person's to change | What one class costs someone paying for it on the website, in the organisation's currency. Empty: the organisation's setting; empty there too, no drop-ins. |
 | `staffOnly` | `boolean` | Booked by staff only |   | a person's to change | Customers cannot book its classes themselves; staff book them in. |
 | `askFirst` | `boolean` | Ask first |   | a person's to change | Customers ask for a place in its classes, and staff say yes or no on Today. |
+| `makeUps` | `boolean` | Missed classes can be made up |   | a person's to change | When Class settings gives make-ups for chosen class types only. |
+| `makeUpIn` | `relation` | Make-ups can also be used in |   | to `bookings.classtype`, many; a person's to change | Other class types a make-up for one of these may be used in, of the same level. Empty: this class type only. |
 | `agesFrom` | `number` | Ages from |   | min 0; max 120; a person's to change | The youngest it is for. Empty: no youngest. |
 | `agesTo` | `number` | Ages to |   | min 0; max 120; a person's to change | The oldest it is for, included. Empty: no oldest. |
 | `agesIn` | `select` | Ages in |   | one of `years`, `months`; a person's to change | Years, or months for little ones. Empty: years. |
@@ -82,6 +84,7 @@ A kind of class (Strength, Yoga, Kids): what a series and its classes are of, wi
 
 - `stream` → `bookings.stream`
 - `labels` → `bookings.label` (many)
+- `makeUpIn` → `bookings.classtype` (many)
 - `gear` → `bookings.gear` (many)
 
 ### Behaviour declarations
@@ -854,7 +857,11 @@ A room one person has for a time: who for, how many, and what paid for it.
         ]
       },
       "paidBy": [
-        "memberships.membership"
+        "memberships.membership",
+        "memberships.pass"
+      ],
+      "came": [
+        "attended"
       ],
       "waived": "paidOtherwise",
       "owed": {
@@ -1841,7 +1848,7 @@ One person's place in one class.
 | `gearDue` | `number` | Gear to pay |   | read-only | What the gear they borrow or buy comes to, worked out by the host. |
 | `gearPaid` | `select` | Gear paid |   | one of `with_booking`, `at_desk`; read-only | Paid with the booking, or at the desk. Empty: nothing paid yet. |
 | `online` | `boolean` | Joins online |   |   | They join by the class's online link, and take no place in the room. |
-| `holder` | `text` | Paid from |   |   | The membership or pass the booking spent a use of (its id). Left empty, the host chooses the one whose use would lapse first. |
+| `holder` | `text` | Paid from |   |   | The membership, pass or make-up class the booking spent a use of (its id). Left empty, the host chooses the one whose use would lapse first. |
 | `classType` | `relation` | Class type |   | to `bookings.classtype`; read-only | The class's type, copied by the host: what a membership's limits read. |
 | `location` | `relation` | Location |   | to `location`; read-only | Where the class is, copied by the host: what a plan's locations read. |
 | `weekday` | `number` | Weekday |   | read-only | The class's local weekday (1 Monday to 7 Sunday), set by the host. |
@@ -2674,9 +2681,47 @@ One person's place in one class.
       },
       "paidBy": [
         "memberships.membership",
-        "memberships.pass"
+        "memberships.pass",
+        "bookings.makeup"
       ],
       "waived": "paidOtherwise",
+      "came": [
+        "attended"
+      ],
+      "makeUp": {
+        "object": "makeup",
+        "source": "missed",
+        "kinds": "classTypes",
+        "within": {
+          "field": "withinHours",
+          "setting": "makeUpWithinHours"
+        },
+        "in": [
+          "cancelled",
+          "late_cancelled"
+        ],
+        "kind": "class.classType",
+        "also": "makeUpIn",
+        "on": {
+          "setting": "makeUps",
+          "field": "makeUps"
+        },
+        "notice": "makeUpMinutes",
+        "most": {
+          "setting": "makeUpMost",
+          "over": "makeUpOver"
+        },
+        "useBy": {
+          "setting": "makeUpUseBy",
+          "days": "makeUpDays"
+        },
+        "terms": {
+          "object": "term",
+          "from": "from",
+          "until": "until"
+        },
+        "held": "makeUps"
+      },
       "released": "cancelled_by_us"
     }
   },
@@ -2857,6 +2902,144 @@ One person's place in one class.
       "pending"
     ],
     "unless": "online"
+  }
+}
+```
+
+</details>
+
+## Make-up class (`bookings.makeup`)
+
+One class a customer may book in place of one they said in time they couldn't come to: theirs alone, for the class types it names, until its last day.
+
+|  |  |
+| --- | --- |
+| Plural | Make-up classes |
+| Title field | `title` |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `bookings`, position 36 |
+| Behaviours | [`states`](/reference/behaviours/#states), [`allowance`](/reference/behaviours/#allowance), [`customer`](/reference/behaviours/#customer) |
+| Indexes | `person, state` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `title` | `text` | Title |   | default `"Make-up class"`; read-only |   |
+| `person` | `relation` | Person |   | to `person`; read-only |   |
+| `uses` | `number` | Classes |   | default `1`; read-only |   |
+| `classTypes` | `relation` | For |   | to `bookings.classtype`, many; read-only |   |
+| `until` | `datetime` | Use by |   | read-only | The end of its last day. Empty: it has none. |
+| `withinHours` | `number` | Only this many hours before |   | read-only | Empty: a class can be booked with it as soon as booking opens. |
+| `missed` | `relation` | For missing |   | to `bookings.booking`; read-only |   |
+| `state` | `select` | State |   | one of `ready`, `taken_off` |   |
+| `reason` | `text` | Why it was added or taken off |   | read-only |   |
+
+### Relations
+
+- `person` → `person`
+- `classTypes` → `bookings.classtype` (many)
+- `missed` → `bookings.booking`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "states": {
+    "field": "state",
+    "initial": "ready",
+    "moves": [
+      {
+        "from": "ready",
+        "to": "taken_off",
+        "by": [
+          "host"
+        ],
+        "tools": [
+          "makeUpTakeOff"
+        ],
+        "final": true
+      }
+    ]
+  },
+  "allowance": {
+    "holds": {
+      "person": "person",
+      "uses": "uses",
+      "per": "total",
+      "until": "until",
+      "within": "withinHours",
+      "live": [
+        "ready"
+      ],
+      "spendsOn": {
+        "object": "booking",
+        "when": [
+          {
+            "field": "classType",
+            "in": "classTypes",
+            "empty": "none"
+          }
+        ]
+      }
+    }
+  },
+  "customer": {
+    "field": "person",
+    "read": [
+      "title",
+      "person",
+      "classTypes",
+      "until",
+      "withinHours",
+      "missed",
+      "state"
+    ],
+    "write": [],
+    "guardians": {}
+  }
+}
+```
+
+</details>
+
+## Term (`bookings.term`)
+
+A term's dates. A make-up class can be used until the end of the term the missed one was in.
+
+|  |  |
+| --- | --- |
+| Plural | Terms |
+| Title field | `name` |
+| Listed in | Settings (a set-up list) |
+| Suggested place | `bookings` |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand) |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `name` | `text` | Name | yes |   |   |
+| `from` | `date` | First day | yes |   |   |
+| `until` | `date` | Last day | yes |   |   |
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "byHand": {
+    "label": "New term",
+    "fields": [
+      "name",
+      "from",
+      "until"
+    ]
   }
 }
 ```
@@ -3780,6 +3963,9 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
         "memberships.pass"
       ],
       "waived": "paidOtherwise",
+      "came": [
+        "attended"
+      ],
       "units": {
         "field": "uses",
         "from": [

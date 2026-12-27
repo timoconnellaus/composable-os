@@ -332,13 +332,13 @@ export const buyPlan = defineTool({
 
 // --- Staff: the plan editor ----------------------------------------------------------------------
 
-const status = z.enum(["draft", "on_sale", "retired"]);
+export const status = z.enum(["draft", "on_sale", "retired"]);
 const payDay = z.enum(["joined", "shared"]);
 const payFirst = z.enum(["days", "full"]);
 
-const age = z.number().int().min(0).max(120);
-const agesIn = z.enum(["years", "months"]);
-const needsOut = z.object({
+export const age = z.number().int().min(0).max(120);
+export const agesIn = z.enum(["years", "months"]);
+export const needsOut = z.object({
   match: z.enum(["all", "any"]),
   under: z.number().nullable(),
   items: z.array(z.object({ of: z.string(), id: z.string(), upTo: z.string().optional() })),
@@ -346,7 +346,7 @@ const needsOut = z.object({
 const tooOld = z.enum(["move", "end", "ask"]);
 
 /** Who can have a plan or a price, as the editor saves it (ADR 2300). */
-const whoTerms = {
+export const whoTerms = {
   whoCan: z
     .array(z.enum(WHO_CAN))
     .max(WHO_CAN.length)
@@ -466,6 +466,15 @@ const planFields = {
   per: z.enum(["week", "month"]).default("week"),
   classTypes: z.array(id).max(200).default([]).describe("Class type ids; empty: every class type"),
   services: z.array(id).max(200).default([]).describe("One-to-one services; empty: every one"),
+  sessionUses: z
+    .number()
+    .int()
+    .min(1)
+    .max(100)
+    .nullable()
+    .default(null)
+    .describe("How many of its classes one one-to-one session takes; null: as the service says"),
+  makeUps: z.boolean().default(true).describe("Its missed classes can be made up, where given"),
   includesOnline: z.boolean().default(false).describe("Gives every online course too"),
   trialDays: z.number().int().min(0).max(90).nullable().default(null),
   payDay: payDay.nullable().default(null).describe("Its own payment day; null: the business's"),
@@ -599,6 +608,8 @@ export const staffPlans = defineTool({
         per: z.enum(["week", "month"]),
         classTypes: z.array(z.string()),
         services: z.array(z.string()),
+        sessionUses: z.number().nullable(),
+        makeUps: z.boolean(),
         includesOnline: z.boolean(),
         trialDays: z.number().nullable(),
         payDay: payDay.nullable(),
@@ -670,6 +681,8 @@ export const staffPlans = defineTool({
           worksAt: limitsOf(v).worksAt,
           locations: limitsOf(v).locations,
           services: list(v.services),
+          sessionUses: num(v.sessionUses),
+          makeUps: v.makeUps !== false,
           includesOnline: v.includesOnline === true,
           trialDays: num(v.trialDays),
           payDay: payDay.nullable().catch(null).parse(text(v.payDay)),
@@ -721,8 +734,18 @@ export const staffPlans = defineTool({
   },
 });
 
-const refuse = (message: string, details: Record<string, unknown>): never => {
+export const refuse = (message: string, details: Record<string, unknown>): never => {
   throw new OpsCallError("invalid_input", message, details);
+};
+
+/** What the editors show beside "locals"; the host holds the same when someone buys. */
+export const noPostcodes = (
+  who: { whoCan: string[]; whoPostcodes: string | null },
+  more: object,
+) => {
+  if (who.whoCan.includes("locals") && !who.whoPostcodes) {
+    refuse("Say which postcodes are local", { rule: "postcodes", ...more });
+  }
 };
 
 /** Whether someone taking this price agrees to stay its length, as the host reads it (ADR 2211). */
@@ -839,15 +862,9 @@ export const savePlan = defineTool({
   permission: "memberships:plans",
   async handler(input, ctx) {
     const { planId, status: wanted, prices, fees, ...fields } = input;
-    // What the editor shows beside the price; the host holds the same when someone joins.
-    const nobody = (who: { whoCan: string[]; whoPostcodes: string | null }, more: object) => {
-      if (who.whoCan.includes("locals") && !who.whoPostcodes) {
-        refuse("Say which postcodes are local", { rule: "postcodes", ...more });
-      }
-    };
-    nobody(fields, { field: "whoPostcodes" });
+    noPostcodes(fields, { field: "whoPostcodes" });
     prices.forEach((price, at) => {
-      nobody(price, { price: at });
+      noPostcodes(price, { price: at });
       if (price.whoAfter !== null) {
         const after = prices[price.whoAfter];
         if (!after || price.whoAfter === at || after.whoCan.length || after.unit === "once") {

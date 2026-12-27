@@ -5,7 +5,7 @@ import { adultGoesWith, placeForAdult, releaseAdult } from "../ages/adults.ts";
 import { enforceAdultEntry } from "../agreements/enforce.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import { enforceNeedsEntry } from "../needs/enforce.ts";
-import type { HandlerContext, RecordChange } from "../operation.ts";
+import { asHostChange, type HandlerContext } from "../operation.ts";
 import type { Mover, TransitionOutcome } from "../records/transitions.ts";
 import { createRecord } from "./record-create.ts";
 import { loadRecord } from "./record-shape.ts";
@@ -26,30 +26,11 @@ const codeFor = (ctx: HandlerContext, object: ObjectDefinition, by: Mover, asks?
     }
     return createRecord(ctx, object, values, { by, asks, seamSet });
   },
-  // Used only to give back a place the host made for an adult (releaseAdult).
+  // Used only to give back a place the host made for an adult (releaseAdult). Whoever cancels the
+  // child's may have no say over the adult's own records (the child, their other parent).
   update: (id: string, values: Values) =>
-    updateRecord(givingBack(ctx, object, id), object, id, values, { by }),
+    updateRecord(asHostChange(ctx, { object: object.name, id }), object, id, values, { by }),
 });
-
-/**
- * The context an adult's place is given back in. Whoever cancels the child's may have no say over the
- * adult's own records (the child, their other parent), so the change to that one record is written
- * as the host's (ADR 0428). Any other change is still the caller's.
- */
-function givingBack(ctx: HandlerContext, object: ObjectDefinition, id: string): HandlerContext {
-  const { recordAdultGone } = ctx;
-  if (!recordAdultGone) return ctx;
-  return Object.create(ctx, {
-    recordChange: {
-      value: (change: RecordChange) => {
-        const theirs =
-          change.object === object.name && change.id === id && change.action === "update";
-        if (theirs) recordAdultGone(change);
-        else ctx.recordChange(change);
-      },
-    },
-  }) as HandlerContext;
-}
 
 /**
  * After a child's new record: the adult's made with it where they need a place, and for a child

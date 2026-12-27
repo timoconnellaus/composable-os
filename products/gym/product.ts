@@ -380,6 +380,7 @@ export const gym = defineProduct({
           "bookings.classtype",
           "bookings.staffmember",
           "bookings.closure",
+          "bookings.term",
           "levels.set",
         ],
         screens: ["bookings/oneToOneSetup", "bookings/bringSetup", "bookings/roomSetup"],
@@ -406,6 +407,7 @@ export const gym = defineProduct({
       // Who else gives a class is on its card, and who has stopped coming is on Today (stage 173).
       "bookings.classcoach",
       "bookings.stopped",
+      "bookings.makeup",
       // Plans and passes is the way in to plans, which only its editor makes (ADR 2110).
       "memberships.plan",
       // Offers is a screen, with its editor; a code is made and seen on its offer (stage 170).

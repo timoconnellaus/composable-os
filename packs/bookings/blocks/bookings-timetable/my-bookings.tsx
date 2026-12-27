@@ -39,6 +39,7 @@ import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { useClassLink, useClock } from "./class-link.ts";
+import { type MakeUpHooks, MakeUps } from "./make-ups.tsx";
 import {
   MyBookingsView,
   type MyBookingsViewProps,
@@ -57,7 +58,8 @@ type Hooks = Pick<
   | "useAnswerFreePlace"
   | "useJoinLink"
 > &
-  WeeklyHooks;
+  WeeklyHooks &
+  MakeUpHooks;
 
 /** The question a row's action opened: a cancel the host answered (in time or late), or a leave. */
 export type Asked =
@@ -70,6 +72,8 @@ export type Asked =
       withChildren?: boolean;
       /** The fee it said, which the host holds the yes to. */
       fee: number | null;
+      /** They were told they get a make-up class: said again if they no longer do. */
+      makeUp: boolean;
     }
   | { kind: "leave"; booking: MyBooking }
   | { kind: "place"; booking: MyBooking };
@@ -307,6 +311,7 @@ function Bookings({
               message: answer.message,
               withChildren,
               fee: answer.fee ?? null,
+              makeUp: Boolean(answer.makeUp),
             });
           }
         },
@@ -334,6 +339,7 @@ function Bookings({
                 expect: question.state,
                 ...(question.withChildren ? { withChildren: true } : {}),
                 expectFee: question.fee ?? 0,
+                ...(question.makeUp ? { expectMakeUp: true } : {}),
               })
               .then((r) => (r.result === "refused" ? refusalMessage(r) : `${name}: ${r.message}`));
       done.then(setMessage, () => setMessage(FAILED)).finally(() => setAsked(null));
@@ -360,6 +366,7 @@ function Bookings({
   return (
     <section className="grid gap-4" aria-label="My bookings">
       <MyBookingsView {...props} lines={own?.lines ?? []} />
+      <MakeUps bookings={bookings} say={setMessage} stale={stale} />
       {own ? (
         <WeeklyBookings
           bookings={bookings}
