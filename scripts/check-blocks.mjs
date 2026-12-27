@@ -67,7 +67,7 @@ export const RULES = [
 const PURCHASE_CODE =
   /\b(?:price|prices|useBuy\w*|checkout|orderStart|formatPrice|formatMinor|useSubscribe|useBillingPortal|useCoolOff)\b/;
 const NATIVE_BILLING =
-  "is a native block that changes what a subscription charges: in the app it may be read and cancelled; billing is on the web";
+  "is a native block that changes what a subscription charges: in the app it may be read, paused and cancelled; billing is on the web";
 const NO_PURCHASE =
   "buys or shows a price in a block marked noPurchase: buying is on the web only; show no price and no buy button";
 
@@ -98,7 +98,7 @@ export function lintNativeBilling(source) {
 }
 
 /** A billing operation named in a string, read in the raw source (strings are not blanked). */
-const BILLING_NAME = /["'`]subscription\.(?:start|portal|change|pause|coolOff)["'`]/;
+const BILLING_NAME = /["'`]subscription\.(?:start|portal|change|coolOff)["'`]/;
 
 /** A native block that names a subscription's billing operation as a string: `{ line, … }`. */
 export function lintBillingNames(source) {

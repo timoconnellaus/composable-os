@@ -244,7 +244,7 @@ export async function waitingCharges(db: Db, subscriptionId: string, leaveOut: s
     .execute();
   return rows
     .filter((c) => c.id !== leaveOut)
-    .map((c) => ({ title: c.title, amount: Number(c.amount) }));
+    .map((c) => ({ id: c.id, title: c.title, amount: Number(c.amount) }));
 }
 
 /** What leaving takes, for somebody who gives notice at `given`. */
@@ -258,7 +258,7 @@ async function pictureOf(
   const terms = storedLeaveTerms(row.leave_terms);
   const standing = await standingOf(db, row, now);
   const { schedule, before } = standing;
-  const charges = await waitingCharges(db, row.id, null);
+  const charges: { title: string; amount: number }[] = await waitingCharges(db, row.id, null);
   // Leaving ends the pause today, and what it cost by then goes with the first payment.
   const pauseFee = row.state === "paused" ? await feeToday(db, row, now, zone) : 0;
   if (pauseFee > 0) charges.push({ title: "Pause", amount: pauseFee });

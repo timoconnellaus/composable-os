@@ -32,6 +32,7 @@ import {
 import { loadOrderRow } from "../orders/orders.ts";
 import { loadOrderTax } from "../orders/settings.ts";
 import { addPendingCharge, giveCharge, removePendingCharge } from "../owing/charges.ts";
+import type { NextPayment } from "../owing/next.ts";
 import { letPast } from "../records/anyway.ts";
 import { parseLocalDate } from "../time/local.ts";
 import {
@@ -44,7 +45,7 @@ import {
 import { releaseBookingsAhead } from "./cooling-off.ts";
 import { refuseWithoutBoth } from "./erase.ts";
 import { loadSubscriptionRow, type SubscriptionRow } from "./events.ts";
-import { LEAVING_BOOKINGS, zoneOf } from "./leaving.ts";
+import { LEAVING_BOOKINGS, pauseCredit, waitingCharges, zoneOf } from "./leaving.ts";
 import {
   figuresOf,
   figuresToEnd,
@@ -208,6 +209,21 @@ export function whoStops(
   return members && (terms.who === "ask" || terms.who === "staff") ? "pause_staff" : null;
 }
 
+/** The special reason a pause was given for, as the list has it now; null: an ordinary one. */
+export function reasonGiven(s: PauseStanding, pause: ChangeRow): PauseReason | null {
+  const name = pause.pause_special;
+  if (!name) return null;
+  return (
+    s.reasons.find((r) => r.name === name) ?? {
+      id: "",
+      name,
+      longest: null,
+      free: true,
+      proof: false,
+    }
+  );
+}
+
 /** The days a call asks for, against what the subscription allows from today. */
 function spanIn(s: PauseStanding, input: PauseDays, noEnd: boolean, now: string): PauseSpan {
   const from = input.startsOn
@@ -311,16 +327,24 @@ function requireOwn(ctx: HandlerContext, s: PauseStanding): void {
   }
 }
 
-/** Everything charged for a pause so far: on a payment, waiting for one, or an order of its own. */
+/** Why a charge that waited is taken off to be counted again. */
+const SHORTER = "The pause is shorter";
+/**
+ * Everything charged for a pause so far: on a payment, waiting for one, or an order of its own; and what
+ * staff took off, which is not asked for again.
+ */
 export async function chargedFor(db: Db, changeId: string) {
   const rows = await db
     .selectFrom("core_pending_charge")
     .select(["id", "amount", "state", "occasion"])
     .where("occasion", "like", `${occasionOf(changeId)}%`)
-    .where("state", "!=", "removed")
+    .where((eb) =>
+      eb.or([eb("state", "!=", "removed"), eb("removed_reason", "is distinct from", SHORTER)]),
+    )
     .execute();
   return { rows, taken: rows.reduce((sum, c) => sum + Number(c.amount), 0) };
 }
+const ruleOf = (error: ConflictError) => (error.details as { rule?: unknown } | undefined)?.rule;
 const occasionOf = (changeId: string) => `${PAUSE_FEE}:${changeId}:`;
 
 /**
@@ -346,7 +370,13 @@ async function settleFee(
     // They are back sooner than was charged for: what still waits is taken off, and charged again.
     for (const waiting of rows.filter((c) => c.state === "waiting")) {
       if (owed >= 0) break;
-      await removePendingCharge(ctx, waiting.id, "The pause is shorter");
+      try {
+        await removePendingCharge(ctx, waiting.id, SHORTER);
+      } catch (error) {
+        // On the payment already (they were started again at the provider): it stays as it was taken.
+        if (error instanceof ConflictError && ruleOf(error) !== "charge_busy") return null;
+        throw error;
+      }
       owed += Number(waiting.amount);
     }
   }
@@ -372,6 +402,44 @@ export async function feeToday(db: Db, row: Row, now: string, zone: string): Pro
   const { taken } = await chargedFor(db, pause.id);
   const due = feeBy(kept.fee, kept.price, dayAt(pauseStart(pause), zone), dayAt(now, zone));
   return Math.max(0, due - taken);
+}
+
+/** The payment that starts a paused `row` again; null with no set end, or when the host set none. */
+export async function pausedNextPayment(
+  db: Db,
+  row: Row,
+  now: string,
+): Promise<NextPayment | null> {
+  const pause = await lastPause(db, row.id);
+  if (!pause || pause.over_at || pause.pause_no_end) return null;
+  const end = plannedEnd(pause);
+  if (at(end) <= at(now)) return null;
+  const zone = await zoneOf(db);
+  const kept = storedPauseFee(pause.pause_fee);
+  const [{ taken }, waiting, credit] = await Promise.all([
+    chargedFor(db, pause.id),
+    waitingCharges(db, row.id, null),
+    pauseCredit(db, row),
+  ]);
+  // What the fee will come to by then, less what is charged already or is taken before it.
+  let fee = 0;
+  if (kept?.fee) {
+    const start = dayAt(pauseStart(pause), zone);
+    const usual = feeMoments(kept, pauseStart(pause), end).at(-1);
+    const before = usual ? feeBy(kept.fee, kept.price, start, dayAt(usual, zone)) : 0;
+    fee = feeBy(kept.fee, kept.price, start, dayAt(end, zone)) - Math.max(before, taken);
+  }
+  const charges = [...waiting, ...(fee > 0 ? [{ id: null, title: "Pause", amount: fee }] : [])];
+  const plan = Math.max(0, row.amount - credit);
+  return {
+    subscriptionId: row.id,
+    title: row.plan_title,
+    at: end,
+    currency: row.currency,
+    plan,
+    charges,
+    total: plan + charges.reduce((sum, c) => sum + c.amount, 0),
+  };
 }
 
 /**
@@ -448,17 +516,8 @@ export async function movePause(
   if (row.cancel_at !== null)
     throw refuse(row, stateStop({ ...s, running: false }, ctx.now) as PauseRefusal);
   const own = s.terms as PauseTerms;
-  const special = pause.pause_special;
-  const reason = special
-    ? (s.reasons.find((r) => r.name === special) ?? {
-        id: "",
-        name: special,
-        longest: null,
-        free: true,
-        proof: false,
-      })
-    : null;
-  if (special && ctx.principal.kind !== "staff") {
+  const reason = reasonGiven(s, pause);
+  if (reason && ctx.principal.kind !== "staff") {
     // Staff agreed to its days, so they agree to more of them.
     throw refuse(row, {
       rule: "pause_special",

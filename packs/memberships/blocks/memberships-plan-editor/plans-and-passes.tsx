@@ -115,6 +115,7 @@ export function PlansAndPasses({
         plans={plans.data.plans}
         currency={currency}
         leaving={plans.data.leaving}
+        pauseReasons={plans.data.pauseReasons}
         locations={plans.data.locations}
         proofsHref={links ? "/settings/proof" : undefined}
         backHref={links?.screen("plans")}

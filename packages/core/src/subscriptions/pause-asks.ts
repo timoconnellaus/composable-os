@@ -275,7 +275,12 @@ export async function pauseAsks(ctx: HandlerContext) {
     .innerJoin("core_subscription as s", "s.id", "a.subscription_id")
     .leftJoin("core_person as p", "p.id", "a.person_id")
     .selectAll("a")
-    .select(["p.display_name as person_name", "s.plan_title", "s.state as subscription_state"])
+    .select([
+      "p.display_name as person_name",
+      "s.plan_title",
+      "s.currency",
+      "s.state as subscription_state",
+    ])
     .where("a.state", "=", "asked")
     .orderBy("a.asked_at")
     .orderBy("a.id")
@@ -287,6 +292,7 @@ export async function pauseAsks(ctx: HandlerContext) {
     personId: a.person_id,
     personName: a.person_name,
     planTitle: a.plan_title,
+    currency: a.currency,
     askedAt: a.asked_at,
     special: a.special_title,
     why: a.why,

@@ -1178,11 +1178,20 @@ export async function queueEraseOrders(ctx: HandlerContext, s: StoreSubject): Pr
       .where((eb) => eb.or([eb("person_id", "in", ids), eb("email", "in", addresses)])),
   );
   // The reasons written on their subscriptions' plan changes and pauses (stage 32b): free text
-  // staff or the member typed (an injury, travel). The change itself stays, as the books' terms.
+  // staff or the member typed (an injury, travel), with a pause's special reason and why staff went
+  // past a rule (stage 162). The change itself stays, as the books' terms. What they asked staff for
+  // goes with the Person (core_subscription_pause_ask, the cascade).
   ctx.write(
     ctx.db
       .updateTable("core_subscription_change")
-      .set({ reason: "", call_error: null, end_error: null, updated_at: ctx.now })
+      .set({
+        reason: "",
+        call_error: null,
+        end_error: null,
+        pause_special: null,
+        pause_let_past: null,
+        updated_at: ctx.now,
+      })
       .where("subscription_id", "in", (eb) =>
         eb.selectFrom("core_subscription").select("id").where(theirSubscription),
       ),

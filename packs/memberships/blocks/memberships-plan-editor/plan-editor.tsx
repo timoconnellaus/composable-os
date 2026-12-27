@@ -4,8 +4,7 @@
 // with `x.memberships.savePlan`; what may be sold, and what a member is charged, is the host's.
 //
 // Joining fees (stage 160), cancelling (stage 161), ages (stage 144), who can have it (stage 170) and
-// what somebody needs first (stage 157) have a section here. Pausing adds its own between the prices
-// and the "+" links.
+// what somebody needs first (stage 157) have a section here, and pausing (stage 162).
 //
 // Drawn from the mock-up .kim/mockups/gym/plan-prices/gym.html, "New plan".
 import {
@@ -28,7 +27,6 @@ import {
   withPrice,
 } from "@composable-os/pack-memberships/client";
 import { t } from "@composable-os/pack-memberships/messages";
-import { PlusIcon } from "lucide-react";
 import { type ReactNode, useId, useRef, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
@@ -46,9 +44,10 @@ import { cn } from "../ui-utils/utils.ts";
 import { WhoPick } from "../ui-who-pick/who-pick.tsx";
 import { Cancelling } from "./cancelling.tsx";
 import { JoiningFees } from "./joining-fees.tsx";
+import { Pausing } from "./pausing.tsx";
 import { PlanPreview } from "./plan-preview.tsx";
 import { PriceRow, type WhoChoices } from "./price-row.tsx";
-import { Chips, type Choice, Sentence } from "./sentence.tsx";
+import { AddLink, Chips, type Choice, Sentence } from "./sentence.tsx";
 
 type Hooks = Pick<
   MembershipsHooks,
@@ -62,15 +61,6 @@ function Section({ title, children }: { title?: string; children: ReactNode }) {
       {title ? <h2 className="text-base font-semibold">{title}</h2> : null}
       {children}
     </section>
-  );
-}
-
-function AddLink({ children, onClick }: { children: ReactNode; onClick: () => void }) {
-  return (
-    <Button type="button" variant="ghost" className="-ml-3 max-sm:h-11" onClick={onClick}>
-      <PlusIcon />
-      {children}
-    </Button>
   );
 }
 
@@ -197,6 +187,7 @@ type Extra =
   | "who"
   | "ages"
   | "needs"
+  | "pausing"
   | "trial"
   | "payDay"
   | "description"
@@ -210,6 +201,7 @@ export function PlanEditor({
   plans = [],
   currency,
   leaving,
+  pauseReasons = [],
   locations = [],
   backHref,
   proofsHref,
@@ -225,6 +217,8 @@ export function PlanEditor({
   currency: string | null;
   /** Whether notice and leaving fees are switched on, and the cooling-off days, from the settings. */
   leaving: { on: boolean; coolingOffDays: number };
+  /** The special reasons somebody can be paused for, by name. */
+  pauseReasons?: readonly string[];
   /** The business's locations; empty while it has one, and then nothing here names them. */
   locations?: { id: string; name: string }[];
   backHref?: string | undefined;
@@ -264,6 +258,7 @@ export function PlanEditor({
     who: opened.has("who") || form.who.whoCan.length > 0,
     ages: opened.has("ages") || form.agesFrom !== "" || form.agesTo !== "",
     needs: opened.has("needs") || form.needs !== null,
+    pausing: opened.has("pausing") || form.pausing !== null,
     trial: opened.has("trial") || form.trialDays !== "",
     payDay: opened.has("payDay") || form.payDay !== null,
     description: opened.has("description") || form.summary !== "" || form.description !== "",
@@ -597,6 +592,21 @@ export function PlanEditor({
             </Section>
           ) : null}
 
+          {shows.pausing ? (
+            <Section title={t("gym.memberships.plans.pausing")}>
+              <Pausing
+                form={form}
+                currency={currency}
+                reasons={pauseReasons}
+                problems={problems}
+                onChange={(change) => {
+                  open("pausing");
+                  set(change);
+                }}
+              />
+            </Section>
+          ) : null}
+
           <Section title={t("gym.memberships.plans.cancelling")}>
             <Cancelling
               form={form}
@@ -811,6 +821,11 @@ export function PlanEditor({
               )}
               {shows.needs || !needsLists.length ? null : (
                 <AddLink onClick={() => open("needs")}>{t("gym.memberships.plans.needs")}</AddLink>
+              )}
+              {shows.pausing ? null : (
+                <AddLink onClick={() => open("pausing")}>
+                  {t("gym.memberships.plans.pausing")}
+                </AddLink>
               )}
               {shows.payDay ? null : (
                 <AddLink onClick={() => open("payDay")}>

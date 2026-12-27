@@ -654,8 +654,7 @@ describe("one payment day for everybody (criterion 5)", () => {
     const asked = gw.changes.length;
     for (const from of [undefined, plusDays(now, 7)]) {
       expect(await refusal(pause(from))).toMatchObject({
-        message:
-          "They can pause from Thu 4 Feb, once their first regular payment is taken.",
+        message: "They can pause from Thu 4 Feb, once their first regular payment is taken.",
         details: { rule: "pause_not_started", liftsOn: "2027-02-04" },
       });
     }

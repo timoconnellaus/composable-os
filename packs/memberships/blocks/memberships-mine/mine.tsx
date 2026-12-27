@@ -7,7 +7,9 @@
 // still to pay first (cancel-membership.tsx, stage 161), keep it going, confirm a payment
 // that waits on them, and here a change of plan (the host decides: an upgrade now, its prorated
 // charge on the card, or a downgrade from the next period). The card is My account's Payment
-// method section, once for every subscription: this block has no card button.
+// method section, once for every subscription: here only what is owed before a pause is paid.
+// They pause it, come back early, make a pause longer or ask staff on a screen of its own
+// (pause-membership.tsx, stage 162), inside the rules they joined with.
 // While the host says a new member may cool off (stage 44 step 7, ADR 0647), "Cancel for a full
 // refund" sits beside the ordinary cancel, with the last day of the period; the window is never
 // worked out here. A membership ended that way stays shown, with where its refund is.
@@ -19,6 +21,7 @@ import type {
   Holding,
   MembershipSubscription,
   MembershipsHooks,
+  SubscriptionPausing,
 } from "@composable-os/pack-memberships/client";
 import {
   agreedWords,
@@ -40,6 +43,11 @@ import {
   leftWords,
   lengthWords,
   noticeSays,
+  pauseDeclined,
+  pauseErrorWords,
+  pauseLeft,
+  pauseOffer,
+  pausingNow,
   subscriptionStatus,
   worksWhere,
 } from "@composable-os/pack-memberships/client";
@@ -58,6 +66,7 @@ import {
 import { MySubscriptions } from "../web-account-subscriptions/subscriptions.tsx";
 import { BirthDateStep } from "../web-birth-date/birth-date-step.tsx";
 import { CancelMembership, LeavingLines } from "./cancel-membership.tsx";
+import { type PauseHooks, PauseMembership, type PauseStep } from "./pause-membership.tsx";
 
 type Hooks = Pick<
   MembershipsHooks,
@@ -71,14 +80,19 @@ type Hooks = Pick<
   | "useCoolOff"
 > &
   Partial<
-    Pick<MembershipsHooks, "useFamily" | "useGiveBirthDate" | "useLeaving" | "useProofUpload">
+    Pick<
+      MembershipsHooks,
+      "useFamily" | "useGiveBirthDate" | "useLeaving" | "useProofUpload" | "useBillingPortal"
+    > &
+      PauseHooks
   >;
 
 export function MyMemberships({
   memberships,
+  returnUrl,
 }: {
   memberships: Hooks;
-  /** Kept for a page that still passes it: the card is My account's Payment method section. */
+  /** The page's own address: where paying what is owed comes back to. Left out, no Pay button. */
   returnUrl?: string;
 }) {
   const mine = memberships.useMine();
@@ -94,6 +108,13 @@ export function MyMemberships({
   const { useLeaving } = memberships;
   const leaving = useLeaving?.(all.filter(isLive).map((sub) => sub.id));
   const leavingOf = (id: string) => leaving?.data?.items.find((i) => i.id === id);
+  // What pausing each takes, and the pause one is in (stage 162). An app made before it shows none.
+  const { usePausing, usePauseSubscription, useUnpauseSubscription, usePauseUntil, usePauseAsk } =
+    memberships;
+  const pausing = usePausing?.(all.filter(isLive).map((sub) => sub.id));
+  const pausingOf = (id: string) => pausing?.data?.items.find((i) => i.id === id);
+  const portal = memberships.useBillingPortal?.();
+  const [pauseStep, setPauseStep] = useState<{ id: string; step: PauseStep } | null>(null);
   const [cancelling, setCancelling] = useState<string | null>(null);
   const [choosing, setChoosing] = useState<string | null>(null);
   // The price chosen to move to; each belongs to one plan.
@@ -124,6 +145,24 @@ export function MyMemberships({
       })),
   );
   const busy = change.isPending || coolOff.isPending;
+
+  /** After a pause was asked for or ended: all of this may read differently. */
+  const reread = () => {
+    void subs.refetch?.();
+    void pausing?.refetch?.();
+    void leaving?.refetch?.();
+  };
+
+  /** The provider's own page, where a payment that failed is paid. */
+  async function onPay() {
+    if (!portal || !returnUrl) return;
+    setProblem(null);
+    try {
+      window.location.assign((await portal.mutateAsync({ returnUrl })).url);
+    } catch (e) {
+      setProblem(pauseErrorWords(e));
+    }
+  }
 
   async function onCoolOff(sub: MembershipSubscription, status: CoolingOffStatus) {
     const refund = formatMinor(status.refund, status.currency);
@@ -191,8 +230,32 @@ export function MyMemberships({
     const declined = declinedWords(item);
     const left = now ? null : contractLeftWords(item);
     const notice = now ? null : noticeSays(item);
+    const pause = pausingOf(sub.id);
+    const paused = pausingNow(pause, sub.currency);
+    const offer = pauseOffer(pause);
+    const says = [
+      pauseDeclined(pause),
+      offer?.says,
+      offer || paused ? pauseLeft(pause?.terms ?? null, pause?.left ?? null) : null,
+    ].filter(Boolean);
     return (
       <>
+        {paused ? (
+          <div className="grid gap-2" data-cos="part:memberships.paused">
+            <p className="font-medium">{paused.title}</p>
+            {paused.says.map((words) => (
+              <p key={words} className="text-sm">
+                {words}
+              </p>
+            ))}
+            <LeavingLines lines={paused.lines} />
+          </div>
+        ) : null}
+        {says.map((words) => (
+          <p key={words} data-cos="part:memberships.pausing.says">
+            {words}
+          </p>
+        ))}
         {now ? (
           <div className="grid gap-2" data-cos="part:memberships.leaving">
             <p className="font-medium">{now.title}</p>
@@ -259,11 +322,28 @@ export function MyMemberships({
     );
   };
 
-  /** The membership's own buttons: cooling off and the change of plan. */
+  /** The membership's own buttons: pausing, cooling off and the change of plan. */
   const buttons = (sub: MembershipSubscription) => {
     const status = statusOf(sub.id);
     return (
       <>
+        {usePauseSubscription &&
+        useUnpauseSubscription &&
+        usePauseUntil &&
+        usePauseAsk &&
+        !status?.coolOff?.open ? (
+          <PauseButtons
+            hooks={{ useUnpauseSubscription, usePauseAsk }}
+            item={pausingOf(sub.id)}
+            pay={portal && returnUrl ? () => void onPay() : undefined}
+            onOpen={(step) => {
+              setSaid(null);
+              setProblem(null);
+              setPauseStep({ id: sub.id, step });
+            }}
+            onDone={reread}
+          />
+        ) : null}
         {status?.offered ? (
           <Button variant="outline" disabled={busy} onClick={() => void onCoolOff(sub, status)}>
             Cancel for a full refund
@@ -320,6 +400,38 @@ export function MyMemberships({
     );
   }
 
+  const pausedSub = all.find((sub) => sub.id === pauseStep?.id);
+  if (
+    pauseStep &&
+    pausedSub &&
+    usePausing &&
+    usePauseSubscription &&
+    useUnpauseSubscription &&
+    usePauseUntil &&
+    usePauseAsk
+  ) {
+    return (
+      <PauseMembership
+        memberships={{
+          usePausing,
+          usePauseSubscription,
+          useUnpauseSubscription,
+          usePauseUntil,
+          usePauseAsk,
+          ...(memberships.useProofUpload ? { useProofUpload: memberships.useProofUpload } : {}),
+        }}
+        sub={pausedSub}
+        step={pauseStep.step}
+        onStep={(step) => setPauseStep({ id: pausedSub.id, step })}
+        onBack={() => setPauseStep(null)}
+        onDone={() => {
+          setPauseStep(null);
+          reread();
+        }}
+      />
+    );
+  }
+
   return (
     <section className="grid gap-4" aria-label="My memberships">
       {mine.data.holdings.length ? null : <p>You have no membership or pass yet.</p>}
@@ -370,6 +482,75 @@ export function MyMemberships({
       {said ? <p role="status">{said}</p> : null}
       {problem ? <FieldError>{problem}</FieldError> : null}
     </section>
+  );
+}
+
+/** Pause it, ask to, pay first, and for a pause: come back early, make it longer or take it back. */
+function PauseButtons({
+  hooks,
+  item,
+  pay,
+  onOpen,
+  onDone,
+}: {
+  hooks: Pick<PauseHooks, "useUnpauseSubscription" | "usePauseAsk">;
+  item: SubscriptionPausing | undefined;
+  /** Opens where what is owed is paid. */
+  pay: (() => void) | undefined;
+  onOpen: (step: PauseStep) => void;
+  onDone: () => void;
+}) {
+  const unpause = hooks.useUnpauseSubscription();
+  const ask = hooks.usePauseAsk();
+  const [problem, setProblem] = useState<string | null>(null);
+  if (!item) return null;
+  const { pause } = item;
+  const offer = pauseOffer(item);
+  const run = async (what: () => Promise<unknown>) => {
+    setProblem(null);
+    try {
+      await what();
+      onDone();
+    } catch (e) {
+      setProblem(pauseErrorWords(e));
+    }
+  };
+  const button = (words: string, press: () => void, busy = false) => (
+    <Button variant="outline" disabled={busy} onClick={press}>
+      {words}
+    </Button>
+  );
+  return (
+    <>
+      {offer?.pause ? button(t("gym.memberships.pausing.title"), () => onOpen("pause")) : null}
+      {offer?.pay && pay ? <Button onClick={pay}>{offer.pay}</Button> : null}
+      {offer?.ask && !offer.pause
+        ? button(t("gym.memberships.pausing.askSend"), () => onOpen("ask"))
+        : null}
+      {pause?.state === "paused" && pause.canEnd
+        ? button(t("gym.memberships.pausing.earlyTitle"), () => onOpen("early"))
+        : null}
+      {pause?.longer.length
+        ? button(t("gym.memberships.pausing.longerTitle"), () => onOpen("longer"))
+        : pause?.state === "paused" && item.canAsk
+          ? button(t("gym.memberships.pausing.askLonger"), () => onOpen("ask"))
+          : null}
+      {pause?.state === "planned" && pause.canEnd
+        ? button(
+            t("gym.memberships.pausing.notPause"),
+            () => void run(() => unpause.mutateAsync({ id: item.id })),
+            unpause.isPending,
+          )
+        : null}
+      {item.ask
+        ? button(
+            t("gym.memberships.pausing.askTakeBack"),
+            () => void run(() => ask.mutateAsync({ id: item.id, takeBack: true })),
+            ask.isPending,
+          )
+        : null}
+      {problem ? <FieldError className="w-full">{problem}</FieldError> : null}
+    </>
   );
 }
 

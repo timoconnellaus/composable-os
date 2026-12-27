@@ -37,7 +37,7 @@ import {
   type PauseTerms,
   plusUnits,
 } from "./pause-terms.ts";
-import { chargedFor, reasonOf, termsFor, whoStops } from "./pausing.ts";
+import { chargedFor, reasonGiven, reasonOf, termsFor, whoStops } from "./pausing.ts";
 
 type Db = Kysely<CoreDatabase>;
 
@@ -46,6 +46,8 @@ export interface PausingQuestion {
   backOn?: string | undefined;
   /** Staff: judged and priced for this special reason. */
   special?: string | undefined;
+  /** Staff: priced with no fee. */
+  free?: boolean | undefined;
   /** The bookings it would cancel: read for one subscription only. */
   withBookings: boolean;
 }
@@ -89,6 +91,7 @@ export async function pausingAnswer(
   const own = s.terms;
   const reason = question.special ? reasonOf(s, question.special) : null;
   const terms = own ? termsFor(own, reason) : null;
+  if (terms && question.free) terms.fee = null;
   const words = readsWords(ctx);
   const staff = ctx.principal.kind === "staff";
   const stopped = stateStop(s, ctx.now);
@@ -175,15 +178,17 @@ export async function pausingAnswer(
           }))
         : [],
     chosen:
-      terms && chosen && chosen.back > chosen.from
-        ? {
-            ...told(figuresOf(s, terms, chosen, ctx.now)),
-            refusals: [
-              ...(who && own ? [refusalOf(s, own, chosen, who)] : []),
-              ...refusals(chosen),
-            ],
-          }
-        : null,
+      running && pause && own && question.backOn
+        ? await movedTo(ctx, s, own, pause, dayOf(question.backOn))
+        : terms && chosen && chosen.back > chosen.from
+          ? {
+              ...told(figuresOf(s, terms, chosen, ctx.now)),
+              refusals: [
+                ...(who && own ? [refusalOf(s, own, chosen, who)] : []),
+                ...refusals(chosen),
+              ],
+            }
+          : null,
     left: own && tried ? leftOf(own, tried, facts.others, "before") : null,
     bookings,
     pause: pause ? await pauseTold(ctx, s, pause, words, staff) : null,
@@ -202,6 +207,26 @@ export async function pausingAnswer(
       last?.state === "declined" && last.decided_at
         ? { at: last.decided_at, answer: words ? last.answer : null }
         : null,
+  };
+}
+
+/** What the pause they are in comes to with another end, whether the rules allow it or not. */
+async function movedTo(
+  ctx: HandlerContext,
+  s: PauseStanding,
+  own: PauseTerms,
+  pause: NonNullable<PauseStanding["pause"]>,
+  back: Day,
+): Promise<SubscriptionPausing["chosen"]> {
+  if (back <= s.facts.today) return null;
+  const terms = termsFor(own, reasonGiven(s, pause));
+  const span = { from: dayAt(pauseStart(pause), s.zone), back };
+  const { taken } = await chargedFor(ctx.db as Db, pause.id);
+  return {
+    ...told(await figuresToEnd(ctx, s, pause, back, taken)),
+    refusals: rulesBroken(s, terms, span, { running: true }).map((rule) =>
+      refusalOf(s, terms, span, rule),
+    ),
   };
 }
 
@@ -233,6 +258,7 @@ async function pauseTold(
     pastRules: staff && words ? pastRules(pause.pause_let_past) : null,
     // What came of asking for it, for its end, and for another end.
     asked: pause.end_outcome ?? pause.move_outcome ?? pause.call_outcome,
+    atEnd: running && own && !pause.pause_no_end ? told(await figures(end)) : null,
     endNow: running && own ? told(await figures(facts.today)) : null,
     canEnd: own,
     longer: await Promise.all(

@@ -182,6 +182,7 @@ const pausingSchema = z.object({
         .enum(["sent", "pending", "unknown", "refused"])
         .nullable()
         .describe("What came of the last thing asked of the payment provider about it"),
+      atEnd: figures.nullable().describe("What it comes to on the day they are back, while paused"),
       endNow: figures.nullable().describe("Coming back today, before anybody confirms it"),
       canEnd: z.boolean().describe("Whether the caller may end it, or take it back"),
       longer: z.array(length).describe("Every later end the rules allow"),
@@ -220,15 +221,18 @@ export const subscriptionPausing = defineOperation({
     startsOn: day.optional().describe("The day it would start; left out: the soonest allowed"),
     backOn: day
       .optional()
-      .describe("A day to be back, whatever the rules allow: answered in chosen"),
+      .describe(
+        "A day to be back, whatever the rules allow: answered in chosen. While paused, a new end",
+      ),
     special: z.string().min(1).max(64).optional().describe("Judged for this special reason"),
+    free: z.boolean().optional().describe("Worked out with no fee"),
   }),
   output: z.object({ items: z.array(pausingSchema) }),
   permission: "records:read",
   risk: "read",
   // Opened with subscription.pause (a reviewed change, ADR 0402; ADR 2221).
   audiences: ["staff", "customer"],
-  staffInput: ["special"],
+  staffInput: ["special", "free"],
   hostInternal: true,
   mcp: { idempotent: true },
   async handler(input, ctx) {
@@ -423,6 +427,7 @@ export const subscriptionPauseAsks = defineOperation({
         personId: z.string().nullable(),
         personName: z.string().nullable(),
         planTitle: z.string(),
+        currency: z.string(),
         askedAt: z.string(),
         special: z.string().nullable(),
         why: z.string().nullable(),

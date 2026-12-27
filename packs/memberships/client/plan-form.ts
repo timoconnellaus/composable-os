@@ -17,6 +17,15 @@ import type { PlanInput, StaffPlan } from "./index.ts";
 import { cancelWords } from "./leaving.ts";
 import { type Needs, needsIn } from "./needs.ts";
 import {
+  type PausingForm,
+  type PricePausingForm,
+  planPausingForm,
+  planPausingInput,
+  pricePausingForm,
+  pricePausingInput,
+  startPausing,
+} from "./pausing-form.ts";
+import {
   afterWords,
   everyOf,
   lengthWords,
@@ -41,6 +50,8 @@ export interface PriceForm extends Every, Length {
   stops: boolean;
   /** What leaving during its contract costs, when the plan asks a set amount. */
   leaveAmount: string;
+  /** Its own pausing (stage 162). */
+  pausing: PricePausingForm;
   shown: boolean;
   /** What is typed for each location that has its own amount, by the location (stage 168). */
   at: Record<string, string>;
@@ -110,6 +121,8 @@ export interface PlanForm extends LeavingForm {
   tooOld: StaffPlan["tooOld"];
   tooOldPlan: string | null;
   tooOldPrice: string | null;
+  /** What pausing takes (stage 162); null: only staff pause it. */
+  pausing: PausingForm | null;
   /** A level or a skill somebody has first; null: nothing. */
   needs: Needs | null;
   prices: PriceForm[];
@@ -163,6 +176,7 @@ export function newPrice(before: readonly PriceForm[]): PriceForm {
     contract: false,
     stops: false,
     leaveAmount: "",
+    pausing: pricePausingForm(),
     shown: first ? before.some((p) => p.shown) : true,
     at: {},
     who: anyone(),
@@ -220,6 +234,7 @@ export const blankPlan = (): PlanForm => ({
   tooOld: null,
   tooOldPlan: null,
   tooOldPrice: null,
+  pausing: startPausing(),
   needs: null,
   prices: [newPrice([])],
   fees: [],
@@ -262,6 +277,7 @@ export const formOf = (plan: StaffPlan): PlanForm => ({
   tooOld: plan.tooOld,
   tooOldPlan: plan.tooOldPlan,
   tooOldPrice: plan.tooOldPrice,
+  pausing: planPausingForm(plan.pausing),
   needs: needsIn(plan.needs),
   prices: plan.prices.map((p) => ({
     key: p.id,
@@ -275,6 +291,7 @@ export const formOf = (plan: StaffPlan): PlanForm => ({
     contract: p.contract,
     stops: p.stops,
     leaveAmount: String(p.leaveAmount ?? plan.leaveAmount ?? ""),
+    pausing: pricePausingForm(p.pausing),
     shown: p.shown,
     at: typedAt(p.at),
     who: whoPickOf(p),
@@ -483,6 +500,9 @@ export interface PlanProblems {
   leaveShare?: string;
   leaveReasons?: string;
   amounts: Record<string, string>;
+  /** What pausing costs, and what a price has of its own; `pausingOf` by a price's key. */
+  pausing?: string;
+  pausingOf: Record<string, string>;
   tooOld?: string;
 }
 
@@ -495,7 +515,7 @@ export function problemsOf(
   onSale: boolean,
   leavingOn = false,
 ): PlanProblems | null {
-  const problems: PlanProblems = { prices: {}, fees: {}, amounts: {} };
+  const problems: PlanProblems = { prices: {}, fees: {}, amounts: {}, pausingOf: {} };
   if (!form.title.trim()) problems.title = t("gym.memberships.plans.nameMissing");
   const uses = wholeOf(form.uses);
   if (form.uses !== "" && (uses === null || uses < 1 || uses > 1000)) {
@@ -563,6 +583,21 @@ export function problemsOf(
       problems.leaveReasons = t("gym.memberships.plans.leaveReasonsLong");
     }
   }
+  if (form.pausing) {
+    const { fee, feeAmount, feeShare } = form.pausing;
+    const share = wholeOf(feeShare);
+    if (fee === "share" && !(share && share <= 100)) {
+      problems.pausing = t("gym.memberships.plans.leaveShareMissing");
+    } else if (fee !== "free" && fee !== "share" && !amountOf(feeAmount)) {
+      problems.pausing = t("gym.memberships.plans.pauseFeeMissing");
+    }
+    for (const p of form.prices) {
+      const { rule, feeAmount: own } = p.pausing;
+      if (rule === "own" && own.trim() !== "" && amountOf(own) === null) {
+        problems.pausingOf[p.key] = t("gym.memberships.plans.pauseFeeMissing");
+      }
+    }
+  }
   if (onSale && form.prices.length === 0) {
     problems.noPrice = t("gym.memberships.plans.priceMissing");
   }
@@ -577,6 +612,8 @@ export function problemsOf(
     problems.leaveShare ||
     problems.leaveReasons ||
     Object.keys(problems.amounts).length ||
+    problems.pausing ||
+    Object.keys(problems.pausingOf).length ||
     problems.tooOld ||
     Object.keys(problems.prices).length ||
     Object.keys(problems.fees).length
@@ -625,6 +662,7 @@ export function inputOf(form: PlanForm, status: PlanForm["status"]): PlanInput {
     ...(form.worksAt === "chosen" ? { locations: form.locations } : {}),
     ...whoSaved(form.who),
     ...tooOldOf(form),
+    pausing: planPausingInput(form.pausing, amountOf),
     needs: form.needs,
     prices: prices.map((p) => ({
       ...(p.id ? { id: p.id } : {}),
@@ -637,6 +675,7 @@ export function inputOf(form: PlanForm, status: PlanForm["status"]): PlanInput {
       contract: p.next !== null && p.contract,
       stops: p.stops,
       leaveAmount: form.leaveEarly === "amount" && hasContract(p) ? amountOf(p.leaveAmount) : null,
+      pausing: pricePausingInput(form.pausing ? p.pausing : pricePausingForm(), amountOf),
       shown: p.shown,
       at: savedAt(p.at),
       ...whoSaved(p.who),

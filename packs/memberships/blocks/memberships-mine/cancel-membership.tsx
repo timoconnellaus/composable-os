@@ -6,7 +6,7 @@
 //
 // Drawn from the mock-up .kim/mockups/gym/plan-prices/member.html, "Cancel membership". The photo,
 // the box for why and the line on cooling off are not in it.
-import { askErrorWords, formatDay, photoErrorWords } from "@composable-os/client";
+import { askErrorWords, formatDay } from "@composable-os/client";
 import {
   type CancelChoice,
   type CoolingOffStatus,
@@ -20,13 +20,14 @@ import {
   type MembershipsHooks,
 } from "@composable-os/pack-memberships/client";
 import { t } from "@composable-os/pack-memberships/messages";
-import { useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { Alert, AlertTitle } from "../ui-alert/alert.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { PageBack, PageBackMark } from "../ui-page-layout/page-layout.tsx";
 import { RadioGroup, RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
 import { Textarea } from "../ui-textarea/textarea.tsx";
+import { Proof } from "./proof.tsx";
 
 export type CancelHooks = Pick<MembershipsHooks, "useLeaving" | "useCancelSubscription"> &
   Partial<Pick<MembershipsHooks, "useProofUpload">>;
@@ -254,74 +255,5 @@ export function CancelMembership({
         </>
       )}
     </section>
-  );
-}
-
-/** One photo or PDF that proves the reason, sent as soon as it is chosen. */
-function Proof({
-  useProofUpload,
-  added,
-  missing,
-  onAdded,
-  onSending,
-}: Required<Pick<MembershipsHooks, "useProofUpload">> & {
-  added: boolean;
-  missing: boolean;
-  onAdded: (id: string | null) => void;
-  onSending: (sending: boolean) => void;
-}) {
-  const upload = useProofUpload();
-  const id = useId();
-  const [state, setState] = useState<"idle" | "sending">("idle");
-  const [problem, setProblem] = useState<string | null>(null);
-  // Only the last file chosen counts, whichever finishes first.
-  const latest = useRef(0);
-
-  async function send(file: File) {
-    latest.current += 1;
-    const mine = latest.current;
-    setProblem(null);
-    onAdded(null);
-    setState("sending");
-    onSending(true);
-    try {
-      const sent = await upload(
-        { body: file, name: file.name, type: file.type, bytes: file.size },
-        { use: "private" },
-      );
-      if (mine === latest.current) onAdded(sent.id);
-    } catch (e) {
-      if (mine === latest.current) setProblem(photoErrorWords(e));
-    }
-    if (mine !== latest.current) return;
-    setState("idle");
-    onSending(false);
-  }
-
-  const said = problem ?? (missing && !added ? t("gym.memberships.leaving.proofMissing") : null);
-  return (
-    <Field className="gap-2">
-      <FieldLabel htmlFor={id}>{t("gym.memberships.leaving.proof")}</FieldLabel>
-      <input
-        id={id}
-        type="file"
-        accept="image/*,application/pdf"
-        className="min-h-11 w-full text-sm file:mr-3 file:min-h-11 file:rounded-md file:border file:border-border file:bg-background file:px-4 file:font-medium"
-        aria-invalid={said ? true : undefined}
-        aria-describedby={`${id}-says`}
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          if (file) void send(file);
-        }}
-      />
-      <span id={`${id}-says`} className="text-sm" role="status">
-        {state === "sending"
-          ? t("gym.memberships.leaving.proofSending")
-          : added
-            ? t("gym.memberships.leaving.proofAdded")
-            : null}
-      </span>
-      {said ? <FieldError>{said}</FieldError> : null}
-    </Field>
   );
 }

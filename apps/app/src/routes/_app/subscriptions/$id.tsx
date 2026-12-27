@@ -5,8 +5,9 @@
 // provider, and the state changes only once the provider confirms (the host refuses the rest).
 // A period's refund is the order's own (order.refund, through approval).
 // Stage 32b (ADRs 0530, 0531): staff move it to another plan (an upgrade now, prorated; a downgrade
-// from the next period: the host decides which), pause it for a set time within the plan's
-// bounds, or end a pause; each asks the provider, and shows once the provider confirms.
+// from the next period: the host decides which), pause it by its plan's rules or past them, move the
+// end, end a pause and answer somebody who asked for one (pausing.tsx, stage 162); each asks the
+// provider, and shows once the provider confirms.
 // Stage 44 step 7 (ADR 0647): whether a new member may still cool off (the host says, with the
 // last day), and a cooling off asked for: staff end it for them (subscriptions:manage, a person),
 // and ask the provider again when its answer was lost or refused. Its refunds wait in Approvals.
@@ -51,6 +52,7 @@ import {
   LeavingCard,
   useLeavingOf,
 } from "#/components/subscriptions/leaving";
+import { EndPauseDialog, PauseDialog, PausingCard } from "#/components/subscriptions/pausing";
 import {
   notStarted,
   SubscriptionStateBadge,
@@ -152,6 +154,7 @@ function SubscriptionPage() {
             </dl>
           </CardContent>
         </Card>
+        <PausingCard subscription={s} />
         <LeavingCard subscription={s} />
         <CoolingOff subscription={s} />
         <PeriodOrders subscriptionId={s.id} />
@@ -405,12 +408,11 @@ function CoolingOff({ subscription: s }: { subscription: SubscriptionData }) {
 }
 
 type Asking = "end" | "now" | null;
-type Changing = "plan" | "pause" | null;
+type Changing = "plan" | "pause" | "unpause" | null;
 
 function SubscriptionActions({ subscription: s }: { subscription: SubscriptionData }) {
   const cancel = useOpMutation("subscription.cancel");
   const resume = useOpMutation("subscription.resume");
-  const unpause = useOpMutation("subscription.unpause");
   const withdraw = useOpMutation("subscription.change.withdraw");
   const [asking, setAsking] = useState<Asking>(null);
   const [changing, setChanging] = useState<Changing>(null);
@@ -420,35 +422,6 @@ function SubscriptionActions({ subscription: s }: { subscription: SubscriptionDa
   const ending = s.cancelAtPeriodEnd || s.cancelAt !== null || leaving;
   const open = s.change && (s.change.state === "requested" || s.change.state === "waiting");
   const pausing = s.state === "paused" || s.change?.kind === "pause";
-
-  async function onUnpause() {
-    setError(null);
-    try {
-      const out = await unpause.mutateAsync({ id: s.id, reason: "Ended early by staff" });
-      const paused = s.state === "paused";
-      if (out.asked === "unknown") {
-        toast.warning(
-          paused
-            ? "Asked the payment provider to end the pause; its answer was lost. Ask again if it stays paused"
-            : "Asked the payment provider to withdraw the pause; its answer was lost. Ask again if it still shows here",
-        );
-      } else if (out.asked === "pending") {
-        toast.success(
-          paused
-            ? "Ending the pause waits for approval at the payments gatekeeper"
-            : "Withdrawing the pause waits for approval at the payments gatekeeper",
-        );
-      } else {
-        toast.success(
-          paused
-            ? "Asked the payment provider to end the pause"
-            : "Asked the payment provider to withdraw the pause",
-        );
-      }
-    } catch (err) {
-      setError(errorMessage(err));
-    }
-  }
 
   async function onResume() {
     setError(null);
@@ -513,13 +486,13 @@ function SubscriptionActions({ subscription: s }: { subscription: SubscriptionDa
           Withdraw the change
         </Button>
       )}
+      {s.state === "paused" && !ending && (
+        <Button size="sm" variant="outline" onClick={() => setChanging("pause")}>
+          Change when they're back
+        </Button>
+      )}
       {pausing && (
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => void onUnpause()}
-          disabled={unpause.isPending}
-        >
+        <Button size="sm" variant="outline" onClick={() => setChanging("unpause")}>
           {s.state === "paused" ? "End the pause now" : "Withdraw the pause"}
         </Button>
       )}
@@ -534,6 +507,11 @@ function SubscriptionActions({ subscription: s }: { subscription: SubscriptionDa
         onDone={() => setChanging(null)}
       />
       <PauseDialog subscription={s} open={changing === "pause"} onDone={() => setChanging(null)} />
+      <EndPauseDialog
+        subscription={s}
+        open={changing === "unpause"}
+        onDone={() => setChanging(null)}
+      />
       <Button size="sm" variant="outline" onClick={() => setAsking("now")}>
         End now
       </Button>
@@ -701,93 +679,6 @@ function ChangePlanDialog({
             </Button>
             <Button type="submit" disabled={change.isPending}>
               Change plan
-            </Button>
-          </DialogFooter>
-        </Form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function PauseDialog({
-  subscription: s,
-  open,
-  onDone,
-}: {
-  subscription: SubscriptionData;
-  open: boolean;
-  onDone: () => void;
-}) {
-  const pause = useOpMutation("subscription.pause");
-  const [from, setFrom] = useState("");
-  const [until, setUntil] = useState("");
-  const [reason, setReason] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  async function onSubmit(event: FormEvent) {
-    event.preventDefault();
-    setError(null);
-    try {
-      await pause.mutateAsync({
-        id: s.id,
-        ...(from ? { from: new Date(`${from}T00:00:00`).toISOString() } : {}),
-        until: new Date(`${until}T00:00:00`).toISOString(),
-        reason: reason.trim(),
-      });
-      toast.success("Asked the payment provider to pause it");
-      setFrom("");
-      setUntil("");
-      setReason("");
-      onDone();
-    } catch (err) {
-      setError(errorMessage(err));
-    }
-  }
-  return (
-    <Dialog open={open} onOpenChange={(o) => !o && onDone()}>
-      <DialogContent>
-        <Form onSubmit={(e) => void onSubmit(e)} className="grid gap-4">
-          <DialogHeader>
-            <DialogTitle>Pause this subscription?</DialogTitle>
-            <DialogDescription>
-              Nothing is charged and what it gives stops while it is paused. On the end date the
-              payment provider resumes it and charges a new period, less the unused part of this
-              one. The plan sets the shortest and longest pause.
-            </DialogDescription>
-          </DialogHeader>
-          <Field need="optional" className="grid gap-2">
-            <FieldLabel htmlFor="subscription-pause-from">From (now, if left empty)</FieldLabel>
-            <Input
-              id="subscription-pause-from"
-              type="date"
-              value={from}
-              onChange={(e) => setFrom(e.target.value)}
-            />
-          </Field>
-          <Field need="required" missing="Add the date the pause ends" className="grid gap-2">
-            <FieldLabel htmlFor="subscription-pause-until">Until</FieldLabel>
-            <Input
-              id="subscription-pause-until"
-              type="date"
-              value={until}
-              onChange={(e) => setUntil(e.target.value)}
-            />
-          </Field>
-          <Field need="required" missing="Add a reason" className="grid gap-2">
-            <FieldLabel htmlFor="subscription-pause-reason">Reason</FieldLabel>
-            <Input
-              id="subscription-pause-reason"
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              maxLength={500}
-            />
-          </Field>
-          {error && <FieldError>{error}</FieldError>}
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onDone}>
-              Keep it running
-            </Button>
-            <Button type="submit" disabled={pause.isPending}>
-              Pause
             </Button>
           </DialogFooter>
         </Form>

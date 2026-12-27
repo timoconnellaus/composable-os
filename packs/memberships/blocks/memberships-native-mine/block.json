@@ -9,9 +9,14 @@
     "subscription.coolingOff",
     "subscription.leaving",
     "subscription.cancel",
-    "subscription.resume"
+    "subscription.resume",
+    "subscription.pausing",
+    "subscription.pause",
+    "subscription.unpause",
+    "subscription.pauseUntil",
+    "subscription.pauseAsk"
   ],
-  "files": ["mine-screen.tsx", "cancel-screen.tsx", "LICENSE"],
+  "files": ["mine-screen.tsx", "cancel-screen.tsx", "pause-screen.tsx", "LICENSE"],
   "dependsOn": ["native-base", "native-account-subscriptions"],
   "packages": {
     "@composable-os/client": "*",

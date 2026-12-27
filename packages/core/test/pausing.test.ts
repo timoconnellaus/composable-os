@@ -285,6 +285,30 @@ describe("what a pause costs", () => {
     expect(schedule.taken.slice(before)).toEqual([must(chosen).nextPayment.amount]);
   });
 
+  it("isn't asked for again once staff take it off", async () => {
+    const { id, schedule } = await join(
+      priya,
+      await newPlan({ pauseFee: "once", pauseFeeAmount: 25 }, MONTHLY),
+    );
+    now = plusDays(now, 6);
+    await pause(priya, id, { backOn: "2027-02-22" });
+    // The day before they are back it waits on their payment.
+    await live(schedule, "2027-02-20T09:00:00.000Z");
+    const charge = must(
+      await rawSql.first<{ id: string }>(
+        "SELECT id FROM core_pending_charge WHERE rule = 'pause' AND state = 'waiting' AND subscription_id = ?",
+        id,
+      ),
+    );
+    const before = schedule.taken.length;
+    await run("charge.remove", { id: charge.id }, staff());
+    await live(schedule, "2027-02-25T09:00:00.000Z");
+    const [again] = schedule.taken.slice(before);
+    expect(schedule.taken).toHaveLength(before + 1);
+    expect(again).toBeLessThan(5900);
+    expect(await feeOrders(id)).toEqual([]);
+  });
+
   it("is a fee once, or half the price, as the plan says; a price's own is over the plan's", async () => {
     const once = await join(
       priya,
@@ -358,6 +382,16 @@ describe("back early, and longer", () => {
     const shown = must((await read(priya, id)).pause);
     // Nine days: two weeks of the fee, not the four it was going to be.
     expect(shown.endNow).toMatchObject({ fee: 500, nextPayment: { fee: 500 } });
+    // Their account says the same of the day they planned: a month's four weeks and what was unused.
+    const { next } = await run<{ next: { at: string; total: number }[] }>(
+      "owing.get",
+      {},
+      as(priya),
+    );
+    const planned = must((await read(priya, id, {})).pause);
+    expect(next).toMatchObject([{ at: "2027-03-07T13:00:00.000Z" }]);
+    expect(planned.backOn).toBe("2027-03-08");
+    expect(must(next[0]).total).toBe(must(planned.endNow).nextPayment.amount - 500 + 1000);
     const before = schedule.taken.length;
     expect(await back(priya, id, { seen: seenOf(must(shown.endNow)) })).toMatchObject({
       asked: "sent",
@@ -406,6 +440,12 @@ describe("back early, and longer", () => {
     expect(await refusal(until(priya, id, { backOn: "2027-03-15" }))).toMatchObject({
       message: "You can pause for 1 to 4 weeks at a time.",
       details: { rule: "pause_length" },
+    });
+    // Any other end says what it comes to, and the rule it breaks.
+    expect(must(running).atEnd).toMatchObject({ backOn: "2027-02-22" });
+    expect((await read(priya, id, { backOn: "2027-03-15" })).chosen).toMatchObject({
+      backOn: "2027-03-15",
+      refusals: [{ rule: "pause_length" }],
     });
     const longer = must(must(running).longer[1]);
     expect(await until(priya, id, { backOn: longer.backOn, seen: seenOf(longer) })).toMatchObject({

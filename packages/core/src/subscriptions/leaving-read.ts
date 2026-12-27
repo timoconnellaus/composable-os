@@ -95,7 +95,7 @@ export async function leavingAnswer(
     startsAt: row.starts_at && row.starts_at > ctx.now ? row.starts_at : null,
     left: picture.left,
     options,
-    charges: picture.charges,
+    charges: picture.charges.map(({ title, amount }) => ({ title, amount })),
     endsPause: picture.endsPause,
     leaving: open
       ? {

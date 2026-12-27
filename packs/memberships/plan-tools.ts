@@ -24,6 +24,15 @@ import {
   z,
 } from "@composable-os/sdk";
 import {
+  checkPausing,
+  planPausing,
+  planPausingOf,
+  planPausingValues,
+  pricePausing,
+  pricePausingOf,
+  pricePausingValues,
+} from "./plan-pausing.ts";
+import {
   agesFor,
   agesOut,
   atLocation,
@@ -48,6 +57,7 @@ import {
 
 const PRICE = "memberships.price";
 const FEE = "memberships.fee";
+const PAUSE_REASON = "memberships.pauseReason";
 const MEMBERSHIP = "memberships.membership";
 const LIVE = ["trialing", "active", "past_due", "unpaid", "paused"];
 
@@ -488,6 +498,10 @@ const planFields = {
   agesTo: age.nullable().default(null).describe("The oldest it is for, included; null: no oldest"),
   agesIn: agesIn.default("years").describe("What both ages are in; months for little ones"),
   ...leavingFields,
+  pausing: planPausing
+    .nullable()
+    .default(null)
+    .describe("What pausing takes, for people who join from now on. Null: only staff pause it"),
   worksAt: worksAt
     .optional()
     .describe("Where it works; left out, as it is (a new plan: every location)"),
@@ -520,6 +534,7 @@ const staffPrice = priceTerms.extend({
   nextId: z.string().nullable().describe("The plan's price it moves to after its length"),
   ...endTerms,
   leaveAmount: z.number().nullable().describe("Its own leaving fee; null: the plan's"),
+  pausing: pricePausing,
   shown: z.boolean().describe("Members see it; false: only staff"),
   ...whoRead,
   whoAfterId: z
@@ -615,6 +630,7 @@ export const staffPlans = defineTool({
         leaveAmount: z.number().nullable(),
         leaveShare: z.number().nullable(),
         leaveReasons: z.array(z.string()),
+        pausing: planPausing.nullable().describe("What pausing takes; null: only staff pause it"),
         worksAt,
         locations: z.array(z.string()),
         ...whoRead,
@@ -634,10 +650,13 @@ export const staffPlans = defineTool({
       on: z.boolean().describe("Notice and leaving fees are switched on in the settings"),
       coolingOffDays: z.number(),
     }),
+    pauseReasons: z
+      .array(z.string())
+      .describe("The special reasons to pause for, outside any plan's limits"),
   }),
   risk: "read",
   async handler(_input, ctx) {
-    const [page, prices, fees, groups, settings, shown, own, leaving] = await Promise.all([
+    const [page, prices, fees, groups, settings, shown, own, leaving, reasons] = await Promise.all([
       ctx.ops.call<ListShape>("record.list", { object: PLAN, limit: PLANS_MAX }),
       byPlan(ctx, PRICE, "record.list"),
       byPlan(ctx, FEE, "record.list"),
@@ -650,6 +669,7 @@ export const staffPlans = defineTool({
       ctx.ops.call<{ items: { id: string; name: string }[] }>("location.shown", {}),
       amountsAt(ctx),
       leavingSettings(ctx),
+      ctx.ops.call<ListShape>("record.list", { object: PAUSE_REASON, limit: 100 }),
     ]);
     const members = new Map(groups.groups.map((g) => [g.value, g.count]));
     return {
@@ -686,6 +706,7 @@ export const staffPlans = defineTool({
           leaveAmount: num(v.leaveAmount),
           leaveShare: num(v.leaveShare),
           leaveReasons: reasonsIn(v.leaveReasons),
+          pausing: planPausingOf(v),
           ...whoOf(v),
           tooOld: tooOld.nullable().catch(null).parse(text(v.tooOld)),
           tooOldPlan: text(v.tooOldPlan),
@@ -698,6 +719,7 @@ export const staffPlans = defineTool({
             nextId: text(p.values.next),
             ...endsOf(p),
             leaveAmount: num(p.values.leaveAmount),
+            pausing: pricePausingOf(p.values),
             shown: p.values.shown !== "hidden",
             ...whoOf(p.values),
             whoAfterId: text(p.values.whoAfter),
@@ -717,6 +739,7 @@ export const staffPlans = defineTool({
       locations: shown.items.length > 1 ? shown.items.map((l) => ({ id: l.id, name: l.name })) : [],
       currency: settings.currency,
       leaving,
+      pauseReasons: inOrder(reasons.items).map((r) => text(r.values.name) ?? ""),
     };
   },
 });
@@ -746,7 +769,8 @@ export const savePlan = defineTool({
     "draft keeps it to staff; retired stops selling it. A price that is not shown is sold by staff " +
     "only, and a plan showing none says to contact the business. Notice and what leaving during a " +
     "contract costs are asked only of people who join while the business has them switched on; " +
-    "then a plan with a contract needs `leaveEarly` to go on sale. For a person with the " +
+    "then a plan with a contract needs `leaveEarly` to go on sale. `pausing` says who pauses a " +
+    "membership and what it takes, for people who join from now on. For a person with the " +
     "memberships:plans permission; anyone else's waits for a person to approve. Returns the plan's id.",
   input: z.object({
     planId: id.optional().describe("The plan to change; left out, a new plan"),
@@ -780,6 +804,7 @@ export const savePlan = defineTool({
             .nullable()
             .default(null)
             .describe("Its own leaving fee, with leaveEarly amount; null: the plan's"),
+          pausing: pricePausing.optional().describe("Left out: as the plan says"),
           shown: z.boolean().default(true),
           at: z
             .array(amountAt)
@@ -924,6 +949,8 @@ export const savePlan = defineTool({
         }
       });
     }
+    const pausings = prices.map((price) => price.pausing ?? pricePausing.parse({}));
+    checkPausing(fields.pausing, pausings);
     const ownOf = (object: typeof PRICE | typeof FEE): Promise<ListShape> =>
       planId
         ? ctx.ops.call<ListShape>("record.list", {
@@ -966,9 +993,10 @@ export const savePlan = defineTool({
       }
     });
     // Off sale first, on sale last: nobody can join a plan whose prices are half saved.
-    const { needs, ...terms } = fields;
+    const { needs, pausing, ...terms } = fields;
     const values = {
       ...terms,
+      ...planPausingValues(pausing),
       noticeUnit: fields.noticeCount ? (fields.noticeUnit ?? "days") : null,
       noticeCount: fields.noticeCount || null,
       leaveAmount: fields.leaveEarly === "amount" ? fields.leaveAmount : null,
@@ -1018,6 +1046,7 @@ export const savePlan = defineTool({
         contract: price.next !== null && price.contract,
         stops: price.unit !== "once" && price.stops,
         leaveAmount: price.leaveAmount,
+        ...pricePausingValues(pausings[at] ?? pricePausing.parse({})),
         position: at,
         shown: price.shown ? "shown" : "hidden",
         whoCan: price.whoCan,

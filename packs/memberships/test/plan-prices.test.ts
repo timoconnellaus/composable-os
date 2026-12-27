@@ -267,6 +267,64 @@ describe("the plan editor's save", () => {
     ).toEqual([]);
   });
 
+  it("keeps what pausing takes, on the plan and on a price", async () => {
+    const host = hostWith([]);
+    const pausing = {
+      who: "members",
+      min: 2,
+      max: 6,
+      most: 12,
+      times: 2,
+      notice: 3,
+      fee: "week",
+      feeAmount: 2.5,
+      feeShare: 50,
+      adds: true,
+    };
+    const plan = { title: "Full Gym", status: "on_sale" };
+    const out = await save(host, {
+      ...plan,
+      pausing,
+      prices: [price({ pausing: { rule: "own", max: 3, most: null, feeAmount: 0 } })],
+    });
+    expect(host.records.get("memberships.plan")?.get(out.planId)).toMatchObject({
+      pauseWho: "members",
+      pauseUnit: "weeks",
+      pauseMin: 2,
+      pauseMax: 6,
+      pauseMost: 12,
+      pauseTimes: 2,
+      pauseNotice: 3,
+      pauseFee: "week",
+      pauseFeeAmount: 2.5,
+      // The share is not what it costs, so it is not kept.
+      pauseFeeShare: null,
+      pauseAdds: true,
+    });
+    expect(host.records.get("memberships.price")?.get(out.priceIds[0] ?? "")).toMatchObject({
+      pauseRule: "own",
+      pauseMax: 3,
+      pauseFeeAmount: 0,
+    });
+    // Saved with no pausing, only staff pause it.
+    await save(host, { ...plan, planId: out.planId, prices: [price({ id: out.priceIds[0] })] });
+    expect(host.records.get("memberships.plan")?.get(out.planId)?.pauseWho).toBeNull();
+  });
+
+  it.each([
+    ["a longest under the shortest", { who: "members", min: 4, max: 2 }, "pause_max"],
+    ["a year under the shortest", { who: "members", min: 4, max: 8, most: 2 }, "pause_most"],
+    ["a fee with no amount", { who: "members", fee: "once" }, "pause_fee"],
+    ["a share of nothing", { who: "members", fee: "share" }, "pause_fee"],
+    ["a first time of no length", { who: "members", firstUnit: "months" }, "pause_first"],
+  ])("refuses pausing with %s", async (_what, pausing, rule) => {
+    const host = hostWith([]);
+    await expect(
+      save(host, { title: "Full Gym", status: "on_sale", pausing, prices: [price()] }),
+    ).rejects.toMatchObject({ code: "invalid_input", details: { rule } });
+    expect(host.calls.filter((c) => c.operation.startsWith("record.create"))).toEqual([]);
+  });
+
   it.each([
     ["no price to sell", [], "no_price"],
     ["a contract of no length", [price({ lengthUnit: "months" })], "length"],
@@ -797,6 +855,24 @@ describe("what the editor holds", () => {
       leaveAmount: null,
       leaveShare: null,
       leaveReasons: ["Medical", "Moving away"],
+      pausing: {
+        who: "ask",
+        unit: "months",
+        min: 2,
+        max: 9,
+        step: null,
+        mostIn: "rolling",
+        most: null,
+        times: 1,
+        notice: 14,
+        fee: "share",
+        feeAmount: null,
+        feeShare: 25,
+        starts: "payment",
+        firstUnit: "contract",
+        first: null,
+        adds: false,
+      },
       worksAt: "chosen",
       locations: ["loc_main"],
       ...ANYONE,
@@ -818,6 +894,7 @@ describe("what the editor holds", () => {
           contract: true,
           stops: false,
           leaveAmount: 200,
+          pausing: { rule: "own", max: 3, most: null, feeAmount: 0 },
         },
         {
           id: "b",
@@ -828,6 +905,7 @@ describe("what the editor holds", () => {
           contract: false,
           stops: false,
           leaveAmount: null,
+          pausing: { rule: "same", max: null, most: null, feeAmount: null },
         },
       ],
       fees: [

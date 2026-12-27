@@ -152,7 +152,7 @@ export function LeavingCard({ subscription: s }: { subscription: SubscriptionDat
   );
 }
 
-function Line({ label, children }: { label: string; children: ReactNode }) {
+export function Line({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex justify-between gap-4 sm:justify-start">
       <dt className="text-muted-foreground sm:w-28 sm:shrink-0">{label}</dt>
@@ -162,7 +162,7 @@ function Line({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /** The proof they added: private, so its address works for this person only and for minutes. */
-function Proof({ id }: { id: string }) {
+export function Proof({ id }: { id: string }) {
   const photo = useOp("photo.open", { ids: [id] });
   const [file] = photo.data?.items ?? [];
   if (photo.isError || (photo.data && !file)) {

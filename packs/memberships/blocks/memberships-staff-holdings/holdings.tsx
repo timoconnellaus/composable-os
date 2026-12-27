@@ -1,8 +1,8 @@
 // For staff (stage 32b): one person's memberships and passes, with what each allows and what is
 // left, as the host counts it; giving a pass by hand or voiding one given by hand, with a reason;
-// and pausing their membership for a set time or ending a pause (stage 32b, decision 10: the host
-// holds the plan's shortest and longest pause and asks the provider; the membership shows paused
-// once the provider confirms). Both are a person's own act: the host refuses the assistant, an MCP client and an
+// and pausing their membership for a set time or ending a pause (stages 32b and 162: the host holds
+// the plan's rules and asks the provider; the membership shows paused once the provider confirms).
+// A rule that says no is shown in orange, and staff may go past it with why. Both are a person's own act: the host refuses the assistant, an MCP client and an
 // automation (the tools are human only), and staff without the memberships:passes permission.
 // A pass may be for some ages (stage 144): the host's refusal is shown in orange, and staff add the
 // date of birth or give it anyway.
@@ -14,6 +14,8 @@ import {
   day,
   leftWords,
   needsRefusalWords,
+  pauseErrorWords,
+  pauseRule,
   subscriptionStatus,
   worksWhere,
 } from "@composable-os/pack-memberships/client";
@@ -87,6 +89,13 @@ export function PersonHoldings({
   const pause = memberships.usePauseSubscription();
   const unpause = memberships.useUnpauseSubscription();
   const [until, setUntil] = useState("");
+  // The pause the plan's rules refused: the rules passed so far with the one it was stopped by.
+  const [ruled, setRuled] = useState<{
+    id: string;
+    backOn: string;
+    rules: string[];
+    message: string;
+  } | null>(null);
   const [type, setType] = useState(passTypes[0]?.id ?? "");
   const [reason, setReason] = useState("");
   const [said, setSaid] = useState<string | null>(null);
@@ -144,6 +153,34 @@ export function PersonHoldings({
           : null;
       setAged(stopped ? { passTypeId, ...stopped, tried: anyway } : null);
       if (!stopped) setProblem(e instanceof Error ? e.message : "That did not work");
+    }
+  }
+
+  async function pauseUntil(id: string, backOn: string, why: string, past: string[] = []) {
+    setProblem(null);
+    setSaid(null);
+    try {
+      const out = await pause.mutateAsync({
+        id,
+        backOn,
+        reason: why,
+        ...(past.length ? { anyway: { rules: past, reason: why } } : {}),
+      });
+      setRuled(null);
+      setSaid(
+        askedWords(
+          out.asked,
+          "Asked to pause it. It shows paused once the payment provider confirms.",
+        ),
+      );
+    } catch (e) {
+      const rule = pauseRule(e);
+      setRuled(
+        rule && !past.includes(rule)
+          ? { id, backOn, rules: [...past, rule], message: pauseErrorWords(e) }
+          : null,
+      );
+      if (!rule || past.includes(rule)) setProblem(pauseErrorWords(e));
     }
   }
 
@@ -230,30 +267,16 @@ export function PersonHoldings({
                   className="flex flex-wrap items-end gap-2"
                   onSubmit={(e) => {
                     e.preventDefault();
-                    withReason(
-                      (why) =>
-                        void act(
-                          () =>
-                            pause.mutateAsync({
-                              id: s.id,
-                              until: new Date(`${until}T00:00:00`).toISOString(),
-                              reason: why,
-                            }),
-                          (out) =>
-                            askedWords(
-                              out.asked,
-                              "Asked to pause it. It shows paused once the payment provider confirms.",
-                            ),
-                        ),
-                    );
+                    setRuled(null);
+                    withReason((why) => void pauseUntil(s.id, until, why));
                   }}
                 >
                   <Field
                     need="required"
-                    missing="Add the date the pause ends"
+                    missing="Choose the day they are back"
                     className="gap-1 w-auto"
                   >
-                    <FieldLabel htmlFor={`pause-until-${s.id}`}>Pause until</FieldLabel>
+                    <FieldLabel htmlFor={`pause-until-${s.id}`}>Back on</FieldLabel>
                     <Input
                       id={`pause-until-${s.id}`}
                       type="date"
@@ -349,6 +372,17 @@ export function PersonHoldings({
           problem={ageProblem}
           busy={give.isPending || addBirthDate.isPending}
           onLetPast={(why) => void givePass(aged.passTypeId, passAlso(aged.tried, aged.rule, why))}
+        />
+      ) : null}
+      {ruled ? (
+        <LetPast
+          key={ruled.message}
+          className="max-w-sm"
+          message={ruled.message}
+          action="Pause it anyway"
+          reasonNeeded
+          busy={pause.isPending}
+          onLetPast={(why) => void pauseUntil(ruled.id, ruled.backOn, why, ruled.rules)}
         />
       ) : null}
       {said ? <p role="status">{said}</p> : null}
