@@ -26,7 +26,7 @@ unchanged) or **domain** (serves one kind of business); see
 | Pack | Tier | What it gives a gym |
 | --- | --- | --- |
 | `bookings` | general | The timetable of classes from weekly series, rooms, coaches, and members' bookings |
-| `community` | general | What members and the gym post to each other: posts, comments, likes and groups, with what was reported to check (stage 149). Members' posts are off until the gym turns them on |
+| `community` | general | What members and the gym post to each other: posts, comments, likes and groups, with what was reported to check (stage 149), and challenges (stage 184). Members' posts are off until the gym turns them on |
 | `content` | general | Blog posts and categories for the website |
 | `courses` | general | Video courses sold singly or in bundles, watched lesson by lesson |
 | `dailychecks` | general | Opening, closing and cleaning checklists, ticked off each day |
@@ -170,7 +170,7 @@ which group Settings and which staff do not see as a menu. The owner's places (t
   settings. **Community** (stage 149, ADR 2090; mock-ups `.kim/mockups/gym/community/`) holds To
   check (what members reported, for admins and whoever they give `community:check` to, and photos
   someone in them wants down, for whoever holds `photos:check` too; it also shows on Today while
-  something waits), Posts, Groups and Settings. Members' posts ship off, and
+  something waits), Challenges, Posts, Groups and Settings. Members' posts ship off, and
   its settings say to have a lawyer look first: the age people join in from, and who answers for
   what members post. They also hold the host's switch for children sharing photos, off. The gym posts
   from **Your posts** (now or at a time, pinned until a day). The
@@ -178,7 +178,11 @@ which group Settings and which staff do not see as a menu. The owner's places (t
   `.kim/mockups/gym/home-feed/`): the Content pack's News, the gym's posts and members' in one list,
   under the next booking. **What others see**, in Account, has a member's three switches, all off to
   start; a class shows **who's going**, only of those who turned on class lists, unless the gym hides
-  it in Class settings. The Inbox has three tabs: Conversations, **Texts** (everyone the gym has texts with;
+  it in Class settings. **Challenges** (stage 184, ADRs 2440 to 2443; mock-ups
+  `.kim/mockups/gym/challenges/`) are on whether or not members' posts are: "20 classes in 8 weeks",
+  one card on Home, one press to join, a count nobody keeps by hand and a board of those who said yes.
+  Never body weight or body fat, never anyone under 18 on a board, and no message that someone is
+  behind. Staff press Give for a prize. The Inbox has three tabs: Conversations, **Texts** (everyone the gym has texts with;
   a person opens their whole text history as a chat, with the shared message writer under it) and
   **Saved messages** (the texts the gym keeps to use again). Texts are read and sent by admins
   and members; a coach may read the texts of the people they look after and sends none (the

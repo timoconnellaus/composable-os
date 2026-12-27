@@ -16,6 +16,9 @@ export const CLUB_BLOCK = `${CLUB}.block`;
 export const CLUB_PROFILE = `${CLUB}.profile`;
 export const CLUB_GROUP = `${CLUB}.group`;
 export const CLUB_MEMBER = `${CLUB}.member`;
+export const CLUB_CHALLENGE = `${CLUB}.challenge`;
+export const CLUB_ENTRY = `${CLUB}.entry`;
+export const CLUB_LOG = `${CLUB}.log`;
 
 const choices = (label: string, values: readonly string[], initial?: string) => ({
   type: "select" as const,
@@ -30,6 +33,7 @@ const person = (label: string, readOnly = false) => ({
   ...(readOnly ? { readOnly } : {}),
 });
 const to = (label: string, object: string) => ({ type: "relation" as const, label, to: object });
+const date = (label: string) => ({ type: "date" as const, label });
 const text = (label: string, readOnly = false) => ({
   type: "text" as const,
   label,
@@ -210,6 +214,56 @@ export function clubObjects(id = CLUB): NonNullable<ExtensionManifest["objects"]
         customer: { field: "person", read: ["pausedUntil", "onLists"], write: ["onLists"] },
         circle: { role: "pause", until: "pausedUntil", shows: { classLists: "onLists" } },
       },
+      // A challenge everybody signed in reads, and each one's own place and numbers (ADR 2440).
+      challenge: {
+        label: "Challenge",
+        plural: "Challenges",
+        titleField: "name",
+        fields: {
+          name: text("Name"),
+          counts: choices("Counts", ["visits", "number"], "number"),
+          from: date("From"),
+          until: date("Until"),
+          target: { type: "number", label: "Target" },
+          staffNote: text("Staff note"),
+        },
+        signedIn: { read: ["name", "counts", "from", "until", "target"] },
+      },
+      entry: {
+        label: "Entry",
+        plural: "Entries",
+        titleField: "note",
+        fields: {
+          note: text("Note"),
+          challenge: to("Challenge", own("challenge")),
+          person: person("Person"),
+          state: choices("State", ["in", "left"], "in"),
+        },
+        customer: { field: "person", read: ["challenge", "state"], write: ["challenge"] },
+        tally: {
+          of: "challenge",
+          in: { field: "state", in: ["in"] },
+          from: "from",
+          until: "until",
+          by: "counts",
+          ways: { visits: { visits: true }, number: { added: true } },
+          target: "target",
+          added: { object: "log", of: "challenge", amount: "amount", date: "date" },
+        },
+      },
+      log: {
+        label: "Log",
+        plural: "Logs",
+        titleField: "note",
+        fields: {
+          note: text("Note"),
+          challenge: to("Challenge", own("challenge")),
+          person: person("Person"),
+          amount: { type: "number", label: "Amount" },
+          date: date("Date"),
+        },
+        customer: { field: "person", read: ["note", "amount", "date"], write: ["note"] },
+      },
     },
   }).objects;
 }
@@ -280,6 +334,14 @@ export async function giveClub(admin: ActingUser, customer: Customer): Promise<v
   const report = await make(CLUB_REPORT, { why: secret("Why"), post, person });
   await make(CLUB_BLOCK, { person, report });
   await make(CLUB_PROFILE, { note: secret("Pause note"), person });
+  // In a challenge everybody may read, all but staff's note; their place and number are theirs.
+  const { id: challenge } = await invoke(
+    "record.create",
+    { object: CLUB_CHALLENGE, values: { name: "Walk", staffNote: secret("Plan") } },
+    context(admin),
+  );
+  await make(CLUB_ENTRY, { note: secret("Entry"), challenge, person });
+  await make(CLUB_LOG, { note: secret("Walked"), challenge, person, amount: 7 });
   const open = await invoke(
     "record.create",
     { object: CLUB_POST, values: { words: `Read by all ${unique("post")}` } },

@@ -1,9 +1,9 @@
 ---
 title: Community
-summary: People and the business post, like and comment, to everyone or to one group. Anything reported is hidden until someone on the team looks. It is switched off until the business turns it on.
-stage: 156
-spec: docs/stages/156-the-home-feed.md
-adrs: [2090, 2160, 2161, 0402, 0404, 0414]
+summary: People and the business post, like and comment, to everyone or to one group. Anything reported is hidden until someone on the team looks. People's posts are switched off until the business turns them on. It runs challenges too, such as 20 classes in 8 weeks.
+stage: 184
+spec: docs/stages/184-challenges.md
+adrs: [2090, 2160, 2161, 2440, 2441, 2442, 0402, 0404, 0414]
 ---
 
 ## What it is for
@@ -28,6 +28,11 @@ Bookings, a group can fill with whoever books a class type, and a class shows wh
 - **Block** (`community.block`): neither person sees the other's posts and comments.
 - **What others see**: where a person chose to be shown by picture and short name: on class lists, on
   challenge boards, in shout-outs. All three start off, and only they can turn one on.
+- **Challenge** (`community.challenge`): what counts, how many, from a day to a day, who can join, what
+  it costs and what whoever makes it gets. A draft until it is put on Home.
+- **Entry** (`community.entry`): one person's place in a challenge. How they are doing isn't on it:
+  the host counts that each time (ADR 2440).
+- **Log** (`community.log`): a number someone added themselves, or a count staff put right, with why.
 - **To check**: what has an open report, what was removed whose author asked for another look, and
   each photo someone in it asked to be taken down, whichever pack's record it is on.
 
@@ -50,6 +55,10 @@ Bookings, a group can fill with whoever books a class type, and a class shows wh
   refused before it is posted. A business can allow a word from the starter list.
 - **A person answers.** Removing, putting back and pausing are done by a person, never by an AI.
   Each is in the audit log.
+- **What counts comes from other packs, if they are on**: classes attended from Bookings, workouts and
+  test results from Programs. Visits, and numbers people add, need no pack. Body weight and body fat
+  never count.
+- **Challenges are on whether or not people's posts are.** Its group's posts are the business's.
 - **The business's own posts** show whether or not customers' posts are on, and no number of
   reports hides them. A report of one still waits under To check.
 
@@ -67,6 +76,12 @@ Bookings, a group can fill with whoever books a class type, and a class shows wh
   holds `photos:check` looks at it, then puts it back or deletes it for good. The post stays.
 - **Ask again.** Someone whose post was removed is told so in one line and can ask once for
   another look.
+- **Run a challenge.** Under Community, Challenges: set it up beside what people will see, and put it on
+  Home. A person joins with one press, by card in the app where it costs something. What they did in
+  its days before joining counts.
+- **Finish one.** The page of who is in it lists who made it. Someone looks, then presses Give, once for
+  each person. Credit goes on their account; a product or an entry in a draw is written down as given.
+  The shout-out names only those who said yes, and someone posts it.
 - **Leave.** Access ends the day a plan or pass ends. Posts stay until their author deletes them;
   erasing a person removes theirs.
 
@@ -77,15 +92,16 @@ people post. The setting says so, and it is off in every product.
 
 ## What is built
 
-Built (stages 149 and 156): the objects above, the tools, the notices to admins, the app's feed with
-news, photos, groups, reporting and blocking, What others see, and the staff screens To check, Your
-posts and Community settings. The app opens on the last posts it read when there is no signal.
+Built (stages 149, 156 and 184): the objects above, the tools, the notices to admins, the app's feed with
+news, photos, groups, reporting and blocking, What others see, challenges with
+their board, and the staff screens To check, Challenges, Your posts and Community settings. The app opens on the last posts it read when there is no signal.
 
 Not built, and why:
 
 - **An age rule.** Until ages and families are built, the host's own mark of a child is used, and
   someone whose age isn't known counts as an adult.
-- **Group chats, challenge boards and shout-outs**: each is a piece of its own. The switches for the
-  last two are kept now.
+- **Group chats**: a piece of its own. A challenge has a group, whose posts are on Home.
+- **A challenge a parent joins for their child, or on the website.** Someone joins their own, in the
+  app; staff can add anyone.
 - **Telling everyone who may check.** Notices go to the admins; an automation cannot yet address
   everyone who holds a permission.

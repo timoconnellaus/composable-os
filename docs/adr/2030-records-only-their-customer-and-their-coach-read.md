@@ -70,3 +70,8 @@ records, and the next one written would forget.
   too (`teamWrites`), and may refuse any for a child (`adults`). Without them, only the customer
   writes one, as here.
 - **Decision 5.** A file on a private record is deleted with the record, not a day later.
+
+## Amended 2026-12-27 (stage 184, [ADR 2440](2440-counting-what-people-did.md))
+
+A workout somebody keeps to themselves counts towards a challenge they join. The host counts it without
+showing it: people on the board learn a number, staff the number and the day of the last one.

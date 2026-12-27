@@ -46,3 +46,8 @@ A postcode is given once by the person, and changed by staff. It is not in views
 - A plan already bought is not asked again, except where its price stands on the rule (ADR 2302).
 - Migration 2500 is marked breaking: the release before it does not know the rule and would sell a
   student price to anyone.
+
+## Amended 2026-12-27 (stage 184, [ADR 2442](2442-joining-a-challenge.md))
+
+The rule is also asked where no order is: a record that declares `agesOf` with `who: true` is asked it
+as somebody is put in, at the same moments as its ages. A challenge is the first.

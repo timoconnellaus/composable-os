@@ -58,3 +58,7 @@ thing. The order of refusals is: on hold, the object's own windows, ages, needs,
 ## Amended 2026-12-25: what happens on the birthday (stage 163, [ADR 2233](2233-a-child-too-old-for-their-plan.md))
 Ages were checked when something is bought or booked and never again. A plan whose holder passes its
 ages now moves, ends or asks the family, as the plan or the business says.
+
+## Amended 2026-12-27 (stage 184, [ADR 2442](2442-joining-a-challenge.md))
+
+`agesOf` takes `who: true`: who the thing is for (ADR 2300) is asked with its ages.

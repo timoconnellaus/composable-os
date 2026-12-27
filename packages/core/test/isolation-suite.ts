@@ -28,9 +28,12 @@ import { type AccessWorld, createAccessWorld, fakeStream } from "./access-fixtur
 import {
   CLUB,
   CLUB_BLOCK,
+  CLUB_CHALLENGE,
   CLUB_COMMENT,
+  CLUB_ENTRY,
   CLUB_GROUP,
   CLUB_LIKE,
+  CLUB_LOG,
   CLUB_MEMBER,
   CLUB_POST,
   CLUB_PROFILE,
@@ -207,6 +210,10 @@ export function isolationSuite(how: string, call: CallFn): void {
     CLUB_PROFILE,
     CLUB_GROUP,
     CLUB_MEMBER,
+    // A challenge everybody reads, and whose place and numbers in it are each one's own (ADR 2440).
+    CLUB_CHALLENGE,
+    CLUB_ENTRY,
+    CLUB_LOG,
     // A child's grade, read by their guardian only in some bands, and its badge (ADR 2072).
     GRADE,
     BADGE,

@@ -1381,6 +1381,20 @@
       "hostInternal": true
     },
     {
+      "name": "tally.board",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true,
+      "toolOnly": true
+    },
+    {
+      "name": "tally.mine",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true,
+      "toolOnly": true
+    },
+    {
       "name": "visit.arrive",
       "audiences": ["device"],
       "risk": "write",
@@ -1723,6 +1737,18 @@
       "pack": "community"
     },
     {
+      "name": "x.community.challenge",
+      "audiences": ["customer"],
+      "risk": "read",
+      "pack": "community"
+    },
+    {
+      "name": "x.community.challenges",
+      "audiences": ["customer"],
+      "risk": "read",
+      "pack": "community"
+    },
+    {
       "name": "x.community.comment",
       "audiences": ["customer"],
       "risk": "write",
@@ -1753,13 +1779,31 @@
       "pack": "community"
     },
     {
+      "name": "x.community.joinChallenge",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "community"
+    },
+    {
       "name": "x.community.leave",
       "audiences": ["customer"],
       "risk": "write",
       "pack": "community"
     },
     {
+      "name": "x.community.leaveChallenge",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "community"
+    },
+    {
       "name": "x.community.like",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "community"
+    },
+    {
+      "name": "x.community.logNumber",
       "audiences": ["customer"],
       "risk": "write",
       "pack": "community"
@@ -1784,6 +1828,12 @@
     },
     {
       "name": "x.community.takeBack",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "community"
+    },
+    {
+      "name": "x.community.takeOffNumber",
       "audiences": ["customer"],
       "risk": "write",
       "pack": "community"

@@ -35708,6 +35708,167 @@
       ]
     },
     {
+      "name": "credit.giveForTool",
+      "description": "Give a person credit from a pack's tool that a member of staff pressed themselves, such as a challenge's prize. It is that person's gift, as credit.give would be: they need the same permission, it counts towards the same limit in 30 days, and over it the credit waits in the Approvals inbox for an admin. Refused to an AI, an automation and a tool nobody pressed. Returns the person's credit.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The person"
+          },
+          "amount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000000,
+            "description": "How much, in the currency's minor unit (cents)"
+          },
+          "why": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Why, for staff. The person never sees it."
+          },
+          "runsOutOn": {
+            "description": "The last day it can be used (YYYY-MM-DD). Null: it does not run out. Left out: as the payment settings say.",
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "personId",
+          "amount",
+          "why"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "balance": {
+            "type": "number",
+            "description": "What there is to spend, in minor units"
+          },
+          "held": {
+            "type": "number",
+            "description": "Kept for an order that is not paid yet, in minor units"
+          },
+          "nextExpiry": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "amount": {
+                    "type": "number"
+                  },
+                  "useBy": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "amount",
+                  "useBy"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The next amount to run out, and the last day it can be used (YYYY-MM-DD)"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number",
+                  "description": "Minor units: positive in, negative out"
+                },
+                "words": {
+                  "type": "string",
+                  "description": "What happened, in plain words"
+                },
+                "useBy": {
+                  "description": "The last day an amount put in can be used (YYYY-MM-DD)",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "orderId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "byName": {
+                  "description": "The member of staff who did it",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "why": {
+                  "description": "Why, in their words. The person never sees it.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "at",
+                "amount",
+                "words",
+                "useBy",
+                "orderId",
+                "byName",
+                "why"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "balance",
+          "held",
+          "nextExpiry",
+          "currency",
+          "history"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "credit.get",
+        "credit.report"
+      ]
+    },
+    {
       "name": "credit.report",
       "description": "What the business owes in credit and gift cards today, and what happened to them between two days: given or sold, used, given back, taken back and run out. No names. Amounts are in the currency's minor unit. Read-only.",
       "risk": "read",
@@ -165282,6 +165443,835 @@
       "pack": "bookings"
     },
     {
+      "name": "x.community.addToChallenge",
+      "description": "Puts a person in a challenge that is on, for whoever asks at the desk. What they did in its days counts. Anything to pay is taken at the desk: nothing is charged here. The host refuses someone outside its ages or it is not for, whom a person on the staff may let past. (Extension tool from Community 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "challengeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "anyway": {
+            "type": "object",
+            "properties": {
+              "rules": {
+                "minItems": 1,
+                "maxItems": 12,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "ages",
+                    "birth_date_needed",
+                    "needs",
+                    "person_on_hold",
+                    "person_limited",
+                    "who_can",
+                    "not_open",
+                    "closed",
+                    "overlap",
+                    "in_row",
+                    "most_in_day",
+                    "most_at_once"
+                  ]
+                },
+                "description": "The rules you were shown: each refusal's code. Any other rule still refuses"
+              },
+              "reason": {
+                "type": "string",
+                "maxLength": 300,
+                "description": "Why, in your words"
+              }
+            },
+            "required": [
+              "rules"
+            ],
+            "additionalProperties": false,
+            "description": "Go ahead although a rule says no (their age, no date of birth, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
+          }
+        },
+        "required": [
+          "challengeId",
+          "personId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "entryId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "entryId"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.community.challengeList",
+        "x.community.challengePeople",
+        "x.community.checkItem",
+        "x.community.gymPosts",
+        "x.community.starterWords",
+        "x.community.toCheck"
+      ],
+      "pack": "community"
+    },
+    {
+      "name": "x.community.callOffChallenge",
+      "description": "Calls a challenge off for good: it leaves everyone's Home, everybody is out of it, and whoever paid in the app is owed their money back, which a person approves. An AI's call waits for a person. (Extension tool from Community 0.1.0.)",
+      "risk": "destructive",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "challengeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "challengeId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "calledOff": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "calledOff"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.community.challengeList",
+        "x.community.challengePeople",
+        "x.community.checkItem",
+        "x.community.gymPosts",
+        "x.community.starterWords",
+        "x.community.toCheck"
+      ],
+      "pack": "community"
+    },
+    {
+      "name": "x.community.challengeList",
+      "description": "Every challenge of the {term:business}'s, the ones ending last first: what counts, how many by when, whether it is a draft, on or over, and how many people are in it. `ways` is what this {term:business} can count. Read-only. (Extension tool from Community 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "challenges": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "about": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "picture": {
+                  "description": "A picture of the host's media library",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "counts": {
+                  "type": "string",
+                  "enum": [
+                    "classes",
+                    "visits",
+                    "workouts",
+                    "log",
+                    "test"
+                  ]
+                },
+                "unit": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "km",
+                        "miles",
+                        "metres",
+                        "minutes",
+                        "hours",
+                        "steps",
+                        "reps"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "What a logged number is of"
+                },
+                "target": {
+                  "description": "How many make it; null: as many as they can",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "from": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "allOf": [
+                        {
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        {
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "until": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "allOf": [
+                        {
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        {
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The last day that counts"
+                },
+                "joinUntil": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "allOf": [
+                        {
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        {
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The last day to join"
+                },
+                "board": {
+                  "type": "boolean"
+                },
+                "bands": {
+                  "type": "boolean",
+                  "description": "The board shows bands, not places"
+                },
+                "prize": {
+                  "type": "string",
+                  "enum": [
+                    "none",
+                    "credit",
+                    "product",
+                    "draw"
+                  ]
+                },
+                "prizeCredit": {
+                  "description": "In the major unit",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "prizeText": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "shoutOut": {
+                  "type": "boolean"
+                },
+                "phase": {
+                  "type": "string",
+                  "enum": [
+                    "draft",
+                    "coming",
+                    "on",
+                    "over",
+                    "off"
+                  ],
+                  "description": "draft; coming: on Home and not started; on; over: past its last day; off: called off"
+                },
+                "people": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "How many are in it"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "about",
+                "picture",
+                "counts",
+                "unit",
+                "target",
+                "from",
+                "until",
+                "joinUntil",
+                "board",
+                "bands",
+                "prize",
+                "prizeCredit",
+                "prizeText",
+                "shoutOut",
+                "phase",
+                "people"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "ways": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "classes",
+                "visits",
+                "workouts",
+                "log",
+                "test"
+              ]
+            }
+          },
+          "currency": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "today": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "challenges",
+          "ways",
+          "currency",
+          "today"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "community"
+    },
+    {
+      "name": "x.community.challengePeople",
+      "description": "One challenge with everybody in it: how many of theirs count so far, when the last one was, whether they made it, and whether they were given the prize; and how it is set up. Read-only. (Extension tool from Community 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "challengeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "challengeId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "challenge": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "about": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "picture": {
+                "description": "A picture of the host's media library",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "counts": {
+                "type": "string",
+                "enum": [
+                  "classes",
+                  "visits",
+                  "workouts",
+                  "log",
+                  "test"
+                ]
+              },
+              "unit": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "km",
+                      "miles",
+                      "metres",
+                      "minutes",
+                      "hours",
+                      "steps",
+                      "reps"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "What a logged number is of"
+              },
+              "target": {
+                "description": "How many make it; null: as many as they can",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "from": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "allOf": [
+                      {
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      {
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "until": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "allOf": [
+                      {
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      {
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The last day that counts"
+              },
+              "joinUntil": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "allOf": [
+                      {
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      {
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The last day to join"
+              },
+              "board": {
+                "type": "boolean"
+              },
+              "bands": {
+                "type": "boolean",
+                "description": "The board shows bands, not places"
+              },
+              "prize": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "credit",
+                  "product",
+                  "draw"
+                ]
+              },
+              "prizeCredit": {
+                "description": "In the major unit",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "prizeText": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "shoutOut": {
+                "type": "boolean"
+              },
+              "phase": {
+                "type": "string",
+                "enum": [
+                  "draft",
+                  "coming",
+                  "on",
+                  "over",
+                  "off"
+                ],
+                "description": "draft; coming: on Home and not started; on; over: past its last day; off: called off"
+              },
+              "people": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "How many are in it"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "about",
+              "picture",
+              "counts",
+              "unit",
+              "target",
+              "from",
+              "until",
+              "joinUntil",
+              "board",
+              "bands",
+              "prize",
+              "prizeCredit",
+              "prizeText",
+              "shoutOut",
+              "phase",
+              "people"
+            ],
+            "additionalProperties": false
+          },
+          "setUp": {
+            "type": "object",
+            "properties": {
+              "price": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "otherPrice": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "classTypes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "test": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "program": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "agesFrom": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "agesTo": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "agesIn": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "years",
+                      "months"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "whoCan": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "new",
+                    "returning",
+                    "locals",
+                    "proof",
+                    "families",
+                    "members"
+                  ]
+                }
+              },
+              "whoAway": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "whoPostcodes": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "whoProofs": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "whoPlans": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "price",
+              "otherPrice",
+              "classTypes",
+              "test",
+              "program",
+              "agesFrom",
+              "agesTo",
+              "agesIn",
+              "whoCan",
+              "whoAway",
+              "whoPostcodes",
+              "whoProofs",
+              "whoPlans"
+            ],
+            "additionalProperties": false
+          },
+          "group": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "shoutOut": {
+            "type": "object",
+            "properties": {
+              "words": {
+                "description": "What it would say; null: nobody to name yet",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "postedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "words",
+              "postedAt"
+            ],
+            "additionalProperties": false,
+            "description": "Its shout-out: only those who made it and said yes to being named"
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "entryId": {
+                  "type": "string"
+                },
+                "personId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "paying": {
+                  "type": "boolean",
+                  "description": "Held while they pay in the app"
+                },
+                "value": {
+                  "type": "number"
+                },
+                "last": {
+                  "description": "When the last one that counted was",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "made": {
+                  "type": "boolean"
+                },
+                "prizeAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "paid": {
+                  "description": "What they paid in the app, in the major unit",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "shoutOut": {
+                  "type": "boolean",
+                  "description": "They said yes to shout-outs"
+                }
+              },
+              "required": [
+                "entryId",
+                "personId",
+                "name",
+                "paying",
+                "value",
+                "last",
+                "made",
+                "prizeAt",
+                "paid",
+                "shoutOut"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Who is furthest first"
+          },
+          "fixed": {
+            "type": "boolean",
+            "description": "Someone joined: what counts can no longer change"
+          }
+        },
+        "required": [
+          "challenge",
+          "setUp",
+          "group",
+          "shoutOut",
+          "people",
+          "fixed"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "community"
+    },
+    {
       "name": "x.community.changeGymPost",
       "description": "Changes one of the {term:business}'s own posts: its words, when it shows (only one nobody has read yet), or until which day it is pinned (null: not pinned). Who it is for stays. An AI's call waits for a person. (Extension tool from Community 0.1.0.)",
       "risk": "write",
@@ -165349,6 +166339,8 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.community.challengeList",
+        "x.community.challengePeople",
         "x.community.checkItem",
         "x.community.gymPosts",
         "x.community.starterWords",
@@ -165593,6 +166585,92 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.community.challengeList",
+        "x.community.challengePeople",
+        "x.community.checkItem",
+        "x.community.gymPosts",
+        "x.community.starterWords",
+        "x.community.toCheck"
+      ],
+      "pack": "community"
+    },
+    {
+      "name": "x.community.givePrizes",
+      "description": "Gives the challenge's prize to people who made it, after someone looked: credit goes on their account; a product or an entry in a draw is written down as given, and handed over or drawn by hand. Each is given once, however often this is called. Credit over what the person giving it may give waits for an admin. (Extension tool from Community 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "challengeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "entryIds": {
+            "minItems": 1,
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          }
+        },
+        "required": [
+          "challengeId",
+          "entryIds"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "given": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "waiting": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Credit that waits for an admin's approval"
+          },
+          "not": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "entryId": {
+                  "type": "string"
+                },
+                "why": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "entryId",
+                "why"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "given",
+          "waiting",
+          "not"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.community.challengeList",
+        "x.community.challengePeople",
         "x.community.checkItem",
         "x.community.gymPosts",
         "x.community.starterWords",
@@ -165672,6 +166750,8 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.community.challengeList",
+        "x.community.challengePeople",
         "x.community.checkItem",
         "x.community.gymPosts",
         "x.community.starterWords",
@@ -165807,6 +166887,56 @@
       "pack": "community"
     },
     {
+      "name": "x.community.messageChallenge",
+      "description": "Posts to everybody in a challenge as the {term:business}, in the challenge's group: only they read it. Refused when it has no group. An AI's call waits for a person. (Extension tool from Community 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "challengeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "words": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "challengeId",
+          "words"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "postId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "postId"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.community.challengeList",
+        "x.community.challengePeople",
+        "x.community.checkItem",
+        "x.community.gymPosts",
+        "x.community.starterWords",
+        "x.community.toCheck"
+      ],
+      "pack": "community"
+    },
+    {
       "name": "x.community.putBack",
       "description": "Shows a reported or removed post or comment to everyone again, with its likes and comments, and answers its reports. Whoever reported it still doesn't see it. (Extension tool from Community 0.1.0.)",
       "risk": "write",
@@ -165857,6 +166987,66 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.community.challengeList",
+        "x.community.challengePeople",
+        "x.community.checkItem",
+        "x.community.gymPosts",
+        "x.community.starterWords",
+        "x.community.toCheck"
+      ],
+      "pack": "community"
+    },
+    {
+      "name": "x.community.putCountRight",
+      "description": "Adds to a person's count in a challenge, or takes from it (a number below 0), with why. A class ticked or unticked counts by itself: this is for what the app doesn't know of. Not for a result in a test, which is put right on the result. An AI's call waits for a person. (Extension tool from Community 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "entryId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "amount": {
+            "type": "number",
+            "minimum": -200000,
+            "maximum": 200000,
+            "multipleOf": 0.01
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "Why. The person reads it."
+          }
+        },
+        "required": [
+          "entryId",
+          "amount",
+          "note"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.community.challengeList",
+        "x.community.challengePeople",
         "x.community.checkItem",
         "x.community.gymPosts",
         "x.community.starterWords",
@@ -165911,6 +167101,8 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.community.challengeList",
+        "x.community.challengePeople",
         "x.community.checkItem",
         "x.community.gymPosts",
         "x.community.starterWords",
@@ -165969,6 +167161,453 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.community.challengeList",
+        "x.community.challengePeople",
+        "x.community.checkItem",
+        "x.community.gymPosts",
+        "x.community.starterWords",
+        "x.community.toCheck"
+      ],
+      "pack": "community"
+    },
+    {
+      "name": "x.community.saveChallenge",
+      "description": "Makes a challenge or changes one, whole: a term left out is emptied. What counts: classes (all or some class types), visits, people's own workouts, a number they log, or the best result in one test; how many (none: as many as they can), from and to, the last day to join, who can join, the price, the board and the prize. `onHome` puts it on everyone's Home; left false it stays as it is, a new one a draft. Never about body weight or body fat. Once someone has joined, what counts stays. An AI's call waits for a person. (Extension tool from Community 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "challengeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The one to change; left out, a new one"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "about": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "picture": {
+            "default": null,
+            "description": "From the media library",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "counts": {
+            "default": "classes",
+            "type": "string",
+            "enum": [
+              "classes",
+              "visits",
+              "workouts",
+              "log",
+              "test"
+            ]
+          },
+          "unit": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "km",
+                  "miles",
+                  "metres",
+                  "minutes",
+                  "hours",
+                  "steps",
+                  "reps"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "target": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 10000000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "from": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "allOf": [
+                  {
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  },
+                  {
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "until": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "allOf": [
+                  {
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  },
+                  {
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "joinUntil": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "allOf": [
+                  {
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  },
+                  {
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "price": {
+            "default": null,
+            "description": "For people on a plan; null: free",
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100000,
+                "multipleOf": 0.01
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "otherPrice": {
+            "default": null,
+            "description": "For everybody else; null: the same",
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100000,
+                "multipleOf": 0.01
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "board": {
+            "default": true,
+            "type": "boolean"
+          },
+          "bands": {
+            "default": false,
+            "description": "The board says \"20 or more\", never who is ahead",
+            "type": "boolean"
+          },
+          "prize": {
+            "default": "none",
+            "type": "string",
+            "enum": [
+              "none",
+              "credit",
+              "product",
+              "draw"
+            ]
+          },
+          "prizeCredit": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100000,
+                "multipleOf": 0.01
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prizeText": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "shoutOut": {
+            "default": false,
+            "type": "boolean"
+          },
+          "group": {
+            "default": false,
+            "description": "A group for whoever joins",
+            "type": "boolean"
+          },
+          "classTypes": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "test": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "program": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "agesFrom": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 120
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "agesTo": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 120
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "agesIn": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "years",
+                  "months"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "whoCan": {
+            "default": [],
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "new",
+                "returning",
+                "locals",
+                "proof",
+                "families",
+                "members"
+              ]
+            }
+          },
+          "whoAway": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 120
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "whoPostcodes": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "whoProofs": {
+            "default": [],
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "whoPlans": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "onHome": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "onHome": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "onHome"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.community.challengeList",
+        "x.community.challengePeople",
+        "x.community.checkItem",
+        "x.community.gymPosts",
+        "x.community.starterWords",
+        "x.community.toCheck"
+      ],
+      "pack": "community"
+    },
+    {
+      "name": "x.community.shoutOutChallenge",
+      "description": "Posts on Home, once, as the {term:business}, the first names of whoever made the challenge and said yes to shout-outs (challengePeople's shoutOut says it first). Someone who didn't say yes is never named, nor anyone under 18. (Extension tool from Community 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "challengeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "challengeId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "postId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "postId"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.community.challengeList",
+        "x.community.challengePeople",
         "x.community.checkItem",
         "x.community.gymPosts",
         "x.community.starterWords",
@@ -166042,6 +167681,52 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.community.challengeList",
+        "x.community.challengePeople",
+        "x.community.checkItem",
+        "x.community.gymPosts",
+        "x.community.starterWords",
+        "x.community.toCheck"
+      ],
+      "pack": "community"
+    },
+    {
+      "name": "x.community.takeOutOfChallenge",
+      "description": "Takes a person out of a challenge: they are off its board at once and can't join it again themselves. What they paid in the app is owed back, which a person approves. An AI's call waits for a person. (Extension tool from Community 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "entryId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "entryId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "out": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "out"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.community.challengeList",
+        "x.community.challengePeople",
         "x.community.checkItem",
         "x.community.gymPosts",
         "x.community.starterWords",
@@ -166192,6 +167877,50 @@
         "additionalProperties": false
       },
       "invalidates": [],
+      "pack": "community"
+    },
+    {
+      "name": "x.community.undoPrize",
+      "description": "Writes a prize down as not given after all: Give was pressed for the wrong person, or an admin said no to the credit. Credit already on their account stays there until someone takes it back (credit.takeBack). (Extension tool from Community 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "entryId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "entryId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "entryId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "entryId"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.community.challengeList",
+        "x.community.challengePeople",
+        "x.community.checkItem",
+        "x.community.gymPosts",
+        "x.community.starterWords",
+        "x.community.toCheck"
+      ],
       "pack": "community"
     },
     {
