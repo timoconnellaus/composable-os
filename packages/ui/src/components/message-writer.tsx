@@ -193,7 +193,7 @@ function Marked({ value, known }: { value: string; known: Set<string> }) {
 }
 
 const TOOL =
-  "size-10 text-muted-foreground hover:text-foreground md:size-8 [&_svg]:size-[1.125rem]";
+  "size-11 text-muted-foreground hover:text-foreground md:size-8 [&_svg]:size-[1.125rem]";
 const OPTION =
   "flex w-full items-start gap-2 rounded-sm px-2 py-1.5 text-left text-sm outline-none hover:bg-accent focus-visible:bg-accent disabled:pointer-events-none disabled:opacity-50";
 
@@ -332,7 +332,7 @@ export function MessageWriter({
         <div
           className={cn(
             "grid [&>*]:col-start-1 [&>*]:row-start-1 [&>*]:m-0 [&>*]:box-border [&>*]:border-0 [&>*]:px-3 [&>*]:pt-2.5 [&>*]:pb-1 [&>*]:text-sm [&>*]:leading-5 [&>*]:whitespace-pre-wrap [&>*]:[overflow-wrap:anywhere]",
-            alone ? "[&>*]:min-h-26" : "[&>*]:min-h-9",
+            alone ? "[&>*]:min-h-26" : "[&>*]:min-h-11 md:[&>*]:min-h-9",
           )}
         >
           <div className="pointer-events-none text-transparent" aria-hidden="true">

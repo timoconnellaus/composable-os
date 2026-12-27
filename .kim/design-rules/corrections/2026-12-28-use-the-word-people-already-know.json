@@ -1,0 +1,8 @@
+{
+  "given": "2026-12-28 06:20",
+  "product": "every",
+  "wrong": "A voice note that could not be turned into text was labelled \"Not written down\", and one in progress \"Writing it down\".",
+  "lesson": "Use the word people already know from other apps: \"Transcribing\", \"Not transcribed\". Do not replace a familiar app word with an everyday phrase made up to sound plain.",
+  "status": "open",
+  "where": "The phone launcher, voice note card and status line. Changed in 0.29.1; done when that version is on the phone."
+}

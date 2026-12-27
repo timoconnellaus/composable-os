@@ -23,6 +23,7 @@ import { Button } from "../ui-button/button.tsx";
 import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import {
   Select,
   SelectContent,
@@ -68,7 +69,7 @@ export function TimeOff({
     },
     () => void Promise.resolve(list.refetch?.()).then(() => setHidden(false)),
   );
-  if (me.isPending) return <p aria-busy="true">Loading…</p>;
+  if (me.isPending) return <PageSkeleton shape="table" label="time off" />;
   if (me.error || !me.data) return <FieldError>{rosterRefusal(me.error).message}</FieldError>;
   if (!rosters) {
     return (
@@ -151,7 +152,7 @@ export function TimeOff({
         </p>
       ) : null}
       {refusal ? <FieldError data-refusal={refusal.kind}>{refusal.message}</FieldError> : null}
-      {list.isPending || hidden ? <p aria-busy="true">Loading time off…</p> : null}
+      {list.isPending || hidden ? <PageSkeleton inPage shape="table" label="time off" /> : null}
       {list.error ? <FieldError>{rosterRefusal(list.error).message}</FieldError> : null}
       {list.data && !hidden && !items.length ? <p>Nobody said they are away this week.</p> : null}
       <ul className="grid gap-3">

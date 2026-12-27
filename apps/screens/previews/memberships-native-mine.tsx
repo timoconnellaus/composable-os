@@ -5,7 +5,8 @@ import {
 } from "@composable-os/pack-memberships/client";
 import { MyMembershipsScreen } from "../../../packs/memberships/blocks/memberships-native-mine/mine-screen.tsx";
 import { fakeClient, react } from "../src/fake.ts";
-import { coolingOff, family, mineFor, subscriptions } from "./data/memberships.ts";
+import { coolingOff, family, leavingOf, mineFor, subscriptions } from "./data/memberships.ts";
+import { pausingOf } from "./data/pausing.ts";
 
 const memberships = createMembershipsHooks(
   react,
@@ -14,6 +15,8 @@ const memberships = createMembershipsHooks(
     "me.family": family,
     "subscription.list": subscriptions,
     "subscription.coolingOff": coolingOff,
+    "subscription.leaving": leavingOf,
+    "subscription.pausing": pausingOf,
   }),
 );
 

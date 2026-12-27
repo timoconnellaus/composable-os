@@ -412,6 +412,28 @@ describe("the gym's phone app", () => {
     says("Morning HIIT");
   });
 
+  it("a part that fills Home scrolls it, with the rest of the tab over it", async () => {
+    await open({}, undefined, undefined, {
+      home: [
+        news({ posts: [sauna] }),
+        {
+          key: "feed",
+          fills: true,
+          render: (_context, above) => (
+            <>
+              {above}
+              <Text>The feed</Text>
+            </>
+          ),
+        },
+      ],
+    });
+    expect(el.textContent).toMatch(/Morning HIIT.*The sauna is open.*The feed/);
+    expect(el.textContent?.match(/The feed/g)).toHaveLength(1);
+    await press("Morning HIIT");
+    says("Cancel booking");
+  });
+
   describe("what other packs put on the tabs", () => {
     const rooms = {
       key: "rooms",
@@ -557,6 +579,29 @@ describe("the gym's phone app", () => {
     says("Boxing area");
     act(() => void phoneBack());
     await settle();
+    says("Check-in code");
+  });
+
+  it("Account says how many free late cancels are used, and nothing where there are none", async () => {
+    const mine = { late: null, missed: null, tooMany: null };
+    await open({ "x.bookings.myMisses": mine });
+    await press("Account");
+    says("Check-in code");
+    saysNo("Late cancels");
+    act(() => root.unmount());
+    root = createRoot(el);
+    await open({
+      "x.bookings.myMisses": {
+        late: { allowed: 2, used: 1, year: "2026" },
+        missed: null,
+        tooMany: { most: 3, days: 30, stopDays: 7, count: 1 },
+      },
+    });
+    await press("Account");
+    says("1 of 2 free late cancels");
+    await press("Late cancels");
+    says("30 days");
+    expect(await back()).toBe(true);
     says("Check-in code");
   });
 

@@ -16,6 +16,8 @@ import { todayScreenRefs, useMyPlaces } from "#/lib/places";
 import { useOp } from "#/lib/query";
 import { AwaitingReview, useAwaitingReview } from "../approvals/awaiting-review.tsx";
 import { EmptyState, ErrorState } from "../empty-state.tsx";
+import { useReadsHealth } from "../health/health-access.ts";
+import { HealthWaiting, useHealthWaiting } from "../health/health-waiting.tsx";
 import { PageLayout } from "../layout/page-layout.tsx";
 import { FixedRoleHome } from "../screens/fixed-role-shell.tsx";
 import {
@@ -67,8 +69,7 @@ export function TodayPage({
   const { screens, isPending: screensPending } = useTodayScreens();
 
   // A fixed-role account with nothing on Today (no number, no checklist) keeps its screens page.
-  if (fixedRole) {
-    if (today.isPending || screensPending) return <Skeleton className="m-6 h-48" />;
+  if (fixedRole && !today.isPending && !screensPending) {
     if (!today.data?.items.length && !screens.length) return <FixedRoleHome />;
   }
 
@@ -101,6 +102,7 @@ export function TodayPage({
           )}
         </TodaySection>
         {!fixedRole && <TodayTasks />}
+        <HealthToRead />
         {!fixedRole && <Waiting isAdmin={isAdmin} />}
         {screens
           .filter((screen) => !leads(screen))
@@ -113,10 +115,21 @@ export function TodayPage({
   );
 }
 
+/** Health forms and doctors' letters, for the people who read them; nothing for anyone else. */
+function HealthToRead() {
+  const items = useHealthWaiting(useReadsHealth()).data?.items ?? [];
+  if (!items.length) return null;
+  return (
+    <TodaySection id="health-to-read" title="Health forms to read" count={`${items.length}`}>
+      <HealthWaiting items={items} />
+    </TodaySection>
+  );
+}
+
 /** The changes waiting for a person's say-so, approved or rejected here. */
 function Waiting({ isAdmin }: { isAdmin: boolean }) {
   const list = useAwaitingReview();
-  // Changes, as the tile and the sidebar count them: each is approved or rejected on its own.
+  // Changes, as the tile and the menu count them: each is approved or rejected on its own.
   const waiting = list.data?.pendingCount;
   return (
     <TodaySection

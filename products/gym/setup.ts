@@ -110,6 +110,18 @@ export const setup = [
     key: "bookings:settings:overlap",
     settings: { pack: "bookings", values: { overlapAllowed: false } },
   },
+  // Ten people at most wait for a class, and someone who gets a place once cancelling is no longer
+  // free has half an hour to give it back (stage 165, ADRs 2252 and 2253). New gyms only, as above.
+  {
+    key: "bookings:settings:waitlist",
+    settings: { pack: "bookings", values: { waitlistMost: 10, dropFreeMinutes: 30 } },
+  },
+  // Free to cancel until 4 hours before (stage 164, ADR 2240). New gyms only: a running one keeps
+  // the hour it had. Fees and stops stay off until the gym turns them on.
+  {
+    key: "bookings:settings:cancelling",
+    settings: { pack: "bookings", values: { lateMinutes: 240 } },
+  },
   // Rostering: the certificates every gym asks its coaches for (stage 186, ADR 2460). New gyms only,
   // and nobody has to hold one until the gym says who needs it.
   {

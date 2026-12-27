@@ -42,6 +42,7 @@ import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { ItemButton, ItemContent, ItemTitle } from "../ui-item/item.tsx";
 import { ItemSheet } from "../ui-item-sheet/item-sheet.tsx";
 import { MessageWriter } from "../ui-message-writer/message-writer.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import {
   Select,
   SelectContent,
@@ -378,7 +379,7 @@ export function StepFollowUps({
           </span>
         ))}
       </nav>
-      {loading && <p aria-busy="true">Loading…</p>}
+      {loading && <PageSkeleton inPage shape="list" label="follow-ups" />}
       {failed && <FieldError>The follow-ups could not be loaded. Try again soon.</FieldError>}
       {!loading && !failed && (
         <div className="grid content-start gap-6">

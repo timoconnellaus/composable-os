@@ -12,6 +12,7 @@ import { ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { useHoldAccess } from "#/components/people/hold-access";
 import { formatDateTime } from "#/lib/format";
+import { opensWith, read } from "#/lib/page-reads";
 import { useOp, useOpMutation } from "#/lib/query";
 import { NoteComposer } from "../../../../../../blocks/web-note-composer/note-composer.tsx";
 
@@ -19,7 +20,7 @@ const text = (value: unknown, max: number) =>
   typeof value === "string" && value ? value.slice(0, max) : undefined;
 
 export const Route = createFileRoute("/_app/people/$id_/accident")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "form" },
   validateSearch: (
     search: Record<string, unknown>,
   ): { on?: string; record?: string; where?: string } => {
@@ -28,6 +29,12 @@ export const Route = createFileRoute("/_app/people/$id_/accident")({
     const where = text(search.where, 200);
     return { ...(on && record ? { on, record } : {}), ...(where ? { where } : {}) };
   },
+  loader: (page) =>
+    opensWith(page, [
+      read("person.get", { id: page.params.id }),
+      read("care.settings", {}),
+      read("note.kinds.list", {}),
+    ]),
   component: AccidentPage,
 });
 

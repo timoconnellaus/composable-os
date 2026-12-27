@@ -23,6 +23,8 @@ export interface HostMailWaiting {
   asks: boolean;
   /** An email about a hold is due. */
   holds: boolean;
+  /** An email about a health check is due. */
+  health: boolean;
   /** An email about a proof or a price is due. */
   prices: boolean;
   /** An email about a family is due (stage 163). */
@@ -31,6 +33,10 @@ export interface HostMailWaiting {
   owing: boolean;
   /** An email about a waiver is due, or a signature runs out in two weeks (stage 178). */
   waivers: boolean;
+  /** An email about a warning is due (stage 180). */
+  warnings: boolean;
+  /** An email about what somebody joined on, or about leaving, is due (ADR 2215). */
+  subscriptions: boolean;
 }
 
 /**
@@ -48,6 +54,9 @@ export async function hostMailWaiting(
     EXISTS (SELECT 1 FROM core_person_stop_mail
       WHERE state IN ('queued', 'sending', 'waiting') AND next_at <= CAST(${at} AS timestamptz))
       AS holds,
+    EXISTS (SELECT 1 FROM core_health_mail
+      WHERE state IN ('queued', 'sending', 'waiting') AND next_at <= CAST(${at} AS timestamptz))
+      AS health,
     EXISTS (SELECT 1 FROM core_offer_mail
       WHERE state IN ('queued', 'sending', 'waiting') AND next_at <= CAST(${at} AS timestamptz))
       AS prices,
@@ -62,14 +71,23 @@ export async function hostMailWaiting(
     (EXISTS (SELECT 1 FROM core_waiver_mail
         WHERE state IN ('queued', 'sending', 'waiting') AND next_at <= CAST(${at} AS timestamptz))
       OR EXISTS (SELECT 1 FROM core_agreement_acceptance a WHERE ${endingSoon(at)}))
-      AS waivers`.execute(db);
+      AS waivers,
+    EXISTS (SELECT 1 FROM core_warning_mail
+      WHERE state IN ('queued', 'sending', 'waiting') AND next_at <= CAST(${at} AS timestamptz))
+      AS warnings,
+    EXISTS (SELECT 1 FROM core_subscription_mail
+      WHERE state IN ('queued', 'sending', 'waiting') AND next_at <= CAST(${at} AS timestamptz))
+      AS subscriptions`.execute(db);
   return {
     asks: Boolean(rows[0]?.asks),
     holds: Boolean(rows[0]?.holds),
+    health: Boolean(rows[0]?.health),
     family: Boolean(rows[0]?.family),
     owing: Boolean(rows[0]?.owing),
     prices: Boolean(rows[0]?.prices),
     waivers: Boolean(rows[0]?.waivers),
+    warnings: Boolean(rows[0]?.warnings),
+    subscriptions: Boolean(rows[0]?.subscriptions),
   };
 }
 

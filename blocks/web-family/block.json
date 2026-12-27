@@ -4,7 +4,14 @@
   "skin": "web",
   "operations": ["me.family.statement", "me.family.sign", "me.family.askToSign"],
   "files": ["sign-step.tsx", "who-for.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "ui-field", "ui-input", "ui-radio-group", "ui-select"],
+  "dependsOn": [
+    "ui-button",
+    "ui-field",
+    "ui-input",
+    "ui-radio-group",
+    "ui-select",
+    "ui-page-skeleton"
+  ],
   "packages": {
     "@composable-os/client": "*"
   }

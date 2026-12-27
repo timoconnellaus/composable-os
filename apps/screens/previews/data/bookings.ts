@@ -149,9 +149,13 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       markedBy: "Sam Rivera",
       promotedAt: null,
       healthNote: false,
+      healthLine: null,
       care: { photos: { app: true, ads: true }, sign: null, care: true },
       online: false,
       onHold: false,
+      adult: null,
+      waitlist: null,
+      passedOver: null,
       gear: [],
       missing: false,
     },
@@ -163,9 +167,13 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       markedBy: "Sam Rivera",
       promotedAt: null,
       healthNote: true,
+      healthLine: "No jumping until 1 May",
       care: { photos: { app: true, ads: false }, sign: null, care: true },
       online: false,
       onHold: false,
+      adult: null,
+      waitlist: null,
+      passedOver: null,
       gear: [],
       missing: false,
     },
@@ -177,9 +185,13 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       markedBy: null,
       promotedAt: null,
       healthNote: false,
+      healthLine: null,
       care: { photos: { app: true, ads: true }, sign: "due", care: false },
       online: false,
       onHold: true,
+      adult: null,
+      waitlist: null,
+      passedOver: null,
       gear: [{ item: "gear_socks", name: "Grip socks", must: true, way: "borrow" }],
       missing: false,
     },
@@ -191,9 +203,13 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       markedBy: null,
       promotedAt: null,
       healthNote: false,
+      healthLine: null,
       care: { photos: { app: false, ads: false }, sign: null, care: true },
       online: false,
       onHold: false,
+      adult: null,
+      waitlist: null,
+      passedOver: null,
       gear: [{ item: "gear_socks", name: "Grip socks", must: true, way: "buy" }],
       missing: true,
     },
@@ -205,9 +221,13 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       markedBy: "Sam Rivera",
       promotedAt: null,
       healthNote: false,
+      healthLine: null,
       care: { photos: { app: null, ads: null }, sign: null, care: true },
       online: false,
       onHold: false,
+      adult: null,
+      waitlist: null,
+      passedOver: null,
       gear: [],
       missing: false,
     },
@@ -219,9 +239,13 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       markedBy: null,
       promotedAt: null,
       healthNote: false,
+      healthLine: null,
       care: { photos: { app: null, ads: null }, sign: "witness", care: false },
       online: false,
       onHold: false,
+      adult: null,
+      waitlist: null,
+      passedOver: null,
       gear: [],
       missing: false,
     },
@@ -232,6 +256,9 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
 // --- The member's week (the timetable, the drop-in) ------------------------------------------------
 
 type MemberClass = Out<"x.bookings.timetable">["classes"][number];
+
+/** A class that asks for no adult and has nothing to tick. */
+export const NOTHING_ASKED = { under: null, most: 2, place: false, tick: null };
 
 function memberClass(
   c: Pick<MemberClass, "id" | "title"> & {
@@ -251,6 +278,8 @@ function memberClass(
     classType: c.title,
     stream: STREAM_OF[c.title ?? ""] ?? null,
     ages: null,
+    adult: NOTHING_ASKED,
+    watching: null,
     needs: null,
     askFirst: false,
     asked: null,
@@ -571,6 +600,9 @@ function myBooking(id: string, klass: MemberClass): MyBooking {
     personId: "p_10",
     state: "booked",
     position: null,
+    place: null,
+    answerBy: null,
+    fromWaitlist: false,
     holderId: "hold_1",
     // Booked a day before, and in time to cancel until an hour before it starts.
     bookedAt: klass.startsAt
@@ -579,6 +611,9 @@ function myBooking(id: string, klass: MemberClass): MyBooking {
     cancelBy: klass.startsAt
       ? new Date(Date.parse(klass.startsAt) - 3_600_000).toISOString()
       : null,
+    freeMinutes: null,
+    freeEnded: null,
+    cannotCancel: false,
     changeBy: klass.startsAt
       ? new Date(Date.parse(klass.startsAt) - 3_600_000).toISOString()
       : null,
@@ -596,6 +631,9 @@ function myBooking(id: string, klass: MemberClass): MyBooking {
     cancelledReason: null,
     standsInFor: null,
     online: null,
+    adult: null,
+    withChild: false,
+    asked: NOTHING_ASKED,
   };
 }
 
@@ -604,6 +642,7 @@ export const myWeek: Out<"x.bookings.mine"> = {
     myBooking("bk_20", week.classes[1] as MemberClass),
     myBooking("bk_21", week.classes[4] as MemberClass),
   ],
+  placeAlerts: [],
 };
 
 // --- The front desk ---------------------------------------------------------------------------------
@@ -644,6 +683,7 @@ const HERE_ONLY = {
   online: "in_person" as const,
   onlineLink: null,
   offWebsite: false,
+  adultUnder: null,
 };
 
 /** The gym's streams with the classes in them, as the timetable's Classes view reads them. */

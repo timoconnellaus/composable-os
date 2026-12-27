@@ -23,8 +23,10 @@ person who wrote it should be able to find out who looked.
 4. **The parent writes a child's care details in their own words.** Care details are for children only.
    An adult's health is the health form's (ADR 0643).
 5. **"Needed" is asked where people act for themselves**: a member's own booking (one they pay for
-   included) or purchase is refused with `emergency_contact_needed` and says where to add it. Staff and the host's own moves are not
-   refused.
+   included), their yes to a waitlist offer, or a purchase is refused with
+   `emergency_contact_needed` and says where to add it. An adult who takes a place beside a young
+   child is asked for a contact of their own. A class booked every week that cannot be booked for this
+   says why. Staff and the host's own moves are not refused.
 6. **An accident is written with the note kinds of stage 56.** The setting names the kind; a new gym
    starts with "Accident or near miss", kept as evidence. The host adds no second incident record.
 

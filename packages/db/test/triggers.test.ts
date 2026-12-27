@@ -45,14 +45,23 @@ const REPLACED: Record<string, string> = {
  * 2350 (stage 155): credit and gift cards, whose balance only their ledger moves. Migration 2330
  * (stage 153): how many records one person may hold. Migration 2300 (stage 150): a member's file,
  * whose limits, keys and place are held. Migration 2400 (stage 160): an amount waiting for a next
- * payment settles once. Migration 2580 (stage 178): the day a signature ends and an answer about
- * photos are never changed.
+ * payment settles once. Migration 2390 (stage 159): a private chat keeps its two sides, and nothing
+ * outside it is linked to its messages.
+ * Migration 2570 (stage 177): a yes on a health question opens a check, and one is kept its time.
+ * Migration 2580 (stage 178): the day a signature ends and an answer about photos are never changed.
  */
 const ADDED = {
   functions: [
+    "core_activity_direct",
+    "core_activity_links_direct",
     "core_agreement_acceptance_end_fixed",
     "core_agreement_rev_birth_date",
     "core_agreement_rev_signing_age",
+    "core_conversation_direct_fixed",
+    "core_health_check_no_delete",
+    "core_health_check_on_answer",
+    "core_health_check_on_settle",
+    "core_health_decision_fixed",
     "core_limit_guard_check",
     "core_member_file_ad",
     "core_member_file_fixed",
@@ -72,9 +81,12 @@ const ADDED = {
   sharing: ["core_stored_value_entry_kept"],
   views: ["rec_person_location", "rec_proof_kind", "rec_stored_value", "rec_stored_value_entry"],
   codes: [
+    "core_activity_direct",
     "core_agreement_link_not_open",
     "core_agreement_not_a_minor",
     "core_guardian_signing_not_open",
+    "core_health_check_kept",
+    "core_health_decision_fixed",
     "core_limit_at_once",
     "core_limit_in_day",
     "core_limit_in_row",

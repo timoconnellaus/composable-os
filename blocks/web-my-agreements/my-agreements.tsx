@@ -26,6 +26,7 @@ import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { Agree, AgreementText } from "../web-agree/agree.tsx";
 
 type Hooks = Pick<AgreementsHooks, "useDue" | "useMine" | "useAcceptance" | "useAccept">;
@@ -44,7 +45,8 @@ export function MyAgreements({
   const due = agreements.useDue();
   const mine = agreements.useMine();
   const [said, setSaid] = useState<string | null>(null);
-  if (due.isPending || mine.isPending) return <p aria-busy="true">Loading your agreements…</p>;
+  if (due.isPending || mine.isPending)
+    return <PageSkeleton inPage shape="list" label="your agreements" />;
   if (due.error || mine.error || !due.data || !mine.data) {
     return <FieldError>We could not load your agreements. Try again soon.</FieldError>;
   }
@@ -276,7 +278,7 @@ function AcceptanceDetail({
   const detail = agreements.useAcceptance(id);
   const accept = agreements.useAccept();
   const [updating, setUpdating] = useState(false);
-  if (detail.isPending) return <p aria-busy="true">Loading…</p>;
+  if (detail.isPending) return <PageSkeleton inPage shape="record" label="the agreement" />;
   if (detail.error || !detail.data)
     return <FieldError>We could not load this agreement.</FieldError>;
   const a = detail.data;

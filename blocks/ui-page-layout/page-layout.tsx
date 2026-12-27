@@ -95,6 +95,14 @@ export interface PageFrame {
   settings?: ReactNode;
   /** Where the person came from: stands in for a page's own link back (`PageBack` with `href`). */
   back?: ReactNode;
+  /** Under the title: the other ways the menu has of seeing the open page (`PageViews`). */
+  views?: ReactNode;
+  /** What the menu calls the open page. */
+  name?: {
+    label: string;
+    /** Its earlier names, in lower case: a title that is one of them says the menu's instead. */
+    was: readonly string[];
+  };
 }
 export const PageFrameContext = createContext<PageFrame>({});
 
@@ -194,6 +202,8 @@ export function PageLayout({
 
 export interface PageHeaderProps {
   title: ReactNode;
+  /** The title says the days shown ("Week of 28 Dec"): under a menu's name for the page, it goes beside it. */
+  dated?: boolean;
   /** A live total next to the title (see PageCount). */
   count?: ReactNode;
   /** A line under the title. */
@@ -225,6 +235,7 @@ export interface PageHeaderProps {
  */
 export function PageHeader({
   title,
+  dated = false,
   count,
   description,
   titleAddon,
@@ -234,7 +245,10 @@ export function PageHeader({
   toolbar,
   className,
 }: PageHeaderProps) {
-  const { settings } = useContext(PageFrameContext);
+  const { settings, name, views } = useContext(PageFrameContext);
+  const days = name && dated ? title : null;
+  const old = typeof title === "string" && name?.was.includes(title.trim().toLowerCase());
+  const heading = name && (dated || old) ? name.label : title;
   return (
     <header
       data-slot="page-header"
@@ -254,8 +268,9 @@ export function PageHeader({
             tabIndex={-1}
             data-page-title
           >
-            {title}
+            {heading}
           </h1>
+          {days && <p className="text-sm text-muted-foreground">{days}</p>}
           {count}
           {titleAddon}
         </div>
@@ -267,6 +282,7 @@ export function PageHeader({
         )}
       </div>
       {description && <div className="text-sm text-muted-foreground">{description}</div>}
+      {views}
       {tabs}
       {toolbar && (
         <div className="flex min-w-0 flex-wrap items-center gap-2" data-testid="page-toolbar">

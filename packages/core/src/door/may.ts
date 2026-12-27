@@ -4,7 +4,8 @@
 //
 //   a hold · what they have (a plan or pass that opens here, or a booking around now) · the hours it
 //   is open · when their plan gets in · what they must have first · nobody on: the plan, their age, the
-//   extra documents · the documents for getting in · money owed
+//   extra documents · the adult who is with them, who checks in first (stage 167) · the documents for
+//   getting in · money owed
 //
 // A booking with money still to pay opens nothing by itself (`personRules.came.paid`): where nothing
 // else lets them in, paying for it is what they are asked to do.
@@ -14,11 +15,14 @@
 import { flag } from "@composable-os/db";
 import { formatMinor } from "@composable-os/sdk/display";
 import type { Kysely } from "kysely";
+import { adultsOf } from "../ages/adults.ts";
 import { savedName } from "../ages/enforce.ts";
+import { loadAgeSettings } from "../ages/settings.ts";
 import { businessDayAt, personAgeOn } from "../ages/store.ts";
 import { agreementsDue } from "../agreements/due.ts";
 import { ALONE_POINT, DOOR_POINT } from "../agreements/rules.ts";
 import { worksThere } from "../allowance/records.ts";
+import { waitsForStaff } from "../allowance/visits.ts";
 import { NotFoundError } from "../errors.ts";
 import { homeOf, mainLocation } from "../locations/home.ts";
 import { refusalFor } from "../needs/enforce.ts";
@@ -28,7 +32,7 @@ import { hoursOf, type Place } from "../opening/load.ts";
 import type { HandlerContext } from "../operation.ts";
 import { loadOwingHold } from "../owing/hold-settings.ts";
 import { overdueOf } from "../person-stops/computed.ts";
-import { heldWordsNow, personMay } from "../person-stops/may.ts";
+import { type Hears, heldWordsNow, personMay } from "../person-stops/may.ts";
 import { inProductWords } from "../product.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { jsonList } from "../records/common.ts";
@@ -44,6 +48,7 @@ import {
   planSources,
   usualPlan,
 } from "./settings.ts";
+import { VISIT_HOURS } from "./visits.ts";
 import { fromWords } from "./words.ts";
 
 export { ALONE_POINT, DOOR_POINT };
@@ -60,13 +65,14 @@ export const DOOR_REASONS = [
   "needs",
   "birth_date_needed",
   "too_young",
+  "with_adult",
   "sign_alone",
   "sign",
   "owing",
 ] as const;
 export type DoorReasonCode = (typeof DOOR_REASONS)[number];
 
-/** What puts a reason right. `wait`: nothing but the time. */
+/** What puts a reason right. `wait`: nothing but the time. `health`: Your health, in the account. */
 export const DOOR_STEPS = [
   "message",
   "pay",
@@ -75,6 +81,7 @@ export const DOOR_STEPS = [
   "book",
   "plans",
   "wait",
+  "health",
 ] as const;
 export type DoorStep = (typeof DOOR_STEPS)[number];
 
@@ -85,6 +92,8 @@ export interface DoorReason {
   step: DoorStep;
   /** When it ends by itself, when that is known. */
   from: string | null;
+  /** Nobody can let them past it: a health check, which only a reader of answers clears. */
+  final?: true;
   /** For `sign`: what is due, by document. */
   documentIds?: string[];
 }
@@ -133,9 +142,9 @@ async function holdingsOf(
   ctx: HandlerContext,
   personId: string,
   here: PlaceNow,
-): Promise<{ holdings: DoorPlan[]; paused: boolean }> {
+): Promise<{ holdings: DoorPlan[]; paused: boolean; notStarted: boolean }> {
   const sources = planSources();
-  if (!sources.length) return { holdings: [], paused: false };
+  if (!sources.length) return { holdings: [], paused: false, notStarted: false };
   const rows = await ctx.db
     .selectFrom("core_allowance as a")
     .leftJoin("core_allowance_period as p", (join) =>
@@ -211,7 +220,8 @@ async function holdingsOf(
         .where("holder_person_id", "=", personId)
         .where("state", "=", "paused")
         .executeTakeFirst();
-  return { holdings, paused: Boolean(paused) };
+  const notStarted = holdings.length === 0 && (await waitsForStaff(ctx, personId));
+  return { holdings, paused: Boolean(paused), notStarted };
 }
 
 export interface MayComeIn {
@@ -231,20 +241,20 @@ const says = (
   code: DoorReasonCode,
   step: DoorStep,
   words: string,
-  more: { from?: string | null; documentIds?: string[] } = {},
+  more: Partial<Pick<DoorReason, "from" | "documentIds" | "final">> = {},
 ): DoorReason => ({ code, step, words: inProductWords(words), from: null, ...more });
 
 /**
  * Whether `personId` may come in at `here` now. `asked: "code"` is the code on their own phone, for
- * a door nobody watches; `"desk"` the tablet or staff, where someone looks. `why`: whether the
- * reader may know why they are on hold. `past`: reasons staff were shown and let them past; any
+ * a door nobody watches; `"desk"` the tablet or staff, where someone looks. `why`: what the
+ * reader may be told of a hold. `past`: reasons staff were shown and let them past; any
  * other still stops them.
  */
 export async function mayComeIn(
   ctx: HandlerContext,
   personId: string,
   here: PlaceNow,
-  options: { asked: "code" | "desk"; why: boolean; past?: readonly DoorReasonCode[] },
+  options: { asked: "code" | "desk"; why: Hears; past?: readonly DoorReasonCode[] },
 ): Promise<MayComeIn> {
   const upcoming = await bookedBetween(
     ctx,
@@ -257,7 +267,7 @@ export async function mayComeIn(
   const booked = upcoming.filter((b) => b.startsAt <= opens);
   const passed: DoorReasonCode[] = [];
   for await (const reason of reasonsFor(ctx, personId, here, options, upcoming, booked)) {
-    if (!options.past?.includes(reason.code)) return { reason, passed, booked };
+    if (reason.final || !options.past?.includes(reason.code)) return { reason, passed, booked };
     passed.push(reason.code);
   }
   return { reason: null, passed, booked };
@@ -270,7 +280,7 @@ async function* reasonsFor(
   ctx: HandlerContext,
   personId: string,
   here: PlaceNow,
-  options: { asked: "code" | "desk"; why: boolean },
+  options: { asked: "code" | "desk"; why: Hears },
   upcoming: readonly BookedNow[],
   booked: readonly BookedNow[],
 ): AsyncGenerator<DoorReason> {
@@ -279,11 +289,19 @@ async function* reasonsFor(
   const from = (at: string) => fromWords(at, now, zone);
   const may = await personMay(ctx.db, personId, now);
   if (!may.comeIn) {
+    const holds = may.reasons.filter((r) => r.covers !== "bookings");
+    const health = holds.some((r) => r.private);
     yield says(
       "on_hold",
-      may.reasons.some((r) => r.covers !== "bookings" && r.step === "message") ? "message" : "pay",
+      health
+        ? options.why.health
+          ? "health"
+          : "message"
+        : holds.some((r) => r.step === "message")
+          ? "message"
+          : "pay",
       await heldWordsNow(ctx.db, may, now, options.why, "door"),
-      { from: may.comeInFrom },
+      { from: may.comeInFrom, ...(health ? { final: true } : {}) },
     );
   }
 
@@ -328,6 +346,8 @@ async function* reasonsFor(
       );
     }
   }
+  const waits = await waitsForAdult(ctx, personId, here, booked);
+  if (waits) yield waits;
   for (const point of alone ? [DOOR_POINT, ALONE_POINT] : [DOOR_POINT]) {
     const { due } = await agreementsDue(ctx.db, {
       point,
@@ -394,12 +414,14 @@ async function* reasonsFor(
 
   /** What their plans and passes, and the hours it is open, say. */
   async function* planReasons(): AsyncGenerator<DoorReason> {
-    const { holdings, paused } = await holdingsOf(ctx, personId, here);
+    const { holdings, paused, notStarted } = await holdingsOf(ctx, personId, here);
     const usable = holdings.filter((plan) => plan.getsIn !== "never");
     if (!holdings.length) {
       yield paused
         ? says("paused", "message", "Your plan is paused. Message the {term:business}.")
-        : says("no_plan", "plans", "You need a plan or a pass to get in.");
+        : notStarted
+          ? says("no_plan", "message", "Your pass hasn't started yet. Message the {term:business}.")
+          : says("no_plan", "plans", "You need a plan or a pass to get in.");
     } else if (!usable.length) {
       yield says("not_here", "message", `Your plan does not open ${here.place.name}.`);
     }
@@ -461,6 +483,61 @@ async function* reasonsFor(
         })
       : null;
   }
+}
+
+/**
+ * A child who needs an adult with them comes in once that adult has: the one their booking names,
+ * or with nothing booked, under the business's own age, any adult linked to them. One named by name
+ * alone has no check-in of their own, so staff let the two of them in. A booking that names nobody
+ * needed nobody, or staff let them past it.
+ */
+async function waitsForAdult(
+  ctx: HandlerContext,
+  personId: string,
+  here: PlaceNow,
+  booked: readonly BookedNow[],
+): Promise<DoorReason | null> {
+  const now = booked.filter((b) => b.asksAdult);
+  const named = now.find((b) => b.adult)?.adult ?? null;
+  let adults: { personId: string; name: string }[] = [];
+  if (named) {
+    if (!named.personId) {
+      return says("with_adult", "message", `Come to the desk with ${named.name} to get in.`);
+    }
+    adults = [{ personId: named.personId, name: named.name }];
+  } else {
+    if (booked.length) return null;
+    const { adultUnder } = await loadAgeSettings(ctx.db);
+    if (adultUnder === null) return null;
+    const today = await businessDayAt(ctx.db, ctx.now, here.place.timezone);
+    const age = await personAgeOn(ctx.db, personId, today);
+    if (age === null || age >= adultUnder) return null;
+    adults = await adultsOf(ctx.db, personId, null);
+  }
+  const arrived = adults.length
+    ? await ctx.db
+        .selectFrom("core_visit")
+        .select("id")
+        .where(
+          "person_id",
+          "in",
+          adults.map((a) => a.personId),
+        )
+        .where((eb) => eb.or([eb("location_id", "=", here.place.id), eb("how", "=", "class")]))
+        .where("at", ">", later(ctx.now, -VISIT_HOURS * 3_600_000))
+        .where("at", "<=", ctx.now)
+        .limit(1)
+        .executeTakeFirst()
+    : undefined;
+  if (arrived) return null;
+  const [only] = adults;
+  return only && adults.length === 1
+    ? says("with_adult", "wait", `${only.name} checks in first, then you can.`)
+    : says(
+        "with_adult",
+        adults.length ? "wait" : "message",
+        "An adult must be with you. They check in first, then you can.",
+      );
 }
 
 /** Where a week of set times stands now. */

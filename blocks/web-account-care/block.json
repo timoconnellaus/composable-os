@@ -4,7 +4,14 @@
   "skin": "web",
   "operations": ["me.care.view", "me.care.update"],
   "files": ["care.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "ui-field", "ui-input", "ui-textarea", "ui-toggle-group"],
+  "dependsOn": [
+    "ui-button",
+    "ui-field",
+    "ui-input",
+    "ui-page-skeleton",
+    "ui-textarea",
+    "ui-toggle-group"
+  ],
   "packages": {
     "@composable-os/client": "*"
   }

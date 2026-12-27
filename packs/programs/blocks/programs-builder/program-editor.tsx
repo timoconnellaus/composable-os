@@ -64,6 +64,7 @@ import {
 import { Field, FieldLabel, Form } from "../ui-field/field.tsx";
 import { useIsMobile } from "../ui-hooks/use-mobile.ts";
 import { Input } from "../ui-input/input.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import {
   PlanCell,
   PlanColumn,
@@ -227,8 +228,7 @@ export function ProgramEditor({
   const remove = programs.useRemoveProgram();
   const access = programs.useProgramAccess([programId]);
   const [problem, setProblem] = useState<string | null>(null);
-  if (copy.isPending || bankPage.isPending)
-    return <p aria-busy="true">{t("gym.programs.loadingTheProgram")}</p>;
+  if (copy.isPending || bankPage.isPending) return <PageSkeleton shape="calendar" />;
   if (copy.error || !copy.layout)
     return (
       <Alert variant="destructive">
@@ -379,8 +379,7 @@ export function SheetEditor({
     was.current = state;
   }, [state]);
 
-  if (copy.isPending || bankPage.isPending)
-    return <p aria-busy="true">{t("gym.programs.loadingTheProgram")}</p>;
+  if (copy.isPending || bankPage.isPending) return <PageSkeleton shape="calendar" />;
   if (copy.error || !copy.layout)
     return (
       <Alert variant="destructive">
@@ -494,7 +493,7 @@ export function SheetEditor({
       return;
     }
     try {
-      await copy.saveNow();
+      if (!(await copy.saveNow())) return;
       const out = await publish.mutateAsync({
         object: "programs.program",
         id: programId,
@@ -530,8 +529,10 @@ export function SheetEditor({
     }
   };
   const doRestore = async (version: number) => {
-    const out = await restore.mutateAsync({ object: "programs.program", id: programId, version });
-    copy.reset(out.record.values.layout as Layout, String(out.record.values.title ?? ""));
+    // One object: asked for twice it is the same restore, done once.
+    const input = { object: "programs.program", id: programId, version };
+    const done = await copy.putBack(async () => (await restore.mutateAsync(input)).record);
+    if (!done) return;
     setSaid(t("gym.programs.versionRestored", { version }));
   };
 

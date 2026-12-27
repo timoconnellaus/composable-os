@@ -9,6 +9,7 @@
     "ui-button",
     "ui-dialog",
     "ui-field",
+    "ui-page-skeleton",
     "ui-radio-group",
     "ui-toggle-group"
   ],

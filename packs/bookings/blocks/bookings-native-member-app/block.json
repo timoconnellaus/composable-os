@@ -2,7 +2,7 @@
   "name": "bookings-native-member-app",
   "pack": "bookings",
   "skin": "native",
-  "operations": ["x.bookings.houseRules"],
+  "operations": ["x.bookings.houseRules", "x.bookings.myMisses"],
   "files": [
     "member-app.tsx",
     "home-screen.tsx",
@@ -12,6 +12,7 @@
   ],
   "dependsOn": [
     "bookings-native-check-in",
+    "bookings-native-make-ups",
     "bookings-native-parts",
     "bookings-native-timetable",
     "native-account",
@@ -31,11 +32,14 @@
     "with": [
       "bookings-native-calendar",
       "programs-native-training",
+      "community-native-feed",
+      "community-native-seen",
       "content-native-news",
       "levels-native-mine",
       "bookings-native-one-to-ones",
       "bookings-native-coaches",
       "bookings-native-rooms",
+      "community-native-chats",
       "memberships-native-plans"
     ]
   },

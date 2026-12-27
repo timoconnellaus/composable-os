@@ -62,6 +62,7 @@ import {
 } from "./library.ts";
 import { onlineStart, type PersonDates, type StartSettings, startSettingsOf } from "./online.ts";
 import { dataOf, layoutOf, PROGRAM_DATA, type ProgramData } from "./program-data.ts";
+import { exerciseCount, percentKg, plateStepOf, RESULT_MEASURES } from "./results.ts";
 import {
   currentOf,
   dateInZone,
@@ -105,7 +106,7 @@ const SESSION_NUMBER = "programs.sessionNumber";
  * The coach role's tools (ADR 0889): a client's training, read and logged for them. Any member of
  * staff calls them as before; the coach role holds them for the People it looks after only.
  */
-const COACH = "programs:coach";
+export const COACH = "programs:coach";
 
 /** Sessions written in one call: record.createMany's cap (ADR 0448). */
 const SESSIONS_PER_BATCH = 50;
@@ -131,7 +132,7 @@ export const text = (value: unknown): string | null =>
 export const num = (value: unknown): number | null =>
   typeof value === "number" ? value : value == null ? null : Number(value);
 
-const isCustomer = (ctx: ExtensionContext) => ctx.caller?.kind === "customer";
+export const isCustomer = (ctx: ExtensionContext) => ctx.caller?.kind === "customer";
 
 /** A page of records: the caller's own (and shared) for a customer, any for staff. */
 export function list(
@@ -178,7 +179,7 @@ export async function all(
 }
 
 /** Staff name the person a call is about; a customer is always themselves, and never names one. */
-function personFilter(ctx: ExtensionContext, personId: string | undefined): Filter | null {
+export function personFilter(ctx: ExtensionContext, personId: string | undefined): Filter | null {
   if (isCustomer(ctx)) {
     if (personId)
       throw new OpsCallError(
@@ -937,6 +938,13 @@ const exerciseOut = z.object({
   last: z
     .array(lastSet)
     .describe("The sets of the last time this person did it, before this session"),
+  loads: z
+    .array(z.object({ percent: z.number(), kg: z.number() }))
+    .optional()
+    .describe(
+      "Each percentage the session's sets name, in kilograms of the person's best one-rep max " +
+        "before it, to the nearest weight the gym's plates make; left out with no best to work from",
+    ),
 });
 const loggedSet = z.object({
   id: z.string(),
@@ -999,7 +1007,7 @@ const sessionOut = z.object({
 });
 type SessionOut = z.infer<typeof sessionOut>;
 
-function sessionOf(record: RecordShape): SessionOut {
+export function sessionOf(record: RecordShape): SessionOut {
   const v = record.values;
   return {
     id: record.id,
@@ -1086,8 +1094,14 @@ async function exercisesFor(
           { field: "date", direction: "desc" },
           400,
         );
+  const percents = percentsIn(plan);
+  const loads =
+    person === false
+      ? new Map<string, PercentLoads>()
+      : await percentLoads(ctx, person, percents, session);
   return ids.map((exerciseId) => {
     const found = bank.items.find((e) => e.id === exerciseId);
+    const kilos = loads.get(exerciseId);
     const mine = earlier.items.filter((l) => l.values.exercise === exerciseId);
     const lastSession = mine[0]?.values.session;
     return {
@@ -1107,8 +1121,84 @@ async function exercisesFor(
           rpe: num(l.values.rpe),
           level: num(l.values.level),
         })),
+      ...(kilos ? { loads: kilos } : {}),
     };
   });
+}
+
+type PercentLoads = { percent: number; kg: number }[];
+
+/** The percentages of a best a session's sets name, by exercise. */
+function percentsIn(plan: Session): Map<string, number[]> {
+  const out = new Map<string, number[]>();
+  const written = [
+    ...(plan.warmup?.exercises ?? []),
+    ...prescriptions(plan).map((p) => p.prescription),
+  ];
+  for (const { exercise, sets } of written) {
+    const named = sets.flatMap((set) => ("percent" in set && set.percent ? [set.percent] : []));
+    if (named.length) out.set(exercise, [...new Set([...(out.get(exercise) ?? []), ...named])]);
+  }
+  return out;
+}
+
+/**
+ * Percentages of a person's best in kilograms, by exercise: of their best one-rep max of the last
+ * three months (`oneRepMaxOf`), or of any time when they logged none since, so an old best never
+ * sets too heavy a weight while there is a newer one. Rounded to the weight the gym's plates make
+ * (`plateStep`). The one answer the coach's builder and the person's session both show. `before`
+ * leaves out that session's own sets and any after it, so its weights hold still while it is done.
+ */
+async function percentLoads(
+  ctx: ExtensionContext,
+  person: Filter | null,
+  percents: ReadonlyMap<string, readonly number[]>,
+  before?: { id: string; date: string | null },
+): Promise<Map<string, PercentLoads>> {
+  const out = new Map<string, PercentLoads>();
+  if (!percents.size) return out;
+  const [sets, settings] = await Promise.all([
+    all(
+      ctx,
+      LOG,
+      and(
+        { field: "exercise", op: "in", value: [...percents.keys()] },
+        { field: "actualLoad", op: "gt", value: 0 },
+        // Past twelve reps a set says nothing of a one-rep max.
+        { field: "actualReps", op: "gte", value: 1 },
+        { field: "actualReps", op: "lte", value: 12 },
+        before ? { field: "session", op: "neq", value: before.id } : null,
+        before?.date ? { field: "date", op: "lte", value: before.date } : null,
+        person,
+      ),
+      // Heaviest first, so what a very long history cuts is its light sets.
+      { field: "actualLoad", direction: "desc" },
+      SETS_READ_MAX,
+    ),
+    ctx.ops.call<{ values: Record<string, unknown> }>("extensionSettings.mine", {}),
+  ]);
+  const from = addDays(before?.date ?? (await gymToday(ctx)), -STANDING_DAYS);
+  const lately = new Map<string, number>();
+  const ever = new Map<string, number>();
+  for (const { values } of sets.items) {
+    const exercise = text(values.exercise);
+    const max = oneRepMaxOf(num(values.actualLoad) ?? 0, num(values.actualReps) ?? 0);
+    if (!exercise || max === null) continue;
+    ever.set(exercise, Math.max(max, ever.get(exercise) ?? 0));
+    if ((text(values.date) ?? "") >= from) {
+      lately.set(exercise, Math.max(max, lately.get(exercise) ?? 0));
+    }
+  }
+  const step = plateStepOf(settings.values.plateStep);
+  for (const [exercise, named] of percents) {
+    const max = lately.get(exercise) ?? ever.get(exercise);
+    if (max === undefined) continue;
+    out.set(
+      exercise,
+      named.map((percent) => ({ percent, kg: percentKg(max, percent, step) })),
+    );
+  }
+  return out;
 }
 
 const personInput = id.optional().describe("Staff: the person. A member is always themselves.");
@@ -1289,7 +1379,7 @@ export const sessionGet = defineTool({
  * holds them to it, so null); for staff, the session's person, or the person they name on a class
  * session. A personal session is its person's, so naming another is a mistake in the call.
  */
-function sessionPerson(
+export function sessionPerson(
   ctx: ExtensionContext,
   record: RecordShape,
   personId: string | undefined,
@@ -1576,7 +1666,11 @@ const setKeyOf = (
  * The date a set on a session is logged with: its own date; for a queued class session, the
  * class's date (given, else today), which must be in the session's week.
  */
-function classDateOf(session: SessionOut, given: string | undefined, today: string): string | null {
+export function classDateOf(
+  session: SessionOut,
+  given: string | undefined,
+  today: string,
+): string | null {
   if (!session.weekly) return session.date;
   const on = given ?? today;
   const from = session.date ?? on;
@@ -2104,6 +2198,10 @@ export const progress = defineTool({
         first: z.string().nullable(),
         last: z.string().nullable(),
         best,
+        counts: z
+          .enum(RESULT_MEASURES)
+          .optional()
+          .describe("What a goal on it counts: its heaviest weight, most reps, longest time"),
       }),
     ),
     assignments: z.array(
@@ -2166,12 +2264,16 @@ export const progress = defineTool({
     }
     const ids = [...byExercise.keys()];
     const names = new Map<string, string | null>();
+    const measures = new Map<string, unknown>();
     for (let start = 0; start < ids.length; start += 200) {
       const page = await list(ctx, EXERCISE, {
         filter: { field: "id", op: "in", value: ids.slice(start, start + 200) },
         limit: 200,
       });
-      for (const e of page.items) names.set(e.id, text(e.values.name));
+      for (const e of page.items) {
+        names.set(e.id, text(e.values.name));
+        measures.set(e.id, e.values.measure);
+      }
     }
     const assignments = await all(
       ctx,
@@ -2229,6 +2331,7 @@ export const progress = defineTool({
           first: text(mine[0]?.values.date),
           last: text(mine.at(-1)?.values.date),
           best: bestOf(mine),
+          counts: exerciseCount(measures.get(exerciseId)).measure,
         };
       }),
       assignments: summaries,
@@ -2256,8 +2359,6 @@ export function oneRepMaxOf(load: number, reps: number): number | null {
   return reps === 1 ? load : load * (1 + reps / 30);
 }
 
-/** A load a bar can be set to: the nearest 2.5 kg. */
-const toBarStep = (kg: number) => Math.round(kg / 2.5) * 2.5;
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
 const standingDay = z.object({
@@ -2279,7 +2380,9 @@ export const standing = defineTool({
     "with its date, how far it has moved since the first day of the window, the figures day by " +
     "day for a trend, and the latest days as history with the best marked; and the person's " +
     "name. Give percents for " +
-    "an exercise to get each as kilograms of the person's one-rep max, to the nearest 2.5 kg. " +
+    "an exercise to get each as kilograms of the person's best one-rep max of those 90 days (of " +
+    "any time when they logged none in them), to the nearest weight the gym's plates make, as " +
+    "their session shows it. " +
     "An exercise with no sets in the window has no measure. What the program builder shows " +
     "beside each exercise of one person's program. Read-only. Staff, and a coach for a client " +
     "they look after; never a member.",
@@ -2357,12 +2460,20 @@ export const standing = defineTool({
       const exercise = text(set.values.exercise);
       if (exercise) byExercise.set(exercise, [...(byExercise.get(exercise) ?? []), set]);
     }
+    const loads = await percentLoads(
+      ctx,
+      { field: "person", op: "eq", value: input.personId },
+      new Map(
+        input.exercises.flatMap((e) => (e.percents?.length ? [[e.exerciseId, e.percents]] : [])),
+      ),
+    );
     return {
       person: who,
       from,
       exercises: input.exercises.map((e) => ({
         exerciseId: e.exerciseId,
-        ...standingOf(byExercise.get(e.exerciseId) ?? [], e.percents ?? []),
+        ...standingOf(byExercise.get(e.exerciseId) ?? []),
+        loads: loads.get(e.exerciseId) ?? [],
       })),
       capped: sets.capped,
     };
@@ -2372,7 +2483,7 @@ export const standing = defineTool({
 type StandingDay = z.infer<typeof standingDay>;
 
 /** One exercise's standing from a person's sets of it, oldest first. */
-function standingOf(sets: RecordShape[], percents: readonly number[]) {
+function standingOf(sets: RecordShape[]) {
   const loaded = sets.some(
     (s) => (num(s.values.actualLoad) ?? 0) > 0 && (num(s.values.actualReps) ?? 0) > 0,
   );
@@ -2409,7 +2520,7 @@ function standingOf(sets: RecordShape[], percents: readonly number[]) {
   const latest = byDay.at(-1) ?? null;
   const first = byDay[0];
   if (!latest || !first)
-    return { measure: null, latest: null, change: null, trend: [], history: [], loads: [] };
+    return { measure: null, latest: null, change: null, trend: [], history: [] };
   const top = Math.max(...byDay.map((d) => d.value));
   const marked = byDay.map((d) => ({ ...d, best: d.value === top }));
   // The first day at the top is the best: a later day that only equals it is not marked.
@@ -2425,10 +2536,6 @@ function standingOf(sets: RecordShape[], percents: readonly number[]) {
     change: byDay.length > 1 ? { by: round1(latest.value - first.value), since: first.date } : null,
     trend: marked.slice(-STANDING_TREND).map((d) => d.value),
     history: marked.slice(-STANDING_HISTORY).reverse(),
-    loads:
-      measure === "oneRepMax"
-        ? percents.map((percent) => ({ percent, kg: toBarStep((latest.value * percent) / 100) }))
-        : [],
   };
 }
 

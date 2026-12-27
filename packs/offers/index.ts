@@ -383,6 +383,7 @@ export default defineExtension({
       block: "offers-editor",
       export: "Offers",
       width: "wide",
+      skeleton: "table",
       place: { key: "people", order: 40 },
       opens: ["discounts", "saveOffer"],
     },

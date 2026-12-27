@@ -108,6 +108,12 @@ them, and staff can show it. That a paper form was for a minor is kept beside it
 guardian is erased, so it holds without the mark or the link. A person who answered for themselves reads their
 own, as before.
 
+## Amended 2026-12-25: a yes can hold (stage 177, [ADR 2370](2370-a-yes-on-a-health-form-opens-a-check.md))
+
+A business chooses, question by question, what a yes does. "Tells staff" is what every question does
+until it is changed, and all of it is off until a person turns it on. `agreement.listHealthNotes` adds
+the one line staff wrote for coaches. Who reads the answers has not changed.
+
 ## Amended 2026-12-26: a child's care details are read the same way (stage 178)
 
 An emergency contact and a child's allergies, medicine and who can collect them are read one person at

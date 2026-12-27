@@ -39,10 +39,17 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { PageLayout, SaveBar } from "#/components/layout/page-layout";
 import { formatDate, formatDateTime } from "#/lib/format";
+import { opensWith, read } from "#/lib/page-reads";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/storage")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "form" },
+  loader: (page) =>
+    opensWith(page, [
+      page.context.isAdmin && read("audit.retention", {}),
+      page.context.isAdmin && read("storage.status", {}),
+      page.context.isAdmin && read("eraseRequest.list", {}),
+    ]),
   component: StoragePage,
 });
 

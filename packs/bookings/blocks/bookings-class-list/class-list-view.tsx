@@ -1,3 +1,4 @@
+// "Health note" and the line under the name: .kim/mockups/gym/health-holds (letter-5).
 import { t } from "@composable-os/pack-bookings/messages";
 import type { ComponentProps } from "react";
 import {
@@ -16,6 +17,8 @@ import { QueueGroup, WorkRow } from "../ui-queue/queue.tsx";
 export interface ClassListViewWorkRow {
   id: string;
   fact1: string;
+  /** Of a waiter: whether they were asked about a place, and what they said. */
+  line?: string;
   title: string;
   divider: boolean;
   /** Their bookings are on hold: said beside the name, never why (stage 146). */
@@ -26,6 +29,9 @@ export interface ClassListViewWorkRow {
   care?: CareMarks;
   /** Opens whom to call for them. */
   onCall?: () => void;
+  /** Said beside the name, with the line written for coaches under it, never an answer (stage 177). */
+  healthNote?: boolean;
+  healthLine?: string;
 }
 
 export interface ClassListViewQueueGroup {
@@ -48,6 +54,9 @@ export interface ClassListViewField {
   care?: CareMarks;
   /** Opens whom to call for them. */
   onCall?: () => void;
+  /** Said beside the name, with the line written for coaches under it, never an answer (stage 177). */
+  healthNote?: boolean;
+  healthLine?: string;
 }
 
 export interface ClassListViewProps {
@@ -63,8 +72,13 @@ export interface ClassListViewProps {
   pageHeaderHref?: ComponentProps<typeof PageBack>["href"];
 }
 
-/** What staff see beside a name: never why somebody is on hold, and what they are missing. */
-function Marks({ onHold, missing, care }: Pick<ClassListViewField, "onHold" | "missing" | "care">) {
+/** What staff see beside a name: on hold and never why, what they are missing, a health note, photos and what is to sign. */
+function Marks({
+  onHold,
+  missing,
+  healthNote,
+  care,
+}: Pick<ClassListViewField, "onHold" | "missing" | "healthNote" | "care">) {
   return (
     <>
       {onHold ? (
@@ -75,6 +89,11 @@ function Marks({ onHold, missing, care }: Pick<ClassListViewField, "onHold" | "m
       {missing ? (
         <Badge className="phone:self-start" variant="warning">
           {missing}
+        </Badge>
+      ) : null}
+      {healthNote ? (
+        <Badge className="phone:self-start" variant="secondary" data-cos="part:booking.healthNote">
+          {t("gym.bookings.healthNote")}
         </Badge>
       ) : null}
       <CareBadges care={care} />
@@ -133,15 +152,16 @@ export function ClassListView({
                           <div className="flex flex-col gap-1.5 items-start min-w-0 flex-1 overflow-hidden">
                             <div className="flex flex-wrap gap-2 items-center">
                               <FieldLabel>{field.name}</FieldLabel>
-                              <Marks
-                                onHold={field.onHold}
-                                missing={field.missing}
-                                care={field.care}
-                              />
+                              <Marks {...field} />
                             </div>
                             <FieldDescription className="self-stretch">
                               {field.line}
                             </FieldDescription>
+                            {field.healthLine && (
+                              <FieldDescription className="self-stretch text-foreground">
+                                {field.healthLine}
+                              </FieldDescription>
+                            )}
                           </div>
                           {field.onCall ? (
                             <CallButton name={field.name} onPress={field.onCall} />
@@ -155,8 +175,10 @@ export function ClassListView({
               count={count}
             />
           )}
-          {!checkIn &&
-            queueGroups.map((queueGroup) => (
+          {queueGroups
+            // On the class's own day who is booked is the check-in, over this.
+            .filter((queueGroup) => !checkIn || queueGroup.id !== "booked")
+            .map((queueGroup) => (
               <QueueGroup
                 key={queueGroup.id}
                 className="self-stretch"
@@ -173,26 +195,24 @@ export function ClassListView({
                     hasAction={Boolean(
                       workRow.onHold ||
                         workRow.missing ||
+                        workRow.healthNote ||
                         hasCareBadges(workRow.care) ||
                         workRow.onCall,
                     )}
                     action={
-                      <>
-                        <Marks
-                          onHold={workRow.onHold}
-                          missing={workRow.missing}
-                          care={workRow.care}
-                        />
+                      <div className="flex flex-wrap gap-2 phone:self-start">
+                        <Marks {...workRow} />
                         {workRow.onCall ? (
                           <CallButton name={workRow.title} onPress={workRow.onCall} />
                         ) : null}
-                      </>
+                      </div>
                     }
                     hasAttention={false}
                     hasFact1
                     hasFact2={false}
                     hasFact3={false}
-                    hasLine={false}
+                    hasLine={Boolean(workRow.line)}
+                    line={workRow.line}
                     hasName={false}
                     strongFact2={false}
                     title={workRow.title}

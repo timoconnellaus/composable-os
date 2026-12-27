@@ -1,5 +1,5 @@
 // What search offers beyond the person's menu: the app's own pages no place holds, and the names a
-// page had before. Shared by the command palette and the one side menu's search (ADR 2700).
+// page had before. For the side menu's search (ADR 2700).
 
 import type { MyPlaces } from "@composable-os/core";
 import {

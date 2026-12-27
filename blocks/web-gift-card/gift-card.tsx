@@ -17,6 +17,7 @@ import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldError, FieldLabel, FieldLegend, FieldSet, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { RadioGroup, RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
 import { Textarea } from "../ui-textarea/textarea.tsx";
 import { type PayHooks, PayOrder } from "../web-pay/pay.tsx";
@@ -54,7 +55,7 @@ export function BuyGiftCard({
   const [problem, setProblem] = useState<string | null>(null);
   const [paying, setPaying] = useState<PayingOrder | null>(null);
 
-  if (sale.isPending) return <p aria-busy="true">Loading gift cards…</p>;
+  if (sale.isPending) return <PageSkeleton inPage shape="form" label="gift cards" />;
   if (sale.error || !sale.data) {
     return <FieldError>We could not load the gift cards. Try again soon.</FieldError>;
   }

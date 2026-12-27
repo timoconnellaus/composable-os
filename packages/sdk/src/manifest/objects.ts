@@ -13,6 +13,7 @@ import { billableManifestSchema } from "../billable.ts";
 import { bringManifestSchema, bringOfManifestSchema, gearManifestSchema } from "../bring.ts";
 import { worksAtManifestSchema } from "../by-location.ts";
 import { calendarEntryManifestSchema } from "../calendar-entry.ts";
+import { cancelRuleManifestSchema } from "../cancel-rule.ts";
 import { capacityManifestSchema, claimsManifestSchema } from "../capacity.ts";
 import { checklistsManifestSchema } from "../checklists.ts";
 import { circleManifestSchema } from "../circle.ts";
@@ -205,10 +206,12 @@ export const objectManifestSchema = z.object({
   needed: neededManifestSchema.optional(),
   healthNotes: healthNotesManifestSchema.optional(),
   personRules: personRulesManifestSchema.optional(),
+  houseRules: z.literal(true).optional(),
   states: statesManifestSchema.optional(),
   claims: claimsManifestSchema.optional(),
   unique: uniqueManifestSchema.optional(),
   limits: limitsManifestSchema.optional(),
+  cancelRule: cancelRuleManifestSchema.optional(),
   repeats: repeatsManifestSchema.optional(),
   recurring: recurringManifestSchema.optional(),
   staffed: staffedManifestSchema.optional(),
@@ -257,6 +260,16 @@ export const objectManifestSchema = z.object({
             })
             .strict(),
         ])
+        .optional(),
+      teamWrites: z.boolean().optional(),
+      adults: z.boolean().optional(),
+      // What the staff who look after them may do with a private record (ADR 2360).
+      carers: z
+        .object({
+          named: z.array(z.string().max(40)).min(1).max(4).optional(),
+          write: z.array(z.string().max(40)).min(1).max(20).optional(),
+        })
+        .strict()
         .optional(),
     })
     .strict()

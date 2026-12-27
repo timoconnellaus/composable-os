@@ -16,11 +16,19 @@ import { ChevronRightIcon } from "lucide-react";
 import { toast } from "sonner";
 import { ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
+import { opensWith, read } from "#/lib/page-reads";
 import { useGlossary } from "#/lib/places";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/waivers")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "form" },
+  loader: (page) =>
+    opensWith(page, [
+      read("agreement.rules", {}),
+      read("care.settings", {}),
+      read("note.kinds.list", {}),
+      read("location.list", {}),
+    ]),
   component: WaiversPage,
 });
 

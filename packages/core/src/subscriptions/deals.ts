@@ -152,30 +152,45 @@ const holdsFor = (some: PriceForSome, by: Parameters<typeof holdsOf>[2]) => {
   );
 };
 
+/** What the terms are worked out from: all of the deal that a waiting start keeps (health-wait.ts). */
+export interface AgreedPrice {
+  price: PlanPrice;
+  usual: PlanPrice;
+  deal: Pick<PlanDeal, "gift" | "amount" | "payments"> | null;
+}
+
+export const agreedPrice = ({ price, usual, deal }: JoiningDeal): AgreedPrice => ({
+  price,
+  usual,
+  deal: deal && { gift: deal.gift, amount: deal.amount, payments: deal.payments },
+});
+
 /** What joining means with the deal on it: `joiningTerms`, the contract still the price's own. */
 export function dealTerms(
-  joined: JoiningDeal,
+  joined: AgreedPrice,
   terms: Omit<Parameters<typeof joiningTerms>[0], "price">,
 ): JoiningTerms {
   const { deal, usual, price } = joined;
   if (deal && !deal.gift && deal.amount === 0 && deal.payments && usual.every) {
     // Free payments are free time, after the trial when there is one too.
+    const { startsAt = null } = terms;
     const from = terms.trialDays
-      ? new Date(Date.parse(terms.now) + terms.trialDays * DAY).toISOString()
-      : (terms.freeUntil ?? terms.now);
-    return joiningTerms({
+      ? new Date(Date.parse(startsAt ?? terms.now) + terms.trialDays * DAY).toISOString()
+      : (startsAt ?? terms.freeUntil ?? terms.now);
+    const free = joiningTerms({
       ...terms,
       price: usual,
       trialDays: null,
+      startsAt: null,
       freeUntil: addPeriods(from, usual.every.interval, usual.every.count * deal.payments),
     });
+    // From the day they chose to start (ADR 2213), when that is not today.
+    return { ...free, startsLater: startsAt };
   }
   const worked = joiningTerms({ ...terms, price });
-  if (price === usual) return worked;
-  return {
-    ...worked,
-    committedUntil: joiningTerms({ ...terms, price: usual }).committedUntil,
-  };
+  if (price === usual || !deal || deal.gift) return worked;
+  const { committedUntil, stopsAt } = joiningTerms({ ...terms, price: usual });
+  return { ...worked, committedUntil, stopsAt };
 }
 
 /** Whether this start's page must be given its free time as a date, not the plan's trial days. */

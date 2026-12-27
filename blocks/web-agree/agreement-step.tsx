@@ -20,6 +20,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { Agree, GuardianAgrees } from "./agree.tsx";
 
 export function MemberAgreementStep({
@@ -52,7 +53,7 @@ export function MemberAgreementStep({
       onAgreed(said);
     }
   });
-  if (due.isPending) return <p aria-busy="true">Loading what to agree to…</p>;
+  if (due.isPending) return <PageSkeleton inPage shape="form" label="what to agree to" />;
   if (due.error || !steps) {
     return (
       <div className="grid gap-2">
@@ -65,7 +66,7 @@ export function MemberAgreementStep({
   }
   const step = steps[0];
   if (!step) {
-    if (agreedHere.current) return <p aria-busy="true">Carrying on…</p>;
+    if (agreedHere.current) return <p role="status">Carrying on…</p>;
     return (
       <div className="grid gap-2">
         <p role="status">There is nothing left here for you to agree to.</p>
@@ -143,7 +144,7 @@ export function GuestAgreementStep({
   // What the visitor gave, by version: in memory only, handed back once, then dropped.
   const [agreed, setAgreed] = useState<AgreeInput[]>([]);
   useForgetOnLeave(() => setAgreed([]));
-  if (versions.isPending) return <p aria-busy="true">Loading what to agree to…</p>;
+  if (versions.isPending) return <PageSkeleton inPage shape="form" label="what to agree to" />;
   const found = versions.data?.versions ?? [];
   if (versions.error || found.length !== new Set(ids).size) {
     // A version the host no longer asks for (a new one took effect): start again from "Pay".
@@ -161,7 +162,7 @@ export function GuestAgreementStep({
     );
   }
   const next = found.find((v) => !agreed.some((a) => a.versionId === v.id));
-  if (!next) return <p aria-busy="true">Carrying on…</p>;
+  if (!next) return <p role="status">Carrying on…</p>;
   const toGo = found.length - agreed.length;
   return (
     <section className="grid gap-3" aria-label="Before you pay" data-agreement-step="guest">

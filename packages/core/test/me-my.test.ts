@@ -99,6 +99,10 @@ const OPENED = [
   // Getting in (stage 169, ADRs 2291 and 2292): may the caller come in now, and the door code.
   "me.getIn",
   "me.getIn.code",
+  // Your health (stage 177, ADRs 2370 to 2373): what is waited for, a letter sent, the doctor's form.
+  "me.health",
+  "me.health.letterForm",
+  "me.health.send",
   "me.location.get",
   "me.location.set",
   // Whether the caller may book and come in (stage 146, ADR 2060).
@@ -123,6 +127,9 @@ const OPENED = [
   "me.sessions.revoke",
   "me.signOut",
   "me.update",
+  // A warning they or their child were given (stage 180, ADR 2400).
+  "me.warning.answer",
+  "me.warnings",
   "my.get",
   // Stage 154 (ADR 2141): a field given for a while, as an online class's link is.
   "my.given",
@@ -186,6 +193,9 @@ describe("what this step opens", () => {
           "me.family.view",
           "me.getIn",
           "me.getIn.code",
+          "me.health",
+          "me.health.letterForm",
+          "me.health.send",
           "me.location.get",
           "me.location.set",
           "me.may",
@@ -204,6 +214,8 @@ describe("what this step opens", () => {
           "me.sessions.list",
           "me.sessions.revoke",
           "me.signOut",
+          "me.warning.answer",
+          "me.warnings",
         ].includes(entry.name),
       );
     }

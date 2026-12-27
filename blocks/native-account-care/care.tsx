@@ -22,12 +22,13 @@ import {
   PHOTOS_ELSEWHERE_WORDS,
 } from "@composable-os/client";
 import { useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { Button } from "../native-base/button.tsx";
 import { Fact } from "../native-base/fact.tsx";
 import { Field, Form } from "../native-base/field.tsx";
 import { GroupHeading } from "../native-base/group-heading.tsx";
 import { List } from "../native-base/list.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
 
@@ -36,7 +37,7 @@ export type YourCareHooks = Pick<AccountHooks, keyof CareHooks>;
 
 export function YourCare({ account }: { account: YourCareHooks }) {
   const care = account.useCare();
-  if (care.isPending) return <ActivityIndicator color={theme.color.muted} />;
+  if (care.isPending) return <PageSkeleton shape="form" label="what you told us" />;
   if (!care.data) {
     return (
       <Text accessibilityRole="alert">We could not load what you told us. Try again soon.</Text>

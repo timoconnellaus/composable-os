@@ -25,6 +25,7 @@ import { useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { Textarea } from "../ui-textarea/textarea.tsx";
 import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
 
@@ -36,7 +37,7 @@ export type YourCareHooks = Pick<AccountHooks, keyof CareHooks>;
 
 export function YourCare({ account }: { account: YourCareHooks }) {
   const care = account.useCare();
-  if (care.isPending) return <p aria-busy="true">Loading what you told us…</p>;
+  if (care.isPending) return <PageSkeleton inPage shape="form" label="what you told us" />;
   if (!care.data) {
     return <FieldError>We could not load what you told us. Try again soon.</FieldError>;
   }

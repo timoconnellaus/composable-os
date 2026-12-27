@@ -28,7 +28,7 @@ export function MyCoachPage({ bookings }: { bookings: Hooks }) {
         {read.error ? (
           <CouldNotLoad onAgain={() => void read.refetch?.()} />
         ) : !read.data ? (
-          <Loading />
+          <Loading shape="form" />
         ) : page ? (
           <Words
             key={page.waiting ?? page.words ?? ""}

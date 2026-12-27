@@ -58,6 +58,10 @@ export function familySteps(o: DemoOptions, classes: PlannedClass[]): DemoStep[]
             agesFrom: 6,
             agesTo: 12,
             agesIn: "years",
+            // Under 8 an adult stays with them (stage 167): Priya, with Ava.
+            adultUnder: 8,
+            watchers: true,
+            watchersNote: "One adult can watch from the side.",
           },
         },
       ],
@@ -142,7 +146,12 @@ export function familySteps(o: DemoOptions, classes: PlannedClass[]): DemoStep[]
     steps.push({
       key: `booking:${c.key}:${who}`,
       op: "x.bookings.bookFor",
-      input: { classId: classRef(c), personId: ref(who), paidAtDesk: true },
+      input: {
+        classId: classRef(c),
+        personId: ref(who),
+        paidAtDesk: true,
+        ...(who === AVA ? { adult: { personId: ref(PARENT) } } : {}),
+      },
       ...(c.offset < 0 ? { at: at(c.offset - 1, "12:00") } : {}),
       makes: { object: "bookings.booking", idField: "bookingId" },
       tolerate: ["refused"],

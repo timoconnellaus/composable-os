@@ -13,6 +13,7 @@ import { type Compilable, type CompiledQuery, type Kysely, sql } from "kysely";
 import { businessDayAt } from "../ages/store.ts";
 import { sha256Hex } from "../digest.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
+import { loadHealthSettings } from "../health/settings.ts";
 import { newId } from "../ids.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import { inProductWords } from "../product.ts";
@@ -98,7 +99,7 @@ export function grantedSql(permission: string) {
 }
 
 /** The staff users who may read health answers: admins, and anyone granted agreements:health. */
-async function healthReaders(db: Db): Promise<string[]> {
+export async function healthReaders(db: Db): Promise<string[]> {
   const { rows } = await sql<{ id: string }>`SELECT id FROM core_user
     WHERE kind = 'human' AND deactivated_at IS NULL AND pack_role IS NULL
       AND (role = 'admin' OR ${grantedSql("agreements:health")})
@@ -126,7 +127,9 @@ export async function healthYesNotice(
       to: readers.map((userId) => ({ userId })),
       type: "system.message",
       title: inProductWords("A {term:customer}'s health form needs a look"),
-      body: "Someone answered yes to a health question. Open Settings, Agreements, Health forms.",
+      body: (await loadHealthSettings(db)).on
+        ? "Someone answered yes to a health question. Open Today to read what waits for you."
+        : "Someone answered yes to a health question. Open Settings, Agreements, Health forms.",
       link: null,
       // Not shown by notification.list; one notice per acceptance.
       dedupeKey: `agreement-health:${acceptanceId}`,

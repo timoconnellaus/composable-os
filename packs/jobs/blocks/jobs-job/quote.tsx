@@ -8,6 +8,7 @@ import type { JobQuote, JobsHooks } from "@composable-os/pack-jobs/client";
 import { Alert, AlertDescription, AlertTitle } from "../ui-alert/alert.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 
 type Hooks = Pick<JobsHooks, "useJobQuote" | "useQuoteFor" | "useCurrency">;
 
@@ -112,7 +113,7 @@ export function JobQuoteSection({
   // Why a draft cannot go, or why a new quote cannot follow one that came to nothing.
   const stopped = (quote?.state === "draft" || ended) && Boolean(supplied.error);
 
-  if (held.isPending) return <p aria-busy="true">Loading…</p>;
+  if (held.isPending) return <PageSkeleton inPage shape="list" label="the quote" />;
   if (held.error || !held.data) return <FieldError>We could not load the quote.</FieldError>;
 
   const outOfStep = open && supplied.data?.inStep === false;
@@ -120,7 +121,7 @@ export function JobQuoteSection({
   const wrongCustomer = open && supplied.data?.sameCustomer === false;
   const money = quote?.currency ?? currency.data?.baseCurrency;
 
-  if (!quote && supplied.isPending) return <p aria-busy="true">Loading…</p>;
+  if (!quote && supplied.isPending) return <PageSkeleton inPage shape="list" label="the quote" />;
   return (
     <div className="grid justify-items-start gap-3">
       {quote ? (

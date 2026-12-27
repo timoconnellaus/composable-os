@@ -10,6 +10,7 @@ import { GroupHeading } from "../native-base/group-heading.tsx";
 import { Icon } from "../native-base/icon.tsx";
 import { List } from "../native-base/list.tsx";
 import { Banner } from "../native-base/notice.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { SearchField } from "../native-base/search-field.tsx";
 import { Text } from "../native-base/text.tsx";
@@ -63,11 +64,7 @@ export function PickerView({
       />
       <SearchField label={t("gym.own.search")} value={search} onChangeText={onSearch} />
       {problem ? <Banner tone="attention" message={problem} /> : null}
-      {loading ? (
-        <Text tone="muted" accessibilityRole="progressbar">
-          Loading…
-        </Text>
-      ) : null}
+      {loading ? <PageSkeleton shape="list" label="exercises" /> : null}
       {recent.length ? (
         <>
           <GroupHeading label={t("gym.own.recent")} hasCount={false} />

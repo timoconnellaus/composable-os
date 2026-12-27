@@ -173,6 +173,8 @@ describe("deleting the account", () => {
     const waiting = new ApiError("conflict", "x", 409, { rule: "cooling_off_unconfirmed" });
     expect(deleteErrorWords(waiting)).toMatch(/^Your account can't be deleted yet\. Cooling off/);
     expect(deleteErrorWords(waiting)).not.toContain("any others");
+    const leaving = new ApiError("conflict", "x", 409, { rule: "leaving_unconfirmed" });
+    expect(deleteErrorWords(leaving)).toContain("it may still charge you");
     expect(deleteErrorWords(new Error("x"))).toBe("That did not go through. Please try again.");
   });
 });
@@ -183,6 +185,16 @@ describe("cancelling a subscription, or keeping it going", () => {
     expect(askedWords("cancel", { requested: true })).toMatch(/^Asked to cancel\./);
     expect(askedWords("cancel", { asked: "pending" })).toContain("it renews as usual");
     expect(askedWords("cancel", { asked: "unknown" })).toContain("did not hear back");
+    // With a last day of its own the host keeps asking, and that is what they read.
+    const last = { state: "leaving", lastDay: "2027-02-04" };
+    expect(askedWords("cancel", { ...last, asked: "sent" })).toContain("last day is 4 Feb 2027.");
+    for (const asked of ["unknown", "refused"]) {
+      expect(askedWords("cancel", { ...last, asked })).toContain("has not confirmed it yet");
+    }
+    expect(askedWords("cancel", { ...last, asked: "pending" })).toContain("it renews as usual");
+    expect(askedWords("cancel", { state: "asked", lastDay: null, asked: null })).toContain(
+      "The business answers first",
+    );
     expect(askedWords("resume", { asked: "sent" })).toMatch(/^Asked to keep it going\./);
     expect(askedWords("resume", { asked: "pending" })).toContain("it still ends");
     expect(askedWords("resume", { asked: "unknown" })).toContain("did not hear back");

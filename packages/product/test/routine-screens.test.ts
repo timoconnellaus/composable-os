@@ -1,6 +1,6 @@
 // Routine messages (ADR 0670): a push opens a screen of the business's app, never a web address.
-// Every shipped pack's kind that goes by push names a screen one of that pack's native blocks
-// declares (block.json `screens`). `cos ext check` cannot see this (the manifest does not carry
+// Every shipped pack's kind that goes by push names a screen that a native block declares
+// (block.json `screens`): its own pack's, or a pack's it requires, which is always there with it. `cos ext check` cannot see this (the manifest does not carry
 // the blocks), so the repository checks it here, for every pack.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -31,15 +31,19 @@ function nativeScreens(pack: string): Set<string> {
 
 describe("the screens a push opens", () => {
   // It imports every pack, which takes seconds on a busy CI runner: past the default 5 s limit.
-  it("are screens the pack's own native blocks declare", { timeout: 30_000 }, async () => {
+  it("are screens the native blocks of the pack, or of one it requires, declare", {
+    timeout: 30_000,
+  }, async () => {
     let pushing = 0;
     for (const pack of repositoryPackIds(root)) {
       const index = join(root, "packs", pack, "index.ts");
       if (!existsSync(index)) continue;
       const mod = (await import(pathToFileURL(index).href)) as {
-        default?: { routineMail?: Record<string, Kind> };
+        default?: { requires?: readonly string[]; routineMail?: Record<string, Kind> };
       };
-      const screens = nativeScreens(pack);
+      const screens = new Set(
+        [pack, ...(mod.default?.requires ?? [])].flatMap((id) => [...nativeScreens(id)]),
+      );
       for (const [kind, spec] of Object.entries(mod.default?.routineMail ?? {})) {
         if (!(spec.channels ?? []).includes("push")) continue;
         pushing += 1;

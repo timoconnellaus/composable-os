@@ -37,11 +37,13 @@ import { PageLayout } from "#/components/layout/page-layout";
 import { FieldOptionsEditor } from "#/components/settings/field-options-editor";
 import { formatDateTime } from "#/lib/format";
 import { OperationCallError } from "#/lib/operations";
+import { opensWith, read } from "#/lib/page-reads";
 import { useMyPlaces } from "#/lib/places";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/extensions")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "list" },
+  loader: (page) => opensWith(page, [read("extension.list", {}), read("fieldOptions.list", {})]),
   component: ExtensionsPage,
 });
 

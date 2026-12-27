@@ -15,6 +15,7 @@ import { Badge } from "../ui-badge/badge.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui-dialog/dialog.tsx";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 
 type Roster = NonNullable<ReturnType<BookingsHooks["useRoster"]>["data"]>;
 export type CareMarks = Roster["bookings"][number]["care"];
@@ -118,7 +119,9 @@ export function useClassCare(
         </DialogHeader>
         <div className="grid gap-4 text-sm">
           {failed ? <FieldError>{t("gym.care.notLoaded")}</FieldError> : null}
-          {asked.care && !told && !failed ? <p aria-busy="true">{t("gym.care.loading")}</p> : null}
+          {asked.care && !told && !failed ? (
+            <PageSkeleton inPage shape="list" label={t("gym.care.loading")} />
+          ) : null}
           {contact ? (
             <div className="grid gap-2">
               <p>{[contact.name, contact.relation].filter(Boolean).join(" · ")}</p>

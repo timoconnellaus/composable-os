@@ -648,8 +648,10 @@ describe("statements (the limits)", () => {
       await asSignedIn(many, { db: countedDb }),
     );
     // As many statements for twenty-two orders, twenty-two subscriptions and five visits as for
-    // one order: one more, the read of their cooling offs, when there are subscriptions at all.
-    expect(meter.statements).toBe(fewReads + 1);
+    // one order: three more, the reads of their cooling offs, of those they are leaving and of those
+    // that wait for a health answer, when there are
+    // subscriptions at all.
+    expect(meter.statements).toBe(fewReads + 3);
     expect(seen.orders).toHaveLength(ACCOUNT_DELETE_MOST);
     expect(seen.leftForStaff.moreUnpaidOrders).toBe(2);
     expect(seen.subscriptions).toHaveLength(ACCOUNT_DELETE_MOST);
@@ -660,7 +662,7 @@ describe("statements (the limits)", () => {
     await confirm(many, seen.expect, { db: countedDb });
     expect(gw.changes.length - calls).toBe(ACCOUNT_DELETE_MOST);
     console.log(
-      `STATEMENTS preview=${fewReads + 1} confirm=${meter.statements} maxBound=${Math.max(...meter.bound)}`,
+      `STATEMENTS preview=${fewReads + 3} confirm=${meter.statements} maxBound=${Math.max(...meter.bound)}`,
     );
     expect(meter.statements).toBeLessThan(1000);
     expect(Math.max(...meter.bound)).toBeLessThanOrEqual(100);

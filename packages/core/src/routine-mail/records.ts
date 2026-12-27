@@ -5,12 +5,14 @@ import {
   ROUTINE_ABOUT_ORDER,
   type RoutineFieldSlotManifest,
   type RoutineSlotManifest,
+  STAFF_NAME_MAX,
   unroutineText,
 } from "@composable-os/sdk";
 import type { Kysely } from "kysely";
 import { ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import { loadRecord } from "../operations/record.ts";
+import { loadOrderCurrency, toMinorUnits } from "../orders/settings.ts";
 import { staffPrincipal } from "../principals.ts";
 
 export type Db = Kysely<CoreDatabase>;
@@ -51,6 +53,13 @@ export class Records {
   }
   constructor(db: Db) {
     this.#db = db;
+  }
+
+  #currency: Promise<string | null> | undefined;
+  /** The currency everything is sold in: what a price on a pack's record is in. */
+  currency(): Promise<string | null> {
+    this.#currency ??= loadOrderCurrency(this.#db as Kysely<CoreDatabase>);
+    return this.#currency;
   }
 
   get(object: string, id: string): Promise<Values | null> {
@@ -184,8 +193,13 @@ export async function fieldSlot(
     return;
   }
   if (format === "money") {
-    const currency = slot.currency ? await walk(records, object, record, slot.currency) : null;
-    const value = formatMoney(Number(raw), String(currency ?? ""));
+    const currency = String(
+      (slot.currency
+        ? await walk(records, object, record, slot.currency)
+        : await records.currency()) ?? "",
+    );
+    const amount = slot.currency || !currency ? Number(raw) : toMinorUnits(Number(raw), currency);
+    const value = amount === null ? null : formatMoney(amount, currency);
     fill.values[name] = value;
     if (!value) fill.problems.push({ slot: name, why: `${name} is not an amount` });
     return;
@@ -201,6 +215,31 @@ export async function fieldSlot(
   const value = formatMoment(String(raw), zone, format, slot.year === true);
   fill.values[name] = value;
   if (!value) fill.problems.push({ slot: name, why: `${name} is not a time` });
+}
+
+/**
+ * The name of the account a user field holds (ADR 2363). The field is noted as a link: which
+ * account it is may be the host's or a shipped pack's rule, never an AI's.
+ */
+export async function staffName(
+  db: Db,
+  records: Records,
+  object: string,
+  record: Values,
+  name: string,
+  slot: { staff: string; max?: number | undefined },
+  fill: Fill,
+): Promise<string | null> {
+  records.note(object, record.id, slot.staff, "link");
+  const account = text(record[slot.staff]);
+  const row = account
+    ? await db.selectFrom("core_user").select("name").where("id", "=", account).executeTakeFirst()
+    : undefined;
+  const value = row?.name?.trim() || null;
+  const why = value ? unroutineText(value, slot.max ?? STAFF_NAME_MAX) : null;
+  if (!value) fill.problems.push({ slot: name, why: `${name} is empty` });
+  else if (why) fill.problems.push({ slot: name, why: `${name} holds ${why}` });
+  return value;
 }
 
 /** A pack's value for a slot it may fill; refuses anything else (a pack's mistake, not data). */

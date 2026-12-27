@@ -40,11 +40,19 @@ import {
 } from "#/components/locations/location-form";
 import { type Location, usePickedLocations } from "#/components/locations/location-pick";
 import { RouteLink } from "#/components/places/route-link";
+import { opensWith, read } from "#/lib/page-reads";
 import { useMyPlaces } from "#/lib/places";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/locations/$id/")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "form" },
+  loader: (page) =>
+    opensWith(page, [
+      read("location.get", { id: page.params.id }),
+      read("location.values.list", { location: page.params.id }),
+      read("extensionSettings.list", {}),
+      read("location.prices", { location: page.params.id }),
+    ]),
   component: LocationPage,
 });
 

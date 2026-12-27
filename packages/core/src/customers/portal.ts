@@ -1,6 +1,6 @@
 // Which sections of My account a signed-in customer has (stage 48 step 5, ADR 0710). The base
 // sections always (Payment method only for someone who pays a subscription, credit only for someone
-// who has some or where there are gift cards); a shipped pack's
+// who has some or where there are gift cards, warnings only for someone who was given one); a shipped pack's
 // section when the pack is installed and active and the caller, or a child linked to them where
 // the object opens to guardians, holds a record of one of the objects its `portal` declaration
 // names in `has`, read through the seam (`ownReadSource`: their own records, never what is shared
@@ -37,6 +37,8 @@ export const BASE_PORTAL_SECTIONS = [
   { key: "orders", label: "Orders", order: 60 },
   // Someone with credit, or a business with gift cards whose code could be added (stage 155).
   { key: "credit", label: "{Term:business} credit", order: 65 },
+  // Someone who was given one, or whose child was (stage 180).
+  { key: "warnings", label: "Warnings", order: 67 },
   { key: "agreements", label: "Agreements", order: 70 },
   // Only where the business asks about photos or whom to call (stage 178).
   { key: "care", label: "Photos and emergencies", order: 75 },
@@ -149,8 +151,14 @@ export async function portalOf(
         WHERE kind = 'credit' AND (person_id = ${me} OR person_id IN (${dependantsSql(me)})))
       OR ${giftCardsExist})`,
   });
+  checks.push({
+    name: "warnings",
+    query: sql`EXISTS (SELECT 1 FROM core_warning
+      WHERE does != 'note' AND (person_id = ${me} OR person_id IN (${dependantsSql(me)})))`,
+  });
   const held = new Set<string>();
   let hasCredit = false;
+  let hasWarnings = false;
   let paysSubscription = false;
   for (let at = 0; at < checks.length; at += CHECKS_PER_STATEMENT) {
     const part = checks.slice(at, at + CHECKS_PER_STATEMENT);
@@ -164,6 +172,7 @@ export async function portalOf(
       if (!row?.[`c${i}`]) return;
       if (check.name === "") paysSubscription = true;
       else if (check.name === "credit") hasCredit = true;
+      else if (check.name === "warnings") hasWarnings = true;
       else held.add(check.name);
     });
   }
@@ -178,7 +187,9 @@ export async function portalOf(
         ? books
         : s.key === "care"
           ? care !== null
-          : s.key !== "credit" || hasCredit,
+          : s.key === "warnings"
+            ? hasWarnings
+            : s.key !== "credit" || hasCredit,
   ).map((s) => ({
     ...s,
     label: s.key === "care" && care ? care : inProductWords(s.label),

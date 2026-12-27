@@ -25,6 +25,7 @@ import {
 import { type FormEvent, useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Field, FieldError, FieldLabel, FieldLegend, FieldSet, Form } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { RadioGroup, RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
 import {
   Select,
@@ -58,7 +59,7 @@ export function NoteComposer({
   className?: string;
 }) {
   const kinds = notes.useNoteKinds();
-  if (kinds.isPending) return <p aria-busy="true">Loading…</p>;
+  if (kinds.isPending) return <PageSkeleton inPage shape="form" />;
   if (kinds.error || !kinds.data?.items.length) {
     return <FieldError>The kinds of note could not be loaded. Try again soon.</FieldError>;
   }

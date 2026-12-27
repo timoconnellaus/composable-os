@@ -20,6 +20,7 @@ import { EmptyState } from "../native-base/empty-state.tsx";
 import { GroupHeading } from "../native-base/group-heading.tsx";
 import { ItemRow } from "../native-base/item-row.tsx";
 import { Banner } from "../native-base/notice.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { StockRow } from "../native-base/stock-row.tsx";
 import { Text } from "../native-base/text.tsx";
@@ -83,11 +84,7 @@ export function MyStockScreen({
       {mine.error && !listed.offline ? (
         <Text accessibilityRole="alert">{refusalWords(mine.error)}</Text>
       ) : null}
-      {mine.isPending ? (
-        <Text tone="muted" accessibilityRole="progressbar">
-          Loading your stock…
-        </Text>
-      ) : null}
+      {mine.isPending ? <PageSkeleton shape="list" label="your stock" /> : null}
       {listed.data && places.length === 0 ? <EmptyState title="You hold no stock" /> : null}
       <View>
         {places.map((p, i) => (
@@ -173,11 +170,7 @@ function Place({
       ) : held.error ? (
         <Text accessibilityRole="alert">{refusalWords(held.error)}</Text>
       ) : null}
-      {held.isPending ? (
-        <Text tone="muted" accessibilityRole="progressbar">
-          Loading the stock…
-        </Text>
-      ) : null}
+      {held.isPending ? <PageSkeleton shape="list" label="the stock" /> : null}
       {held.data && parts.length === 0 ? (
         <EmptyState title="This place holds no parts yet" />
       ) : null}

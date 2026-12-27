@@ -115,6 +115,8 @@ lawyer first) and a parent signing for a child (stage 163's switch, which stays 
   child's care details need `agreements:health`; whom to call does not.
 - Asking for a witness holds for signatures from then on.
 - With a contact needed, booking says to add it in Account. The booking screens have no form for it.
+- An adult who comes with a young child (stage 167) and a yes to a waitlist offer are asked for a
+  contact too.
 - An accident is written down in the staff screens on the web, not in the coach's phone app.
 - The demo gym has no waiver: its words are the gym's to write, and only a person publishes them.
 - Not yet tried on a real phone: pressing the number to call, and the form in Account.

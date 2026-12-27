@@ -34,6 +34,7 @@
 //      end is checked for it before anything is written, so nothing here ever fails the recording
 //      of a subscription's end; the bookings are released by a step of their own after it.
 //   G. Every state has an exit for the member (ADR 0647 lists them).
+
 import {
   type CoreDatabase,
   type CoreSubscriptionCoolOffTable,
@@ -42,6 +43,7 @@ import {
   typed,
 } from "@composable-os/db";
 import { type Kysely, type RawBuilder, type Selectable, sql } from "kysely";
+import { releaseAdult } from "../ages/adults.ts";
 import { DEFAULT_APPROVAL_EXPIRY_DAYS } from "../approvals/queue.ts";
 import type { EventSink } from "../automations/types.ts";
 import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
@@ -57,7 +59,9 @@ import { notifyStatements } from "../notifications/send.ts";
 import { type AfterCommit, afterCommit, type HandlerContext } from "../operation.ts";
 import { rejectOnFacets } from "../operations/approval.ts";
 import { updateRecordAsHost } from "../operations/record.ts";
+import { loadRecord } from "../operations/record-shape.ts";
 import { callSubscriptionGatekeeper, paymentsTarget, sendHostEmail } from "../orders/gateway.ts";
+import { hostView } from "../orders/moves.ts";
 import { formatMoney } from "../orders/orders.ts";
 import { inProductWords } from "../product.ts";
 import { viewColumnOf } from "../records/columns.ts";
@@ -131,6 +135,8 @@ export interface CoolingOffStatus {
   endsAt: string | null;
   /** What it owes back (or would), not refunded yet, in minor units: the rule's own figure. */
   refund: number;
+  /** Joining fees that are not given back (ADR 2214), in minor units. */
+  kept: number;
   currency: string;
   /** A cooling off asked for, and how far it has got. */
   coolOff: {
@@ -264,6 +270,18 @@ function boundsOf(
  */
 const PAID_AT = sql<string>`coalesce(o.provider_paid_at, o.paid_at, o.created_at)`;
 
+/**
+ * What of order `o` goes back: what was paid, less the joining fees the business keeps (ADR 2214),
+ * which were on the subscription's first order. As agreed on the checkout, not as the plan says now.
+ */
+const GOES_BACK = sql<number>`greatest(0, o.paid - CASE
+  WHEN o.id = (SELECT f.id FROM core_order f WHERE f.subscription_id = o.subscription_id
+    AND f.paid > 0 ORDER BY coalesce(f.provider_paid_at, f.paid_at, f.created_at), f.id LIMIT 1)
+  THEN coalesce((SELECT sum((fee ->> 'amount')::int)
+    FROM core_subscription_checkout c, jsonb_array_elements(coalesce(c.fees, '[]'::jsonb)) fee
+    WHERE c.id = o.subscription_id AND fee ->> 'kept' = 'true'), 0)
+  ELSE 0 END)::int`;
+
 /** A cancel of a cooling off that waited at the gatekeeper, and where its approval is now. */
 interface CoolOffAction {
   subscription_id: string;
@@ -352,7 +370,13 @@ export async function coolingOffStatuses(
       .execute(),
     ctx.db
       .selectFrom("core_order as o")
-      .select(["o.subscription_id", "o.paid", "o.refunded", PAID_AT.as("paid_at")])
+      .select([
+        "o.subscription_id",
+        GOES_BACK.as("paid"),
+        "o.paid as taken",
+        "o.refunded",
+        PAID_AT.as("paid_at"),
+      ])
       .where("o.subscription_id", "in", ids)
       .where("o.paid", ">", 0)
       .execute(),
@@ -428,6 +452,7 @@ export async function coolingOffStatuses(
       until: window?.until ?? null,
       endsAt,
       refund: Math.max(0, paid - refunded),
+      kept: owed.reduce((sum, o) => sum + Number(o.taken) - Number(o.paid), 0),
       currency: row.currency,
       coolOff: own
         ? {
@@ -791,7 +816,7 @@ function finishStatements(
 async function sumOwed(db: Db, subscriptionId: string, bounds: OwedBounds): Promise<number> {
   const orders = await db
     .selectFrom("core_order as o")
-    .select(["o.paid", "o.refunded", PAID_AT.as("paid_at")])
+    .select([GOES_BACK.as("paid"), "o.refunded", PAID_AT.as("paid_at")])
     .where("o.subscription_id", "=", subscriptionId)
     .where("o.paid", ">", 0)
     .execute();
@@ -1064,6 +1089,7 @@ function oweRefundsQuery(db: Db, subscriptionId: string, bounds: OwedBounds, now
       "entered",
       "reason",
       "state",
+      "amount",
       "attempt",
       "created_at",
       "updated_at",
@@ -1072,7 +1098,7 @@ function oweRefundsQuery(db: Db, subscriptionId: string, bounds: OwedBounds, now
       db
         .selectFrom("core_order as o")
         .where("o.subscription_id", "=", subscriptionId)
-        .where(sql<boolean>`o.paid > o.refunded`)
+        .where(sql<boolean>`${GOES_BACK} > o.refunded`)
         .where(sql<boolean>`(${inWindow} OR ${after})`)
         .select([
           sql<string>`'rdu_' || substr(o.id, strpos(o.id, '_') + 1)`.as("id"),
@@ -1082,6 +1108,8 @@ function oweRefundsQuery(db: Db, subscriptionId: string, bounds: OwedBounds, now
           sql<string>`${COOLED_OFF}`.as("entered"),
           sql<string>`${reason}`.as("reason"),
           sql<string>`'due'`.as("state"),
+          // Only where a fee is kept: a whole order's refund needs none.
+          sql<number | null>`nullif(${GOES_BACK}, o.paid)`.as("amount"),
           sql<number>`0`.as("attempt"),
           sql<string>`${typed(db, now, "timestamptz")}`.as("created_at"),
           sql<string>`${typed(db, now, "timestamptz")}`.as("updated_at"),
@@ -1277,24 +1305,61 @@ function spenderColumns(object: ObjectDefinition) {
  * into its object's `released` state (Bookings' `cancelled_by_us`). `left` counts only what could
  * be released, so a step always ends.
  */
-async function releaseBookingsAhead(
+export async function releaseBookingsAhead(
   ctx: HandlerContext,
   row: SubscriptionRow,
   limit: number,
+  from: string = ctx.now,
+  /** Before this moment only: a pause's end. Null: every one after `from`. */
+  until: string | null = null,
 ): Promise<{ released: number; left: boolean }> {
+  const { bookings, more } = await bookingsPaidBy(ctx, row, limit, from, until);
+  let released = 0;
+  // By the host's rule, in a call that may be the member's own: they have no say over these states.
+  const host = hostView(ctx);
+  for (const r of bookings.slice(0, limit)) {
+    const object = getObject(r.type);
+    const cols = object ? spenderColumns(object) : null;
+    if (!cols) continue;
+    const move = (id: string) =>
+      updateRecordAsHost(host, r.type, id, { [cols.stateField]: cols.into });
+    const before = object?.agesOf?.adult?.as ? await loadRecord(host, object, r.id) : null;
+    await move(r.id);
+    // The place made for the adult who came with a child goes too (stage 167, ADR 2271).
+    if (object && before) await releaseAdult(host, object, r.id, before.values, { update: move });
+    released += 1;
+  }
+  // Left: more found than this step moves, or pages unread after a step that moved some (each
+  // step releases at least one or ends, so the follow-ups always end).
+  return { released, left: bookings.length > limit || (more && released > 0) };
+}
+
+/** A booking a subscription pays for, and when it is. */
+export interface PaidBooking {
+  type: string;
+  id: string;
+  time: string;
+}
+
+/** What `releaseBookingsAhead` would release, soonest first: those after `from`, before `until`. */
+export async function bookingsPaidBy(
+  ctx: HandlerContext,
+  row: SubscriptionRow,
+  limit: number,
+  from: string = ctx.now,
+  until: string | null = null,
+): Promise<{ bookings: PaidBooking[]; more: boolean }> {
   const grant = await ctx.db
     .selectFrom("core_subscription_grant")
     .select(["object_type", "record_id"])
     .where("subscription_id", "=", row.id)
     .executeTakeFirst();
-  if (!grant) return { released: 0, left: false };
+  if (!grant) return { bookings: [], more: false };
   // biome-ignore lint/suspicious/noExplicitAny: extension views are not in the typed schema.
   const db = ctx.db as Kysely<any>;
   // Which candidates could be released: each still in a state the host moves out of into
   // `released`, and one it spends in (booked) or its waiting state.
-  const releasableOf = async (
-    candidates: { type: string; id: string; time: string }[],
-  ): Promise<{ type: string; id: string; time: string }[]> => {
+  const releasableOf = async (candidates: PaidBooking[]): Promise<PaidBooking[]> => {
     const byType = new Map<string, string[]>();
     for (const c of candidates) byType.set(c.type, [...(byType.get(c.type) ?? []), c.id]);
     const states = new Map<string, string | null>();
@@ -1319,7 +1384,7 @@ async function releaseBookingsAhead(
       return cols.allowance.spendIn.includes(s) || s === cols.waiting;
     });
   };
-  const releasable: { type: string; id: string; time: string }[] = [];
+  const releasable: PaidBooking[] = [];
   // The uses it paid for, ahead, by time: page by page until more than a step's worth is found,
   // so what cannot be released never stops it reaching those after.
   let cursor: { at: string; id: string } | null = null;
@@ -1332,7 +1397,8 @@ async function releaseBookingsAhead(
       .where("object_type", "=", grant.object_type)
       .where("record_id", "=", grant.record_id)
       .where("returned_at", "is", null)
-      .where("at", ">", ctx.now);
+      .where("at", until ? ">=" : ">", from)
+      .$if(until !== null, (q) => q.where("at", "<", until as string));
     if (after) {
       query = query.where((eb) =>
         eb.or([
@@ -1404,24 +1470,15 @@ async function releaseBookingsAhead(
       const ahead: { type: string; id: string; time: string }[] = [];
       for (const w of payable) {
         const time = w.rel ? times.get(w.rel) : null;
-        if (time && at(time) > at(ctx.now)) ahead.push({ type: object.name, id: w.id, time });
+        if (time && at(time) > at(from) && (!until || at(time) < at(until)))
+          ahead.push({ type: object.name, id: w.id, time });
       }
       releasable.push(...(await releasableOf(ahead)));
     }
   }
   // By class start, the earliest first.
   releasable.sort((a, b) => at(a.time) - at(b.time));
-  let released = 0;
-  for (const r of releasable.slice(0, limit)) {
-    const object = getObject(r.type);
-    const cols = object ? spenderColumns(object) : null;
-    if (!cols) continue;
-    await updateRecordAsHost(ctx, r.type, r.id, { [cols.stateField]: cols.into });
-    released += 1;
-  }
-  // Left: more found than this step moves, or pages unread after a step that moved some (each
-  // step releases at least one or ends, so the follow-ups always end).
-  return { released, left: releasable.length > limit || (morePages && released > 0) };
+  return { bookings: releasable, more: morePages };
 }
 
 /**

@@ -33,6 +33,7 @@ import {
 import { type RosteringHooks, rosterRefusal } from "@composable-os/pack-rostering/client";
 import { useEffect, useState } from "react";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { type Moved, MoveVisit, type MovingVisit } from "./move.tsx";
 import { WeekByPersonView } from "./week-view.tsx";
 
@@ -194,7 +195,7 @@ export function ScheduleWeek({
   const assign = jobs?.useAssignCrew();
   const assignTeam = jobs?.useAssignCrewTeam?.();
   const remove = jobs?.useRemoveCrew();
-  if (me.isPending) return <p aria-busy="true">Loading the week…</p>;
+  if (me.isPending) return <PageSkeleton shape="calendar" label="the week" />;
   if (me.error || !me.data) return <FieldError>{rosterRefusal(me.error).message}</FieldError>;
   if (week.error) return <FieldError>{rosterRefusal(week.error).message}</FieldError>;
   const zone = week.data?.zone ?? me.data.zone;

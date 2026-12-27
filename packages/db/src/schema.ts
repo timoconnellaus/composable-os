@@ -1606,6 +1606,95 @@ export interface CorePersonStopTable {
   rev: Defaulted<number>;
 }
 
+/** Migration 2570 (ADR 2370). What a yes does, question by question. */
+export interface CoreHealthQuestionTable {
+  document_id: string;
+  question_key: string;
+  does: "tell" | "read" | "letter" | "days";
+  days: Defaulted<number | null>;
+  only_records: Defaulted<string>;
+  updated_at: string;
+  updated_by: Defaulted<string | null>;
+}
+
+/** Migration 2570 (ADR 2370). One thing to look at about one Person, and what came of it. No answer is in it. */
+export interface CoreHealthCheckTable {
+  id: string;
+  person_id: Defaulted<string | null>;
+  source: "form" | "hurt";
+  document_id: Defaulted<string | null>;
+  acceptance_id: Defaulted<string | null>;
+  need: "read" | "letter" | "form" | "days";
+  only_records: Defaulted<string>;
+  state: "open" | "ok";
+  opened_at: string;
+  opened_by: Defaulted<string | null>;
+  note: Defaulted<string | null>;
+  waiting_since: Defaulted<string | null>;
+  ends_at: Defaulted<string | null>;
+  asked: Defaulted<string | null>;
+  coach_line: Defaulted<string | null>;
+  good_until: Defaulted<string | null>;
+  decided_by: Defaulted<string | null>;
+  decided_at: Defaulted<string | null>;
+  told_at: Defaulted<string | null>;
+  reminded_at: Defaulted<string | null>;
+  erased_at: Defaulted<string | null>;
+  keep_until: Defaulted<string | null>;
+  rev: Defaulted<number>;
+}
+
+/** Migration 2570 (ADR 2370). What the Person sent for it: a letter, or their own words. */
+export interface CoreHealthSentTable {
+  id: string;
+  check_id: string;
+  file_id: Defaulted<string | null>;
+  words: Defaulted<string | null>;
+  sent_at: string;
+  sent_by: Defaulted<string | null>;
+}
+
+/** Migration 2570 (ADR 2370). Each thing staff said about it, kept. */
+export interface CoreHealthDecisionTable {
+  id: string;
+  check_id: string;
+  what: "ok" | "limits" | "more";
+  good_until: Defaulted<string | null>;
+  coach_line: Defaulted<string | null>;
+  asked: Defaulted<string | null>;
+  by_user: string;
+  at: string;
+}
+
+/** Migration 2570 (ADR 2370). The host's own emails about it. */
+export interface CoreHealthMailTable {
+  id: string;
+  check_id: string;
+  person_id: string;
+  what: "read" | "again" | "started";
+  to_address: string;
+  state: "queued" | "sending" | "sent" | "waiting" | "failed" | "cancelled";
+  send_key: string;
+  attempts: Defaulted<number>;
+  next_at: Defaulted<string | null>;
+  claimed_at: Defaulted<string | null>;
+  sent_at: Defaulted<string | null>;
+  pending_action_id: Defaulted<string | null>;
+  error: Defaulted<string | null>;
+  created_at: string;
+}
+
+/** Migration 2570 (ADR 2370). A membership not charged until its holder can train. */
+export interface CoreHealthWaitTable {
+  subscription_id: string;
+  terms: string;
+  state: "waiting" | "started" | "over";
+  created_at: string;
+  asked_at: Defaulted<string | null>;
+  error: Defaulted<string | null>;
+  starts_at: Defaulted<string | null>;
+}
+
 /** Migration 2430 (ADR 2230): what a parent asked of their family that staff read or answer. */
 export interface CoreFamilyRequestTable {
   id: string;
@@ -1680,6 +1769,85 @@ export interface CoreFamilyMailTable {
   send_key: string;
   attempts: Defaulted<number>;
   next_at: Defaulted<string | null>;
+  claimed_at: Defaulted<string | null>;
+  sent_at: Defaulted<string | null>;
+  pending_action_id: Defaulted<string | null>;
+  error: Defaulted<string | null>;
+  created_at: string;
+}
+
+/** Migration 2600 (ADR 2400): one thing staff did about one Person who broke a house rule. */
+export interface CoreWarningTable {
+  id: string;
+  person_id: string;
+  does: "note" | "warn" | "suspend" | "end" | "fee";
+  rule_object: string | null;
+  rule_id: string | null;
+  /** The house rule's words as they were, or a set fee's name. */
+  about: string | null;
+  /** Private: only a person on the staff with `people:hold` reads it. */
+  note: string | null;
+  /** What they were told; null: nobody was. */
+  told: string | null;
+  given_by: string | null;
+  given_at: string;
+  starts_at: string | null;
+  ends_at: string | null;
+  stop_id: string | null;
+  /** While it stands, what they hold stays paused. */
+  stops_payments: Defaulted<boolean>;
+  ending: "due" | "done" | null;
+  /** Subscription id to "sent", "unknown" or the id of the approval its end waits for. */
+  asked: Defaulted<string>;
+  barred: Defaulted<boolean>;
+  let_back_at: Defaulted<string | null>;
+  let_back_by: Defaulted<string | null>;
+  charge_id: string | null;
+  amount: number | null;
+  currency: string | null;
+  ended_at: Defaulted<string | null>;
+  ended_by: Defaulted<string | null>;
+  taken_back_at: Defaulted<string | null>;
+  taken_back_by: Defaulted<string | null>;
+  taken_back_why: Defaulted<string | null>;
+}
+
+/** Migration 2600: the person's side of a warning, and what staff answered. */
+export interface CoreWarningMessageTable {
+  id: string;
+  warning_id: string;
+  by_staff: boolean;
+  author_id: string | null;
+  words: string;
+  at: string;
+}
+
+/** Migration 2600 (ADR 2401): a booking a suspension or an ending took. */
+export interface CoreWarningBookingTable {
+  warning_id: string;
+  object: string;
+  record_id: string;
+  title: string;
+  starts_at: string;
+  zone: string;
+  how: "given_back" | "lost";
+  /** The booking made in its place once it was taken back. */
+  again_id: Defaulted<string | null>;
+}
+
+/** Migration 2600: one email about a warning. */
+export interface CoreWarningMailTable {
+  id: string;
+  warning_id: string;
+  person_id: string;
+  what: "given" | "answer" | "taken_back";
+  to_address: string;
+  subject: string;
+  words: string;
+  state: "queued" | "sending" | "sent" | "waiting" | "failed" | "cancelled";
+  send_key: string;
+  attempts: Defaulted<number>;
+  next_at: string | null;
   claimed_at: Defaulted<string | null>;
   sent_at: Defaulted<string | null>;
   pending_action_id: Defaulted<string | null>;
@@ -3539,6 +3707,40 @@ export interface CoreConversationTable {
   created_at: Timestamp;
   updated_at: Timestamp;
   version: Defaulted<number>;
+  /**
+   * Migration 2390 (ADR 2193): `app` is a person's one chat with the business, `direct` a private
+   * chat with one staff account (`with_user_id`), left out of every read but the chat's own.
+   */
+  kind: Defaulted<"inbox" | "app" | "direct">;
+  with_user_id: Defaulted<string | null>;
+  person_read_at: Defaulted<Timestamp | null>;
+  staff_read_at: Defaulted<Timestamp | null>;
+}
+
+/** Migration 2390 (ADR 1070): an admin opened one private chat to read it, and why. */
+export interface CoreChatOpeningTable {
+  id: string;
+  conversation_id: string;
+  admin_id: string;
+  admin_name: string;
+  reason: string;
+  opened_at: Timestamp;
+  ends_at: Timestamp;
+  ended_at: Defaulted<Timestamp | null>;
+}
+
+/** Migration 2390 (ADR 1070): words from a private chat that one of its two sent the business. */
+export interface CoreChatReportTable {
+  id: string;
+  conversation_id: string;
+  person_id: string;
+  user_id: string;
+  reported_by: "person" | "staff";
+  note: Defaulted<string | null>;
+  messages: JsonText;
+  created_at: Timestamp;
+  answered_at: Defaulted<Timestamp | null>;
+  answered_by: Defaulted<string | null>;
 }
 
 /**
@@ -4676,6 +4878,8 @@ export interface CoreOrderLineTable {
   price_id: Defaulted<string | null>;
   lasts_unit: Defaulted<"weeks" | "months" | null>;
   lasts: Defaulted<number | null>;
+  /** Migration 2620 (stage 182): the first day of what it grants, when its buyer picked one. */
+  first_day: Defaulted<string | null>;
 }
 
 /**
@@ -5069,6 +5273,12 @@ export interface CoreSubscriptionCheckoutTable {
   first_until: Defaulted<Timestamp | null>;
   /** Migration 2400 (stage 160): the joining fees agreed. Null: none. */
   fees: Defaulted<string | null>;
+  /** Migration 2410 (stage 161): what leaving takes, a later start and a stop. */
+  leave_terms: Defaulted<string | null>;
+  starts_at: Defaulted<Timestamp | null>;
+  stops_at: Defaulted<Timestamp | null>;
+  /** Migration 2420 (stage 162): what pausing takes. */
+  pause_terms: Defaulted<string | null>;
 }
 
 /** Migration 0530: a subscription the provider runs and the host mirrors. */
@@ -5117,6 +5327,13 @@ export interface CoreSubscriptionTable {
   then_interval_count: Defaulted<number | null>;
   then_plan_id: Defaulted<string | null>;
   then_plan_title: Defaulted<string | null>;
+  /** Migration 2410 (stage 161): what leaving takes, a later start and a stop. */
+  leave_terms: Defaulted<string | null>;
+  starts_at: Defaulted<Timestamp | null>;
+  stops_at: Defaulted<Timestamp | null>;
+  contract_told: Defaulted<Timestamp | null>;
+  /** Migration 2420 (stage 162): what pausing takes. */
+  pause_terms: Defaulted<string | null>;
 }
 
 /**
@@ -5187,6 +5404,99 @@ export interface CoreSubscriptionChangeTable {
   to_interval_count: Defaulted<number | null>;
   to_committed_until: Defaulted<Timestamp | null>;
   part_amount: Defaulted<number | null>;
+  /**
+   * Migration 2600 (stage 180): a pause a suspension asked for, or whose end it moved. The last three are
+   * 2420's too: any new end asked for.
+   */
+  suspended: Defaulted<boolean>;
+  own_until: Defaulted<Timestamp | null>;
+  end_moved_to: Defaulted<Timestamp | null>;
+  move_outcome: Defaulted<"sent" | "pending" | "unknown" | "refused" | null>;
+  approval_id: Defaulted<string | null>;
+  /** Migration 2410 (stage 161): what leaving takes, a later start and a stop. */
+  to_leave_terms: Defaulted<string | null>;
+  to_stops_at: Defaulted<Timestamp | null>;
+  /** Migration 2420 (stage 162): the pausing rules changed to, and what a pause was asked for with. */
+  to_pause_terms: Defaulted<string | null>;
+  pause_fee: Defaulted<string | null>;
+  pause_counts: Defaulted<boolean>;
+  pause_special: Defaulted<string | null>;
+  special_from: Defaulted<Timestamp | null>;
+  counts_until: Defaulted<Timestamp | null>;
+  pause_no_end: Defaulted<boolean>;
+  pause_let_past: Defaulted<string | null>;
+  contract_was: Defaulted<Timestamp | null>;
+  contract_to: Defaulted<Timestamp | null>;
+  release_at: Defaulted<Timestamp | null>;
+  move_keep: Defaulted<string | null>;
+  over_at: Defaulted<Timestamp | null>;
+}
+
+/** Migration 2410 (stage 161, ADR 2211): somebody leaving a subscription, from the day they said so. */
+export interface CoreSubscriptionLeavingTable {
+  id: string;
+  subscription_id: string;
+  person_id: Defaulted<string | null>;
+  state: "asked" | "leaving" | "left" | "kept" | "declined" | "withdrawn";
+  how: "notice" | "contract" | "date" | "stops";
+  asked_at: Timestamp;
+  asked_by: string;
+  why: Defaulted<string | null>;
+  free_reason: Defaulted<string | null>;
+  proof_file: Defaulted<string | null>;
+  ends_at: Defaulted<Timestamp | null>;
+  fee: Defaulted<number>;
+  fee_charge_id: Defaulted<string | null>;
+  decided_by: Defaulted<string | null>;
+  decided_at: Defaulted<Timestamp | null>;
+  answer: Defaulted<string | null>;
+  call_outcome: Defaulted<"sent" | "pending" | "unknown" | "refused" | null>;
+  call_error: Defaulted<string | null>;
+  called_at: Defaulted<Timestamp | null>;
+  closed_at: Defaulted<Timestamp | null>;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+/** Migration 2420 (stage 162, ADR 2224): somebody asking staff for a pause. */
+export interface CoreSubscriptionPauseAskTable {
+  id: string;
+  subscription_id: string;
+  person_id: Defaulted<string | null>;
+  state: "asked" | "agreed" | "declined" | "withdrawn";
+  asked_at: Timestamp;
+  asked_by: string;
+  special_id: Defaulted<string | null>;
+  special_title: Defaulted<string | null>;
+  why: Defaulted<string | null>;
+  proof_file: Defaulted<string | null>;
+  from_day: Defaulted<string | null>;
+  until_day: Defaulted<string | null>;
+  change_id: Defaulted<string | null>;
+  decided_by: Defaulted<string | null>;
+  decided_at: Defaulted<Timestamp | null>;
+  answer: Defaulted<string | null>;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+/** Migration 2410 (stage 161): the host's emails about a subscription's terms. */
+export interface CoreSubscriptionMailTable {
+  id: string;
+  subscription_id: string;
+  person_id: Defaulted<string | null>;
+  what: "joined" | "contract_ends" | "leaving" | "declined" | "pause_agreed" | "pause_declined";
+  about: string;
+  to_address: string;
+  state: "queued" | "sending" | "sent" | "waiting" | "failed" | "cancelled";
+  send_key: string;
+  attempts: Defaulted<number>;
+  next_at: Defaulted<Timestamp | null>;
+  claimed_at: Defaulted<Timestamp | null>;
+  sent_at: Defaulted<Timestamp | null>;
+  pending_action_id: Defaulted<string | null>;
+  error: Defaulted<string | null>;
+  created_at: Timestamp;
 }
 
 /**
@@ -6521,6 +6831,9 @@ export interface CoreDatabase {
   core_subscription_offer: CoreSubscriptionOfferTable;
   core_subscription_grant: CoreSubscriptionGrantTable;
   core_subscription_change: CoreSubscriptionChangeTable;
+  core_subscription_leaving: CoreSubscriptionLeavingTable;
+  core_subscription_pause_ask: CoreSubscriptionPauseAskTable;
+  core_subscription_mail: CoreSubscriptionMailTable;
   core_subscription_cool_off: CoreSubscriptionCoolOffTable;
   core_subscription_cool_off_action: CoreSubscriptionCoolOffActionTable;
   core_sellable_once: CoreSellableOnceTable;
@@ -6643,6 +6956,16 @@ export interface CoreDatabase {
   core_person_stop: CorePersonStopTable;
   core_person_limit: CorePersonLimitTable;
   core_person_stop_mail: CorePersonStopMailTable;
+  core_warning: CoreWarningTable;
+  core_warning_message: CoreWarningMessageTable;
+  core_warning_booking: CoreWarningBookingTable;
+  core_warning_mail: CoreWarningMailTable;
+  core_health_question: CoreHealthQuestionTable;
+  core_health_check: CoreHealthCheckTable;
+  core_health_sent: CoreHealthSentTable;
+  core_health_decision: CoreHealthDecisionTable;
+  core_health_mail: CoreHealthMailTable;
+  core_health_wait: CoreHealthWaitTable;
   core_family_request: CoreFamilyRequestTable;
   core_guardian_signing: CoreGuardianSigningTable;
   core_age_step: CoreAgeStepTable;
@@ -6702,6 +7025,8 @@ export interface CoreDatabase {
   core_identify_lockout: CoreIdentifyLockoutTable;
   core_checklist: CoreChecklistTable;
   core_conversation: CoreConversationTable;
+  core_chat_opening: CoreChatOpeningTable;
+  core_chat_report: CoreChatReportTable;
   core_saved_reply: CoreSavedReplyTable;
   core_checklist_step: CoreChecklistStepTable;
   core_checklist_run: CoreChecklistRunTable;

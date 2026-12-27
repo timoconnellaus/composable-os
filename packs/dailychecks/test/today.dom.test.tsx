@@ -468,7 +468,9 @@ describe("the day as a whole on the web", () => {
     const c = await mount(
       <TodaysChecklists dailychecks={hooksFor({ items: [] }, { pending: true }).hooks} />,
     );
-    expect(c.querySelector('[aria-busy="true"]')?.textContent).toContain("Loading");
+    expect(c.querySelector('[data-slot="page-skeleton"]')?.getAttribute("aria-label")).toContain(
+      "Loading",
+    );
     expect(c.textContent).not.toContain("Nothing is due");
   });
 
@@ -502,7 +504,7 @@ describe("what was written, when the page is left (web)", () => {
     });
     expect(h.refetch).toHaveBeenCalledTimes(1);
     expect(c.querySelectorAll("[data-day-checklist]")).toHaveLength(0);
-    expect(c.textContent).toContain("Loading");
+    expect(c.querySelector('[data-slot="page-skeleton"]')).not.toBeNull();
     await act(async () => read?.());
     expect(c.querySelectorAll("[data-day-checklist]")).toHaveLength(1);
     expect((labelled(c, "Note on Lights on") as HTMLInputElement).value).toBe("");

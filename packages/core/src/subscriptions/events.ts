@@ -12,12 +12,7 @@
 //   - `invoice_paid` with money on it is a paid period: an order born paid (periods.ts).
 //   - A failed renewal and an invoice the provider cannot finalize tell staff once each; a
 //     renewal needing the payer to confirm it keeps the provider's link for the payer.
-import {
-  type CoreDatabase,
-  type CoreSubscriptionCheckoutTable,
-  type CoreSubscriptionTable,
-  flag,
-} from "@composable-os/db";
+import { type CoreDatabase, type CoreSubscriptionTable, flag } from "@composable-os/db";
 import { type Kysely, type Selectable, sql } from "kysely";
 import { guestMinorNotice } from "../agreements/enforce.ts";
 import { NotFoundError } from "../errors.ts";
@@ -52,8 +47,12 @@ import { followDealStart, lookAgainAtFamily } from "./deals.ts";
 import { askEraseEnd, eraseEndFor } from "./erase.ts";
 import { agreedFees } from "./fees.ts";
 import { followSubscriptionGrant } from "./grants.ts";
+import { asWaiting, moveFrom, waited } from "./health-wait.ts";
+import { followLeaving } from "./leaving.ts";
+import { queueSubscriptionMail } from "./leaving-mail.ts";
+import { storedLeaveTerms } from "./leaving-terms.ts";
+import { followPause } from "./pausing.ts";
 import { type PeriodTerms, planPart, recordPaidPeriod } from "./periods.ts";
-import { addLength } from "./terms.ts";
 import { useTrial } from "./trial.ts";
 
 export type SubscriptionRow = Selectable<CoreSubscriptionTable>;
@@ -267,7 +266,10 @@ async function extrasOf(
   invoice: NonNullable<SubscriptionEvent["invoice"]>,
 ) {
   const checkout =
-    checkoutId && invoice.billingReason === "subscription_create"
+    checkoutId &&
+    invoice.billingReason === "subscription_create" &&
+    // One that waited pays them later, as charges on its first payment (health-wait.ts).
+    !(await waited(ctx.db, checkoutId))
       ? await ctx.db
           .selectFrom("core_subscription_checkout")
           .select("fees")
@@ -298,7 +300,8 @@ export async function applySubscriptionEvent(
   event: SubscriptionEvent,
   done: (outcome: string) => void,
 ): Promise<AppliedSubscriptionEvent> {
-  const read = event.subscription;
+  // One that waits until its holder can train is not told as a trial of two years (stage 177).
+  const read = await asWaiting(ctx.db, event.subscription);
   const nothing = (outcome: string): AppliedSubscriptionEvent => {
     done(outcome);
     return { outcome, orderId: null, state: null, confirmation: null };
@@ -315,7 +318,7 @@ export async function applySubscriptionEvent(
   let terms = false;
   let change: ChangeRow | null = null;
   if (!existing) {
-    const made = await createFromCheckout(ctx, event);
+    const made = await createFromCheckout(ctx, event, read);
     if ("refused" in made) {
       // Nothing is made from terms that are not the agreed ones; money paid on them is still an
       // order, for what was paid, flagged (periods.ts).
@@ -399,7 +402,14 @@ export async function applySubscriptionEvent(
         const followed = terms
           ? { row: existing, planChanged: false }
           : followChange(ctx, existing, read, change);
-        row = await moveFromRead(ctx, existing, applied, followed.row, followed.planChanged);
+        const held = await followPause(
+          ctx,
+          existing,
+          applied,
+          change?.kind === "pause" ? change : null,
+          followed.row,
+        );
+        row = await moveFromRead(ctx, existing, applied, held, followed.planChanged);
         moved = true;
       }
     }
@@ -540,39 +550,13 @@ export async function applySubscriptionEvent(
       `subscription.ended_failed:${event.provider}:${row.id}`,
     );
   }
+  // Whoever was leaving has left (ADR 2212), once the provider shows it over.
+  await followLeaving(ctx, row);
   // A cooling off asked for (stage 44 step 7, ADR 0647): once the provider shows it ended, every
   // paid order of it is owed back in this batch, a period paid on it later too.
   await followCoolOff(ctx, row);
   done(outcome);
   return { outcome, orderId, state: orderState, confirmation };
-}
-
-/**
- * The price a new subscription moves to and when (ADR 2111), as agreed at its checkout: counted
- * from its first full payment, which is when its free time or its first part is over.
- */
-function moveFrom(
-  checkout: Selectable<CoreSubscriptionCheckoutTable>,
-  read: ProviderSubscription,
-  now: string,
-): Pick<
-  SubscriptionRow,
-  "moves_at" | "then_price_id" | "then_amount" | "then_interval" | "then_interval_count"
-> {
-  const { moves_after: count, moves_after_unit: unit } = checkout;
-  if (!count || !unit) return NO_MOVE;
-  const start = read.trialEnd ?? checkout.first_until ?? read.currentPeriodStart ?? now;
-  return {
-    moves_at: addLength(
-      start,
-      { unit, count },
-      { interval: checkout.interval, count: checkout.interval_count },
-    ),
-    then_price_id: checkout.then_price_id,
-    then_amount: checkout.then_amount,
-    then_interval: checkout.then_interval,
-    then_interval_count: checkout.then_interval_count,
-  };
 }
 
 /**
@@ -583,8 +567,8 @@ function moveFrom(
 async function createFromCheckout(
   ctx: HandlerContext,
   event: SubscriptionEvent,
+  read: ProviderSubscription & { waits?: true },
 ): Promise<{ row: SubscriptionRow } | { refused: string; terms?: PeriodTerms }> {
-  const read = event.subscription;
   const checkout = read.subscriptionId
     ? await ctx.db
         .selectFrom("core_subscription_checkout")
@@ -616,6 +600,7 @@ async function createFromCheckout(
       cancelAtPeriodEnd: read.cancelAtPeriodEnd,
       cancelAt: read.cancelAt,
       currentPeriodEnd: read.currentPeriodEnd,
+      waits: read.waits,
     });
     const asked = when
       ? await askEraseEnd(ctx, { id: checkout.id, provider: event.provider, ref: read.ref }, when)
@@ -661,9 +646,15 @@ async function createFromCheckout(
     interval_count: checkout.interval_count,
     price_id: checkout.price_id,
     committed_until: checkout.committed_until,
-    ...moveFrom(checkout, read, ctx.now),
+    // Counted from the day it starts, when that is not known yet (health-wait.ts).
+    ...(read.waits ? NO_MOVE : moveFrom(checkout, read, ctx.now)),
     then_plan_id: null,
     then_plan_title: null,
+    leave_terms: checkout.leave_terms,
+    pause_terms: checkout.pause_terms,
+    starts_at: checkout.starts_at,
+    stops_at: checkout.stops_at,
+    contract_told: null,
     tax_code: checkout.tax_code,
     state: "incomplete",
     provider: event.provider,
@@ -732,9 +723,19 @@ async function createFromCheckout(
   await guestMinorNotice(ctx, { subscriptionCheckout: checkout.id }, checkout.holder_person_id);
   await followSubscriptionGrant(ctx, row);
   await followDealStart(ctx, row);
-  await trialConfirmed(ctx, row);
+  await trialConfirmed(ctx, read.waits ? { ...row, trial_end: ctx.now } : row);
+  // Joined on terms of their own: a copy of them (ADR 2215).
+  if (row.leave_terms && row.state !== "incomplete" && copyOfTerms(row)) {
+    await queueSubscriptionMail(ctx, row, "joined", row.id);
+  }
   if (checkout.offer_id) await offerConfirmed(ctx, checkout.offer_id, checkout.trial_end, row);
   return { row };
+}
+
+/** Whether there is anything to send a copy of: a contract, notice or a later start. */
+function copyOfTerms(row: SubscriptionRow): boolean {
+  const terms = storedLeaveTerms(row.leave_terms);
+  return Boolean(row.committed_until || row.starts_at || terms?.notice);
 }
 
 /**

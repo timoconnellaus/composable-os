@@ -416,6 +416,14 @@ const REFUSALS: Refusal[] = [
         reason: "conversation_changed",
       }),
   },
+  // A private chat's message (migration 2390) that is not private to its account, or on a record.
+  {
+    rules: ["core_activity_direct"],
+    refuse: () =>
+      new ConflictError("A private chat's messages stay between its two people", {
+        reason: "chat_private",
+      }),
+  },
   {
     rules: ["core_saved_reply_stale"],
     refuse: () =>
@@ -1500,6 +1508,16 @@ const REFUSALS: Refusal[] = [
     unique: ["core_person_link"],
     refuse: () => new ConflictError("These two are already linked.", { rule: "person_link" }),
   },
+  // Two calls charging one occasion at once (ADR 2222): a pause ended on the phone and the website
+  // together. The other one charged it, so read again, there is nothing left to.
+  {
+    unique: ["core_pending_charge(occasion)"],
+    refuse: () =>
+      new ConflictError("This was being done already. Look at it again.", {
+        rule: "charged_meanwhile",
+        reason: "charged_meanwhile",
+      }),
+  },
   // Two series runs making one date at once (migration 0560, ADR 0500): the other one made it.
   {
     unique: ["core_recurrence_occurrence"],
@@ -1539,6 +1557,9 @@ export interface AllowanceRefusalDetails {
   uses?: number;
   used?: number;
   at?: string;
+  /** The holder's own title, and for `not_covered` what on sale does cover it (ADR 2423). */
+  title?: string;
+  covers?: string[];
   /** What a member could buy that works there (`not_at_location`). */
   plans?: { object: string; id: string; title: string }[];
 }
@@ -1548,6 +1569,9 @@ const ALLOWANCE_MESSAGES = ALLOWANCE_REASON_WORDS;
 /** The message for an allowance refusal, with the numbers when it has them. */
 export function allowanceMessage(details: AllowanceRefusalDetails): string {
   const base = ALLOWANCE_MESSAGES[details.reason] ?? "The allowance refused this";
+  if (details.reason === "not_covered" && details.title && details.covers?.length) {
+    return `${details.title} does not cover this. What does: ${details.covers.join(", ")}`;
+  }
   return details.reason === "no_uses_left" && details.uses !== undefined
     ? `${base}: ${details.used ?? details.uses} of ${details.uses} spent`
     : details.plans?.length

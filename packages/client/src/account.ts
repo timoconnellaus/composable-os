@@ -301,7 +301,7 @@ export interface DeletePreview {
       id: string;
       title: string;
       state: string;
-      why: "end_date_later" | "state" | "more";
+      why: "end_date_later" | "state" | "more" | "terms";
     }[];
     dependantsWithoutGuardian: number;
   };
@@ -578,6 +578,8 @@ export const BASE_SECTIONS = [
   { key: "orders", label: "Orders", order: 60 },
   // In the product's words from the host ("Gym credit"); shown only once the host lists it.
   { key: "credit", label: "Credit", order: 65 },
+  // Only for someone who was given one, or whose child was.
+  { key: "warnings", label: "Warnings", order: 67 },
   { key: "agreements", label: "Agreements", order: 70 },
   // Where the business asks about photos or whom to call; the host words it.
   { key: "care", label: "Photos and emergencies", order: 75 },
@@ -592,10 +594,10 @@ export const BASE_SECTIONS = [
 
 /**
  * The base sections not every customer has: nothing shows one before the host lists it
- * (`me.portal`). Credit is for someone who has some, or where there are gift cards; the calendar's
- * two are for a business whose packs have things to book.
+ * (`me.portal`). Credit is for someone who has some, or where there are gift cards; warnings for
+ * someone who was given one; the calendar's two are for a business whose packs have things to book.
  */
-const WHEN_LISTED = ["payment", "credit", "calendar", "calendarLink", "care"];
+const WHEN_LISTED = ["payment", "credit", "warnings", "calendar", "calendarLink", "care"];
 
 export type BaseSectionKey = (typeof BASE_SECTIONS)[number]["key"];
 
@@ -801,6 +803,9 @@ const paidEvery = (sub: { interval: PaidEvery["interval"]; intervalCount: number
   count: sub.intervalCount,
 });
 
+/** A subscription whose first payment waits until its holder can train (ADR 2373). */
+export const NOT_STARTED_WORDS = "Not started yet: nothing is charged until training can start";
+
 /**
  * What a subscription's state means to its payer, in words, from what the host reports. Display
  * only: whether it gives access is the host's (the seam), never worked out from this.
@@ -810,6 +815,8 @@ export function subscriptionStatus(sub: AccountSubscription, locale?: string): s
   const ends = sub.cancelAtPeriodEnd ? sub.currentPeriodEnd : sub.cancelAt;
   switch (sub.state) {
     case "trialing":
+      // Waiting for staff to say they can train (stage 177): the host gives it no date yet.
+      if (!(ends ?? sub.trialEnd ?? sub.currentPeriodEnd)) return NOT_STARTED_WORDS;
       return ends
         ? `Free, ending on ${day(ends)}: nothing will be charged`
         : `Free until ${day(sub.trialEnd ?? sub.currentPeriodEnd)}, then charged ${eachWords(paidEvery(sub))}`;
@@ -871,19 +878,28 @@ const ASKED_WORDS = {
   resume: {
     sent: "Asked to keep it going. It shows here once the payment provider confirms.",
     pending:
-      "Your request to keep it going is waiting for the business to approve it. Until then it still ends when the period does.",
+      "Your request to keep it going is waiting for the business to approve it. Until then it still ends.",
     unknown:
       "We asked the payment provider to keep it going and did not hear back. If it still shows as ending here, try again.",
     refused:
-      "The payment provider refused to keep it going, so it still ends when the period does. Try again, or contact the business.",
-    denied:
-      "This can't be kept going from here, so it still ends when the period does. Contact the business.",
+      "The payment provider refused to keep it going, so it still ends. Try again, or contact the business.",
+    denied: "This can't be kept going from here, so it still ends. Contact the business.",
   },
 } as const;
 
 /** What came of `subscription.cancel` or `subscription.resume`, in words. */
 export function askedWords(act: "cancel" | "resume", answer: unknown): string {
-  const asked = (answer as { asked?: unknown } | null | undefined)?.asked;
+  const { asked, state, lastDay } = (answer ?? {}) as Record<string, unknown>;
+  if (act === "cancel" && state === "asked") {
+    return "Asked to cancel. The business answers first, so it carries on until then. They will email you.";
+  }
+  if (act === "cancel" && typeof lastDay === "string" && asked !== "pending") {
+    const day = accountDay(lastDay);
+    // The host keeps the last day and asks for it again until the provider has it.
+    return asked === "unknown" || asked === "refused"
+      ? `Asked to cancel. Your last day is ${day}, but the payment provider has not confirmed it yet, so we keep asking. If you are charged after that day, contact the business.`
+      : `Asked to cancel. Your last day is ${day}. It shows here once the payment provider confirms.`;
+  }
   // A host from before `asked` says only that it was asked.
   return ASKED_WORDS[act][asked === "pending" || asked === "unknown" ? asked : "sent"];
 }
@@ -1288,6 +1304,8 @@ export function deleteErrorWords(error: unknown): string {
       return `Your account was not deleted. We could not confirm that a subscription you pay for will end. ${OTHERS_MAY_END} Try again later, or contact the business.`;
     case "cooling_off_unconfirmed":
       return "Your account can't be deleted yet. Cooling off on a subscription you pay for is not confirmed, so that subscription may still charge you. Try again later, or contact the business.";
+    case "leaving_unconfirmed":
+      return "Your account can't be deleted yet. The payment provider has not confirmed that a subscription you are leaving will end, so it may still charge you. Try again later, or contact the business.";
     case "policy_denied":
       return `Your account was not deleted. A subscription you pay for can't be ended here. ${OTHERS_MAY_END} Contact the business.`;
     default:
@@ -1346,7 +1364,9 @@ export function deletePreviewWords(
         ? `${sub.title}: it has an end date set later, and may charge until the business ends it`
         : sub.why === "state"
           ? `${sub.title}: it cannot be ended this way now, and may charge until the business ends it`
-          : `${sub.title}: the business ends it, and it may charge until then`,
+          : sub.why === "terms"
+            ? `${sub.title}: it has notice or a contract, so deleting your account doesn't end it. Cancel it first in Membership`
+            : `${sub.title}: the business ends it, and it may charge until then`,
     );
   }
   if (staff.dependantsWithoutGuardian) {
