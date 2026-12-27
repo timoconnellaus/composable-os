@@ -198,6 +198,9 @@ export const classOutput = z.object({
       "Nobody books it themselves: they ask for a place (askPlace) and staff say yes or no",
     ),
   asked: askOf,
+  turnUp: z
+    .boolean()
+    .describe("Nobody books it: whoever comes is ticked in when they arrive (stage 173)"),
   cancelBy: z
     .string()
     .nullable()
@@ -487,6 +490,7 @@ export async function describeClasses(
     const usual = text(v.usualStaffMember);
     const cancelled = text(v.state) === "cancelled";
     const mode = onlineMode(v, types.get(text(v.classType) ?? ""));
+    const turnUp = flag(types.get(text(v.classType) ?? "")?.turnUp);
     const { link, ...counts } = await placesOf(ctx, klass.id);
     out.push({
       id: klass.id,
@@ -507,7 +511,9 @@ export async function describeClasses(
         : null,
       notes: text(v.notes),
       ...counts,
-      opensAt: entries.get(klass.id)?.opensAt ?? null,
+      // Nobody books one people just turn up to, so nobody waits for it to open.
+      opensAt: turnUp ? null : (entries.get(klass.id)?.opensAt ?? null),
+      turnUp,
       state: cancelled ? "cancelled" : "scheduled",
       running:
         !cancelled &&

@@ -291,7 +291,11 @@ describe("places kept for staff", () => {
     const type = await classType({ staffPlaces: 1, staffPlacesMinutes: 60 });
     const start = inMinutes(6 * 60);
     const k = await klass(type, start, { places: 2 });
-    const [a, b, c] = (await people(3)) as [CustomerPrincipal, CustomerPrincipal, CustomerPrincipal];
+    const [a, b, c] = (await people(3)) as [
+      CustomerPrincipal,
+      CustomerPrincipal,
+      CustomerPrincipal,
+    ];
     expect((await book(a, k)).result).toBe("booked");
     expect((await book(b, k)).result).toBe("waiting");
     expect((await bookFor(c, k)).result).toBe("booked");

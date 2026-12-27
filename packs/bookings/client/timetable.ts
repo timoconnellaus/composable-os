@@ -324,7 +324,11 @@ export function classLine(klass: TimetableClass): string {
   return [
     coachOf(klass),
     klass.ages,
-    klass.running ? t("gym.classes.onNow") : opensLabel(klass) || placesPart(klass),
+    klass.running
+      ? t("gym.classes.onNow")
+      : klass.turnUp
+        ? t("gym.classes.turnUp")
+        : opensLabel(klass) || placesPart(klass),
     onlinePart(klass),
   ]
     .filter(Boolean)
@@ -442,6 +446,12 @@ export function classFacts(
     link();
     about();
     add(t("gym.bookings.cancelForFree"), cancelByLabel(booking));
+    return facts;
+  }
+  if (klass.turnUp) {
+    add(t("gym.classes.booking"), t("gym.classes.turnUp"));
+    link();
+    about();
     return facts;
   }
   // How many are left is the business's to say, or not.

@@ -252,6 +252,8 @@ export function classRow(
           said: `${t("gym.needs.ask")}: ${name}, ${when}`,
         }),
       ];
+    } else if (way?.kind === "turnUp") {
+      // Nobody books it: its line says so, and there is nothing to press.
     } else if (way) {
       // They asked, and the answer was no: its own page says so.
     } else if (klass.places.status === "sold_out") {
@@ -295,6 +297,8 @@ function wayFoot(
           return go ? [main(place.key, place.label, go)] : [];
         }),
       };
+    case "turnUp":
+      return { line: t("gym.classes.turnUpLine"), actions: [] };
     case "ask":
       return {
         line: t("gym.needs.askLine"),

@@ -59,6 +59,19 @@ describe("a class on the timetable", () => {
     }
   });
 
+  it("one people just turn up to says so, and has nothing to press", () => {
+    const nobodyBooks = { ...open, turnUp: true };
+    const row = classRow(nobodyBooks, data, on);
+    expect(row.line).toContain("Just turn up");
+    expect(row.line).not.toContain("left");
+    expect(row.actions).toEqual([]);
+    const page = openedClass(nobodyBooks, data, {}, on);
+    expect(page.facts).toContainEqual({ label: "Booking", value: "Just turn up" });
+    expect(page.facts.map((fact) => fact.label)).not.toContain("Places left");
+    expect(page.line).toBe("No booking needed. Just turn up, and we tick you in.");
+    expect(page.actions).toEqual([]);
+  });
+
   it("somebody without what it needs is told what, and where to get it", () => {
     const needs = {
       words: "Needs Barbell Basics",

@@ -25,6 +25,7 @@ import {
   refreshSchemaRegistry,
   runMissesDue,
   runRepeatsDue,
+  runTimedMovesDue,
   runWaitlistDue,
 } from "@composable-os/core";
 import { flag } from "@composable-os/db";
@@ -60,6 +61,7 @@ const AUTOMATIONS = [
   "classCancelled",
   "missSettled",
   "classReminder",
+  "placeGivenAway",
   "dropInOrder",
   "oneToOneBooked",
   "oneToOneCancelled",
@@ -864,6 +866,50 @@ describe("the reminder (criterion 13)", () => {
     expect(await runsFor("classReminder", k)).toEqual([]);
     await runMomentDateRelative(env, new Date(startsAt - 59 * MINUTE));
     await finished("classReminder", k);
+  });
+});
+
+describe("a place given away (stage 173)", { timeout: 60_000 }, () => {
+  const settings = (values: Record<string, unknown>) =>
+    run("extensionSettings.update", { extension: "bookings", values }, staff());
+
+  it("the reminder says by when to check in; the place goes then, and they are told once", async () => {
+    await settings({ giveAwayMinutes: 5 });
+    try {
+      const who = await member("given");
+      await givePass(who.personId);
+      const k = await klass(type, 2 * HOUR);
+      const startsAt = Date.parse(String((await get(CLASS, k)).startsAt));
+      const { bookingId } = await book(who, k);
+      await mailsOnce(who.email, 1);
+      await runMomentDateRelative(env, new Date(startsAt - 180 * MINUTE));
+      await finished("classReminder", k);
+      const [, reminder] = await mailsOnce(who.email, 2);
+      const by = new Date(startsAt - 5 * MINUTE).toISOString();
+      expect(reminder?.text).toContain(formatClock(by, ZONE));
+      expect(reminder?.text).toMatch(
+        /Check in by .+\. After that your place goes to someone else\./,
+      );
+
+      const events: EventSink = {
+        ...sink,
+        statements: (to, messages) => sink.statements(to, messages, new Date().toISOString()),
+      };
+      const at = (before: number) => ({
+        clock: () => new Date(startsAt - before * MINUTE),
+        events,
+      });
+      await runTimedMovesDue(db, at(6));
+      expect((await get(BOOKING, bookingId as string)).state).toBe("booked");
+      await runTimedMovesDue(db, at(5));
+      await runTimedMovesDue(db, at(4));
+      await finished("placeGivenAway", bookingId as string);
+      const mails = await mailsOnce(who.email, 3);
+      expect(mails[2]?.subject).toMatch(/^Your place was given away: /);
+      expect(mails[2]?.text).not.toContain("no-show");
+    } finally {
+      await settings({ giveAwayMinutes: null });
+    }
   });
 });
 

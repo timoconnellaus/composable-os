@@ -201,6 +201,13 @@ describe("a walk-in", () => {
       expect(await roll(k)).toEqual([]);
       const open = await klass(await classType({ turnUp: true }), inMinutes(20));
       expect((await book(who, open)).result).toBe("refused");
+      // Their own timetable says so, so nothing offers to book it.
+      const { class: shown } = await run<{ class: { turnUp: boolean; opensAt: string | null } }>(
+        "x.bookings.classGet",
+        { classId: open },
+        as(who),
+      );
+      expect(shown).toMatchObject({ turnUp: true, opensAt: null });
       expect(await bookFor(who, open, { walkIn: true })).toMatchObject({
         result: "booked",
         ticked: true,
@@ -307,7 +314,11 @@ describe("a class's list", () => {
       [fresh, 30],
       [kid, 8],
     ] as const) {
-      await run("person.birthDate.set", { personId: who.personId, birthDate: born(years) }, staff());
+      await run(
+        "person.birthDate.set",
+        { personId: who.personId, birthDate: born(years) },
+        staff(),
+      );
     }
     // They have been: ticked in to another class.
     await tool("markAttended", { bookingId: (await book(old, before)).bookingId });

@@ -822,6 +822,7 @@ describe("bookings pack (test host)", () => {
         ages: null,
         needs: null,
         askFirst: false,
+        turnUp: false,
         asked: null,
         startsAt: CLASS.startsAt,
         endsAt: CLASS.endsAt,

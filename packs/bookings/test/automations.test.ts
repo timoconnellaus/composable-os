@@ -730,7 +730,7 @@ describe("before a class, by itself (stage 173)", () => {
   ])("tells whoever lost their place, and whether it counts (%s)", async (state, counts) => {
     const h = host({ "bookings.class": [CLASS], "bookings.booking": [booking({ state })] });
     const run = await h.runAutomation("placeGivenAway", {
-      record: { object: "bookings.booking", id: "bkg_1", data: booking({ state }) },
+      record: { object: "bookings.booking", id: "bkg_1" },
       change: { action: "updated", diff: { state: { before: "booked", after: state } } },
     });
     expect(run.undeclared).toEqual([]);
@@ -744,8 +744,8 @@ describe("before a class, by itself (stage 173)", () => {
       "bookings.class": [CLASS],
       "bookings.booking": [booking({ state: "attended" })],
     });
-    const run = await h.runAutomation("placeGivenAway", {
-      record: { object: "bookings.booking", id: "bkg_1", data: booking({ state: "given_away" }) },
+    await h.runAutomation("placeGivenAway", {
+      record: { object: "bookings.booking", id: "bkg_1" },
       change: { action: "updated", diff: { state: { before: "booked", after: "given_away" } } },
     });
     expect(asked(h)).toEqual([]);
