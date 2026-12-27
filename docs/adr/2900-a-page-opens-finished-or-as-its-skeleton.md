@@ -58,6 +58,11 @@ pack's screen had the same fault.
 9. **A link in a pack's screen is one of the app's.** A block draws a plain `<a href>`, as it knows
    no router. The app wraps the screen (`InAppLinks`): a link to a page of the staff app fetches it
    on hover or focus, and opens it without loading the app again.
+10. **The members' website and the phone apps draw the same skeletons.** A website's block uses
+    `ui-page-skeleton`; a phone's uses `PageSkeleton` in `native-base`, the only one there, with the
+    shapes a phone has (`list`, `feed`, `cards`, `record`, `form`, `calendar`). The website
+    template fetches a page's code on hover; its data is each site's own to fetch. A phone has no
+    hover.
 
 ## Consequences
 
