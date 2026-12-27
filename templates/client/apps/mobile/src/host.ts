@@ -16,6 +16,7 @@ import {
   ApiError,
   createPhotoUpload,
   type FetchLike,
+  type PhotosHost,
   startBrowserSignIn,
   type TokenStore,
   tokenSession,
@@ -85,6 +86,8 @@ export function hostSession(options: HostOptions) {
 
   return {
     api,
+    /** Where members' photos are, and what they are asked for with (`createPhotosHooks`). */
+    photos: { baseUrl: base, headers } satisfies PhotosHost,
     /** The session's headers, for a file the app fetches or sends itself. */
     headers,
     /** Sends one photo or private file (createPhotoUpload). */

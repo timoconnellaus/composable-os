@@ -6,6 +6,8 @@ import {
 import { CommunityFeed } from "../../../packs/community/blocks/community-native-feed/feed-screen.tsx";
 import { fakeClient, react } from "../src/fake.ts";
 import { blocked, comments, feed, groups } from "./data/community.ts";
+import { pictureUrl } from "./data/content.ts";
+import { photos } from "./data/photos.ts";
 
 const community = createCommunityHooks(
   react,
@@ -20,5 +22,14 @@ const community = createCommunityHooks(
 );
 
 export default function Preview() {
-  return <CommunityFeed community={community} zone="Europe/London" locale="en-GB" />;
+  return (
+    <CommunityFeed
+      community={community}
+      photos={photos}
+      mediaUrl={pictureUrl}
+      openNews={() => undefined}
+      zone="Europe/London"
+      locale="en-GB"
+    />
+  );
 }
