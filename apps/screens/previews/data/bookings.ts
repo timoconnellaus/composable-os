@@ -108,6 +108,43 @@ export const placeAsks: Out<"x.bookings.placeAsks"> = {
   ],
 };
 
+/** A class with too few people that waits for somebody to decide (stage 173). */
+export const smallClasses: Out<"x.bookings.smallClasses"> = {
+  classes: [
+    {
+      id: "cls_5",
+      title: "Mobility",
+      startsAt: at("11:30"),
+      timeZone: TIME_ZONE,
+      has: 1,
+      needs: 3,
+    },
+  ],
+};
+
+/** Who has a plan and has not been in for a while. */
+export const stoppedComing: Out<"x.bookings.stoppedComing"> = {
+  days: 10,
+  people: [
+    {
+      personId: "p_8",
+      name: "Tara Quinn",
+      days: 19,
+      since: at("17:30", "2026-02-11"),
+      never: false,
+      plan: "Unlimited",
+    },
+    {
+      personId: "p_9",
+      name: "Jonah Reid",
+      days: 11,
+      since: at("09:00", "2026-02-19"),
+      never: true,
+      plan: "Two a week",
+    },
+  ],
+};
+
 /** What a class type or a one to one can need first. */
 export const needsLists: Out<"needs.choices"> = {
   lists: [
@@ -159,6 +196,7 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       gear: [],
       marks: PLAIN,
       group: null,
+      goneAt: null,
       missing: false,
     },
     {
@@ -177,6 +215,7 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       gear: [],
       marks: { ...PLAIN, birthday: true },
       group: null,
+      goneAt: null,
       missing: false,
     },
     {
@@ -195,6 +234,7 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       gear: [{ item: "gear_socks", name: "Grip socks", must: true, way: "borrow" }],
       marks: { ...PLAIN, owes: true },
       group: null,
+      goneAt: null,
       missing: false,
     },
     {
@@ -213,6 +253,7 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       gear: [{ item: "gear_socks", name: "Grip socks", must: true, way: "buy" }],
       marks: { ...PLAIN, firstTime: true },
       group: null,
+      goneAt: null,
       missing: true,
     },
     {
@@ -231,6 +272,7 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       gear: [],
       marks: PLAIN,
       group: null,
+      goneAt: null,
       missing: false,
     },
     {
@@ -249,10 +291,31 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       gear: [],
       marks: PLAIN,
       group: null,
+      goneAt: null,
+      missing: false,
+    },
+    {
+      id: "bk_7",
+      person: person("p_7", "Dev Anand"),
+      state: "given_away",
+      markedAt: null,
+      markedBy: null,
+      promotedAt: null,
+      healthNote: false,
+      healthLine: null,
+      online: false,
+      onHold: false,
+      waitlist: null,
+      passedOver: null,
+      gear: [],
+      marks: PLAIN,
+      group: null,
+      goneAt: at("06:25"),
       missing: false,
     },
   ],
   gearLine: "1 to borrow, 1 to buy",
+  walkIns: true,
 };
 
 // --- The member's week (the timetable, the drop-in) ------------------------------------------------

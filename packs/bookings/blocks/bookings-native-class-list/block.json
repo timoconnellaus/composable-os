@@ -7,11 +7,13 @@
     "x.bookings.roster",
     "x.bookings.markAttended",
     "x.bookings.undoAttended",
-    "x.bookings.markNoShow"
+    "x.bookings.markNoShow",
+    "x.bookings.letBackIn"
   ],
   "files": ["class-list-screen.tsx", "LICENSE"],
   "dependsOn": ["native-base"],
   "packages": {
+    "@composable-os/client": "*",
     "@composable-os/pack-bookings": "*"
   },
   "noPurchase": true

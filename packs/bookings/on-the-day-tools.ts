@@ -8,7 +8,7 @@ import {
   OpsCallError,
   z,
 } from "@composable-os/sdk";
-import { smallOf } from "./class-day.ts";
+import { smallOf } from "./ahead.ts";
 import { GIVEN_AWAY, NO_SHOW_GIVEN } from "./on-the-day.ts";
 import {
   BOOKING,

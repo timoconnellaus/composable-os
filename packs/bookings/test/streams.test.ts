@@ -95,6 +95,8 @@ function host(records: Record<string, Row[]> = RECORDS) {
       "capacity.get": () => ({ status: "available", available: 14, places: 14 }),
       "capacity.entry": () => ({ entries: [] }),
       "openingHours.day.get": hoursOf,
+      "capacity.kept": () => ({ items: [] }),
+      "state.ahead": () => ({ items: [] }),
     },
   });
 }
@@ -142,6 +144,7 @@ describe("streams (test host)", () => {
         "agesIn",
         "needs",
         "askFirst",
+        "turnUp",
       ],
       when: [
         { field: "staffOnly", is: false },
@@ -162,6 +165,7 @@ describe("streams (test host)", () => {
         "agesIn",
         "needs",
         "askFirst",
+        "turnUp",
       ],
     });
   });

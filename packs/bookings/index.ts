@@ -3041,7 +3041,7 @@ export default defineExtension({
       object: "bookings.booking",
       filter: {
         and: [
-          { field: "state", op: "eq", value: "no_show" },
+          { field: "state", op: "in", value: ["no_show", NO_SHOW_GIVEN] },
           { field: "updatedAt", op: "gte", value: { $relative: "startOfMonth" } },
         ],
       },
@@ -3803,6 +3803,7 @@ export default defineExtension({
       skeleton: "list",
       place: { key: "bookings", order: 20 },
       opens: ["roster", "markAttended"],
+      usesIfInstalled: ["levels"],
       record: { object: "bookings.class", as: "classId", tab: "bookings" },
     },
     // The late cancels and no-shows of the last days, to let someone off (stage 164).
@@ -3865,6 +3866,26 @@ export default defineExtension({
       skeleton: "list",
       onToday: { lead: true, order: 5 },
       opens: ["placeAsks", "answerPlace"],
+    },
+    // A class with too few people that staff decide on (stage 173): Keep it, or Call it off.
+    small: {
+      label: "Too few booked",
+      block: "bookings-today",
+      export: "TodaySmallClasses",
+      width: "standard",
+      skeleton: "list",
+      onToday: { lead: true, order: 4 },
+      opens: ["smallClasses", "keepClass", "cancelClass"],
+    },
+    // Who has a plan and has stopped coming (stage 173), until somebody has dealt with it.
+    stopped: {
+      label: "Stopped coming",
+      block: "bookings-today",
+      export: "TodayStoppedComing",
+      width: "standard",
+      skeleton: "list",
+      onToday: { lead: false, order: 40 },
+      opens: ["stoppedComing", "stoppedDone"],
     },
     // A person's own one to ones on a day, on their phone (stage 152): open one, mark it done or
     // not come, book the next.

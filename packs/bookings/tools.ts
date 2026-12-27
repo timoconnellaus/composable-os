@@ -86,6 +86,7 @@ export interface RecordShape {
   title?: string | null;
   values: Record<string, unknown>;
   createdAt?: string | null;
+  updatedAt?: string | null;
 }
 
 export interface ListShape {
@@ -4224,6 +4225,8 @@ const STATE_WORDS: Record<string, string> = {
   [GIVEN_AWAY]: "without a place: it went to someone else",
   [NO_SHOW_GIVEN]: "marked as not come, and the place went to someone else",
 };
+/** Of a booking whose place went to someone else because they had not come. */
+const GONE = new Set([GIVEN_AWAY, NO_SHOW_GIVEN]);
 const words = (state: string | null) => STATE_WORDS[state ?? ""] ?? state ?? "unknown";
 
 const sameMoment = (a: string, b: string | null) => b !== null && Date.parse(a) === Date.parse(b);
@@ -4532,9 +4535,14 @@ export const roster = defineTool({
         missing,
         marks: marksOut,
         group: groupOut,
+        goneAt: z
+          .string()
+          .nullable()
+          .describe("Of one whose place was given away because they had not come: when it went"),
       }),
     ),
     gearLine: gearLine,
+    walkIns: z.boolean().describe("Whether somebody not booked may be added as they walk in"),
   }),
   risk: "read",
   permission: "bookings:staffmember",
@@ -4543,11 +4551,12 @@ export const roster = defineTool({
   async handler(input, ctx) {
     const { klass, bookings, names } = await listOf(ctx, input.classId);
     ctx.live.watch(BOOKING, "class", klass.id);
-    const [notes, held, { words: needs, without }, marks] = await Promise.all([
+    const [notes, held, { words: needs, without }, marks, walkIns] = await Promise.all([
       healthNotesOf(ctx, klass.id, names),
       onHoldOf(ctx, names),
       missingOf(ctx, klass, names),
       marksOf(ctx, klass, names.size > 0),
+      klass.day.turnUp || takesWalkIns(ctx, klass.id),
     ]);
     return {
       class: klass,
@@ -4574,9 +4583,11 @@ export const roster = defineTool({
           missing: personId !== null && without.has(personId),
           marks: marks(personId),
           group: text(booking.values.group),
+          goneAt: GONE.has(text(booking.values.state) ?? "") ? (booking.updatedAt ?? null) : null,
         };
       }),
       gearLine: gearLineOf(bookings),
+      walkIns,
     };
   },
 });

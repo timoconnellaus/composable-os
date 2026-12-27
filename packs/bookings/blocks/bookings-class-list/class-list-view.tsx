@@ -1,9 +1,15 @@
-// "Health note" and the line under the name: .kim/mockups/gym/health-holds (letter-5).
+// "Health note" and the line under the name: .kim/mockups/gym/health-holds (letter-5). The list on
+// the class's own day, its count, who is not here yet and a place given away:
+// .kim/mockups/gym/classes (desk.js, "roll" to "roll-5").
 import { t } from "@composable-os/pack-bookings/messages";
-import type { ComponentProps } from "react";
+import { PlusIcon } from "lucide-react";
+import type { ComponentProps, ReactNode } from "react";
+import { Alert, AlertDescription } from "../ui-alert/alert.tsx";
+import { Avatar, AvatarFallback, AvatarImage } from "../ui-avatar/avatar.tsx";
 import { Badge } from "../ui-badge/badge.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { Checkbox } from "../ui-checkbox/checkbox.tsx";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldDescription, FieldLabel } from "../ui-field/field.tsx";
 import { PageBack, PageBackMark, PageHeader } from "../ui-page-layout/page-layout.tsx";
 import { QueueGroup, WorkRow } from "../ui-queue/queue.tsx";
@@ -43,6 +49,23 @@ export interface ClassListViewField {
   /** Said beside the name, with the line written for coaches under it, never an answer (stage 177). */
   healthNote?: boolean;
   healthLine?: string;
+  /** Their picture; without one, their initials. */
+  photo?: string | null;
+  /** What staff want to know as somebody walks in (stage 173). */
+  firstTime?: boolean;
+  birthday?: boolean;
+  owes?: boolean;
+  /** Their group or lane, for this class. */
+  group?: string | null;
+}
+
+/** Somebody whose place was given away because they had not come (stage 173). */
+export interface ClassListViewAway {
+  id: string;
+  name: string;
+  photo?: string | null;
+  line: string;
+  letInPress?: Partial<ComponentProps<typeof Button>>;
 }
 
 export interface ClassListViewProps {
@@ -56,6 +79,49 @@ export interface ClassListViewProps {
   queueGroups: ClassListViewQueueGroup[];
   fields: ClassListViewField[];
   pageHeaderHref?: ComponentProps<typeof PageBack>["href"];
+  /** How many are here, as the drawing says it: "4 of 6 here". */
+  hereCount?: string;
+  /** Adds someone who is here and not on the list; without it nobody may. */
+  addPress?: Partial<ComponentProps<typeof Button>> & { label: string };
+  /** Sorts who is here into groups or lanes. */
+  groupsPress?: Partial<ComponentProps<typeof Button>>;
+  /** What stands over the list: ticks not sent yet, too many for the class. */
+  notes?: { id: string; words: string }[];
+  /** What the list says while nobody is on it. */
+  emptyList?: { title: string; line: string };
+  away?: ClassListViewAway[];
+  /** Drawn over the list while people are sorted into groups. */
+  sorting?: ReactNode;
+}
+
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
+
+function Face({ name, photo }: { name: string; photo?: string | null | undefined }) {
+  return (
+    <Avatar size="lg" aria-hidden="true">
+      {photo ? <AvatarImage src={photo} alt="" className="object-cover" /> : null}
+      <AvatarFallback>{initials(name)}</AvatarFallback>
+    </Avatar>
+  );
+}
+
+/** The people of one group under each other, or everyone where there are no groups. */
+function byGroup(fields: ClassListViewField[]): { group: string | null; list: typeof fields }[] {
+  const names = [...new Set(fields.flatMap((field) => (field.group ? [field.group] : [])))].sort(
+    (a, b) => a.localeCompare(b, undefined, { numeric: true }),
+  );
+  if (!names.length) return [{ group: null, list: fields }];
+  const none = fields.filter((field) => !field.group);
+  return [
+    ...names.map((group) => ({ group, list: fields.filter((field) => field.group === group) })),
+    ...(none.length ? [{ group: t("gym.roll.noGroup"), list: none }] : []),
+  ];
 }
 
 /** What staff see beside a name: on hold and never why, what they are missing, and a health note. */
@@ -63,9 +129,30 @@ function Marks({
   onHold,
   missing,
   healthNote,
-}: Pick<ClassListViewField, "onHold" | "missing" | "healthNote">) {
+  firstTime,
+  birthday,
+  owes,
+}: Pick<
+  ClassListViewField,
+  "onHold" | "missing" | "healthNote" | "firstTime" | "birthday" | "owes"
+>) {
   return (
     <>
+      {firstTime ? (
+        <Badge className="phone:self-start" variant="secondary">
+          {t("gym.roll.firstTime")}
+        </Badge>
+      ) : null}
+      {birthday ? (
+        <Badge className="phone:self-start" variant="secondary">
+          {t("gym.roll.birthday")}
+        </Badge>
+      ) : null}
+      {owes ? (
+        <Badge className="phone:self-start" variant="warning">
+          {t("gym.roll.owes")}
+        </Badge>
+      ) : null}
       {onHold ? (
         <Badge className="phone:self-start" variant="warning">
           {t("gym.bookings.onHold")}
@@ -96,7 +183,15 @@ export function ClassListView({
   queueGroups,
   fields,
   pageHeaderHref,
+  hereCount,
+  addPress,
+  groupsPress,
+  notes = [],
+  emptyList,
+  away = [],
+  sorting,
 }: ClassListViewProps) {
+  const { label: addLabel, ...addButton } = addPress ?? { label: "" };
   return (
     <div className="flex flex-col items-start">
       <PageHeader
@@ -114,48 +209,96 @@ export function ClassListView({
       <div className="flex flex-col items-start self-stretch overflow-hidden">
         <div className="flex flex-col gap-2 px-4 pt-3 pb-6 items-start self-stretch">
           {checkIn && (
-            <QueueGroup
-              className="self-stretch"
-              tone="plain"
-              hasNote={false}
-              label={label}
-              rows={
-                <div className="flex flex-col gap-2 px-4 py-3 self-stretch">
-                  {fields.map((field) => (
-                    <Field key={field.id} className="self-stretch" orientation="horizontal">
-                      {
-                        <>
-                          <div className="flex pt-0.5 items-start shrink-0 overflow-hidden">
-                            <Checkbox
-                              className="w-11 shrink-0 h-11"
-                              size="touch"
-                              defaultChecked={field.checked}
-                              {...field.checkboxCheckbox}
-                            />
-                          </div>
-                          <div className="flex flex-col gap-1.5 items-start min-w-0 flex-1 overflow-hidden">
-                            <div className="flex flex-wrap gap-2 items-center">
-                              <FieldLabel>{field.name}</FieldLabel>
-                              <Marks {...field} />
-                            </div>
-                            <FieldDescription className="self-stretch">
-                              {field.line}
-                            </FieldDescription>
-                            {field.healthLine && (
-                              <FieldDescription className="self-stretch text-foreground">
-                                {field.healthLine}
-                              </FieldDescription>
-                            )}
-                          </div>
-                        </>
-                      }
-                    </Field>
-                  ))}
+            <section className="flex flex-col gap-2 self-stretch" aria-label={label}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-base font-semibold">{hereCount ?? `${label} ${count}`}</h2>
+                <div className="flex flex-wrap gap-2">
+                  {groupsPress ? (
+                    <Button variant="ghost" size="touch" {...groupsPress}>
+                      {t("gym.roll.groups")}
+                    </Button>
+                  ) : null}
+                  {addPress ? (
+                    <Button variant="outline" size="touch" {...addButton}>
+                      <PlusIcon />
+                      {addLabel}
+                    </Button>
+                  ) : null}
                 </div>
-              }
-              count={count}
-            />
+              </div>
+              {notes.map((note) => (
+                <Alert key={note.id} role="status" variant="warning">
+                  <AlertDescription className="text-current">{note.words}</AlertDescription>
+                </Alert>
+              ))}
+              {sorting}
+              {fields.length === 0 && emptyList ? (
+                <EmptyState title={emptyList.title} description={emptyList.line} />
+              ) : null}
+              {byGroup(fields).map(({ group, list }) =>
+                list.length ? (
+                  <div key={group ?? ""} className="flex flex-col gap-1.5 self-stretch">
+                    {group ? <h3 className="pt-1 text-sm font-medium">{group}</h3> : null}
+                    <div className="flex flex-col self-stretch overflow-hidden rounded-md border border-border bg-card">
+                      {list.map((field) => (
+                        <Field
+                          key={field.id}
+                          orientation="horizontal"
+                          className="items-center gap-3 border-b border-border py-1.5 pr-1.5 pl-3 last:border-b-0"
+                        >
+                          <FieldLabel
+                            htmlFor={`came-${field.id}`}
+                            className="min-w-0 flex-1 cursor-pointer items-center gap-3 font-normal"
+                          >
+                            <Face name={field.name} photo={field.photo} />
+                            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                <span className="font-medium">{field.name}</span>
+                                <Marks {...field} />
+                              </span>
+                              <span className="text-sm text-muted-foreground">{field.line}</span>
+                              {field.healthLine ? (
+                                <span className="text-sm">{field.healthLine}</span>
+                              ) : null}
+                            </span>
+                          </FieldLabel>
+                          <Checkbox
+                            id={`came-${field.id}`}
+                            size="touch"
+                            {...(field.checkboxCheckbox ?? { defaultChecked: field.checked })}
+                          />
+                        </Field>
+                      ))}
+                    </div>
+                  </div>
+                ) : null,
+              )}
+            </section>
           )}
+          {checkIn && away.length ? (
+            <section className="flex flex-col gap-2 self-stretch pt-2">
+              <h2 className="text-base font-semibold">{t("gym.roll.away")}</h2>
+              <div className="flex flex-col self-stretch overflow-hidden rounded-md border border-border bg-card">
+                {away.map((one) => (
+                  <div
+                    key={one.id}
+                    className="flex items-center gap-3 border-b border-border px-3 py-2 last:border-b-0"
+                  >
+                    <Face name={one.name} photo={one.photo} />
+                    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="text-sm font-medium">{one.name}</span>
+                      <FieldDescription>{one.line}</FieldDescription>
+                    </div>
+                    {one.letInPress ? (
+                      <Button variant="outline" size="touch" {...one.letInPress}>
+                        {t("gym.roll.letIn")}
+                      </Button>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            </section>
+          ) : null}
           {queueGroups
             // On the class's own day who is booked is the check-in, over this.
             .filter((queueGroup) => !checkIn || queueGroup.id !== "booked")

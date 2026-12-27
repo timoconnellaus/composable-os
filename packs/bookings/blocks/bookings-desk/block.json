@@ -11,7 +11,7 @@
     "person.birthDate.set",
     "person.ages"
   ],
-  "files": ["desk.tsx", "LICENSE"],
+  "files": ["book-in.tsx", "desk.tsx", "LICENSE"],
   "dependsOn": [
     "bookings-one-to-one-parts",
     "ui-button",

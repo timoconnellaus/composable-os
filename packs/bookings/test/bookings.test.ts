@@ -131,6 +131,7 @@ function host(operations: Record<string, (input: Record<string, unknown>) => unk
       "capacity.kept": () => ({ items: [] }),
       "state.ahead": () => ({ items: [] }),
       "person.listMarks": () => ({ marks: [] }),
+      "extensionSettings.mine": () => ({ values: {} }),
       ...operations,
     },
   });
@@ -168,6 +169,8 @@ describe("bookings pack (test host)", () => {
       "staffmember",
       "series",
       "class",
+      "classcoach",
+      "stopped",
       "closure",
       "booking",
       // Stage 165: somebody who asked to be told if a place opens in a full class.
@@ -207,6 +210,18 @@ describe("bookings pack (test host)", () => {
       "waitlistWay",
       "answerMinutes",
       "waitlistMost",
+      "checkInOpensMinutes",
+      "checkInClosesMinutes",
+      "giveAwayMinutes",
+      "smallClassFewer",
+      "smallClassMinutes",
+      "smallClassThen",
+      "coachPlaces",
+      "youngUnder",
+      "youngCoachPlaces",
+      "staffPlaces",
+      "staffPlacesMinutes",
+      "turnUp",
       "reminderMinutes",
       "dropInPrice",
       "staffOnly",
@@ -295,7 +310,15 @@ describe("bookings pack (test host)", () => {
     expect(states?.follows).toEqual({
       relation: "class",
       when: { cancelled: "cancelled_by_us" },
-      from: ["booked", "waiting", "pending", "attended", "no_show", "late_cancelled"],
+      from: [
+        "booked",
+        "waiting",
+        "pending",
+        "attended",
+        "no_show",
+        "late_cancelled",
+        "no_show_given",
+      ],
     });
     // A member joins a waitlist (step 5, the host checks the class is full); nothing a customer
     // does creates a booking held while paying (step 8).
@@ -1646,6 +1669,7 @@ describe("bookings pack (test host)", () => {
         onHold: false,
         gear: [],
         missing: false,
+        goneAt: null,
         marks: { firstTime: false, birthday: false, owes: false },
         group: null,
       },

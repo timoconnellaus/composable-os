@@ -2,6 +2,7 @@
 // it is over, who else gives it, the places kept for staff, whether people just turn up, and whether
 // it has too few people. The host works each out (capacity.kept, state.ahead); this reads them.
 import { type ExtensionContext, z } from "@composable-os/sdk";
+import { smallOf } from "./ahead.ts";
 import { BOOKING, CLASS, everyPage, flag, type RecordShape, text } from "./tools.ts";
 
 const CLASS_COACH = "bookings.classcoach";
@@ -35,27 +36,6 @@ export const dayOut = z.object({
     .describe("While it has fewer people than it needs; null once it has enough, or is kept on"),
 });
 export type ClassDay = z.infer<typeof dayOut>;
-
-export interface Ahead {
-  id: string;
-  at: string;
-  needs: number;
-  has: number;
-  byItself: boolean;
-}
-
-/** The classes that need so many people, and how many each has. */
-export async function smallOf(ctx: ExtensionContext, ids: readonly string[]): Promise<Ahead[]> {
-  const out: Ahead[] = [];
-  for (let i = 0; i < ids.length; i += 200) {
-    const { items } = await ctx.ops.call<{ items: Ahead[] }>("state.ahead", {
-      object: CLASS,
-      ids: ids.slice(i, i + 200),
-    });
-    out.push(...items);
-  }
-  return out;
-}
 
 /** Each class's facts for the day, by its id. */
 export async function classDays(

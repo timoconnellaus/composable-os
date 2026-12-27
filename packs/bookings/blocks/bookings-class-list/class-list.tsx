@@ -3,33 +3,61 @@
 // a box to tick each name, which the host answers (who ticked first when two coaches tick at once,
 // whether the list is open yet). Nothing here shows what anyone paid with. "Health note" marks a
 // yes on someone's current health form (stage 44, decision 18), with the line written for coaches
-// under the name (stage 177): the host gives those two and never an answer.
+// under the name (stage 177): the host gives those two and never an answer. On the day itself it
+// also works with no signal, says who is here for the first time, adds a walk-in, lets somebody in
+// whose place was given away, and sorts who is here into groups (stage 173).
 // Not designed yet (stage 96 step 7's Status): choosing one of today's classes when the list is
 // opened from the navigation, the host's answer after a tick, and the phone's
 // cancel-class question (the button waits for it).
 import type { ScreenLinks } from "@composable-os/client";
-import { dateIn, formatClock } from "@composable-os/client";
-import type { BookingsHooks, MarkResult } from "@composable-os/pack-bookings/client";
+import { dateIn, formatClock, say } from "@composable-os/client";
+import type { BookingsHooks, RollDevice } from "@composable-os/pack-bookings/client";
 import {
   classTime,
   missingLabel,
   ordinal,
   todayIn,
+  useRoll,
   viewerTimeZone,
   waiterLine,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { BookIn, type BookInHooks } from "../bookings-desk/book-in.tsx";
 import { ClassMisses, type ClassMissHooks } from "../bookings-misses/class-misses.tsx";
 import { ClassGear } from "../bookings-one-to-one-parts/class-gear.tsx";
 import { Button } from "../ui-button/button.tsx";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "../ui-dialog/dialog.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { ClassListView, type ClassListViewProps } from "./class-list-view.tsx";
+import { SortGroups } from "./sort-groups.tsx";
 
-type Hooks = Pick<BookingsHooks, "useRoster" | "useMarkAttended" | "useUndoAttended"> &
+type Hooks = Pick<
+  BookingsHooks,
+  "useRoster" | "useMarkAttended" | "useUndoAttended" | "useFaces" | "useLetBackIn" | "useSetGroup"
+> &
+  BookInHooks &
   ClassMissHooks;
+/** What it asks of the Levels pack, where it is installed: each person's level (stage 172). */
+export interface LevelHooks {
+  useClassLevels(classId: string): {
+    data?:
+      | {
+          sets: {
+            groups: { level: { name: string } | null; people: { person: { id: string } }[] }[];
+          }[];
+        }
+      | undefined;
+  };
+}
 type Roster = NonNullable<ReturnType<BookingsHooks["useRoster"]>["data"]>;
 
 /**
@@ -39,24 +67,22 @@ type Roster = NonNullable<ReturnType<BookingsHooks["useRoster"]>["data"]>;
  */
 export function TodayClassList({
   bookings,
+  levels,
   classId,
   links,
+  basicsOnly,
 }: {
   bookings: Hooks & Pick<BookingsHooks, "useDay">;
+  levels?: LevelHooks;
   classId?: string;
   links?: ScreenLinks;
+  basicsOnly?: boolean;
 }) {
   const [chosen, setChosen] = useState<string | null>(null);
-  if (classId) return <ClassList bookings={bookings} classId={classId} links={links} />;
+  const given = { bookings, levels, links, basicsOnly };
+  if (classId) return <ClassList {...given} classId={classId} />;
   if (chosen) {
-    return (
-      <ClassList
-        bookings={bookings}
-        classId={chosen}
-        links={links}
-        onBack={() => setChosen(null)}
-      />
-    );
+    return <ClassList {...given} classId={chosen} onBack={() => setChosen(null)} />;
   }
   return <TodayClasses bookings={bookings} onOpen={setChosen} />;
 }
@@ -102,6 +128,24 @@ function TodayClasses({
 
 /** The states of a booking on the list a coach ticks; cancelled and moved ones are not on it. */
 const ON_LIST = new Set(["booked", "attended", "no_show", "no_show_excused"]);
+/** The ones whose place was given away because they had not come (stage 173). */
+const GIVEN_AWAY = new Set(["given_away", "no_show_given"]);
+
+/** This page's own storage and signal; nothing where the browser has none (a drawing of it). */
+const DEVICE: RollDevice = {
+  get storage() {
+    try {
+      return globalThis.localStorage;
+    } catch {
+      return undefined;
+    }
+  },
+  online: () => globalThis.navigator?.onLine !== false,
+  onBack: (listener) => {
+    globalThis.addEventListener?.("online", listener);
+    return () => globalThis.removeEventListener?.("online", listener);
+  },
+};
 
 /** What a row says of a booking beside the name: came, did not come; nothing while booked. */
 function stateWords({ state, online }: { state: string | null; online: boolean }): string {
@@ -121,9 +165,15 @@ export function classListProps(
   list: Roster,
   on: {
     tick?: (bookingId: string, came: boolean) => void;
-    busy?: boolean;
     back?: string;
     bookSomeoneIn?: () => void;
+    waiting?: number;
+    pending?: (bookingId: string) => boolean;
+    face?: (personId: string) => string | null;
+    level?: (personId: string) => string | null;
+    add?: () => void;
+    sort?: () => void;
+    letIn?: (booking: Roster["bookings"][number]) => void;
   } = {},
 ): ClassListViewProps {
   const klass = list.class;
@@ -131,6 +181,16 @@ export function classListProps(
   const booked = list.bookings.filter((b) => ON_LIST.has(b.state ?? ""));
   const waiting = list.bookings.filter((b) => b.state === "waiting");
   const name = (b: Roster["bookings"][number]) => b.person?.name ?? "No name";
+  const here = booked.filter((b) => b.state === "attended").length;
+  const { turnUp, over, limit, forStaff } = klass.day;
+  const notes = [
+    on.waiting ? { id: "signal", words: t("gym.roll.noSignal", { count: on.waiting }) } : null,
+    over > 0 && limit !== null
+      ? { id: "over", words: t("gym.roll.over", { count: over, limit }) }
+      : null,
+    forStaff > 0 ? { id: "staff", words: t("gym.roll.forStaff", { count: forStaff }) } : null,
+  ].filter((note) => note !== null);
+  const photoOf = (b: Roster["bookings"][number]) => (b.person ? on.face?.(b.person.id) : null);
   const checkIn = dateIn(klass.startsAt, zone) === todayIn(zone) && klass.state !== "cancelled";
   return {
     checkIn,
@@ -178,18 +238,62 @@ export function classListProps(
       id: b.id,
       name: name(b),
       // When they were ticked, in the class's zone.
-      line: b.state === "attended" && b.markedAt ? formatClock(b.markedAt, zone) : stateWords(b),
+      line: [
+        b.person ? on.level?.(b.person.id) : null,
+        b.state === "attended" && b.markedAt
+          ? formatClock(b.markedAt, zone)
+          : stateWords(b) || t("gym.roll.notHereYet"),
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      photo: photoOf(b) ?? null,
+      group: b.group,
+      ...b.marks,
       checked: b.state === "attended",
       onHold: b.onHold === true,
       missing: missingLabel(list.needs, b),
       ...healthOf(b),
       checkboxCheckbox: {
         checked: b.state === "attended",
-        disabled: on.busy || !on.tick,
+        disabled: on.pending?.(b.id) || !on.tick,
         "aria-label": `Came: ${name(b)}`,
         onCheckedChange: (value) => on.tick?.(b.id, value === true),
       },
     })),
+    hereCount: turnUp
+      ? t("gym.roll.here", { count: here })
+      : t("gym.roll.count", { here, all: booked.length }),
+    emptyList: turnUp
+      ? { title: t("gym.roll.nobodyTurnUp"), line: t("gym.roll.nobodyTurnUpLine") }
+      : { title: t("gym.roll.nobody"), line: t("gym.roll.nobodyLine") },
+    notes,
+    ...(on.add
+      ? {
+          addPress: {
+            label: turnUp ? t("gym.roll.addSomeone") : t("gym.roll.addWalkIn"),
+            onClick: on.add,
+          },
+        }
+      : {}),
+    ...(on.sort && booked.length ? { groupsPress: { onClick: on.sort } } : {}),
+    away: list.bookings
+      .filter((b) => GIVEN_AWAY.has(b.state ?? ""))
+      .map((b) => ({
+        id: b.id,
+        name: name(b),
+        photo: photoOf(b) ?? null,
+        line: b.goneAt
+          ? t("gym.roll.notHereBy", { time: formatClock(b.goneAt, zone) })
+          : t("gym.roll.away"),
+        ...(on.letIn
+          ? {
+              letInPress: {
+                "aria-label": t("gym.roll.letInNamed", { name: name(b) }),
+                onClick: () => on.letIn?.(b),
+              },
+            }
+          : {}),
+      })),
     ...(on.bookSomeoneIn ? { bookSomeoneInPress: { onClick: on.bookSomeoneIn } } : {}),
     // Not designed yet on a phone: the cancel-class question (stage 96 step 7's Status).
     cancelClassPress: { disabled: true },
@@ -199,34 +303,76 @@ export function classListProps(
 
 export function ClassList({
   bookings,
+  levels,
   classId,
   links,
+  basicsOnly = false,
   onBack,
+  device = DEVICE,
 }: {
   bookings: Hooks;
+  levels?: LevelHooks | undefined;
   classId: string;
-  links?: ScreenLinks;
+  links?: ScreenLinks | undefined;
+  /** The reader sees a person's basics only: a missing date of birth is not theirs to add. */
+  basicsOnly?: boolean | undefined;
   onBack?: () => void;
+  /** Where ticks are kept with no signal, and how it is known; this page's own when left out. */
+  device?: RollDevice;
 }) {
-  const list = bookings.useRoster({ classId });
-  const tick = bookings.useMarkAttended();
-  const untick = bookings.useUndoAttended();
-  const [message, setMessage] = useState<string | null>(null);
+  const roll = useRoll({ useState, useEffect, useRef }, bookings, classId, device);
+  const letBackIn = bookings.useLetBackIn();
+  const ids = [
+    ...new Set(
+      roll.bookings.flatMap((b) => (b.person && shownOnRoll(b.state) ? [b.person.id] : [])),
+    ),
+  ];
+  const faces = bookings.useFaces(ids);
+  const standing = levels?.useClassLevels(classId);
+  const [adding, setAdding] = useState(false);
+  const [sorting, setSorting] = useState(false);
+  const { list } = roll;
   if (list.isPending) return <PageSkeleton shape="list" label="the class list" />;
-  if (list.error || !list.data) return <FieldError>We could not load the list.</FieldError>;
-  const say = async (done: Promise<MarkResult>) => {
-    setMessage(null);
+  // With no signal the list as it was last read stays: it is what the ticks are made on.
+  if (!list.data) return <FieldError>We could not load the list.</FieldError>;
+  const data = { ...list.data, bookings: roll.bookings };
+  const photos = new Map(
+    (faces.data?.items ?? []).map((one) => [one.person, one.smallUrl ?? one.url]),
+  );
+  const levelOf = new Map(
+    (standing?.data?.sets ?? []).flatMap((set) =>
+      set.groups.flatMap(({ level, people }) =>
+        level ? people.map((one) => [one.person.id, level.name] as const) : [],
+      ),
+    ),
+  );
+  const letIn = async (booking: Roster["bookings"][number]) => {
+    roll.setMessage(null);
     try {
-      setMessage((await done).message);
+      const done = await letBackIn.mutateAsync({ bookingId: booking.id });
+      const count = data.class.booked + 1;
+      roll.setMessage(
+        done.result === "in"
+          ? t("gym.roll.isIn", { name: booking.person?.name ?? "No name", count })
+          : say(done.message),
+      );
     } catch {
-      setMessage("That did not work. Try again.");
+      roll.setMessage(t("gym.roll.notDone"));
     }
     await list.refetch?.();
   };
-  const props = classListProps(list.data, {
-    tick: (bookingId, came) =>
-      void say(came ? tick.mutateAsync({ bookingId }) : untick.mutateAsync({ bookingId })),
-    busy: tick.isPending || untick.isPending,
+  const props = classListProps(data, {
+    tick: (bookingId, came) => {
+      const booking = data.bookings.find((b) => b.id === bookingId);
+      if (booking) void roll.press(booking, came);
+    },
+    pending: roll.busy,
+    waiting: roll.waiting,
+    face: (personId) => photos.get(personId) ?? null,
+    level: (personId) => levelOf.get(personId) ?? null,
+    letIn: (booking) => void letIn(booking),
+    sort: () => setSorting((was) => !was),
+    ...(data.walkIns ? { add: () => setAdding(true) } : {}),
     ...(links ? { back: links.screen("timetable") } : {}),
     ...(links ? { bookSomeoneIn: () => links.go(links.screen("desk")) } : {}),
   });
@@ -238,19 +384,65 @@ export function ClassList({
           Today's classes
         </Button>
       ) : null}
-      <ClassListView {...props} />
+      <ClassListView
+        {...props}
+        sorting={
+          sorting ? (
+            <SortGroups
+              bookings={bookings}
+              classId={classId}
+              people={props.fields}
+              onChanged={() => void list.refetch?.()}
+              onDone={() => setSorting(false)}
+            />
+          ) : null
+        }
+      />
+      {adding ? (
+        <Dialog open onOpenChange={setAdding}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>
+                {data.class.day.turnUp ? t("gym.roll.addSomeone") : t("gym.roll.addWalkIn")}
+              </DialogTitle>
+              <DialogDescription>
+                {[props.title, props.summary].join(", ")}. {t("gym.roll.walkInLine")}
+              </DialogDescription>
+            </DialogHeader>
+            <BookIn
+              bookings={bookings}
+              classId={classId}
+              classAges={data.class.ages}
+              walkIn
+              basicsOnly={basicsOnly}
+              onBooked={(name, ticked) => {
+                setAdding(false);
+                roll.setMessage(t(ticked ? "gym.roll.addedTicked" : "gym.roll.added", { name }));
+                void list.refetch?.();
+              }}
+            />
+          </DialogContent>
+        </Dialog>
+      ) : null}
       <div className="px-4 pb-4 empty:hidden">
         <ClassMisses bookings={bookings} classId={classId} />
       </div>
       <div className="px-4 pb-4 empty:hidden">
         <ClassGear list={list.data} />
       </div>
-      {/* Not designed yet: the host's answer after a tick. */}
-      {message ? (
-        <p role="status" className="px-4">
-          {message}
+      {/* What happened, near the foot where the thumb is; it stays until the next press. */}
+      {roll.message ? (
+        <p
+          role="status"
+          className="sticky bottom-4 mx-4 mb-4 rounded-md bg-foreground px-4 py-3 text-sm text-background"
+        >
+          {say(roll.message)}
         </p>
       ) : null}
     </section>
   );
 }
+
+/** Whose face the list shows: everyone on it, and whoever's place was given away. */
+const shownOnRoll = (state: string | null) =>
+  ON_LIST.has(state ?? "") || GIVEN_AWAY.has(state ?? "");

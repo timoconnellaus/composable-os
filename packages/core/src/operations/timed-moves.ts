@@ -214,6 +214,22 @@ async function countedOn(
   return new Map(rows.map((row) => [row.on_id, Number(row.n)]));
 }
 
+/** When each record came into the state it is in. */
+async function enteredAt(
+  db: Db,
+  object: string,
+  ids: readonly string[],
+): Promise<Map<string, number>> {
+  const since = await db
+    .selectFrom("core_transition_history")
+    .select(["record_id", "entered_at"])
+    .where("object_type", "=", object)
+    .where("record_id", "in", jsonList(ids))
+    .where("left_at", "is", null)
+    .execute();
+  return new Map(since.map((h) => [h.record_id, Date.parse(h.entered_at)]));
+}
+
 /**
  * The records due for a move made before a moment (ADR 2330), soonest moment first; with `id`,
  * whether that one is. Nothing is read past one look for the number while it is set nowhere.
@@ -265,14 +281,11 @@ async function aheadDue(
   }
   let left = due;
   if (rule.sinceBefore && left.length) {
-    const since = await db
-      .selectFrom("core_transition_history")
-      .select(["record_id", "entered_at"])
-      .where("object_type", "=", object.name)
-      .where("record_id", "in", jsonList(left.map((d) => d.id)))
-      .where("left_at", "is", null)
-      .execute();
-    const entered = new Map(since.map((h) => [h.record_id, Date.parse(h.entered_at)]));
+    const entered = await enteredAt(
+      db,
+      object.name,
+      left.map((d) => d.id),
+    );
     left = left.filter((d) => (entered.get(d.id) ?? 0) < d.moment);
   }
   if (rule.ifFewer && left.length) {
@@ -369,10 +382,11 @@ export const stateAfter = defineOperation({
 export const stateAhead = defineOperation({
   name: "state.ahead",
   description:
-    "Which of these records will be moved by themselves before their moment, or need a person to " +
-    "say, because fewer than they need point at them (a class with too few people booked): when " +
-    "that is looked at, how many it needs, how many it has, and whether the host makes the move " +
-    "itself. A record that needs no number, or was said to go on, is left out. Read-only.",
+    "Which of these records will be moved by themselves before their moment, and when: a booking " +
+    "whose place is given away if they have not come by then, or a class with fewer people than " +
+    "it needs, with how many it needs and has, and whether the host makes the move itself or a " +
+    "person has to say. A record that none of it applies to, or that was said to go on, is left " +
+    "out. Read-only.",
   input: z.object({
     object: z.string().min(1).max(81).describe("The object, such as bookings.class"),
     ids: z.array(z.string().min(1).max(64)).min(1).max(200),
@@ -382,8 +396,12 @@ export const stateAhead = defineOperation({
       z.object({
         id: z.string(),
         at: z.string().describe("When it is looked at"),
-        needs: z.number().describe("Fewer than this and it is moved, or asked about"),
-        has: z.number(),
+        to: z.string().describe("The state it is moved to"),
+        needs: z
+          .number()
+          .nullable()
+          .describe("Fewer than this and it is moved, or asked about; null: it needs no number"),
+        has: z.number().nullable(),
         byItself: z.boolean().describe("False: nothing happens until a person says"),
       }),
     ),
@@ -393,48 +411,64 @@ export const stateAhead = defineOperation({
   mcp: { idempotent: true },
   async handler(input, ctx) {
     const object = getObject(input.object);
-    const plan = (object?.states?.after ?? [])
-      .map((_, i) => planOf(object as ObjectDefinition, i))
-      .find((p) => p?.rule.ifFewer && p.rule.minutesBefore && !p.relationColumn);
-    if (!object || !plan) return { items: [] };
-    const rule = plan.rule;
-    const [fewer, before] = [rule.ifFewer, rule.minutesBefore];
-    if (!fewer || !before || (await largestOf(ctx.db, object, fewer.than)) === null) {
-      return { items: [] };
+    if (!object) return { items: [] };
+    const plans = [];
+    for (let i = 0; i < (object.states?.after ?? []).length; i++) {
+      const plan = planOf(object, i);
+      if (!plan?.rule.minutesBefore) continue;
+      // Set nowhere: one look, and nothing else is read.
+      const number = plan.rule.ifFewer?.than ?? plan.rule.minutesBefore;
+      if ((await largestOf(ctx.db, object, number)) !== null) plans.push(plan);
     }
+    const [first] = plans;
+    if (!first) return { items: [] };
+    const states = [...new Set(plans.flatMap((plan) => origins(plan.rule)))];
     // biome-ignore lint/suspicious/noExplicitAny: extension views are not in the typed schema.
     const rows = (await (ctx.db as Kysely<any>)
       .selectFrom(visibleSource(ctx, object))
       .selectAll()
       .where("id", "in", jsonList(input.ids))
-      .where(plan.stateColumn, "in", [...origins(rule)])
+      .where(first.stateColumn, "in", states)
       .execute()) as Record<string, unknown>[];
-    const [org, cache, counted] = [
-      orgReader(ctx.db),
-      readCache(),
-      await countedOn(
-        ctx.db,
-        fewer,
-        rows.map((row) => String(row.id)),
-      ),
-    ];
-    const items = [];
-    for (const row of rows) {
-      const reader = pathReader(org, object, valuesFrom(object, row), cache);
-      const minutes = await windowNumber(reader, before, Math.max);
-      const needs = await windowNumber(reader, fewer.than, Math.max);
-      const moment = Date.parse(String(row[plan.atColumn]));
-      if (!minutes || !needs || Number.isNaN(moment)) continue;
-      if (await staffOnlySet(reader, rule.unless)) continue;
-      items.push({
-        id: String(row.id),
-        at: new Date(moment - minutes * 60_000).toISOString(),
-        needs,
-        has: counted.get(String(row.id)) ?? 0,
-        byItself: await conditionsHold(rule, reader),
-      });
+    const [org, cache] = [orgReader(ctx.db), readCache()];
+    const items = new Map<string, z.infer<typeof stateAhead.output>["items"][number]>();
+    for (const plan of plans) {
+      const { rule } = plan;
+      const fewer = rule.ifFewer;
+      const before = rule.minutesBefore as NonNullable<typeof rule.minutesBefore>;
+      const theirs = rows.filter(
+        (row) =>
+          origins(rule).includes(String(row[plan.stateColumn])) && !items.has(String(row.id)),
+      );
+      if (!theirs.length) continue;
+      const ids = theirs.map((row) => String(row.id));
+      const counted = fewer ? await countedOn(ctx.db, fewer, ids) : null;
+      const entered = rule.sinceBefore ? await enteredAt(ctx.db, object.name, ids) : null;
+      for (const row of theirs) {
+        const id = String(row.id);
+        const reader = pathReader(org, object, valuesFrom(object, row), cache);
+        const minutes = await windowNumber(reader, before, Math.max);
+        const needs = fewer ? await windowNumber(reader, fewer.than, Math.max) : null;
+        const moment = Date.parse(String((await reader.read(rule.at)) ?? ""));
+        if (!minutes || (fewer && !needs) || Number.isNaN(moment)) continue;
+        const at = moment - minutes * 60_000;
+        // One made after that moment keeps its place.
+        if (entered && (entered.get(id) ?? 0) >= at) continue;
+        if (await staffOnlySet(reader, rule.unless)) continue;
+        const byItself = await conditionsHold(rule, reader);
+        // Another of the object's moves may be the one chosen; one that asks staff has a number.
+        if (!byItself && !fewer) continue;
+        items.set(id, {
+          id,
+          at: new Date(at).toISOString(),
+          to: rule.to,
+          needs,
+          has: counted ? (counted.get(id) ?? 0) : null,
+          byItself,
+        });
+      }
     }
-    return { items };
+    return { items: [...items.values()] };
   },
 });
 

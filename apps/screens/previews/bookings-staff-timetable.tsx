@@ -4,7 +4,7 @@ import {
   createBookingsHooks,
 } from "@composable-os/pack-bookings/client";
 import { StaffTimetable } from "../../../packs/bookings/blocks/bookings-staff-timetable/timetable.tsx";
-import { fakeClient, react } from "../src/fake.ts";
+import { at, fakeClient, react } from "../src/fake.ts";
 import { monday, streams } from "./data/bookings.ts";
 
 // Each day of the week answers with the same sample day; the Classes view reads the streams.
@@ -36,6 +36,22 @@ const bookings = createBookingsHooks(
           startsAt: on(klass.startsAt),
           endsAt: on(klass.endsAt),
           ...(closed ? { state: "cancelled" } : {}),
+          // Thursday's strength class has too few people (stage 173).
+          ...(days === 3 && klass.id === "cls_2"
+            ? {
+                booked: 1,
+                available: 15,
+                day: {
+                  ...klass.day,
+                  short: {
+                    at: on(at("07:30")) ?? "",
+                    needs: 3,
+                    has: 1,
+                    byItself: true,
+                  },
+                },
+              }
+            : {}),
         })),
       };
     },
