@@ -532,14 +532,14 @@ export function buildSettings(
 /** One slice of the caller's menu (stage 86 Part B, ADR 1080). */
 export interface MySlice {
   key: string;
-  /** Its link's words across the top. */
+  /** Its name. */
   label: string;
   icon: string | null;
   /** The caller's places in it, by key, in the menu's order: at least one. */
   places: string[];
   /** Settings → Your business at this slice's group, when the caller has one; else null. */
   settingsRoute: string | null;
-  /** The words of the link to it, the last entry of the slice's menu ("Class settings"). */
+  /** The words of the link to it ("Class settings"). */
   settingsLabel: string;
   /** The packs whose screens and lists its places hold: what a Today item's dot is for. */
   packs: string[];

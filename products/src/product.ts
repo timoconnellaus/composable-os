@@ -66,22 +66,21 @@ export interface MenuRecordTab {
 }
 
 /**
- * One slice (stage 86 Part B, ADR 1080 decision 2): an area of the business with its own work, a
- * short menu and its own settings. Its links sit across the top of the staff app; the open
- * slice's places are the sidebar, then its settings link. A slice groups places: it holds none of
- * its own.
+ * One slice (stage 86 Part B, ADR 1080 decision 2): an area of the business with its own work and
+ * its own settings. A slice groups places, for Settings and for the names of the app's pages; it
+ * holds none of its own. What staff see is the side menu (ADR 2700).
  */
 export interface MenuSlice {
   /** One camelCase word: `classes`, `shop`. */
   key: string;
-  /** Its name across the top, in the words of this kind of business: "Classes". */
+  /** Its name, in the words of this kind of business: "Classes". */
   label: string;
   /** A lucide icon name: `calendar-days`. */
   icon: string;
-  /** Its places' keys, in the order its menu lists them: five at most (U29). */
+  /** Its places' keys, in order: five at most (U29). */
   places: string[];
   /**
-   * The words of the link to its settings, the last entry of its menu ("Class settings"); left
+   * The words of the link to its settings ("Class settings"); left
    * out, "<label> settings". The link opens Settings → Your business at this slice's group:
    * `settings[key]`, the slice's own key there.
    */
@@ -102,9 +101,8 @@ export interface Menu {
   /** The places, in menu order. A role's menu is some of these, in this order. */
   places: MenuPlace[];
   /**
-   * The slices (stage 86, ADR 1080), in the product's order. Left out: no slices. They group the
-   * places for Settings and for the names of the app's pages; staff see the side menu (ADR 2700). Each place is in one slice, or is `landing` or in
-   * `across` (U2).
+   * The slices (stage 86, ADR 1080), in the product's order. Left out: no slices. Each place is in
+   * one slice, or is `landing` or in `across` (U2).
    */
   slices?: MenuSlice[];
   /** With slices: the place everyone lands on, Today. */
@@ -148,8 +146,8 @@ export interface Menu {
   leaves?: string[];
   /**
    * The host's own pages this kind of business does not have (ADR 1440): core page ids
-   * (`suggestedContacts`). The menu puts one in no place, by suggestion either, and the command
-   * palette does not offer it. Nothing else changes: the page, its operations and their
+   * (`suggestedContacts`). The menu puts one in no place, by suggestion either, and search
+   * does not offer it. Nothing else changes: the page, its operations and their
    * permissions are the host's as before, so a business that adds to the product loses no data.
    * A page named here is held by no place. Left out: none.
    */
