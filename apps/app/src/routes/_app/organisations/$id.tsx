@@ -52,6 +52,7 @@ import {
   OrganisationPeopleList,
 } from "#/components/organisations/organisation-people";
 import {
+  childOrganisationsInput,
   useChildOrganisations,
   useOrganisationPeople,
 } from "#/components/organisations/record-adapters";
@@ -75,7 +76,7 @@ import { TasksCard } from "#/components/record/tasks";
 import { ActivityComposer, Timeline, TimelineFilter } from "#/components/record/timeline";
 import { formatDate } from "#/lib/format";
 import { OperationCallError } from "#/lib/operations";
-import { opensWith, read, usePageComing } from "#/lib/page-reads";
+import { opensWith, read, readDrawn, usePageComing } from "#/lib/page-reads";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/organisations/$id")({
@@ -90,6 +91,8 @@ export const Route = createFileRoute("/_app/organisations/$id")({
       read("organisation.get", { id, includeDeleted: true }),
       recordReads(page.context, "organisation", id, page.deps.tab),
       read("affiliation.list", { organisationId: id, limit: 500 }),
+      read("organisation.list", childOrganisationsInput(id)),
+      readDrawn(() => <ExtensionFieldsCards object="organisation" id={id} />),
     ]);
   },
   component: OrganisationPage,

@@ -39,7 +39,14 @@ pack's screen had the same fault.
    that is never opened is forgotten after 30 seconds; opened before that, it opens at once and asks
    again in the background for what is over 15 seconds old. Opened again after it closed, it waits as
    its skeleton again, as the first time.
-6. **A slow or failed read does not hold a page.** After eight seconds the screen is drawn with what
+6. **The app's own pages say what they read, on the route.** `loader: (page) => opensWith(page,
+   [read("approval.list", …)])` and `staticData.skeleton` (`apps/app/src/lib/page-reads.ts`). Unlike
+   a block, a page is drawn from the router, the account and the frame, so it can't be drawn in memory
+   to find its reads. The page frame draws the title, tabs and actions at once and the skeleton as
+   the body, until everything named has come. The lint asks both of every route (`readsNothing("why")`
+   for one that reads nothing), and a browser test finds a read a page forgot to name. This replaces
+   each route's own `preloadOp` calls; ADR 1250's rule stays: a loader only warms the query cache.
+7. **A slow or failed read does not hold a page.** After eight seconds the screen is drawn with what
    has come. A read that fails is left to the screen, which asks again and says what went wrong.
 
 ## Consequences

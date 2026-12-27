@@ -5,6 +5,7 @@ import { createRouter } from "@tanstack/react-router";
 import { PagePending } from "./components/page-pending.tsx";
 import { PRELOAD_DELAY_MS } from "./lib/preload-href.ts";
 import { createQueryClient } from "./lib/query.ts";
+import { drawWithRouter } from "./lib/screen-reads.ts";
 import { routeTree } from "./routeTree.gen.ts";
 
 /**
@@ -29,7 +30,7 @@ export function getRouter() {
   // (intent preloading) and on navigation; components read it with the same query options
   // (lib/query.ts: opQueryOptions), so a page opened after a hover renders with its data (ADR 1250).
   const queryClient = createQueryClient();
-  return createRouter({
+  const router = createRouter({
     routeTree,
     context: { queryClient },
     // Scroll regions are the app's own (PageLayout, DataTable), restored per history entry by
@@ -59,6 +60,8 @@ export function getRouter() {
     dehydrate: () => ({ queries: JSON.stringify(dehydrate(queryClient)) }),
     hydrate: (state: { queries: string }) => hydrate(queryClient, JSON.parse(state.queries)),
   });
+  drawWithRouter(queryClient, router);
+  return router;
 }
 
 declare module "@tanstack/react-router" {

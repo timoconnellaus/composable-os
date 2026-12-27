@@ -33,7 +33,7 @@ import { Timeline } from "#/components/record/timeline";
 import { useCoveredFields, useRecordPageScreen } from "#/components/screens/screens";
 import { formatDateTime } from "#/lib/format";
 import { OperationCallError } from "#/lib/operations";
-import { opensWith, read, usePageComing } from "#/lib/page-reads";
+import { opensWith, read, readDrawn, usePageComing } from "#/lib/page-reads";
 import { errorMessage, readCached, useOp, useOpMutation } from "#/lib/query";
 import {
   fieldsByExtension,
@@ -56,10 +56,20 @@ export const Route = createFileRoute("/_app/x/$object/$id")({
   // The objects first: the page is drawn from them.
   loader: async (page) => {
     const { object, id } = page.params;
-    await readCached(page.context.queryClient, schemaObjectsQuery());
+    const { objects } = await readCached(page.context.queryClient, schemaObjectsQuery());
+    const info = objects.find((o) => o.name === object);
     return opensWith(page, [
       read("record.get", { object, id }),
       recordReads(page.context, object, id, page.deps.tab),
+      info?.capacity && readDrawn(() => <CapacityCard object={object} id={id} />),
+      info?.publishable && read("record.versions", { object, id }),
+      info?.name === "deals.deal" &&
+        page.context.ai &&
+        read(
+          "summary.get",
+          { subject: { kind: "record", object: info.name, id } },
+          { staleTime: 30_000 },
+        ),
     ]);
   },
   pendingComponent: RecordLayoutSkeleton,

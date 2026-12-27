@@ -85,7 +85,7 @@ import { ActivityComposer, Timeline, TimelineFilter } from "#/components/record/
 import { PersonSubscriptionsCard } from "#/components/subscriptions/person-subscriptions-card";
 import { formatDate } from "#/lib/format";
 import { OperationCallError } from "#/lib/operations";
-import { opensWith, read, usePageComing } from "#/lib/page-reads";
+import { opensWith, read, readDrawn, usePageComing } from "#/lib/page-reads";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/people/$id")({
@@ -97,11 +97,28 @@ export const Route = createFileRoute("/_app/people/$id")({
   loader: (page) => {
     const { packRole, isAdmin, navPermissions } = page.context;
     const { id } = page.params;
+    const person = read("person.get", { id, includeDeleted: true });
     // A coach reads a person's basics only (stage 79 step 12).
     if (packRole) return opensWith(page, [read("person.basics", { id })]);
     return opensWith(page, [
-      read("person.get", { id, includeDeleted: true }),
-      recordReads(page.context, "person", id, page.deps.tab),
+      person,
+      recordReads(page.context, "person", id, page.deps.tab, {
+        attention: readDrawn(() => (
+          <PersonAttention personId={id} tasks={NO_TASKS} onAddTask={null} />
+        )),
+        "getting-in": readDrawn(() => <PersonGettingIn personId={id} name="" />),
+        ...(navPermissions.includes("inbox:read")
+          ? { conversations: readDrawn(() => <PersonConversations personId={id} />) }
+          : {}),
+        subscriptions: readDrawn(() => <PersonPayments personId={id} name="" />),
+        agreements: readDrawn(() => <PersonPaperwork personId={id} name="" />),
+      }),
+      readDrawn(() => <PersonHoldBanner personId={id} name="" />),
+      async (client) => {
+        const found = await person(client);
+        await readDrawn(() => <PersonDetailsCard person={found} />)(client);
+      },
+      readDrawn(() => <ExtensionFieldsCards object="person" id={id} />),
       navPermissions.includes("people:hold") && read("person.limit.get", { personId: id }),
       // The side column.
       read("affiliation.list", { personId: id }),
@@ -113,6 +130,46 @@ export const Route = createFileRoute("/_app/people/$id")({
   },
   component: PersonRoute,
 });
+
+/** The page reads the tasks itself; the box is drawn without them to find the rest. */
+const NO_TASKS = { tasks: [], isPending: false, error: null, onToggle: null };
+
+/** The Payments tab's core section. */
+function PersonPayments({
+  personId,
+  name,
+  readOnly = false,
+}: {
+  personId: string;
+  name: string;
+  readOnly?: boolean;
+}) {
+  return (
+    <div className="grid content-start gap-4">
+      <PersonCreditCard personId={personId} personName={name} readOnly={readOnly} />
+      <PersonOwingCard personId={personId} personName={name} readOnly={readOnly} />
+      <PersonSubscriptionsCard personId={personId} showNone />
+    </div>
+  );
+}
+
+/** The Paperwork tab's core section. */
+function PersonPaperwork({
+  personId,
+  name,
+  readOnly = false,
+}: {
+  personId: string;
+  name: string;
+  readOnly?: boolean;
+}) {
+  return (
+    <div className="grid gap-4">
+      {readOnly ? null : <PersonHealth personId={personId} />}
+      <PersonAgreements personId={personId} personName={name} readOnly={readOnly} />
+    </div>
+  );
+}
 
 /** A person's page, or for a fixed-role account their basics (`person.basics`). */
 function PersonRoute() {
@@ -318,32 +375,11 @@ function PersonRecord({
     conversations: inbox.reads ? { content: <PersonConversations personId={person.id} /> } : null,
     subscriptions: {
       titled: true,
-      content: (
-        <div className="grid content-start gap-4">
-          <PersonCreditCard
-            personId={person.id}
-            personName={person.displayName}
-            readOnly={deleted}
-          />
-          <PersonOwingCard
-            personId={person.id}
-            personName={person.displayName}
-            readOnly={deleted}
-          />
-          <PersonSubscriptionsCard personId={person.id} showNone />
-        </div>
-      ),
+      content: <PersonPayments personId={person.id} name={person.displayName} readOnly={deleted} />,
     },
     agreements: {
       content: (
-        <div className="grid gap-4">
-          {deleted ? null : <PersonHealth personId={person.id} />}
-          <PersonAgreements
-            personId={person.id}
-            personName={person.displayName}
-            readOnly={deleted}
-          />
-        </div>
+        <PersonPaperwork personId={person.id} name={person.displayName} readOnly={deleted} />
       ),
     },
     history: {

@@ -26,7 +26,7 @@ import { type FormEvent, useId, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState, ErrorState } from "#/components/empty-state";
 import { PageCount, PageLayout } from "#/components/layout/page-layout";
-import { LaterParts, useCompositeTab } from "#/components/places/later-parts";
+import { LaterParts, laterPartsReads, useCompositeTab } from "#/components/places/later-parts";
 import {
   OrganisationPicker,
   type PickedOrganisation,
@@ -42,6 +42,7 @@ export const Route = createFileRoute("/_app/suggested-contacts")({
     opensWith(page, [
       read("suggestedContact.list", { limit: 100 }),
       read("jobChange.list", { limit: 200 }),
+      laterPartsReads(page.context, "suggestedContacts", page.location.pathname),
     ]),
   component: SuggestedContactsPage,
 });
