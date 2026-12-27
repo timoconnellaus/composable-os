@@ -871,7 +871,6 @@ describe("putting a version back while something cannot be saved", () => {
 });
 
 describe("a save whose answer was lost, and then a refusal", () => {
-  const signedOut = () => new ApiError("unauthenticated", "Sign in again", 401);
   /** Saved on the host, with no answer; then the coach put the number back to what it was. */
   const lost = async () => {
     const h = host();
@@ -1012,6 +1011,7 @@ describe("a version put back without an answer", () => {
     const h = host();
     const { store } = tab(h).open();
     const done = await store.putBack(async () => {
+      if (h.reps[0] === 1) return structuredClone(h.record()); // The same call: its answer.
       h.elsewhere({ layout: program(1, 1) });
       throw new NetworkError("The answer was lost");
     });
@@ -1056,4 +1056,250 @@ describe("a set-up change whose answer was lost", () => {
       expect(now.getState()).toMatchObject({ state: "saved", clash: false });
     },
   );
+});
+
+/** The host makes the next save, and its answer is this error: kept, and said again for its key. */
+const breakAfter = (h: ReturnType<typeof host>, error: Error) => {
+  const { send } = h;
+  const broke = new Set<string>();
+  let next = true;
+  h.send = async (values, since, key) => {
+    if (broke.has(key)) throw error;
+    const out = await send(values, since, key);
+    if (!next) return out;
+    next = false;
+    broke.add(key);
+    throw error;
+  };
+};
+const internal = () => new ApiError("internal", "Something went wrong", 500);
+const signedOut = () => new ApiError("unauthenticated", "Sign in again", 401);
+
+describe("a set-up value the host has, though it answered with a fault", () => {
+  it("is seen to be there", async () => {
+    const h = host();
+    const { store } = tab(h).open();
+    breakAfter(h, internal());
+    await store.beside({ online: true });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(h.record().values.online).toBe(true);
+    expect(store.getState().state).toBe("saved");
+    expect(await store.saveNow()).toBe(true);
+  });
+
+  it("goes again as a new save when the host does not have it", async () => {
+    const h = host();
+    const { store } = tab(h).open();
+    const { send } = h;
+    const broke = new Set<string>();
+    h.send = async (values, since, key) => {
+      if (broke.size === 0 || broke.has(key)) {
+        broke.add(key);
+        throw internal();
+      }
+      return send(values, since, key);
+    };
+    await store.beside({ online: true });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(h.record().values.online).toBe(true);
+    expect(store.getState().state).toBe("saved");
+  });
+});
+
+describe("a set-up value set after one whose answer was lost", () => {
+  it("does not take the first over someone's newer one", async () => {
+    const h = host();
+    const { store } = tab(h).open();
+    h.lose = "one";
+    h.after = () => h.elsewhere({ online: false });
+    await store.beside({ online: true });
+    await store.beside({ library: true });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(h.record().values).toMatchObject({ online: false, library: true });
+    expect(store.getState().state).toBe("saved");
+  });
+});
+
+describe("a set-up value set while signed out", () => {
+  it.each([
+    ["unauthenticated", 401],
+    ["unknown_operation", 404], // What the public is told of an operation for staff.
+  ])("is kept, and saved after signing in again: %s", async (code, status) => {
+    const h = host();
+    const t = tab(h);
+    const { store } = t.open();
+    h.refusal = new ApiError(code, "Sign in again", status);
+    expect(await store.beside({ online: true })).toBe(false);
+    expect(store.getState()).toMatchObject({ state: "refused", setup: { online: true } });
+    h.refusal = null;
+    const again = t.open().store;
+    expect(again.getState().setup).toEqual({ online: true });
+    await pause();
+    expect(h.record().values.online).toBe(true);
+    expect(again.getState().state).toBe("saved");
+  });
+});
+
+describe("a version put back, when someone else saved since the program was opened", () => {
+  it("is not said to be back when it never got there", async () => {
+    const h = host();
+    const { store } = tab(h).open();
+    h.elsewhere({ title: "Someone else’s" });
+    const gone = new NetworkError("No signal");
+    await expect(store.putBack(() => Promise.reject(gone))).rejects.toBe(gone);
+    expect(h.title).toBe("Someone else’s");
+  });
+
+  it("is asked for again when its answer was lost", async () => {
+    const h = host();
+    const { store } = tab(h).open();
+    h.elsewhere({ title: "Someone else’s" });
+    let asked = 0;
+    const done = await store.putBack(async () => {
+      if (++asked === 1) throw new NetworkError("The answer was lost");
+      h.elsewhere({ layout: program(1, 1) });
+      return structuredClone(h.record());
+    });
+    expect(done).toBe(true);
+    expect(repsOf(store.getState().doc?.layout)).toEqual([1, 1]);
+  });
+});
+
+describe("a save cut off by a refresh, and then a refusal", () => {
+  it("does not take back what the coach did after it", async () => {
+    const h = host();
+    const t = tab(h);
+    const { store } = t.open();
+    store.change({ layout: program(6, 5) });
+    // It lands, and the page is gone before the answer.
+    const { send } = h;
+    h.send = async (...of) => {
+      await send(...of);
+      return new Promise(() => undefined);
+    };
+    await pause();
+    expect(h.reps).toEqual([6, 5]);
+    h.send = async () => {
+      throw signedOut();
+    };
+    const again = t.open().store;
+    again.change({ layout: program(5, 5) });
+    await pause();
+    expect(again.getState().state).toBe("refused");
+    h.send = send;
+    await again.saveNow();
+    expect(h.reps).toEqual([5, 5]);
+    expect(again.getState()).toMatchObject({ state: "saved", clash: false });
+  });
+});
+
+describe("a host that times out, or is set up wrong, on one thing", () => {
+  it.each([["timeout"], ["config"]])("still saves what the coach writes next: %s", async (code) => {
+    const h = host();
+    const { store } = tab(h).open();
+    const { send } = h;
+    h.send = async (...of) => {
+      if (repsOf(of[0].layout)[0] === 6) throw new ApiError(code, "Not now", 503);
+      return send(...of);
+    };
+    store.change({ layout: program(6, 5) });
+    await pause();
+    store.change({ layout: program(7, 5) });
+    await pause();
+    expect(h.reps).toEqual([7, 5]);
+    expect(store.getState().state).toBe("saved");
+  });
+});
+
+describe("a save that may have landed under another's, when the host will not say", () => {
+  /** 6 landed with no answer, someone saved `theirs` on it, and the coach then wrote `last`. */
+  const under = async (theirs: Layout, last: number) => {
+    const h = host();
+    const { store } = tab(h).open();
+    h.lose = "one";
+    h.after = () => {
+      h.elsewhere({ layout: theirs });
+      h.reachable = false;
+    };
+    store.change({ layout: program(6, 5) });
+    await pause();
+    store.change({ layout: program(last, 5) });
+    h.reachable = true;
+    const { send } = h;
+    h.send = async () => {
+      throw signedOut();
+    };
+    await store.saveNow();
+    h.send = send;
+    await store.saveNow();
+    return { h, store };
+  };
+
+  it.each([[5], [7]])("keeps what the coach wrote after it, and the other's: %s", async (last) => {
+    const { h, store } = await under(program(6, 9), last);
+    expect(store.getState()).toMatchObject({ state: "saved", clash: false });
+    expect(h.reps).toEqual([last, 9]);
+  });
+
+  it("asks where the other wrote over it", async () => {
+    const { h, store } = await under(program(8, 5), 5);
+    expect(h.reps).toEqual([8, 5]);
+    expect(store.getState().clash).toBe(true);
+    store.settle("mine");
+    await settle();
+    expect(h.reps).toEqual([5, 5]);
+  });
+
+  it("does not undo a number put back when the save lands after the host was read", async () => {
+    const h = host();
+    const { store } = tab(h).open();
+    const { send } = h;
+    let first: Parameters<typeof send> | null = null;
+    h.send = async (...of) => {
+      if (first) return send(...of);
+      first = of;
+      store.change({ layout: program(5, 5) });
+      throw internal(); // A gateway's: the save itself is still on its way.
+    };
+    const { read } = h;
+    h.read = async () => {
+      const out = await read();
+      h.read = read;
+      await send(...(first as unknown as Parameters<typeof send>));
+      return out;
+    };
+    store.change({ layout: program(6, 5) });
+    await pause();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(h.reps).toEqual([5, 5]);
+    expect(store.getState()).toMatchObject({ state: "saved", clash: false });
+  });
+});
+
+describe("a store let go of while its save is out", () => {
+  it("does not take up that save again with the wrong copy", async () => {
+    const h = host();
+    const t = tab(h);
+    const a = t.open().store;
+    const { send } = h;
+    let answer = () => undefined as unknown;
+    h.send = async (...of) => {
+      const out = await send(...of);
+      await new Promise((resolve) => {
+        answer = () => resolve(undefined);
+      });
+      return out;
+    };
+    a.change({ layout: program(6, 5) });
+    await pause();
+    h.send = send;
+    const b = t.open().store; // The screen opened again in the same tab.
+    a.change({ title: "Not A’s any more" });
+    await b.saveNow();
+    a.change({ title: "Power" });
+    answer();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(h.reps).toEqual([6, 5]);
+    expect(h.title).toBe("Power");
+  });
 });

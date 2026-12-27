@@ -530,10 +530,9 @@ export function SheetEditor({
     }
   };
   const doRestore = async (version: number) => {
-    const done = await copy.putBack(
-      async () =>
-        (await restore.mutateAsync({ object: "programs.program", id: programId, version })).record,
-    );
+    // One object: asked for twice it is the same restore, done once.
+    const input = { object: "programs.program", id: programId, version };
+    const done = await copy.putBack(async () => (await restore.mutateAsync(input)).record);
     if (!done) return;
     setSaid(t("gym.programs.versionRestored", { version }));
   };

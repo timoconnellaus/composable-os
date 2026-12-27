@@ -15,6 +15,7 @@
 // - A save says which copy it was made from (`record.update`'s `unchangedSince`, ADR 0865). When the
 //   program was saved somewhere else since, the two are put together (merge.ts); where both changed
 //   the same thing nothing is saved until the coach says whose to keep (`settle`).
+// - What is refused for who asked (signed out) is kept, and goes when something is next saved.
 // - A set-up change (`beside`) is a value of its own: saved first, and never part of a clash.
 import { defaultRandomKey, isRetryable } from "@composable-os/client";
 import type { Layout } from "../layout.ts";
@@ -119,6 +120,14 @@ interface Sent {
   unsure?: boolean;
 }
 
+/** What a save came to: the host's copy, and the copy this one and it both started from. */
+interface Exchanged {
+  from: Base;
+  /** What they may have started from instead: the host does not say which. */
+  or?: Base;
+  now: Base;
+}
+
 /** Set-up values that went: the same values again are the same save. */
 interface SetupSent {
   key: string;
@@ -135,6 +144,8 @@ interface Stash {
   /** A save without an answer: the host may have it. */
   sent: Sent | null;
   setupSent: SetupSent | null;
+  /** A save let go of as not landed. */
+  doubted: Sent | null;
 }
 
 const later = (fn: () => void, ms: number): unknown =>
@@ -156,17 +167,31 @@ const isAnswerLost = (error: unknown) => reasonOf(error) === "idempotency_respon
 const isOffline = (error: unknown) => error instanceof Error && error.name === "NetworkError";
 /** Broken, here or on the host: it says nothing of what was sent, nor whether it landed. */
 const isBroken = (error: unknown) =>
-  !isOffline(error) && (codeOf(error) ?? "internal") === "internal";
+  !isOffline(error) && ["internal", "timeout", "config"].includes(codeOf(error) ?? "internal");
+/** Refused for who asked, not what: signed out, a caller is told a staff operation is not there. */
+const isSignedOut = (error: unknown) =>
+  ["unauthenticated", "unknown_operation"].includes(codeOf(error) ?? "");
 /** The host did not answer, or not about this program: the same save may do later. */
 const mayPass = (error: unknown) =>
   isOffline(error) ||
   isBroken(error) ||
   isRetryable(error) ||
-  ["unavailable", "rate_limited", "timeout", "config"].includes(codeOf(error) ?? "") ||
+  ["unavailable", "rate_limited"].includes(codeOf(error) ?? "") ||
   reasonOf(error) === "idempotency_key_in_flight";
 const retryAfter = (tries: number) => Math.min(30_000, 2000 * 2 ** (tries - 1));
 /** How long a key surely still names its save: less than the host keeps it (24 hours). */
 const KEY_KNOWN_MS = 23 * 3600 * 1000;
+/**
+ * The host's copy as it is `now`, and what this one had in common with it, where the host does not
+ * say whether `out` landed. Nothing of another's in the way, the copy itself says: it has what was
+ * sent, or not. Where someone wrote over the same thing, it may have (`or`).
+ */
+function startOf(out: Sent, since: Base, now: Base): Exchanged {
+  const landed = { doc: out.doc, stamp: out.since };
+  const had = mergePrograms(since.doc, out.doc, now.doc);
+  if (had.clash) return { from: since, or: landed, now };
+  return { from: equal(had.value, now.doc) ? landed : since, now };
+}
 /** How often one save is put together with another's before it waits its turn. */
 const ROUNDS = 5;
 
@@ -192,6 +217,10 @@ export function createWorkingCopy({ key, read, send, storage, page }: WorkingCop
   let setup: Record<string, unknown> | null = null;
   let sent: Sent | null = null;
   let setupSent: SetupSent | null = null;
+  /** A save let go of as not landed, on the word of the program: it may have landed since. */
+  let doubted: Sent | null = null;
+  /** How often this store let go of what it had: a save out from before is not its own any more. */
+  let retired = 0;
   /** A save, or a version being put back: one at a time. */
   let running: Promise<boolean> | null = null;
   let timer: unknown = null;
@@ -240,7 +269,7 @@ export function createWorkingCopy({ key, read, send, storage, page }: WorkingCop
     hear(pending());
     try {
       if (pending() && base && state.doc) {
-        const stash: Stash = { by, base, doc: state.doc, setup, sent, setupSent };
+        const stash: Stash = { by, base, doc: state.doc, setup, sent, setupSent, doubted };
         const text = JSON.stringify(stash);
         storage?.setItem(keptAs, text);
         written = storage ? text : null;
@@ -272,10 +301,12 @@ export function createWorkingCopy({ key, read, send, storage, page }: WorkingCop
   /** Lets go of what waits: another store has it now. */
   function retire(): void {
     unplan();
+    retired++;
     saved = made;
     setup = null;
     sent = null;
     setupSent = null;
+    doubted = null;
     theirs = null;
     written = null;
     whenSaved = [];
@@ -302,8 +333,10 @@ export function createWorkingCopy({ key, read, send, storage, page }: WorkingCop
     if (!found?.base?.doc?.layout || !found.doc?.layout) return;
     base = found.base;
     setup = found.setup ?? null;
-    sent = found.sent?.key ? found.sent : null;
+    // The page went without hearing of it: it may have landed.
+    sent = found.sent?.key ? { ...found.sent, unsure: true } : null;
     setupSent = found.setupSent?.key ? found.setupSent : null;
+    doubted = found.doubted?.key ? found.doubted : null;
     if (setup === null || sent || !equal(found.doc, base.doc)) made++;
     state = { ...state, doc: found.doc, setup: { ...setup } };
     keep();
@@ -318,6 +351,7 @@ export function createWorkingCopy({ key, read, send, storage, page }: WorkingCop
     tries = 0;
     theirs = null;
     sent = null;
+    doubted = null;
     keep();
     set({
       state: pending() ? "unsaved" : "saved",
@@ -355,21 +389,35 @@ export function createWorkingCopy({ key, read, send, storage, page }: WorkingCop
       message: t("gym.programs.builder.alsoChanged"),
       clash: true,
     });
-  /** Sends the set-up values that wait. Throws when they may still get there later. */
-  const saveSetup = async (values: Record<string, unknown>): Promise<unknown> => {
+  /**
+   * Sends the set-up values that wait, or first those that have no answer yet: sent again with
+   * their own key they do not go over someone's newer ones. Throws when they may still get there.
+   */
+  const saveSetup = async (
+    waits: Record<string, unknown>,
+    ours: () => boolean,
+  ): Promise<unknown> => {
+    setupSent ??= { key: defaultRandomKey(), values: waits };
+    const { values } = setupSent;
     let refusal: unknown = null;
     let out: WorkingRecord | null = null;
-    // Sent again after a lost answer, the same values must not go over someone's newer ones.
-    if (!setupSent || !equal(setupSent.values, values))
-      setupSent = { key: defaultRandomKey(), values };
     keep();
     try {
       out = await send(values, undefined, setupSent.key);
     } catch (error) {
-      if (mayPass(error)) throw error;
-      if (!isAnswerLost(error)) refusal = error;
+      if (isBroken(error)) {
+        // The host says the same for the same key: the program itself says whether it has them.
+        const now = await read().catch(() => null);
+        if (!now || !ours()) throw error;
+        if (!Object.entries(values).every(([k, v]) => equal(now.values[k] ?? null, v ?? null))) {
+          setupSent = null;
+          throw error;
+        }
+        out = now;
+      } else if (mayPass(error) || isSignedOut(error)) throw error;
+      else if (!isAnswerLost(error)) refusal = error;
     }
-    if (!owned()) return null;
+    if (!ours()) return null;
     setupSent = null;
     // What was changed again while this was out still waits.
     const left = Object.entries(setup ?? {}).filter(([k, v]) => !(k in values) || values[k] !== v);
@@ -399,7 +447,7 @@ export function createWorkingCopy({ key, read, send, storage, page }: WorkingCop
    * this one had in common with it (`from`). Throws when it was refused, or has no answer; `sent`
    * is then left only where the save may still have landed, or is to go again as it was.
    */
-  const exchange = async (since: Base, doc: WorkingDoc): Promise<{ from: Base; now: Base }> => {
+  const exchange = async (since: Base, doc: WorkingDoc): Promise<Exchanged> => {
     sent ??= { key: defaultRandomKey(), doc, since: since.stamp, at: Date.now() };
     const out = sent;
     // Kept before it goes: a page closed now does not hear whether it landed.
@@ -411,12 +459,15 @@ export function createWorkingCopy({ key, read, send, storage, page }: WorkingCop
       // The host reads its answer after it saves: another's save may be in it already.
       return { from: landed, now: baseOf(now) };
     } catch (error) {
-      if (isAnswerLost(error)) return { from: landed, now: baseOf(await read()) };
+      if (isAnswerLost(error)) {
+        out.unsure = true; // Should the read fail and the host then refuse to say so again.
+        return { from: landed, now: baseOf(await read()) };
+      }
       if (isStale(error)) {
         const now = baseOf(await read());
         // A host that has forgotten the key does not say whether this save landed.
-        const forgotten = Date.now() - out.at > KEY_KNOWN_MS;
-        return { from: forgotten && equal(now.doc, out.doc) ? landed : since, now };
+        const asked = Date.now() - out.at > KEY_KNOWN_MS ? out : doubted;
+        return asked ? startOf(asked, since, now) : { from: since, now };
       }
       const broken = isBroken(error);
       if (mayPass(error)) {
@@ -435,31 +486,37 @@ export function createWorkingCopy({ key, read, send, storage, page }: WorkingCop
       } catch {
         throw error;
       }
-      if (equal(now.doc, out.doc)) return { from: landed, now };
-      if (now.stamp !== out.since) return { from: since, now };
-      // It did not land. What broke on this may not on what the coach has written since.
-      if (!broken || !state.doc || !equal(out.doc, state.doc)) sent = null;
+      if (equal(now.doc, out.doc) || now.stamp !== out.since) return startOf(out, since, now);
+      // It is not there. What broke on this may not on a save made anew.
+      sent = null;
+      doubted = out;
       throw error;
     }
   };
   const save = async (): Promise<boolean> => {
     // A clash that waits stays on the screen while a set-up change is saved beside it.
     if (!theirs) set({ state: "saving" });
+    const started = retired;
+    const ours = () => started === retired && owned();
+    /** Another store has what this was saving; what was changed here since is saved by itself. */
+    const letGo = () => {
+      if (!owned()) retire();
+      if (pending()) plan(SAVE_AFTER_MS);
+      return false;
+    };
     let rounds = 0;
     /** Why a set-up value was refused for good. */
     let refusal: unknown = null;
     /** Why a set-up value waits for another try: the program does not wait for it. */
     let held: unknown = null;
     while ((waiting() || (setup && !held)) && base && state.doc) {
-      if (!owned()) {
-        retire();
-        return false;
-      }
+      if (!ours()) return letGo();
       if (setup && !held) {
         try {
-          refusal = (await saveSetup(setup)) ?? refusal;
+          refusal = (await saveSetup(setup, ours)) ?? refusal;
+          if (!ours()) return letGo();
         } catch (error) {
-          if (!owned()) continue;
+          if (!ours()) return letGo();
           if (isOffline(error) && !theirs) {
             refuse(error);
             return false;
@@ -472,13 +529,17 @@ export function createWorkingCopy({ key, read, send, storage, page }: WorkingCop
       const doc = state.doc;
       const going = sent?.doc ?? doc;
       try {
-        const { from, now } = await exchange(base, doc);
-        if (!owned()) continue;
+        const { from, or, now } = await exchange(base, doc);
+        if (!ours()) return letGo();
         sent = null;
+        doubted = null;
         const both = mergePrograms(from.doc, state.doc, now.doc);
-        if (both.clash) {
+        const other = or && mergePrograms(or.doc, state.doc, now.doc);
+        // Not known which, and it matters: the coach says.
+        const unclear = Boolean(other && !both.clash && !equal(other.value, both.value));
+        if (both.clash || unclear) {
           theirs = now;
-          base = from;
+          base = unclear && or ? or : from;
           keep();
           break;
         }
@@ -493,7 +554,7 @@ export function createWorkingCopy({ key, read, send, storage, page }: WorkingCop
           return false;
         }
       } catch (error) {
-        if (!owned()) continue;
+        if (!ours()) return letGo();
         keep();
         // Changed since it was written (the number put right): that has not been refused.
         if (!sent && !equal(going, state.doc)) continue;
@@ -503,7 +564,7 @@ export function createWorkingCopy({ key, read, send, storage, page }: WorkingCop
     }
     if (theirs) {
       clashes();
-      if (held) plan(retryAfter(++tries));
+      if (held && mayPass(held)) plan(retryAfter(++tries));
       return false;
     }
     const tried = tries;
@@ -611,29 +672,27 @@ export function createWorkingCopy({ key, read, send, storage, page }: WorkingCop
     /**
      * Has the host put a version back (`put`) and shows it. What waits is saved first, and nothing
      * is sent while it is out: a save landing after it would undo it. Answers false, with nothing put
-     * back, where what waits cannot be saved: it would be lost.
+     * back, where what waits cannot be saved: it would be lost. With no answer `put` is called once
+     * more, and must be the same call (the same key), which the host does once.
      */
     async putBack(put: () => Promise<WorkingRecord>): Promise<boolean> {
       if (!(await saveNow())) return false;
       while (running) await running;
       if (pending()) return false;
       let failed: { error: unknown } | null = null;
-      const before = base?.stamp;
-      /** The program as put back: read from the host where its answer did not say. */
-      const answered = async (what: () => Promise<WorkingRecord>): Promise<Base> => {
+      const answered = async (again: boolean): Promise<Base> => {
         try {
-          return baseOf(await what());
+          return baseOf(await put());
         } catch (error) {
-          if (!mayPass(error) && !isAnswerLost(error)) throw error;
-          const now = await read().then(baseOf, () => null);
-          if (!now?.stamp || now.stamp === before) throw error;
-          return now;
+          if (isAnswerLost(error)) return baseOf(await read());
+          if (!again || !mayPass(error)) throw error;
+          return answered(false).catch(() => Promise.reject(error));
         }
       };
       await run(async () => {
         try {
           await Promise.resolve(); // So that a change made as it goes out finds it running.
-          base = await answered(put);
+          base = await answered(true);
           state = { ...state, doc: base.doc };
           settled();
         } catch (error) {
