@@ -212,10 +212,6 @@ function Details({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (asked.asks.birthDate && !birthDate) {
-      setProblem({ field: "birthDate", message: "Choose the day, month and year" });
-      return;
-    }
     setProblem(null);
     setBusy(true);
     try {
@@ -313,7 +309,12 @@ function Details({
         </>
       )}
       {asked.asks.birthDate ? (
-        <div className="grid gap-1.5">
+        <Field
+          need="required"
+          missing="Choose the day, month and year"
+          empty={!birthDate}
+          className="gap-1.5"
+        >
           <BirthDate
             label="Date of birth"
             onChange={(next) => {
@@ -322,7 +323,7 @@ function Details({
             }}
           />
           {wrong("birthDate")}
-        </div>
+        </Field>
       ) : null}
       {asked.asks.postcode
         ? text("postcode", "Postcode", "Add your postcode", { autoComplete: "postal-code" })
