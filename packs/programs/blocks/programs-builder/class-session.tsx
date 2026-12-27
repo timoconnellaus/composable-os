@@ -45,6 +45,7 @@ import {
   pickerKey,
   readAmount,
   relettered,
+  replacement,
   restText,
   roundsOf,
   rxAfter,
@@ -353,9 +354,12 @@ function withCopy(session: Session, at: CardAt): Session {
 /** Where a new card goes: into a block, or a new block of a kind below the others. */
 export type AddTo = { block: number } | { block: "new"; kind?: BlockKind } | { replace: CardAt };
 
-/** A card added where it was searched for, or put in place of the card it replaces. */
+/** A card added where it was searched for, or put in place of the card it replaces, with its sets. */
 export function withCard(session: Session, to: AddTo, item: Item): Session {
-  if ("replace" in to) return relettered(withItem(session, to.replace, item));
+  if ("replace" in to) {
+    const old = session.blocks[to.replace.block]?.items[to.replace.item];
+    return relettered(withItem(session, to.replace, old ? replacement(old, item) : item));
+  }
   if (to.block === "new") {
     const added = addBlock(session, to.kind);
     const last = added.blocks.length - 1;
