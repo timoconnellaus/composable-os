@@ -48,6 +48,7 @@ import {
   repeatWeekAgain,
   replaceBlocks,
   type Session,
+  sessionFilled,
   sessionPills,
   sessionPlace,
   sessionSaveName,
@@ -56,7 +57,9 @@ import {
   undo,
   undoLabel,
   undoStack,
+  type Warmup,
   type WeekTile,
+  warmupFilled,
   weekTiles,
 } from "@composable-os/pack-programs/client";
 import { t } from "@composable-os/pack-programs/messages";
@@ -435,6 +438,27 @@ export function ProgramPage({
     if (!target) return;
     target.sessions[sessionIndex] = next;
     edit(l, label);
+  };
+
+  /** Said once a change went over something already written, with Undo. */
+  const sayReplaced = (name: string) =>
+    setToast({ words: t("gym.programs.nameReplaced", { name }) });
+  /** A warm-up in the open session, over the one there. */
+  const putWarmup = (warmup: Warmup) => {
+    if (!session) return;
+    editSession({ ...session, warmup }, t("gym.programs.warmupChanged"));
+    if (warmupFilled(session.warmup) && !same(session.warmup, warmup))
+      sayReplaced(t("gym.programs.builder.warmup"));
+  };
+  /** A session's blocks and warm-up copied into another, over what is there. */
+  const copyInto = (from: typeof place, to: typeof place, label: string) => {
+    const over = layout.weeks[sourceWeek(layout, to.week)]?.sessions[to.session];
+    const next = copySessionInto(layout, from, to);
+    edit(next, label);
+    if (sessionFilled(over) && !same(next, layout))
+      sayReplaced(
+        `${t("gym.programs.weekN", { n: to.week + 1 })} · ${over?.name ?? placeName(to.session)}`,
+      );
   };
 
   const blockCount = session?.blocks.length ?? 0;
@@ -903,24 +927,12 @@ export function ProgramPage({
           <DropdownMenuSub>
             <DropdownMenuSubTrigger>{t("gym.programs.builder.warmup")}</DropdownMenuSubTrigger>
             <DropdownMenuSubContent>
-              <DropdownMenuItem
-                onSelect={() =>
-                  editSession({ ...session, warmup: {} }, t("gym.programs.warmupChanged"))
-                }
-              >
+              <DropdownMenuItem onSelect={() => putWarmup({})}>
                 {t("gym.programs.builder.newWarmup")}
               </DropdownMenuItem>
               {warmups.length ? <DropdownMenuSeparator /> : null}
               {warmups.map((w) => (
-                <DropdownMenuItem
-                  key={w.id}
-                  onSelect={() =>
-                    editSession(
-                      { ...session, warmup: { saved: w.id } },
-                      t("gym.programs.warmupChanged"),
-                    )
-                  }
-                >
+                <DropdownMenuItem key={w.id} onSelect={() => putWarmup({ saved: w.id })}>
                   {w.name}
                 </DropdownMenuItem>
               ))}
@@ -1213,12 +1225,9 @@ export function ProgramPage({
                       <DropdownMenuItem
                         key={w.week}
                         onSelect={() =>
-                          edit(
-                            copySessionInto(
-                              layout,
-                              { week, session: i },
-                              { week: w.week, session: i },
-                            ),
+                          copyInto(
+                            { week, session: i },
+                            { week: w.week, session: i },
                             t("gym.programs.builder.copiedToWeek", { n: w.week + 1 }),
                           )
                         }
@@ -1346,8 +1355,9 @@ export function ProgramPage({
           <DropdownMenuItem
             key={`${x.week}-${x.session}`}
             onSelect={() =>
-              edit(
-                copySessionInto(layout, x, { week, session: sessionIndex }),
+              copyInto(
+                x,
+                { week, session: sessionIndex },
                 t("gym.programs.builder.copiedFrom", {
                   name: `${t("gym.programs.weekN", { n: x.week + 1 })} · ${x.s.name ?? placeName(x.session)}`,
                 }),

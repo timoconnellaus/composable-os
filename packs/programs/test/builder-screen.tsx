@@ -153,10 +153,12 @@ export async function openBuilder(
 
   const words = (node: Element) =>
     node.getAttribute("aria-label") ?? (node.textContent ?? "").trim();
-  const button = (name: string) =>
-    [...document.querySelectorAll<HTMLElement>("button, [role^=menuitem], [role=option]")].find(
-      (node) => words(node) === name,
-    );
+  const button = (name: string) => {
+    const named = (what: string) =>
+      [...document.querySelectorAll<HTMLElement>(what)].filter((node) => words(node) === name);
+    // An open menu is over the rest of the screen: its entry is the one pressed.
+    return named("[role^=menuitem]").at(-1) ?? named("button, [role=option]")[0];
+  };
   const leave = async (to: HTMLElement | null) => {
     await act(async () => {
       const from = document.activeElement as HTMLElement | null;
