@@ -90,7 +90,6 @@ describe("the manifest", () => {
       "makeUpEnding",
       "missSettled",
       "noAttendanceTaken",
-      "smallClassAsked",
       // Stage 152: one to ones.
       "oneToOneAsked",
       "oneToOneBooked",
