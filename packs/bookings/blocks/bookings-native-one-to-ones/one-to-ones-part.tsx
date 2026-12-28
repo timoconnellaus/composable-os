@@ -8,8 +8,8 @@
 //
 // A business that offers customers none has no such switch at all.
 import type { PayInApp } from "@composable-os/client";
-import type { BookingsHooks, MyOneToOne } from "@composable-os/pack-bookings/client";
-import { bookedWith, lengthsAndPrice } from "@composable-os/pack-bookings/client";
+import type { BookingsHooks, CoachingHooks, MyOneToOne } from "@composable-os/pack-bookings/client";
+import { bookedWith, lengthsAndPrice, useCoaching } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
@@ -28,14 +28,16 @@ import {
   type OneToOneAgreements,
   type OneToOneCoaches,
 } from "./book-one-to-one.tsx";
+import { Standing } from "./coaching.tsx";
 import { MyOneToOnePage } from "./my-one-to-one.tsx";
 
 export interface OneToOnesProps {
   bookings: BookOneToOneHooks &
     Pick<
       BookingsHooks,
-      "useOneToOnes" | "useMyOneToOnes" | "useCancelOneToOne" | "useMoveOneToOne"
-    >;
+      "useOneToOnes" | "useMyOneToOnes" | "useCancelOneToOne" | "useMoveOneToOne" | "useCoachList"
+    > &
+    CoachingHooks;
   agreements?: OneToOneAgreements;
   mediaUrl?: (id: string, width: number) => string;
   /** Paying by card in the app (stage 171). Without it one is paid for at the business. */
@@ -100,6 +102,7 @@ export function OneToOnesScreen({
   // Read so that an Undo that would cost something can open the one it is about.
   const mine = bookings.useMyOneToOnes({ everyone: true });
   const cancel = bookings.useCancelOneToOne();
+  const coaching = useCoaching({ useState }, bookings);
   const [opened, setOpened] = useState<Opened | null>(null);
   const [notice, setNotice] = useState<{ message: string; undo?: string } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -169,6 +172,7 @@ export function OneToOnesScreen({
         one={one}
         forName={nameOf(one)}
         currency={mine.data?.currency ?? currency}
+        coaching={coaching}
         back={context.from}
         onBack={() => setOpened(null)}
         onChanged={(said) => say(said)}
@@ -211,6 +215,7 @@ export function OneToOnesScreen({
               line={t("gym.oneToOne.noneOfferedLine")}
             />
           )}
+          {offered.data ? <Standing bookings={bookings} coaching={coaching} /> : null}
         </Screen>
       </View>
       {notice && undoes ? (

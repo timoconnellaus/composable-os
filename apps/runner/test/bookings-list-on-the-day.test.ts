@@ -256,6 +256,52 @@ describe("somebody whose place was given away", () => {
     expect(await tool("letBackIn", { bookingId: gone })).toMatchObject({ reason: "full" });
     expect((await get(BOOKING, gone)).state).toBe("given_away");
   });
+
+  it("is asked what any booking asks: suspended, or with something to sign, they wait", async () => {
+    const start = inMinutes(20);
+    const k = await klass(await classType({ giveAwayMinutes: 5 }), start);
+    const [away, unsigned] = (await people(2)) as [CustomerPrincipal, CustomerPrincipal];
+    const first = (await book(away, k)).bookingId;
+    const second = (await book(unsigned, k)).bookingId;
+    await runTimedMovesDue(db, { clock: () => new Date(Date.parse(start) - 5 * MINUTE) });
+
+    const { id: warning } = await run<{ id: string }>(
+      "warning.give",
+      { personId: away.personId, does: "suspend", bookings: "keep", message: "Told." },
+      staff(),
+    );
+    const refused = await tool("letBackIn", { bookingId: first });
+    expect(refused).toMatchObject({ result: "refused", reason: "rules" });
+    expect(String(refused.message)).toContain("on hold");
+    expect((await get(BOOKING, first)).state).toBe("given_away");
+    await run("warning.takeBack", { id: warning }, staff());
+    expect(await tool("letBackIn", { bookingId: first })).toMatchObject({ result: "in" });
+
+    const { id: documentId } = await run<{ id: string }>(
+      "agreement.create",
+      { title: unique("Fixture waiver"), kind: "waiver" },
+      staff(),
+    );
+    const block = { type: "paragraph", content: [{ type: "text", text: "Fixture text." }] };
+    const saved = await run<{ hash: string; rev: number }>(
+      "agreement.draft.save",
+      { id: documentId, body: { blocks: [block] }, tickLabel: "I have read this fixture" },
+      staff(),
+    );
+    await run(
+      "agreement.publish",
+      { documentId, draftHash: saved.hash, draftRev: saved.rev, number: 1, change: "small" },
+      staff(),
+    );
+    await run("agreement.attach", { documentId, points: ["booking"] }, staff());
+    try {
+      expect(await tool("letBackIn", { bookingId: second })).toMatchObject({ reason: "sign" });
+      expect((await get(BOOKING, second)).state).toBe("given_away");
+    } finally {
+      await run("agreement.retire", { documentId }, staff());
+    }
+    expect(await tool("letBackIn", { bookingId: second })).toMatchObject({ result: "in" });
+  });
 });
 
 describe("a class's list", () => {
@@ -669,6 +715,63 @@ describe("somebody who stopped coming", () => {
       expect(await said()).toHaveLength(1);
       await visit(who.personId, daysAgo(1));
       expect(await said()).toEqual([]);
+    } finally {
+      await setting({ stoppedDays: null });
+    }
+  });
+
+  it("is counted from the end of time away they asked for or were given", async () => {
+    await setting({ stoppedDays: 10 });
+    try {
+      const daysAgo = (n: number) => new Date(Date.now() - n * 24 * HOUR).toISOString();
+      const [longBack, justBack, suspended, served, soon] = await Promise.all(
+        ["longBack", "justBack", "suspended", "served", "soon"].map(member),
+      );
+      const people = [longBack, justBack, suspended, served, soon] as CustomerPrincipal[];
+      for (const one of people) {
+        await plan(one.personId, daysAgo(90));
+        if (one !== soon) await visit(one.personId, daysAgo(60));
+      }
+      const paused = (who: CustomerPrincipal | undefined, until: string) =>
+        rawSql.run(
+          `INSERT INTO core_subscription_change (id, subscription_id, kind, state, from_plan_id,
+             from_plan_title, from_amount, pause_from, pause_until, reason, requested_by,
+             requested_at, updated_at, expires_at)
+           SELECT ?, id, 'pause', 'applied', 'plan_day', 'Unlimited', 4500, ?, ?, 'Away',
+             'customer:x', ?, ?, ? FROM core_subscription WHERE holder_person_id = ?`,
+          unique("sch_"),
+          daysAgo(50),
+          until,
+          daysAgo(50),
+          daysAgo(50),
+          until,
+          who?.personId,
+        );
+      await paused(longBack, daysAgo(12));
+      await paused(justBack, daysAgo(3));
+      const suspend = (who: CustomerPrincipal | undefined) =>
+        run<{ id: string }>(
+          "warning.give",
+          { personId: who?.personId, does: "suspend", bookings: "keep", message: "Told." },
+          staff(),
+        );
+      await suspend(suspended);
+      const { id } = await suspend(served);
+      await run("warning.takeBack", { id }, staff());
+      // Paid for already, and it has not started.
+      await rawSql.run(
+        "UPDATE core_subscription SET starts_at = ? WHERE holder_person_id = ?",
+        daysAgo(-3),
+        soon?.personId,
+      );
+      const { people: said } = await tool<{ people: { personId: string; days: number }[] }>(
+        "stoppedComing",
+        {},
+      );
+      const ids = new Set(people.map((p) => p.personId));
+      expect(said.filter((p) => ids.has(p.personId))).toEqual([
+        expect.objectContaining({ personId: longBack?.personId, days: 12 }),
+      ]);
     } finally {
       await setting({ stoppedDays: null });
     }

@@ -32,6 +32,7 @@ No fields.
 | `booked.startsAt` | string | yes |   |   |
 | `timezone` | string | yes |   |   |
 | `locked` | `"name"`, `"code"` or null | yes |   | Which way in is off for a few minutes |
+| `door` | `"open"`, `"closed"` or null | yes |   | The door beside the tablet; null: it opens none |
 
 ## visit.checkIn
 

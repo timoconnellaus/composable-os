@@ -16,12 +16,19 @@ Screens a shipped pack declares are built into the admin and shown to whoever co
 | `chats` | Chats | [community-chats](/reference/blocks/community-chats/) (`GroupChats`) | `community`, 20 | [staffChats](/packs/community/tools/#staffchats), [staffChatOpen](/packs/community/tools/#staffchatopen), [staffSay](/packs/community/tools/#staffsay) |   |
 | `people` | People in it | [community-people](/reference/blocks/community-people/) (`GroupPeople`) |   | [groupPeople](/packs/community/tools/#grouppeople), [findPeople](/packs/community/tools/#findpeople), [addPerson](/packs/community/tools/#addperson), [takeOut](/packs/community/tools/#takeout) | `community.group`, tab `overview` |
 | `today` | To check in Community | [community-check](/reference/blocks/community-check/) (`ToCheckToday`) |   | [toCheck](/packs/community/tools/#tocheck) |   |
+| `challenges` | Challenges | [community-challenges](/reference/blocks/community-challenges/) (`ChallengesScreen`) | `community`, 12 | [challengeList](/packs/community/tools/#challengelist), [challengePeople](/packs/community/tools/#challengepeople), [saveChallenge](/packs/community/tools/#savechallenge), [callOffChallenge](/packs/community/tools/#calloffchallenge), [addToChallenge](/packs/community/tools/#addtochallenge), [takeOutOfChallenge](/packs/community/tools/#takeoutofchallenge), [putCountRight](/packs/community/tools/#putcountright), [messageChallenge](/packs/community/tools/#messagechallenge), [givePrizes](/packs/community/tools/#giveprizes), [shoutOutChallenge](/packs/community/tools/#shoutoutchallenge) |   |
 | `posts` | Your posts | [community-posts](/reference/blocks/community-posts/) (`PostsScreen`) | `community`, 15 | [gymPosts](/packs/community/tools/#gymposts), [gymPost](/packs/community/tools/#gympost), [changeGymPost](/packs/community/tools/#changegympost), [takeDownGymPost](/packs/community/tools/#takedowngympost) |   |
 | `settings` | Community settings | [community-settings](/reference/blocks/community-settings/) (`CommunitySettings`) | `community`, 90 | [starterWords](/packs/community/tools/#starterwords) |   |
 
 ## Blocks
 
 Each drawn with dummy data.
+
+### community-challenges
+
+Web. Challenges, for staff (stage 184): what is on, what is a draft and what is over, each with how many people are in it. [The block](/reference/blocks/community-challenges/).
+
+<img class="cos-screen" src="/screens/community-challenges.png" alt="community-challenges, drawn with dummy data" width="1024" height="668" loading="lazy" decoding="async" />
 
 ### community-chats
 
@@ -34,6 +41,12 @@ Web. Chats, for the business's own people (stage 159): every group's chat, read 
 Web. To check (stage 149): what was reported in Community, for those who hold `community:check`. [The block](/reference/blocks/community-check/).
 
 <img class="cos-screen" src="/screens/community-check.png" alt="community-check, drawn with dummy data" width="1024" height="486" loading="lazy" decoding="async" />
+
+### community-native-challenges
+
+Native. The challenges on Home (stage 184): one card among the posts, a line for each challenge on now, theirs first. [The block](/reference/blocks/community-native-challenges/).
+
+<img class="cos-screen cos-screen-native" src="/screens/community-native-challenges.png" alt="community-native-challenges, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 
 ### community-native-chats
 

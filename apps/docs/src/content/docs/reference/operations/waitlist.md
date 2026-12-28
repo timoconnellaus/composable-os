@@ -8,7 +8,7 @@ editUrl: false
 
 ## waitlist.answer
 
-Answer an ask about a place that came free: yes moves the waiting record into the place kept for it and spends what that spends; no passes the place to the next, and the record stays on the waitlist. A customer answers for their own record or a linked child's; staff for anyone. Refused when the time to say yes has passed or it was answered already (rule waitlist, reason gone), when it is not waiting (not_waiting) or was never asked (not_asked). A yes that cannot be booked is refused with the reason (all that booking it themselves would ask of them: on hold, their age, what it needs first, a parent's signature, agreements, gear), and the ask stays open until its time.
+Answer an ask about a place that came free: yes moves the waiting record into the place kept for it and spends what that spends; no passes the place to the next, and the record stays on the waitlist. A customer answers for their own record or a linked child's; staff for anyone. Refused when the time to say yes has passed or it was answered already (rule waitlist, reason gone), when it is not waiting (not_waiting) or was never asked (not_asked). A yes that cannot be booked is refused with the reason (all that booking it themselves would ask of them: on hold, their age, what it needs first, a parent's signature, whom to call, agreements, gear), and the ask stays open until its time.
 
 |  |  |
 | --- | --- |

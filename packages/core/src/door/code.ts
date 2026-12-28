@@ -21,7 +21,7 @@ export const SHOWN_SECONDS = 30;
 export const DOOR_EVENT_DAYS = 90;
 
 /** A screen left open is one showing: asked again within this, its row says until when. */
-const SAME_EVENT_MS = 5 * 60_000;
+export const SAME_EVENT_MS = 5 * 60_000;
 
 export function doorKeys(ctx: HandlerContext): PersonCodeKeys {
   if (!ctx.personCodes) {
@@ -102,7 +102,11 @@ export async function purgeDoorEvents(db: Db, now: string): Promise<number> {
     .deleteFrom("core_door_event")
     .where("at", "<", before)
     .executeTakeFirst();
-  return Number(numDeletedRows ?? 0);
+  const linked = await db
+    .deleteFrom("core_linked_door_event")
+    .where("at", "<", before)
+    .executeTakeFirst();
+  return Number(numDeletedRows ?? 0) + Number(linked.numDeletedRows ?? 0);
 }
 
 /**
@@ -115,6 +119,7 @@ export async function remindDoorCodes(db: Db, now: string): Promise<number> {
     .innerJoin("core_location as l", "l.id", "d.location_id")
     .select(["d.location_id", "d.code_set_at", "d.remind_weeks", "l.name"])
     .where("d.way", "=", "code")
+    .where("d.linked", "=", 0)
     .where("d.code_set_at", "is not", null)
     .where("d.remind_weeks", "is not", null)
     .execute();

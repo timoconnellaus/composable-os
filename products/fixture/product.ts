@@ -97,6 +97,7 @@ export const fixture = defineProduct({
           { screen: "bookings/classList" },
           { screen: "bookings/desk", label: "Book someone in" },
           { list: "bookings.appointment" },
+          { screen: "bookings/cover" },
           { list: "bookings.booking" },
           { list: "bookings.series", label: "Weekly classes" },
         ],
@@ -177,7 +178,10 @@ export const fixture = defineProduct({
         ],
         screens: ["bookings/bringSetup"],
       },
-      members: { packs: ["memberships"], lists: ["memberships.passtype"] },
+      members: {
+        packs: ["memberships"],
+        lists: ["memberships.passtype", "memberships.pausereason"],
+      },
     },
     // A contact's page opens on its timeline; each pack's tab after.
     // The timetable screen is the way in to classes (stage 96 step 7).

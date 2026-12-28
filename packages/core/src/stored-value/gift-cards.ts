@@ -22,7 +22,7 @@ import {
   type StartedOrder,
 } from "../orders/orders.ts";
 import { loadGiftCardAmounts } from "../orders/settings.ts";
-import { type MoveHook, onRecordMove } from "../records/lifecycle.ts";
+import { type MoveHook, onRecordMove } from "../records/move-hooks.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { localDay, parseLocalDate, wallClockOf, wallClockToIso } from "../time/local.ts";
 import { giftCardExpiry } from "./expiry.ts";

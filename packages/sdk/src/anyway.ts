@@ -29,6 +29,7 @@ export const ANYWAY_RULES = [
   { value: "in_row", label: "Two classes in a row" },
   { value: "most_in_day", label: "The most in a day" },
   { value: "most_at_once", label: "The most at once" },
+  { value: "people_limit", label: "The most on one booking" },
 ] as const;
 
 const RULE_CODES = ANYWAY_RULES.map((rule) => rule.value);
@@ -47,7 +48,8 @@ export const anywaySchema = z
   .describe(
     "Go ahead although a rule says no (their age, no date of birth, no adult with a child, without " +
       "what it needs first, on hold, outside what they can book, not who it is for, before booking " +
-      "opens or after it closes, or past a limit on how much one person books: " +
+      "opens or after it closes, or past a limit on how much one person books or how many one " +
+      "booking has: " +
       "on hold and outside what they can book need a reason). Only a person on the staff, after " +
       "being shown the rule; kept with the reason.",
   );
@@ -109,3 +111,35 @@ export async function throughAnyway<T>(
     }
   }
 }
+
+/**
+ * The rules about pausing (stage 162, ADR 2221) staff may go past, each by its refusal's code. Kept
+ * on the pause, not on a record, so they are no option of `anywayFields`.
+ */
+export const PAUSE_ANYWAY = [
+  "no_pause",
+  "pause_special",
+  "pause_owes",
+  "pause_first",
+  "pause_notice",
+  "pause_day",
+  "pause_length",
+  "pause_times",
+  "pause_limit",
+] as const;
+export const pauseAnywaySchema = z
+  .object({
+    rules: z
+      .array(z.enum(PAUSE_ANYWAY))
+      .min(1)
+      .max(PAUSE_ANYWAY.length)
+      .describe("The rules you were shown: each refusal's code. Any other rule still refuses"),
+    reason: z.string().trim().min(1).max(ANYWAY_REASON_MAX).describe("Why, in your words"),
+  })
+  .strict()
+  .describe(
+    "Pause although the plan's rules say no: too long, too often, too soon, without enough notice, " +
+      "or while money is owed. Only a person on the staff, after being shown the rule; kept with the " +
+      "reason.",
+  );
+export type PauseAnyway = z.infer<typeof pauseAnywaySchema>;

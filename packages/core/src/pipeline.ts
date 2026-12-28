@@ -434,7 +434,11 @@ async function invokeOnce<O extends AnyOperation>(
     (!ctx.approval &&
       decision === "auto" &&
       op.reviewWhen !== undefined &&
-      (await op.reviewWhen(input, ctx.db.query, { userId: ctx.user.id, now })));
+      (await op.reviewWhen(input, ctx.db.query, {
+        // A pack's tool a person pressed asks for that person, whose own limit it is (ADR 2440).
+        userId: (personsOwnRun(ctx) && ctx.extension?.tool?.calledBy?.account) || ctx.user.id,
+        now,
+      })));
   if (forced && decision === "auto" && !ctx.approval) decision = "review";
   // The builder (stage 87, ADR 1090): Publish is the review, so a change on the draft (its dry
   // run) and its replay on live by the person publishing are never queued. The deploy floor and a

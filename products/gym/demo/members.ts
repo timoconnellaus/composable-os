@@ -216,8 +216,20 @@ export function memberSteps(o: DemoOptions, r: Random, list: Member[]): DemoStep
           per: p.per,
           opensDays: "opensDays" in p ? p.opensDays : undefined,
           covers: ["classes"],
+          // Members pause themselves (stage 162), as a new plan starts: 1 to 8 weeks, 8 weeks a
+          // year, the contract that much longer. Unlimited costs $5 for each week paused.
           pauseMinDays: 7,
           pauseMaxDays: 60,
+          pauseWho: "members",
+          pauseUnit: "weeks",
+          pauseMin: 1,
+          pauseMax: 8,
+          pauseMostIn: "year",
+          pauseMost: 8,
+          pauseFee: p.key === "unlimited" ? "week" : "free",
+          pauseFeeAmount: p.key === "unlimited" ? 5 : undefined,
+          pauseStarts: "any",
+          pauseAdds: true,
           trialDays: p.key === "three" ? 7 : undefined,
           agesFrom: "ages" in p ? p.ages.from : undefined,
           agesTo: "ages" in p ? p.ages.to : undefined,
@@ -273,6 +285,12 @@ export function memberSteps(o: DemoOptions, r: Random, list: Member[]): DemoStep
       },
       at: opened,
     },
+    // Outside the yearly limit, beside the Illness or injury every gym starts with (stage 162).
+    ...imports(
+      "memberships.pausereason",
+      [{ key: "pause-reason:pregnancy", values: { name: "Pregnancy", free: true, proof: false } }],
+      { at: opened },
+    ),
     // A joining fee on Unlimited without the contract, as gyms often have it (stage 160).
     ...imports(
       "memberships.fee",
@@ -382,6 +400,48 @@ export function holdSteps(o: DemoOptions, list: Member[]): DemoStep[] {
         personId: ref(limited.key),
         hours: [{ days: [1, 2, 3, 4, 5], from: "06:00", to: "12:00" }],
         until: addDays(o.anchor, 30),
+      },
+    },
+  ];
+}
+
+/** Two warned (stage 180): one a first time, one a second time and suspended for a while. */
+export function warningSteps(o: DemoOptions, list: Member[]): DemoStep[] {
+  const regulars = list.filter(
+    (m) =>
+      m.habit === "regular" && m.holding?.kind === "membership" && m.holding.status === "active",
+  );
+  // The last of them: the first are on hold, limited and at the door.
+  const [suspended, warned] = regulars.reverse();
+  if (!suspended || !warned) return [];
+  const warn = (key: string, member: Member, note: string): DemoStep => ({
+    key,
+    op: "warning.give",
+    input: {
+      personId: ref(member.key),
+      does: "warn",
+      note,
+      message:
+        "Please put your weights back when you're done, so the next person can find them. This is a " +
+        "warning. If you see it differently, tell us your side in your account, under Warnings.",
+    },
+  });
+  return [
+    warn("warning:one", warned, "Left two plates and a bar on the floor after the 6 am class."),
+    warn("warning:two", suspended, "Plates left on the floor again."),
+    {
+      key: "warning:suspended",
+      op: "warning.give",
+      input: {
+        personId: ref(suspended.key),
+        does: "suspend",
+        until: addDays(o.anchor, 9),
+        // Their bookings stay, so the demo's classes keep the people it put on them.
+        bookings: "keep",
+        note: "Held the side door open for two people who aren't members.",
+        message:
+          "You let people in who aren't members, so you're suspended for a while and can't book or " +
+          "come in. If you see it differently, tell us your side in your account, under Warnings.",
       },
     },
   ];

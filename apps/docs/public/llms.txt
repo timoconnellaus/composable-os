@@ -30,7 +30,7 @@
 - [Bookings: operations and tools](https://docs.composableos.dev/packs/bookings/tools/)
 - [Community: data model](https://docs.composableos.dev/packs/community/data-model/)
 - [Community: decisions](https://docs.composableos.dev/packs/community/decisions/)
-- [Community](https://docs.composableos.dev/packs/community/): People and the business post, like and comment, to everyone or to one group, and a group can chat. Anything reported is hidden until someone on the team looks. It is switched off until the business turns it on.
+- [Community](https://docs.composableos.dev/packs/community/): People and the business post, like and comment, to everyone or to one group, and a group can chat. Anything reported is hidden until someone on the team looks. People's posts and chats are switched off until the business turns them on. It runs challenges too, such as 20 classes in 8 weeks.
 - [Community: messages](https://docs.composableos.dev/packs/community/messages/)
 - [Community: permissions and roles](https://docs.composableos.dev/packs/community/permissions/)
 - [Community: screens](https://docs.composableos.dev/packs/community/screens/)
@@ -191,7 +191,7 @@
 - [Rostering: operations and tools](https://docs.composableos.dev/packs/rostering/tools/)
 - [Shop: data model](https://docs.composableos.dev/packs/shop/data-model/)
 - [Shop: decisions](https://docs.composableos.dev/packs/shop/decisions/)
-- [Shop](https://docs.composableos.dev/packs/shop/): One list of what a business sells, in its versions, sold online, in person or both, with stock the host keeps, ways to get an order to its buyer, and the shipments staff pack and send.
+- [Shop](https://docs.composableos.dev/packs/shop/): One list of what a business sells and what it lends, with stock the host keeps, ways to get an order to its buyer, the shipments staff pack and send, and who has the gear and lockers.
 - [Shop: messages](https://docs.composableos.dev/packs/shop/messages/)
 - [Shop: permissions and roles](https://docs.composableos.dev/packs/shop/permissions/)
 - [Shop: screens](https://docs.composableos.dev/packs/shop/screens/)
@@ -327,6 +327,12 @@
 - [Today: operations](https://docs.composableos.dev/capabilities/today/operations/)
 - [Today: permissions](https://docs.composableos.dev/capabilities/today/permissions/)
 - [Today: screens](https://docs.composableos.dev/capabilities/today/screens/)
+- [Warnings, suspensions and set fees: behaviours](https://docs.composableos.dev/capabilities/warnings/behaviours/)
+- [Warnings, suspensions and set fees: decisions](https://docs.composableos.dev/capabilities/warnings/decisions/)
+- [Warnings, suspensions and set fees](https://docs.composableos.dev/capabilities/warnings/): Write down what someone did, tell them what follows by the business's own steps, hear their side, and take it back.
+- [Warnings, suspensions and set fees: operations](https://docs.composableos.dev/capabilities/warnings/operations/)
+- [Warnings, suspensions and set fees: permissions](https://docs.composableos.dev/capabilities/warnings/permissions/)
+- [Warnings, suspensions and set fees: screens](https://docs.composableos.dev/capabilities/warnings/screens/)
 - [Who can have it: behaviours](https://docs.composableos.dev/capabilities/who-can-have-it/behaviours/)
 - [Who can have it: decisions](https://docs.composableos.dev/capabilities/who-can-have-it/decisions/)
 - [Who can have it](https://docs.composableos.dev/capabilities/who-can-have-it/): One rule for who may buy a plan, a price, a pass, a ticket or an offer, the proof people show for it, and one deal on a membership.
@@ -346,14 +352,16 @@
 - [bookings-bring-setup](https://docs.composableos.dev/reference/blocks/bookings-bring-setup/): House rules and gear, set up by staff: the rules and where each shows, the things people need, and what each class, one to one and room asks for.
 - [bookings-check-in-code](https://docs.composableos.dev/reference/blocks/bookings-check-in-code/): The member's check-in code on the gym's website, for a member at the door without the app: a QR code that changes every 30 seconds.
 - [bookings-class-list](https://docs.composableos.dev/reference/blocks/bookings-class-list/): A class's list, for its coach and the desk (stage 31a step 7; stage 96 step 7): who is booked and who waits (and who was asked about a place, and what they said), drawn by the generated ClassListView.
+- [bookings-coach-asks](https://docs.composableos.dev/reference/blocks/bookings-coach-asks/): What people asked about their coach (stage 174, ADR 2344), answered Yes or No on Today by whoever manages the coaches.
 - [bookings-coach-day](https://docs.composableos.dev/reference/blocks/bookings-coach-day/): A coach's own one to ones today, on their phone.
 - [bookings-coach-words](https://docs.composableos.dev/reference/blocks/bookings-coach-words/): A coach's own page, as they keep it (stage 186): what it says about them, and whether what they wrote shows yet.
 - [bookings-coaches](https://docs.composableos.dev/reference/blocks/bookings-coaches/): The coaches of a business on its website: everyone with a page, and each one's page.
-- [bookings-desk](https://docs.composableos.dev/reference/blocks/bookings-desk/): The form that books someone into one class (stage 31a): a member on file, or someone new.
+- [bookings-cover](https://docs.composableos.dev/reference/blocks/bookings-cover/): Covering a coach who is away (stage 174, ADR 2346): who is away with people booked, then each booking with a coach who is free then and gives it.
+- [bookings-desk](https://docs.composableos.dev/reference/blocks/bookings-desk/): The front desk, for staff (stage 31a): one day's classes, and booking someone into one, a member on file or a walk-in.
 - [bookings-drop-in](https://docs.composableos.dev/reference/blocks/bookings-drop-in/): Paying for one class on a gym's site (stage 31a step 8, a drop-in): the week's classes for a visitor, each with \"Pay for this class\".
 - [bookings-house-rules](https://docs.composableos.dev/reference/blocks/bookings-house-rules/): The house rules on a gym's own site, for anyone to read (stage 179): the ones for everywhere, then each room's and each class's under its name.
 - [bookings-make-ups](https://docs.composableos.dev/reference/blocks/bookings-make-ups/): A person's make-up classes, for the desk (stage 182), on their page beside what they have every week: each with its last day, what it can be used for and what it is in place of; add one, or take one off, with a reason.
-- [bookings-misses](https://docs.composableos.dev/reference/blocks/bookings-misses/): Bookings to sort (stage 164; the mock-up .kim/mockups/gym/classes, `sort` and `sort-off`): the late cancels and no-shows of the last days with what each cost, and \"Let off\".
+- [bookings-misses](https://docs.composableos.dev/reference/blocks/bookings-misses/): Missed and late (stage 164; the mock-up .kim/mockups/gym/classes, `sort` and `sort-off`): the late cancels and no-shows of the last days with what each cost, and \"Let off\".
 - [bookings-native-calendar](https://docs.composableos.dev/reference/blocks/bookings-native-calendar/): The Calendar tab of a gym's phone app (stage 142): the shared calendar (native-calendar), with class bookings opened on their own page.
 - [bookings-native-check-in](https://docs.composableos.dev/reference/blocks/bookings-native-check-in/): The member's code to check in at the door (stage 96 step 9), opened from Account in the gym's app: the code to scan, its digits to type instead, and the way to the check-in PIN.
 - [bookings-native-class-list](https://docs.composableos.dev/reference/blocks/bookings-native-class-list/): The coach's class list in the gym's app (stage 31a step 9, decision 10): today's classes, and for the one picked, who is booked, ticked, not come and waiting, with a button to tick each name, untick it, or mark them as not come.
@@ -377,8 +385,10 @@
 - [bookings-timetable](https://docs.composableos.dev/reference/blocks/bookings-timetable/): The timetable for a gym's site (stage 31a; drawn by TimetableView, stage 96 step 8): the week's classes, and for a signed-in member a Book or Cancel button on each.
 - [bookings-today](https://docs.composableos.dev/reference/blocks/bookings-today/): Today's classes on the Today page, still to run and done, for the front desk or the owner.
 - [bookings-weekly](https://docs.composableos.dev/reference/blocks/bookings-weekly/): Who has a class every week, for the desk (stage 166): on a class's page, the people booked into it each week in the order the host books them, with a way to add someone; on a person's page, what they have every week.
+- [community-challenges](https://docs.composableos.dev/reference/blocks/community-challenges/): Challenges, for staff (stage 184): what is on, what is a draft and what is over, each with how many people are in it.
 - [community-chats](https://docs.composableos.dev/reference/blocks/community-chats/): Chats, for the business's own people (stage 159): every group's chat, read and answered under a first name marked Staff, and the reader's own private chats with the people they look after.
 - [community-check](https://docs.composableos.dev/reference/blocks/community-check/): To check (stage 149): what was reported in Community, for those who hold `community:check`.
+- [community-native-challenges](https://docs.composableos.dev/reference/blocks/community-native-challenges/): The challenges on Home (stage 184): one card among the posts, a line for each challenge on now, theirs first.
 - [community-native-chats](https://docs.composableos.dev/reference/blocks/community-native-chats/): The way to Chats from a tab's title (stage 159; the mock-up .kim/mockups/gym/community/member-app.html#home): a speech bubble with how many messages are new.
 - [community-native-feed](https://docs.composableos.dev/reference/blocks/community-native-feed/): The community in the app (stages 149 and 156): reads the feed and makes what a person asks for.
 - [community-native-seen](https://docs.composableos.dev/reference/blocks/community-native-seen/): \"What others see\", in Account (stage 156): reads what the person chose and saves each switch as it is pressed.
@@ -440,8 +450,9 @@
 - [memberships-plan-editor](https://docs.composableos.dev/reference/blocks/memberships-plan-editor/): Plans and passes (stage 151): every membership plan with its price and how many hold it, and the passes under them.
 - [memberships-plans](https://docs.composableos.dev/reference/blocks/memberships-plans/): Joining a gym on its site (stage 32b, plan prices stage 151): the membership plans on sale, each with its lowest price as the business shows it, and a plan's own page: what it gives, its prices as choices with their contract, what is paid today and after, and Join.
 - [memberships-queue](https://docs.composableos.dev/reference/blocks/memberships-queue/): The memberships that need someone, for the staff who look after them: failed payments, first payments not made, memberships set to end and paused ones.
-- [memberships-staff-holdings](https://docs.composableos.dev/reference/blocks/memberships-staff-holdings/): For staff (stage 32b): one person's memberships and passes, with what each allows and what is left, as the host counts it; giving a pass by hand or voiding one given by hand, with a reason; and pausing their membership for a set time or ending a pause (stage 32b, decision 10: the host holds the plan's shortest and longest pause and asks the provider; the membership shows paused once the provider confirms).
+- [memberships-staff-holdings](https://docs.composableos.dev/reference/blocks/memberships-staff-holdings/): For staff (stage 32b): one person's memberships and passes, with what each allows and what is left, as the host counts it; giving a pass by hand or voiding one given by hand, with a reason; and pausing their membership for a set time or ending a pause (stages 32b and 162: the host holds the plan's rules and asks the provider; the membership shows paused once the provider confirms).
 - [native-account-attention](https://docs.composableos.dev/reference/blocks/native-account-attention/): Needs your attention (stage 48), for the mobile app: the top of the Account tab.
+- [native-account-care](https://docs.composableos.dev/reference/blocks/native-account-care/): Photos and emergencies (stage 178, ADRs 2382 and 2383), for the mobile app's Account: whether photos of the member may be used, in the app and in ads, each its own yes or no and never part of a waiver; whom to call in an emergency; and, for a child, what a coach needs to know.
 - [native-account-contact](https://docs.composableos.dev/reference/blocks/native-account-contact/): Contact preferences (stage 30, ADR 0675), for the mobile app: each kind of message the signed-in customer may get, on each channel it goes by, and the same for each child they act for.
 - [native-account-credit](https://docs.composableos.dev/reference/blocks/native-account-credit/): Credit (stage 155), for the mobile app: what the signed-in customer has to spend with the business, what is kept for an order they haven't paid yet, what runs out next, and what went in and out, newest first, in plain words.
 - [native-account-delete](https://docs.composableos.dev/reference/blocks/native-account-delete/): Delete my account (stage 48), for the mobile app: the same two steps as the web's (`web-account-delete`), in the app (ADR 0714: deleting is not money, so it works here).
@@ -452,6 +463,7 @@
 - [native-account-orders](https://docs.composableos.dev/reference/blocks/native-account-orders/): Orders (stage 48), for the mobile app: the signed-in customer's orders, newest first, each with its state, its lines, tax, deposit, what was paid, what is still to pay and by when, and what was refunded.
 - [native-account-payment](https://docs.composableos.dev/reference/blocks/native-account-payment/): Payment method (stage 48), for the mobile app: the card is kept by the payment provider and changed on the website (ADR 0490, ADR 0714), so this says so and opens the business's website account page in the browser (`onManage`).
 - [native-account-subscriptions](https://docs.composableos.dev/reference/blocks/native-account-subscriptions/): The subscriptions part of My account (stage 48), for the mobile app: the subscriptions the signed-in customer pays, each with its state in words (trial until, next charge on, ending on, a payment to confirm), and \"Manage on the website\", which opens the business's website account page in the browser (`onManage`).
+- [native-account-warnings](https://docs.composableos.dev/reference/blocks/native-account-warnings/): Warnings (stage 180), for the mobile app: each warning, suspension and set fee the signed-in customer or their child was given, what they were told, what was said since, and \"Tell us your side\".
 - [native-account](https://docs.composableos.dev/reference/blocks/native-account/): My account (stage 48), for the mobile app's Account tab: the signed-in customer's own area, a list of sections, each opening on its own screen.
 - [native-agree](https://docs.composableos.dev/reference/blocks/native-agree/): Agree to one document (stage 44 step 5), for the mobile app: the version the host gave, its words, a health form's questions, the tick label and its box, the typed name and, for a document agreed to by drawing, the signature pad (agree-fields.tsx).
 - [native-agreements-due](https://docs.composableos.dev/reference/blocks/native-agreements-due/): \"Before you go on\" (stage 44 step 5), for the mobile app: after sign-in, when the host says something is due (me.agreements.due), each due document in turn, the member's own first, then each child's; \"Not now\" goes on to the app.
@@ -521,8 +533,17 @@
 - [rostering-week](https://docs.composableos.dev/reference/blocks/rostering-week/): The roster week (stage 45 step 7): a week grid, days across on a wide screen and one under another on a phone, each day's shifts in order of start with the kind of work, the place and who is on it; shifts with nobody on them marked, my own highlighted, an open offer shown.
 - [shop-basket](https://docs.composableos.dev/reference/blocks/shop-basket/): The basket for a site (stage 84 step 1): what the buyer has put in it, kept on their device, each line priced by the host (`order.quote`), with how many and a way to take it out, the goods' total and the way on to checkout.
 - [shop-checkout](https://docs.composableos.dev/reference/blocks/shop-checkout/): Checkout for a site (stage 84 step 1): how the basket gets to the buyer (posted or collected), the address for post, their email when they are not signed in, what must be agreed to first, then the payment provider's page and back.
+- [shop-count](https://docs.composableos.dev/reference/blocks/shop-count/): Counting the shelf on a phone (stage 185): how many of each there are in big numbers, a plus, a minus and one Save.
+- [shop-gear](https://docs.composableos.dev/reference/blocks/shop-gear/): Gear and hire (agreed mock-up: .kim/mockups/gym/community/gym-screens.html, #gear): who has something of ours and when it is due back, with one press when it is back, and what is kept for a class to hand out.
+- [shop-hire-setup](https://docs.composableos.dev/reference/blocks/shop-hire-setup/): What people can hire (stage 185): each kind of gear or set of lockers with how many are out, and the panel one is added or changed in.
 - [shop-item](https://docs.composableos.dev/reference/blocks/shop-item/): An item's page for a site (stage 84 step 1): its pictures, name, price and description, a choice for each of its options (Size, Colour), how many, whether the version chosen is low or sold out, and \"Add to basket\".
 - [shop-items](https://docs.composableos.dev/reference/blocks/shop-items/): The shop page for a site (stage 84 step 1): the items on sale online as tiles, a picture, the name, the price and whether it has sold out, with a filter by category.
+- [shop-mine](https://docs.composableos.dev/reference/blocks/shop-mine/): Lockers and hire in My account on the website (stage 185): what somebody has, when it is due or next paid, and giving a locker up.
+- [shop-native-mine](https://docs.composableos.dev/reference/blocks/shop-native-mine/): Lockers and hire in the app (stage 185): what somebody has now with when it is due or next paid, giving a locker up, and taking a free one.
+- [shop-native-parts](https://docs.composableos.dev/reference/blocks/shop-native-parts/): A page of the shop in the app: its way back and title, what was refused, what it holds, and the button along the foot with the line that goes with it.
+- [shop-native-shop](https://docs.composableos.dev/reference/blocks/shop-native-shop/): The shop in the app (stage 185): what is on sale, the basket, paying by card and collecting at the desk, how each order stands (\"Ready to collect\"), and the way in to lockers and hire.
+- [shop-parts](https://docs.composableos.dev/reference/blocks/shop-parts/): Parts the shop's staff screens share (stage 185): what was just done with its Undo, finding a person, and which location is looked at.
+- [shop-sell](https://docs.composableos.dev/reference/blocks/shop-sell/): A sale at the desk (stage 185): press what they are buying, choose who, take the payment.
 - [signage-control](https://docs.composableos.dev/reference/blocks/signage-control/): Screens (stage 83 step 5): the business's screens on the wall and what each shows, to change from the admin.
 - [signage-slides](https://docs.composableos.dev/reference/blocks/signage-slides/): Slides (stage 83 step 5): the posters the screens turn through, a library with its editor.
 - [signage-tv](https://docs.composableos.dev/reference/blocks/signage-tv/): The TV's page (stage 83 step 5; ADRs 1030 and 1032): what the desk origin's /screen draws.
@@ -534,13 +555,16 @@
 - [stockkeeping-stock](https://docs.composableos.dev/reference/blocks/stockkeeping-stock/): Stock (stage 105 step 3): every part with how many each place holds and the total, a search, and one part opened beside the page to record its opening stock at a place or correct it.
 - [stockkeeping-stocktakes](https://docs.composableos.dev/reference/blocks/stockkeeping-stocktakes/): Stocktakes (stage 105 step 3): the stocktakes not finished and those finished, \"New stocktake\" choosing the place, and one stocktake opened beside the page to count it, see its differences and finish it.
 - [stockkeeping-transfers](https://docs.composableos.dev/reference/blocks/stockkeeping-transfers/): Transfers (stage 105, ADR 1890): the parts asked to go from one place to another.
+- [ticketing-book-event](https://docs.composableos.dev/reference/blocks/ticketing-book-event/): Booking an event by name on a site (stage 183): the ticket, who's coming with what each pays, what they'd like to pay and a gift where the event asks, what giving a place up gives back, and one press.
 - [ticketing-checkout](https://docs.composableos.dev/reference/blocks/ticketing-checkout/): Choosing tickets and paying, for a site (stage 27): quantities per ticket type, pay in full or by deposit when every chosen type offers one, then the payment provider's page.
 - [ticketing-events](https://docs.composableos.dev/reference/blocks/ticketing-events/): The events on sale, and one event's details, for a site's events page (stage 27).
 - [ticketing-my-tickets](https://docs.composableos.dev/reference/blocks/ticketing-my-tickets/): A signed-in customer's tickets, for a site (stage 27).
+- [ticketing-native-events](https://docs.composableos.dev/reference/blocks/ticketing-native-events/): The next event, as a card on Home among the posts (ADR 2160): a wide picture, the name, when it is, and \"You're going\" once a place is booked.
 - [ticketing-native-my-tickets](https://docs.composableos.dev/reference/blocks/ticketing-native-my-tickets/): A signed-in customer's tickets, for the mobile app's Tickets tab (stage 27).
 - [ticketing-native-scanner](https://docs.composableos.dev/reference/blocks/ticketing-native-scanner/): The door scanner, for the staff app (stage 27): the camera reads a code, the host checks it in, and the screen says clearly let in or not and why, with a haptic, and counts who was let in on this device.
 - [ticketing-native-ticket](https://docs.composableos.dev/reference/blocks/ticketing-native-ticket/): One ticket with its code, for the mobile app (stage 27): a QR carrying the code alone, large on a white card, with the screen at full brightness while it is shown and as it was afterwards.
 - [ticketing-order](https://docs.composableos.dev/reference/blocks/ticketing-order/): The page the buyer comes back to from the payment provider (stage 27).
+- [ticketing-who-is-coming](https://docs.composableos.dev/reference/blocks/ticketing-who-is-coming/): Everybody coming to an event, on its page (stage 183): a tick for each as they arrive, who is still to sign, one line to everyone going, and calling it off.
 - [ui-address-field](https://docs.composableos.dev/reference/blocks/ui-address-field/)
 - [ui-ages-pick](https://docs.composableos.dev/reference/blocks/ui-ages-pick/): The ages something is for, as staff set them (stage 144; agreed mock-up: .kim/mockups/gym/ages/gym.html, \"Class types\"): nothing until \"Ages\" is pressed, then \"For ages 6 to 12\" with its choices in the sentence.
 - [ui-alert-dialog](https://docs.composableos.dev/reference/blocks/ui-alert-dialog/)
@@ -626,6 +650,7 @@
 - [ui-weekly-times](https://docs.composableos.dev/reference/blocks/ui-weekly-times/): When something is on each week (the owner, 2026-12-17): one row per time, with the days it is on as buttons, as a repeating event in a calendar app.
 - [ui-who-pick](https://docs.composableos.dev/reference/blocks/ui-who-pick/): Who can have something, as staff tick it (stage 170, ADR 2300; agreed mock-up: .kim/mockups/gym/offers/gym.html, \"New offer\"): anyone, or any of six kinds of people, and under them what each ticked one needs: how long away, which postcodes, which proof, which plans.
 - [web-account-attention](https://docs.composableos.dev/reference/blocks/web-account-attention/): Needs your attention (stage 48), for the web: the top of My account.
+- [web-account-care](https://docs.composableos.dev/reference/blocks/web-account-care/): Photos and emergencies (stage 178, ADRs 2382 and 2383), for the web's My account: whether photos of the customer may be used, in the app and in ads, each its own yes or no and never part of a waiver; whom to call in an emergency; and, for a child, what a coach needs to know.
 - [web-account-contact](https://docs.composableos.dev/reference/blocks/web-account-contact/): Contact preferences (stage 30, ADR 0675), for the web: each kind of message the signed-in customer may get, on each channel it goes by, and the same for each child they act for.
 - [web-account-credit](https://docs.composableos.dev/reference/blocks/web-account-credit/): Credit (stage 155), for the web: what the signed-in customer has to spend with the business, what is kept for an order they haven't paid yet, what runs out next, and what went in and out, newest first, in plain words.
 - [web-account-delete](https://docs.composableos.dev/reference/blocks/web-account-delete/): Delete my account (stage 48), for the web.
@@ -636,6 +661,7 @@
 - [web-account-orders](https://docs.composableos.dev/reference/blocks/web-account-orders/): Orders (stage 48), for the web: the one list of the signed-in customer's orders, newest first, each with its state, its lines, tax, deposit, what was paid, what is still to pay and by when, and what was refunded.
 - [web-account-payment](https://docs.composableos.dev/reference/blocks/web-account-payment/): Payment method (stage 48), for the web: the card the signed-in customer pays their subscriptions with is kept by the payment provider, and changed on the provider's page, with their past invoices (subscription.portal).
 - [web-account-subscriptions](https://docs.composableos.dev/reference/blocks/web-account-subscriptions/): The subscriptions part of My account (stage 48), for the web: the subscriptions the signed-in customer pays, each with its state in words, the price per period and the next charge or when it ends, and what they can do: cancel at the period's end, keep a cancelled one going, confirm a payment that waits for them.
+- [web-account-warnings](https://docs.composableos.dev/reference/blocks/web-account-warnings/): Warnings (stage 180), for the web: each warning, suspension and set fee the signed-in customer or their child was given, what they were told, what was said since, and \"Tell us your side\".
 - [web-account](https://docs.composableos.dev/reference/blocks/web-account/): My account (stage 48), for the web: the signed-in customer's own area, one page of sections.
 - [web-agree](https://docs.composableos.dev/reference/blocks/web-agree/): Agree to one document (stage 44 step 5), for the web: the version the host gave, its words, a health form's questions, the tick label and its box, the typed name and, for a document agreed to by drawing, the signature pad.
 - [web-agreements-due](https://docs.composableos.dev/reference/blocks/web-agreements-due/): \"Before you go on\" (stage 44 step 5), for the web: shown after sign-in when the host says something is due (me.agreements.due).
@@ -653,6 +679,7 @@
 - [The cos command](https://docs.composableos.dev/reference/cli/): Every command of the cos CLI, as its own help gives them.
 - [accounting](https://docs.composableos.dev/reference/gatekeepers/accounting/): The accounting contract every accounting gatekeeper implements: its types, input checks, action descriptions, a fake accounting system and the conformance suite, run as a module of the connections process.
 - [configurator-ui](https://docs.composableos.dev/reference/gatekeepers/configurator-ui/): The authoring API gatekeeper resource-configurator modules import (type-only stubs from cloudflare-os packages/configurator-ui). The upstream sandbox runtime and frame build are not vendored.
+- [doors](https://docs.composableos.dev/reference/gatekeepers/doors/): The business's own doors: the interface a lock company's module fills in, and a made-up company with a clock, run as a module of the connections process.
 - [email-send](https://docs.composableos.dev/reference/gatekeepers/email-send/): Email sending through Amazon SES: the message rules, the SES transport, the calendar file, the agreement copy and the sender configurator, run as a module of the connections process.
 - [email](https://docs.composableos.dev/reference/gatekeepers/email/): Inbound email: the mailbox rules, the parser and the agent-facing types, run as a module of the connections process (mail arrives through Amazon SES receiving). Vendored from cloudflare-os.
 - [google](https://docs.composableos.dev/reference/gatekeepers/google/): Google Calendar: Google's OAuth and the Calendar API's reads, run as a module of the connections process.
@@ -685,6 +712,7 @@
 - [build.* operations](https://docs.composableos.dev/reference/operations/build/): The core operations named build.*
 - [campaign.* operations](https://docs.composableos.dev/reference/operations/campaign/): The core operations named campaign.*
 - [capacity.* operations](https://docs.composableos.dev/reference/operations/capacity/): The core operations named capacity.*
+- [care.* operations](https://docs.composableos.dev/reference/operations/care/): The core operations named care.*
 - [carer.* operations](https://docs.composableos.dev/reference/operations/carer/): The core operations named carer.*
 - [changeset.* operations](https://docs.composableos.dev/reference/operations/changeset/): The core operations named changeset.*
 - [charge.* operations](https://docs.composableos.dev/reference/operations/charge/): The core operations named charge.*
@@ -720,6 +748,7 @@
 - [finance.* operations](https://docs.composableos.dev/reference/operations/finance/): The core operations named finance.*
 - [followUp.* operations](https://docs.composableos.dev/reference/operations/followup/): The core operations named followUp.*
 - [giftCard.* operations](https://docs.composableos.dev/reference/operations/giftcard/): The core operations named giftCard.*
+- [guest.* operations](https://docs.composableos.dev/reference/operations/guest/): The core operations named guest.*
 - [handover.* operations](https://docs.composableos.dev/reference/operations/handover/): The core operations named handover.*
 - [health.* operations](https://docs.composableos.dev/reference/operations/health/): The core operations named health.*
 - [import.* operations](https://docs.composableos.dev/reference/operations/import/): The core operations named import.*
@@ -732,6 +761,7 @@
 - [jobChange.* operations](https://docs.composableos.dev/reference/operations/jobchange/): The core operations named jobChange.*
 - [journey.* operations](https://docs.composableos.dev/reference/operations/journey/): The core operations named journey.*
 - [judge.* operations](https://docs.composableos.dev/reference/operations/judge/): The core operations named judge.*
+- [lend.* operations](https://docs.composableos.dev/reference/operations/lend/): The core operations named lend.*
 - [location.* operations](https://docs.composableos.dev/reference/operations/location/): The core operations named location.*
 - [me.* operations](https://docs.composableos.dev/reference/operations/me/): The core operations named me.*
 - [media.* operations](https://docs.composableos.dev/reference/operations/media/): The core operations named media.*
@@ -787,6 +817,7 @@
 - [summary.* operations](https://docs.composableos.dev/reference/operations/summary/): The core operations named summary.*
 - [support.* operations](https://docs.composableos.dev/reference/operations/support/): The core operations named support.*
 - [sync.* operations](https://docs.composableos.dev/reference/operations/sync/): The core operations named sync.*
+- [tally.* operations](https://docs.composableos.dev/reference/operations/tally/): The core operations named tally.*
 - [task.* operations](https://docs.composableos.dev/reference/operations/task/): The core operations named task.*
 - [teamMemory.* operations](https://docs.composableos.dev/reference/operations/teammemory/): The core operations named teamMemory.*
 - [text.* operations](https://docs.composableos.dev/reference/operations/text/): The core operations named text.*
@@ -799,5 +830,6 @@
 - [visit.* operations](https://docs.composableos.dev/reference/operations/visit/): The core operations named visit.*
 - [voice.* operations](https://docs.composableos.dev/reference/operations/voice/): The core operations named voice.*
 - [waitlist.* operations](https://docs.composableos.dev/reference/operations/waitlist/): The core operations named waitlist.*
+- [warning.* operations](https://docs.composableos.dev/reference/operations/warning/): The core operations named warning.*
 - [widget.* operations](https://docs.composableos.dev/reference/operations/widget/): The core operations named widget.*
 - [wording.* operations](https://docs.composableos.dev/reference/operations/wording/): The core operations named wording.*

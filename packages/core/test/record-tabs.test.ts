@@ -98,7 +98,12 @@ describe("a contact's page in the fixture's menu, with its packs", () => {
     setDeployedProduct({ [PRODUCT_VAR]: "fixture" });
     const tabs = await pageTabs("person");
     expect(sectionsOf(tabs, "Timeline")).toEqual(["timeline", "conversations"]);
-    expect(sectionsOf(tabs, "Overview")).toEqual(["summary", "memberships.holdings", "attention"]);
+    expect(sectionsOf(tabs, "Overview")).toEqual([
+      "summary",
+      "memberships.holdings",
+      "attention",
+      "warnings",
+    ]);
     expect(sectionsOf(tabs, "Sales")).toEqual(["leads.personLeads"]);
     expect(sectionsOf(tabs, "Jobs")).toEqual(["jobs.personJobs"]);
     expect(sectionsOf(tabs, "Bookings")).toEqual([
@@ -106,6 +111,8 @@ describe("a contact's page in the fixture's menu, with its packs", () => {
       "bookings.personWeekly",
       "booking-rules",
       "getting-in",
+      // Who their coach is (stage 174).
+      "bookings.personCoach",
       // What they missed, first: it may be why they can't book (stage 164).
       "bookings.personMisses",
       "bookings.personBookings",
@@ -129,7 +136,7 @@ describe("a contact's page in the fixture's menu, with its packs", () => {
     try {
       const tabs = await pageTabs("person");
       expect(sectionsOf(tabs, "Payments")).toEqual(["subscriptions"]);
-      expect(sectionsOf(tabs, "Overview")).toEqual(["summary", "attention"]);
+      expect(sectionsOf(tabs, "Overview")).toEqual(["summary", "attention", "warnings"]);
       await setStatus("jobs", "disabled");
       expect(labels(await pageTabs("person"))).toEqual([
         "Timeline",

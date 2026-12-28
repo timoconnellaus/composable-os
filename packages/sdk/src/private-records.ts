@@ -27,6 +27,7 @@ const NOT_WITH_PRIVATE = [
   "billable",
   "quoted",
   "occupies",
+  "lends",
   "located",
   "calendarEntry",
   "intake",

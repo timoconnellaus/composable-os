@@ -82,7 +82,7 @@ export function tieStatement(
   now: string,
 ): CompiledQuery {
   return CompiledQuery.raw(
-    `UPDATE core_capacity SET places = NULL, pool_object_type = ?, pool_record_id = ?, sold_from = ?, updated_at = ? WHERE ${RECORD} AND held = 0 AND sold_from IS NULL AND coalesce(places, 0) = taken`,
+    `UPDATE core_capacity SET places = NULL, pool_object_type = ?, pool_record_id = ?, sold_from = ?, updated_at = ? WHERE ${RECORD} AND held = 0 AND sold_from IS NULL AND coalesce(places, taken) = taken`,
     [as.object, as.id, as.soldFrom, now, object, id],
   );
 }

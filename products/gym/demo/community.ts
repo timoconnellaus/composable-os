@@ -1,6 +1,7 @@
 // The demo gym's community: two groups and the gym's own posts. Members' posts stay off, as a gym
 // starts; only a member writes one, so the demo has none. Run Club has its chat on (stage 159), so
-// turning on "Chat in groups" in Settings opens one.
+// turning on "Chat in groups" in Settings opens one. And a challenge half way through (stage 184):
+// what its people have counted is the classes the demo ticked them into.
 import {
   addDays,
   type DemoOptions,
@@ -9,6 +10,7 @@ import {
   localInstant,
   ref,
 } from "@composable-os/demo-data";
+import type { Member } from "./members.ts";
 
 const POSTS: {
   key: string;
@@ -47,7 +49,47 @@ const POSTS: {
   },
 ];
 
-export function communitySteps(o: DemoOptions): DemoStep[] {
+/** Twenty classes in eight weeks, five of them gone, with members who come often in it. */
+const CHALLENGE_PEOPLE = 24;
+function challengeSteps(o: DemoOptions, people: readonly Member[]): DemoStep[] {
+  const at = localInstant(addDays(o.anchor, -35), "09:00", o.timeZone);
+  const regulars = people.filter(
+    (m) =>
+      m.habit === "regular" &&
+      m.joined > 60 &&
+      m.holding?.kind === "membership" &&
+      m.holding.status === "active",
+  );
+  return [
+    {
+      key: "community:challenge",
+      op: "x.community.saveChallenge",
+      input: {
+        name: "20 classes in 8 weeks",
+        about: "Come when you can. Any class counts.",
+        counts: "classes",
+        target: 20,
+        from: addDays(o.anchor, -35),
+        until: addDays(o.anchor, 20),
+        prize: "product",
+        prizeText: "a gym mug",
+        shoutOut: true,
+        onHome: true,
+      },
+      at,
+      makes: { object: "community.challenge", idField: "id" },
+    },
+    ...regulars.slice(0, CHALLENGE_PEOPLE).map((m) => ({
+      key: `community:challenge:${m.n}`,
+      op: "x.community.addToChallenge",
+      input: { challengeId: ref("community:challenge"), personId: ref(m.key) },
+      at,
+      makes: { object: "community.entry", idField: "entryId" },
+    })),
+  ];
+}
+
+export function communitySteps(o: DemoOptions, people: readonly Member[]): DemoStep[] {
   const at = (days: number, time: string) =>
     localInstant(addDays(o.anchor, days), time, o.timeZone);
   return [
@@ -77,5 +119,6 @@ export function communitySteps(o: DemoOptions): DemoStep[] {
       at: at(post.days, post.time),
       makes: { object: "community.post", idField: "id" },
     })),
+    ...challengeSteps(o, people),
   ];
 }

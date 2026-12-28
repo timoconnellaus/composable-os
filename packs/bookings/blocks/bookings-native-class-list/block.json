@@ -5,6 +5,7 @@
   "operations": [
     "x.bookings.day",
     "x.bookings.roster",
+    "x.bookings.careOf",
     "x.bookings.markAttended",
     "x.bookings.undoAttended",
     "x.bookings.markNoShow",

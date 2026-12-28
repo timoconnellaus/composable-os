@@ -89,6 +89,8 @@ export interface AdultOfSpec {
  * - `zone`: the path to the time zone that day is read in. Left out or empty: the organisation's.
  * - `enter`: the states whose entry is checked. A held or waiting entry counts too: a person is told
  *   before they pay or wait.
+ * - `who`: true: who it is for (`whoCan`, ADR 2300) is asked at the same moments. For a record someone
+ *   may have without an order (a free place in a challenge): an order asks by itself.
  * - `anyway`: a read-only multi-select of this object, which the pack's own staff tool writes: the
  *   rules a person on the staff let them past, `ages` (outside the ages) or `birth_date_needed`
  *   (no date of birth held).
@@ -99,6 +101,7 @@ export interface AgesOfSpec {
   on?: string;
   zone?: string;
   enter: readonly string[];
+  who?: boolean;
   anyway?: string;
   adult?: AdultOfSpec;
   /** The text field keeping the words they ticked (`ages.tick`). */
@@ -166,6 +169,7 @@ export const agesOfManifestSchema = z
     on: path.optional(),
     zone: path.optional(),
     enter: z.array(z.string().max(40)).min(1).max(20),
+    who: z.boolean().optional(),
     anyway: z.string().max(40).optional(),
     adult: z
       .object({
@@ -386,6 +390,9 @@ export function checkObjectAges(
       `${at}.of`,
       `"${declared.of}" must reach one of this extension's objects that declares ages or needs, at most two relations away`,
     );
+  }
+  if (declared.who && !target?.whoCan) {
+    contract(`${at}.who`, `"${declared.of}" must reach an object that declares whoCan`);
   }
   if (declared.on !== undefined) {
     const type = reach(m, object, declared.on)?.field.type;

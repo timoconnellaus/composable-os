@@ -14,6 +14,8 @@ import { type ClientHolding, type PackClient, packHooks } from "@composable-os/c
 import type { z } from "@composable-os/sdk";
 import type { ItemOnSale, StockShown, VariantOnSale } from "../shape.ts";
 import type { deliveryOptions, itemsOnSale } from "../tools.ts";
+import { mineHooks, SHOP_MINE_HOOKS_CALL, type ShopMineOperations } from "./mine.ts";
+import { SHOP_STAFF_HOOKS_CALL, type ShopStaffOperations, staffHooks } from "./staff.ts";
 
 export type {
   ItemOnSale,
@@ -27,6 +29,8 @@ export type {
  * shop page draws: the host's `itemsOnSale` uses it, and so does the item editor's preview.
  */
 export { toItemOnSale } from "../shape.ts";
+export * from "./mine.ts";
+export * from "./staff.ts";
 
 type Io<T extends { input: z.ZodType; output: z.ZodType }> = {
   input: z.input<T["input"]>;
@@ -128,7 +132,13 @@ export type ShopOperations = {
   "x.shop.deliveryOptions": { kind: "query" } & Io<typeof deliveryOptions>;
   "order.quote": {
     kind: "query";
-    input: { lines: OrderLineInput[]; delivery?: DeliveryChoice; code?: string };
+    input: {
+      lines: OrderLineInput[];
+      delivery?: DeliveryChoice;
+      code?: string;
+      /** Staff only: who it would be for, for their plan's price. */
+      forPersonId?: string;
+    };
     output: Quote;
   };
   "order.start": {
@@ -138,6 +148,9 @@ export type ShopOperations = {
       delivery?: DeliveryChoice;
       code?: string;
       email?: string;
+      /** Staff only: who is buying, and the location it is sold at. */
+      personId?: string;
+      soldAt?: string;
       agreements?: Record<string, unknown>[];
     };
     output: StartedOrder;
@@ -149,7 +162,8 @@ export type ShopOperations = {
   };
   "order.get": { kind: "query"; input: { id: string }; output: BuyerOrder };
   "order.view": { kind: "query"; input: { id: string; token: string }; output: BuyerOrder };
-};
+} & ShopStaffOperations &
+  ShopMineOperations;
 
 type Name = keyof ShopOperations & string;
 type In<N extends Name> = ShopOperations[N]["input"];
@@ -398,16 +412,30 @@ interface Page {
   dispatchEvent(event: unknown): boolean;
 }
 
-/** The browser page, or null when this runs on the server. */
+/** The browser page, or null on the server and in a phone app, whose `window` hears no events. */
 function page(): Page | null {
   const g = globalThis as unknown as { window?: Page };
-  return g.window ?? null;
+  return typeof g.window?.addEventListener === "function" ? g.window : null;
+}
+
+/**
+ * A basket kept while the app is open, for a phone app (`createShopHooks`'s `storage`): it has no
+ * localStorage. Made once, so every screen has the same basket.
+ */
+export function memoryStorage(): BasketStorage {
+  const kept = new Map<string, string>();
+  return {
+    getItem: (key) => kept.get(key) ?? null,
+    setItem: (key, value) => void kept.set(key, value),
+    removeItem: (key) => void kept.delete(key),
+  };
 }
 
 /** The page's localStorage, or null on the server or where the browser refuses it. */
 export function browserStorage(): BasketStorage | null {
   try {
-    return page()?.localStorage ?? null;
+    const g = globalThis as unknown as { window?: Page };
+    return g.window?.localStorage ?? null;
   } catch {
     return null;
   }
@@ -513,7 +541,7 @@ export type UseQuery = <T>(options: {
     | number
     | false;
   enabled?: boolean;
-}) => { data: T | undefined; isPending: boolean; error: unknown };
+}) => { data: T | undefined; isPending: boolean; error: unknown; refetch?: () => unknown };
 
 /** The app's `useMutation`, as far as these hooks use it. */
 export type UseMutation = <I, O>(options: {
@@ -560,6 +588,9 @@ export const SHOP_HOOKS_CALL = {
   useStartOrder: ["order.start"],
   useCheckout: ["order.checkout"],
   useOrder: ["order.view", "order.get"],
+  ...SHOP_STAFF_HOOKS_CALL,
+  ...SHOP_MINE_HOOKS_CALL,
+  useSaleQuote: ["order.quote"],
 } as const;
 
 /**
@@ -661,7 +692,10 @@ function allShopHooks(react: ShopReact, api: ShopClient, storage: () => BasketSt
           // A full or refused storage keeps the basket for this page only.
         }
         setLines(next);
-        page()?.dispatchEvent(new Event(BASKET_EVENT));
+        // A phone app has no such event: the basket is told by the state above.
+        const here = page();
+        const { Event: Heard } = globalThis as unknown as { Event: new (type: string) => unknown };
+        here?.dispatchEvent(new Heard(BASKET_EVENT));
       };
       const current = () => parseBasket(storage()?.getItem(BASKET_KEY) ?? null);
       return {
@@ -715,6 +749,24 @@ function allShopHooks(react: ShopReact, api: ShopClient, storage: () => BasketSt
         enabled: order !== null,
         refetchInterval: (query) =>
           query.state.data && orderStatus(query.state.data).waiting ? WAITING_POLL_MS : false,
+      });
+    },
+    // Each over its own part of the operations this client holds.
+    ...staffHooks(react, api as unknown as PackClient<ShopStaffOperations>),
+    ...mineHooks(react, api as unknown as PackClient<ShopMineOperations>),
+    /** The price of a sale at the desk, for whoever is buying. */
+    useSaleQuote(
+      lines: readonly BasketLine[],
+      { takeNow, personId }: { takeNow: string | null; personId: string | null },
+    ) {
+      const input: In<"order.quote"> = {
+        lines: orderLines(lines),
+        ...(takeNow ? { delivery: { object: DELIVERY, id: takeNow } } : {}),
+        ...(personId ? { forPersonId: personId } : {}),
+      };
+      return useQuery({
+        ...api.query("order.quote", input),
+        enabled: lines.length > 0 && takeNow !== null,
       });
     },
   };

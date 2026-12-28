@@ -38,6 +38,7 @@ Tool-only (a pack's tool): what to bring to something, for one person. `values` 
 | `gear[].ways[].way` | `"own"`, `"borrow"`, `"buy"`, `"none"` | yes |   | own, borrow, buy, or none: they go without |
 | `gear[].ways[].price` | number | yes |   | In the currency's major unit |
 | `gear[].ways[].free` | boolean | yes |   | Free with a plan they hold |
+| `gear[].gone` | array of `"own"`, `"borrow"`, `"buy"`, `"none"` | yes |   | Ways usually offered that none are left for: say so, never offer them |
 | `gear[].said` | `"own"`, `"borrow"`, `"buy"`, `"none"` or null | yes |   | What was said on this booking; null before one is made |
 | `gear[].start` | `"own"`, `"borrow"`, `"buy"`, `"none"` or null | yes |   | What to start from: last time's answer, else the usual |
 | `gear[].last` | boolean | yes |   | The start is what they said last time |

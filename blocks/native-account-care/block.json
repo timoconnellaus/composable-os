@@ -1,0 +1,11 @@
+{
+  "name": "native-account-care",
+  "pack": null,
+  "skin": "native",
+  "operations": ["me.care.view", "me.care.update"],
+  "files": ["care.tsx", "LICENSE"],
+  "dependsOn": ["native-base"],
+  "packages": {
+    "@composable-os/client": "*"
+  }
+}

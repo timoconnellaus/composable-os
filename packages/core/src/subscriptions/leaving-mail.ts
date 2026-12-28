@@ -20,7 +20,13 @@ import { type LeavingPicture, leavingPicture } from "./leaving.ts";
 import { type LeaveTerms, storedLeaveTerms } from "./leaving-terms.ts";
 
 type Db = Kysely<CoreDatabase>;
-export type SubscriptionMailKind = "joined" | "contract_ends" | "leaving" | "declined";
+export type SubscriptionMailKind =
+  | "joined"
+  | "contract_ends"
+  | "leaving"
+  | "declined"
+  | "pause_agreed"
+  | "pause_declined";
 
 const paragraphs = (parts: (string | false | null | undefined)[]) =>
   parts.filter((part): part is string => Boolean(part)).join("\n\n");
@@ -143,6 +149,9 @@ async function messageFor(
       ]),
     };
   }
+  if (mail.what === "pause_agreed" || mail.what === "pause_declined") {
+    return pauseAnswered(db, mail.about, { title: row.plan_title, business: business.name, hello });
+  }
   const leaving = await db
     .selectFrom("core_subscription_leaving")
     .selectAll()
@@ -172,6 +181,54 @@ async function messageFor(
       picture && paymentsLine(picture, leaving, day, money),
       leaving.ends_at > now &&
         "If you change your mind before then, open your account and choose to keep it.",
+    ]),
+  };
+}
+
+/** Staff's answer to somebody who asked to pause. It never says why they asked. */
+async function pauseAnswered(
+  db: Db,
+  askId: string,
+  { title, business, hello }: { title: string; business: string; hello: string },
+): Promise<{ subject: string; text: string } | null> {
+  const ask = await db
+    .selectFrom("core_subscription_pause_ask as a")
+    .leftJoin("core_subscription_change as c", "c.id", "a.change_id")
+    .select([
+      "a.state",
+      "a.answer",
+      "c.pause_from",
+      "c.pause_until",
+      "c.pause_no_end",
+      "c.state as kept",
+    ])
+    .where("a.id", "=", askId)
+    .executeTakeFirst();
+  if (ask?.state === "declined") {
+    return {
+      subject: `Your ${title} plan isn't paused`,
+      text: paragraphs([
+        hello,
+        `You asked to pause ${title} at ${business}. We can't agree to that, so your plan carries on as it was.`,
+        ask.answer,
+        "Message us if you'd like to talk about it.",
+      ]),
+    };
+  }
+  // Refused by the payment provider since: staff see that, and nothing is promised here.
+  if (ask?.state !== "agreed" || !ask.pause_until || ask.kept === "lapsed") return null;
+  const { timezone } = await businessName(db);
+  const day = (at: string) => formatDay(at, { zone: timezone, weekday: "short" });
+  return {
+    subject: `Your ${title} plan at ${business} is paused`,
+    text: paragraphs([
+      hello,
+      `We've agreed to pause ${title} at ${business}${ask.pause_from ? `, from ${day(ask.pause_from)}` : ""}.`,
+      ask.pause_no_end
+        ? "It has no set end. Tell us when you're ready to come back."
+        : `You're back on ${day(ask.pause_until)}, and your payments start again then.`,
+      ask.answer,
+      "Open your account to see what it comes to, or to come back early.",
     ]),
   };
 }

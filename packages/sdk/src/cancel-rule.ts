@@ -9,9 +9,14 @@ import type { FieldSpec } from "./contract.ts";
 import type { ExtensionManifest, ObjectManifest } from "./manifest.ts";
 import { resolveFieldPath, type WindowBound, windowBoundSchema, windowChecks } from "./states.ts";
 
-/** What a step does: the visit is used, or the booking can't be cancelled any more. */
+/**
+ * What a step does: the visit is used, part of the price or a set amount is paid and the rest comes
+ * back (ADR 2340), or the booking can't be cancelled any more.
+ */
 export const CANCEL_COSTS = [
   { value: "uses", label: "It uses the visit" },
+  { value: "share", label: "It costs a share of the price" },
+  { value: "amount", label: "It costs a set amount" },
   { value: "no", label: "They can't cancel" },
 ] as const;
 export type CancelCost = (typeof CANCEL_COSTS)[number]["value"];
@@ -46,7 +51,7 @@ export type MissReason = (typeof MISS_REASONS)[number]["value"];
 /** A value of the record's kind of thing, else the extension's setting: empty in both is none. */
 export interface CancelValue {
   field?: string;
-  setting: string;
+  setting?: string;
 }
 
 export interface CancelStep {
@@ -58,6 +63,10 @@ export interface CancelStep {
   paidCosts?: CancelValue;
   /** An amount, in the business's currency, for the person's next payment. Empty: no fee. */
   fee?: CancelValue;
+  /** With `share`: the percent of the price (`CancelRuleSpec.price`) it costs. */
+  share?: CancelValue;
+  /** With `amount`: what it costs, in the business's currency, never more than the price. */
+  amount?: CancelValue;
   /** For a booking paid for on its own: the percent of its price that comes back as credit. */
   credit?: CancelValue;
 }
@@ -70,8 +79,13 @@ export interface CancelStep {
  *   off). The host moves it; the object's `allowance` gives the use back there.
  * - `gone`: a no-show whose place the host gave to someone else before the start (ADR 2331), and the
  *   state it goes to when the visit comes back. It costs what a no-show does; its place is not held.
- * - `starts`, `ends`, `title`: of what was booked, on the record or one relation away.
- * - `steps`: one to four, earliest first.
+ * - `starts`, `ends`: of what was booked, on the record or one relation away; `title`: its name.
+ * - `steps`: one to four, earliest first. One whose time has no value does not apply.
+ * - `price`: where the whole price is, the first of these that has a value: a number on the record,
+ *   or of what it names. A step that costs a `share` needs it.
+ * - `returnsTo`: where the rest of a price already paid goes when a step costs part of it: `credit`
+ *   (the default), or `payment`, back to the card that paid, as any refund: once a person approves
+ *   it. One paid for at the business comes back as credit either way.
  * - `missedFee`: a no-show's amount.
  * - `feeFor`: a setting whose value `memberships` keeps fees to bookings paid from one of `holders`.
  * - `free`: how many a year cost nothing (`count`; empty is one once a fee applies), whether late
@@ -94,6 +108,8 @@ export interface CancelRuleSpec {
   zone?: string;
   title: string;
   steps: readonly CancelStep[];
+  price?: readonly string[];
+  returnsTo?: "credit" | "payment";
   missedFee?: CancelValue;
   feeFor?: { setting: string; holders: readonly string[] };
   free?: { count: string; each?: string; year: string };
@@ -104,7 +120,12 @@ export interface CancelRuleSpec {
 const local = z.string().min(1).max(40);
 const state = z.string().min(1).max(100);
 const path = z.string().min(1).max(122);
-const value = z.object({ field: path.optional(), setting: local }).strict();
+const value = z
+  .object({ field: path.optional(), setting: local.optional() })
+  .strict()
+  .refine((v) => v.field !== undefined || v.setting !== undefined, {
+    message: "Name a field or a setting",
+  });
 
 export const cancelRuleManifestSchema = z
   .object({
@@ -125,12 +146,16 @@ export const cancelRuleManifestSchema = z
             costs: value.optional(),
             paidCosts: value.optional(),
             fee: value.optional(),
+            share: value.optional(),
+            amount: value.optional(),
             credit: value.optional(),
           })
           .strict(),
       )
       .min(1)
       .max(4),
+    price: z.array(path).min(1).max(4).optional(),
+    returnsTo: z.enum(["credit", "payment"]).optional(),
     missedFee: value.optional(),
     feeFor: z
       .object({ setting: local, holders: z.array(path).min(1).max(8) })
@@ -178,8 +203,14 @@ export function cancelRuleFields() {
     },
     missCredit: {
       type: "number",
-      label: "Came back as credit",
-      description: "The part of its price that came back as credit, in the business's currency.",
+      label: "Came back",
+      description: "The part of its price that came back, in the business's currency.",
+      readOnly: true,
+    },
+    missBack: {
+      type: "boolean",
+      label: "The visit came back",
+      description: "It cost part of the price in place of the visit, which goes back.",
       readOnly: true,
     },
     missFree: {
@@ -216,6 +247,7 @@ export const CANCEL_RULE_FIELDS = [
   "missOutcome",
   "missFee",
   "missCredit",
+  "missBack",
   "missFree",
   "missWhy",
   "letOffReason",
@@ -231,6 +263,8 @@ export interface CancelStepNow {
   cost: "free" | CancelCost;
   /** In minor units of the business's currency; null for none. */
   fee: number | null;
+  /** With `share` or `amount`: what it costs in place of the visit, in minor units. */
+  charge: number | null;
   /** The percent of the price that comes back as credit; null for none. */
   credit: number | null;
 }
@@ -311,6 +345,8 @@ export function checkObjectCancelRule(
     const field = resolveFieldPath(m, object, named);
     if (!field || field.many || !(types as readonly string[]).includes(field.type)) {
       contract(`${at}.${key}`, `"${named}" must name a ${types.join(" or ")} field`);
+    } else if (key === "title") {
+      // Only read, never searched by: it may be the name of what was booked.
     } else if (named.split(".").slice(0, -1).join(".") !== relation || relation.includes(".")) {
       contract(`${at}.${key}`, `${key} must be beside starts, on the record or one relation away`);
     }
@@ -329,18 +365,23 @@ export function checkObjectCancelRule(
   };
   const read = (
     key: string,
-    from: { field?: string | undefined; setting: string } | undefined,
+    from: { field?: string | undefined; setting?: string | undefined } | undefined,
     type: "number" | "select",
   ) => {
     if (!from) return;
     setting(`${key}.setting`, from.setting, type);
     const field = from.field === undefined ? undefined : resolveFieldPath(m, object, from.field);
-    if (from.field !== undefined && field?.type !== type) {
+    // An amount of money is a number too.
+    const fits = field?.type === type || (type === "number" && field?.type === "currency");
+    if (from.field !== undefined && !fits) {
       contract(`${at}.${key}.field`, `"${from.field}" must name a ${type} field`);
     }
     // What people are charged or refused is a person's to set: the host tells them of it as one's.
     const settings = m.settings ?? {};
-    const set = Object.hasOwn(settings, from.setting) ? settings[from.setting] : undefined;
+    const set =
+      from.setting !== undefined && Object.hasOwn(settings, from.setting)
+        ? settings[from.setting]
+        : undefined;
     if ((set && set.personApproves !== true) || (field && field.personApproves !== true)) {
       contract(`${at}.${key}`, "What a cancel costs must be set by a person (personApproves)");
     }
@@ -351,7 +392,18 @@ export function checkObjectCancelRule(
     read(`steps.${i}.costs`, step.costs, "select");
     read(`steps.${i}.paidCosts`, step.paidCosts, "select");
     read(`steps.${i}.fee`, step.fee, "number");
+    read(`steps.${i}.share`, step.share, "number");
+    read(`steps.${i}.amount`, step.amount, "number");
     read(`steps.${i}.credit`, step.credit, "number");
+    if (step.share && !rule.price) {
+      contract(`${at}.steps.${i}.share`, "A share needs price: where the whole price is");
+    }
+  });
+  rule.price?.forEach((named, i) => {
+    const field = resolveFieldPath(m, object, named);
+    if (!field || field.many || (field.type !== "currency" && field.type !== "number")) {
+      contract(`${at}.price.${i}`, `"${named}" must name an amount`);
+    }
   });
   read("missedFee", rule.missedFee, "number");
   setting("feeFor.setting", rule.feeFor?.setting, "select");

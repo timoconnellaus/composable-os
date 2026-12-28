@@ -99,6 +99,10 @@ export interface Booked {
   paidEach: boolean;
   /** Fees, and so free ones, are for this booking: its person pays by a plan the rule charges. */
   charged: boolean;
+  /** Booked to be paid for when they come, and not paid yet: what it costs is owed there. */
+  owing: boolean;
+  /** The whole price, in minor units; null when it is not known. */
+  price: number | null;
   /**
    * The place an adult has with a child (ADR 2271). A late cancel gives it back with the child's,
    * whoever cancels, so it uses the visit and no more: the fee, the free one and the count are the
@@ -115,7 +119,8 @@ async function setTo(reader: PathReader, from: CancelValue | undefined): Promise
   if (!from) return null;
   const own = from.field === undefined ? null : await reader.read(from.field);
   if (own === UNREADABLE) return null;
-  return own === null || own === undefined || own === "" ? reader.setting(from.setting) : own;
+  if (own !== null && own !== undefined && own !== "") return own;
+  return from.setting === undefined ? null : reader.setting(from.setting);
 }
 
 /** The registry name of the object a booking is paid from, or null. */
@@ -147,21 +152,42 @@ export async function readBooked(
   };
   const zone = textOf(await read(rule.zone));
   const spends = object.allowance?.kind === "spender" ? object.allowance : undefined;
-  const orderField = object.sellable?.moves?.order;
-  const paidEach = orderField !== undefined && textOf(values[orderField]) !== null;
+  const { order: orderField, paidAt } = object.sellable?.moves ?? {};
+  const owes = spends?.owed !== undefined && flagOf(values[spends.owed.field]);
+  const paid = paidAt !== undefined && textOf(values[paidAt]) !== null;
+  const paidEach =
+    (orderField !== undefined && textOf(values[orderField]) !== null) || (owes && paid);
   const waived = spends?.waived !== undefined && flagOf(values[spends.waived]);
-  let charged = !paidEach && !waived;
+  let charged = !paidEach && !waived && !owes;
   if (charged && rule.feeFor && (await reader.setting(rule.feeFor.setting)) === "memberships") {
     const from = await holderObject(ctx, object, values);
     charged = from !== null && rule.feeFor.holders.includes(from);
   }
   const currency = await loadOrderCurrency(ctx.db);
-  const amount = async (from: CancelValue | undefined) => {
-    if (!charged || !currency) return null;
-    const minor = toMinorUnits(numberOf(await setTo(reader, from)), currency);
+  const minorOf = (value: unknown) => {
+    const minor = currency ? toMinorUnits(numberOf(value), currency) : null;
     return minor && minor > 0 ? minor : null;
   };
-  const steps: CancelStepNow[] = [{ from: null, cost: "free", fee: null, credit: null }];
+  const amount = async (from: CancelValue | undefined) =>
+    charged ? minorOf(await setTo(reader, from)) : null;
+  // Paid to the business outside the platform, or by what the rule charges nobody for: there is
+  // nothing to charge a part of, so a step that costs one keeps the visit, said and done alike.
+  const takesPart = charged || owes || paidEach;
+  let price: number | null = null;
+  for (const named of rule.price ?? []) price ??= minorOf(await read(named));
+  /** What a step costs in place of the visit; null when it can't be worked out. */
+  const chargeOf = async (step: CancelRule["steps"][number], costs: string | null) => {
+    if (costs === "amount") {
+      const set = minorOf(await setTo(reader, step.amount));
+      return set === null ? null : price === null ? set : Math.min(set, price);
+    }
+    const share = costs === "share" ? numberOf(await setTo(reader, step.share)) : null;
+    if (!share || share <= 0 || price === null) return null;
+    return Math.round((price * Math.min(share, 100)) / 100);
+  };
+  const steps: CancelStepNow[] = [
+    { from: null, cost: "free", fee: null, charge: null, credit: null },
+  ];
   for (const step of rule.steps) {
     const from = await boundMoment(ctx, reader, step.from, "until");
     // A moment that cannot be worked out: the object's own windows refuse the move.
@@ -169,12 +195,16 @@ export async function readBooked(
     const costs =
       (paidEach && step.paidCosts ? textOf(await setTo(reader, step.paidCosts)) : null) ??
       textOf(await setTo(reader, step.costs));
-    const cost: CancelCost = costs === "no" ? "no" : "uses";
+    // The whole price is the visit itself, and so is a step whose cost can't be worked out.
+    const charge = takesPart ? await chargeOf(step, costs) : null;
+    const part = charge !== null && (price === null || charge < price);
+    const cost: CancelCost = costs === "no" ? "no" : part ? (costs as "share" | "amount") : "uses";
     const credit = paidEach ? numberOf(await setTo(reader, step.credit)) : null;
     steps.push({
       from: new Date(from).toISOString(),
       cost,
       fee: cost === "uses" ? await amount(step.fee) : null,
+      charge: part ? charge : null,
       credit: cost === "uses" && credit && credit > 0 ? Math.min(credit, 100) : null,
     });
   }
@@ -190,6 +220,8 @@ export async function readBooked(
     title: textOf(await read(rule.title)) ?? object.label,
     paidEach,
     charged,
+    owing: owes && !paid,
+    price,
     withChild: withChildField(object) !== null && flagOf(values[withChildField(object) as string]),
     currency,
     steps,
@@ -223,19 +255,47 @@ export function neverCounts(object: ObjectDefinition, booked: Booked): MissReaso
   return null;
 }
 
+/** The order whose card the rest of a price goes back to, or null when it comes back as credit. */
+export function refundsTo(object: ObjectDefinition, booked: Booked): string | null {
+  const order = object.sellable?.moves?.order;
+  return booked.rule.returnsTo === "payment" && order ? textOf(booked.values[order]) : null;
+}
+
 /** Whether a fee applies to this booking at all: what an empty count of free ones means. */
 export const anyFee = (booked: Booked): boolean =>
   Boolean(booked.missedFee || booked.steps.some((s) => s.fee));
 
-/** What it costs before free ones are counted: the fee, and the part of the price given back. */
-export function costOf(
-  booked: Booked,
-  kind: MissKind,
-  at: string,
-): { fee: number | null; credit: number | null } {
-  if (kind === "missed") return { fee: booked.missedFee, credit: null };
+export interface CostNow {
+  /** On the next payment. */
+  fee: number | null;
+  /** The percent of the price that comes back as credit. */
+  credit: number | null;
+  /** What it costs in place of the visit (ADR 2340), however it is paid. */
+  charge: number | null;
+  /** The amount that comes back, of one already paid for: as credit, or to the card that paid. */
+  back: number | null;
+  /** The visit goes back on the pass or plan that paid. */
+  returns: boolean;
+}
+
+/** What it costs before free ones are counted, in minor units. */
+export function costOf(booked: Booked, kind: MissKind, at: string): CostNow {
+  const none = { credit: null, charge: null, back: null, returns: false };
+  if (kind === "missed") return { ...none, fee: booked.missedFee };
   const step = cancelStepAt(booked.steps, at);
-  return { fee: booked.withChild ? null : (step?.fee ?? null), credit: step?.credit ?? null };
+  // An adult's place given back with a child's: it uses the visit, and the rest is the child's.
+  if (booked.withChild) return { ...none, fee: null, credit: step?.credit ?? null };
+  const charge = step?.charge ?? null;
+  if (charge === null) return { ...none, fee: step?.fee ?? null, credit: step?.credit ?? null };
+  if (booked.paidEach) {
+    return {
+      ...none,
+      fee: null,
+      charge,
+      back: booked.price === null ? null : booked.price - charge,
+    };
+  }
+  return { ...none, fee: booked.charged ? charge : null, charge, returns: booked.charged };
 }
 
 /**

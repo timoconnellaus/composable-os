@@ -99,11 +99,20 @@ const CLASSES = [
   ROOM_DAY,
   "bookings/timetable",
   "bookings/today",
+  // Who is due a review with the signed-in coach (stage 174).
+  "bookings/todayReviews",
 ];
 // Who has asked for a place (stage 157), on Today: whoever holds the desk, a coach only when granted it.
 const ASKS = "bookings/asks";
-/** Who has a class every week, on the class and on the person, for the desk (stage 166). */
-const WEEKLY = ["bookings/classWeekly", "bookings/personMakeUps", "bookings/personWeekly"];
+/** Who has a class every week, on the class and on the person, and a person's coach: the desk's. */
+const WEEKLY = [
+  "bookings/personCoach",
+  "bookings/classWeekly",
+  "bookings/personMakeUps",
+  "bookings/personWeekly",
+];
+// One to ones to cover, and what was asked about a coach (stage 174): whoever runs the one to ones.
+const ONE_TO_ONE_DESK = ["bookings/coachAsks", "bookings/cover", "bookings/todayCover"];
 // On Today (stage 173): who has stopped coming, the desk's; and classes with too few people, whose
 // two answers are for whoever may cancel a class.
 const STOPPED = "bookings/stopped";
@@ -113,6 +122,7 @@ const BOOKINGS = [
   "bookings/small",
   STOPPED,
   ASKS,
+  ...ONE_TO_ONE_DESK,
   "bookings/classTypeRules",
   // The words on a coach's page, checked by whoever may change their profile (stage 186).
   "bookings/coachWords",
@@ -178,6 +188,8 @@ const MEMBER_ELSE = [
   // Weekly updates, and who missed a few on Today (stage 176).
   "programs/updates",
   "programs/updatesToday",
+  // Who's coming to an event, on its page (stage 183): whoever may tick people in.
+  "ticketing/whoIsComing",
 ];
 
 let owner: ActingUser;

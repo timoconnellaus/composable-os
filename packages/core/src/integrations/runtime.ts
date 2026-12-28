@@ -201,6 +201,8 @@ export interface IntegrationRuntime {
      * member of staff's phones. The push gatekeeper takes `send` from these two queues only.
      * `gift-cards`: a gift card's email (stage 155, ADR 2152), one send. It holds the card's code,
      * so it goes or is refused: never held for approval, where staff would read the code.
+     * `doors`: the business's own doors (stage 190, ADR 2500), told who may come in and opened for a
+     * person. The doors gatekeeper takes every method from this queue only.
      */
     purpose:
       | "orders"
@@ -212,7 +214,8 @@ export interface IntegrationRuntime {
       | "invoices"
       | "push"
       | "staff-push"
-      | "gift-cards";
+      | "gift-cards"
+      | "doors";
     origin?: "system.customer-mail" | "system.staff-mail";
   }): Promise<IntegrationCallResult>;
   /**

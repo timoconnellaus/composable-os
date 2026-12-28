@@ -103,6 +103,10 @@ Late arrivals to a one to one, picking a spot in the room, booking more people t
 - **No place is given away in the first 5 minutes after check-in opens**, whatever the settings say.
 - **Somebody whose refund has been asked for is not let back in for free**: staff add them as a
   walk-in and take the payment again.
+- **"Let in" asks what any booking asks.** Somebody suspended, on hold or with something to sign
+  waits until that is settled, and gear they had borrowed for the class is kept for them again.
+- **A linked door shuts to a booking when its check-in closes**, but not to somebody already in.
+- **Nobody is counted as away while paused or suspended**, or before their plan starts.
 - **A class is called off by itself only if it had too few at its time and still does.**
 - **With places for each coach, a class with no coach yet takes nobody.** The setting and the class's
   card say so.

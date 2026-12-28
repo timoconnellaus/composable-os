@@ -25,6 +25,7 @@ import {
 } from "@composable-os/pack-programs/client";
 import { AppShell } from "../../../blocks/native-app/app-shell.tsx";
 import { memberTabs } from "../../../packs/bookings/blocks/bookings-native-member-app/member-app.tsx";
+import { challengesCard } from "../../../packs/community/blocks/community-native-challenges/challenges-card.tsx";
 import { communityPart } from "../../../packs/community/blocks/community-native-feed/feed-screen.tsx";
 import { newsOpener } from "../../../packs/content/blocks/content-native-news/news-part.tsx";
 import { TrainingTab } from "../../../packs/programs/blocks/programs-native-training/training-tab.tsx";
@@ -32,6 +33,7 @@ import { fakeClient, react, TIME_ZONE } from "../src/fake.ts";
 import { accountHooks, agreementsHooks, signIn } from "./data/account.ts";
 import { justMe, myWeek, week } from "./data/bookings.ts";
 import { houseRules, reformerNeeds } from "./data/bring.ts";
+import { challenges } from "./data/challenges.ts";
 import { blocked, feed, groups } from "./data/community.ts";
 import { pictureUrl } from "./data/content.ts";
 import { makeUps } from "./data/make-ups.ts";
@@ -86,6 +88,7 @@ const community = createCommunityHooks(
     "x.community.feed": feed,
     "x.community.groups": groups,
     "x.community.blocked": blocked,
+    "x.community.challenges": challenges,
   }),
 );
 
@@ -102,6 +105,7 @@ const tabs = memberTabs({
       community,
       photos,
       mediaUrl: pictureUrl,
+      cards: [challengesCard({ community, photos, mediaUrl: pictureUrl })],
       openNews: newsOpener({
         content,
         openUrl: () => undefined,

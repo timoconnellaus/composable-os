@@ -23,8 +23,9 @@ import type { Compilable, CompiledQuery } from "kysely";
 import { sql } from "kysely";
 import { z } from "zod";
 import { ValidationError } from "../errors.ts";
-import { getObject } from "../fields/index.ts";
+import { getObject, listObjects } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
+import { locationOfRecord } from "../locations/index.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import type { HandlerContext } from "../operation.ts";
 import type { Mover } from "../records/transitions.ts";
@@ -82,6 +83,14 @@ export function pointsOfObjects(objects: readonly string[]): string[] {
   return [...points];
 }
 
+/** Whether what is bought at one of these points makes somebody a member: a plan. */
+function joiningAt(points: readonly string[]): boolean {
+  return listObjects().some((o) => {
+    const point = pointOf(o);
+    return Boolean(o.recurring) && point !== null && points.includes(point);
+  });
+}
+
 /** Who a purchase is for and who pays, as the host established them. */
 export interface PurchaseParties {
   /** A visitor (the public): only their own acceptances in the call count. */
@@ -90,6 +99,8 @@ export interface PurchaseParties {
   participant: string | null;
   /** The Person who pays; null when the address is unclear. */
   payer: string | null;
+  /** Where it was bought, when that is known: some documents are for some locations (ADR 2380). */
+  location?: string | null | undefined;
 }
 
 /** What a purchase writes for the agreements: the guards now, a guest's rows once its order exists. */
@@ -142,10 +153,11 @@ export async function enforcePurchase(
     }
     return NOTHING;
   }
+  const at = { location: parties.location, joining: joiningAt(points), takingPart: true };
   if (!parties.guest) {
     if (!parties.participant || !parties.payer) {
       // The address matched several People: nobody's standing can be read until staff merge them.
-      const { rev, due } = await guestDue(ctx.db, points);
+      const { rev, due } = await guestDue(ctx.db, points, at);
       if (due.length) {
         throw dueRefusal(
           due,
@@ -159,6 +171,7 @@ export async function enforcePurchase(
       participant: parties.participant,
       payer: parties.payer,
       now: ctx.now,
+      ...at,
     });
     // A minor never pays where the payer must agree: a parent or guardian buys it for them
     // (the review of PR #280; read after the counter, so a mark set meanwhile fails the guard).
@@ -168,7 +181,7 @@ export async function enforcePurchase(
     return { guards: [agreementsGuard(rev)], guestRows: NOTHING.guestRows };
   }
 
-  const { rev, due } = await guestDue(ctx.db, points);
+  const { rev, due } = await guestDue(ctx.db, points, at);
   const given = acceptances ?? [];
   const byVersion = new Map(due.map((d) => [d.version.id, d]));
   const seen = new Set<string>();
@@ -275,14 +288,21 @@ export async function enforceEntry(
   const entered = !created && from !== to && listed(to) && !(holds(from) && holds(to));
   const changedPerson = !created && personOf(before) !== participant;
   if (!created && !entered && !changedPerson) return;
-  await nothingDueAt(ctx, spec.point, participant);
+  await nothingDueAt(ctx, spec.point, participant, await locationOfRecord(ctx, object, after));
 }
 
-async function nothingDueAt(ctx: HandlerContext, point: string, participant: string) {
+async function nothingDueAt(
+  ctx: HandlerContext,
+  point: string,
+  participant: string,
+  location: string | null,
+) {
   const { rev, due } = await agreementsDueAt(ctx.db, [point], {
     participant,
     payer: null,
     now: ctx.now,
+    location,
+    takingPart: true,
   });
   if (due.length) throw dueRefusal(due);
   ctx.write(agreementsGuard(rev));
@@ -296,13 +316,16 @@ export async function enforceAdultEntry(
   ctx: HandlerContext,
   object: ObjectDefinition,
   adult: string,
+  /** The place made for them: where it is, for a location's own extra words. */
+  after: Record<string, unknown>,
 ): Promise<void> {
   const spec = object.agreements;
-  if (spec?.enter?.length && spec.person) await nothingDueAt(ctx, spec.point, adult);
+  if (!spec?.enter?.length || !spec.person) return;
+  await nothingDueAt(ctx, spec.point, adult, await locationOfRecord(ctx, object, after));
 }
 
 /** Staff who may act on agreements: admins, and anyone granted agreements:manage. */
-async function agreementManagers(ctx: HandlerContext): Promise<string[]> {
+export async function agreementManagers(ctx: HandlerContext): Promise<string[]> {
   const { rows } = await sql<{ id: string }>`SELECT id FROM core_user
     WHERE kind = 'human' AND deactivated_at IS NULL AND pack_role IS NULL
       AND (role = 'admin' OR ${grantedSql("agreements:manage")})

@@ -26,6 +26,7 @@ import { t } from "@composable-os/pack-bookings/messages";
 import { useEffect, useRef, useState } from "react";
 import { BookIn, type BookInHooks } from "../bookings-desk/book-in.tsx";
 import { ClassMisses, type ClassMissHooks } from "../bookings-misses/class-misses.tsx";
+import { type Asked, useClassCare } from "../bookings-one-to-one-parts/class-care.tsx";
 import { ClassGear } from "../bookings-one-to-one-parts/class-gear.tsx";
 import { Button } from "../ui-button/button.tsx";
 import {
@@ -46,7 +47,8 @@ type Hooks = Pick<
   "useRoster" | "useMarkAttended" | "useUndoAttended" | "useFaces" | "useLetBackIn" | "useSetGroup"
 > &
   BookInHooks &
-  ClassMissHooks;
+  ClassMissHooks &
+  Partial<Pick<BookingsHooks, "useCareOf">>;
 /** What it asks of the Levels pack, where it is installed: each person's level (stage 172). */
 export interface LevelHooks {
   useClassLevels(classId: string): {
@@ -156,6 +158,10 @@ function stateWords({ state, online }: { state: string | null; online: boolean }
   return online ? t("gym.classes.joiningOnline") : "";
 }
 
+/** The class, when it is and where, for an accident written down from it. */
+const whereOf = (klass: Roster["class"]) =>
+  [klass.title ?? "Class", classTime(klass), klass.room].filter(Boolean).join(", ");
+
 /** What a coach is told of someone's health: the mark, and the line written for coaches. */
 function healthOf(b: Roster["bookings"][number]) {
   return { healthNote: b.healthNote === true, healthLine: b.healthLine ?? undefined };
@@ -175,6 +181,7 @@ export function classListProps(
     add?: () => void;
     sort?: () => void;
     letIn?: (booking: Roster["bookings"][number]) => void;
+    call?: (who: Asked) => void;
   } = {},
 ): ClassListViewProps {
   const klass = list.class;
@@ -194,7 +201,22 @@ export function classListProps(
     forStaff > 0 ? { id: "staff", words: t("gym.roll.forStaff", { count: forStaff }) } : null,
   ].filter((note) => note !== null);
   const photoOf = (b: Roster["bookings"][number]) => (b.person ? on.face?.(b.person.id) : null);
-  const checkIn = dateIn(klass.startsAt, zone) === todayIn(zone) && klass.state !== "cancelled";
+  // Whom to call is for a class's own day (the host refuses a coach any other).
+  const today = dateIn(klass.startsAt, zone) === todayIn(zone);
+  const careOf = (b: Roster["bookings"][number]) => {
+    const { person, care, state } = b;
+    const { call } = on;
+    return {
+      care,
+      ...(call && today && person && care && ON_LIST.has(state ?? "")
+        ? {
+            onCall: () =>
+              call({ personId: person.id, name: name(b), care: care.care, where: whereOf(klass) }),
+          }
+        : {}),
+    };
+  };
+  const checkIn = today && klass.state !== "cancelled";
   return {
     checkIn,
     title: klass.title ?? "Class",
@@ -213,6 +235,7 @@ export function classListProps(
           divider: i > 0,
           onHold: b.onHold === true,
           missing: missingLabel(list.needs, b),
+          ...careOf(b),
           ...healthOf(b),
           line: b.healthLine ?? undefined,
         })),
@@ -230,6 +253,7 @@ export function classListProps(
                 divider: i > 0,
                 onHold: b.onHold === true,
                 missing: missingLabel(list.needs, b),
+                ...careOf(b),
                 ...healthOf(b),
                 line: [waiterLine(b, zone), b.healthLine].filter(Boolean).join(" · ") || undefined,
               })),
@@ -255,6 +279,7 @@ export function classListProps(
       checked: b.state === "attended",
       onHold: b.onHold === true,
       missing: missingLabel(list.needs, b),
+      ...careOf(b),
       ...healthOf(b),
       checkboxCheckbox: {
         checked: b.state === "attended",
@@ -332,6 +357,7 @@ export function ClassList({
   ];
   const faces = bookings.useFaces(ids);
   const standing = levels?.useClassLevels(classId);
+  const care = useClassCare(bookings, classId, links);
   const [adding, setAdding] = useState(false);
   const [sorting, setSorting] = useState(false);
   const { list } = roll;
@@ -376,6 +402,7 @@ export function ClassList({
     letIn: (booking) => void letIn(booking),
     sort: () => setSorting((was) => !was),
     ...(data.walkIns ? { add: () => setAdding(true) } : {}),
+    ...(care.open ? { call: care.open } : {}),
     ...(links ? { back: links.screen("timetable") } : {}),
     ...(links ? { bookSomeoneIn: () => links.go(links.screen("desk")) } : {}),
   });
@@ -427,6 +454,7 @@ export function ClassList({
           </DialogContent>
         </Dialog>
       ) : null}
+      {care.dialog}
       <div className="px-4 pb-4 empty:hidden">
         <ClassMisses bookings={bookings} classId={classId} />
       </div>

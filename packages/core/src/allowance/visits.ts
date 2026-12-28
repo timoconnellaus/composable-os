@@ -3,6 +3,7 @@
 import { listObjects } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import type { HandlerContext } from "../operation.ts";
+import { hostView } from "../orders/moves.ts";
 import { type Candidate, holderOf, startHolder, theirHolders } from "./records.ts";
 
 const starting = () => listObjects().filter((o) => holderOf(o)?.starts);
@@ -24,9 +25,11 @@ export async function waitsForStaff(ctx: HandlerContext, personId: string): Prom
 
 /**
  * Begins the pass that let them in with nothing booked, when no plan or started pass of theirs
- * did: the one that must start soonest.
+ * did: the one that must start soonest. The host's own change, whoever pressed: their own phone or the
+ * tablet may write no pass.
  */
-export async function startAtDoor(ctx: HandlerContext, personId: string): Promise<void> {
+export async function startAtDoor(call: HandlerContext, personId: string): Promise<void> {
+  const ctx = hostView(call);
   const live = (await theirs(ctx, personId)).filter(
     (c) =>
       c.terms.live &&

@@ -24,6 +24,7 @@ import {
   SheetTitle,
 } from "../ui-sheet/sheet.tsx";
 import { Textarea } from "../ui-textarea/textarea.tsx";
+import { RequestProof } from "./request-proof.tsx";
 
 const dayOf = (value: string) => formatDay(value, { weekday: "short", year: false });
 
@@ -123,8 +124,6 @@ function Answer({
   onAnswered: (asked: AskedOfProvider) => void;
 }) {
   const answer = memberships.useLeavingAnswer();
-  const proofs = memberships.useProofs(request.proof ? [request.proof] : []);
-  const [file] = proofs.data?.items ?? [];
   const [words, setWords] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -184,30 +183,7 @@ function Answer({
               />
             ) : null}
           </DetailList>
-          {request.proof ? (
-            file ? (
-              <a
-                href={file.url}
-                target="_blank"
-                rel="noreferrer"
-                className="block w-fit underline underline-offset-4"
-              >
-                {file.type === "application/pdf" ? (
-                  <span className="inline-flex min-h-11 items-center">
-                    {t("gym.memberships.requests.saveProof")}
-                  </span>
-                ) : (
-                  <img
-                    src={file.smallUrl ?? file.url}
-                    alt={t("gym.memberships.requests.proofAlt")}
-                    className="max-h-64 rounded-lg border border-border"
-                  />
-                )}
-              </a>
-            ) : proofs.isPending ? null : (
-              <p className="text-sm">{t("gym.memberships.requests.noProof")}</p>
-            )
-          ) : null}
+          <RequestProof memberships={memberships} proof={request.proof} />
           <Field className="grid gap-2">
             <FieldLabel htmlFor={`answer-${request.id}`}>
               {t("gym.memberships.requests.tellThem")}

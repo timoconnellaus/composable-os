@@ -2,12 +2,13 @@
 // coming up. The same steps, words and answers as the phone app's. A page the site links to, and a
 // section of My account for whoever has booked something.
 import { locationOn, locationsToPick } from "@composable-os/client";
-import type { BookingsHooks, MyOneToOne } from "@composable-os/pack-bookings/client";
+import type { BookingsHooks, CoachingHooks, MyOneToOne } from "@composable-os/pack-bookings/client";
 import {
   bookedWith,
   lengthsAndPrice,
   minutesWith,
   oneToOneTime,
+  useCoaching,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { ChevronRightIcon } from "lucide-react";
@@ -29,14 +30,21 @@ import {
   type BookOneToOneHooks,
   type OneToOneAgreements,
 } from "./book-one-to-one.tsx";
+import { Standing } from "./coaching.tsx";
 import { MyOneToOnePage } from "./my-one-to-one.tsx";
 
 export interface OneToOnesProps {
   bookings: BookOneToOneHooks &
     Pick<
       BookingsHooks,
-      "useLocations" | "useOneToOnes" | "useMyOneToOnes" | "useCancelOneToOne" | "useMoveOneToOne"
-    >;
+      | "useLocations"
+      | "useOneToOnes"
+      | "useMyOneToOnes"
+      | "useCancelOneToOne"
+      | "useMoveOneToOne"
+      | "useCoachList"
+    > &
+    CoachingHooks;
   /** For what must be agreed to before booking (a waiver): asked on the way. */
   agreements?: OneToOneAgreements;
   /** A picture of the business's media library, at a width. Without it there is none. */
@@ -61,6 +69,7 @@ export function OneToOnes({ bookings, agreements, mediaUrl, coachHref }: OneToOn
   // Theirs and their children's in one list: a parent has one place to look.
   const mine = bookings.useMyOneToOnes({ everyone: true });
   const cancel = bookings.useCancelOneToOne();
+  const coaching = useCoaching({ useState }, bookings);
   const [opened, setOpened] = useState<Opened | null>(null);
   const [notice, setNotice] = useState<{ message: string; undo?: string } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -118,6 +127,7 @@ export function OneToOnes({ bookings, agreements, mediaUrl, coachHref }: OneToOn
         one={one}
         forName={nameOf(one)}
         currency={mine.data?.currency ?? currency}
+        coaching={coaching}
         onBack={() => setOpened(null)}
         onChanged={(said) => say(said)}
         onStale={reload}
@@ -211,6 +221,7 @@ export function OneToOnes({ bookings, agreements, mediaUrl, coachHref }: OneToOn
           </ul>
         </div>
       ) : null}
+      <Standing bookings={bookings} coaching={coaching} />
     </section>
   );
 }

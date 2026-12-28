@@ -122,7 +122,8 @@ export type Role = (typeof ROLES)[number];
  * - `agreements:paper` record that a person signed a document on paper (stage 44, ADR 0642): a
  *   staff entry, never shown as the member's own acceptance. Admins by default, grantable; a
  *   person only whatever is granted.
- * - `agreements:health` read a health form's answers (stage 44, ADR 0643): health information.
+ * - `agreements:health` read a health form's answers (stage 44, ADR 0643) and a child's care details
+ *   (stage 178, ADR 2383): health information.
  *   Admins by default, grantable; a person only whatever is granted, and every read is audited.
  *   No AI actor reads them, with any grant.
  * - `agreements:desk` start and end a desk signing session for a named Person on a tablet an

@@ -55,3 +55,8 @@ length of the one it replaces (`keptByMove`), and `staffing.free` takes `moving`
 It holds for the same person, kind and chosen length; naming another length is judged as a new booking.
 A length taken away is no longer named on the moved one. What was to pay moves with it, as before. A
 coach's "book the next" is a new booking, so it lasts, costs and uses what the length does now.
+
+## Amended 2026-12-27: paid to the coach (stage 174, [ADR 2345](2345-a-coach-whose-clients-pay-them.md))
+
+`allowance.spends.owed.when` may name up to four fields, and one of them on is enough: the one to one lets
+people pay at the business, or the coach is paid directly.

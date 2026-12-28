@@ -90,3 +90,8 @@ the same release as this. Reverting both makes the old views again.
   existing records would have to move between packs, which nobody has built.
 - **Copying each movement to the other record.** Two numbers kept equal by code, where a missed copy
   oversells.
+
+## Note, 2026-12-26 (stage 185)
+
+`stock.count` with `at` makes the part and its places itself for a business with several locations
+([ADR 2452](2452-each-location-has-its-own-stock.md)).

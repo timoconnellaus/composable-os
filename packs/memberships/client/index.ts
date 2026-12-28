@@ -50,6 +50,16 @@ import type {
   LeavingTerms,
   SubscriptionLeaving,
 } from "./leaving.ts";
+import type {
+  PauseAnswerInput,
+  PauseAsk,
+  PauseAsked,
+  PauseAskInput,
+  PauseInput,
+  PauseUntilInput,
+  SeenPause,
+  SubscriptionPausing,
+} from "./pausing.ts";
 import { type PlanChoiceOf, planChoicesRequest } from "./plan-choices.ts";
 import { chargedWords, type SubscriptionEvery, type SubscriptionPrice } from "./plan-prices.ts";
 import { membershipsQueueRequest } from "./queue-filter.ts";
@@ -62,6 +72,8 @@ type Io<T extends { input: z.ZodType; output: z.ZodType }> = {
 export * from "./leaving.ts";
 export * from "./needs.ts";
 export * from "./passes.ts";
+export * from "./pausing.ts";
+export * from "./pausing-form.ts";
 export * from "./plan-choices.ts";
 export * from "./plan-form.ts";
 export * from "./plan-prices.ts";
@@ -456,6 +468,44 @@ export type MembershipsOperations = SigningOperations & {
       asked: AskedOfProvider;
     };
   };
+  // Pausing: what it takes, and doing it inside the rules (stage 162, ADR 2221).
+  "subscription.pausing": {
+    kind: "query";
+    input: {
+      ids: string[];
+      startsOn?: string;
+      backOn?: string;
+      special?: string;
+      free?: boolean;
+    };
+    output: { items: SubscriptionPausing[] };
+  };
+  "subscription.pauseUntil": {
+    kind: "mutation";
+    input: PauseUntilInput;
+    output: { id: string; changeId: string; backOn: string; asked: PauseAsked; requested: true };
+  };
+  "subscription.pauseAsk": {
+    kind: "mutation";
+    input: PauseAskInput;
+    output: { id: string; askId: string; state: "asked" | "withdrawn" };
+  };
+  "subscription.pauseAsks": {
+    kind: "query";
+    input: Record<string, never>;
+    output: { items: PauseAsk[] };
+  };
+  "subscription.pauseAnswer": {
+    kind: "mutation";
+    input: PauseAnswerInput;
+    output: {
+      id: string;
+      state: "agreed" | "declined";
+      startsOn: string | null;
+      backOn: string | null;
+      asked: PauseAsked | null;
+    };
+  };
   // A photo that proves a reason to leave free (stage 150's private files).
   "photo.checkUpload": {
     kind: "query";
@@ -493,20 +543,20 @@ export type MembershipsOperations = SigningOperations & {
   };
   "subscription.pause": {
     kind: "mutation";
-    input: { id: string; from?: string; until: string; reason: string };
+    input: PauseInput;
     output: {
       id: string;
       changeId: string;
       from: string | null;
       until: string;
-      asked: "sent" | "pending" | "unknown";
+      asked: PauseAsked;
       requested: true;
     };
   };
   "subscription.unpause": {
     kind: "mutation";
-    input: { id: string; reason?: string };
-    output: { id: string; asked: "sent" | "pending" | "unknown"; requested: true };
+    input: { id: string; seen?: SeenPause; reason?: string };
+    output: { id: string; asked: PauseAsked; requested: true };
   };
   // Staff: the people a list names, by id (the memberships queue's names, stage 96 step 9).
   "person.list": {
@@ -639,7 +689,7 @@ export function subscriptionStatus(sub: MembershipSubscription): string {
       return "Unpaid: update your card to keep booking";
     case "paused":
       return sub.change?.kind === "pause" && sub.change.pauseUntil
-        ? `Paused until ${day(sub.change.pauseUntil)}: nothing is charged meanwhile`
+        ? `Paused until ${day(sub.change.pauseUntil)}`
         : "Paused";
     case "incomplete":
       return "Waiting for its first payment";
@@ -894,8 +944,15 @@ export const MEMBERSHIPS_HOOKS_CALL = {
   useProofs: ["photo.open"],
   useResumeSubscription: ["subscription.resume"],
   useBillingPortal: ["subscription.portal"],
-  // Stage 32b (ADRs 0530, 0531): a member's plan change (web only); staff pause and end a pause,
-  // and read a person's membership subscriptions.
+  // Stage 162 (ADR 2221): what pausing takes; pausing, coming back and making it longer inside the
+  // rules; asking staff; and staff's answers.
+  usePausing: ["subscription.pausing"],
+  usePauseUntil: ["subscription.pauseUntil"],
+  usePauseAsk: ["subscription.pauseAsk"],
+  usePauseAsks: ["subscription.pauseAsks"],
+  usePauseAnswer: ["subscription.pauseAnswer"],
+  // Stage 32b (ADRs 0530, 0531): a member's plan change (web only); pausing and ending a pause (a
+  // member's own since stage 162), and staff's read of a person's membership subscriptions.
   useChangePlan: ["subscription.change"],
   usePauseSubscription: ["subscription.pause"],
   useUnpauseSubscription: ["subscription.unpause"],
@@ -1157,11 +1214,47 @@ function allMembershipsHooks(
     useChangePlan() {
       return useMutation(api.mutation("subscription.change"));
     },
-    /** Staff (a person): pause a membership from now or a date until a date, with a reason. */
+    /**
+     * What pausing each of these takes: whether they can, the rule that stops them, every length
+     * allowed from a day with what it comes to, and the pause they are in.
+     */
+    usePausing(
+      ids: readonly string[],
+      ask: { startsOn?: string | null; backOn?: string | null; special?: string | null } = {},
+    ) {
+      const list = [...ids].slice(0, 20);
+      const query = api.query("subscription.pausing", {
+        ids: list,
+        ...(ask.startsOn ? { startsOn: ask.startsOn } : {}),
+        ...(ask.backOn ? { backOn: ask.backOn } : {}),
+        ...(ask.special ? { special: ask.special } : {}),
+      });
+      return useQuery({ ...query, enabled: list.length > 0 });
+    },
+    /** Give the pause they are in another end. */
+    usePauseUntil() {
+      return useMutation(api.mutation("subscription.pauseUntil"));
+    },
+    /** Ask staff for a pause, for a special reason say, or take that back. */
+    usePauseAsk() {
+      return useMutation(api.mutation("subscription.pauseAsk"));
+    },
+    /** Staff: everybody waiting for an answer about pausing, the longest first. */
+    usePauseAsks() {
+      return useQuery(api.query("subscription.pauseAsks", {}));
+    },
+    /** Staff (a person): say yes or no to one of them. */
+    usePauseAnswer() {
+      return useMutation(api.mutation("subscription.pauseAnswer"));
+    },
+    /**
+     * Pause a membership: their own inside the rules it was joined with, or staff (a person) any,
+     * past a rule with a reason. Refused when it no longer comes to what `seen` says.
+     */
     usePauseSubscription() {
       return useMutation(api.mutation("subscription.pause"));
     },
-    /** Staff (a person): end a pause now, or withdraw one not yet started. */
+    /** End a pause now, or withdraw one not yet started: their own, or staff any. */
     useUnpauseSubscription() {
       return useMutation(api.mutation("subscription.unpause"));
     },

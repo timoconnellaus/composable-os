@@ -55,6 +55,12 @@ A rule that differs by the plan somebody holds, and stops counted apart for clas
 `cancelRule.gone` names the state of a no-show whose place went to somebody else, and the state it
 goes to when it is forgiven. It costs what a no-show costs.
 
+## Amended 2026-12-27: a part of the price in place of the visit (stage 174, [ADR 2340](2340-what-cancelling-a-one-to-one-costs.md))
+
+A step may cost a `share` of the price or a set `amount`. The visit goes back and the charge takes its place. A
+value may come from a field alone, with no setting behind it. Something booked by one person alone is
+settled on the next minute, not when it would have started.
+
 ## Amended
 
 2026-12-27 (stage 167, [ADR 2271](2271-the-adults-place-is-made-with-the-childs.md)): a place the host made

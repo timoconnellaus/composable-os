@@ -3,6 +3,11 @@ import { t } from "@composable-os/pack-bookings/messages";
 import { PlusIcon } from "lucide-react";
 import { type ComponentProps, Fragment, type ReactNode } from "react";
 import {
+  CareBadges,
+  type CareMarks,
+  hasCareBadges,
+} from "../bookings-one-to-one-parts/class-care.tsx";
+import {
   AlertDialog,
   AlertDialogContent,
   AlertDialogDescription,
@@ -123,6 +128,8 @@ export interface StaffTimetableViewWorkRow {
   onHold?: boolean;
   /** What the class needs that they do not have (any more): "Needs Reformer Intro" (stage 157). */
   missing?: string | null;
+  /** Photos they said no to, and what is still to sign (stage 178). */
+  care?: CareMarks;
   divider: boolean;
 }
 
@@ -143,6 +150,8 @@ export interface StaffTimetableViewWorkRow2 {
   onHold?: boolean;
   /** What the class needs that they do not have (any more): "Needs Reformer Intro" (stage 157). */
   missing?: string | null;
+  /** Photos they said no to, and what is still to sign (stage 178). */
+  care?: CareMarks;
 }
 
 export interface StaffTimetableViewProps {
@@ -208,7 +217,11 @@ export interface StaffTimetableViewProps {
 }
 
 /** What staff see beside a name: that they are on hold, never why, and what they are missing. */
-function Marks({ onHold, missing }: Pick<StaffTimetableViewWorkRow, "onHold" | "missing">) {
+function Marks({
+  onHold,
+  missing,
+  care,
+}: Pick<StaffTimetableViewWorkRow, "onHold" | "missing" | "care">) {
   return (
     <>
       {onHold ? (
@@ -221,6 +234,7 @@ function Marks({ onHold, missing }: Pick<StaffTimetableViewWorkRow, "onHold" | "
           {missing}
         </Badge>
       ) : null}
+      <CareBadges care={care} />
     </>
   );
 }
@@ -594,8 +608,16 @@ export function StaffTimetableView({
                       divider={workRow.divider}
                       fact1={workRow.fact1}
                       fact2={workRow.fact2}
-                      hasAction={Boolean(workRow.onHold || workRow.missing)}
-                      action={<Marks onHold={workRow.onHold} missing={workRow.missing} />}
+                      hasAction={Boolean(
+                        workRow.onHold || workRow.missing || hasCareBadges(workRow.care),
+                      )}
+                      action={
+                        <Marks
+                          onHold={workRow.onHold}
+                          missing={workRow.missing}
+                          care={workRow.care}
+                        />
+                      }
                       hasAttention={false}
                       hasFact1
                       hasFact2
@@ -623,8 +645,16 @@ export function StaffTimetableView({
                       divider={false}
                       fact1={workRow.fact1}
                       fact2={workRow.fact2}
-                      hasAction={Boolean(workRow.onHold || workRow.missing)}
-                      action={<Marks onHold={workRow.onHold} missing={workRow.missing} />}
+                      hasAction={Boolean(
+                        workRow.onHold || workRow.missing || hasCareBadges(workRow.care),
+                      )}
+                      action={
+                        <Marks
+                          onHold={workRow.onHold}
+                          missing={workRow.missing}
+                          care={workRow.care}
+                        />
+                      }
                       hasAttention={false}
                       hasFact1
                       hasFact2
@@ -739,8 +769,16 @@ export function StaffTimetableView({
                         divider={workRow.divider}
                         fact1={workRow.fact1}
                         fact2={workRow.fact2}
-                        hasAction={Boolean(workRow.onHold || workRow.missing)}
-                        action={<Marks onHold={workRow.onHold} missing={workRow.missing} />}
+                        hasAction={Boolean(
+                          workRow.onHold || workRow.missing || hasCareBadges(workRow.care),
+                        )}
+                        action={
+                          <Marks
+                            onHold={workRow.onHold}
+                            missing={workRow.missing}
+                            care={workRow.care}
+                          />
+                        }
                         hasAttention={false}
                         hasFact1
                         hasFact2

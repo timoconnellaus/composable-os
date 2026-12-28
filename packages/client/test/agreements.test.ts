@@ -27,6 +27,7 @@ import {
   SIGNATURE_LIMITS,
   StrokeRecorder,
   signatureEnough,
+  signedTogether,
   strokePath,
   withAgreements,
 } from "../src/index.ts";
@@ -181,6 +182,56 @@ describe("what is due", () => {
         { documentId: "agd_1", title: "W", versionId: "agv_1", personId: null },
       ]).map((s) => s.person.personId),
     ).toEqual(["per_me"]);
+  });
+
+  it("reads a location's extra words under their document, and signs them in the same step", () => {
+    const me: DuePerson = {
+      personId: "per_me",
+      name: "Me",
+      self: true,
+      canAgree: true,
+      due: [
+        { documentId: "agd_1", kind: "waiver", title: "W", reason: "never", version: version() },
+        {
+          documentId: "agd_nsw",
+          kind: "terms",
+          title: "New South Wales",
+          reason: "never",
+          partOf: "agd_1",
+          version: version({ id: "agv_nsw", documentId: "agd_nsw", how: "drawn" }),
+        },
+        {
+          documentId: "agd_late",
+          kind: "terms",
+          title: "After hours",
+          reason: "never",
+          partOf: "agd_signed_before",
+          version: version({ id: "agv_late", documentId: "agd_late" }),
+        },
+      ],
+    };
+    const [one, alone, ...rest] = dueSteps([me]).map((s) => s.item);
+    expect(rest).toEqual([]);
+    // Its document is signed already, so it is read by itself.
+    expect(alone?.documentId).toBe("agd_late");
+    const words = documentBlocks(one?.version.body).map((b) =>
+      "content" in b ? b.content.map((run) => run.text).join("") : b.type,
+    );
+    expect(words).toEqual(["Fixture text.", "New South Wales", "Fixture text."]);
+    // One of them needs a drawn signature, so the step asks for it.
+    expect(one?.version.how).toBe("drawn");
+    const form = { ...emptyAgreeForm(version()), ticked: true, firstName: "Priya", lastName: "" };
+    expect(agreeInput(one?.version ?? version(), form, null)).toEqual({
+      versionId: "agv_1",
+      typedName: "Priya",
+      alsoVersionIds: ["agv_nsw"],
+    });
+    // Done twice, it changes nothing; and a refusal that names the words leads to their document.
+    expect(signedTogether(signedTogether(me))).toEqual(signedTogether(me));
+    const refused = [
+      { documentId: "agd_nsw", title: "", versionId: "agv_nsw", personId: "per_me" },
+    ];
+    expect(dueForRefusal([signedTogether(me)], refused)[0]?.item.documentId).toBe("agd_1");
   });
 
   it("puts the caller's own first, then each child's", () => {
@@ -368,6 +419,10 @@ describe("after a call", () => {
       ),
     ).toMatch(/changed just now/);
     expect(purchaseErrorWords(new NetworkError("down"))).toMatch(/still here/);
+    const contact = (self: boolean) =>
+      new ApiError("invalid_input", "x", 400, { rule: "emergency_contact_needed", self });
+    expect(purchaseErrorWords(contact(true))).toMatch(/^Tell us who to call in an emergency/);
+    expect(purchaseErrorWords(contact(false))).toMatch(/^Tell us who to call for them/);
     expect(purchaseErrorWords(new ApiError("invalid_input", "x", 400, { rule: "x" }))).toBe(null);
     expect(agreementBlockedWords(new ApiError("invalid_input", "x", 400, due))).toMatch(
       /can't be given here yet/,

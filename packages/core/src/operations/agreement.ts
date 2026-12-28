@@ -40,6 +40,7 @@ import {
   versionHash,
   versionIntact,
 } from "../agreements/documents.ts";
+import { queueNewWaiverRule } from "../agreements/new-waiver.ts";
 import { numbersChanged, statedIn, withNumbers } from "../agreements/numbers.ts";
 import { numbersSaid } from "../bring/numbers.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
@@ -565,6 +566,7 @@ export const agreementCreate = defineOperation({
         created_by: ctx.user.id,
       }),
     );
+    if (input.kind === "waiver") queueNewWaiverRule(ctx, id);
     return { id };
   },
 });

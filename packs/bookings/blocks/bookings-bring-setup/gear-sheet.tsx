@@ -180,6 +180,27 @@ export function GearSheet({
             />
           </Field>
         ) : null}
+        {draft.borrow && setup.hires?.length ? (
+          <Field need="optional">
+            <FieldLabel htmlFor={`${form}-lend`}>{t("gym.bring.lendFrom")}</FieldLabel>
+            <Select
+              value={draft.lendId ?? ""}
+              onValueChange={(id) => change({ lendId: id || null })}
+              none={t("gym.bring.lendAny")}
+            >
+              <SelectTrigger id={`${form}-lend`} className="max-md:h-11">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {setup.hires.map((h) => (
+                  <SelectItem key={h.id} value={h.id}>
+                    {h.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+        ) : null}
         {setup.products?.length ? (
           <Field need="optional">
             <FieldLabel htmlFor={`${form}-buy`}>{t("gym.bring.canBuy")}</FieldLabel>

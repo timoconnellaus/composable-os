@@ -80,6 +80,8 @@ import {
   gearChoiceFields,
   gearFields,
   knowField,
+  memberPlansField,
+  memberPriceField,
   NEEDS,
   needsField,
 } from "@composable-os/sdk";
@@ -115,9 +117,23 @@ import {
   NO_SHOW_GIVEN,
 } from "./on-the-day.ts";
 import { onTheDayTools, stoppedObject } from "./on-the-day-tools.ts";
+import { oneToOneObjects } from "./one-to-one-objects.ts";
+import {
+  oneToOneCancelRule,
+  oneToOneExtraFields,
+  oneToOneGives,
+  oneToOneLateFrom,
+  oneToOneMoveUntil,
+  oneToOneRuleFields,
+  PAIR_PRICE,
+} from "./one-to-one-rules.ts";
 import { memberOneToOneTools } from "./one-to-ones.ts";
+import { coachAskAutomations, coachAskTools } from "./one-to-ones-asks.ts";
 import { coachOneToOneTools } from "./one-to-ones-coach.ts";
+import { coverTools } from "./one-to-ones-cover.ts";
+import { reviewAutomations, reviewObject, reviewTools } from "./one-to-ones-reviews.ts";
 import { oneToOneSetupTools } from "./one-to-ones-setup.ts";
+import { weeklyAutomations, weeklyOneToOneTools } from "./one-to-ones-weekly.ts";
 import { payWith } from "./pay-with.ts";
 import {
   bookDates,
@@ -149,6 +165,7 @@ import {
   cancelAppointmentByUs,
   cancelClass,
   cancelFor,
+  careOf,
   classAdd,
   classGet,
   classList,
@@ -161,6 +178,7 @@ import {
   excuseAppointment,
   family,
   findPeople,
+  freeSessionTakeOff,
   going,
   joinLink,
   leaveWaitlist,
@@ -237,6 +255,8 @@ const BOOKING_STATES = [
   { value: "no_show", label: "No-show" },
   { value: "no_show_excused", label: "No-show, class given back" },
   { value: "cancelled_by_us", label: "Cancelled by the {term:business}" },
+  // Taken by a suspension, the use kept (stage 180, ADR 2401). Never why: every coach reads it.
+  { value: "lost", label: "Lost while on hold" },
   { value: "moved", label: "Moved" },
   { value: "expired", label: "Expired" },
   ...GIVEN_AWAY_STATES,
@@ -251,6 +271,7 @@ const FOLLOW_CANCEL = [
   "no_show",
   "late_cancelled",
   NO_SHOW_GIVEN,
+  "lost",
 ];
 
 /** A booking that holds or waits for a place, and so counts as the Person's one for its class. */
@@ -307,6 +328,7 @@ const APPOINTMENT_STATES = [
   { value: "attended", label: "Attended" },
   { value: "no_show", label: "No-show" },
   { value: "cancelled_by_us", label: "Cancelled by the business" },
+  { value: "lost", label: "Lost while on hold" },
   { value: "moved", label: "Moved" },
   { value: "expired", label: "Expired" },
 ];
@@ -348,6 +370,7 @@ const APPOINTMENT_SCHEDULED = archetypes.scheduled({
     late_cancelled: "cancelled",
     excused: "cancelled",
     cancelled_by_us: "cancelled",
+    lost: "cancelled",
     moved: "cancelled",
     expired: "cancelled",
   },
@@ -368,12 +391,6 @@ const appointmentOpens = {
 const appointmentCloses = {
   at: "startsAt",
   minutesBefore: { field: "service.closesMinutes", setting: "appointmentClosesMinutes" },
-};
-// Counted from the appointment's anchor (ADR 0764): its own start, or, once moved, the start of the
-// one it replaced, so a move never makes a late cancel in time again.
-const appointmentLateFrom = {
-  at: "lateAnchor",
-  minutesBefore: { field: "service.lateMinutes", setting: "appointmentLateMinutes" },
 };
 /** Attended and no-show may be corrected, one into the other, for 7 days after the end. */
 const correctable = { at: "endsAt", minutesBefore: -10_080 };
@@ -436,11 +453,16 @@ const SERVICE_READ = [
   "photo",
   "length",
   "price",
+  "memberPrice",
   "uses",
   "payThere",
   "whoBooks",
   "video",
   "notHere",
+  // Whether two can come, and what each then pays (stage 174).
+  "forTwo",
+  "pairPrice",
+  "pairSplit",
   NEEDS.field,
 ];
 
@@ -484,6 +506,11 @@ const minutes = (label: string, description: string) => ({
   byLocation: true,
 });
 
+/** The plans a price for people on a plan is for. A person approves it, as they do the price. */
+const PRICE_PLANS = {
+  memberPlans: { ...memberPlansField("memberships.plan").memberPlans, personApproves: true },
+} as const;
+
 export default defineExtension({
   id: "bookings",
   version: "0.1.0",
@@ -515,10 +542,13 @@ export default defineExtension({
     // agreement.listHealthNotes: the "health note" mark beside a name on a class list (stage 44,
     // decision 18), a yes or no per Person on the class's bookings (the host reads them) and
     // nothing of the form; the host gives it only when a person called the tool themselves.
+    // care.listMarks and person.careOnList (stage 178): who does not want photos, who still has to
+    // sign, and whom to call for one person on the list when a member of staff presses for it.
     // person.may: the "on hold" mark beside a name on a class list (stage 146), never why.
     // outside.classes: the day's classes in the booking system's loaded timetable, for the classes
     // view on a screen (stage 83 step 5, decision 17): times, names and coaches' first names only.
     operations: [
+      "order.onPlan",
       "order.startHeld",
       // Giving up a place held to be paid for in the app, when they pick another (stage 171).
       "order.letGo",
@@ -553,11 +583,15 @@ export default defineExtension({
       "state.ahead",
       "person.listMarks",
       "visit.stopped",
+      "care.listMarks",
+      "person.careOnList",
       "person.may",
       // What a class or a room asks of an adult with a child, and who can come (stage 167).
       "ages.adults",
       "staffing.free",
       "staffing.week",
+      // Who is away while people are booked with them (stage 174): only for who may read it.
+      "staffing.awayList",
       // One to ones (stage 152): what a client holds that could pay, before they book; and, on the
       // set-up screen, who gives a service and whether they have open hours.
       "allowance.options",
@@ -596,6 +630,7 @@ export default defineExtension({
       // What a late cancel or a no-show costs, the free ones and the misses so far, and letting
       // someone off, a person's own act (stage 164, ADRs 2240 and 2242).
       "misses.preview",
+      "misses.terms",
       "misses.mine",
       "misses.letOff",
       // The currency those amounts are in.
@@ -740,6 +775,15 @@ export default defineExtension({
           min: 0,
           max: 100_000,
           step: 0.01,
+          personApproves: true,
+          byLocation: true,
+        },
+        // What someone on a plan pays (stage 183, ADR 2430); which plans is `planPrices` below.
+        memberPrice: {
+          ...memberPriceField().memberPrice,
+          description:
+            "What one class costs someone on a plan that doesn't cover it. 0 is free for them. " +
+            "Empty: the same price.",
           personApproves: true,
           byLocation: true,
         },
@@ -925,6 +969,7 @@ export default defineExtension({
     // A house rule (stage 179): one line, with a sentence more when it needs one. Shown everywhere,
     // or only for one room or one class type. None to start with.
     houserule: {
+      houseRules: true,
       label: "House rule",
       plural: "House rules",
       icon: "list-checks",
@@ -993,22 +1038,34 @@ export default defineExtension({
         active: { type: "boolean", label: "Active", default: true },
         videoLink: {
           type: "url",
+          format: "web",
           label: "Their video link",
           description:
-            "Where they meet someone for a one to one by video. Only the person booked sees it. " +
+            "Where they meet someone for a one to one by video. Only the person booked sees it, " +
+            "from 15 minutes before. " +
             "Empty: the one to one's own link.",
+        },
+        // Works for themselves here (stage 174, ADR 2345): what they owe the business is a plan.
+        paysDirect: {
+          type: "boolean",
+          label: "Clients pay them directly",
+          description:
+            "Their one to ones are booked here and paid straight to them: the {term:business} " +
+            "takes nothing for them. Rent they pay you is a plan they are on.",
+          default: false,
+          personApproves: true,
         },
       },
       // One coach profile per staff account (stage 45, ADR 0621): the host writes the right
       // profile when a shift changes hands, and an account's classes are its profile's.
       unique: [{ fields: ["user"] }],
       // Whether they still work here is read too, so that nobody who has left has a page.
-      public: { read: ["name", "photo", "bio", "active"] },
-      // Whoever has a one to one with them reads where to meet by video (stage 152).
+      public: { read: ["name", "photo", "bio", "active", "paysDirect"] },
+      // Whoever has a one to one with them, still working here or not (stage 152).
       customerVia: {
         from: "bookings.appointment",
         field: "staffMember",
-        read: ["name", "photo", "bio", "videoLink"],
+        read: ["name", "photo", "bio", "paysDirect"],
       },
     },
     series: {
@@ -1702,6 +1759,9 @@ export default defineExtension({
             bindsStaff: true,
           },
           { from: FOLLOW_CANCEL, to: "cancelled_by_us", by: ["host"], final: true },
+          // A suspension takes it (stage 180, ADR 2401): the place is free, the use stays spent. Taken
+          // back, it is cancelled as the business's by the move above.
+          { from: "booked", to: "lost", by: ["host"] },
           // A move to another class: made only by making the new booking (`movedFrom`), in its
           // batch (ADR 0551), and only before the class starts; after it, giving the use back is a
           // person's act (returnUse). A member's own change is free until their cancel would be
@@ -1786,6 +1846,18 @@ export default defineExtension({
         zone: "class.timezone",
         what: ["class.classType"],
         cancel: "cancelled_by_us",
+        lose: "lost",
+        again: [
+          "person",
+          "class",
+          "online",
+          "paidOtherwise",
+          "madeBy",
+          "note",
+          "gear",
+          ...WITH,
+          "withChild",
+        ],
         anyway: "anywayRules",
         // Ticked in, they came: a visit (stage 169, ADR 2290). The check-in tablet ticks them.
         came: { state: "attended", ends: "class.endsAt", at: "markedAt", closes: checkInCloses },
@@ -1836,6 +1908,8 @@ export default defineExtension({
       // (decision 15). A late cancel and a no-show keep it (no fee, no refund).
       sellable: {
         price: "dropInPrice",
+        memberPrice: { price: "class.classType.memberPrice", plans: "class.classType.memberPlans" },
+        mayBeFree: "members",
         // A place joined online, or in a class that is only online, is not used here: it is paid
         // for on the website and never in the app (stage 171, ADR 2310).
         usedIn: {
@@ -1901,6 +1975,15 @@ export default defineExtension({
           // for the waitlist and their uses given back.
           released: "cancelled_by_us",
         },
+      },
+      // A class attended counts towards a challenge (stage 184, ADR 2440): once, whatever was booked.
+      counted: {
+        as: "class",
+        when: { field: "state", in: ["attended"] },
+        at: "class.startsAt",
+        once: "class",
+        kind: "classType",
+        title: "classType.name",
       },
       // A member reads and changes only their own bookings, and a parent or guardian staff linked
       // to a child the child's too (ADR 0540); never anyone else's (decision 13).
@@ -1968,6 +2051,7 @@ export default defineExtension({
           late_cancelled: "cancelled",
           excused: "cancelled",
           cancelled_by_us: "called_off",
+          lost: "called_off",
         },
       },
       // Until when a cancel is free, what a late one and a no-show cost after it, and how many stop
@@ -1979,8 +2063,19 @@ export default defineExtension({
         person: "person",
         of: ["class.classType", "class.room"],
         at: "class.startsAt",
+        until: "class.endsAt",
         ...GEAR_CHOICES,
         enter: ["booked", "pending"],
+        // What was kept for them is free again (ADR 2454), a place given away included.
+        leave: [
+          "cancelled",
+          "late_cancelled",
+          "excused",
+          "cancelled_by_us",
+          "moved",
+          "expired",
+          "given_away",
+        ],
         // Joined online, nothing is borrowed or bought at the desk.
         unless: "online",
       },
@@ -2256,6 +2351,14 @@ export default defineExtension({
           personApproves: true,
           byLocation: true,
         },
+        // What someone on a plan pays (stage 183, ADR 2430); which plans is `planPrices` below.
+        memberPrice: {
+          ...memberPriceField().memberPrice,
+          min: 0.01,
+          description: "What someone on a plan pays for one. Empty: the same price.",
+          personApproves: true,
+          byLocation: true,
+        },
         // How many uses of a pass or a plan the first length spends (stage 152, ADR 2120).
         uses: usesOf("How many sessions of a pass or membership one booking uses. Empty: one."),
         photo: { type: "image", label: "Photo" },
@@ -2296,6 +2399,8 @@ export default defineExtension({
           "A cancel this close to the start or closer is late and keeps the session it used. " +
             "Empty: the organisation's setting.",
         ),
+        // What a cancel costs in steps, a price for two and the rest (stage 174, ADR 2340).
+        ...oneToOneRuleFields,
         // Who may book it, by age on the day (stage 144, ADR 2041).
         ...ageFields(),
         ...bringFields(),
@@ -2352,6 +2457,7 @@ export default defineExtension({
         },
         videoLink: {
           type: "url",
+          format: "web",
           label: "Video link",
           description: "Used when the {term:staffmember} has no link of their own.",
         },
@@ -2386,11 +2492,12 @@ export default defineExtension({
           { field: "whoBooks", in: ["members_visitors", "members"] },
         ],
       },
-      // Someone booked reads what they booked, still offered or not, and where to meet by video.
+      // Someone booked reads what they booked, still offered or not. Never the video link: the
+      // booking's `gives` answers it, shortly before (stage 174).
       customerVia: {
         from: "bookings.appointment",
         field: "service",
-        read: [...SERVICE_READ, "videoLink"],
+        read: SERVICE_READ,
       },
       indexes: [["active"]],
     },
@@ -2430,16 +2537,25 @@ export default defineExtension({
           personApproves: true,
           byLocation: true,
         },
+        // What someone on a plan pays (stage 183, ADR 2430); the service says which plans.
+        memberPrice: {
+          ...memberPriceField().memberPrice,
+          min: 0.01,
+          description: "What someone on a plan pays for one. Empty: the same price.",
+          personApproves: true,
+          byLocation: true,
+        },
         uses: usesOf("How many sessions of a pass or membership this length uses. Empty: one."),
+        pairPrice: PAIR_PRICE,
       },
       public: {
-        read: ["title", "service", "minutes", "price", "uses"],
+        read: ["title", "service", "minutes", "price", "memberPrice", "uses", "pairPrice"],
         when: { via: "service", field: "bookable", in: ["online"] },
       },
       customerVia: {
         from: "bookings.appointment",
         field: "lengthOption",
-        read: ["title", "service", "minutes", "price", "uses"],
+        read: ["title", "service", "minutes", "price", "uses", "pairPrice"],
       },
       indexes: [["service", "minutes"]],
     },
@@ -2560,7 +2676,7 @@ export default defineExtension({
           type: "text",
           label: "Paid from",
           format: "record",
-          refersTo: ["memberships.pass", "memberships.membership"],
+          refersTo: ["memberships.pass", "memberships.membership", "bookings.freesession"],
           description:
             "The pass or membership the appointment spent a session of (its id). Left empty, the " +
             "host chooses the one whose session would lapse first.",
@@ -2650,6 +2766,9 @@ export default defineExtension({
           readOnly: true,
           description: "The appointment this one replaced when it was moved to another time.",
         },
+        ...oneToOneExtraFields,
+        // What cancelling it late came to (stage 174, ADR 2340), kept by the host.
+        ...cancelRuleFields(),
         ...gearChoiceFields(),
         note: { type: "longText", label: "Staff note" },
         // "Book anyway" (stage 144, ADR 2041): what staff let them past, written by the desk's tools.
@@ -2703,9 +2822,11 @@ export default defineExtension({
           closed: ["service.closed", "service.notHere"],
           // Made for a client, by everyone, the host included.
           requires: ["person"],
+          // One set for two people only names both (stage 174, ADR 2343).
+          requiresOne: { when: "service.pairOnly", fields: ["secondPerson", "secondName"] },
         },
         // A cancel is in time or late by the host's clock, for every caller (ADR 0503).
-        requests: { cancel: ["cancelled", "late_cancelled"] },
+        requests: { cancel: ["cancelled", "late_cancelled"], move: ["moved"] },
         moves: [
           { from: "pending", to: "booked", by: ["host"] },
           { from: "pending", to: "expired", by: ["host"], final: true },
@@ -2718,7 +2839,7 @@ export default defineExtension({
             to: "cancelled",
             by: ["staff", "customer"],
             final: true,
-            window: { until: appointmentLateFrom },
+            window: { until: oneToOneLateFrom },
             bindsStaff: true,
           },
           // Late: the session is used, with no fee (decision 1). Not final: a person may excuse it.
@@ -2726,7 +2847,7 @@ export default defineExtension({
             from: "booked",
             to: "late_cancelled",
             by: ["staff", "customer"],
-            window: { from: appointmentLateFrom, until: "startsAt" },
+            window: { from: oneToOneLateFrom, until: "startsAt" },
           },
           // A move to another time or coach: made only by making the new appointment
           // (`movedFrom`), in its batch (ADR 0551), before it starts; the session moves with it.
@@ -2737,8 +2858,9 @@ export default defineExtension({
             final: true,
             window: { until: "startsAt" },
             bindsStaff: true,
-            // A client moves their own for free until a cancel would be late (ADR 2121).
-            customerWindow: { until: appointmentLateFrom },
+            // A client moves their own for free until a cancel would be late (ADR 2121), or for
+            // as long as the service says (stage 174, ADR 2340).
+            customerWindow: { until: oneToOneMoveUntil },
           },
           // Marked once it has started, by the coach or staff; attended by the host 30 minutes
           // after the end when nobody marked it (`after`). Each keeps the session.
@@ -2780,6 +2902,16 @@ export default defineExtension({
             tools: ["excuseAppointment"],
             final: true,
           },
+          // Someone else is to take it, or nobody can (stage 174, ADR 2346): its client may say no
+          // until it starts, whatever a cancel would cost, and has the session back.
+          {
+            from: "booked",
+            to: "excused",
+            by: ["customer"],
+            staffOnly: "coverClosed",
+            window: { until: "startsAt" },
+            final: true,
+          },
           // The business cancels it, the session given back: the host (a membership cooled off;
           // later a closure or a provider leaving), and a person through cancelAppointmentByUs.
           {
@@ -2789,6 +2921,9 @@ export default defineExtension({
             tools: ["cancelAppointmentByUs"],
             final: true,
           },
+          // Taken by a suspension, the session kept; given back when staff take that back (ADR 2401).
+          { from: "booked", to: "lost", by: ["host"] },
+          { from: "lost", to: "cancelled_by_us", by: ["host"], final: true },
         ],
         // Nobody marked it: attended, 30 minutes after it ends (the spec's decision 9). The
         // session is kept either way, so this changes only reporting. Never one whose coach left
@@ -2826,6 +2961,20 @@ export default defineExtension({
           rooms: { field: "service.rooms" },
           client: "person",
           closedBy: { object: "closure", from: "fromDate", until: "untilDate", at: "locations" },
+          // The same time every week, kept for one client (stage 174, ADR 2341).
+          held: {
+            object: "weeklytime",
+            who: "staffMember",
+            client: "person",
+            weekday: "weekday",
+            minute: "minute",
+            minutes: "minutes",
+            zone: "timezone",
+            from: "from",
+            until: "until",
+            live: ["active"],
+            when: "holding",
+          },
           customer: true,
         },
       },
@@ -2837,6 +2986,8 @@ export default defineExtension({
         after: { field: "service.bufferAfter" },
         only: ["exclusive", "bookable"],
       },
+      cancelRule: oneToOneCancelRule,
+      gives: oneToOneGives,
       // A spender of the Memberships pack's holders, as a class booking is: booked spends one
       // session of a pass or membership that covers the service; an in-time cancel, a move, an
       // excuse and the business's cancel give it back; a late cancel and a no-show keep it, with
@@ -2858,13 +3009,14 @@ export default defineExtension({
             fixed: ["startsAt", "endsAt", "service", "lengthOption"],
             anchor: { field: "lateAnchor", from: "startsAt" },
           },
-          paidBy: ["memberships.membership", "memberships.pass"],
+          paidBy: ["memberships.membership", "memberships.pass", "bookings.freesession"],
           waived: "paidOtherwise",
           came: ["attended"],
           // A longer one may use two (stage 152, ADR 2120), given back as they were taken.
           units: { field: "uses", from: ["lengthOption.uses", "service.uses"] },
-          // Paid for when they come, only where the service allows it.
-          owed: { field: "owes", when: "service.owable" },
+          // Paid for when they come, only where the service allows it, or to a {term:staffmember}
+          // whose clients pay them directly.
+          owed: { field: "owes", when: ["service.owable", "staffMember.paysDirect"] },
           released: "cancelled_by_us",
         },
       },
@@ -2879,7 +3031,10 @@ export default defineExtension({
           paid: "booked",
           expired: "expired",
           refund: ["cancelled", "excused", "cancelled_by_us"],
-          tool: { price: true, sets: ["lengthOption", "location"] },
+          tool: {
+            price: true,
+            sets: ["lengthOption", "location", "secondPerson", "secondName", "secondOwes"],
+          },
           title: "service.title",
           order: "paidOrder",
           paidAt: "paidAt",
@@ -2899,6 +3054,22 @@ export default defineExtension({
         zone: "timezone",
         what: ["service"],
         cancel: "cancelled_by_us",
+        lose: "lost",
+        again: [
+          "person",
+          "service",
+          "lengthOption",
+          "staffMember",
+          "room",
+          "startsAt",
+          "endsAt",
+          "timezone",
+          "paidOtherwise",
+          "owes",
+          "madeBy",
+          "note",
+          "gear",
+        ],
         anyway: "anywayRules",
         // A visit too (stage 169, ADR 2290).
         came: { state: "attended", ends: "endsAt", at: "markedAt" },
@@ -2936,6 +3107,16 @@ export default defineExtension({
           "amount",
           "paidAt",
           "paidOrder",
+          "secondPerson",
+          "secondName",
+          "secondOwes",
+          "secondPaidAt",
+          "direct",
+          "weekly",
+          "cover",
+          "coverFor",
+          "missOutcome",
+          "missCredit",
           "gear",
           "gearDue",
           "gearPaid",
@@ -2948,8 +3129,10 @@ export default defineExtension({
         person: "person",
         of: ["service", "room"],
         at: "startsAt",
+        until: "endsAt",
         ...GEAR_CHOICES,
         enter: ["booked", "pending"],
+        leave: ["cancelled", "late_cancelled", "excused", "cancelled_by_us", "moved", "expired"],
       },
       calendarEntry: {
         starts: "startsAt",
@@ -2968,6 +3151,7 @@ export default defineExtension({
           late_cancelled: "cancelled",
           excused: "cancelled",
           cancelled_by_us: "called_off",
+          lost: "called_off",
         },
       },
       // Before an appointment (stage 44, ADRs 0641 and 0644): what the business attaches here is
@@ -3013,9 +3197,29 @@ export default defineExtension({
         "amount",
         "paidAt",
         "paidOrder",
+        "secondPerson",
+        "secondName",
+        "secondOwes",
+        "secondPaidAt",
+        "direct",
+        "weekly",
+        "cover",
+        "coverFor",
+        "coverClosed",
         "bookedBy",
         "madeBy",
         "movedFrom",
+        "missedAt",
+        "missOutcome",
+        "missFee",
+        "missCredit",
+        "missBack",
+        "missFree",
+        "missWhy",
+        "letOffReason",
+        "letOffAt",
+        "letOffBy",
+        "bookedStart",
         "gear",
         "gearDue",
         "gearPaid",
@@ -3028,6 +3232,9 @@ export default defineExtension({
         "cancelledReason",
       ],
     }),
+    // The same time every week, a free one, who somebody's coach is and what they asked (stage 174).
+    ...oneToOneObjects,
+    ...reviewObject,
   },
   views: {
     todaysClasses: {
@@ -3771,6 +3978,7 @@ export default defineExtension({
     roster,
     offerPlace,
     moveUpWaitlist,
+    careOf,
     markAttended,
     undoAttended,
     markNoShow,
@@ -3784,6 +3992,7 @@ export default defineExtension({
     moveAppointment,
     cancelAppointment,
     cancelAppointmentByUs,
+    freeSessionTakeOff,
     markAppointment,
     excuseAppointment,
     reassignAppointment,
@@ -3791,6 +4000,10 @@ export default defineExtension({
     // One to ones a member books, a coach's own day and the set-up screen (stage 152).
     ...memberOneToOneTools,
     ...coachOneToOneTools,
+    ...weeklyOneToOneTools,
+    ...coverTools,
+    ...coachAskTools,
+    ...reviewTools,
     ...oneToOneSetupTools,
     // A page about each coach (stage 186).
     ...coachPageTools,
@@ -3822,15 +4035,41 @@ export default defineExtension({
     withAdult,
     setAdult,
   },
-  automations: bookingsAutomations,
+  automations: {
+    ...bookingsAutomations,
+    ...weeklyAutomations,
+    ...coachAskAutomations,
+    ...reviewAutomations,
+  },
   dashboards: bookingsDashboards,
   parts: {
+    // Which plans have a regular review (stage 174): "every 5 weeks, for people on Coached".
+    planReviews: {
+      label: "Regular reviews with a plan",
+      description: "A one to one that people on the plans chosen are due every few weeks.",
+      needs: ["memberships"],
+      permissions: { read: ["memberships.plan", "memberships.membership"] },
+      fields: {
+        service: {
+          reviewPlans: {
+            type: "relation",
+            label: "Regular review: for people on",
+            to: "memberships.plan",
+            many: true,
+            description: "The plans it comes with. Empty: nobody is due one.",
+            personApproves: true,
+          },
+        },
+      },
+    },
     // Gear people buy (stage 179): a size or colour from the shop, at its price there.
     shopGear: {
       label: "Gear from the shop",
-      description: "Gear a class needs can be bought with the booking, at the shop's price.",
+      description:
+        "Gear a class needs can be bought with the booking, at the shop's price, or borrowed while " +
+        "there is one left.",
       needs: ["shop"],
-      permissions: { read: ["shop.item", "shop.variant"] },
+      permissions: { read: ["shop.item", "shop.variant", "shop.hire"] },
       fields: {
         gear: {
           buy: {
@@ -3840,7 +4079,26 @@ export default defineExtension({
             description: "What they buy when they have none. Empty: it is not sold.",
             personApproves: true,
           },
+          lend: {
+            type: "relation",
+            label: "Borrowed from",
+            to: "shop.hire",
+            description:
+              "What is lent when they borrow: one is kept for them, and none is offered once they " +
+              "are all out. Empty: nobody counts them.",
+          },
         },
+      },
+    },
+    // Which plans a price for people on a plan is for (stage 183, ADR 2430).
+    planPrices: {
+      label: "Prices for some plans",
+      description: "Says which plans a class's or a service's price for people on a plan is for.",
+      needs: ["memberships"],
+      permissions: { read: ["memberships.plan"] },
+      fields: {
+        classtype: PRICE_PLANS,
+        service: PRICE_PLANS,
       },
     },
     planGear: {
@@ -3901,7 +4159,7 @@ export default defineExtension({
     },
     // The late cancels and no-shows of the last days, to let someone off (stage 164).
     toSort: {
-      label: "Bookings to sort",
+      label: "Missed and late",
       block: "bookings-misses",
       export: "BookingsToSort",
       width: "wide",
@@ -3989,7 +4247,57 @@ export default defineExtension({
       width: "narrow",
       skeleton: "list",
       place: { key: "bookings", order: 25 },
-      opens: ["coachOneToOnes", "coachMark"],
+      opens: ["coachOneToOnes", "coachMark", "coachWeeklyTimes", "coachReviews"],
+    },
+    // Who is due a regular review with the signed-in coach (stage 174), on Today.
+    todayReviews: {
+      label: "Reviews due",
+      block: "bookings-coach-day",
+      export: "TodayReviews",
+      width: "narrow",
+      skeleton: "list",
+      onToday: { lead: true, order: 7 },
+      opens: ["coachReviews", "coachMark"],
+    },
+    // One to ones booked with somebody who is away (stage 174, ADR 2346): on Today, and the page
+    // that gives each to somebody free.
+    todayCover: {
+      label: "To cover",
+      block: "bookings-cover",
+      export: "TodayCover",
+      width: "standard",
+      skeleton: "list",
+      onToday: { lead: true, order: 6 },
+      opens: ["coverNeeded", "coverSave"],
+    },
+    cover: {
+      label: "Cover a {term:staffmember}",
+      block: "bookings-cover",
+      export: "CoverACoach",
+      width: "standard",
+      skeleton: "table",
+      place: { key: "bookings", order: 24 },
+      opens: ["coverNeeded", "coverBookings", "coverSave"],
+    },
+    // Asked about a coach (stage 174, ADR 2344): answered on Today; and who somebody's coach is,
+    // with the one to ones kept for them every week, on their page.
+    coachAsks: {
+      label: "Asked about a {term:staffmember}",
+      block: "bookings-coach-asks",
+      export: "TodayCoachAsks",
+      width: "standard",
+      skeleton: "list",
+      onToday: { lead: true, order: 6 },
+      opens: ["coachAsks", "answerCoachAsk"],
+    },
+    personCoach: {
+      label: "One to ones",
+      block: "bookings-coach-asks",
+      export: "PersonCoach",
+      width: "narrow",
+      skeleton: "form",
+      opens: ["personCoach", "personCoachSave", "weeklyTimesFor", "weeklyTimeStop"],
+      record: { object: "person", as: "personId", tab: "bookings", order: 20 },
     },
     // What a coach says about themselves on their own page (stage 186, ADR 2462).
     myPage: {

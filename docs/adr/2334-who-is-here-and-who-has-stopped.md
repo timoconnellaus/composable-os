@@ -18,7 +18,8 @@ can still help. All of these are facts about a person that a coach's account doe
 3. **A coach reads marks for today's classes**, the ones whose list they may open. Pack code only:
    no assistant can ask it.
 4. **`visit.stopped` lists people with a running plan and no visit in so many days**, longest away
-   first. Left out: somebody on hold, paused or already leaving. It answers nothing until the
+   first. Left out: somebody on hold, suspended, paused, already leaving, or whose plan has not started.
+   After a pause or a suspension the days are counted from its end. It answers nothing until the
    business has kept visits for that many days, or a gym would be told on its first day that
    everybody has gone.
 5. **It is on Today once for each time they stop.** Staff press "Done" and it goes. If the person

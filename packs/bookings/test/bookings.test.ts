@@ -115,6 +115,21 @@ function host(operations: Record<string, (input: Record<string, unknown>) => unk
           notes: [{ personId: "per_ann", healthNote: true, line: "No jumping until 1 May" }],
         };
       },
+      // Photos, signing and whether there is somebody to call (stage 178): marks, never the words.
+      "care.listMarks": (input) => {
+        expect(input).toEqual({ records: "bookings.booking", value: "cls_1" });
+        return {
+          marks: [
+            {
+              personId: "per_ann",
+              photos: { app: false, ads: null },
+              sign: "due",
+              contact: false,
+              details: true,
+            },
+          ],
+        };
+      },
       // Whether each may book, as the host says (stage 146); nobody is on hold.
       "person.may": (input) => ({
         items: (input as { personIds: string[] }).personIds.map((personId) => ({
@@ -190,6 +205,14 @@ describe("bookings pack (test host)", () => {
       "servicelength",
       "serviceextra",
       "appointment",
+      // Stage 174: the same time every week and the weeks left out, a free one from the business,
+      // whose coach is whose and what was asked, and regular reviews.
+      "weeklytime",
+      "weeklymiss",
+      "freesession",
+      "clientcoach",
+      "coachask",
+      "review",
     ]);
     // The class type's own rules; empty means the organisation's setting.
     expect(Object.keys(h.manifest.objects.classtype?.fields ?? {})).toEqual([
@@ -229,6 +252,8 @@ describe("bookings pack (test host)", () => {
       "turnUp",
       "reminderMinutes",
       "dropInPrice",
+      // What someone on a plan pays (stage 183, ADR 2430).
+      "memberPrice",
       "staffOnly",
       // Whose places are asked for (stage 157, ADR 2172).
       "askFirst",
@@ -254,6 +279,8 @@ describe("bookings pack (test host)", () => {
       // Pay only (stage 45 step 6, ADR 0627): set-up and pack-down minutes for the coach.
       "rosterBeforeMinutes",
       "rosterAfterMinutes",
+      // Which plans that price is for, with Memberships.
+      "memberPlans",
     ]);
     expect(h.manifest.settings).toMatchObject({
       opensDays: { default: 7, max: 56 },
@@ -333,6 +360,7 @@ describe("bookings pack (test host)", () => {
         "no_show",
         "late_cancelled",
         "no_show_given",
+        "lost",
       ],
     });
     // A member joins a waitlist (step 5, the host checks the class is full); nothing a customer
@@ -422,6 +450,8 @@ describe("bookings pack (test host)", () => {
   it("grants record and my operations by object only, and keeps the booking rules a person's", () => {
     const m = host().manifest;
     expect(m.permissions.operations).toEqual([
+      // Whether somebody pays the price for people on a plan (stage 183).
+      "order.onPlan",
       "order.startHeld",
       // A place held to be paid for in the app, given up (stage 171).
       "order.letGo",
@@ -453,12 +483,17 @@ describe("bookings pack (test host)", () => {
       "state.ahead",
       "person.listMarks",
       "visit.stopped",
+      // Photos and signing beside a name, and whom to call for one person (stage 178).
+      "care.listMarks",
+      "person.careOnList",
       // Its "On hold" mark (stage 146).
       "person.may",
       // What a class or a room asks of an adult with a child, and who can come (stage 167).
       "ages.adults",
       "staffing.free",
       "staffing.week",
+      // Whose one to ones are left to cover (stage 174).
+      "staffing.awayList",
       // One to ones (stage 152): what would pay, and who gives one, on its set-up screen.
       "allowance.options",
       // Make-ups (stage 182): what saying they can't come gives, whose are still to use, and the
@@ -492,6 +527,8 @@ describe("bookings pack (test host)", () => {
       "rooms.week",
       "rooms.check",
       "misses.preview",
+      // What cancelling a one to one would cost, before it is booked (stage 174).
+      "misses.terms",
       "misses.mine",
       "misses.letOff",
       "order.settings.get",
@@ -566,6 +603,12 @@ describe("bookings pack (test host)", () => {
       ["myOneToOnes", ["customer"], "read"],
       ["cancelOneToOne", ["customer"], "write"],
       ["moveOneToOne", ["customer"], "write"],
+      // The same time every week, and whose coach is whose (stage 174).
+      ["myWeeklyTimes", ["customer"], "read"],
+      ["stopWeeklyTime", ["customer"], "write"],
+      ["myCoach", ["customer"], "read"],
+      ["askAboutCoach", ["customer"], "write"],
+      ["takeBackCoachAsk", ["customer"], "write"],
       // Coaches and a coach's page (stage 186).
       ["coaches", ["customer", "public"], "read"],
       ["coachPage", ["customer", "public"], "read"],
@@ -991,6 +1034,8 @@ describe("bookings pack (test host)", () => {
     const m = host().manifest;
     expect(m.objects.booking?.sellable).toEqual({
       price: "dropInPrice",
+      memberPrice: { price: "class.classType.memberPrice", plans: "class.classType.memberPlans" },
+      mayBeFree: "members",
       tax: { code: "txcd_50021003" },
       moves: {
         held: "pending",
@@ -1457,6 +1502,7 @@ describe("bookings pack (test host)", () => {
         cancelBy: "2098-12-31T23:00:00.000Z",
         healthNote: true,
         healthLine: "No jumping until 1 May",
+        care: { photos: { app: false, ads: null }, sign: "due", care: true },
         onHold: false,
         passedOver: null,
         waitlist: null,
@@ -1721,6 +1767,7 @@ describe("bookings pack (test host)", () => {
         waitlist: null,
         healthNote: true,
         healthLine: "No jumping until 1 May",
+        care: { photos: { app: false, ads: null }, sign: "due", care: true },
         online: false,
         onHold: false,
         adult: null,
@@ -1742,6 +1789,39 @@ describe("bookings pack (test host)", () => {
       { caller: STAFF },
     );
     expect(unmarked.bookings[0]).toMatchObject({ healthNote: null, healthLine: null });
+  });
+
+  it("careOf asks the host about one person on the class, for a person's own press", async () => {
+    const asked: unknown[] = [];
+    const contact = {
+      firstName: "Priya",
+      lastName: "Nair",
+      relation: "Mother",
+      phone: "0400 000 000",
+    };
+    const h = host({
+      "person.careOnList": (input) => {
+        asked.push(input);
+        return { personId: "per_ann", contact, details: null };
+      },
+    });
+    const ask = { classId: "cls_1", personId: "per_ann" };
+    expect(await h.runTool("careOf", ask, { caller: STAFF })).toEqual({
+      contact: { name: "Priya Nair", relation: "Mother", phone: "0400 000 000" },
+      details: null,
+    });
+    expect(asked).toEqual([{ records: "bookings.booking", value: "cls_1", personId: "per_ann" }]);
+    // An AI reading a list is given no marks, and the list is as it was.
+    const none = await host({
+      "care.listMarks": () => {
+        throw new ExtensionToolError("forbidden", "For a person on the staff");
+      },
+    }).runTool<{ bookings: { care: unknown }[] }>(
+      "roster",
+      { classId: "cls_1" },
+      { caller: STAFF },
+    );
+    expect(none.bookings[0]?.care).toBeNull();
   });
 
   it("both lists say who is on hold and nothing of why, and make no mark for a caller not told", async () => {
@@ -1910,6 +1990,8 @@ describe("bookings pack (test host)", () => {
       "no_show",
       "late_cancelled",
       "no_show_given",
+      // Lost in a suspension (stage 180): the class's cancel gives it back all the same.
+      "lost",
     ]);
     // A late cancel is not final: the class's cancel gives its kept use back.
     expect(states?.moves.find((x) => x.to === "late_cancelled")?.final).toBeUndefined();

@@ -29,6 +29,7 @@ import {
   ShoppingBagIcon,
   SparklesIcon,
   Trash2Icon,
+  TriangleAlertIcon,
   UserCheckIcon,
   UserCogIcon,
   UserPlusIcon,
@@ -71,6 +72,7 @@ export interface NavItem {
     | "/settings/locations"
     | "/settings/opening-hours"
     | "/settings/getting-in"
+    | "/settings/warnings"
     | "/settings/health"
     | "/settings/orders"
     | "/settings/inbox"
@@ -267,7 +269,25 @@ export const SETTINGS_NAV: NavItem[] = [
     to: "/settings/getting-in",
     label: "Getting in",
     icon: DoorOpenIcon,
-    keywords: ["door", "door code", "access", "after hours", "check in", "off-peak", "settings"],
+    keywords: [
+      "door",
+      "door code",
+      "linked doors",
+      "cards",
+      "fobs",
+      "access",
+      "after hours",
+      "check in",
+      "off-peak",
+      "settings",
+    ],
+  },
+  {
+    to: "/settings/warnings",
+    label: "Warnings and fees",
+    icon: TriangleAlertIcon,
+    keywords: ["suspend", "suspension", "house rules", "fines", "set fees", "ban", "settings"],
+    adminOnly: true,
   },
   {
     to: "/settings/health",

@@ -172,6 +172,149 @@ Record or change a person's date of birth (null removes it). It decides their ag
 | `age` | integer or null | yes |   | Their age today, in whole years |
 | `givenBy` | `"person"`, `"guardian"`, `"staff"` or null | yes |   | Who gave the date |
 
+## person.care
+
+Whom to call for a person in an emergency, what they answered about photos and when, and a child's allergies, medicine and who can collect them (only with agreements:health). Only for a person on the staff who may see them, in the app: never the assistant, an MCP client, an automation or code. Every read is recorded: whose, never what. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes | min length 1, max length 64 | The person (per_…) |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes |   |   |
+| `child` | boolean | yes |   |   |
+| `asks` | object | yes |   |   |
+| `asks.photos` | boolean | yes |   |   |
+| `asks.emergency` | `"off"`, `"asked"`, `"needed"` | yes |   | Whom to call: off, asked, or needed before someone books or buys for themselves |
+| `photos` | object | yes |   | Whether photos of them may be used. Not asked yet is never a yes |
+| `photos.app` | boolean or null | yes |   | Photos in the business's app; null: not asked yet |
+| `photos.ads` | boolean or null | yes |   | Photos in ads and social media; null: not asked yet |
+| `history` | array of object | yes |   | Every answer about photos, newest first |
+| `history[].use` | `"app"`, `"ads"` | yes |   |   |
+| `history[].answer` | boolean | yes |   |   |
+| `history[].by` | `"self"`, `"guardian"`, `"staff"` | yes |   |   |
+| `history[].byName` | string or null | yes |   | The parent who answered, or who wrote it down |
+| `history[].at` | string | yes |   |   |
+| `contact` | object or null | yes |   |   |
+| `contact.firstName` | string | yes |   |   |
+| `contact.lastName` | string | yes |   |   |
+| `contact.relation` | string | yes |   |   |
+| `contact.phone` | string | yes |   |   |
+| `details` | object or null | yes |   | A child's; null when none are given or seesDetails is false |
+| `details.allergies` | string or null | yes |   |   |
+| `details.medicine` | string or null | yes |   |   |
+| `details.collect` | string or null | yes |   | Who can collect them |
+| `seesDetails` | boolean | yes |   | You may read and write down a child's care details (agreements:health) |
+| `mayChange` | boolean | yes |   |   |
+
+## person.care.update
+
+Write down what a person, or a child's parent, told you: a photo answer, whom to call, or a child's care details (only with agreements:health). Kept as written by you. Only a person on the staff: never the assistant, an MCP client, an automation or code.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes | min length 1, max length 64 | The person (per_…) |
+| `photos` | object |   |   | Whether photos of them may be used, those named only |
+| `photos.app` | boolean |   |   |   |
+| `photos.ads` | boolean |   |   |   |
+| `contact` | object or null |   |   | Whom to call; null takes it off |
+| `contact.firstName` | string | yes | min length 1, max length 100 |   |
+| `contact.lastName` | string |   | max length 100, default `""` | Empty when they gave none |
+| `contact.relation` | string | yes | min length 1, max length 80 | What they are to the person: Mother, Partner, Friend |
+| `contact.phone` | string | yes | min length 1, max length 40 |   |
+| `details` | object |   |   | A child's care details, in the parent's words |
+| `details.allergies` | string or null | yes |   | Allergies, in the parent's words |
+| `details.medicine` | string or null | yes |   | Medicine, in the parent's words |
+| `details.collect` | string or null | yes |   | Who can collect them, in the parent's words |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes |   |   |
+| `child` | boolean | yes |   |   |
+| `asks` | object | yes |   |   |
+| `asks.photos` | boolean | yes |   |   |
+| `asks.emergency` | `"off"`, `"asked"`, `"needed"` | yes |   | Whom to call: off, asked, or needed before someone books or buys for themselves |
+| `photos` | object | yes |   | Whether photos of them may be used. Not asked yet is never a yes |
+| `photos.app` | boolean or null | yes |   | Photos in the business's app; null: not asked yet |
+| `photos.ads` | boolean or null | yes |   | Photos in ads and social media; null: not asked yet |
+| `history` | array of object | yes |   | Every answer about photos, newest first |
+| `history[].use` | `"app"`, `"ads"` | yes |   |   |
+| `history[].answer` | boolean | yes |   |   |
+| `history[].by` | `"self"`, `"guardian"`, `"staff"` | yes |   |   |
+| `history[].byName` | string or null | yes |   | The parent who answered, or who wrote it down |
+| `history[].at` | string | yes |   |   |
+| `contact` | object or null | yes |   |   |
+| `contact.firstName` | string | yes |   |   |
+| `contact.lastName` | string | yes |   |   |
+| `contact.relation` | string | yes |   |   |
+| `contact.phone` | string | yes |   |   |
+| `details` | object or null | yes |   | A child's; null when none are given or seesDetails is false |
+| `details.allergies` | string or null | yes |   |   |
+| `details.medicine` | string or null | yes |   |   |
+| `details.collect` | string or null | yes |   | Who can collect them |
+| `seesDetails` | boolean | yes |   | You may read and write down a child's care details (agreements:health) |
+| `mayChange` | boolean | yes |   |   |
+
+## person.careOnList
+
+Whom to call in an emergency for one person on a list a pack declares (a class's bookings), and a child's allergies, medicine and who can collect them. Pack code inside a tool a person called themselves only, for somebody on that list now; every read is recorded: whose, never what. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff` |
+| Actors | `extension` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `records` | string | yes | min length 1, max length 80 | The calling pack's object that declares healthNotes (bookings.booking) |
+| `value` | string | yes | min length 1, max length 64 | The list's own record (the class's id) |
+| `personId` | string | yes | min length 1, max length 64 | The person (per_…) |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes |   |   |
+| `contact` | object or null | yes |   |   |
+| `contact.firstName` | string | yes |   |   |
+| `contact.lastName` | string | yes |   |   |
+| `contact.relation` | string | yes |   |   |
+| `contact.phone` | string | yes |   |   |
+| `details` | object or null | yes |   |   |
+| `details.allergies` | string or null | yes |   |   |
+| `details.medicine` | string or null | yes |   |   |
+| `details.collect` | string or null | yes |   | Who can collect them |
+
 ## person.changeJob
 
 Record that a person changed jobs: their current primary affiliation ends (it stays in their job history), a new current affiliation at organisationId starts and becomes primary, so their job title and organisation follow it. Posts a 'Job change' system activity on the person's, the old organisation's and the new organisation's timelines. Works for a promotion within the same organisation too. Returns the person, the ended and the started affiliation.

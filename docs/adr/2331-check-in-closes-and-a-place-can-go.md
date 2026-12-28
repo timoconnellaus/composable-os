@@ -33,14 +33,23 @@ and must not hear it from a tablet with others behind them.
    place does. Staff can let the person back in while there is room.
    A paid place given away is owed its money back. Letting the person in withdraws a refund nobody
    has been asked for yet. Once it has been asked for or paid, staff are told to add them as a
-   walk-in and take the payment again.
+   walk-in and take the payment again. Letting in asks everything a booking asks: somebody on hold,
+   suspended or with something to sign waits until that is settled. What was kept for them to borrow
+   (ADR 2454) is free as the place goes, and is kept again, if it still can be, as they are let in.
 7. **An adult's place goes with the child's.** A place the host made for an adult with a child
    ([ADR 2271](2271-the-adults-place-is-made-with-the-childs.md)) is not given away by its own clock,
    or a parent already in the room could lose it because only the child was ticked. When the last
    child with them there loses theirs, the adult's goes the same way in the same step, unless they
    are ticked in.
+8. **Doors that open by themselves close with it** ([ADR 2501](2501-a-doors-list-is-worked-out-ahead.md)).
+   A card, a fob or a code is the person checking themselves in, so a booking stops opening the door
+   when its check-in closes. Somebody who already came in there for that class is not late: their
+   card still works if they step out. A plan that lets them in without a booking still does.
 
 ## Consequences
+
+- Coming in by a linked door is a visit, not a tick on the class's list. A gym that gives places away
+  still ticks people on the list or has them check in, or somebody already in the room loses theirs.
 
 - To begin with a running gym has no closing time and gives no place away, so nothing changes. A new
   gym starts with check-in closing 15 minutes after the start.

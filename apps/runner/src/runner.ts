@@ -32,10 +32,12 @@ import {
   runAgreementsDue,
   runCampaignsDue,
   runChecklistDue,
+  runDoorsDue,
   runDuplicateCron,
   runFollowUpsDue,
   runHealthSweep,
   runKeepsDue,
+  runLendsDue,
   runMissesDue,
   runOutsideListsDue,
   runOwingDue,
@@ -63,6 +65,8 @@ import {
   sendReadyTexts,
   sendScheduledTexts,
   sendSubscriptionMail,
+  sendWaiverMail,
+  sendWarningMail,
   setDeployedProduct,
   setDeployedTestEnvironment,
   type WorkingCopy,
@@ -601,6 +605,7 @@ export async function minuteTick(env: Env, at: Date) {
       waitlist: null,
       repeats: null,
       timedMoves: null,
+      lends: null,
       misses: null,
       acknowledgements: null,
       agreements: null,
@@ -611,7 +616,9 @@ export async function minuteTick(env: Env, at: Date) {
       healthForms: null,
       offerMail: null,
       familyMail: null,
+      waiverMail: null,
       owing: null,
+      warningMail: null,
       subscriptionMail: null,
       quotes: null,
       customerSignup: null,
@@ -620,6 +627,7 @@ export async function minuteTick(env: Env, at: Date) {
       followUps: null,
       campaigns: null,
       accounting: null,
+      doors: null,
     };
   }
   const schedules = await minuteStep("schedules", () => runAutomationCron(env, at));
@@ -698,6 +706,14 @@ export async function minuteTick(env: Env, at: Date) {
   // host (a booking still booked after its class, on a class whose list was taken, a no-show).
   const timedMoves = await minuteStep("timed moves", () =>
     runTimedMovesDue(env.DB, {
+      floor: parseFloor(env.APPROVAL_FLOOR),
+      events: jobsEventSink(jobScopeOf(env)),
+    }),
+  );
+  // Things kept until they are given up (stage 185, ADR 2453): the next week or month of a locker,
+  // on its person's next payment. With nothing lent it reads nothing.
+  const lends = await minuteStep("lends", () =>
+    runLendsDue(env.DB, {
       floor: parseFloor(env.APPROVAL_FLOOR),
       events: jobsEventSink(jobScopeOf(env)),
     }),
@@ -802,12 +818,26 @@ export async function minuteTick(env: Env, at: Date) {
       { waiting: hostMail?.family },
     ),
   );
+  // Emails about waivers (stage 178): a guest's link to sign, and a signature that runs out.
+  const waiverMail = await minuteStep("waiver emails", () =>
+    sendWaiverMail(
+      { db: env.DB.query, integrations: integrationRuntime(env), clock: () => at },
+      { waiting: hostMail?.waivers },
+    ),
+  );
   // Money owed (stage 160, ADRs 2201 and 2202): emails about it, and amounts to give the payment
   // provider for someone's next payment.
   const owing = await minuteStep("money owed", () =>
     runOwingDue(
       { crm: env.DB, integrations: integrationRuntime(env), clock: () => at },
       { waiting: hostMail?.owing },
+    ),
+  );
+  // The emails about warnings and set fees (stage 180, ADR 2400).
+  const warningMail = await minuteStep("warning emails", () =>
+    sendWarningMail(
+      { db: env.DB.query, integrations: integrationRuntime(env), clock: () => at },
+      { waiting: hostMail?.warnings },
     ),
   );
   // What somebody joined on, a contract about to end, and leaving (stage 161, ADR 2215).
@@ -871,6 +901,18 @@ export async function minuteTick(env: Env, at: Date) {
       clock: () => at,
     }),
   );
+  // Linked doors (stage 190, ADR 2501): what happened at them is taken in, and whoever may come in
+  // now and could not, or the other way round, is told to them. Last, so that what this minute's
+  // steps changed is told in it. With no door on it is one indexed read.
+  const doors = await minuteStep("doors", () =>
+    runDoorsDue({
+      db: env.DB,
+      integrations: integrationRuntime(env),
+      clock: () => at,
+      floor: parseFloor(env.APPROVAL_FLOOR),
+      events: jobsEventSink(jobScopeOf(env)),
+    }),
+  );
   return {
     paused: false,
     schedules,
@@ -886,6 +928,7 @@ export async function minuteTick(env: Env, at: Date) {
     waitlist,
     repeats,
     timedMoves,
+    lends,
     misses,
     staffing,
     checklists,
@@ -899,7 +942,9 @@ export async function minuteTick(env: Env, at: Date) {
     healthForms,
     offerMail,
     familyMail,
+    waiverMail,
     owing,
+    warningMail,
     subscriptionMail,
     quotes,
     customerSignup,
@@ -909,6 +954,7 @@ export async function minuteTick(env: Env, at: Date) {
     followUps,
     campaigns,
     accounting,
+    doors,
   };
 }
 

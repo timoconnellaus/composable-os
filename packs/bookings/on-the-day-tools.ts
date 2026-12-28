@@ -12,6 +12,7 @@ import { smallOf } from "./ahead.ts";
 import { GIVEN_AWAY, NO_SHOW_GIVEN } from "./on-the-day.ts";
 import {
   BOOKING,
+  bookingRefusal,
   byIds,
   CLASS,
   detailsOf,
@@ -455,18 +456,37 @@ export const classCoachRemove = defineTool({
 
 // --- On the list ---------------------------------------------------------------------------------
 
+/** What the host says when something must be agreed to or signed before a booking. */
+const TO_SIGN = new Set(["agreements_due", "agreements_changed", "guardian_signs"]);
+
 export const letBackIn = defineTool({
   description:
     "Let in somebody whose place was given away because they had not come by the business's time: " +
     "they get a place again if there is one, spending the class as any booking does, and are " +
     "ticked. Refused when the class is full now, or when what they paid for it is already being " +
-    "refunded: add them as a walk-in and take the payment again.",
+    "refunded: add them as a walk-in and take the payment again. It asks everything a booking " +
+    "asks: somebody on hold or suspended, or with something to sign first, is not let in.",
   input: z.object({ bookingId: id }),
   output: z.union([
     z.object({ result: z.literal("in"), bookingId: z.string(), message: z.string() }),
     z.object({
       result: z.literal("refused"),
-      reason: z.enum(["not_found", "changed", "full", "no_use", "refunded", "closed", "not_today"]),
+      reason: z
+        .enum([
+          "not_found",
+          "changed",
+          "full",
+          "no_use",
+          "refunded",
+          "closed",
+          "not_today",
+          "sign",
+          "rules",
+        ])
+        .describe(
+          "sign: they have something to agree to or sign first. rules: another rule a booking is " +
+            "held to (on hold, suspended, their age, a level it needs), said in message.",
+        ),
       message: z.string(),
     }),
   ]),
@@ -475,8 +495,9 @@ export const letBackIn = defineTool({
   grantLiftsRoleLimits: true,
   async handler(input, ctx) {
     const staff = ctx.caller?.kind === "staff" ? ctx.caller : null;
+    let booking: RecordShape | undefined;
     try {
-      const booking = await ctx.ops.call<RecordShape>("record.get", {
+      booking = await ctx.ops.call<RecordShape>("record.get", {
         object: BOOKING,
         id: input.bookingId,
       });
@@ -523,8 +544,21 @@ export const letBackIn = defineTool({
         return no("closed", "This class is over, or its list is not open yet.");
       }
       if (rule === "unique") return no("changed", "They have a place in this class already.");
-      if (error.code === "conflict") return no("changed", "It changed meanwhile. Look again.");
-      throw error;
+      if (typeof rule === "string" && TO_SIGN.has(rule)) {
+        return no("sign", "They have something to sign first. Let them in once it is signed.");
+      }
+      if (rule === "person_on_hold") {
+        return no("rules", "They can't be let in: their bookings are on hold.");
+      }
+      if (error.code === "conflict" && !rule) {
+        return no("changed", "It changed meanwhile. Look again.");
+      }
+      if (!booking) throw error;
+      const { classId, personId } = {
+        classId: text(booking.values.class) ?? "",
+        personId: text(booking.values.person) ?? undefined,
+      };
+      return no("rules", (await bookingRefusal(ctx, error, classId, personId)).message);
     }
   },
 });

@@ -17,12 +17,14 @@ import {
   classTime,
   gearToHandOver,
   missingLabel,
+  noPhotosLabel,
+  toSignLabel,
   useRoll,
   withAdultLine,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { useEffect, useRef, useState } from "react";
-import { View } from "react-native";
+import { Linking, View } from "react-native";
 import { Button } from "../native-base/button.tsx";
 import { List } from "../native-base/list.tsx";
 import { PageSkeleton } from "../native-base/page-skeleton.tsx";
@@ -32,7 +34,13 @@ import { Text } from "../native-base/text.tsx";
 
 type Hooks = Pick<
   BookingsHooks,
-  "useDay" | "useRoster" | "useMarkAttended" | "useUndoAttended" | "useMarkNoShow" | "useLetBackIn"
+  | "useDay"
+  | "useRoster"
+  | "useMarkAttended"
+  | "useUndoAttended"
+  | "useMarkNoShow"
+  | "useLetBackIn"
+  | "useCareOf"
 >;
 
 const STATE_LABEL: Record<string, string> = {
@@ -128,6 +136,20 @@ function ClassRoster({
   const { list, message, setMessage } = roll;
   const noShow = bookings.useMarkNoShow();
   const letBackIn = bookings.useLetBackIn();
+  const care = bookings.useCareOf();
+  // Whose contact is open. One press asks the host (which records who read whose) and calls.
+  const [calling, setCalling] = useState<string | null>(null);
+  const call = async (personId: string) => {
+    setMessage(null);
+    setCalling(personId);
+    care.reset?.();
+    try {
+      const { contact } = await care.mutateAsync({ classId, personId });
+      if (contact) await Linking.openURL(telOf(contact.phone));
+    } catch {
+      setMessage(t("gym.care.notLoaded"));
+    }
+  };
   const say = async (done: Promise<Pick<MarkResult, "message">>) => {
     setMessage(null);
     try {
@@ -171,6 +193,13 @@ function ClassRoster({
                 const name = booking.person?.name ?? "No name";
                 const away = booking.state === "given_away" || booking.state === "no_show_given";
                 const sending = busy || roll.busy(booking.id);
+                const personId = booking.person?.id ?? null;
+                const told = personId !== null && calling === personId ? care.data : undefined;
+                const marks = [
+                  ...marksOf(booking),
+                  noPhotosLabel(booking.care),
+                  toSignLabel(booking.care),
+                ].filter(Boolean);
                 return (
                   <View key={booking.id}>
                     <Row
@@ -181,7 +210,7 @@ function ClassRoster({
                               time: formatClock(booking.goneAt, list.data?.class.timeZone),
                             })
                           : STATE_LABEL[booking.state ?? ""]
-                      }${booking.markedBy ? ` (${booking.markedBy})` : ""}${marksOf(booking)
+                      }${booking.markedBy ? ` (${booking.markedBy})` : ""}${marks
                         .map((word) => ` · ${word}`)
                         .join(
                           "",
@@ -191,6 +220,15 @@ function ClassRoster({
                         .map((line) => ` · ${line}`)
                         .join("")}`}
                     />
+                    {personId && booking.care?.care && booking.state !== "waiting" ? (
+                      <Button
+                        label={t("gym.care.callFor", { name })}
+                        quiet
+                        busy={care.isPending && calling === personId}
+                        onPress={() => void call(personId)}
+                      />
+                    ) : null}
+                    {told ? <Told told={told} /> : null}
                     {booking.state === "booked" || booking.state === "no_show" ? (
                       <Button
                         label={`Tick ${name}`}
@@ -228,5 +266,33 @@ function ClassRoster({
         </View>
       ) : null}
     </Screen>
+  );
+}
+
+const telOf = (phone: string) => `tel:${phone.replace(/[^\d+]/g, "")}`;
+
+/** Whom to call for one person, and a child's care details, in their parent's words. */
+function Told({ told }: { told: NonNullable<ReturnType<Hooks["useCareOf"]>["data"]> }) {
+  const { contact, details } = told;
+  const lines = [
+    { label: t("gym.care.allergies"), value: details?.allergies },
+    { label: t("gym.care.medicine"), value: details?.medicine },
+    { label: t("gym.care.collect"), value: details?.collect },
+  ].filter((line) => line.value);
+  return (
+    <View accessibilityLiveRegion="polite">
+      <Row
+        title={
+          contact
+            ? [contact.name, contact.relation].filter(Boolean).join(" · ")
+            : t("gym.care.nobody")
+        }
+        detail={contact?.phone ?? null}
+        {...(contact ? { onPress: () => void Linking.openURL(telOf(contact.phone)) } : {})}
+      />
+      {lines.map((line) => (
+        <Row key={line.label} title={line.value ?? ""} detail={line.label} />
+      ))}
+    </View>
   );
 }

@@ -21,12 +21,15 @@ import {
   whoWords,
 } from "@composable-os/sdk";
 import type { Kysely } from "kysely";
+import { targetOf } from "../ages/enforce.ts";
 import { ValidationError } from "../errors.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import type { HandlerContext } from "../operation.ts";
 import { viewColumnOf } from "../records/columns.ts";
-import { callerOf } from "../records/transitions.ts";
+import { entryAsked, idIn } from "../records/entry-asked.ts";
+import { callerOf, type Mover } from "../records/transitions.ts";
+import { pathReader } from "../records/windows.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
 import { monthsBefore, PersonFacts } from "./facts.ts";
 
@@ -284,6 +287,27 @@ export async function enforceWhoPurchase(
       if (!answer.fits) await refuse(ctx, values, participantId, answer.needs);
     }
   }
+}
+
+/**
+ * Refuses a record that declares `agesOf` with `who` for someone its target is not for, at the
+ * moments ages are asked (ADR 2442): a free place in a challenge, which no order asks about.
+ */
+export async function enforceWhoEntry(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  before: Record<string, unknown> | null,
+  after: Record<string, unknown>,
+  by: Mover,
+  options: { written: Record<string, unknown>; imported?: boolean },
+): Promise<void> {
+  const spec = object.agesOf;
+  if (!spec?.who) return;
+  const { asked, past } = entryAsked(ctx, object, before, after, by, options);
+  const target = targetOf(object, spec.of);
+  const id = asked && target ? await pathReader(ctx, object, after).read(spec.of) : null;
+  if (!target || typeof id !== "string" || !id) return;
+  await enforceWhoPurchase(ctx, [{ object: target.name, id }], idIn(after[spec.person]), [...past]);
 }
 
 async function refuse(

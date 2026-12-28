@@ -156,12 +156,27 @@ export function staffClient<C>(
  * Reads again what the other open screens hold, after a write by the screen `scope`: a page may show
  * several (a job's quote and where its card is), and each keeps its own answers. A first load still
  * on its way is cancelled and sent again, as `invalidateOps` does.
+ *
+ * Not the first load of a screen fetched ahead on a hover: nothing shows it yet, so nothing would
+ * send it again and the screen would open without it. It is let come, and is stale once it has.
  */
 export async function refreshOtherScreens(queryClient: QueryClient, scope: string): Promise<void> {
-  const others = {
-    predicate: ({ queryKey }: { queryKey: readonly unknown[] }) =>
-      queryKey[0] === "screen" && queryKey[1] !== scope,
-  };
+  const other = ({ queryKey }: { queryKey: readonly unknown[] }) =>
+    queryKey[0] === "screen" && queryKey[1] !== scope;
+  const ahead = new Set(
+    queryClient
+      .getQueryCache()
+      .findAll({ predicate: other, type: "inactive", fetchStatus: "fetching" })
+      .filter((query) => query.state.data === undefined),
+  );
+  for (const query of ahead) {
+    const stale = () =>
+      queryClient
+        .invalidateQueries({ queryKey: query.queryKey, exact: true })
+        .catch(() => undefined);
+    void query.promise?.then(stale, () => undefined);
+  }
+  const others = { predicate: (query: Query) => other(query) && !ahead.has(query) };
   await queryClient.cancelQueries(others);
   await queryClient.invalidateQueries(others);
 }

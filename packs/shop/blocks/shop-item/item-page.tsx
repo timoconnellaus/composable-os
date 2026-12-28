@@ -3,16 +3,18 @@
 // and "Add to basket". What is on sale, the price and what a buyer is told of stock are the host's
 // (`useItem`); the basket is the buyer's, on their device (`useBasket`), and the host prices it
 // again in the basket and refuses what has gone.
-import type { ItemOnSale, ShopHooks } from "@composable-os/pack-shop/client";
+import type { ItemOnSale, ShopHooks, VariantOnSale } from "@composable-os/pack-shop/client";
 import {
   choiceState,
   descriptionParagraphs,
   formatPrice,
   mediaPath,
   pickMax,
+  priceForMe,
   priceLabel,
   stockLabel,
 } from "@composable-os/pack-shop/client";
+import { t } from "@composable-os/pack-shop/messages";
 import { type ReactNode, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
@@ -29,8 +31,61 @@ import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { RadioGroup, RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
 import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
 
-/** The hooks the item page calls. */
-export type ItemPageHooks = Pick<ShopHooks, "useItem" | "useVariantPicker" | "useBasket">;
+/**
+ * The hooks the item page calls. The last three are a signed-in customer's client's: with them a
+ * price says what it is with their plan, and something sold out can be asked after.
+ */
+export type ItemPageHooks = Pick<ShopHooks, "useItem" | "useVariantPicker" | "useBasket"> &
+  MemberHooks;
+type MemberHooks = Partial<Pick<ShopHooks, "useWanted" | "useTellMe" | "usePricesForMe">>;
+
+/** What their plan makes this price; nothing for somebody it changes nothing for. */
+function MemberPrice({
+  shop,
+  variant,
+  currency,
+}: {
+  shop: Pick<ShopHooks, "usePricesForMe">;
+  variant: VariantOnSale;
+  currency: string | null;
+}) {
+  const mine = shop.usePricesForMe([variant.id]).data?.items[0];
+  const { mine: words } = priceForMe(variant.price, mine, currency);
+  return words ? <p className="font-medium">{words}</p> : null;
+}
+
+/** "Tell me when it's back", and taking that back. */
+function TellMe({
+  shop,
+  variantId,
+}: {
+  shop: Pick<ShopHooks, "useWanted" | "useTellMe">;
+  variantId: string;
+}) {
+  const wanted = shop.useWanted();
+  const tell = shop.useTellMe();
+  const [failed, setFailed] = useState(false);
+  if (!wanted.data) return null;
+  const on = wanted.data.variants.includes(variantId);
+  async function press() {
+    setFailed(false);
+    try {
+      await tell.mutateAsync({ variant: variantId, on: !on });
+      await wanted.refetch?.();
+    } catch {
+      setFailed(true);
+    }
+  }
+  return (
+    <div className="grid gap-2">
+      <Button variant="outline" size="lg" disabled={tell.isPending} onClick={() => void press()}>
+        {t(on ? "shop.stopTelling" : "shop.tellMe")}
+      </Button>
+      <div role="status">{on ? <p className="text-sm">{t("shop.telling")}</p> : null}</div>
+      {failed ? <FieldError>{t("shop.tellMeFailed")}</FieldError> : null}
+    </div>
+  );
+}
 
 /**
  * One item on sale, found by its address (`slug`). `basketHref` is the basket's page on the site;
@@ -42,12 +97,15 @@ export function ShopItem({
   slug,
   basketHref = "/basket",
   shopHref = "/shop",
+  signInHref,
   renderText,
 }: {
   shop: ItemPageHooks;
   slug: string;
   basketHref?: string;
   shopHref?: string;
+  /** Where a visitor signs in, for something sold out: they can then be told when it is back. */
+  signInHref?: string;
   renderText?: (description: unknown) => ReactNode;
 }) {
   const { item, isPending, error } = shop.useItem(slug);
@@ -71,6 +129,7 @@ export function ShopItem({
       shop={shop}
       item={item}
       basketHref={basketHref}
+      {...(signInHref ? { signInHref } : {})}
       {...(renderText ? { renderText } : {})}
     />
   );
@@ -84,13 +143,16 @@ export function ItemView({
   shop,
   item,
   basketHref = "/basket",
+  signInHref,
   renderText,
 }: {
-  shop: Pick<ShopHooks, "useVariantPicker" | "useBasket">;
+  shop: Pick<ShopHooks, "useVariantPicker" | "useBasket"> & MemberHooks;
   item: ItemOnSale;
   basketHref?: string;
+  signInHref?: string;
   renderText?: (description: unknown) => ReactNode;
 }) {
+  const { useWanted, useTellMe, usePricesForMe } = shop;
   const picker = shop.useVariantPicker(item);
   const basket = shop.useBasket();
   const [shown, setShown] = useState(0);
@@ -161,6 +223,9 @@ export function ItemView({
           <p className="text-xl">
             {variant ? formatPrice(variant.price, item.currency) : priceLabel(item, formatPrice)}
           </p>
+          {variant && usePricesForMe ? (
+            <MemberPrice shop={{ usePricesForMe }} variant={variant} currency={item.currency} />
+          ) : null}
         </header>
         {item.options.map((option, index) => (
           <FieldSet key={option.name} className="gap-2">
@@ -237,6 +302,15 @@ export function ItemView({
           <Button size="lg" onClick={add} disabled={!variant || picker.max === 0 || !basket.ready}>
             {picker.max === 0 && variant ? "Sold out" : "Add to basket"}
           </Button>
+          {variant && picker.max === 0 ? (
+            useWanted && useTellMe ? (
+              <TellMe key={variant.id} shop={{ useWanted, useTellMe }} variantId={variant.id} />
+            ) : signInHref ? (
+              <a href={signInHref} className="text-sm font-medium underline underline-offset-4">
+                {t("shop.signInToBeTold")}
+              </a>
+            ) : null
+          ) : null}
           {added ? (
             <p role="status" className="text-sm">
               {added}{" "}

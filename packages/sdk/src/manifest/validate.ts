@@ -36,6 +36,7 @@ import { checkObjectIntake } from "../intake.ts";
 import { journeySignalIssues } from "../journey-signals.ts";
 import { checkObjectKeepsHours } from "../keeps-hours.ts";
 import { checkLayouts } from "../layouts.ts";
+import { checkObjectLends } from "../lends.ts";
 import { checkObjectLimits } from "../limits.ts";
 import { checkObjectLocated } from "../located.ts";
 import { measureIssues } from "../measures.ts";
@@ -58,6 +59,7 @@ import { checkGrantedHolder, checkObjectSellable } from "../sellable.ts";
 import { checkObjectStaffed } from "../staffed.ts";
 import { checkObjectStates, resolveFieldPath } from "../states.ts";
 import { checkObjectStock, checkObjectStockMoves } from "../stock.ts";
+import { checkObjectTally } from "../tally.ts";
 import { checkObjectTeam } from "../team.ts";
 import { checkObjectUnique } from "../unique.ts";
 import { checkObjectWhoCan } from "../who-can.ts";
@@ -301,7 +303,13 @@ export function validateManifest(
   for (const names of sets) {
     const withParts = mergeParts(declared, names);
     for (const issue of withParts.issues) push({ code: "contract", ...issue });
-    const result = validateWhole({ ...withParts.manifest, parts: undefined }, options);
+    // The parts that are off stay declared: a declaration may name a field one of them adds
+    // (`fieldInPart`), and says nothing more until that part is on.
+    const off = Object.entries(declared.parts).filter(([name]) => !names.includes(name));
+    const result = validateWhole(
+      { ...withParts.manifest, parts: off.length ? Object.fromEntries(off) : undefined },
+      options,
+    );
     for (const issue of result.issues) {
       if (whole.issues.some((w) => w.path === issue.path && w.message === issue.message)) continue;
       const at = declaredPath(withParts.origins, issue.path);
@@ -631,7 +639,9 @@ function validateWhole(
     checkObjectAgreements(m, name, object, contract);
     checkObjectAges(m, name, object, contract);
     checkObjectBring(m, name, object, contract);
+    checkObjectLends(m, name, object, contract);
     checkObjectWhoCan(m, name, object, contract);
+    checkObjectTally(m, name, object, contract);
     checkObjectNeeds(m, name, object, contract);
     checkObjectHealthNotes(m, name, object, contract);
     checkObjectPersonRules(m, name, object, contract);

@@ -84,7 +84,7 @@ import type { CrmDb } from "@composable-os/db";
 import { isDraftScope } from "@composable-os/db/client-draft";
 import { perClientMissing } from "@composable-os/db/client-entries";
 import { type PreviewEnv, previewPrincipal } from "../build/preview.ts";
-import { sendSignInCode, signInMailProblem } from "../host-mail.ts";
+import { hostAddress, sendSignInCode, signInMailProblem } from "../host-mail.ts";
 import { integrationRuntimeFor } from "../integrations.ts";
 import { type LiveEnv, liveSignerFor } from "../live/index.ts";
 import {
@@ -244,7 +244,8 @@ export async function outsideContext(
   await ensureShippedExtensions(env);
   const extensionHost = extensionHostFor(env);
   const { events } = automationWiring(env);
-  const integrations = integrationRuntimeFor(env);
+  // With the host's own address, for a link a customer asks for (a guest's, ADR 2433).
+  const integrations = integrationRuntimeFor(env, hostAddress(env));
   return {
     principal,
     db,

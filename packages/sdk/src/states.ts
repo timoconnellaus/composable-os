@@ -77,8 +77,11 @@ export interface TimedMove {
   /** The state, or states, the record moves from. */
   from: string | readonly string[];
   to: string;
-  /** A datetime field of the record, or `<relation>.<field>` one relation away (`class.endsAt`). */
-  at: string;
+  /**
+   * A datetime field of the record, or `<relation>.<field>` one relation away (`class.endsAt`).
+   * Left out only with `ifFree`: the move is due as soon as there is one.
+   */
+  at?: string;
   /** Minutes after `at` the move is due (0 to 10,080). */
   minutesAfter?: number;
   /**
@@ -118,6 +121,15 @@ export interface TimedMove {
    * whose coach left is never marked attended for a session nobody gave.
    */
   ifSet?: readonly string[];
+  /**
+   * Only while what a relation of the record points at can be had (ADR 2450): somebody asked to be
+   * told when a size is back or a place comes free. `of` names the relation (one record) to an
+   * object of this extension with `stock` or a `capacity`; there is one to be had while its counter
+   * has one left, and always while it is not counted. `in`: and only while that record is in one of
+   * these states of its own. A move with `ifFree` waits as long as it takes: the 14 days the host
+   * looks back do not bind it.
+   */
+  ifFree?: { of: string; in?: readonly string[] };
 }
 
 /** A choice a timed move asks about (ADR 2330): the record's own answer, else the business's. */
@@ -141,6 +153,12 @@ export type WindowNumber = number | string | WindowNumberFrom;
 
 /** A window's number read from a field, a setting, or what the Person holds (see WindowNumber). */
 export interface WindowNumberFrom {
+  /**
+   * A number field read before `field`: while it has a value, that is the number (stage 174, ADR
+   * 2340). For a rule with something in place of a field that can differ by location: `field` is
+   * then read as it is at the location, which a formula over it is not.
+   */
+  first?: string;
   field?: string;
   setting?: string;
   /**
@@ -248,6 +266,12 @@ export interface StatesSpec {
      * later (erasing the Person keeps the record for the business's books, ADR 0320).
      */
     requires?: readonly string[];
+    /**
+     * At least one of `fields` is given by every create while `when` is true (ADR 2342): a session
+     * for two only names who comes with them. A boolean named as `staffOnly` is; everyone's, the
+     * host included. A record that replaces another (a move) carries its own.
+     */
+    requiresOne?: { when: string; fields: readonly string[] };
   };
   /**
    * Moves a caller asks for by name, resolved by the host (ADR 0503): writing the name (`cancel`)
@@ -301,6 +325,7 @@ export const windowNumber = (number: z.ZodNumber) =>
     fieldPath,
     z
       .object({
+        first: fieldPath.optional(),
         field: fieldPath.optional(),
         setting: z.string().min(1).max(40).optional(),
         held: z.string().min(1).max(40).optional(),
@@ -377,6 +402,10 @@ export const statesManifestSchema = z.object({
       staffOnly: staffOnlyPaths.optional(),
       closed: staffOnlyPaths.optional(),
       requires: z.array(fieldName).min(1).max(20).optional(),
+      requiresOne: z
+        .object({ when: fieldPath, fields: z.array(fieldName).min(1).max(5) })
+        .strict()
+        .optional(),
     })
     .strict()
     .optional(),
@@ -401,7 +430,7 @@ export const statesManifestSchema = z.object({
         .object({
           from: z.union([stateValue, z.array(stateValue).min(1).max(20)]),
           to: stateValue,
-          at: fieldPath,
+          at: fieldPath.optional(),
           minutesAfter: z.number().int().min(0).max(10_080).optional(),
           ifAnyIn: z.array(stateValue).min(1).max(20).optional(),
           ifSet: z.array(fieldName).min(1).max(5).optional(),
@@ -441,6 +470,10 @@ export const statesManifestSchema = z.object({
           sets: z
             .record(fieldName, z.string().min(1).max(200))
             .refine((r) => Object.keys(r).length <= 3, "At most 3 fields")
+            .optional(),
+          ifFree: z
+            .object({ of: fieldName, in: z.array(stateValue).min(1).max(20).optional() })
+            .strict()
             .optional(),
         })
         .strict(),
@@ -674,6 +707,15 @@ export function checkObjectStates(
         contract(`${sp}.create.requires`, `"${required}" is not a field of ${name}`);
       }
     }
+    const one = states.create.requiresOne;
+    if (one) {
+      checkPath(one.when, `${sp}.create.requiresOne.when`, "boolean");
+      for (const local of one.fields) {
+        if (!fieldOf(local)) {
+          contract(`${sp}.create.requiresOne`, `"${local}" is not a field of ${name}`);
+        }
+      }
+    }
   }
   if (states.holds !== undefined) {
     const held = fieldOf(states.holds);
@@ -776,11 +818,16 @@ export function checkObjectStates(
         contract(`${tp}.from`, `${name} needs a host move from "${from}" to "${rule.to}"`);
       }
     }
-    const parts = rule.at.split(".");
-    const at = parts.length <= 2 ? resolveFieldPath(m, object, rule.at) : undefined;
+    const parts = rule.at?.split(".") ?? [];
+    const at = rule.at && parts.length <= 2 ? resolveFieldPath(m, object, rule.at) : undefined;
     const via = parts.length === 2 ? fieldOf(parts[0] as string) : undefined;
     const ownTarget = via?.type === "relation" && !via.many && via.to?.startsWith(`${m.id}.`);
-    if (at?.type !== "datetime" || at.many || (parts.length === 2 && !ownTarget)) {
+    if (rule.at === undefined) {
+      if (!rule.ifFree) contract(`${tp}.at`, "Say when: at is left out only with ifFree");
+      if (rule.minutesAfter !== undefined) {
+        contract(`${tp}.minutesAfter`, "minutesAfter counts from at: name it");
+      }
+    } else if (at?.type !== "datetime" || at.many || (parts.length === 2 && !ownTarget)) {
       contract(
         `${tp}.at`,
         `"${rule.at}" must be a datetime field of ${name}, or <relation>.<field> on another of this extension's objects`,
@@ -790,6 +837,26 @@ export function checkObjectStates(
       if (!fieldOf(f)) contract(`${tp}.ifSet`, `"${f}" is not a field of ${name}`);
     }
     checkTimedConditions(m, name, object, rule, tp, contract);
+    if (rule.ifFree) {
+      const of = fieldOf(rule.ifFree.of);
+      const thing =
+        of?.type === "relation" && !of.many && of.to?.startsWith(`${m.id}.`)
+          ? m.objects[of.to.slice(m.id.length + 1)]
+          : undefined;
+      if (!thing?.stock && !thing?.capacity) {
+        contract(
+          `${tp}.ifFree.of`,
+          `"${rule.ifFree.of}" must be a relation (one record) to another of this extension's objects with stock or a capacity`,
+        );
+      }
+      const field = thing?.states?.field;
+      const options = field ? (thing?.fields[field]?.options ?? []).map((o) => o.value) : [];
+      for (const state of rule.ifFree.in ?? []) {
+        if (!options.includes(state)) {
+          contract(`${tp}.ifFree.in`, `"${state}" is not a state of what ${rule.ifFree.of} names`);
+        }
+      }
+    }
     if (rule.ifAnyIn) {
       if (parts.length !== 2) {
         contract(`${tp}.ifAnyIn`, "ifAnyIn needs at one relation away: the records it compares");
@@ -896,8 +963,8 @@ export function windowChecks(
 ) {
   const checkPath = (at: string, path: string, type: string) => {
     const field = resolveFieldPath(m, object, at);
-    // A staff-only rule may read a formula: the host computes it in the view (a boolean one).
-    const formulaOk = type === "boolean" && field?.type === "formula";
+    // A staff-only rule, or a window's number, may read a formula: the host computes it in the view.
+    const formulaOk = (type === "boolean" || type === "number") && field?.type === "formula";
     if ((field?.type !== type && !formulaOk) || field?.many) {
       contract(
         path,
@@ -908,7 +975,10 @@ export function windowChecks(
   const checkNumber = (value: WindowNumber | undefined, path: string) => {
     if (typeof value === "string") checkPath(value, path, "number");
     else if (typeof value === "object") {
-      if (value.field !== undefined) checkPath(value.field, `${path}.field`, "number");
+      for (const key of ["first", "field"] as const) {
+        const named = value[key];
+        if (named !== undefined) checkPath(named, `${path}.${key}`, "number");
+      }
       for (const key of ["setting", "unheld"] as const) {
         const named = value[key];
         if (named === undefined) continue;
@@ -942,6 +1012,9 @@ export function windowChecks(
       if (b.nightBefore.unless !== undefined) {
         checkPath(b.nightBefore.unless, `${path}.nightBefore.unless`, "number");
       }
+    }
+    if (typeof b.atMinute === "object" && b.atMinute.first !== undefined) {
+      contract(`${path}.atMinute.first`, "first is for days and minutes, not a time of day");
     }
     if (typeof b.atMinute === "object" && b.atMinute.held !== undefined) {
       contract(`${path}.atMinute.held`, "What a person holds gives days and minutes, not a time");

@@ -64,9 +64,24 @@ interface RulePlan {
   stateColumn: string;
   /** The moment's own record: the object itself, or the one the relation points to. */
   atSource: string;
-  atColumn: string;
+  /** Null for a rule with no moment (`ifFree` alone). */
+  atColumn: string | null;
+  /** What must have one to be had (`ifFree`, ADR 2450): its object, and the relation to it. */
+  free: { object: ObjectDefinition; column: string; stateColumn: string | null } | null;
   /** The relation's column on the record, when the moment is one relation away. */
   relationColumn: string | null;
+}
+
+/** What `ifFree` names, or null without one. Undefined: it cannot be read, so the rule never runs. */
+function freeOf(object: ObjectDefinition, rule: TimedRule): RulePlan["free"] | undefined {
+  if (!rule.ifFree) return null;
+  const relation = object.fields.find((f) => f.name === rule.ifFree?.of);
+  const thing = relation?.options?.to ? getObject(relation.options.to) : undefined;
+  const column = relation ? viewColumnOf(relation) : null;
+  if (!thing || !column || (!thing.stock && !thing.capacity)) return undefined;
+  const state = thing.fields.find((f) => f.name === thing.states?.field);
+  const stateColumn = state ? viewColumnOf(state) : null;
+  return rule.ifFree.in && !stateColumn ? undefined : { object: thing, column, stateColumn };
 }
 
 function planOf(object: ObjectDefinition, index: number): RulePlan | null {
@@ -79,15 +94,18 @@ function planOf(object: ObjectDefinition, index: number): RulePlan | null {
   };
   const stateColumn = column(object, stateField);
   if (!stateColumn) return null;
+  const free = freeOf(object, rule);
+  if (free === undefined) return null;
+  const plan = { object, rule, index, stateColumn, free };
+  if (rule.at === undefined) {
+    return free ? { ...plan, atSource: object.source, atColumn: null, relationColumn: null } : null;
+  }
   const parts = rule.at.split(".");
   if (parts.length === 1) {
     const atColumn = column(object, rule.at);
     return atColumn
       ? {
-          object,
-          rule,
-          index,
-          stateColumn,
+          ...plan,
           atSource: object.source,
           atColumn,
           relationColumn: null,
@@ -101,10 +119,7 @@ function planOf(object: ObjectDefinition, index: number): RulePlan | null {
   const atColumn = target ? column(target, field) : null;
   if (!target || !relationColumn || !atColumn) return null;
   return {
-    object,
-    rule,
-    index,
-    stateColumn,
+    ...plan,
     atSource: target.source,
     atColumn,
     relationColumn,
@@ -113,7 +128,8 @@ function planOf(object: ObjectDefinition, index: number): RulePlan | null {
 
 /**
  * The SQL that finds a rule's records due at `now` (or, with `id`, whether that one is): in one of
- * its `from` states, the moment (plus `minutesAfter`) passed and no older than the lookback, and,
+ * its `from` states, the moment (plus `minutesAfter`) passed and no older than the lookback (or,
+ * with `ifFree`, however old, while there is one to be had), and,
  * with `ifAnyIn`, another live record on the same related record in one of those states.
  */
 function dueQuery(
@@ -133,13 +149,33 @@ function dueQuery(
   const at = plan.relationColumn
     ? `JOIN ${ident(plan.atSource)} a ON a.id = r.${ident(plan.relationColumn)}`
     : "";
-  const moment = plan.relationColumn ? `a.${ident(plan.atColumn)}` : `r.${ident(plan.atColumn)}`;
+  const moment = plan.atColumn && `${plan.relationColumn ? "a" : "r"}.${ident(plan.atColumn)}`;
   // An instant as the database compares it: SQLite's julianday reads any ISO form; Postgres's
   // timestamptz (the cast is a no-op on a typed column).
   const instant = (value: string) => `CAST(${value} AS timestamptz)`;
   const params: unknown[] = [...states];
-  let sql = `SELECT r.id AS id, r.${ident(plan.stateColumn)} AS state FROM ${r} r ${at} WHERE r.${ident(plan.stateColumn)} IN (${states.map(() => "?").join(", ")}) AND ${moment} IS NOT NULL AND ${instant(moment)} <= ${instant("?")} AND ${instant(moment)} > ${instant("?")}`;
-  params.push(latest, earliest);
+  let sql = `SELECT r.id AS id, r.${ident(plan.stateColumn)} AS state FROM ${r} r ${at} WHERE r.${ident(plan.stateColumn)} IN (${states.map(() => "?").join(", ")})`;
+  if (moment) {
+    sql += ` AND ${moment} IS NOT NULL AND ${instant(moment)} <= ${instant("?")}`;
+    params.push(latest);
+  }
+  if (plan.free) {
+    // The thing is there, in a state it can be had in, and its counter has one left: its own and,
+    // where it draws on another's (a pool, a thing counted as a part), that one's too. A counter
+    // with no number of places has no limit.
+    const states = plan.rule.ifFree?.in;
+    const room = (c: string) => `(${c}.places IS NULL OR ${c}.places > ${c}.held + ${c}.taken)`;
+    sql += ` AND EXISTS (SELECT 1 FROM ${ident(plan.free.object.source)} f JOIN core_capacity own ON own.object_type = ? AND own.record_id = f.id LEFT JOIN core_capacity pool ON pool.object_type = own.pool_object_type AND pool.record_id = own.pool_record_id WHERE f.id = r.${ident(plan.free.column)} AND ${room("own")} AND (pool.record_id IS NULL OR ${room("pool")})`;
+    params.push(plan.free.object.name);
+    if (states && plan.free.stateColumn) {
+      sql += ` AND f.${ident(plan.free.stateColumn)} IN (${states.map(() => "?").join(", ")})`;
+      params.push(...states);
+    }
+    sql += ")";
+  } else if (moment) {
+    sql += ` AND ${instant(moment)} > ${instant("?")}`;
+    params.push(earliest);
+  }
   if (plan.rule.ifAnyIn?.length && plan.relationColumn) {
     const rel = ident(plan.relationColumn);
     sql += ` AND EXISTS (SELECT 1 FROM ${r} s WHERE s.${rel} = r.${rel} AND s.id != r.id AND s.${ident(plan.stateColumn)} IN (${plan.rule.ifAnyIn.map(() => "?").join(", ")}))`;
@@ -160,7 +196,7 @@ function dueQuery(
     sql += " AND r.id = ?";
     params.push(id);
   }
-  sql += ` ORDER BY ${instant(moment)}, r.id LIMIT ? OFFSET ?`;
+  sql += ` ORDER BY ${moment ? `${instant(moment)}, ` : ""}r.id LIMIT ? OFFSET ?`;
   params.push(limit, offset);
   return CompiledQuery.raw(sql, params);
 }
@@ -481,7 +517,7 @@ export const stateAhead = defineOperation({
         const reader = pathReader(org, object, valuesFrom(object, row), cache);
         const minutes = await windowNumber(reader, before, Math.max);
         const needs = fewer ? await windowNumber(reader, fewer.than, Math.max) : null;
-        const moment = Date.parse(String((await reader.read(rule.at)) ?? ""));
+        const moment = Date.parse(String((await reader.read(rule.at ?? "")) ?? ""));
         if (!minutes || (fewer && !needs) || Number.isNaN(moment)) continue;
         const at = moment - minutes * 60_000;
         // One made after that moment keeps its place.

@@ -12,14 +12,22 @@ import {
   currencyDigits,
   dateIn,
   formatDayTime,
+  type OrderLineExtras,
   type OrderQuoteOperation,
   type PackClient,
   packHooks,
+  SIGNING_HOOKS_CALL,
+  type SigningOperations,
   sameWallClock,
+  signingHooks,
   viewerTimeZone,
 } from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
+import type { callOff, messageEveryone, tellMe, whoIsComing } from "../events.ts";
 import type { checkIn, eventsOnSale, myTickets, orderStart, undoCheckIn } from "../tools.ts";
+import type { Coming, PlaceQuote } from "./coming.ts";
+
+export * from "./coming.ts";
 
 type Io<T extends { input: z.ZodType; output: z.ZodType }> = {
   input: z.input<T["input"]>;
@@ -46,13 +54,62 @@ export interface BuyerOrder {
   lines: { id: string; title: string; quantity: number; unitPrice: number; total: number }[];
 }
 
+interface FamilyPerson {
+  personId: string;
+  name: string;
+}
+
 /** The operations this entry calls, as the generated client types them. */
-export type TicketingOperations = {
+export type TicketingOperations = SigningOperations & {
   "x.ticketing.eventsOnSale": { kind: "query" } & Io<typeof eventsOnSale>;
   "x.ticketing.myTickets": { kind: "query" } & Io<typeof myTickets>;
   "x.ticketing.orderStart": { kind: "mutation" } & Io<typeof orderStart>;
   "x.ticketing.checkIn": { kind: "mutation" } & Io<typeof checkIn>;
   "x.ticketing.undoCheckIn": { kind: "mutation" } & Io<typeof undoCheckIn>;
+  "x.ticketing.tellMe": { kind: "mutation" } & Io<typeof tellMe>;
+  "x.ticketing.whoIsComing": { kind: "query" } & Io<typeof whoIsComing>;
+  "x.ticketing.messageEveryone": { kind: "mutation" } & Io<typeof messageEveryone>;
+  "x.ticketing.callOff": { kind: "mutation" } & Io<typeof callOff>;
+  "me.family": {
+    kind: "query";
+    input: Record<string, never>;
+    output: { self: FamilyPerson; dependants: FamilyPerson[]; guardians: FamilyPerson[] };
+  };
+  "me.birthDate.set": {
+    kind: "mutation";
+    input: { birthDate: string; personId?: string | undefined };
+    output: unknown;
+  };
+  // What one ticket costs one person, before any offer: a child's own price (ADR 2430).
+  "order.prices": {
+    kind: "query";
+    input: { object: string; ids: string[]; personId?: string };
+    output: { currency: string | null; items: { id: string; yours: number | null }[] };
+  };
+  "order.people": {
+    kind: "query";
+    input: { orderId?: string; of?: { object: string; id: string } };
+    output: { people: Coming[] };
+  };
+  "order.guestLink": {
+    kind: "mutation";
+    input: { id: string };
+    output: { url: string | null; emailed: boolean };
+  };
+  "order.pullOutQuote": {
+    kind: "query";
+    input: { object: string; id: string };
+    output: PlaceQuote;
+  };
+  "order.pullOut": {
+    kind: "mutation";
+    input: {
+      object: string;
+      id: string;
+      expect: { gives: "money" | "credit" | "nothing"; amount: number };
+    };
+    output: { gives: "money" | "credit" | "nothing"; amount: number };
+  };
   "order.get": { kind: "query"; input: { id: string }; output: BuyerOrder };
   "order.view": { kind: "query"; input: { id: string; token: string }; output: BuyerOrder };
   // What the tickets chosen come to with an offer or a promo code (stage 170).
@@ -247,7 +304,12 @@ export type UseQuery = <T>(options: {
     | number
     | false;
   enabled?: boolean;
-}) => { data: T | undefined; isPending: boolean; error: unknown };
+}) => {
+  data: T | undefined;
+  isPending: boolean;
+  error: unknown;
+  refetch?: () => Promise<unknown>;
+};
 
 /** The app's `useMutation`, as far as these hooks use it. */
 export type UseMutation = <I, O>(options: {
@@ -283,6 +345,20 @@ export const TICKETING_HOOKS_CALL = {
   useCheckout: ["order.checkout"],
   useOrder: ["order.view", "order.get"],
   useMyTickets: ["x.ticketing.myTickets"],
+  // Booking an event by name (stage 183): who may be booked for, each one's price, and the total.
+  useFamily: ["me.family"],
+  usePriceFor: ["order.prices"],
+  usePlacesQuote: ["order.quote"],
+  useComing: ["order.people"],
+  useGuestLink: ["order.guestLink"],
+  usePullOut: ["order.pullOutQuote", "order.pullOut"],
+  useTellMe: ["x.ticketing.tellMe"],
+  useGiveBirthDate: ["me.birthDate.set"],
+  ...SIGNING_HOOKS_CALL,
+  // Staff: one event's list, a line to everyone going, and calling it off.
+  useWhoIsComing: ["x.ticketing.whoIsComing"],
+  useMessageEveryone: ["x.ticketing.messageEveryone"],
+  useCallOff: ["x.ticketing.callOff"],
   useCheckIn: ["x.ticketing.checkIn"],
   useUndoCheckIn: ["x.ticketing.undoCheckIn"],
 } as const;
@@ -307,6 +383,7 @@ function allTicketingHooks(
   api: TicketingClient,
 ) {
   const { useQuery, useMutation, useState } = react;
+  const TICKET = "ticketing.ticket";
   return {
     /** The events on sale (or one), with their ticket types and places. */
     useEventsOnSale(input: In<"x.ticketing.eventsOnSale"> = {}) {
@@ -375,6 +452,74 @@ function allTicketingHooks(
     /** The signed-in customer's own tickets. */
     useMyTickets(input: In<"x.ticketing.myTickets"> = {}) {
       return useQuery(api.query("x.ticketing.myTickets", input));
+    },
+    /** The signed-in person and the children they may book for. */
+    useFamily(enabled = true) {
+      return useQuery({ ...api.query("me.family", {}), enabled });
+    },
+    /** What a ticket costs one person: a child on a plan pays their own price. */
+    usePriceFor(ticketTypeId: string, personId: string) {
+      return useQuery(
+        api.query("order.prices", {
+          object: "ticketing.tickettype",
+          ids: [ticketTypeId],
+          personId,
+        }),
+      );
+    },
+    /** What the people chosen come to; null: nobody is, or it can't be booked. */
+    usePlacesQuote(line: ({ object: string; id: string } & OrderLineExtras) | null) {
+      return useQuery({
+        ...api.query("order.quote", { lines: line ? [line] : [] }),
+        enabled: line !== null,
+      });
+    },
+    /** The places the signed-in person booked at an event. */
+    useComing(eventId: string | null) {
+      return useQuery({
+        ...api.query("order.people", { of: { object: "ticketing.event", id: eventId ?? "" } }),
+        enabled: eventId !== null,
+      });
+    },
+    /** A guest's own link: emailed again, or given to pass on. */
+    useGuestLink() {
+      return useMutation({ ...api.mutation("order.guestLink"), gcTime: 0 });
+    },
+    /** What giving a ticket up gives back, asked at that moment, and giving it up for that. */
+    usePullOut() {
+      const pullOut = useMutation(api.mutation("order.pullOut"));
+      return {
+        quote: (ticketId: string): Promise<PlaceQuote> =>
+          api.query("order.pullOutQuote", { object: TICKET, id: ticketId }).queryFn(),
+        pullOut: (ticketId: string, shown: PlaceQuote) =>
+          pullOut.mutateAsync({
+            object: TICKET,
+            id: ticketId,
+            expect: { gives: shown.gives ?? "nothing", amount: shown.amount },
+          }),
+      };
+    },
+    /** Ask to be told once when a ticket can be had, or stop. */
+    useTellMe() {
+      return useMutation(api.mutation("x.ticketing.tellMe"));
+    },
+    /** The buyer's date of birth, or a child's, where the host asked for it. */
+    useGiveBirthDate() {
+      return useMutation({ ...api.mutation("me.birthDate.set"), gcTime: 0 });
+    },
+    /** A parent signs first (ADR 2232). */
+    ...signingHooks(react, api),
+    /** Staff: everybody going to one event, by name. */
+    useWhoIsComing(eventId: string) {
+      return useQuery(api.query("x.ticketing.whoIsComing", { eventId }));
+    },
+    /** Staff: one line to everyone going. */
+    useMessageEveryone() {
+      return useMutation(api.mutation("x.ticketing.messageEveryone"));
+    },
+    /** Staff: call an event off. */
+    useCallOff() {
+      return useMutation(api.mutation("x.ticketing.callOff"));
     },
     /** Checks a ticket in by its code (staff, or a door account). */
     useCheckIn() {

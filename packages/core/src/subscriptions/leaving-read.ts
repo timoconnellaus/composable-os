@@ -2,8 +2,8 @@
 import type { CoreDatabase } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import type { HandlerContext } from "../operation.ts";
-import { titleOf } from "../operations/record-defaults.ts";
 import type { SubscriptionLeaving } from "../operations/subscription.ts";
+import { bookedTitle } from "../person-stops/upcoming.ts";
 import { holdsPermission } from "../principals.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { localParts } from "../time/local.ts";
@@ -37,7 +37,7 @@ export const termsTold = (terms: LeaveTerms | null) =>
  * injury, say), its proof and staff's answer. The person themselves, and staff who manage
  * subscriptions; any other staff read the days and the payments only.
  */
-function readsWords(ctx: HandlerContext): boolean {
+export function readsWords(ctx: HandlerContext): boolean {
   if (ctx.principal.kind === "customer") return true;
   return (
     ctx.principal.kind === "staff" &&
@@ -68,7 +68,7 @@ export async function leavingAnswer(
               ? {
                   bookings: await Promise.all(
                     (await bookingsAfter(ctx, row, option.endsAt)).map(async (b) => ({
-                      title: (await titleOf(ctx, b.type, b.id)) ?? "",
+                      title: await bookedTitle(ctx, b),
                       startsAt: b.time,
                     })),
                   ),
@@ -95,7 +95,7 @@ export async function leavingAnswer(
     startsAt: row.starts_at && row.starts_at > ctx.now ? row.starts_at : null,
     left: picture.left,
     options,
-    charges: picture.charges,
+    charges: picture.charges.map(({ title, amount }) => ({ title, amount })),
     endsPause: picture.endsPause,
     leaving: open
       ? {

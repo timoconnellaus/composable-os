@@ -73,3 +73,10 @@ about every point (`me.agreements.due`, the `agree` attention) leaves it out
 
 `door` (before getting in) and `door_alone` (before getting in when nobody is on) are points no pack
 declares. The host asks them itself ([ADR 2291](2291-may-they-come-in-now.md)).
+
+## Amended 2026-12-26: who is asked, and where (stage 178)
+
+A document attached to a point is asked only of the people its rule names (members, visitors, guests,
+people who only watch) and only at its locations. With no rule it is asked of everyone, everywhere,
+as before. A document may be part of another: it is asked wherever that one is, and signed with it
+([ADR 2380](2380-a-waiver-ends-on-a-day-and-its-rules-sit-beside-it.md)).

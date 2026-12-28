@@ -583,3 +583,102 @@ describe("a booking racing its class's cancel (ADR 0550)", () => {
     expect(await counter(k)).toMatchObject({ held: 0, taken: 0 });
   });
 });
+
+describe("told when there is one to be had (ifFree, ADR 2450)", () => {
+  const told = extId("told");
+  const THING = `${told}.thing`;
+  const ASK = `${told}.ask`;
+  const askManifest = (id: string) =>
+    manifest(id, {
+      objects: {
+        thing: {
+          label: "Thing",
+          plural: "Things",
+          titleField: "name",
+          fields: {
+            name: { type: "text", label: "Name", required: true },
+            places: { type: "number", label: "Places" },
+            state: {
+              type: "select",
+              label: "State",
+              options: [
+                { value: "draft", label: "Draft" },
+                { value: "open", label: "Open" },
+              ],
+            },
+          },
+          states: {
+            field: "state",
+            initial: "open",
+            moves: [
+              { from: "open", to: "draft", by: ["staff"] },
+              { from: "draft", to: "open", by: ["staff"] },
+            ],
+          },
+          capacity: { places: "places" },
+        },
+        ask: {
+          label: "Ask",
+          plural: "Asks",
+          titleField: "name",
+          fields: {
+            name: { type: "text", label: "Name" },
+            thing: { type: "relation", label: "Thing", to: `${id}.thing` },
+            state: {
+              type: "select",
+              label: "State",
+              options: [
+                { value: "waiting", label: "Waiting" },
+                { value: "told", label: "Told" },
+              ],
+            },
+          },
+          states: {
+            field: "state",
+            initial: "waiting",
+            moves: [{ from: "waiting", to: "told", by: ["host"] }],
+            after: [
+              {
+                from: "waiting",
+                to: "told",
+                ifFree: { of: "thing", in: ["open"] },
+              },
+            ],
+          },
+        },
+      },
+    });
+  const make = async (object: string, values: Record<string, unknown>) =>
+    (await invoke("record.create", { object, values }, context(admin))).id as string;
+  const set = (id: string, values: Record<string, unknown>) =>
+    invoke("record.update", { object: THING, id, values }, context(admin));
+  const due = (now: string) => timedMovesDue({ db: db.query }, ASK, 0, new Date(now));
+
+  beforeAll(async () => {
+    await reconcile(askManifest(told));
+  }, 60_000);
+
+  it("waits however long until one is free, tells once, and only while it can be had", async () => {
+    const full = await make(THING, { name: "Full", places: 0 });
+    const draft = await make(THING, { name: "Draft", places: 5 });
+    await set(draft, { state: "draft" });
+    const first = await make(ASK, { name: "a", thing: full });
+    const second = await make(ASK, { name: "b", thing: draft });
+    // Months later nothing has changed.
+    const later = plus(STARTS, 90 * 24 * 60);
+    expect(await due(later)).toEqual([]);
+    await set(full, { places: 1 });
+    expect(await due(later)).toEqual([first]);
+    expect((await runTimedMovesDue(db, { clock: () => new Date(later) })).failed).toBe(0);
+    expect(await due(later)).toEqual([]);
+    await set(draft, { state: "open" });
+    expect(await due(later)).toEqual([second]);
+  });
+
+  it("names a relation to something with no number of places as a mistake", () => {
+    const broken = askManifest("badtold");
+    delete (broken.objects.thing as { capacity?: unknown }).capacity;
+    const issues = validateManifest(broken).issues.map((i) => `${i.path}: ${i.message}`);
+    expect(issues).toEqual([expect.stringMatching(/after\.0\.ifFree\.of: "thing" must be/)]);
+  });
+});

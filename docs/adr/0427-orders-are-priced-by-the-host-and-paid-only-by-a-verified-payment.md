@@ -158,3 +158,12 @@ and 0733.
 A payment page asks for the order's price less the credit or gift card held on it, and the page
 keeps how much that was; the database refuses any other amount. An order credit pays in full is
 paid at once with no page. Nothing a browser sends says how much credit is worth.
+
+## Amended 2026-12-26 (stage 183, ADRs [2430](2430-what-members-pay-is-a-price-on-the-thing.md) and [2431](2431-a-free-order-is-an-order-with-no-payment.md))
+The host prices a line at what members pay when the person who will hold it is on a plan the price is for.
+An order may come to $0.00 when each thing on it says it may be free. It is confirmed at the pay step and
+no payment is written.
+
+## Amended 2026-12-26 (stage 183, ADR [2432](2432-the-buyer-says-the-amount-only-where-it-is-asked-for.md))
+
+A line's input may carry an `amount` and a `gift`. Both are refused for anything that does not ask for them.

@@ -23,6 +23,7 @@
       "rostering",
       "shop",
       "signage",
+      "stockkeeping",
       "ticketing"
     ],
     "features": {},
@@ -43,6 +44,14 @@
       "core:owing-tell-staff": {
         "kind": "call",
         "hash": "2v0rq4s0mw3hsgj6"
+      },
+      "core:accident-kind": {
+        "kind": "call",
+        "hash": "p39cvs4vwvtm9kvg"
+      },
+      "core:photos-and-emergencies": {
+        "kind": "call",
+        "hash": "n4q566cwqg2xgfhv"
       },
       "knowledge:section:safety": {
         "kind": "record",

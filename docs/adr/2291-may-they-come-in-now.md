@@ -69,3 +69,14 @@ now. A photo of the member is still not a reason.
 
 A new reason, `checkin_closed`: a person checking themselves in after it has closed. At the tablet it
 comes before the rest. On their own phone a plan that lets them in still does. Staff are not bound.
+
+## Amended 2026-12-26 (stage 190, [ADR 2501](2501-a-doors-list-is-worked-out-ahead.md))
+
+The same function is asked at later moments, to work out what a door that opens by itself is told ahead. A
+rule added here is in a door's list without more work. One that turns by the clock adds its moment in
+`door/moments.ts`, or the door hears of it up to six hours late.
+
+## Amended 2026-12-27 (stage 190)
+
+A pause planned ahead stops its plan opening the door from its first minute, as it stops the plan paying
+for a class then (ADR 2221), whether or not the payment provider has said that it began.

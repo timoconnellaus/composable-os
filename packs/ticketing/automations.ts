@@ -5,8 +5,14 @@
 // connection an admin binds when the pack is installed. One automation moves an event to ended.
 // They add no rule of their own: what is paid, what is owed and when is the host's. Each declares
 // its steps, so the host renders the summary from them.
-import { defineAutomation, formatMoment } from "@composable-os/sdk";
-import { EVENT, type HostPage, isConflict, TICKET, TICKET_TYPE } from "./tools.ts";
+import {
+  defineAutomation,
+  type ExtensionContext,
+  formatMoment,
+  OpsCallError,
+} from "@composable-os/sdk";
+import { everyPage } from "./events.ts";
+import { ASK, ASKING, EVENT, type HostPage, isConflict, TICKET, TICKET_TYPE } from "./tools.ts";
 
 const DAY_MS = 86_400_000;
 /** Orders read by one query of the daily balance reminders; a run asks until none are left. */
@@ -157,6 +163,233 @@ export const eventReminder = defineAutomation({
   },
 });
 
+// --- Tell me --------------------------------------------------------------------------------------
+
+export const canBookNow = defineAutomation({
+  label: "Tickets to be had",
+  description:
+    "When somebody who asked to be told can have a ticket, because a place came free or it went on " +
+    "sale, tells them once. Routine message: Tickets to be had.",
+  trigger: {
+    type: "fieldChanged",
+    object: ASK,
+    field: "state",
+    from: { in: ASKING },
+    to: "told",
+    includeBulk: true,
+  },
+  connections: [MAIL],
+  steps: [{ name: "tell", label: "Tell them there are places" }],
+  async run(event, step, ctx) {
+    const record = event.record?.id;
+    if (!record) return { skipped: "nobody" };
+    return step.do("tell", async () => {
+      const { sent } = await ctx.routineMail.send({ kind: "canBook", record, message: "told" });
+      return { sent };
+    });
+  },
+});
+
+// --- Everyone going -------------------------------------------------------------------------------
+
+/** A ticket somebody has: still to use, or ticked in at the door. */
+const HELD = ["valid", "used"];
+
+/** The most tickets one event's messages go to. */
+const GOING_MOST = 5000;
+
+/** Somebody with a ticket, and one of theirs. */
+interface Going {
+  holder: string;
+  ticket: string;
+}
+
+/** One ticket for each person who has one, in any of `states`. */
+async function ticketEach(
+  ctx: ExtensionContext,
+  eventId: string,
+  states: string[],
+): Promise<Going[]> {
+  const tickets = await everyPage(
+    ctx,
+    {
+      object: TICKET,
+      filter: {
+        and: [
+          { field: "event", op: "eq", value: eventId },
+          { field: "state", op: "in", value: states },
+        ],
+      },
+    },
+    GOING_MOST,
+  );
+  const each = new Map<string, Going>();
+  for (const ticket of tickets) {
+    const holder = text(ticket.values.holder);
+    if (holder && !each.has(holder)) each.set(holder, { holder, ticket: ticket.id });
+  }
+  return [...each.values()];
+}
+
+export const eventMessage = defineAutomation({
+  label: "Message to everyone going",
+  description:
+    "When staff write to everyone going to an event, sends their words to each person with a ticket " +
+    "that is still good, once each. Routine message: Messages to everyone going.",
+  trigger: { type: "fieldChanged", object: EVENT, field: "messageAt" },
+  conditions: { field: "status", op: "eq", value: "on_sale" },
+  connections: [MAIL],
+  steps: [
+    { name: "findPeople", label: "Find everyone going", reads: [TICKET] },
+    { name: "send", label: "Send it to each person" },
+  ],
+  async run(event, step, ctx) {
+    const eventId = event.record?.id;
+    if (!eventId) return { skipped: "no event" };
+    const tickets = await step.do("findPeople", () => ticketEach(ctx, eventId, HELD));
+    if (!tickets.length) return { sent: 0 };
+    return step.do("send", async () => {
+      let sent = 0;
+      for (const { ticket: record } of tickets) {
+        const result = await ctx.routineMail.send({
+          kind: "eventMessage",
+          record,
+          message: "message",
+        });
+        sent += result.sent;
+      }
+      return { sent };
+    });
+  },
+});
+
+/** How long after calling it off a payment that was on its way may still make a ticket. */
+const LATE_PAYMENTS = "2 hours";
+
+export const eventCalledOff = defineAutomation({
+  label: "Event called off",
+  description:
+    "When staff call an event off, tells everyone with a ticket, cancels each ticket and gives back " +
+    "what was paid for it. Looks again two hours later, for a payment that was on its way. Card " +
+    "refunds wait for a person's yes. Routine message: Events called off.",
+  trigger: {
+    type: "fieldChanged",
+    object: EVENT,
+    field: "status",
+    from: "on_sale",
+    to: "cancelled",
+  },
+  conditions: { field: "offRefunds", op: "eq", value: true },
+  connections: [MAIL],
+  steps: [
+    { name: "findPeople", label: "Find everyone with a ticket", reads: [TICKET] },
+    { name: "tell", label: "Tell each person" },
+    {
+      name: "giveBack",
+      label: "Cancel each ticket and give back what was paid",
+      calls: ["order.pullOut"],
+      writes: [{ object: TICKET, action: "update" }],
+    },
+    { name: "wait", kind: "sleep", duration: LATE_PAYMENTS },
+    {
+      name: "late",
+      label: "Tell and pay back anybody whose payment came late",
+      reads: [TICKET],
+      calls: ["order.pullOut"],
+      writes: [{ object: TICKET, action: "update" }],
+    },
+    {
+      name: "left",
+      label: "Tell admins of any that need a person",
+      notifies: [
+        {
+          to: "admins",
+          message: "Some tickets to {record} need you",
+          body: "Tickets with a balance still to pay, which could not be paid back by themselves.",
+        },
+      ],
+    },
+  ],
+  async run(event, step, ctx) {
+    const eventId = event.record?.id;
+    if (!eventId) return { skipped: "no event" };
+    const tell = async (people: Going[]) => {
+      let sent = 0;
+      for (const { ticket: record } of people) {
+        const result = await ctx.routineMail.send({ kind: "eventOff", record, message: "off" });
+        sent += result.sent;
+      }
+      return sent;
+    };
+    const going = await step.do("findPeople", () => ticketEach(ctx, eventId, HELD));
+    const sent = await step.do("tell", () => tell(going));
+    await step.do("giveBack", () => giveBack(ctx, eventId));
+    await step.sleep("wait", LATE_PAYMENTS);
+    const left = await step.do("late", async () => {
+      const late = await ticketEach(ctx, eventId, HELD);
+      const told = new Set(going.map((one) => one.holder));
+      await tell(late.filter((one) => !told.has(one.holder)));
+      return giveBack(ctx, eventId);
+    });
+    await step.do("left", async () => {
+      if (!left) return;
+      await ctx.notify("admins", {
+        title: "Some tickets to {record} need you",
+        body:
+          `The event is off, and ${left} ${left === 1 ? "ticket has" : "tickets have"} a balance ` +
+          "still to pay. Cancel each one's order to give back what was paid.",
+        link: "record",
+      });
+    });
+    return { sent, left };
+  },
+});
+
+async function voidGiven(ctx: ExtensionContext, id: string, from: string): Promise<void> {
+  try {
+    await ctx.ops.call("record.update", {
+      object: TICKET,
+      id,
+      from,
+      values: { state: "void" },
+    });
+  } catch (error) {
+    if (!isConflict(error)) throw error;
+  }
+}
+
+/** Gives every ticket back, those ticked in too, one at a time. Says how many are left for a person. */
+async function giveBack(ctx: ExtensionContext, eventId: string): Promise<number> {
+  const tickets = await everyPage(
+    ctx,
+    {
+      object: TICKET,
+      filter: {
+        and: [
+          { field: "event", op: "eq", value: eventId },
+          { field: "state", op: "in", value: HELD },
+        ],
+      },
+    },
+    GOING_MOST,
+  );
+  let left = 0;
+  for (const ticket of tickets) {
+    try {
+      await ctx.ops.call("order.pullOut", { object: TICKET, id: ticket.id, calledOff: true });
+    } catch (error) {
+      if (error instanceof OpsCallError && error.code === "not_found") {
+        // Given by hand: nothing was paid for it.
+        await voidGiven(ctx, ticket.id, String(ticket.values.state));
+      } else if (isConflict(error)) {
+        // Not paid in full, so a person cancels its order.
+        left += 1;
+      } else throw error;
+    }
+  }
+  return left;
+}
+
 // --- The day after -------------------------------------------------------------------------------
 
 export const eventEnded = defineAutomation({
@@ -278,6 +511,9 @@ export const balanceReminders = defineAutomation({
 export const ticketingAutomations = {
   ticketsByEmail,
   eventReminder,
+  canBookNow,
+  eventMessage,
+  eventCalledOff,
   eventEnded,
   balanceReminders,
 };

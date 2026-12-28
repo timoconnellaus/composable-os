@@ -34,6 +34,7 @@
 //      end is checked for it before anything is written, so nothing here ever fails the recording
 //      of a subscription's end; the bookings are released by a step of their own after it.
 //   G. Every state has an exit for the member (ADR 0647 lists them).
+
 import {
   type CoreDatabase,
   type CoreSubscriptionCoolOffTable,
@@ -42,6 +43,7 @@ import {
   typed,
 } from "@composable-os/db";
 import { type Kysely, type RawBuilder, type Selectable, sql } from "kysely";
+import { releaseAdult } from "../ages/adults.ts";
 import { DEFAULT_APPROVAL_EXPIRY_DAYS } from "../approvals/queue.ts";
 import type { EventSink } from "../automations/types.ts";
 import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
@@ -57,7 +59,9 @@ import { notifyStatements } from "../notifications/send.ts";
 import { type AfterCommit, afterCommit, type HandlerContext } from "../operation.ts";
 import { rejectOnFacets } from "../operations/approval.ts";
 import { updateRecordAsHost } from "../operations/record.ts";
+import { loadRecord } from "../operations/record-shape.ts";
 import { callSubscriptionGatekeeper, paymentsTarget, sendHostEmail } from "../orders/gateway.ts";
+import { hostView } from "../orders/moves.ts";
 import { formatMoney } from "../orders/orders.ts";
 import { inProductWords } from "../product.ts";
 import { viewColumnOf } from "../records/columns.ts";
@@ -1306,14 +1310,23 @@ export async function releaseBookingsAhead(
   row: SubscriptionRow,
   limit: number,
   from: string = ctx.now,
+  /** Before this moment only: a pause's end. Null: every one after `from`. */
+  until: string | null = null,
 ): Promise<{ released: number; left: boolean }> {
-  const { bookings, more } = await bookingsPaidBy(ctx, row, limit, from);
+  const { bookings, more } = await bookingsPaidBy(ctx, row, limit, from, until);
   let released = 0;
+  // By the host's rule, in a call that may be the member's own: they have no say over these states.
+  const host = hostView(ctx);
   for (const r of bookings.slice(0, limit)) {
     const object = getObject(r.type);
     const cols = object ? spenderColumns(object) : null;
     if (!cols) continue;
-    await updateRecordAsHost(ctx, r.type, r.id, { [cols.stateField]: cols.into });
+    const move = (id: string) =>
+      updateRecordAsHost(host, r.type, id, { [cols.stateField]: cols.into });
+    const before = object?.agesOf?.adult?.as ? await loadRecord(host, object, r.id) : null;
+    await move(r.id);
+    // The place made for the adult who came with a child goes too (stage 167, ADR 2271).
+    if (object && before) await releaseAdult(host, object, r.id, before.values, { update: move });
     released += 1;
   }
   // Left: more found than this step moves, or pages unread after a step that moved some (each
@@ -1328,12 +1341,13 @@ export interface PaidBooking {
   time: string;
 }
 
-/** What `releaseBookingsAhead` would release, soonest first: those after `from`. */
+/** What `releaseBookingsAhead` would release, soonest first: those after `from`, before `until`. */
 export async function bookingsPaidBy(
   ctx: HandlerContext,
   row: SubscriptionRow,
   limit: number,
   from: string = ctx.now,
+  until: string | null = null,
 ): Promise<{ bookings: PaidBooking[]; more: boolean }> {
   const grant = await ctx.db
     .selectFrom("core_subscription_grant")
@@ -1383,7 +1397,8 @@ export async function bookingsPaidBy(
       .where("object_type", "=", grant.object_type)
       .where("record_id", "=", grant.record_id)
       .where("returned_at", "is", null)
-      .where("at", ">", from);
+      .where("at", until ? ">=" : ">", from)
+      .$if(until !== null, (q) => q.where("at", "<", until as string));
     if (after) {
       query = query.where((eb) =>
         eb.or([
@@ -1455,7 +1470,8 @@ export async function bookingsPaidBy(
       const ahead: { type: string; id: string; time: string }[] = [];
       for (const w of payable) {
         const time = w.rel ? times.get(w.rel) : null;
-        if (time && at(time) > at(from)) ahead.push({ type: object.name, id: w.id, time });
+        if (time && at(time) > at(from) && (!until || at(time) < at(until)))
+          ahead.push({ type: object.name, id: w.id, time });
       }
       releasable.push(...(await releasableOf(ahead)));
     }

@@ -474,7 +474,7 @@ One dated session of an assignment: its plan as the assigned version had it, and
 | Plural | Sessions |
 | Title field | `name` |
 | Listed in | no menu: reached by links and search |
-| Behaviours | [`states`](/reference/behaviours/#states), [`customer`](/reference/behaviours/#customer), [`unique`](/reference/behaviours/#unique), [`signedIn`](/reference/behaviours/#signedin) |
+| Behaviours | [`states`](/reference/behaviours/#states), [`counted`](/reference/behaviours/#counted), [`customer`](/reference/behaviours/#customer), [`unique`](/reference/behaviours/#unique), [`signedIn`](/reference/behaviours/#signedin) |
 | Indexes | `person, date`; `kind, date`; `classType, date`; `assignment, week`; `key` |
 
 ### Fields
@@ -558,6 +558,17 @@ One dated session of an assignment: its plan as the assigned version had it, and
         "staffOnly": "imported"
       }
     ]
+  },
+  "counted": {
+    "as": "workout",
+    "when": {
+      "field": "state",
+      "in": [
+        "done"
+      ]
+    },
+    "at": "date",
+    "title": "name"
   },
   "customer": {
     "field": "person",
@@ -1260,7 +1271,7 @@ What a person got in one of the gym's tests, or for a whole workout done for tim
 | Title field | `label` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `programs`, position 31 |
-| Behaviours | [`unique`](/reference/behaviours/#unique), [`customer`](/reference/behaviours/#customer) |
+| Behaviours | [`unique`](/reference/behaviours/#unique), [`counted`](/reference/behaviours/#counted), [`customer`](/reference/behaviours/#customer) |
 | Indexes | `person, date`; `person, workoutKey, date`; `test`; `session` |
 
 ### Fields
@@ -1305,6 +1316,14 @@ What a person got in one of the gym's tests, or for a whole workout done for tim
       ]
     }
   ],
+  "counted": {
+    "as": "result",
+    "at": "date",
+    "kind": "test",
+    "title": "label",
+    "amount": "value",
+    "better": "test.better"
+  },
   "customer": {
     "field": "person",
     "read": [

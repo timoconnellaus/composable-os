@@ -165,3 +165,8 @@ payment can be given back as credit instead with `order.refundAsCredit`, when th
 The host may ask the gatekeeper how a checkout stands and close one, read the card behind a subscription
 (brand and last four digits), prepare one payment on it and charge that payment once. Nothing is paid until
 the provider's verified event says so, a saved card's charge included.
+
+## Amended 2026-12-26 (stage 183, ADR [2434](2434-one-place-is-given-up-at-a-time.md))
+
+A buyer may give up one place on a paid order. The refund it owes is asked for by the host and approved as
+any other. An order whose money has all gone back stays paid while somebody on it is still coming.

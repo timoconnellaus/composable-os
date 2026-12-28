@@ -4,7 +4,7 @@
 // the batch, after the sale, whichever hook runs first.
 import "../orders/holds.ts";
 import { getObject } from "../fields/index.ts";
-import { onRecordMove } from "../records/lifecycle.ts";
+import { onRecordMove } from "../records/move-hooks.ts";
 import { watchLow } from "./low.ts";
 
 onRecordMove("order", async (ctx, move) => {
