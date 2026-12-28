@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Body rig</title>
+    <meta
+      name="claude:search"
+      content="A 3D body you can pose, as a man or a woman, to check that every joint moves the way a real one does. Pick a body part, move its sliders or drag a hand or foot, and it stops where a body stops and says why. Ready poses include a deep squat, front levers, a handstand, side splits and a bridge."
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="./style.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+          "three/orbit": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/controls/OrbitControls.js"
+        },
+        "integrity": {
+          "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js": "sha384-T/E3B9AvPtLn5PKD7aTSFqizQcA4kHDfU0lub7u0fvM4w9BMGcSb3yI7r5LqMAMn",
+          "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.js": "sha384-drH6BueSlcvoXCwAqWkNJvXwu2Ax3mnGOmZnIXaomedIw+uXSP9Bf/XIUINgLUW+",
+          "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/controls/OrbitControls.js": "sha384-ZVBN/wmVxgX0mUGjFJXakzzdZrAF4g4aHfKyusbjoF0WsVXSoGpeM/qRaVnXtaFo"
+        }
+      }
+    </script>
+    <script type="module" src="./page.js"></script>
+  </head>
+  <body>
+    <main>
+      <section class="stage" aria-label="The figure">
+        <canvas
+          id="stage"
+          tabindex="0"
+          role="img"
+          aria-label="The posed figure. Arrow keys turn the view, plus and minus zoom."
+        ></canvas>
+        <p id="trouble" class="trouble" role="alert"></p>
+        <h1>Body rig</h1>
+        <p class="hint">
+          Drag the background to look around. Click a body part to move it, or drag a hand or a foot.
+        </p>
+      </section>
+      <section class="panel" aria-label="Pose">
+        <div class="row">
+          <fieldset class="choice" id="bodies">
+            <legend class="unseen">Body</legend>
+            <label><input type="radio" name="body" value="man" checked /><span>Man</span></label>
+            <label><input type="radio" name="body" value="woman" /><span>Woman</span></label>
+          </fieldset>
+          <button type="button" id="undo" disabled>Undo</button>
+          <button type="button" id="reset">Reset</button>
+        </div>
+        <div class="field">
+          <label for="part">Body part</label>
+          <select id="part"></select>
+        </div>
+        <div id="moves"></div>
+        <p id="why" class="why" aria-live="polite"></p>
+        <label class="tick"><input type="checkbox" id="both" /> Move both sides together</label>
+        <label class="tick"><input type="checkbox" id="bones" /> Show skeleton</label>
+        <fieldset id="poses" class="poses"><legend>Test poses</legend></fieldset>
+      </section>
+    </main>
+  </body>
+</html>
