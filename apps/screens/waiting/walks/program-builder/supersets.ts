@@ -11,7 +11,7 @@ export interface Group {
 const FIRST_REST = "1:30";
 
 const alone = (exercise: ProgramExercise): Group => ({
-  id: exercise.name,
+  id: exercise.key,
   rest: "",
   exercises: [exercise],
 });
@@ -20,7 +20,7 @@ const alone = (exercise: ProgramExercise): Group => ({
 export function superset(exercises: ProgramExercise[], rest?: string): Group {
   const own = exercises.find((x) => x.added.includes("rest") && x.sets[0]?.rest);
   return {
-    id: exercises.map((x) => x.name).join(" + "),
+    id: exercises.map((x) => x.key).join(" + "),
     rest: rest || own?.sets[0]?.rest || FIRST_REST,
     exercises: exercises.map((x) => ({ ...x, added: x.added.filter((f) => f !== "rest") })),
   };
@@ -29,21 +29,32 @@ export function superset(exercises: ProgramExercise[], rest?: string): Group {
 export const startWith = (all: (ProgramExercise | Group)[]): Group[] =>
   all.map((x) => ("exercises" in x ? x : alone(x)));
 
-const find = (groups: Group[], name: string) =>
-  groups.flatMap((g) => g.exercises).find((x) => x.name === name);
+/** An exercise, or a level of a progression. */
+export const find = (groups: Group[], key: string) =>
+  groups
+    .flatMap((g) => g.exercises)
+    .flatMap((x) => [x, ...(x.levels ?? [])])
+    .find((x) => x.key === key);
 
-const without = (groups: Group[], name: string) =>
-  groups.map((g) => ({ ...g, exercises: g.exercises.filter((x) => x.name !== name) }));
+/** A progression that loses its last level goes too. */
+const without = (groups: Group[], key: string) =>
+  groups.map((g) => ({
+    ...g,
+    exercises: g.exercises
+      .filter((x) => x.key !== key)
+      .map((x) => (x.levels ? { ...x, levels: x.levels.filter((l) => l.key !== key) } : x))
+      .filter((x) => x.levels?.length !== 0),
+  }));
 
 const filled = (groups: Group[]) => groups.filter((g) => g.exercises.length > 0);
 
 /** Joined to another, or to the superset that one is in, right after or right before it. */
-export function join(groups: Group[], name: string, to: string, side: "after" | "before"): Group[] {
-  const moving = find(groups, name);
-  if (!moving || name === to) return groups;
+export function join(groups: Group[], key: string, to: string, side: "after" | "before"): Group[] {
+  const moving = find(groups, key);
+  if (!moving || key === to) return groups;
   return filled(
-    without(groups, name).map((g) => {
-      const at = g.exercises.findIndex((x) => x.name === to);
+    without(groups, key).map((g) => {
+      const at = g.exercises.findIndex((x) => x.key === to);
       if (at < 0) return g;
       const rest = g.exercises.length > 1 ? g.rest : undefined;
       const [joining] = superset([moving], rest).exercises;
@@ -56,25 +67,27 @@ export function join(groups: Group[], name: string, to: string, side: "after" | 
 }
 
 /** On its own, in the gap before the group that stands at `before` now. */
-export function moveOut(groups: Group[], name: string, before: number): Group[] {
-  const moving = find(groups, name);
+export function moveOut(groups: Group[], key: string, before: number): Group[] {
+  const moving = find(groups, key);
   if (!moving) return groups;
-  return filled(without(groups, name).toSpliced(before, 0, alone(moving)));
+  return filled(without(groups, key).toSpliced(before, 0, alone(moving)));
 }
 
-/** To another place in the superset it is in, before the one that stands at `before` now. */
-export function moveWithin(groups: Group[], name: string, before: number): Group[] {
-  return groups.map((g) => {
-    const at = g.exercises.findIndex((x) => x.name === name);
-    const moving = g.exercises[at];
-    if (!moving) return g;
-    return {
-      ...g,
-      exercises: g.exercises
-        .toSpliced(at, 1)
-        .toSpliced(before > at ? before - 1 : before, 0, moving),
-    };
-  });
+const moved = (all: ProgramExercise[], key: string, before: number) => {
+  const at = all.findIndex((x) => x.key === key);
+  const moving = all[at];
+  if (!moving) return all;
+  return all.toSpliced(at, 1).toSpliced(before > at ? before - 1 : before, 0, moving);
+};
+
+/** To another place in its superset or its progression, before the one that stands at `before` now. */
+export function moveWithin(groups: Group[], key: string, before: number): Group[] {
+  return groups.map((g) => ({
+    ...g,
+    exercises: moved(g.exercises, key, before).map((x) =>
+      x.levels ? { ...x, levels: moved(x.levels, key, before) } : x,
+    ),
+  }));
 }
 
 /** "Set 4 is Back squat only", when some exercises have more sets than others. */

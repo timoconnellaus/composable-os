@@ -1,11 +1,13 @@
-// Dragging an exercise: into a gap it moves; held still over another, the two show as a superset.
+// Dragging an exercise, or a level out of its progression or up and down it: into a gap it moves; held still over another, the two show as a superset.
 import { type PointerEvent, type RefObject, useEffect, useRef, useState } from "react";
+import type { ProgramExercise } from "./model.ts";
 import { type Group, join, moveOut, moveWithin } from "./supersets.ts";
 
 const STARTS_AFTER = 6; // px, less is a press
 export const HOLD = 800; // ms over another exercise
 const STILL = 12; // px, moving more starts the wait again
 const EDGE = 16; // px at a card's top and bottom that belong to the gap beside it
+const LEAVES_BELOW = 24; // px under the last level that still count as the end of the levels
 const SCROLLS_WITHIN = 56; // px of the top and bottom of the page
 
 interface Gap {
@@ -18,7 +20,7 @@ interface Gap {
 type Target = { kind: "gap"; gap: Gap } | { kind: "join"; to: string } | undefined;
 
 export interface Drag {
-  name: string;
+  key: string;
   x: number;
   y: number;
   target: Target;
@@ -26,47 +28,68 @@ export interface Drag {
   held: { over: string; hold: number } | undefined;
 }
 
-const cardOf = (list: HTMLElement, name: string) =>
-  list.querySelector<HTMLElement>(`[data-exercise="${CSS.escape(name)}"]`);
+const cardOf = (list: HTMLElement, key: string) =>
+  list.querySelector<HTMLElement>(`[data-exercise="${CSS.escape(key)}"]`);
 
-/** Where a row is laid out, wherever it is drawn while it glides there. */
+/** Where it is laid out, wherever it is drawn while it glides there. */
 const boxOf = (list: HTMLElement, el: HTMLElement | null | undefined) => {
   if (!el) return undefined;
-  const at = list.getBoundingClientRect();
-  return new DOMRect(at.x + el.offsetLeft, at.y + el.offsetTop, el.offsetWidth, el.offsetHeight);
+  const { x, y } = list.getBoundingClientRect();
+  const box = new DOMRect(x, y, el.offsetWidth, el.offsetHeight);
+  for (
+    let up: Element | null = el;
+    up instanceof HTMLElement && up !== list;
+    up = up.offsetParent
+  ) {
+    box.x += up.offsetLeft + (up === el ? 0 : up.clientLeft);
+    box.y += up.offsetTop + (up === el ? 0 : up.clientTop);
+  }
+  return box;
 };
 
-/** Every place the exercise can be put down, as it is laid out now. */
-function gapsFor(list: HTMLElement, groups: Group[], name: string): Gap[] {
-  const boxes = groups.map((g) => ({
-    cards: g.exercises.map((x) => boxOf(list, cardOf(list, x.name)) ?? new DOMRect()),
-    foot: boxOf(list, list.querySelector<HTMLElement>(`[data-rest="${CSS.escape(g.id)}"]`)),
-  }));
-  const top = (i: number) => boxes[i]?.cards[0]?.top ?? 0;
-  const bottom = (i: number) => boxes[i]?.foot?.bottom ?? boxes[i]?.cards.at(-1)?.bottom ?? 0;
-  const own = groups.findIndex((g) => g.exercises.some((x) => x.name === name));
-  const single = groups[own]?.exercises.length === 1;
-  const gaps: Gap[] = [];
-  for (let i = 0; i <= groups.length; i++) {
-    const y =
-      i === 0 ? top(0) - 8 : i === groups.length ? bottom(i - 1) + 8 : (bottom(i - 1) + top(i)) / 2;
-    gaps.push({ y, inside: false, before: i, stays: single && (i === own || i === own + 1) });
-  }
-  const cards = boxes[own]?.cards ?? [];
-  if (single) return gaps;
-  const at = groups[own]?.exercises.findIndex((x) => x.name === name) ?? 0;
-  for (let i = 0; i <= cards.length; i++) {
-    const above = cards[i - 1];
-    const below = cards[i];
+const boxesOf = (list: HTMLElement, exercises: ProgramExercise[]) =>
+  exercises.map((x) => boxOf(list, cardOf(list, x.key)) ?? new DOMRect());
+
+/** The gaps of a list whose rows touch, for one that is in it. */
+function gapsWithin(boxes: DOMRect[], at: number): Gap[] {
+  return Array.from({ length: boxes.length + 1 }, (_, i) => {
+    const above = boxes[i - 1];
+    const below = boxes[i];
     const y =
       above && below
         ? (above.bottom + below.top) / 2
         : below
           ? below.top + 4
           : (above?.bottom ?? 0) - 4;
-    gaps.push({ y, inside: true, before: i, stays: i === at || i === at + 1 });
+    return { y, inside: true, before: i, stays: i === at || i === at + 1 };
+  });
+}
+
+/** Every place it can be put down from here, as it is all laid out now. */
+function gapsFor(list: HTMLElement, groups: Group[], key: string, y: number): Gap[] {
+  const at = (all: ProgramExercise[]) => all.findIndex((x) => x.key === key);
+  // Over its own progression's levels a level goes up or down them; anywhere else it comes out.
+  const levels = groups.flatMap((g) => g.exercises).find((x) => at(x.levels ?? []) >= 0)?.levels;
+  if (levels) {
+    const boxes = boxesOf(list, levels);
+    if (y > (boxes[0]?.top ?? 0) && y < (boxes.at(-1)?.bottom ?? 0) + LEAVES_BELOW)
+      return gapsWithin(boxes, at(levels));
   }
-  return gaps;
+  const boxes = groups.map((g) => ({
+    cards: boxesOf(list, g.exercises),
+    foot: boxOf(list, list.querySelector<HTMLElement>(`[data-rest="${CSS.escape(g.id)}"]`)),
+  }));
+  const top = (i: number) => boxes[i]?.cards[0]?.top ?? 0;
+  const bottom = (i: number) => boxes[i]?.foot?.bottom ?? boxes[i]?.cards.at(-1)?.bottom ?? 0;
+  const own = groups.findIndex((g) => at(g.exercises) >= 0);
+  const mates = groups[own]?.exercises ?? [];
+  const single = mates.length === 1;
+  const gaps = Array.from({ length: groups.length + 1 }, (_, i): Gap => {
+    const y =
+      i === 0 ? top(0) - 8 : i === groups.length ? bottom(i - 1) + 8 : (bottom(i - 1) + top(i)) / 2;
+    return { y, inside: false, before: i, stays: single && (i === own || i === own + 1) };
+  });
+  return mates.length > 1 ? [...gaps, ...gapsWithin(boxes[own]?.cards ?? [], at(mates))] : gaps;
 }
 
 const inBox = (box: DOMRect | undefined, x: number, y: number, inset = 0) =>
@@ -76,8 +99,6 @@ export function useDrag(
   list: RefObject<HTMLElement | null>,
   groups: Group[],
   onGroups: (next: Group[]) => void,
-  /** Only reorder it among the ones it is with. */
-  { within = false } = {},
 ) {
   const [drag, setDrag] = useState<Drag>();
   const now = useRef({ groups, onGroups });
@@ -85,7 +106,7 @@ export function useDrag(
   const stop = useRef<() => void>(undefined);
   useEffect(() => () => stop.current?.(), []);
 
-  const onPointerDown = (e: PointerEvent<HTMLElement>, name: string) => {
+  const onPointerDown = (e: PointerEvent<HTMLElement>, key: string) => {
     const on = e.target as HTMLElement;
     // A finger scrolls the page; it has the card's menu. A pop-up's own presses reach here too.
     if (e.button !== 0 || e.pointerType === "touch" || !e.currentTarget.contains(on)) return;
@@ -106,7 +127,7 @@ export function useDrag(
 
     const show = () =>
       setDrag({
-        name,
+        key,
         ...at,
         target,
         held: over && target?.kind !== "join" ? { over, hold } : undefined,
@@ -127,11 +148,12 @@ export function useDrag(
         )
           return;
       }
-      const mates = groups.find((g) => g.exercises.some((x) => x.name === name));
+      // Not one it is in a superset with, and not the progression it is a level of.
       const under = groups
-        .filter((g) => g !== mates)
+        .filter((g) => !g.exercises.some((x) => x.key === key))
         .flatMap((g) => g.exercises)
-        .find((x) => inBox(boxOf(el, cardOf(el, x.name)), at.x, at.y, EDGE))?.name;
+        .filter((x) => !x.levels?.some((l) => l.key === key))
+        .find((x) => inBox(boxOf(el, cardOf(el, x.key)), at.x, at.y, EDGE))?.key;
       if (under !== over || Math.hypot(at.x - still.x, at.y - still.y) > STILL) {
         clearTimeout(timer);
         over = under;
@@ -143,9 +165,9 @@ export function useDrag(
             show();
           }, HOLD);
       }
-      const gap = gapsFor(el, groups, name)
-        .filter((g) => g.inside || !within)
-        .sort((a, b) => Math.abs(a.y - at.y) - Math.abs(b.y - at.y))[0];
+      const gap = gapsFor(el, groups, key, at.y).sort(
+        (a, b) => Math.abs(a.y - at.y) - Math.abs(b.y - at.y),
+      )[0];
       target = !gap || gap.stays ? undefined : { kind: "gap", gap };
     };
     const scroll = () => {
@@ -178,12 +200,12 @@ export function useDrag(
     const onUp = (e?: globalThis.PointerEvent) => {
       if (moving) {
         const { groups, onGroups } = now.current;
-        if (target?.kind === "join") onGroups(join(groups, name, target.to, "after"));
+        if (target?.kind === "join") onGroups(join(groups, key, target.to, "after"));
         else if (target)
           onGroups(
             target.gap.inside
-              ? moveWithin(groups, name, target.gap.before)
-              : moveOut(groups, name, target.gap.before),
+              ? moveWithin(groups, key, target.gap.before)
+              : moveOut(groups, key, target.gap.before),
           );
         // Letting go is not a press on what is under the pointer.
         const swallow = (e: MouseEvent) => {

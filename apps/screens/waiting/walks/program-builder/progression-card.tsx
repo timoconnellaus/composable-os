@@ -5,9 +5,7 @@ import { Input } from "@composable-os/ui/components/input";
 import { toast } from "@composable-os/ui/components/sonner";
 import { cn } from "@composable-os/ui/lib/utils";
 import { GripVerticalIcon, PlusIcon } from "lucide-react";
-import { useRef, useState } from "react";
-import { useDrag } from "./drag.ts";
-import { Carried, GapLine } from "./drag-parts.tsx";
+import { type PointerEvent, useRef, useState } from "react";
 import {
   CARD,
   type CardAction,
@@ -21,18 +19,26 @@ import {
   TypeMenu,
 } from "./exercise-card.tsx";
 import { useGlide } from "./glide.ts";
-import type { Level, ProgramExercise } from "./model.ts";
+import type { ProgramExercise } from "./model.ts";
 import { AddNote, CoachNote, leaveToast, NoteIcon } from "./notes.tsx";
 
 export function ProgressionCard({
   progression,
   levels,
+  dragged,
+  onLevelDown,
+  onTakeOut,
   onChange,
   actions,
   place,
 }: {
   progression: ProgramExercise;
-  levels: Level[];
+  levels: ProgramExercise[];
+  /** The key of what is being dragged, a level or not. */
+  dragged: string | undefined;
+  onLevelDown: (e: PointerEvent<HTMLElement>, key: string) => void;
+  /** Out of the progression, to right under it. */
+  onTakeOut: (key: string) => void;
   onChange: (next: ProgramExercise) => void;
   actions: CardAction[];
   place: Place | undefined;
@@ -42,33 +48,21 @@ export function ProgressionCard({
   // What stands by the time an Undo is pressed.
   const latest = useRef({ progression, levels });
   latest.current = { progression, levels };
-  const setLevels = (change: (levels: Level[]) => Level[]) =>
+  const setLevels = (change: (levels: ProgramExercise[]) => ProgramExercise[]) =>
     onChange({ ...latest.current.progression, levels: change(latest.current.levels) });
 
   const list = useRef<HTMLDivElement>(null);
-  const { drag, onPointerDown } = useDrag(
-    list,
-    [{ id: progression.name, rest: "", exercises: levels.map((l) => ({ ...l, name: l.key })) }],
-    (next) => {
-      const order = next.flatMap((g) => g.exercises.map((x) => x.name));
-      setLevels((all) => all.toSorted((a, b) => order.indexOf(a.key) - order.indexOf(b.key)));
-    },
-    { within: true },
-  );
-  useGlide(list, levels.map((l) => l.key).join(), drag?.name);
-  const dragged = levels.find((l) => l.key === drag?.name);
-  const gap = drag?.target?.kind === "gap" ? drag.target.gap : undefined;
+  useGlide(list, levels.map((l) => l.key).join(), dragged);
 
   /** The next hardest, starting with the sets of the one above. */
   const add = () =>
     setLevels((all) => {
       const above = all.at(-1);
       if (!above) return all;
-      const n = Math.max(...all.map((l) => Number(l.key.split(" ").at(-1)))) + 1;
       const { type, moves, added, sets } = above;
-      return [...all, { key: `${progression.name} ${n}`, name: "", type, moves, added, sets }];
+      return [...all, { key: crypto.randomUUID(), name: "", type, moves, added, sets }];
     });
-  const remove = (level: Level, i: number) => {
+  const remove = (level: ProgramExercise, i: number) => {
     setLevels((all) => all.filter((l) => l.key !== level.key));
     toast("Level removed", {
       action: {
@@ -95,19 +89,20 @@ export function ProgressionCard({
         <OpenButton open={open} what="levels" onOpen={setOpen} />
       </header>
       {open ? (
-        <div ref={list} className={cn("relative", drag && "pointer-events-none")}>
+        <div ref={list} className="relative">
           {levels.map((level, i) => (
             <div
               key={level.key}
               data-row={level.key}
               data-exercise={level.key}
               onPointerDown={(e) => {
+                // The card it is in would be dragged too.
                 e.stopPropagation();
-                onPointerDown(e, level.key);
+                if (level.name) onLevelDown(e, level.key);
               }}
               className={cn(
                 "relative border-t border-border bg-card transition-opacity duration-150",
-                level.key === drag?.name && "opacity-40",
+                level.key === dragged && "opacity-40",
               )}
             >
               <LevelRow
@@ -118,11 +113,14 @@ export function ProgressionCard({
                 onChange={(next) =>
                   setLevels((all) => all.map((l) => (l.key === level.key ? { ...l, ...next } : l)))
                 }
-                actions={
-                  levels.length > 1
+                actions={[
+                  ...(level.name
+                    ? [{ label: "Take out of progression", onSelect: () => onTakeOut(level.key) }]
+                    : []),
+                  ...(levels.length > 1
                     ? [{ label: "Remove level", onSelect: () => remove(level, i) }]
-                    : []
-                }
+                    : []),
+                ]}
               />
             </div>
           ))}
@@ -142,12 +140,6 @@ export function ProgressionCard({
               Add level
             </Button>
           </div>
-          {gap ? <GapLine list={list} y={gap.y} inside /> : null}
-          {drag && dragged ? (
-            <Carried x={drag.x} y={drag.y}>
-              {dragged.name || "New level"}
-            </Carried>
-          ) : null}
         </div>
       ) : null}
     </article>
@@ -167,7 +159,7 @@ function LevelRow({
   onChange,
   actions,
 }: {
-  level: Level;
+  level: ProgramExercise;
   number: number;
   open: boolean;
   onOpen: (open: boolean) => void;

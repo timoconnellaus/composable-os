@@ -10,6 +10,8 @@ export type Field = "weight" | "percent" | "reps" | "time" | "rpe" | "tempo" | "
 export type ProgramSet = { id: number; type: SetType } & Partial<Record<Field, string>>;
 
 export interface ProgramExercise {
+  /** Its own for good, wherever it is moved and whatever it is called. */
+  key: string;
   name: string;
   type: ExerciseType;
   /** Its two moves, in the order they are done: a squat goes down then up, a pull-up up then down. */
@@ -24,11 +26,8 @@ export interface ProgramExercise {
   clinicianNotes?: { text: string; by: string }[];
   sets: ProgramSet[];
   /** A progression: its levels, easiest first. What it asks for is then theirs. */
-  levels?: Level[];
+  levels?: ProgramExercise[];
 }
-
-/** One step of a progression. `key` stays its own while it is renamed or moved. */
-export type Level = ProgramExercise & { key: string };
 
 /** Across the card, always in this order. */
 const ORDER: Field[] = ["weight", "percent", "reps", "time", "rpe", "tempo", "rest"];
@@ -144,7 +143,7 @@ export function groupText(
 }
 
 /** "5 levels, Tuck to Full". */
-export function levelsText(levels: Level[]): string {
+export function levelsText(levels: ProgramExercise[]): string {
   const first = levels[0]?.name;
   const last = levels.at(-1)?.name;
   const count = `${levels.length} ${levels.length === 1 ? "level" : "levels"}`;
@@ -264,6 +263,7 @@ const example = (
   weight: string,
   reps: string,
 ): ProgramExercise => ({
+  key: name,
   name,
   type: "weight-reps",
   moves,

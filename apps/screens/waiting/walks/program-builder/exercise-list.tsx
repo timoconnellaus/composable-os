@@ -8,7 +8,7 @@ import { useGlide, useHoldFill } from "./glide.ts";
 import { FIELDS, fieldProblem, type ProgramExercise, readField } from "./model.ts";
 import { NumberField } from "./number-field.tsx";
 import { ProgressionCard } from "./progression-card.tsx";
-import { type Group, join, moveOut, unevenText } from "./supersets.ts";
+import { find, type Group, join, moveOut, unevenText } from "./supersets.ts";
 
 export function ExerciseList({
   groups,
@@ -20,49 +20,49 @@ export function ExerciseList({
   const list = useRef<HTMLElement>(null);
   const { drag, onPointerDown } = useDrag(list, groups, (next) => onGroups(() => next));
   const joining = drag?.target?.kind === "join" ? drag.target.to : undefined;
-  const dragged = groups.flatMap((g) => g.exercises).find((x) => x.name === drag?.name);
+  const dragged = drag && find(groups, drag.key);
 
   const setExercise = (next: ProgramExercise) =>
     onGroups((all) =>
       all.map((g) => ({
         ...g,
-        exercises: g.exercises.map((x) => (x.name === next.name ? next : x)),
+        exercises: g.exercises.map((x) => (x.key === next.key ? next : x)),
       })),
     );
-  const actionsFor = (g: number, name: string): CardAction[] => {
+  const actionsFor = (g: number, key: string): CardAction[] => {
     const group = groups[g];
     if (group && group.exercises.length > 1) {
       // The first comes out above the rest, any other below them.
-      const before = group.exercises[0]?.name === name ? g : g + 1;
+      const before = group.exercises[0]?.key === key ? g : g + 1;
       return [
         {
           label: "Take out of superset",
-          onSelect: () => onGroups((all) => moveOut(all, name, before)),
+          onSelect: () => onGroups((all) => moveOut(all, key, before)),
         },
       ];
     }
-    const above = groups[g - 1]?.exercises.at(-1)?.name;
-    const below = groups[g + 1]?.exercises[0]?.name;
+    const above = groups[g - 1]?.exercises.at(-1);
+    const below = groups[g + 1]?.exercises[0];
     return [
       above && {
-        label: `Superset with ${above}`,
-        onSelect: () => onGroups((all) => join(all, name, above, "after")),
+        label: `Superset with ${above.name}`,
+        onSelect: () => onGroups((all) => join(all, key, above.key, "after")),
       },
       below && {
-        label: `Superset with ${below}`,
-        onSelect: () => onGroups((all) => join(all, name, below, "before")),
+        label: `Superset with ${below.name}`,
+        onSelect: () => onGroups((all) => join(all, key, below.key, "before")),
       },
     ].filter((a) => !!a);
   };
 
-  const order = JSON.stringify([groups.map((g) => g.exercises.map((x) => x.name)), joining]);
-  useGlide(list, order, drag?.name);
+  const order = JSON.stringify([groups.map((g) => g.exercises.map((x) => x.key)), joining]);
+  useGlide(list, order, drag?.key);
 
   // The rest it would have once joined, worked out the way letting go does.
   const joined =
     dragged && joining
-      ? join(groups, dragged.name, joining, "after").find((g) =>
-          g.exercises.some((x) => x.name === joining),
+      ? join(groups, dragged.key, joining, "after").find((g) =>
+          g.exercises.some((x) => x.key === joining),
         )
       : undefined;
 
@@ -70,27 +70,27 @@ export function ExerciseList({
   const rows: ReactNode[] = [];
   groups.forEach((group, g) => {
     const shown = group.exercises.flatMap((x) =>
-      dragged && x.name === joining ? [{ x }, { x: dragged, ghost: true }] : [{ x, ghost: false }],
+      dragged && x.key === joining ? [{ x }, { x: dragged, ghost: true }] : [{ x, ghost: false }],
     );
     const tied = shown.length > 1;
     shown.forEach(({ x, ghost }, i) => {
       rows.push(
         <div
-          key={ghost ? "joining" : x.name}
-          data-row={ghost ? "joining" : x.name}
-          data-exercise={ghost ? undefined : x.name}
+          key={ghost ? "joining" : x.key}
+          data-row={ghost ? "joining" : x.key}
+          data-exercise={ghost ? undefined : x.key}
           data-joining={ghost || undefined}
-          onPointerDown={ghost ? undefined : (e) => onPointerDown(e, x.name)}
+          onPointerDown={ghost ? undefined : (e) => onPointerDown(e, x.key)}
           className={cn(
             "relative transition-opacity duration-150",
             rows.length > 0 && (i === 0 ? "mt-6" : "-mt-px"),
-            !ghost && x.name === drag?.name && "opacity-40",
+            !ghost && x.key === drag?.key && "opacity-40",
           )}
         >
-          {tied ? <Tie first={i === 0} faint={!ghost && drag?.held?.over === x.name} /> : null}
+          {tied ? <Tie first={i === 0} faint={!ghost && drag?.held?.over === x.key} /> : null}
           {ghost ? null : (
             <HoldLine
-              hold={drag?.held?.over === x.name ? drag.held.hold : undefined}
+              hold={drag?.held?.over === x.key ? drag.held.hold : undefined}
               corners={!tied ? "rounded-xl" : i === 0 ? "rounded-t-xl" : ""}
             />
           )}
@@ -100,15 +100,18 @@ export function ExerciseList({
             <ProgressionCard
               progression={x}
               levels={x.levels}
+              dragged={drag?.key}
+              onLevelDown={onPointerDown}
+              onTakeOut={(key) => onGroups((all) => moveOut(all, key, g + 1))}
               onChange={setExercise}
-              actions={actionsFor(g, x.name)}
+              actions={actionsFor(g, x.key)}
               place={tied ? (i === 0 ? "first" : "later") : undefined}
             />
           ) : (
             <ExerciseCard
               exercise={x}
               onChange={setExercise}
-              actions={actionsFor(g, x.name)}
+              actions={actionsFor(g, x.key)}
               place={tied ? (i === 0 ? "first" : "later") : undefined}
             />
           )}
