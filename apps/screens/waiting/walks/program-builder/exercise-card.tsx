@@ -25,19 +25,14 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import {
-  allSame,
-  COUNT_HINT,
-  countProblem,
   type ExerciseType,
   FIELDS,
-  type Field,
   fieldProblem,
   fieldsOf,
   groupText,
   MAX_SETS,
   type ProgramExercise,
   type ProgramSet,
-  readCount,
   readField,
   type SetType,
   setGroups,
@@ -45,15 +40,15 @@ import {
   TYPES,
   tempoExample,
   type WeightUnit,
-  withCount,
 } from "./model.ts";
 import { NumberField } from "./number-field.tsx";
 import { TempoGuide } from "./tempo-guide.tsx";
 
 /** Tempo reads in the order this exercise is done. */
 const tempoGuide =
-  (moves: ProgramExercise["moves"]) => (typed: string, wrong: string | undefined) => (
-    <TempoGuide moves={moves} typed={typed} wrong={wrong} />
+  (moves: ProgramExercise["moves"], example: string) =>
+  (typed: string, wrong: string | undefined) => (
+    <TempoGuide moves={moves} example={example} typed={typed} wrong={wrong} />
   );
 
 /** The gym's own unit, the same on every card. */
@@ -106,21 +101,26 @@ export function ExerciseCard({
   return (
     <article
       aria-label={exercise.name}
-      className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 text-card-foreground shadow-xs"
+      className="relative flex flex-col gap-3 rounded-xl border border-border bg-card p-4 text-card-foreground shadow-xs"
     >
-      <header className="flex min-h-10 items-center gap-3">
+      <header className="flex min-h-10 items-start gap-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-foreground text-primary">
           <DumbbellIcon className="size-5" aria-hidden />
         </span>
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
-          <h2 className="text-lg leading-7 font-semibold">{exercise.name}</h2>
-          <TypeMenu type={exercise.type} onType={(type) => onChange({ ...exercise, type })} />
+        <div className="flex min-h-10 min-w-0 flex-1 flex-col justify-center gap-0.5">
+          <div className="flex flex-wrap items-center gap-x-2">
+            <h2 className="text-lg leading-7 font-semibold">{exercise.name}</h2>
+            <TypeMenu type={exercise.type} onType={(type) => onChange({ ...exercise, type })} />
+          </div>
+          {open ? null : <SetSummary exercise={exercise} />}
         </div>
         <Button
           variant="ghost"
           size="icon"
           aria-expanded={open}
           aria-label={open ? "Close the sets" : "Open the sets"}
+          // Closed, a press anywhere on the card is a press on this.
+          className={cn(!open && "after:absolute after:inset-0 after:rounded-xl")}
           onClick={() => setOpen(!open)}
         >
           <ChevronDownIcon
@@ -129,13 +129,7 @@ export function ExerciseCard({
           />
         </Button>
       </header>
-      {open ? (
-        <SetRows exercise={exercise} onChange={onChange} />
-      ) : allSame(exercise) ? (
-        <OneLine exercise={exercise} onChange={onChange} onOpen={() => setOpen(true)} />
-      ) : (
-        <SetSummary exercise={exercise} onOpen={() => setOpen(true)} />
-      )}
+      {open ? <SetRows exercise={exercise} onChange={onChange} /> : null}
     </article>
   );
 }
@@ -144,7 +138,11 @@ function TypeMenu({ type, onType }: { type: ExerciseType; onType: (type: Exercis
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm" className="font-normal text-muted-foreground phone:-ml-3">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="relative z-10 font-normal text-muted-foreground phone:-ml-3"
+        >
           {TYPES[type].name}
           <ChevronDownIcon aria-hidden className="size-3.5" />
         </Button>
@@ -162,100 +160,34 @@ function TypeMenu({ type, onType }: { type: ExerciseType; onType: (type: Exercis
   );
 }
 
-/** Words around each number in the line: "3 sets of 8 at 60 kg, RPE 8, rest 2:00". */
-const AROUND: Record<Field, [before: string, after: string]> = {
-  reps: ["of", ""],
-  time: ["of", ""],
-  weight: ["at", ""],
-  percent: ["at", "% of 1RM"],
-  rpe: ["RPE", ""],
-  tempo: ["tempo", ""],
-  rest: ["rest", ""],
-};
-const SPOKEN: Field[] = ["reps", "time", "weight", "percent", "rpe", "tempo", "rest"];
-
-function OneLine({
-  exercise,
-  onChange,
-  onOpen,
-}: {
-  exercise: ProgramExercise;
-  onChange: (next: ProgramExercise) => void;
-  onOpen: () => void;
-}) {
-  const { sets } = exercise;
+/** The sets on a closed card, those in a row that match written once. */
+function SetSummary({ exercise }: { exercise: ProgramExercise }) {
   const unit = useContext(WeightUnitContext);
-  const after = (f: Field) => (f === "weight" ? unit : AROUND[f][1]);
-  const shown = fieldsOf(exercise);
-  const chip = "h-9 w-auto min-w-11 field-sizing-content bg-muted px-2 text-lg md:text-lg";
+  const groups = setGroups(exercise);
   return (
-    // The keyboard opens the sets with the arrow in the header; this is the same for a press.
-    // biome-ignore lint/a11y/noStaticElementInteractions: the header's button does the same
-    // biome-ignore lint/a11y/useKeyWithClickEvents: the header's button does the same
-    <div
-      className="flex cursor-pointer flex-wrap items-center gap-x-2 gap-y-1 text-lg"
-      onClick={(e) => {
-        if (!(e.target instanceof HTMLInputElement)) onOpen();
-      }}
-    >
-      <NumberField
-        label="Sets"
-        value={String(sets.length)}
-        hint={COUNT_HINT}
-        problem={countProblem}
-        read={readCount}
-        onChange={(n) => onChange({ ...exercise, sets: withCount(sets, Number(n)) })}
-        className={chip}
-      />
-      <span>{sets.length === 1 ? "set" : "sets"}</span>
-      {SPOKEN.filter((f) => shown.includes(f)).map((f) => (
-        <Fragment key={f}>
-          <span>{AROUND[f][0]}</span>
-          <NumberField
-            label={`${FIELDS[f].name}, every set`}
-            value={sets[0]?.[f] ?? ""}
-            example={f === "tempo" ? tempoExample(exercise.moves) : FIELDS[f].example}
-            hint={FIELDS[f].hint}
-            guide={f === "tempo" ? tempoGuide(exercise.moves) : undefined}
-            problem={(typed) => fieldProblem(f, typed, unit)}
-            read={(typed) => readField(f, typed, unit)}
-            onChange={(v) => onChange({ ...exercise, sets: sets.map((s) => ({ ...s, [f]: v })) })}
-            className={chip}
-          />
-          {after(f) ? <span>{after(f)}</span> : null}
-        </Fragment>
-      ))}
-    </div>
-  );
-}
-
-/** Sets that differ, closed: those in a row that match are written once. A press opens them. */
-function SetSummary({ exercise, onOpen }: { exercise: ProgramExercise; onOpen: () => void }) {
-  const unit = useContext(WeightUnitContext);
-  return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className="flex cursor-pointer flex-wrap gap-2 rounded-md text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-    >
-      {setGroups(exercise).map((group) => {
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base tabular-nums">
+      {groups.length > 1 ? (
+        <span className="text-muted-foreground">{exercise.sets.length} sets</span>
+      ) : null}
+      {groups.map((group, i) => {
         const { type, id } = group.set;
         return (
-          <span
-            key={id}
-            className={cn(
-              "flex min-h-9 items-center gap-2 rounded-md border border-border px-2.5 text-base tabular-nums",
-              ROW[type],
-            )}
-          >
-            {type === "normal" ? null : (
-              <SetBadge type={type}>{type === "warm-up" ? "W" : "D"}</SetBadge>
-            )}
-            {groupText(exercise, group, unit)}
-          </span>
+          <Fragment key={id}>
+            {i > 0 || groups.length > 1 ? (
+              <span aria-hidden className="text-muted-foreground">
+                ·
+              </span>
+            ) : null}
+            <span className="flex items-center gap-1.5">
+              {type === "normal" ? null : (
+                <SetBadge type={type}>{type === "warm-up" ? "W" : "D"}</SetBadge>
+              )}
+              {groupText(exercise, group, unit)}
+            </span>
+          </Fragment>
         );
       })}
-    </button>
+    </p>
   );
 }
 
@@ -433,8 +365,16 @@ function SetRows({
                       label={`${FIELDS[f].name}, set ${labels[i]}`}
                       value={set[f] ?? ""}
                       example={f === "tempo" ? tempoExample(exercise.moves) : FIELDS[f].example}
+                      offered={sets[i - 1]?.[f]}
                       hint={FIELDS[f].hint}
-                      guide={f === "tempo" ? tempoGuide(exercise.moves) : undefined}
+                      guide={
+                        f === "tempo"
+                          ? tempoGuide(
+                              exercise.moves,
+                              sets[i - 1]?.tempo || tempoExample(exercise.moves),
+                            )
+                          : undefined
+                      }
                       problem={(typed) => fieldProblem(f, typed, unit)}
                       read={(typed) => readField(f, typed, unit)}
                       onChange={(v) =>

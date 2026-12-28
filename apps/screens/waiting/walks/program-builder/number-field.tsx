@@ -17,6 +17,7 @@ export function NumberField({
   label,
   value,
   example,
+  offered,
   hint,
   guide,
   problem,
@@ -30,6 +31,8 @@ export function NumberField({
   value: string;
   /** What could go here, shown grey once the empty field is reached. */
   example?: string;
+  /** The number above, shown in the example's place: Enter takes it. */
+  offered?: string | undefined;
   /** What to type instead, when what was typed can't be read. */
   hint: string;
   /** Drawn under the field while it is being filled in, in place of the hint. */
@@ -61,6 +64,9 @@ export function NumberField({
     if (!editing && document.activeElement === input.current) input.current?.select();
   }, [editing, text]);
 
+  // Not in a field just cleared: Enter there keeps it empty.
+  const above = value === "" ? offered : undefined;
+  const grey = above || example;
   const said = problem?.(text) ?? (wrong ? hint : undefined);
 
   const keep = () => {
@@ -81,6 +87,10 @@ export function NumberField({
       setEditing(false);
       if (here) setHere(false);
       else e.currentTarget.blur();
+    } else if (e.key === "Enter" && here && text === "" && above) {
+      e.preventDefault();
+      onChange(above);
+      onStep?.(1);
     } else if (e.key === "Enter" && !editing) {
       e.preventDefault();
       setHere(true);
@@ -104,11 +114,11 @@ export function NumberField({
           aria-describedby={said !== undefined || (here && guide) ? hintId : undefined}
           autoComplete="off"
           value={text}
-          placeholder={here && example ? example : "–"}
+          placeholder={here && grey ? grey : "–"}
           // The cursor stands before the example, not through the middle of it, and never on a dash.
           style={
-            here && example && text === ""
-              ? { textAlign: "left", paddingLeft: `calc(50% - ${example.length / 2}ch)` }
+            here && grey && text === ""
+              ? { textAlign: "left", paddingLeft: `calc(50% - ${grey.length / 2}ch)` }
               : undefined
           }
           onChange={(e) => {

@@ -84,18 +84,11 @@ function tempoProblem(typed: string): string | undefined {
 }
 
 export const MAX_SETS = 20;
-export const COUNT_HINT = `Type 1 to ${MAX_SETS} sets`;
 
 export const fieldsOf = (x: ProgramExercise): Field[] =>
   ORDER.filter(
     (f) =>
       TYPES[x.type].always.includes(f) || (TYPES[x.type].extra.includes(f) && x.added.includes(f)),
-  );
-
-/** Every set asks for the same, in the fields that show. */
-export const allSame = (x: ProgramExercise): boolean =>
-  x.sets.every(
-    (s) => s.type === "normal" && fieldsOf(x).every((f) => (s[f] ?? "") === (x.sets[0]?.[f] ?? "")),
   );
 
 /** The sets in the order they are done, those in a row that ask for the same put together. */
@@ -225,15 +218,6 @@ export function fieldProblem(field: Field, typed: string, unit: WeightUnit): str
   }
 }
 
-/** The number of sets, as it is kept; null when it can't be read. */
-export function readCount(typed: string): string | null {
-  const n = Number(typed);
-  return typed.trim() !== "" && Number.isInteger(n) && n >= 1 && n <= MAX_SETS ? String(n) : null;
-}
-export function countProblem(typed: string): string | undefined {
-  return typed.trim() === "" || readCount(typed) !== null ? undefined : COUNT_HINT;
-}
-
 /** What was typed in a field, as it is kept; null when it can't be read. */
 export function readField(field: Field, typed: string, unit: WeightUnit): string | null {
   const text = typed.trim().toLowerCase();
@@ -253,17 +237,6 @@ export function readField(field: Field, typed: string, unit: WeightUnit): string
     case "rest":
       return readTime(text);
   }
-}
-
-/** The number of sets, changed: the new ones are like the last. */
-export function withCount(sets: ProgramSet[], count: number): ProgramSet[] {
-  const last = sets.at(-1);
-  if (!last || count <= sets.length) return sets.slice(0, count);
-  const next = Math.max(...sets.map((s) => s.id)) + 1;
-  return [
-    ...sets,
-    ...Array.from({ length: count - sets.length }, (_, i) => ({ ...last, id: next + i })),
-  ];
 }
 
 const example = (
