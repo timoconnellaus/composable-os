@@ -1,6 +1,6 @@
 // The exercises in order. A line down the side ties those done together; cards drag to move or join.
 import { cn } from "@composable-os/ui/lib/utils";
-import { DumbbellIcon } from "lucide-react";
+import { DumbbellIcon, Link2Icon } from "lucide-react";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { useDrag } from "./drag.ts";
 import { type CardAction, ExerciseCard, StillCard } from "./exercise-card.tsx";
@@ -82,18 +82,24 @@ export function ExerciseList({
           onPointerDown={ghost ? undefined : (e) => onPointerDown(e, x.name)}
           className={cn(
             "relative transition-opacity duration-150",
-            rows.length > 0 && (i === 0 ? "mt-6" : "mt-2"),
+            rows.length > 0 && (i === 0 ? "mt-6" : "-mt-px"),
             !ghost && x.name === drag?.name && "opacity-40",
           )}
         >
           {tied ? <Tie first={i === 0} faint={!ghost && drag?.held?.over === x.name} /> : null}
+          {i > 0 ? <Clip /> : null}
           {ghost ? null : (
             <HoldLine hold={drag?.held?.over === x.name ? drag.held.hold : undefined} />
           )}
           {ghost ? (
-            <StillCard exercise={x} />
+            <StillCard exercise={x} place="later" />
           ) : (
-            <ExerciseCard exercise={x} onChange={setExercise} actions={actionsFor(g, x.name)} />
+            <ExerciseCard
+              exercise={x}
+              onChange={setExercise}
+              actions={actionsFor(g, x.name)}
+              place={tied ? (i === 0 ? "first" : "later") : undefined}
+            />
           )}
         </div>,
       );
@@ -104,7 +110,7 @@ export function ExerciseList({
           key={`rest ${group.id}`}
           data-row={`rest ${group.id}`}
           data-rest={group.id}
-          className="relative"
+          className="relative -mt-px"
         >
           <Tie first={false} foot />
           <Rest
@@ -145,7 +151,7 @@ export function ExerciseList({
   );
 }
 
-/** One card's part of the line, up through the gap to the card before it. */
+/** One card's part of the line. */
 function Tie({ first, foot, faint }: { first: boolean; foot?: boolean; faint?: boolean }) {
   return (
     <span
@@ -153,10 +159,24 @@ function Tie({ first, foot, faint }: { first: boolean; foot?: boolean; faint?: b
       className={cn(
         "absolute -left-3 w-1 bg-kind-teal transition-opacity duration-150",
         faint && "opacity-25",
-        first ? "top-0 rounded-t-full" : "-top-2",
-        foot ? "bottom-2 rounded-b-full" : "bottom-0",
+        "inset-y-0",
+        first && "rounded-t-full",
+        foot && "rounded-b-full",
       )}
     />
+  );
+}
+
+/** Holds two cards together where they meet, under the pictures. */
+function Clip() {
+  return (
+    <span
+      aria-hidden
+      data-clip=""
+      className="pointer-events-none absolute top-0 left-9 z-10 grid size-6 -translate-1/2 place-items-center rounded-full bg-kind-teal text-white ring-2 ring-card transition-[opacity,scale] delay-150 duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] starting:scale-75 starting:opacity-0 motion-reduce:starting:scale-100"
+    >
+      <Link2Icon className="size-3.5 rotate-90" />
+    </span>
   );
 }
 
@@ -185,7 +205,7 @@ function Rest({
 }) {
   const uneven = unevenText(exercises);
   return (
-    <div className="flex flex-wrap items-center gap-x-1.5 pt-1 pl-1 text-sm text-muted-foreground">
+    <div className="flex flex-wrap items-center gap-x-1.5 rounded-b-xl border border-border bg-muted px-4 py-1.5 text-sm text-muted-foreground shadow-xs">
       <span>Rest</span>
       <NumberField
         label={`Rest after each round of ${exercises.map((x) => x.name).join(" and ")}`}
@@ -195,7 +215,7 @@ function Rest({
         problem={(typed) => fieldProblem("rest", typed, "kg")}
         read={(typed) => readField("rest", typed, "kg")}
         onChange={onRest}
-        className="h-8 w-16 bg-muted px-1 text-foreground md:text-sm"
+        className="h-8 w-16 bg-card px-1 text-foreground md:text-sm"
       />
       <span>after each round</span>
       {uneven ? <span className="ml-auto">{uneven}</span> : null}

@@ -9,12 +9,9 @@ const SHOWS_AFTER = 120;
 
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-const settle = (el: HTMLElement) =>
+const settle = (el: HTMLElement, from: string) =>
   el.animate(
-    [
-      calm() ? { opacity: 0 } : { opacity: 0, transform: "translateY(-8px) scale(0.97)" },
-      { opacity: 1, transform: "none" },
-    ],
+    [calm() ? { opacity: 0 } : { opacity: 0, transform: from }, { opacity: 1, transform: "none" }],
     { duration: 200, easing: EASE_OUT },
   );
 
@@ -48,7 +45,9 @@ export function useGlide(
         const from = tops.current.get(key);
         // Its place in the superset was already being shown, so it is simply there.
         if (key === dropped && shown) continue;
-        if (key === dropped || from === undefined) settle(el);
+        if (key === dropped) settle(el, "translateY(-8px) scale(0.97)");
+        // What a superset adds slides up against the card it joins.
+        else if (from === undefined) settle(el, "translateY(20px)");
         else {
           const by = from + new DOMMatrix(getComputedStyle(el).transform).f - el.offsetTop;
           if (Math.abs(by) < 1 || calm()) continue;

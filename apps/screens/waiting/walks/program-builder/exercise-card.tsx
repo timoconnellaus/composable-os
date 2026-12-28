@@ -104,6 +104,10 @@ function SetBadge({ type, children }: { type: SetType; children: ReactNode }) {
 const CARD =
   "relative flex flex-col gap-3 rounded-xl border border-border bg-card p-4 text-card-foreground shadow-xs";
 
+/** Where a card stands in a superset, whose cards touch: the first is round at the top only. */
+export type Place = "first" | "later";
+const PLACE: Record<Place, string> = { first: "rounded-b-none", later: "rounded-none" };
+
 /** An exercise's own picture, for now the same for all. Under the pointer it says the card drags. */
 function Picture() {
   return (
@@ -115,9 +119,9 @@ function Picture() {
 }
 
 /** A closed card to look at, for where a dragged one would go. */
-export function StillCard({ exercise }: { exercise: ProgramExercise }) {
+export function StillCard({ exercise, place }: { exercise: ProgramExercise; place: Place }) {
   return (
-    <div className={cn(CARD, "border-dashed border-foreground/40 shadow-none")}>
+    <div className={cn(CARD, PLACE[place], "shadow-none")}>
       <div className="flex items-start gap-3">
         <Picture />
         <div className="min-w-0 flex-1">
@@ -140,18 +144,21 @@ export function ExerciseCard({
   exercise,
   onChange,
   actions,
+  place,
 }: {
   exercise: ProgramExercise;
   onChange: (next: ProgramExercise) => void;
   /** The card's menu. */
   actions: CardAction[];
+  /** Undefined on its own. */
+  place: Place | undefined;
 }) {
   const [open, setOpen] = useState(false);
   const latest = useRef(exercise);
   latest.current = exercise;
   const onNote = (change: Partial<ProgramExercise>) => onChange({ ...latest.current, ...change });
   return (
-    <article aria-label={exercise.name} className={cn(CARD, "group/card")}>
+    <article aria-label={exercise.name} className={cn(CARD, place && PLACE[place], "group/card")}>
       <header className="flex min-h-10 cursor-grab items-start gap-3 select-none">
         <Picture />
         <div className="flex min-h-10 min-w-0 flex-1 flex-col">
@@ -200,7 +207,7 @@ export function ExerciseCard({
           aria-expanded={open}
           aria-label={open ? "Close the sets" : "Open the sets"}
           // Closed, a press anywhere on the card is a press on this.
-          className={cn(!open && "after:absolute after:inset-0 after:rounded-xl")}
+          className={cn(!open && "after:absolute after:inset-0 after:rounded-[inherit]")}
           onClick={() => setOpen(!open)}
         >
           <ChevronDownIcon
