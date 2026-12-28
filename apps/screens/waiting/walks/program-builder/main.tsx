@@ -14,10 +14,10 @@ import {
   WeightUnitContext,
 } from "./context.ts";
 import { EXERCISES, type ProgramExercise } from "./model.ts";
-import { SAMPLES, WORKOUTS } from "./samples.ts";
+import { Program } from "./program.tsx";
+import { LABELS, phasesFrom, SAMPLES, WORKOUTS } from "./samples.ts";
 import { Shortcuts } from "./shortcuts.tsx";
 import { single, superset } from "./supersets.ts";
-import { WeekList } from "./week-list.tsx";
 
 document.documentElement.dataset.brand = "Gym";
 document.documentElement.dataset.theme = "Light";
@@ -60,7 +60,7 @@ const [squat, press, row, deadlift, ...skills] = EXERCISES as [
   ProgramExercise,
   ...ProgramExercise[],
 ];
-const START = inOrder({
+const WEEK = inOrder({
   workouts: WORKOUTS,
   blocks: [
     { id: "strength", workout: "1", name: "Strength", note: "Take your time between sets." },
@@ -75,6 +75,8 @@ const START = inOrder({
     ...SAMPLES.flatMap((s) => s.exercises.map((x) => single(x, s.block.id))),
   ],
 });
+
+const START = phasesFrom(WEEK);
 
 type Done = [on: string, amounts: string, weight?: string];
 /** Made-up times, oldest first: ["2026-12-21", "8 8 6", "57.5"]. */
@@ -153,7 +155,6 @@ const SAM: Person = {
 
 function Page() {
   const [size, setSize] = useState({ width: innerWidth, height: innerHeight });
-  const [week, setWeek] = useState(START);
   const [person, setPerson] = useState(SAM);
   const onCurrent = (progression: string, level?: LevelRef) =>
     setPerson((all) => {
@@ -175,7 +176,7 @@ function Page() {
           <main className="min-h-0 flex-1 overflow-auto p-8 phone:p-4">
             <h1 className="mx-auto mb-4 max-w-2xl text-xl font-semibold">Program for Sam</h1>
             <PersonContext value={{ person, onCurrent }}>
-              <WeekList week={week} onWeek={setWeek} />
+              <Program start={START} gymLabels={LABELS} />
             </PersonContext>
           </main>
         </ChromeShell>

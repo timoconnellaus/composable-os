@@ -1,6 +1,7 @@
 // A made-up week, with a block of each block type to look at.
-import type { Block, Workout } from "./blocks.ts";
+import { type Block, copyOfWeek, onlyWorkout, type Week, type Workout } from "./blocks.ts";
 import { type ExerciseType, example, type ProgramExercise } from "./model.ts";
+import type { Phase, PhaseLabel } from "./phases.ts";
 
 const one = (name: string, type: ExerciseType, amount: string, weight = ""): ProgramExercise => ({
   ...example(name, ["Down", "Up"], weight, ""),
@@ -85,3 +86,31 @@ export const SAMPLES: { block: Block; exercises: ProgramExercise[] }[] = [
     exercises: [one("Sit-up", "reps", "")],
   },
 ];
+
+/** What a new gym starts with. */
+export const LABELS: PhaseLabel[] = [
+  { id: "base", name: "Base", colour: "sky" },
+  { id: "build", name: "Build", colour: "emerald" },
+  { id: "peak", name: "Peak", colour: "violet" },
+  { id: "deload", name: "Deload", colour: "amber" },
+  { id: "test", name: "Test", colour: "rose" },
+];
+
+/** Eight weeks, the last of Build made different. */
+export function phasesFrom(week: Week): Phase[] {
+  const only = (id: string) => copyOfWeek(onlyWorkout(week, id));
+  const later = copyOfWeek(week);
+  return [
+    {
+      id: "base",
+      label: "base",
+      weeks: [{ id: "w1", own: week }, { id: "w2" }, { id: "w3" }, { id: "w4" }],
+    },
+    {
+      id: "build",
+      label: "build",
+      weeks: [{ id: "w5", own: later }, { id: "w6" }, { id: "w7", own: only("2") }],
+    },
+    { id: "deload", label: "deload", weeks: [{ id: "w8", own: only("1") }] },
+  ];
+}

@@ -1,0 +1,232 @@
+// The whole of the builder's page: the phases across the top, and the workouts of the week that is shown.
+import { Button } from "@composable-os/ui/components/button";
+import { toast } from "@composable-os/ui/components/sonner";
+import { useState } from "react";
+import { copyOfWeek, type Week } from "./blocks.ts";
+import { type CardAction, CardMenu } from "./exercise-card.tsx";
+import { NewLabel } from "./new-label.tsx";
+import { leaveToast } from "./notes.tsx";
+import { PhaseStrip } from "./phase-strip.tsx";
+import {
+  type ChangePhases,
+  copyOfPhase,
+  movePhase,
+  newPhase,
+  type Phase,
+  type PhaseLabel,
+  weeksOf,
+  weeksText,
+  withLabel,
+  withLength,
+  withoutWeek,
+  withWeek,
+  withWeeksAt,
+} from "./phases.ts";
+import { ReadWeek } from "./read-week.tsx";
+import { WeekList } from "./week-list.tsx";
+
+export function Program({ start, gymLabels }: { start: Phase[]; gymLabels: PhaseLabel[] }) {
+  const [phases, setPhases] = useState(start);
+  const [labels, setLabels] = useState(gymLabels);
+  const [labelling, setLabelling] = useState<string>();
+  const [picked, setPicked] = useState<string>();
+  const [open, setOpen] = useState(() =>
+    (start[0]?.weeks[0]?.own?.workouts ?? []).slice(0, 1).map((w) => w.id),
+  );
+  const change: ChangePhases = setPhases;
+  const weeks = weeksOf(phases);
+  const shown = weeks.find((w) => w.id === picked) ?? weeks[0];
+  if (!shown) return null;
+
+  const undo = (label: string, back: (now: Phase[]) => Phase[]) =>
+    toast(label, {
+      action: {
+        label: "Undo",
+        onClick: () => {
+          leaveToast();
+          change(back);
+        },
+      },
+    });
+  const nameOf = (p: Phase) =>
+    labels.find((l) => l.id === p.label)?.name ?? `Phase ${phases.indexOf(p) + 1}`;
+  const setLength = (phase: Phase, length: number) => {
+    const gone = phase.weeks.slice(length);
+    change((now) => withLength(now, phase.id, length));
+    // A repeat comes back with one more week.
+    if (gone.some((w) => w.own))
+      undo("Week removed", (now) => withWeeksAt(now, phase.id, length, gone));
+  };
+  const addPhase = (phase: Phase, at: number) => {
+    change((now) => now.toSpliced(at, 0, phase));
+    setPicked(phase.weeks[0]?.id);
+  };
+  const phaseActions = (phase: Phase, i: number): CardAction[] => [
+    ...(i > 0
+      ? [{ label: "Move left", onSelect: () => change((p) => movePhase(p, phase.id, i - 1)) }]
+      : []),
+    ...(i < phases.length - 1
+      ? [{ label: "Move right", onSelect: () => change((p) => movePhase(p, phase.id, i + 2)) }]
+      : []),
+    { label: "Duplicate phase", onSelect: () => addPhase(copyOfPhase(phase), i + 1) },
+    ...(phases.length > 1
+      ? [
+          {
+            label: "Remove phase",
+            onSelect: () => {
+              change((now) => now.filter((p) => p.id !== phase.id));
+              undo(`${nameOf(phase)} removed`, (now) => now.toSpliced(i, 0, phase));
+            },
+          },
+        ]
+      : []),
+  ];
+  const last = phases.at(-1);
+  const adding: CardAction[] = [
+    ...(last
+      ? [
+          {
+            label: `Add a week to ${nameOf(last)}`,
+            onSelect: () => {
+              const added = { id: crypto.randomUUID() };
+              change((now) => withWeeksAt(now, last.id, last.weeks.length, [added]));
+              setPicked(added.id);
+            },
+          },
+        ]
+      : []),
+    {
+      label: "Add a phase",
+      onSelect: () => {
+        const added = newPhase();
+        addPhase(added, phases.length);
+        setOpen((now) => [
+          ...now,
+          ...added.weeks.flatMap((w) => w.own?.workouts ?? []).map((w) => w.id),
+        ]);
+      },
+    },
+  ];
+
+  const { number, repeats, repeatedIn, phase, week } = shown;
+  const [first] = phase.weeks;
+  const firstNumber = weeks.find((w) => w.id === first?.id)?.number;
+  const setOwn = (own: Week | undefined) =>
+    change((now) => withWeek(now, shown.id, (w) => ({ ...w, own })));
+  const weekActions: CardAction[] = [
+    ...(!repeats && first?.id !== shown.id
+      ? [
+          {
+            label: `Repeat week ${firstNumber} again`,
+            onSelect: () => {
+              setOwn(undefined);
+              undo(`Week ${number} repeats week ${firstNumber}`, (now) =>
+                withWeek(now, shown.id, (w) => ({ ...w, own: week })),
+              );
+            },
+          },
+        ]
+      : []),
+    ...(weeks.length > 1
+      ? [
+          {
+            label: "Remove week",
+            onSelect: () => {
+              const at = phases.indexOf(phase);
+              const beside = weeks[weeks.indexOf(shown) + 1] ?? weeks[weeks.indexOf(shown) - 1];
+              change((now) => withoutWeek(now, shown.id));
+              setPicked(beside?.id);
+              undo(`Week ${number} removed`, (now) => putBack(now, phase, at, shown.id));
+            },
+          },
+        ]
+      : []),
+  ];
+  return (
+    <>
+      <div className="mx-auto mb-6 max-w-2xl">
+        <div className="-mx-5 phone:-mx-3">
+          <PhaseStrip
+            phases={phases}
+            weeks={weeks}
+            labels={labels}
+            shown={shown.id}
+            onShow={setPicked}
+            onLabel={(id, label) => change((now) => withLabel(now, id, label))}
+            onNewLabel={setLabelling}
+            onLength={setLength}
+            onMove={(id, before) => change((now) => movePhase(now, id, before))}
+            actionsFor={phaseActions}
+            adding={adding}
+          />
+        </div>
+        <div className="mt-4 flex min-h-9 flex-wrap items-center gap-x-3 gap-y-2">
+          <h2 aria-live="polite" className="text-lg font-semibold">
+            {repeats ? `Week ${number} repeats week ${repeats.number}` : `Week ${number}`}
+          </h2>
+          {repeatedIn.length > 0 ? (
+            <p className="text-muted-foreground">Repeats in {weeksText(repeatedIn)}</p>
+          ) : null}
+          {repeats ? (
+            <span className="flex flex-wrap gap-2">
+              <Button variant="outline" size="sm" onClick={() => setPicked(repeats.id)}>
+                Edit week {repeats.number}
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => setOwn(copyOfWeek(week))}>
+                Make week {number} different
+              </Button>
+            </span>
+          ) : null}
+          {weekActions.length > 0 ? (
+            <CardMenu actions={weekActions} className="mr-9 ml-auto phone:mr-0" />
+          ) : null}
+        </div>
+      </div>
+      {repeats ? (
+        <ReadWeek key={shown.id} week={week} />
+      ) : (
+        <WeekList
+          key={shown.id}
+          week={week}
+          open={open}
+          onOpen={setOpen}
+          onWeek={(next) =>
+            change((now) =>
+              withWeek(now, shown.id, (w) => (w.own ? { ...w, own: next(w.own) } : w)),
+            )
+          }
+        />
+      )}
+      {labelling ? (
+        <NewLabel
+          taken={labels.map((l) => l.name)}
+          onClose={() => setLabelling(undefined)}
+          onAdd={(label) => {
+            setLabels((all) => [...all, label]);
+            change((now) => withLabel(now, labelling, label.id));
+            setLabelling(undefined);
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/** The removed week where it stood, in its phase or, if that went with it, in the phase again. */
+function putBack(now: Phase[], phase: Phase, at: number, id: string): Phase[] {
+  const i = phase.weeks.findIndex((w) => w.id === id);
+  const week = phase.weeks[i];
+  if (!week) return now;
+  if (!now.some((p) => p.id === phase.id)) return now.toSpliced(at, 0, phase);
+  if (i > 0) return withWeeksAt(now, phase.id, i, [week]);
+  // The next week took over what this one had, as it is by now, unless it had its own.
+  const next = phase.weeks[1];
+  const kept = now.find((p) => p.id === phase.id)?.weeks.find((w) => w.id === next?.id);
+  const own = next?.own ? week.own : (kept?.own ?? week.own);
+  return withWeeksAt(
+    next && !next.own ? withWeek(now, next.id, (w) => ({ ...w, own: undefined })) : now,
+    phase.id,
+    0,
+    [{ ...week, own }],
+  );
+}

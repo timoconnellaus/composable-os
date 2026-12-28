@@ -72,7 +72,7 @@ export function WorkoutHeading({
   );
 }
 
-function BlockLine({ week, block, letter }: { week: Week; block: Block; letter: string }) {
+export function BlockLine({ week, block, letter }: { week: Week; block: Block; letter: string }) {
   const type = typeText(block);
   // Those done together have a plus between them.
   const names = week.groups

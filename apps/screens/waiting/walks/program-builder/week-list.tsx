@@ -3,14 +3,7 @@ import { Button } from "@composable-os/ui/components/button";
 import { toast } from "@composable-os/ui/components/sonner";
 import { cn } from "@composable-os/ui/lib/utils";
 import { DumbbellIcon, PlusIcon } from "lucide-react";
-import {
-  type CSSProperties,
-  cloneElement,
-  type ReactElement,
-  type ReactNode,
-  useRef,
-  useState,
-} from "react";
+import { type CSSProperties, cloneElement, type ReactElement, type ReactNode, useRef } from "react";
 import { AnyExercise } from "./any-exercise.tsx";
 import { BlockHeading } from "./block-heading.tsx";
 import { BlockStrip } from "./block-strip.tsx";
@@ -58,11 +51,21 @@ interface Standing {
   round: Round | undefined;
 }
 
-export function WeekList({ week, onWeek }: { week: Week; onWeek: ChangeWeek }) {
+export function WeekList({
+  week,
+  onWeek,
+  open,
+  onOpen,
+}: {
+  week: Week;
+  onWeek: ChangeWeek;
+  /** The workouts that are open. */
+  open: string[];
+  onOpen: (change: (now: string[]) => string[]) => void;
+}) {
   const { workouts, blocks, groups } = week;
-  const [open, setOpen] = useState(() => workouts.slice(0, 1).map((w) => w.id));
   const openWorkout = (id: string, to: boolean) =>
-    setOpen((now) => [...now.filter((o) => o !== id), ...(to ? [id] : [])]);
+    onOpen((now) => [...now.filter((o) => o !== id), ...(to ? [id] : [])]);
   const onGroups = (change: (groups: Group[]) => Group[]) =>
     onWeek((now) => ({ ...now, groups: change(now.groups) }));
   const list = useRef<HTMLElement>(null);

@@ -185,9 +185,8 @@ function copyOfExercise(x: ProgramExercise): ProgramExercise {
   };
 }
 
-/** The same workout again, under keys of its own. */
-export function copyOfWorkout(week: Week, id: string): Week {
-  const { workouts, blocks, groups } = onlyWorkout(week, id);
+/** The same workouts again, under keys of their own. */
+export function copyOfWeek({ workouts, blocks, groups }: Week): Week {
   const ids = new Map<string, string>();
   const fresh = (old: string) => {
     const known = ids.get(old) ?? crypto.randomUUID();
@@ -195,7 +194,7 @@ export function copyOfWorkout(week: Week, id: string): Week {
     return known;
   };
   return {
-    workouts: workouts.map((w) => ({ ...w, id: fresh(w.id), name: w.name && `${w.name} copy` })),
+    workouts: workouts.map((w) => ({ ...w, id: fresh(w.id) })),
     blocks: blocks.map((b) => ({ ...b, id: fresh(b.id), workout: fresh(b.workout) })),
     groups: groups.map((g) => ({
       ...g,
@@ -204,6 +203,14 @@ export function copyOfWorkout(week: Week, id: string): Week {
       exercises: g.exercises.map(copyOfExercise),
       ...(g.was ? { was: { ...g.was, id: fresh(g.was.id) } } : {}),
     })),
+  };
+}
+
+export function copyOfWorkout(week: Week, id: string): Week {
+  const copy = copyOfWeek(onlyWorkout(week, id));
+  return {
+    ...copy,
+    workouts: copy.workouts.map((w) => ({ ...w, name: w.name && `${w.name} copy` })),
   };
 }
 
