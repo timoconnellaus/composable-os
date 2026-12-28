@@ -1,7 +1,7 @@
 // A week's workouts in order, the blocks in each and the exercises in those. Blocks and groups are one list each, workout by workout.
 import type { BlockSettings, BlockType } from "./block-types.ts";
 import { type ProgramExercise, pastKey, sourceKey } from "./model.ts";
-import { type Group, single } from "./supersets.ts";
+import { type Group, join, single } from "./supersets.ts";
 
 export interface Workout {
   id: string;
@@ -171,7 +171,7 @@ export function newWorkout(): Week {
   return { workouts: [{ id, name: "" }], blocks: [newBlock(id)], groups: [] };
 }
 
-function copyOfExercise(x: ProgramExercise): ProgramExercise {
+export function copyOfExercise(x: ProgramExercise): ProgramExercise {
   const levels = x.levels?.map(copyOfExercise);
   const pick = levels?.[x.levels?.findIndex((l) => l.key === x.pick) ?? -1]?.key;
   return {
@@ -222,18 +222,15 @@ export function withGroup(week: Week, group: Group, at: number): Week {
   return inOrder({ ...week, groups: [...others, ...own.toSpliced(at, 0, group)] });
 }
 
-/** A new one at the end of a block, to be named. */
-export const withNew = (week: Week, block: string): Week => {
-  const exercise: ProgramExercise = {
-    key: crypto.randomUUID(),
-    name: "",
-    type: week.blocks.find((b) => b.id === block)?.type ? "reps" : "weight-reps",
-    moves: ["Down", "Up"],
-    added: [],
-    sets: [1, 2, 3].map((id) => ({ id, type: "normal", weight: "", reps: "" })),
-  };
-  return withGroup(week, single(exercise, block), week.groups.length);
-};
+/** A new one at the end of a block, or of the superset that one is in. */
+export function withNew(week: Week, block: string, x: ProgramExercise, beside?: string): Week {
+  const added = withGroup(week, single(x, block), week.groups.length);
+  const last = beside && groupOf(week.groups, beside)?.exercises.at(-1);
+  return last ? { ...added, groups: join(added.groups, x.key, last.key, "after") } : added;
+}
+
+export const groupOf = (groups: Group[], key: string) =>
+  groups.find((g) => g.exercises.some((x) => x.key === key));
 
 /** Puts back an exercise that was removed, into its superset if that is still there. */
 export function withBack(

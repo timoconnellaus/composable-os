@@ -72,7 +72,7 @@ export const joinableInLevels = (groups: Group[], key: string) =>
           if (l.parts?.as !== "superset") return [l];
           return inLevel(l).some((x) => x.key === key) ? [] : inLevel(l);
         })
-        .filter((x) => x.name && !holds(x, key));
+        .filter((x) => !holds(x, key));
 
 const changeLevels = (
   groups: Group[],

@@ -58,7 +58,6 @@ import {
   tempoExample,
   withRounds,
 } from "./model.ts";
-import { NameInput } from "./name-input.tsx";
 import { AddNote, ClinicianNotes, CoachNote, leaveToast, NoteIcon } from "./notes.tsx";
 import { NumberField } from "./number-field.tsx";
 import { Best, LastTime, useLastTime } from "./person.tsx";
@@ -182,10 +181,7 @@ export function ExerciseCard({
   const onNote = (change: Partial<ProgramExercise>) => onChange({ ...latest.current, ...change });
   const inRound = useContext(RoundContext);
   return (
-    <article
-      aria-label={exercise.name || "New exercise"}
-      className={cn(CARD, place && PLACE[place], "group/card")}
-    >
+    <article aria-label={exercise.name} className={cn(CARD, place && PLACE[place], "group/card")}>
       {tabs}
       <header className="flex min-h-10 cursor-grab items-start gap-3 select-none">
         <Picture />
@@ -193,17 +189,9 @@ export function ExerciseCard({
           {/* As tall as the picture, open or closed, so nothing here moves. */}
           <div className="flex min-h-10 flex-wrap items-center gap-x-2">
             {tabs ? null : <BlockNumber number={number} />}
-            {exercise.name ? (
-              <h2 className={tabs ? "sr-only" : "text-lg leading-7 font-semibold"}>
-                {exercise.name}
-              </h2>
-            ) : (
-              <NameInput
-                label="Name of the exercise"
-                example="Name this exercise"
-                onName={(name) => onNote({ name })}
-              />
-            )}
+            <h2 className={tabs ? "sr-only" : "text-lg leading-7 font-semibold"}>
+              {exercise.name}
+            </h2>
             <TypeMenu
               type={exercise.type}
               onType={(type) => onChange({ ...exercise, type })}
@@ -271,11 +259,11 @@ export function CardMenu({ actions, className }: { actions: CardAction[]; classN
       <DropdownMenuContent
         align="end"
         onCloseAutoFocus={(e) => {
-          // What was just added is named next, so the keys go there and not back to the menu.
-          const name = document.querySelector<HTMLElement>("[data-names-new]");
-          if (!name) return;
+          // A box to add from takes the keys, so they go there and not back to the menu.
+          const box = document.querySelector<HTMLElement>("[data-add-box]");
+          if (!box) return;
           e.preventDefault();
-          name.focus();
+          box.focus();
         }}
       >
         {actions.map((a) => (

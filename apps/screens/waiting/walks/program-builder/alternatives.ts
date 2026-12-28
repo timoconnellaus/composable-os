@@ -31,13 +31,14 @@ export function withAlternatives(x: ProgramExercise, all: ProgramExercise[]): Pr
 }
 
 /** With one more. It starts with the main one's sets, but another exercise needs another weight. */
-export function withAlternative(x: ProgramExercise): ProgramExercise {
+export function withAlternative(x: ProgramExercise, added: ProgramExercise): ProgramExercise {
   const all = alternativesOf(x) ?? [ownExercise(x, crypto.randomUUID())];
-  const { type, moves, added, sets, rounds } = all[0];
+  const { sets, rounds } = all[0];
   return withAlternatives(x, [
     ...all,
     {
-      ...{ key: crypto.randomUUID(), name: "", type, moves, added },
+      ...added,
+      added: all[0].added,
       sets: sets.map((s) => (s.weight ? { ...s, weight: "" } : s)),
       ...(rounds ? { rounds: rounds.map((r) => ({ ...r, weight: "" })) } : {}),
     },

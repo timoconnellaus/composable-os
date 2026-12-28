@@ -3,7 +3,15 @@ import { Button } from "@composable-os/ui/components/button";
 import { toast } from "@composable-os/ui/components/sonner";
 import { cn } from "@composable-os/ui/lib/utils";
 import { DumbbellIcon, PlusIcon } from "lucide-react";
-import { type CSSProperties, cloneElement, type ReactElement, type ReactNode, useRef } from "react";
+import {
+  type CSSProperties,
+  cloneElement,
+  type ReactElement,
+  type ReactNode,
+  useRef,
+  useState,
+} from "react";
+import { AddBox } from "./add-box.tsx";
 import { AnyExercise } from "./any-exercise.tsx";
 import { BlockHeading } from "./block-heading.tsx";
 import { BlockStrip } from "./block-strip.tsx";
@@ -68,6 +76,17 @@ export function WeekList({
     onOpen((now) => [...now.filter((o) => o !== id), ...(to ? [id] : [])]);
   const onGroups = (change: (groups: Group[]) => Group[]) =>
     onWeek((now) => ({ ...now, groups: change(now.groups) }));
+  /** Where the box to add from is: at the end of a block, or under an exercise to go with it. */
+  const [adding, setAdding] = useState<{ block: string; beside?: string }>();
+  const adder = (label: string, { block, beside }: NonNullable<typeof adding>) => (
+    <AddBox
+      label={label}
+      newType={blocks.find((b) => b.id === block)?.type ? "reps" : "weight-reps"}
+      progressions
+      onAdd={(x) => onWeek((now) => withNew(now, block, x, beside))}
+      onClose={() => setAdding(undefined)}
+    />
+  );
   const list = useRef<HTMLElement>(null);
   const { drag, onPointerDown } = useDrag(
     list,
@@ -172,10 +191,15 @@ export function WeekList({
       : [];
   };
   const togetherActions = (group: Group, g: number, key: string): CardAction[] => {
+    const addTo = {
+      label: "Add to superset",
+      onSelect: () => setAdding({ block: group.block, beside: key }),
+    };
     if (group.exercises.length > 1) {
       // The first comes out above the rest, any other below them.
       const before = group.exercises[0]?.key === key ? g : g + 1;
       return [
+        addTo,
         {
           label: "Take out of superset",
           onSelect: () => onGroups((all) => moveOut(all, key, before, group.block)),
@@ -200,6 +224,7 @@ export function WeekList({
         label: `Superset with ${below.name}`,
         onSelect: () => onGroups((all) => join(all, key, below.key, "before")),
       },
+      { ...addTo, label: "Superset with a new exercise" },
     ].filter((a) => !!a);
   };
 
@@ -300,6 +325,12 @@ export function WeekList({
           />
         </div>,
       );
+    if (adding?.beside && group.exercises.some((x) => x.key === adding.beside))
+      rows.push(
+        <div key="add beside" data-row="add beside" className="mt-2">
+          {adder("Add to superset", adding)}
+        </div>,
+      );
   };
   const addBlock = (block: Block, i: number) => {
     const faint = movesWith(block.id) && "opacity-40";
@@ -350,15 +381,20 @@ export function WeekList({
         data-block-end={block.id}
         className={cn("mt-2 transition-opacity duration-150", faint)}
       >
-        <Button
-          variant="ghost"
-          size="sm"
-          className="font-normal text-muted-foreground"
-          onClick={() => onWeek((now) => withNew(now, block.id))}
-        >
-          <PlusIcon aria-hidden />
-          Add exercise
-        </Button>
+        {adding?.block === block.id && !adding.beside ? (
+          adder("Add exercise", adding)
+        ) : (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="font-normal text-muted-foreground"
+            data-adds=""
+            onClick={() => setAdding({ block: block.id })}
+          >
+            <PlusIcon aria-hidden />
+            Add exercise
+          </Button>
+        )}
       </div>,
     );
   };

@@ -1,0 +1,271 @@
+// The box an exercise is added from, where the exercise will go: type a few letters, pick one. It
+// stays open for the next. Escape goes on to the sets of the first one added; a press elsewhere closes it.
+import { Input } from "@composable-os/ui/components/input";
+import { Popover, PopoverAnchor, PopoverContent } from "@composable-os/ui/components/popover";
+import { cn } from "@composable-os/ui/lib/utils";
+import { PlusIcon, SearchIcon, StethoscopeIcon } from "lucide-react";
+import { type KeyboardEvent, useContext, useEffect, useId, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { fromLibrary, isNamed, LibraryContext, type LibraryItem, search } from "./library.ts";
+import { type ExerciseType, type ProgramExercise, TYPES } from "./model.ts";
+import { Steps } from "./steps.tsx";
+
+/** Opens an exercise's card and goes to its first number. */
+export function openCard(key: string) {
+  const card = document.querySelector(`[data-exercise="${key}"]`);
+  const button = card?.querySelector<HTMLElement>("[data-opens-card][aria-expanded]");
+  if (button?.ariaExpanded === "false") flushSync(() => button.click());
+  (card?.querySelector<HTMLElement>("input[data-field]") ?? button)?.focus();
+}
+
+export function AddBox({
+  label,
+  newType = "weight-reps",
+  progressions = false,
+  onAdd,
+  onClose,
+  onSets = openCard,
+  className,
+}: {
+  label: string;
+  /** The type of one that is new to the library. */
+  newType?: ExerciseType;
+  /** Whether a whole progression can go here. */
+  progressions?: boolean;
+  onAdd: (exercise: ProgramExercise) => void;
+  onClose: () => void;
+  /** On to the sets of the first one that was added. */
+  onSets?: (key: string) => void;
+  className?: string;
+}) {
+  const { library, onCreate } = useContext(LibraryContext);
+  const [typed, setTyped] = useState("");
+  const [lit, setLit] = useState({ row: 0, type: 0 });
+  const id = useId();
+  const first = useRef<string>(undefined);
+  const pressing = useRef(false);
+  const input = useRef<HTMLInputElement>(null);
+
+  const name = typed.trim().replace(/^./, (c) => c.toUpperCase());
+  const found = search(library, typed).filter((x) => progressions || !x.progression);
+  const created: LibraryItem | undefined =
+    name && !found.some((x) => !x.progression && isNamed(x, name))
+      ? { name, types: [newType], moves: ["Down", "Up"] }
+      : undefined;
+  const rows = created ? [...found, created] : found;
+  const optionId = (row: number, type: number) => `${id}-${row}-${type}`;
+
+  useEffect(() => {
+    const down = () => {
+      pressing.current = true;
+    };
+    const up = () => {
+      pressing.current = false;
+    };
+    addEventListener("pointerdown", down, true);
+    addEventListener("pointerup", up, true);
+    return () => {
+      removeEventListener("pointerdown", down, true);
+      removeEventListener("pointerup", up, true);
+    };
+  }, []);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the one the keys are on is what changes
+  useEffect(() => {
+    document.getElementById(optionId(lit.row, lit.type))?.scrollIntoView({ block: "nearest" });
+  }, [lit]);
+
+  const type = (text: string) => {
+    setTyped(text);
+    setLit({ row: 0, type: 0 });
+  };
+  const add = (item: LibraryItem | undefined, at = 0) => {
+    if (!item) return;
+    if (item === created) onCreate(item);
+    const exercise = fromLibrary(item, item.types[at] ?? item.types[0]);
+    first.current ??= exercise.key;
+    onAdd(exercise);
+    type("");
+    input.current?.focus();
+  };
+  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    const types = rows[lit.row]?.types.length ?? 0;
+    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    const { selectionStart, value } = e.currentTarget;
+    if (e.key === "Enter") add(rows[lit.row], lit.type);
+    else if (e.key === "Escape") {
+      if (typed) type("");
+      else {
+        const place = e.currentTarget.closest("[data-row]");
+        flushSync(onClose);
+        if (first.current) onSets(first.current);
+        // Back to the button that the box took the place of.
+        else place?.querySelector<HTMLElement>("[data-adds], button")?.focus();
+      }
+    } else if (step && rows.length > 0)
+      setLit({ row: (lit.row + step + rows.length) % rows.length, type: 0 });
+    // Past the end of what was typed, the arrows go along the types.
+    else if (e.key === "ArrowRight" && selectionStart === value.length && lit.type < types - 1)
+      setLit({ ...lit, type: lit.type + 1 });
+    else if (e.key === "ArrowLeft" && lit.type > 0) setLit({ ...lit, type: lit.type - 1 });
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
+  return (
+    <Popover open={rows.length > 0}>
+      <PopoverAnchor asChild>
+        <div className={cn("relative z-10 w-full max-w-md", className)}>
+          <SearchIcon
+            aria-hidden
+            className="pointer-events-none absolute top-2 left-2.5 size-4 text-muted-foreground pointer-coarse:top-3.5"
+          />
+          <Input
+            ref={input}
+            autoFocus
+            data-add-box=""
+            role="combobox"
+            aria-label={label}
+            aria-expanded={rows.length > 0}
+            aria-controls={id}
+            aria-autocomplete="list"
+            aria-activedescendant={rows.length > 0 ? optionId(lit.row, lit.type) : undefined}
+            autoComplete="off"
+            placeholder={label}
+            value={typed}
+            onChange={(e) => type(e.target.value)}
+            onKeyDown={onKeyDown}
+            onBlur={(e) => {
+              // The menu it was opened from holds on to the keys until it has gone, and another window isn't a press elsewhere.
+              const to = e.relatedTarget;
+              if (to?.closest("[role=menu]") || document.activeElement === e.target) return;
+              // It goes once the press is over, so what is pressed doesn't move from under it.
+              if (pressing.current)
+                addEventListener("pointerup", () => setTimeout(onClose), { once: true });
+              else onClose();
+            }}
+            className="h-8 bg-card pl-8 pointer-coarse:h-11"
+          />
+        </div>
+      </PopoverAnchor>
+      <PopoverContent
+        id={id}
+        role="listbox"
+        aria-label={label}
+        align="start"
+        sideOffset={4}
+        className="flex max-h-80 w-md max-w-[calc(100vw-2rem)] flex-col gap-0 overflow-y-auto p-1 text-sm"
+        onOpenAutoFocus={(e) => e.preventDefault()}
+        onCloseAutoFocus={(e) => e.preventDefault()}
+        onEscapeKeyDown={(e) => e.preventDefault()}
+        onInteractOutside={(e) => e.preventDefault()}
+        // The keys stay in the box.
+        onMouseDown={(e) => e.preventDefault()}
+      >
+        {rows.map((item, row) => (
+          <Row
+            key={`${item.name} ${item === created ? "new" : item.progression ? "levels" : ""}`}
+            item={item}
+            isNew={item === created}
+            lit={row === lit.row ? lit.type : undefined}
+            optionId={(type) => optionId(row, type)}
+            onLit={(type) => setLit({ row, type })}
+            onPick={(type) => add(item, type)}
+          />
+        ))}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function Row({
+  item,
+  isNew,
+  lit,
+  optionId,
+  onLit,
+  onPick,
+}: {
+  item: LibraryItem;
+  isNew: boolean;
+  /** Which of its types the keys are on. */
+  lit: number | undefined;
+  optionId: (type: number) => string;
+  onLit: (type: number) => void;
+  onPick: (type: number) => void;
+}) {
+  const { name, types, progression, clinicianNotes } = item;
+  const levels = progression?.levels?.length;
+  const several = types.length > 1;
+  const about = levels ? `progression, ${levels} levels` : TYPES[types[0]].name;
+  return (
+    // biome-ignore lint/a11y/useKeyWithClickEvents: the keys are the box's
+    // biome-ignore lint/a11y/noStaticElementInteractions: a press beside the types is one on the first
+    <div
+      {...(several
+        ? { role: "group", "aria-label": name }
+        : {
+            role: "option",
+            id: optionId(0),
+            "aria-label": isNew ? `Create ${name}` : `${name}, ${about}`,
+            "aria-selected": lit !== undefined,
+          })}
+      className={cn(
+        "flex min-h-9 shrink-0 cursor-pointer items-center gap-2 rounded-md px-2 pointer-coarse:min-h-11",
+        lit !== undefined && "bg-accent text-accent-foreground",
+        isNew &&
+          "not-first:mt-1 not-first:border-t not-first:border-border not-first:rounded-t-none",
+      )}
+      onMouseMove={() => lit === undefined && onLit(0)}
+      onClick={() => onPick(0)}
+    >
+      {isNew ? <PlusIcon aria-hidden className="size-4 text-muted-foreground" /> : null}
+      <span className="min-w-0 truncate font-medium">{isNew ? `Create “${name}”` : name}</span>
+      {clinicianNotes ? (
+        <span
+          title={clinicianNotes.map((n) => `${n.text} ${n.by}`).join("\n")}
+          className="grid size-6 shrink-0 place-items-center rounded-full bg-kind-amber/25 text-foreground"
+        >
+          <StethoscopeIcon aria-hidden className="size-3.5" />
+          <span className="sr-only">Clinician note</span>
+        </span>
+      ) : null}
+      <span className="ml-auto flex shrink-0 items-center gap-1 text-muted-foreground">
+        {levels ? (
+          <>
+            <Steps of={levels} at={levels} />
+            {levels} levels
+          </>
+        ) : several ? (
+          types.map((type, i) => (
+            // biome-ignore lint/a11y/useKeyWithClickEvents: the keys are the box's
+            // biome-ignore lint/a11y/useFocusableInteractive: the keys stay in the box
+            <span
+              key={type}
+              id={optionId(i)}
+              role="option"
+              aria-label={`${name}, ${TYPES[type].name}`}
+              aria-selected={lit === i}
+              className={cn(
+                "rounded-md border border-border bg-card px-2 py-0.5",
+                lit === i && "border-foreground bg-foreground text-background",
+              )}
+              onMouseMove={(e) => {
+                e.stopPropagation();
+                if (lit !== i) onLit(i);
+              }}
+              onClick={(e) => {
+                e.stopPropagation();
+                onPick(i);
+              }}
+            >
+              {TYPES[type].name}
+            </span>
+          ))
+        ) : isNew ? null : (
+          TYPES[types[0]].name
+        )}
+      </span>
+    </div>
+  );
+}

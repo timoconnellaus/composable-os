@@ -5,6 +5,7 @@ import { toast } from "@composable-os/ui/components/sonner";
 import { cn } from "@composable-os/ui/lib/utils";
 import { GripVerticalIcon, PlusIcon } from "lucide-react";
 import { type ReactNode, useContext, useRef, useState } from "react";
+import { AddBox, openCard } from "./add-box.tsx";
 import { DragContext, RoundContext } from "./context.ts";
 import {
   BlockNumber,
@@ -21,11 +22,11 @@ import {
   When,
 } from "./exercise-card.tsx";
 import { useGlide } from "./glide.ts";
-import { LevelParts, partActions } from "./level-parts.tsx";
-import type { ProgramExercise } from "./model.ts";
-import { NameInput } from "./name-input.tsx";
+import { LevelParts, partActions, withChoice, withOneMore } from "./level-parts.tsx";
+import type { Parts, ProgramExercise } from "./model.ts";
 import { AddNote, ClinicianNotes, CoachNote, leaveToast, NoteIcon } from "./notes.tsx";
 import { Best, LastTime, LevelPick, PastOfLevel, usePick } from "./person.tsx";
+import { Steps } from "./steps.tsx";
 import { withParts } from "./supersets.ts";
 import { HoldLine } from "./tie.tsx";
 
@@ -75,14 +76,13 @@ export function ProgressionCard({
   useGlide(list, levels.map((l) => l.key).join(), drag?.key);
 
   /** The next hardest, starting with the sets of the one above. */
-  const add = () =>
+  const add = (next: ProgramExercise) =>
     setLevels((all) => {
-      const above = all.at(-1);
-      if (!above) return all;
-      const { type, moves, added, sets, rounds } = above;
-      const asks = { type, moves, added, sets, ...(rounds && { rounds }) };
-      return [...all, { ...asks, key: crypto.randomUUID(), name: "" }];
+      const { added = [], sets = next.sets, rounds } = all.at(-1) ?? {};
+      return [...all, { ...next, added, sets, ...(rounds && { rounds }) }];
     });
+  /** What the box is adding: the next level, or one more to a level. */
+  const [adding, setAdding] = useState<"level" | { to: string; as: Parts["as"] }>();
   const remove = (level: ProgramExercise, i: number) => {
     setLevels((all) => all.filter((l) => l.key !== level.key));
     toast("Level removed", {
@@ -146,7 +146,7 @@ export function ProgressionCard({
                 onPointerDown={(e) => {
                   // The card it is in would be dragged too.
                   e.stopPropagation();
-                  if (level.name) onPointerDown(e, level.key);
+                  onPointerDown(e, level.key);
                 }}
                 className={cn(
                   "relative border-t border-border bg-card transition-opacity duration-150",
@@ -164,6 +164,21 @@ export function ProgressionCard({
                   open={openLevel === level.key}
                   onOpen={(open) => setOpenLevel(open ? level.key : undefined)}
                   onChange={(change) => setLevel(level.key, (l) => ({ ...l, ...change }))}
+                  adder={
+                    typeof adding === "object" && adding.to === level.key ? (
+                      <AddBox
+                        label={adding.as === "superset" ? "Add to superset" : "Add alternative"}
+                        newType={level.type}
+                        onAdd={(x) =>
+                          setLevel(level.key, (l) =>
+                            adding.as === "superset" ? withOneMore(l, x) : withChoice(l, x),
+                          )
+                        }
+                        onClose={() => setAdding(undefined)}
+                        onSets={(key) => openCard(adding.as === "superset" ? key : level.key)}
+                      />
+                    ) : null
+                  }
                   parts={
                     level.parts || joining === level.key ? (
                       <LevelParts
@@ -181,8 +196,8 @@ export function ProgressionCard({
                     />
                   }
                   actions={[
-                    ...partActions(level, (change) => setLevel(level.key, change)),
-                    ...(level.name && !level.parts
+                    ...partActions(level, (as) => setAdding({ to: level.key, as })),
+                    ...(!level.parts
                       ? [{ label: "Take out of progression", onSelect: () => onTakeOut(level.key) }]
                       : []),
                     ...(levels.length > 1
@@ -199,34 +214,29 @@ export function ProgressionCard({
                   <PlusIcon aria-hidden className="size-4" />
                 </span>
               </span>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="-ml-3 font-normal text-muted-foreground after:absolute after:inset-0"
-                onClick={add}
-              >
-                Add level
-              </Button>
+              {adding === "level" ? (
+                <AddBox
+                  label="Add level"
+                  newType={levels.at(-1)?.type}
+                  onAdd={add}
+                  onClose={() => setAdding(undefined)}
+                />
+              ) : (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="-ml-3 font-normal text-muted-foreground after:absolute after:inset-0"
+                  data-adds=""
+                  onClick={() => setAdding("level")}
+                >
+                  Add level
+                </Button>
+              )}
             </div>
           </div>
         ) : null}
       </RoundContext>
     </article>
-  );
-}
-
-/** What marks a progression: a step for each level, rising, filled up to the one picked. */
-function Steps({ of, at }: { of: number; at: number }) {
-  return (
-    <span aria-hidden className="flex h-4 items-end gap-0.5">
-      {Array.from({ length: of }, (_, i) => i + 1).map((step) => (
-        <span
-          key={step}
-          className={cn("w-1 rounded-xs", step <= at ? "bg-foreground" : "bg-foreground/20")}
-          style={{ height: `${30 + (70 * step) / of}%` }}
-        />
-      ))}
-    </span>
   );
 }
 
@@ -241,6 +251,7 @@ function LevelRow({
   picked,
   past,
   parts,
+  adder,
   open: opened,
   onOpen,
   onChange,
@@ -253,6 +264,8 @@ function LevelRow({
   past: ReactNode;
   /** Its exercises, when it is more than one. Each of those opens by itself. */
   parts: ReactNode;
+  /** The box to add one more to it from. */
+  adder: ReactNode;
   open: boolean;
   onOpen: (open: boolean) => void;
   onChange: (change: Partial<ProgramExercise>) => void;
@@ -261,9 +274,8 @@ function LevelRow({
   const latest = useRef<ProgramExercise>(level);
   latest.current = level;
   const open = opened && !parts;
-  const called = level.name || `level ${number}`;
   return (
-    <section aria-label={`Level ${number}${level.name && `, ${level.name}`}`} className="relative">
+    <section aria-label={`Level ${number}, ${level.name}`} className="relative">
       <Path from={number === 1 ? "top-7" : "top-0"} to="bottom-0" />
       <header className="group/level flex cursor-grab items-start gap-3 px-4 py-2 select-none">
         <span className="relative grid h-10 w-10 shrink-0 place-items-center">
@@ -281,18 +293,10 @@ function LevelRow({
           </span>
         </span>
         <div className="flex min-h-10 min-w-0 flex-1 flex-wrap items-center gap-x-3">
-          {level.name ? (
-            <h3 className="font-semibold">
-              {level.name}
-              {picked ? <span className="sr-only">, in this program</span> : null}
-            </h3>
-          ) : (
-            <NameInput
-              label={`Name of level ${number}`}
-              example="Name this level"
-              onName={(name) => onChange({ name })}
-            />
-          )}
+          <h3 className="font-semibold">
+            {level.name}
+            {picked ? <span className="sr-only">, in this program</span> : null}
+          </h3>
           {open ? (
             <TypeMenu type={level.type} onType={(type) => onChange({ type })} />
           ) : parts ? null : (
@@ -310,9 +314,10 @@ function LevelRow({
           {past}
         </div>
         {actions.length > 0 ? <CardMenu actions={actions} className={parts ? "mr-6" : ""} /> : null}
-        {parts ? null : <OpenButton open={open} what={`sets of ${called}`} onOpen={onOpen} />}
+        {parts ? null : <OpenButton open={open} what={`sets of ${level.name}`} onOpen={onOpen} />}
       </header>
       {parts ? <div className="relative pr-4 pb-4 pl-17 phone:pl-4">{parts}</div> : null}
+      {adder ? <div className="relative pr-4 pb-4 pl-17 phone:pl-4">{adder}</div> : null}
       {open ? (
         <div className="flex flex-col gap-3 pr-4 pb-4 pl-17 phone:pl-14">
           {level.note && level.coachNote ? null : (

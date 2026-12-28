@@ -13,6 +13,7 @@ import {
   PersonContext,
   WeightUnitContext,
 } from "./context.ts";
+import { LIBRARY, LibraryContext } from "./library.ts";
 import { EXERCISES, type ProgramExercise } from "./model.ts";
 import { Program } from "./program.tsx";
 import { LABELS, phasesFrom, SAMPLES, WORKOUTS } from "./samples.ts";
@@ -154,6 +155,7 @@ const SAM: Person = {
 };
 
 function Page() {
+  const [library, setLibrary] = useState(LIBRARY);
   const [size, setSize] = useState({ width: innerWidth, height: innerHeight });
   const [person, setPerson] = useState(SAM);
   const onCurrent = (progression: string, level?: LevelRef) =>
@@ -175,7 +177,11 @@ function Page() {
         <ChromeShell chrome={{ ...chrome, width: size.width, height: size.height }}>
           <main className="min-h-0 flex-1 overflow-auto p-8 phone:p-4">
             <PersonContext value={{ person, onCurrent }}>
-              <Program title="Program for Sam" start={START} gymLabels={LABELS} />
+              <LibraryContext
+                value={{ library, onCreate: (item) => setLibrary((all) => [...all, item]) }}
+              >
+                <Program title="Program for Sam" start={START} gymLabels={LABELS} />
+              </LibraryContext>
             </PersonContext>
           </main>
         </ChromeShell>

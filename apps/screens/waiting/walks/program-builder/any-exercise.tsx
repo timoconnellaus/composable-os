@@ -5,7 +5,9 @@ import { toast } from "@composable-os/ui/components/sonner";
 import { Tabs, TabsList, TabsTrigger } from "@composable-os/ui/components/tabs";
 import { cn } from "@composable-os/ui/lib/utils";
 import { PlusIcon } from "lucide-react";
-import { useContext, useRef, useState } from "react";
+import { type ReactNode, useContext, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { AddBox, openCard } from "./add-box.tsx";
 import { alternativesOf, withAlternative, withAlternatives } from "./alternatives.ts";
 import { DragContext } from "./context.ts";
 import { BlockNumber, type CardAction, ExerciseCard, type Place } from "./exercise-card.tsx";
@@ -33,27 +35,42 @@ export function AnyExercise({
   // What stands by the time an Undo is pressed.
   const latest = useRef(exercise);
   latest.current = exercise;
-  const add = () => onChange(withAlternative(latest.current));
+  const [adding, setAdding] = useState(false);
+  const adder = adding ? (
+    <AddBox
+      label="Add alternative"
+      newType={exercise.type}
+      className="w-56"
+      onAdd={(x) => {
+        onChange(withAlternative(latest.current, x));
+        setTab(x.key);
+      }}
+      onClose={() => setAdding(false)}
+      onSets={(key) => {
+        flushSync(() => setTab(key));
+        openCard(exercise.key);
+      }}
+    />
+  ) : null;
   const all = alternativesOf(exercise);
-  if (!all)
+  if (!all && !adder)
     return (
       <ExerciseCard
         {...{ exercise, onChange, place, number, open }}
         onOpen={setOpen}
-        actions={
-          exercise.name ? [...actions, { label: "Add alternative", onSelect: add }] : actions
-        }
+        actions={[...actions, { label: "Add alternative", onSelect: () => setAdding(true) }]}
       />
     );
 
-  // One that was just added shows first, to be named.
-  const shown = all.find((x) => !x.name) ?? all.find((x) => x.key === tab) ?? all[0];
+  // With the first alternative still to be picked, it is the only tab.
+  const tabs = all ?? [exercise];
+  const shown = tabs.find((x) => x.key === tab) ?? tabs[0] ?? exercise;
   const remove = () => {
     const before = latest.current;
     onChange(
       withAlternatives(
         before,
-        all.filter((x) => x !== shown),
+        tabs.filter((x) => x !== shown),
       ),
     );
     toast("Alternative removed", {
@@ -68,14 +85,14 @@ export function AnyExercise({
   };
   return (
     <ExerciseCard
-      key={shown.key}
+      // The box stays the same box while the first one goes in.
+      key={adder ? "adding" : shown.key}
       exercise={shown}
       place={place}
       open={open}
       onOpen={setOpen}
       onChange={(next) => {
-        // Naming a new one keeps it showing.
-        setTab(next.key);
+        if (!all) return onChange(next);
         onChange(
           withAlternatives(
             latest.current,
@@ -83,9 +100,16 @@ export function AnyExercise({
           ),
         );
       }}
-      actions={[...actions, { label: "Remove alternative", onSelect: remove }]}
+      actions={all ? [...actions, { label: "Remove alternative", onSelect: remove }] : actions}
       tabs={
-        <AlternativeTabs number={number} all={all} shown={shown.key} onShow={setTab} onAdd={add} />
+        <AlternativeTabs
+          number={number}
+          all={tabs}
+          shown={shown.key}
+          onShow={setTab}
+          onAdd={() => setAdding(true)}
+          adder={adder}
+        />
       }
     />
   );
@@ -96,6 +120,7 @@ function AlternativeTabs({
   shown,
   onShow,
   onAdd,
+  adder,
   number,
 }: {
   number: string | undefined;
@@ -103,11 +128,18 @@ function AlternativeTabs({
   shown: string;
   onShow: (key: string) => void;
   onAdd: () => void;
+  /** The box to add one from, in the place of the plus. */
+  adder: ReactNode;
 }) {
   const { drag, onPointerDown } = useContext(DragContext);
   return (
     <Tabs value={shown} onValueChange={onShow}>
-      <header className="relative flex items-center gap-1 before:absolute before:-inset-x-4 before:-top-4 before:-bottom-2">
+      <header
+        className={cn(
+          "relative flex items-center gap-1 before:absolute before:-inset-x-4 before:-top-4 before:-bottom-2",
+          adder && "flex-wrap",
+        )}
+      >
         {number ? (
           <span className="mr-1.5 flex shrink-0">
             <BlockNumber number={number} />
@@ -123,25 +155,28 @@ function AlternativeTabs({
                 data-opens-card=""
                 onPointerDown={(e) => {
                   e.stopPropagation();
-                  if (x.name) onPointerDown(e, x.key);
+                  onPointerDown(e, x.key);
                 }}
                 className={cn("px-3", x.key === drag?.key && "opacity-40")}
               >
-                {x.name || "New exercise"}
+                {x.name}
               </TabsTrigger>
             ))}
           </TabsList>
         </div>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Add alternative"
-          title="Add alternative"
-          className="relative z-10 text-muted-foreground"
-          onClick={onAdd}
-        >
-          <PlusIcon aria-hidden />
-        </Button>
+        {adder ?? (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Add alternative"
+            data-adds=""
+            title="Add alternative"
+            className="relative z-10 text-muted-foreground"
+            onClick={onAdd}
+          >
+            <PlusIcon aria-hidden />
+          </Button>
+        )}
       </header>
     </Tabs>
   );

@@ -16,30 +16,29 @@ import { HoldLine, Rest, Tie } from "./tie.tsx";
 type ChangeLevel = (change: (level: ProgramExercise) => ProgramExercise) => void;
 
 /** With one more in its superset, starting with the sets of the last. */
-function withOneMore(level: ProgramExercise): ProgramExercise {
+export function withOneMore(level: ProgramExercise, added: ProgramExercise): ProgramExercise {
   const before = level.parts?.as === "superset" ? level.parts : undefined;
   const all = before?.exercises ?? [ownExercise(level, crypto.randomUUID())];
-  const { type, moves, added, sets } = mainOf(all.at(-1) ?? level);
-  const next = { key: crypto.randomUUID(), name: "", type, moves, added, sets };
+  const { added: fields, sets } = mainOf(all.at(-1) ?? level);
   // A superset has one rest, after each round.
-  const { rest, exercises } = superset([...all, next], before?.rest);
+  const { rest, exercises } = superset([...all, { ...added, added: fields, sets }], before?.rest);
   return { ...level, parts: { as: "superset", rest, exercises } };
 }
 
 /** With one more to choose from. The level keeps its own name. */
-const withChoice = (level: ProgramExercise): ProgramExercise => ({
-  ...withAlternative(level),
+export const withChoice = (level: ProgramExercise, added: ProgramExercise): ProgramExercise => ({
+  ...withAlternative(level, added),
   name: level.name,
 });
 
 /** The level's own menu: what it can become, or take one more of. */
-export const partActions = (level: ProgramExercise, onLevel: ChangeLevel): CardAction[] =>
-  level.name
-    ? [
-        { label: "Add to superset", onSelect: () => onLevel(withOneMore) },
-        ...(level.parts ? [] : [{ label: "Add alternative", onSelect: () => onLevel(withChoice) }]),
-      ]
-    : [];
+export const partActions = (
+  level: ProgramExercise,
+  onAdd: (as: Parts["as"]) => void,
+): CardAction[] => [
+  { label: "Add to superset", onSelect: () => onAdd("superset") },
+  ...(level.parts ? [] : [{ label: "Add alternative", onSelect: () => onAdd("alternatives") }]),
+];
 
 export function LevelParts({
   level,
@@ -110,7 +109,7 @@ export function LevelParts({
             }))
           }
           actions={[
-            ...(x.name ? [{ label: "Take out of superset", onSelect: () => onTakeOut(x) }] : []),
+            { label: "Take out of superset", onSelect: () => onTakeOut(x) },
             { label: "Remove exercise", onSelect: () => remove(x.key) },
           ]}
         />
@@ -124,7 +123,7 @@ function useDragOne() {
   const { onPointerDown } = useContext(DragContext);
   return (x: ProgramExercise) => (e: PointerEvent<HTMLElement>) => {
     e.stopPropagation();
-    if (x.name) onPointerDown(e, x.key);
+    onPointerDown(e, x.key);
   };
 }
 
