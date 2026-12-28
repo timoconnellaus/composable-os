@@ -33,12 +33,14 @@ import {
   type Field,
   fieldProblem,
   fieldsOf,
+  groupText,
   MAX_SETS,
   type ProgramExercise,
   type ProgramSet,
   readCount,
   readField,
   type SetType,
+  setGroups,
   setLabels,
   TYPES,
   tempoExample,
@@ -100,9 +102,7 @@ export function ExerciseCard({
   exercise: ProgramExercise;
   onChange: (next: ProgramExercise) => void;
 }) {
-  const [opened, setOpened] = useState(false);
-  const same = allSame(exercise);
-  const open = opened || !same;
+  const [open, setOpen] = useState(false);
   return (
     <article
       aria-label={exercise.name}
@@ -116,25 +116,25 @@ export function ExerciseCard({
           <h2 className="text-lg leading-7 font-semibold">{exercise.name}</h2>
           <TypeMenu type={exercise.type} onType={(type) => onChange({ ...exercise, type })} />
         </div>
-        {same ? (
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-expanded={open}
-            aria-label={open ? "Close the sets" : "Open the sets"}
-            onClick={() => setOpened(!open)}
-          >
-            <ChevronDownIcon
-              aria-hidden
-              className={cn("transition-transform", open && "rotate-180")}
-            />
-          </Button>
-        ) : null}
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-expanded={open}
+          aria-label={open ? "Close the sets" : "Open the sets"}
+          onClick={() => setOpen(!open)}
+        >
+          <ChevronDownIcon
+            aria-hidden
+            className={cn("transition-transform", open && "rotate-180")}
+          />
+        </Button>
       </header>
       {open ? (
         <SetRows exercise={exercise} onChange={onChange} />
+      ) : allSame(exercise) ? (
+        <OneLine exercise={exercise} onChange={onChange} onOpen={() => setOpen(true)} />
       ) : (
-        <OneLine exercise={exercise} onChange={onChange} onOpen={() => setOpened(true)} />
+        <SetSummary exercise={exercise} onOpen={() => setOpen(true)} />
       )}
     </article>
   );
@@ -226,6 +226,36 @@ function OneLine({
         </Fragment>
       ))}
     </div>
+  );
+}
+
+/** Sets that differ, closed: those in a row that match are written once. A press opens them. */
+function SetSummary({ exercise, onOpen }: { exercise: ProgramExercise; onOpen: () => void }) {
+  const unit = useContext(WeightUnitContext);
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="flex cursor-pointer flex-wrap gap-2 rounded-md text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+    >
+      {setGroups(exercise).map((group) => {
+        const { type, id } = group.set;
+        return (
+          <span
+            key={id}
+            className={cn(
+              "flex min-h-9 items-center gap-2 rounded-md border border-border px-2.5 text-base tabular-nums",
+              ROW[type],
+            )}
+          >
+            {type === "normal" ? null : (
+              <SetBadge type={type}>{type === "warm-up" ? "W" : "D"}</SetBadge>
+            )}
+            {groupText(exercise, group, unit)}
+          </span>
+        );
+      })}
+    </button>
   );
 }
 

@@ -98,6 +98,47 @@ export const allSame = (x: ProgramExercise): boolean =>
     (s) => s.type === "normal" && fieldsOf(x).every((f) => (s[f] ?? "") === (x.sets[0]?.[f] ?? "")),
   );
 
+/** The sets in the order they are done, those in a row that ask for the same put together. */
+export function setGroups(x: ProgramExercise): { set: ProgramSet; count: number }[] {
+  const shown = fieldsOf(x);
+  const groups: { set: ProgramSet; count: number }[] = [];
+  for (const set of x.sets) {
+    const last = groups.at(-1);
+    if (last?.set.type === set.type && shown.every((f) => (last.set[f] ?? "") === (set[f] ?? "")))
+      last.count += 1;
+    else groups.push({ set, count: 1 });
+  }
+  return groups;
+}
+
+/** A group as a coach writes it: "3 × 8 at 60 kg, RPE 8". What is empty is left out. */
+export function groupText(
+  x: ProgramExercise,
+  group: ReturnType<typeof setGroups>[number],
+  unit: WeightUnit,
+): string {
+  const shown = fieldsOf(x);
+  const of = (f: Field) => (shown.includes(f) ? group.set[f] || undefined : undefined);
+  const amount = of("reps") ?? of("time");
+  const load = [
+    of("weight") && `${of("weight")} ${unit}`,
+    of("percent") && `${of("percent")}% of 1RM`,
+  ]
+    .filter(Boolean)
+    .join(", ");
+  const start = amount
+    ? `${group.count} × ${amount}`
+    : `${group.count} ${group.count === 1 ? "set" : "sets"}`;
+  return [
+    load ? `${start} at ${load}` : start,
+    of("rpe") && `RPE ${of("rpe")}`,
+    of("tempo") && `tempo ${of("tempo")}`,
+    of("rest") && `rest ${of("rest")}`,
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
 /** 1, 2, 3 for the normal sets; W and D for the others. */
 export function setLabels(sets: ProgramSet[]): string[] {
   let n = 0;
