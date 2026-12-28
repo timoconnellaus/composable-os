@@ -220,18 +220,29 @@ function SetRows({
   const labels = setLabels(sets);
   const table = useRef<HTMLTableElement>(null);
   const [justAdded, setJustAdded] = useState<number>();
-  // While the keys are in use, what the mouse shows on a row is put away until the mouse moves.
-  const [byKeys, setByKeys] = useState(false);
+  // Once a number is pressed or a key is used, what the mouse shows on a row is put away until the
+  // mouse moves again: by more than the wobble of a press.
+  const [typing, setTyping] = useState(false);
   useEffect(() => {
-    const onKey = () => setByKeys(true);
-    const onMouse = (e: MouseEvent) => {
-      if (e.movementX || e.movementY) setByKeys(false);
+    let moved = 0;
+    const putAway = () => {
+      moved = 0;
+      setTyping(true);
     };
-    addEventListener("keydown", onKey, true);
-    addEventListener("mousemove", onMouse);
+    const onPress = (e: MouseEvent) => {
+      if (e.target instanceof Element && e.target.closest("[data-cell]")) putAway();
+    };
+    const onMove = (e: MouseEvent) => {
+      moved += Math.abs(e.movementX) + Math.abs(e.movementY);
+      if (moved > 6) setTyping(false);
+    };
+    addEventListener("keydown", putAway, true);
+    addEventListener("mousedown", onPress, true);
+    addEventListener("mousemove", onMove);
     return () => {
-      removeEventListener("keydown", onKey, true);
-      removeEventListener("mousemove", onMouse);
+      removeEventListener("keydown", putAway, true);
+      removeEventListener("mousedown", onPress, true);
+      removeEventListener("mousemove", onMove);
     };
   }, []);
   // The keys act on what stands now, after a number that was being typed is kept.
@@ -306,7 +317,7 @@ function SetRows({
   };
   const cell = "border-l border-border";
   return (
-    <div data-keys={byKeys || undefined} className="group/sets relative mb-2">
+    <div data-typing={typing || undefined} className="group/sets relative mb-2">
       <div className="overflow-x-auto rounded-lg border border-border">
         <table ref={table} aria-label={`Sets of ${exercise.name}`} className="w-full table-fixed">
           <thead className="bg-muted text-sm text-muted-foreground">
@@ -386,7 +397,7 @@ function SetRows({
                 ))}
                 <td className="p-0 pr-1.5">
                   {/* A mouse sees it on its row; with no mouse to hover with, it always shows. */}
-                  <div className="flex justify-end opacity-100 group-data-keys/sets:invisible [@media(hover:hover)]:not-group-hover/set:opacity-0">
+                  <div className="flex justify-end opacity-100 group-data-typing/sets:invisible [@media(hover:hover)]:not-group-hover/set:opacity-0">
                     <Button
                       variant="ghost"
                       size="icon-sm"
@@ -404,7 +415,7 @@ function SetRows({
                   </div>
                   {/* A copy goes in where the line is. The last set's plus is under the table. */}
                   {i < sets.length - 1 && sets.length < MAX_SETS ? (
-                    <div className="pointer-events-none absolute inset-x-0 -bottom-2.5 z-10 grid h-5 place-items-center group-data-keys/sets:invisible [@media(hover:hover)]:not-group-hover/set:opacity-0">
+                    <div className="pointer-events-none absolute inset-x-0 -bottom-2.5 z-10 grid h-5 place-items-center group-data-typing/sets:invisible [@media(hover:hover)]:not-group-hover/set:opacity-0">
                       <span className="absolute inset-x-0 h-0.5 bg-primary/70" aria-hidden />
                       <button
                         type="button"
