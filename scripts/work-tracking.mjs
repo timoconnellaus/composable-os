@@ -2,9 +2,11 @@
 // Every piece of work has an issue (ADR 1950, .github/workflows/work-tracking.yml). Two modes:
 //
 //   --pr      A pull request names the issue it finishes ("Closes #12") or is one part of
-//             ("Part of #12"). Run on each pull request with REPO, PR and GH_TOKEN.
+//             ("Part of #12"), and a PRD it adds names an open epic. Run on each pull request with
+//             REPO, PR and GH_TOKEN.
 //   --daily   One open issue labelled `tracking` lists the pull requests with no issue, the issues
-//             being built with nothing new, and the pull requests that have gone quiet. It is
+//             being built with nothing new, the pull requests that have gone quiet, and the epics
+//             with no PRD or no single stage. It is
 //             closed when there is nothing to list. Run once a day with REPO and GH_TOKEN; with
 //             DRY_RUN=1 it prints the list and writes nothing.
 //
@@ -20,6 +22,8 @@ export const NO_ISSUE = "no-issue";
 /** An issue someone is building now. */
 export const BUILDING = "building";
 export const REPORT = "tracking";
+/** An epic carries one of these, the stage its feature is at (ADR 1950); the label makes it one. */
+export const STAGES = ["epic: prd", "epic: screens", "epic: build", "epic: deployed"];
 export const QUIET_DAYS = 3;
 const TITLE = "Work with no issue, or gone quiet";
 const DAY = 24 * 60 * 60 * 1000;
@@ -39,6 +43,31 @@ export function issuesNamed(body, repo) {
 }
 
 const labelled = (item, label) => (item.labels ?? []).some((l) => l.name === label);
+
+const stagesOf = (item) => STAGES.filter((stage) => labelled(item, stage));
+
+/** What is wrong with the epics named by the PRDs a pull request adds. `files` is GitHub's list. */
+export function checkEpics(files, find) {
+  const wrong = [];
+  for (const { filename, status, patch } of files) {
+    if (status === "removed" || !/^docs\/prds\/[^/]+\.md$/.test(filename)) continue;
+    const n = Number(/^\+Epic: #(\d+)\s*$/m.exec(patch ?? "")?.[1]);
+    if (!n) continue; // The header has not changed, or has no epic, which `pnpm lint` says.
+    const issue = find(n);
+    if (!issue || issue.pull_request || issue.state !== "open" || !stagesOf(issue).length)
+      wrong.push(`#${n}, which it calls its epic, is not an open issue with an "epic:" label`);
+  }
+  return wrong.length
+    ? { ok: false, says: `A PRD here names no epic: ${wrong.join("; ")}.` }
+    : { ok: true };
+}
+
+/** Whether an epic is at no single stage, or is past its PRD and does not link one. */
+export function epicIsWrong(issue) {
+  const stages = stagesOf(issue);
+  if (stages.length !== 1) return stages.length > 1;
+  return stages[0] !== STAGES[0] && !/docs\/prds\/[\w-]+\.md/.test(issue.body ?? "");
+}
 
 /** Whether a pull request has to name an issue at all, and if not, why. */
 export function excused(pr) {
@@ -79,13 +108,15 @@ export function checkPull(pr, repo, find) {
 
 const quiet = (item, now) => Math.floor((now - Date.parse(item.updated_at)) / DAY);
 
-/** What the daily list holds, from the open pull requests and the open issues being built. */
-export function findings({ pulls, building, repo, now }) {
+/** What the daily list holds, from the open pull requests and the open issues. */
+export function findings({ pulls, issues, repo, now }) {
+  const building = issues.filter((i) => labelled(i, BUILDING));
   const named = new Set(pulls.flatMap((pr) => issuesNamed(pr.body, repo)));
   return {
     untracked: pulls.filter((pr) => !excused(pr) && !issuesNamed(pr.body, repo).length),
     stalled: building.filter((i) => !named.has(i.number) && quiet(i, now) >= QUIET_DAYS),
     quietPulls: pulls.filter((pr) => quiet(pr, now) >= QUIET_DAYS),
+    epics: issues.filter(epicIsWrong),
   };
 }
 
@@ -115,6 +146,7 @@ export function reportText(found, { repo, now }) {
     ...part("Pull requests with no issue", found.untracked, "pull"),
     ...part("Being built, with no pull request and nothing new", found.stalled, "issues"),
     ...part("Pull requests gone quiet", found.quietPulls, "pull"),
+    ...part("Epics with no link to a PRD, or with two stage labels", found.epics, "issues"),
   ];
   if (!lines.length) return null;
   return [
@@ -158,23 +190,22 @@ function runPull(repo, number) {
   // Read now, not from the event, so that a re-run sees the description as it is.
   const pr = gh([`repos/${repo}/pulls/${number}`]);
   if (!pr) throw new Error(`Pull request ${number} was not found`);
-  const said = checkPull(pr, repo, (n) => gh([`repos/${repo}/issues/${n}`]));
+  const find = (n) => gh([`repos/${repo}/issues/${n}`]);
+  const said = checkPull(pr, repo, find);
   console.log(said.ok ? said.says : `::error title=No issue::${said.says}`);
-  return said.ok;
+  const epics = checkEpics(all(`repos/${repo}/pulls/${number}/files?`), find);
+  if (!epics.ok) console.log(`::error title=No epic::${epics.says}`);
+  return said.ok && epics.ok;
 }
 
 function runDaily(repo, dry) {
   const now = Date.now();
   const pulls = all(`repos/${repo}/pulls?state=open`);
-  const issues = (label) =>
-    all(`repos/${repo}/issues?state=open&labels=${label}`).filter((i) => !i.pull_request);
-  const text = reportText(findings({ pulls, building: issues(BUILDING), repo, now }), {
-    repo,
-    now,
-  });
+  const issues = all(`repos/${repo}/issues?state=open`).filter((i) => !i.pull_request);
+  const text = reportText(findings({ pulls, issues, repo, now }), { repo, now });
   const plan = decide(
     text,
-    issues(REPORT).map((i) => i.number),
+    issues.filter((i) => labelled(i, REPORT)).map((i) => i.number),
   );
   console.log(`${plan.act}\n\n${text ?? "Nothing to list."}`);
   if (dry) return;
@@ -185,7 +216,7 @@ function runDaily(repo, dry) {
     for (const n of plan.issues)
       write("PATCH", `repos/${repo}/issues/${n}`, {
         state: "closed",
-        body: "Nothing to list: every open pull request has an issue and none has gone quiet.",
+        body: "Nothing to list: every open pull request has an issue, none has gone quiet, and every epic links its PRD.",
       });
 }
 

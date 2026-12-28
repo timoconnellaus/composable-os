@@ -1,10 +1,11 @@
 # Every piece of work has an issue (ADR 1950; scripts/work-tracking.mjs).
 #
-# - On a pull request: its description names the issue it closes or is part of. Kept apart from
+# - On a pull request: its description names the issue it closes or is part of, and a PRD it adds
+#   names an open epic. Kept apart from
 #   ci.yml so that editing a description runs this and not the tests. A pull request opened before
 #   the check began passes. Branch protection does not require it.
 # - Once a day: one issue labelled `tracking` lists the pull requests with no issue and the work
-#   that has gone quiet, and closes when there is none. Run it by hand from the Actions tab.
+#   that has gone quiet, and the epics with no PRD, and closes when there is none. Run it by hand from the Actions tab.
 name: Work tracking
 
 on:

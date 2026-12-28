@@ -5,10 +5,34 @@ packs, menu and words) is `products/<id>/product.ts`; a deployed host is `hosts/
 (ADR 1002). Start with [`docs/architecture.md`](docs/architecture.md), use the words in
 [`CONTEXT.md`](CONTEXT.md), and respect [`docs/adr/`](docs/adr/).
 
-## Stages
+## How a feature is built
 
-- A stage runs: interview → spec in `docs/stages/NN-name.md` → build in its own worktree → review →
-  merge. Build only a spec whose status says "spec agreed"; its acceptance criteria are done.
+The order is **PRD → screens → back end and tests → deploy** (ADR 2910), each finished before the
+next starts:
+
+1. **PRD** (`write-prd` skill, `docs/prds/`): what people need to do and the words we use, in plain
+   business language, settled with the owner one question at a time. No screens, no technical design.
+2. **Screens** (`design-screens` skill): drawn from the PRD, one part at a time, each agreed by the
+   owner before the next.
+3. **Back end, tests and the rest,** in a new session: a spec in `docs/stages/NN-name.md` that links
+   the PRD and the agreed screens → build in its own worktree → review → merge → deploy.
+
+- **A short retro closes each of the three** (`retro` skill): the PRD and the screens in the session
+  that made them, the back end once it is deployed. It is done when a skill, a rule or a check has
+  changed.
+- **Needs a PRD:** work that gives people something new to do, or changes how something they do
+  works. **Needs none:** a bug fix (it makes the thing do what was agreed; an urgent one goes ahead
+  at once), a small change inside what was agreed (a label, a spacing, a default), and maintenance
+  (upgrades, speed, refactors, tests, docs, infrastructure). In doubt: does the owner have to decide
+  anything about what people can do? Then it needs one.
+- **The PRD can change during the build, and is never skipped.** When the screens or the build show
+  it is wrong, settle it with the owner and change the PRD first, then the work.
+- **A part already built goes through the same steps,** one part at a time, starting from a look at
+  the part as it is. Work already being built on 2026-12-29 carries on as it began.
+- **One epic for each feature or part** (ADR 1950): an issue that links its PRD and has one label
+  for its stage (`epic: prd`, `epic: screens`, `epic: build`, `epic: deployed`). Each piece of work
+  is a sub-issue of it. The PRD names its epic.
+- Build only a spec whose status says "spec agreed"; its acceptance criteria are done.
 - Record what a step built in the spec's Status section, in the format CONTRIBUTING.md gives
   (Working in parallel), not in the roadmap. Read progress with `pnpm stage:status` (`--next`).
 - If the spec is wrong or ambiguous, stop and ask, or record the deviation and why in the PR.
@@ -50,8 +74,9 @@ product skill (`product-gym`, `product-tradies`). A change to `products/<id>/` u
   [`packages/ui`](packages/ui/README.md).
 - **Mockups.** Before drawing one, read [`.kim/design-rules/rules.md`](.kim/design-rules/rules.md) and
   the list of corrections (`kim corrections`). Compare every new or redrawn mockup with all of them
-  (`kim compare <mockup>`); one that isn't compared is held back from the owner's screen. A
-  correction the owner gives goes on the list the same day (`kim correction add`).
+  (`kim compare <mockup>`); one that isn't compared is held back from the owner's screen. A mistake
+  the owner or a reviewer finds in any screen, drawn or built, goes on the list the same day as a
+  rule for every later screen (`kim correction add`). A review reads built screens against the list.
 - **Words.** Every word a person reads (screens, messages, emails, sites) follows the wording rules
   in [`docs/ui-rules.md`](docs/ui-rules.md) (U6, U13, U38 to U42) and passes the `avoid-ai-writing`
   skill (`.claude/skills/avoid-ai-writing`) before it is shown to the owner.

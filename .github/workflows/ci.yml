@@ -200,8 +200,9 @@ jobs:
       # Every stage spec's Status section in the format `pnpm stage:status` reads.
       - run: node scripts/stage-status.mjs --check
       - run: node scripts/check-skills-version.mjs
-      # The decision records, the UI rules' numbers, the owner's corrections and the skills' table.
-      - run: node scripts/check-rules.mjs records
+      # The decision records, the UI rules' numbers, the owner's corrections and the skills' table;
+      # and that a spec marked ready to build names its agreed PRD and screens (ADR 2910).
+      - run: node scripts/check-rules.mjs records process
       # The docs site's pages made from Markdown alone (guides, overviews, the glossary): current,
       # and their links whole (ADR 0930). Node alone, like the checks above.
       - run: node apps/docs/scripts/generate.mjs --check --markdown-only
