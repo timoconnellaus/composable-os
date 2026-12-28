@@ -6,12 +6,21 @@ import {
   DropdownMenuContent,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
+  DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "@composable-os/ui/components/dropdown-menu";
 import { toast } from "@composable-os/ui/components/sonner";
 import { cn } from "@composable-os/ui/lib/utils";
 import { ChevronDownIcon, Columns3Icon, DumbbellIcon, PlusIcon, XIcon } from "lucide-react";
-import { Fragment, type ReactNode, useRef, useState } from "react";
+import {
+  Fragment,
+  type KeyboardEvent,
+  type ReactNode,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { flushSync } from "react-dom";
 import {
   allSame,
   type ExerciseType,
@@ -29,11 +38,17 @@ import {
 } from "./model.ts";
 import { NumberField } from "./number-field.tsx";
 
-const SET_TYPES: { type: SetType; name: string }[] = [
-  { type: "normal", name: "Normal set" },
-  { type: "warm-up", name: "Warm-up" },
-  { type: "drop", name: "Drop set" },
+const SET_TYPES: { type: SetType; name: string; key: string }[] = [
+  { type: "normal", name: "Normal set", key: "N" },
+  { type: "warm-up", name: "Warm-up", key: "W" },
+  { type: "drop", name: "Drop set", key: "D" },
 ];
+
+/** The set type a key press asks for. */
+const typeOfKey = (e: KeyboardEvent): SetType | undefined =>
+  e.metaKey || e.ctrlKey || e.altKey
+    ? undefined
+    : SET_TYPES.find((t) => t.key === e.key.toUpperCase())?.type;
 
 const BADGE: Record<SetType, string> = {
   normal: "bg-foreground text-background",
@@ -204,13 +219,75 @@ function SetRows({
   const labels = setLabels(sets);
   const table = useRef<HTMLTableElement>(null);
   const [justAdded, setJustAdded] = useState<number>();
-  const setSets = (next: ProgramSet[]) => onChange({ ...exercise, sets: next });
+  // The keys act on what stands now, after a number that was being typed is kept.
+  const now = useRef(exercise);
+  const goTo = useRef<{ row: number; column: number }>(undefined);
+  useLayoutEffect(() => {
+    now.current = exercise;
+    if (goTo.current) focusCell(goTo.current.row, goTo.current.column);
+    goTo.current = undefined;
+  });
+  const focusCell = (row: number, column: number) => {
+    const rows = table.current?.tBodies[0]?.rows;
+    const cells = rows?.[row]?.querySelectorAll<HTMLElement>("[data-cell]");
+    cells?.[Math.min(column, cells.length - 1)]?.focus();
+  };
+  const setSets = (next: ProgramSet[]) => onChange({ ...now.current, sets: next });
+  const setType = (i: number, t: SetType) =>
+    setSets(now.current.sets.map((s, at) => (at === i ? { ...s, type: t } : s)));
   const addAfter = (i: number) => {
-    const set = sets[i];
-    if (!set) return;
-    const id = Math.max(...sets.map((s) => s.id)) + 1;
+    const all = now.current.sets;
+    const set = all[i];
+    if (!set || all.length >= MAX_SETS) return false;
+    const id = Math.max(...all.map((s) => s.id)) + 1;
     setJustAdded(id);
-    setSets(sets.toSpliced(i + 1, 0, { ...set, id }));
+    setSets(all.toSpliced(i + 1, 0, { ...set, id }));
+    return true;
+  };
+  const remove = (i: number) => {
+    const before = now.current;
+    if (before.sets.length === 1) return false;
+    setSets(before.sets.toSpliced(i, 1));
+    toast("Set removed", { action: { label: "Undo", onClick: () => onChange(before) } });
+    return true;
+  };
+
+  /** The keys of a set's row. A number being typed keeps its own, but for duplicating the set. */
+  const onRowKey = (e: KeyboardEvent<HTMLTableRowElement>, i: number) => {
+    const at = e.target as HTMLElement;
+    // A press in the set's open menu reaches here too, from outside the row.
+    if (!e.currentTarget.contains(at)) return;
+    const cells = [...e.currentTarget.querySelectorAll<HTMLElement>("[data-cell]")];
+    const column = cells.indexOf(at);
+    const command = (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey;
+    const done = () => {
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    if (command && e.key.toLowerCase() === "d") {
+      done();
+      if (at.dataset.editing) flushSync(() => at.blur());
+      if (at.getAttribute("aria-invalid")) at.focus();
+      else if (addAfter(i)) goTo.current = { row: i + 1, column: Math.max(column, 1) };
+      else at.focus();
+      return;
+    }
+    if (at.dataset.editing || e.metaKey || e.ctrlKey || e.altKey) return;
+    const asked = typeOfKey(e);
+    if (asked) {
+      done();
+      setType(i, asked);
+    } else if (e.key === "Delete" || e.key === "Backspace") {
+      done();
+      if (remove(i))
+        goTo.current = { row: Math.min(i, sets.length - 2), column: Math.max(column, 1) };
+    } else if (column >= 0 && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+      done();
+      focusCell(i + (e.key === "ArrowUp" ? -1 : 1), column);
+    } else if (column >= 0 && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+      done();
+      cells[column + (e.key === "ArrowLeft" ? -1 : 1)]?.focus();
+    }
   };
   const cell = "border-l border-border";
   return (
@@ -260,21 +337,17 @@ function SetRows({
             {sets.map((set, i) => (
               <tr
                 key={set.id}
+                onKeyDownCapture={(e) => onRowKey(e, i)}
                 className={cn(
                   "group/set relative border-t border-border",
                   set.id === justAdded &&
                     "animate-in duration-200 fade-in-0 slide-in-from-top-4 motion-reduce:animate-none",
                   ROW[set.type],
+                  "focus-within:bg-accent",
                 )}
               >
                 <th scope="row" className="font-normal">
-                  <SetMenu
-                    label={labels[i] ?? ""}
-                    set={set}
-                    onType={(t) =>
-                      setSets(sets.map((s) => (s.id === set.id ? { ...s, type: t } : s)))
-                    }
-                  />
+                  <SetMenu label={labels[i] ?? ""} set={set} onType={(t) => setType(i, t)} />
                 </th>
                 {shown.map((f) => (
                   <td key={f} className={cn(cell, "p-0")}>
@@ -303,15 +376,13 @@ function SetRows({
                       variant="ghost"
                       size="icon-sm"
                       aria-label={`Remove set ${labels[i]}`}
+                      aria-keyshortcuts="Delete"
+                      // Tab goes from number to number; a key does this.
+                      tabIndex={-1}
                       title="Remove set"
                       className="text-muted-foreground"
                       disabled={sets.length === 1}
-                      onClick={() => {
-                        setSets(sets.filter((s) => s.id !== set.id));
-                        toast("Set removed", {
-                          action: { label: "Undo", onClick: () => onChange(exercise) },
-                        });
-                      }}
+                      onClick={() => remove(i)}
                     >
                       <XIcon aria-hidden />
                     </Button>
@@ -323,6 +394,8 @@ function SetRows({
                       <button
                         type="button"
                         aria-label={`Duplicate set ${labels[i]}`}
+                        aria-keyshortcuts="Meta+D Control+D"
+                        tabIndex={-1}
                         className="pointer-events-auto relative grid size-5 cursor-pointer place-items-center rounded-full bg-primary text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                         onClick={() => addAfter(i)}
                       >
@@ -360,22 +433,38 @@ function SetMenu({
   set: ProgramSet;
   onType: (type: SetType) => void;
 }) {
+  const [open, setOpen] = useState(false);
   return (
-    <DropdownMenu>
+    <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"
-          className="h-10 w-full rounded-none px-0"
+          className="h-10 w-full rounded-none px-0 focus-visible:ring-2 focus-visible:ring-inset"
           aria-label={`Set ${label}`}
+          aria-keyshortcuts="W D N"
+          data-cell=""
+          tabIndex={-1}
         >
           <SetBadge type={set.type}>{label}</SetBadge>
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-48">
+      <DropdownMenuContent
+        align="start"
+        className="w-48"
+        onKeyDownCapture={(e) => {
+          const asked = typeOfKey(e);
+          if (!asked) return;
+          e.preventDefault();
+          e.stopPropagation();
+          onType(asked);
+          setOpen(false);
+        }}
+      >
         <DropdownMenuRadioGroup value={set.type} onValueChange={(v) => onType(v as SetType)}>
           {SET_TYPES.map((t) => (
             <DropdownMenuRadioItem key={t.type} value={t.type}>
               {t.name}
+              <DropdownMenuShortcut>{t.key}</DropdownMenuShortcut>
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>

@@ -1,8 +1,9 @@
-// A number typed where it stands, in the one line or in a set's row.
+// A number typed where it stands, in the one line or in a set's row. Reached, it is picked whole:
+// typing goes over it, and a table's own keys work. Enter or a second press puts the cursor in it.
 import { Input } from "@composable-os/ui/components/input";
 import { Popover, PopoverAnchor, PopoverContent } from "@composable-os/ui/components/popover";
 import { cn } from "@composable-os/ui/lib/utils";
-import { type KeyboardEvent, useEffect, useId, useState } from "react";
+import { type KeyboardEvent, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 export function NumberField({
   label,
@@ -29,17 +30,24 @@ export function NumberField({
 }) {
   const [text, setText] = useState(value);
   const [wrong, setWrong] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
   const hintId = useId();
   useEffect(() => {
     setText(value);
     setWrong(false);
   }, [value]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: new text drops the pick, so it is made again
+  useLayoutEffect(() => {
+    if (!editing && document.activeElement === input.current) input.current?.select();
+  }, [editing, text]);
 
   const keep = () => {
     const kept = read(text);
     setWrong(kept === null);
     if (kept === null) return false;
     setText(kept);
+    setEditing(false);
     if (kept !== value) onChange(kept);
     return true;
   };
@@ -47,6 +55,11 @@ export function NumberField({
     if (e.key === "Escape") {
       setText(value);
       setWrong(false);
+      setEditing(false);
+    } else if (e.key === "Enter" && !editing) {
+      e.preventDefault();
+      setEditing(true);
+      e.currentTarget.setSelectionRange(text.length, text.length);
     } else if (e.key === "Enter" || e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       if (keep()) onStep?.(e.key === "ArrowUp" ? -1 : 1);
@@ -56,7 +69,10 @@ export function NumberField({
     <Popover open={wrong}>
       <PopoverAnchor asChild>
         <Input
+          ref={input}
           data-field={field}
+          data-cell={field ? "" : undefined}
+          data-editing={editing || undefined}
           aria-label={label}
           aria-invalid={wrong || undefined}
           aria-describedby={wrong ? hintId : undefined}
@@ -66,11 +82,15 @@ export function NumberField({
           onChange={(e) => {
             setText(e.target.value);
             setWrong(false);
+            setEditing(true);
           }}
           onFocus={(e) => e.currentTarget.select()}
           // The first press picks the whole number, ready to type over.
           onMouseDown={(e) => {
-            if (document.activeElement === e.currentTarget) return;
+            if (document.activeElement === e.currentTarget) {
+              setEditing(true);
+              return;
+            }
             e.preventDefault();
             e.currentTarget.focus();
           }}
@@ -78,6 +98,7 @@ export function NumberField({
           onKeyDown={onKeyDown}
           className={cn(
             "border-transparent text-center font-semibold tabular-nums shadow-none md:text-base",
+            !editing && "caret-transparent",
             className,
           )}
         />

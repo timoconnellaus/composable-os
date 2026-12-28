@@ -7,6 +7,7 @@ import "../../../frames/frames.css";
 import { wearWords } from "../../../src/words.ts";
 import { ExerciseCard } from "./exercise-card.tsx";
 import { BACK_SQUAT } from "./model.ts";
+import { Shortcuts } from "./shortcuts.tsx";
 
 document.documentElement.dataset.brand = "Gym";
 document.documentElement.dataset.theme = "Light";
@@ -61,6 +62,7 @@ function Page() {
           </main>
         </ChromeShell>
       </div>
+      <Shortcuts />
       <Toaster position={size.width < 768 ? "top-center" : "bottom-left"} closeButton />
     </>
   );
