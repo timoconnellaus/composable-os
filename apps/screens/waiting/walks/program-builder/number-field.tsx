@@ -8,6 +8,7 @@ import { type KeyboardEvent, useEffect, useId, useLayoutEffect, useRef, useState
 export function NumberField({
   label,
   value,
+  example,
   hint,
   read,
   onChange,
@@ -17,6 +18,8 @@ export function NumberField({
 }: {
   label: string;
   value: string;
+  /** What could go here, shown grey once the empty field is reached. */
+  example?: string;
   /** What to type instead, when what was typed can't be read. */
   hint: string;
   /** What was typed, as it is kept; null when it can't be read. */
@@ -30,6 +33,7 @@ export function NumberField({
 }) {
   const [text, setText] = useState(value);
   const [wrong, setWrong] = useState(false);
+  const [here, setHere] = useState(false);
   const [editing, setEditing] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const hintId = useId();
@@ -78,13 +82,22 @@ export function NumberField({
           aria-describedby={wrong ? hintId : undefined}
           autoComplete="off"
           value={text}
-          placeholder="–"
+          placeholder={here && example ? example : "–"}
+          // The cursor stands before the example, not through the middle of it.
+          style={
+            here && example && text === ""
+              ? { textAlign: "left", paddingLeft: `calc(50% - ${example.length / 2}ch)` }
+              : undefined
+          }
           onChange={(e) => {
             setText(e.target.value);
             setWrong(false);
             setEditing(true);
           }}
-          onFocus={(e) => e.currentTarget.select()}
+          onFocus={(e) => {
+            setHere(true);
+            e.currentTarget.select();
+          }}
           // The first press picks the whole number, ready to type over.
           onMouseDown={(e) => {
             if (document.activeElement === e.currentTarget) {
@@ -94,10 +107,13 @@ export function NumberField({
             e.preventDefault();
             e.currentTarget.focus();
           }}
-          onBlur={keep}
+          onBlur={() => {
+            setHere(false);
+            keep();
+          }}
           onKeyDown={onKeyDown}
           className={cn(
-            "border-transparent text-center font-semibold tabular-nums shadow-none focus:placeholder:text-transparent md:text-base",
+            "border-transparent text-center font-semibold tabular-nums shadow-none placeholder:font-normal focus:placeholder:text-muted-foreground/60 md:text-base",
             className,
           )}
         />

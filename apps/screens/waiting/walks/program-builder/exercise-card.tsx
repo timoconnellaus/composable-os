@@ -196,6 +196,7 @@ function OneLine({
           <NumberField
             label={`${FIELDS[f].name}, every set`}
             value={sets[0]?.[f] ?? ""}
+            example={FIELDS[f].example}
             hint={FIELDS[f].hint}
             read={(typed) => readField(f, typed)}
             onChange={(v) => onChange({ ...exercise, sets: sets.map((s) => ({ ...s, [f]: v })) })}
@@ -380,6 +381,7 @@ function SetRows({
                     <NumberField
                       label={`${FIELDS[f].name}, set ${labels[i]}`}
                       value={set[f] ?? ""}
+                      example={FIELDS[f].example}
                       hint={FIELDS[f].hint}
                       read={(typed) => readField(f, typed)}
                       onChange={(v) =>

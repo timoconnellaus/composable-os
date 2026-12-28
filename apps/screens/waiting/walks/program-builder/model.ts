@@ -28,15 +28,21 @@ export const TYPES: Record<ExerciseType, { name: string; always: Field[]; extra:
   time: { name: "Time", always: ["time"], extra: ["kg", "rpe", "rest"] },
 };
 
-export const FIELDS: Record<Field, { head: string; name: string; hint: string }> = {
-  kg: { head: "kg", name: "Weight", hint: "Type a weight, like 60 or 20–30" },
-  percent: { head: "% 1RM", name: "% of 1RM", hint: "Type a percentage, like 75 or 70–80" },
-  reps: { head: "Reps", name: "Reps", hint: "Type reps, like 8, 8–12 or max" },
-  time: { head: "Time", name: "Time", hint: "Type a time, like 0:30" },
-  rpe: { head: "RPE", name: "RPE", hint: "Type 1 to 10, like 8 or 7–8" },
-  tempo: { head: "Tempo", name: "Tempo", hint: "Type four counts, like 31X1" },
-  rest: { head: "Rest", name: "Rest", hint: "Type a time, like 1:30" },
-};
+export const FIELDS: Record<Field, { head: string; name: string; example: string; hint: string }> =
+  {
+    kg: { head: "kg", name: "Weight", example: "60", hint: "Type a weight, like 60 or 20–30" },
+    percent: {
+      head: "% 1RM",
+      name: "% of 1RM",
+      example: "75",
+      hint: "Type a percentage, like 75 or 70–80",
+    },
+    reps: { head: "Reps", name: "Reps", example: "8", hint: "Type reps, like 8, 8–12 or max" },
+    time: { head: "Time", name: "Time", example: "0:30", hint: "Type a time, like 0:30" },
+    rpe: { head: "RPE", name: "RPE", example: "8", hint: "Type 1 to 10, like 8 or 7–8" },
+    tempo: { head: "Tempo", name: "Tempo", example: "3010", hint: "Type four counts, like 3010" },
+    rest: { head: "Rest", name: "Rest", example: "1:30", hint: "Type a time, like 1:30" },
+  };
 
 export const MAX_SETS = 20;
 
