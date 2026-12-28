@@ -4,6 +4,7 @@ import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuShortcut,
@@ -11,7 +12,15 @@ import {
 } from "@composable-os/ui/components/dropdown-menu";
 import { toast } from "@composable-os/ui/components/sonner";
 import { cn } from "@composable-os/ui/lib/utils";
-import { ChevronDownIcon, Columns3Icon, DumbbellIcon, PlusIcon, XIcon } from "lucide-react";
+import {
+  ChevronDownIcon,
+  Columns3Icon,
+  DumbbellIcon,
+  EllipsisIcon,
+  GripVerticalIcon,
+  PlusIcon,
+  XIcon,
+} from "lucide-react";
 import {
   createContext,
   Fragment,
@@ -92,26 +101,59 @@ function SetBadge({ type, children }: { type: SetType; children: ReactNode }) {
   );
 }
 
+const CARD =
+  "relative flex flex-col gap-3 rounded-xl border border-border bg-card p-4 text-card-foreground shadow-xs";
+
+/** An exercise's own picture, for now the same for all. Under the pointer it says the card drags. */
+function Picture() {
+  return (
+    <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-foreground text-primary">
+      <DumbbellIcon className="size-5 pointer-fine:group-hover/card:hidden" aria-hidden />
+      <GripVerticalIcon className="hidden size-5 pointer-fine:group-hover/card:block" aria-hidden />
+    </span>
+  );
+}
+
+/** A closed card to look at, for where a dragged one would go. */
+export function StillCard({ exercise }: { exercise: ProgramExercise }) {
+  return (
+    <div className={cn(CARD, "border-dashed border-foreground/40 shadow-none")}>
+      <div className="flex items-start gap-3">
+        <Picture />
+        <div className="min-w-0 flex-1">
+          <p className="flex min-h-10 items-center text-lg leading-7 font-semibold">
+            {exercise.name}
+          </p>
+          <SetSummary exercise={exercise} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export interface CardAction {
+  label: string;
+  onSelect: () => void;
+}
+
 export function ExerciseCard({
   exercise,
   onChange,
+  actions,
 }: {
   exercise: ProgramExercise;
   onChange: (next: ProgramExercise) => void;
+  /** The card's menu. */
+  actions: CardAction[];
 }) {
   const [open, setOpen] = useState(false);
   const latest = useRef(exercise);
   latest.current = exercise;
   const onNote = (change: Partial<ProgramExercise>) => onChange({ ...latest.current, ...change });
   return (
-    <article
-      aria-label={exercise.name}
-      className="relative flex flex-col gap-3 rounded-xl border border-border bg-card p-4 text-card-foreground shadow-xs"
-    >
-      <header className="flex min-h-10 items-start gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-foreground text-primary">
-          <DumbbellIcon className="size-5" aria-hidden />
-        </span>
+    <article aria-label={exercise.name} className={cn(CARD, "group/card")}>
+      <header className="flex min-h-10 cursor-grab items-start gap-3 select-none">
+        <Picture />
         <div className="flex min-h-10 min-w-0 flex-1 flex-col">
           {/* As tall as the picture, open or closed, so nothing here moves. */}
           <div className="flex min-h-10 flex-wrap items-center gap-x-2">
@@ -131,9 +173,30 @@ export function ExerciseCard({
             </div>
           ) : null}
         </div>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="More"
+              title="More"
+              className="relative z-10 -mr-3 text-muted-foreground"
+            >
+              <EllipsisIcon aria-hidden />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {actions.map((a) => (
+              <DropdownMenuItem key={a.label} onSelect={a.onSelect}>
+                {a.label}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
         <Button
           variant="ghost"
           size="icon"
+          data-opens-card=""
           aria-expanded={open}
           aria-label={open ? "Close the sets" : "Open the sets"}
           // Closed, a press anywhere on the card is a press on this.

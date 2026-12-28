@@ -5,9 +5,11 @@ import { createRoot } from "react-dom/client";
 import { type Chrome, ChromeShell } from "../../../parts/shell/chrome.tsx";
 import "../../../frames/frames.css";
 import { wearWords } from "../../../src/words.ts";
-import { ExerciseCard, WeightUnitContext } from "./exercise-card.tsx";
-import { EXERCISES } from "./model.ts";
+import { WeightUnitContext } from "./exercise-card.tsx";
+import { ExerciseList } from "./exercise-list.tsx";
+import { EXERCISES, type ProgramExercise } from "./model.ts";
 import { Shortcuts } from "./shortcuts.tsx";
+import { startWith, superset } from "./supersets.ts";
 
 document.documentElement.dataset.brand = "Gym";
 document.documentElement.dataset.theme = "Light";
@@ -43,9 +45,17 @@ const chrome: Omit<Chrome, "width" | "height"> = {
 // A gym in pounds, to look at: add ?weight=lb.
 const unit = new URLSearchParams(location.search).get("weight") === "lb" ? "lb" : "kg";
 
+const [squat, press, row, ...others] = EXERCISES as [
+  ProgramExercise,
+  ProgramExercise,
+  ProgramExercise,
+  ...ProgramExercise[],
+];
+const START = startWith([squat, superset([press, row]), ...others]);
+
 function Page() {
   const [size, setSize] = useState({ width: innerWidth, height: innerHeight });
-  const [exercises, setExercises] = useState(EXERCISES);
+  const [groups, setGroups] = useState(START);
   useEffect(() => {
     const on = () => setSize({ width: innerWidth, height: innerHeight });
     addEventListener("resize", on);
@@ -59,15 +69,7 @@ function Page() {
       >
         <ChromeShell chrome={{ ...chrome, width: size.width, height: size.height }}>
           <main className="min-h-0 flex-1 overflow-auto p-8 phone:p-4">
-            <div className="mx-auto flex max-w-2xl flex-col gap-4">
-              {exercises.map((exercise, i) => (
-                <ExerciseCard
-                  key={exercise.name}
-                  exercise={exercise}
-                  onChange={(next) => setExercises((all) => all.with(i, next))}
-                />
-              ))}
-            </div>
+            <ExerciseList groups={groups} onGroups={setGroups} />
           </main>
         </ChromeShell>
       </div>

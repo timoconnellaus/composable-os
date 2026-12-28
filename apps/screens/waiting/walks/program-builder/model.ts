@@ -272,4 +272,5 @@ export const EXERCISES: ProgramExercise[] = [
     ],
   },
   example("Seated row", ["Pull", "Return"], "40", "10"),
+  example("Romanian deadlift", ["Down", "Up"], "50", "10"),
 ];
