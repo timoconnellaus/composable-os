@@ -40,6 +40,7 @@ import { orgReader, visibleSource } from "../visibility/index.ts";
 import {
   type AdultRule,
   adultLeaves,
+  adultRulesOf,
   assertAdultNamed,
   enforceAdult,
   firstNames,
@@ -357,6 +358,8 @@ export async function enforceAgesPurchase(
   items: readonly { object: string; id: string }[],
   participantId: string | null,
   past: readonly AgeRule[] = [],
+  /** They are a child the buyer books in by name, who may need an adult with them (ADR 2270). */
+  { child = false }: { child?: boolean } = {},
 ): Promise<void> {
   const seen = new Set<string>();
   for (const item of items) {
@@ -366,11 +369,18 @@ export async function enforceAgesPurchase(
     // A location with ages of its own: the one they call home (ADR 2280).
     const at = differsByLocation(object) ? await homeOf(ctx.db, participantId) : null;
     const { title, own } = await agesOfRecord(ctx.db, object, item.id, at);
+    const under =
+      child && object.ages.adult
+        ? ((await adultRulesOf(ctx.db, object, [item.id])).get(item.id)?.under ?? null)
+        : null;
     await judge(ctx, {
       personId: participantId,
       title,
       own,
       past: new Set(past),
+      // Everyone it is for is older than that already: no date of birth is asked for it.
+      adultUnder:
+        under !== null && !(own?.in === "years" && (own.from ?? 0) >= under) ? under : null,
       day: () => businessDayAt(ctx.db, ctx.now),
     });
   }

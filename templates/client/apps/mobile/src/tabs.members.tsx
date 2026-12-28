@@ -27,6 +27,7 @@ import { createLevelsHooks } from "@composable-os/pack-levels/client";
 import { createMembershipsHooks } from "@composable-os/pack-memberships/client";
 import { t } from "@composable-os/pack-memberships/messages";
 import { createProgramsHooks } from "@composable-os/pack-programs/client";
+import { createTicketingHooks } from "@composable-os/pack-ticketing/client";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { Linking } from "react-native";
@@ -49,10 +50,13 @@ import { letterFormOpener } from "./blocks/native-health/letter-form.ts";
 import { photoDevice, savePhoto } from "./blocks/native-photos/device.ts";
 import { openFile } from "./blocks/native-photos/open-file.ts";
 import { TrainingTab } from "./blocks/programs-native-training/training-tab.tsx";
+import { eventOpener } from "./blocks/ticketing-native-events/calendar-opener.tsx";
+import { useEventCard } from "./blocks/ticketing-native-events/events-part.tsx";
 import { addToPhone } from "./calendar.ts";
 import { chatOutbox } from "./chats.ts";
 import { keptAs } from "./kept.ts";
 import { lastLocation } from "./last-location.ts";
+import { messageUs } from "./message-us.ts";
 import { paySheet } from "./pay-sheet.ts";
 import { where } from "./where.ts";
 
@@ -87,6 +91,7 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
       levels: createLevelsHooks(react, session.api),
       memberships: createMembershipsHooks(react, session.api),
       programs: createProgramsHooks(react, session.api),
+      ticketing: createTicketingHooks(react, session.api),
       hours: createOpeningHoursHooks(react, session.api),
       locations: createLocationHooks(react, session.api),
       door: createDoorHooks(react, session.api),
@@ -126,6 +131,17 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
     mediaUrl,
     pay: hooks.pay,
   });
+  // An event: a card on Home among the posts, and its page from there and from the calendar.
+  const events = useMemo(
+    () => ({
+      ticketing: hooks.ticketing,
+      pay: hooks.pay,
+      agreements: account.agreements,
+      onMessage: () => void messageUs(session.api, app.websiteUrl),
+    }),
+    [hooks, session, account.agreements, app.websiteUrl],
+  );
+  const eventCard = useEventCard(events);
   // The picture or PDF kept with a body scan, and the photo in an update their coach asked for:
   // private, a PDF opened with the phone's share sheet.
   const files = useMemo(() => ({ ...hooks.photos, onOpenFile: openFile }), [hooks]);
@@ -150,6 +166,8 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
             community: hooks.community,
             photos: hooks.photos,
             mediaUrl,
+            // The next event, under the newest post.
+            cards: eventCard,
             openNews: newsOpener({
               content: hooks.content,
               mediaUrl,
@@ -168,6 +186,7 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
           openers: {
             ...oneToOneOpener(hooks.bookings, hooks.pay),
             ...roomOpener(hooks.bookings, hooks.pay),
+            ...eventOpener(events),
           },
           addToPhone,
           pay: hooks.pay,
@@ -209,6 +228,19 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
         // The shell signs this phone out once the account is deleted.
         onDeleted: () => {},
       }),
-    [account, files, health, hooks, mediaUrl, app.websiteUrl, coaches, oneToOnes, rooms, seen],
+    [
+      account,
+      files,
+      health,
+      hooks,
+      mediaUrl,
+      app.websiteUrl,
+      coaches,
+      oneToOnes,
+      rooms,
+      events,
+      eventCard,
+      seen,
+    ],
   );
 }

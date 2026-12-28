@@ -24,7 +24,7 @@
 import type { CrmDb } from "@composable-os/db";
 import { sql } from "kysely";
 import type { EventSink } from "../automations/types.ts";
-import { OperationError } from "../errors.ts";
+import { ConflictError, OperationError } from "../errors.ts";
 import { refreshSchemaRegistry } from "../extensions/schema.ts";
 import type { GateFloor } from "../gate.ts";
 import type { IntegrationRuntime } from "../integrations/runtime.ts";
@@ -83,11 +83,24 @@ export async function requestDueRefund(
       ? ((await refundablePayments(ctx, order.id)).find((p) => p.paymentRef === due.payment_ref)
           ?.refundable ?? 0)
       : null;
+    // One place given up (ADR 2434) is owed its own share, whichever payment it goes back to.
+    const share =
+      due.entered === "pulled_out" && due.amount
+        ? Math.min(
+            due.amount,
+            (await refundablePayments(ctx, order.id, "applied"))
+              .filter((p) => p.method === "provider" || p.method === "stored_value")
+              .reduce((sum, p) => sum + p.refundable, 0),
+          )
+        : undefined;
+    if (share === 0) {
+      throw new ConflictError("Everything paid on this order has been refunded or asked for");
+    }
     // With an amount and no payment, what goes back of the whole order (a joining fee is kept, ADR
     // 2214; part came back as credit, ADR 2242), less what has gone back or been asked for
     // already of the payments the order counted (a duplicate is owed on its own).
     const whole =
-      !due.payment_ref && due.amount
+      !due.payment_ref && due.amount && share === undefined
         ? due.amount -
           (await refundablePayments(ctx, order.id, "applied")).reduce(
             (sum, p) => sum + p.paid - p.refundable,
@@ -99,14 +112,15 @@ export async function requestDueRefund(
       mark("skipped", note);
       return { state: "skipped", refunds: [], note };
     }
-    const amount = whole ?? (left !== null && due.amount ? Math.min(due.amount, left) : undefined);
+    const amount =
+      share ?? whole ?? (left !== null && due.amount ? Math.min(due.amount, left) : undefined);
     const asked = await requestRefund(ctx, order, {
       reason: due.reason,
       // What credit paid goes back at once: no money leaves the business.
       credit: true,
       refundId: (n) => `${prefix}${n}`,
       ...(due.payment_ref ? { paymentRef: due.payment_ref } : {}),
-      ...(whole === null ? {} : { outcome: "applied" as const }),
+      ...(whole === null && share === undefined ? {} : { outcome: "applied" as const }),
       ...(amount ? { amount } : {}),
     });
     if (asked.refunds.some((r) => r.pendingActionId === null)) {
@@ -139,7 +153,9 @@ export interface RefundsDueOptions {
 function owedFor(entered: string): string {
   return entered === "cooled_off"
     ? "a membership ended in its cooling-off period"
-    : "a drop-in cancelled or not kept";
+    : entered === "pulled_out"
+      ? "a place given up, or called off"
+      : "a drop-in cancelled or not kept";
 }
 
 async function tell(crm: CrmDb, orderId: string, title: string, body: string, now: string) {

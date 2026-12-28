@@ -15,6 +15,7 @@
 // automation, or a tool run a person only approved.
 import { PERSON_RULES } from "@composable-os/sdk";
 import { ValidationError } from "../errors.ts";
+import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import type { HandlerContext } from "../operation.ts";
 import type { LoggedRefusal } from "../pipeline/audit.ts";
@@ -217,6 +218,36 @@ export async function enforceHold(
   }
   ctx.write(unchangedGuard(ctx.db, personId, may.mark));
   return { personId, may, past };
+}
+
+/**
+ * Refuses a place booked by name (`sellable.people`: an event's ticket) to someone on hold, as a
+ * booking of theirs would be. What a health answer keeps them from was refused before this
+ * (health/purchase.ts), and nobody is let past it. `past`: what a person on the staff let them past,
+ * who gave a reason (orders' `anyway`).
+ */
+export async function enforceHoldPurchase(
+  ctx: HandlerContext,
+  objects: readonly string[],
+  personId: string | null,
+  past: readonly string[] = [],
+): Promise<void> {
+  if (!personId || !objects.some((name) => getObject(name)?.sellable?.people)) return;
+  const may = await personMay(ctx.db, personId, ctx.now);
+  if (!may.book && !past.includes(HELD_RULE)) {
+    const hears = await hearsOf(ctx, personId);
+    throw refusal(
+      may.reasons.filter((r) => r.covers !== "door"),
+      hears,
+      {
+        message: await heldWordsNow(ctx.db, may, ctx.now, hears),
+        logged: await heldWordsNow(ctx.db, may, ctx.now, { why: false }),
+        until: may.bookFrom,
+        anyway: isStaffPersonsCall(ctx),
+      },
+    );
+  }
+  ctx.write(unchangedGuard(ctx.db, personId, may.mark));
 }
 
 /** The refusal of a hold: its words for this caller, and plainer ones for its audit row. */

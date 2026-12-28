@@ -1283,6 +1283,37 @@ A group whose people are whoever books a class type, added as they book. On only
 | Trigger | record on community.group (created) |
 | Steps | `fill` Put in the people who booked it |
 
+## Groups for an event
+
+A group whose people are whoever has a ticket to an event, until the event is over. On only while [ticketing](/packs/ticketing/) is installed and on.
+
+### eventGoing
+
+**Keep an event's group to who is going.** When someone gets a ticket, puts them in the event's groups; for a child, their parents and never the child. When the ticket is given up, takes them out. Someone who left a group is not put back.
+
+|  |  |
+| --- | --- |
+| Trigger | record on ticketing.ticket (created, updated) |
+| Steps | `keep` Put them in the event's groups, or take them out |
+
+### fillEventGroup
+
+**Fill an event's new group.** When a group is made for an event, puts in the people who have a ticket, up to 500, and for a child their parents.
+
+|  |  |
+| --- | --- |
+| Trigger | record on community.group (created) |
+| Steps | `fill` Put in the people who are going |
+
+### closeEventGroups
+
+**Close an event's group once it is over.** Each night, closes the groups of events that are over. What was said stays for the business.
+
+|  |  |
+| --- | --- |
+| Trigger | schedule, 45 3 * * * |
+| Steps | `close` Close the groups of events that are over |
+
 ## Core operations it may call
 
 The operations its code may call through `ctx.ops`, as its manifest asks for them.

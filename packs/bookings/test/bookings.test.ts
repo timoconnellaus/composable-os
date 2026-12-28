@@ -221,6 +221,8 @@ describe("bookings pack (test host)", () => {
       "waitlistMost",
       "reminderMinutes",
       "dropInPrice",
+      // What someone on a plan pays (stage 183, ADR 2430).
+      "memberPrice",
       "staffOnly",
       // Whose places are asked for (stage 157, ADR 2172).
       "askFirst",
@@ -246,6 +248,8 @@ describe("bookings pack (test host)", () => {
       // Pay only (stage 45 step 6, ADR 0627): set-up and pack-down minutes for the coach.
       "rosterBeforeMinutes",
       "rosterAfterMinutes",
+      // Which plans that price is for, with Memberships.
+      "memberPlans",
     ]);
     expect(h.manifest.settings).toMatchObject({
       opensDays: { default: 7, max: 56 },
@@ -397,6 +401,8 @@ describe("bookings pack (test host)", () => {
   it("grants record and my operations by object only, and keeps the booking rules a person's", () => {
     const m = host().manifest;
     expect(m.permissions.operations).toEqual([
+      // Whether somebody pays the price for people on a plan (stage 183).
+      "order.onPlan",
       "order.startHeld",
       // A place held to be paid for in the app, given up (stage 171).
       "order.letGo",
@@ -961,6 +967,8 @@ describe("bookings pack (test host)", () => {
     const m = host().manifest;
     expect(m.objects.booking?.sellable).toEqual({
       price: "dropInPrice",
+      memberPrice: { price: "class.classType.memberPrice", plans: "class.classType.memberPlans" },
+      mayBeFree: "members",
       tax: { code: "txcd_50021003" },
       moves: {
         held: "pending",

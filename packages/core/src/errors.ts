@@ -763,6 +763,31 @@ const REFUSALS: Refusal[] = [
         rule: "limit_at_once",
       }),
   },
+  // Two orders at once for the last places one booking may have (migration 2630, ADR 2433).
+  {
+    rules: ["core_order_person_each"],
+    refuse: () =>
+      new ConflictError("They have the most places one person can have already", {
+        rule: "people_limit",
+        limit: "people_each",
+      }),
+  },
+  {
+    rules: ["core_order_person_family"],
+    refuse: () =>
+      new ConflictError("That is more than one booking can have. For more, message us", {
+        rule: "people_limit",
+        limit: "people_family",
+      }),
+  },
+  {
+    rules: ["core_order_person_others"],
+    refuse: () =>
+      new ConflictError("That is more guests than one person can bring. For more, message us", {
+        rule: "people_limit",
+        limit: "people_others",
+      }),
+  },
   // A personal link used, or expired, while these answers were being kept (migration 1010, ADR
   // 0723): of two answers racing for one link exactly one landed. The same words as any link
   // that cannot be used, naming nothing about it.

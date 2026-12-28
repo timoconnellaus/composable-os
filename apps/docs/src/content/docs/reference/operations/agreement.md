@@ -991,7 +991,7 @@ Sign from the emailed link, for yourself: type your name and agree to each docum
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `id` | string | yes | min length 1, max length 64 | The link's id (agl_…) |
-| `token` | string | yes | max length 128 | The token in the emailed link |
+| `token` | string | yes | max length 128 | The token in the link |
 | `typedName` | string | yes | min length 1, max length 200 | The name the person typed beside the box: personal data, never shown to an AI |
 | `agreements` | array of object | yes | at least 1, at most 20 |   |
 | `agreements[].versionId` | string | yes | min length 1, max length 64 | The version read (agv_…) |
@@ -1028,7 +1028,7 @@ See what a guest is asked to sign before they come, from the link emailed to the
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `id` | string | yes | min length 1, max length 64 | The link's id (agl_…) |
-| `token` | string | yes | max length 128 | The token in the emailed link |
+| `token` | string | yes | max length 128 | The token in the link |
 
 ### Output
 

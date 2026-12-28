@@ -77,7 +77,7 @@ export function queueWaiverMail(
   return id;
 }
 
-/** The page a guest signs on, on the host's own address. */
+/** The page a guest signs on, on the host's own address: by staff's link, or their place's (ADR 2433). */
 export const waiverUrl = (origin: string, id: string, token: string) =>
   `${origin.replace(/\/+$/, "")}/waiver/${encodeURIComponent(id)}?token=${encodeURIComponent(token)}`;
 

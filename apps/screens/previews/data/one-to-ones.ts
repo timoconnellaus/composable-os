@@ -41,12 +41,12 @@ export const offered: Out<"x.bookings.oneToOnes"> = {
     service({
       id: "svc_boxing",
       title: "Boxing lesson",
-      lengths: [{ id: null, minutes: 30, price: 50, uses: 1 }],
+      lengths: [{ id: null, minutes: 30, price: 50, usual: null, uses: 1 }],
     }),
     service({
       id: "svc_check",
       title: "Movement check",
-      lengths: [{ id: null, minutes: 45, price: 70, uses: 1 }],
+      lengths: [{ id: null, minutes: 45, price: 70, usual: null, uses: 1 }],
       video: true,
     }),
     service({
@@ -54,9 +54,9 @@ export const offered: Out<"x.bookings.oneToOnes"> = {
       title: "Personal training",
       description: "Bring shoes for lifting and a towel.",
       lengths: [
-        { id: null, minutes: 30, price: 50, uses: 1 },
-        { id: "len_45", minutes: 45, price: 70, uses: 1 },
-        { id: "len_60", minutes: 60, price: 85, uses: 2 },
+        { id: null, minutes: 30, price: 50, usual: null, uses: 1 },
+        { id: "len_45", minutes: 45, price: 70, usual: null, uses: 1 },
+        { id: "len_60", minutes: 60, price: 85, usual: null, uses: 2 },
       ],
     }),
   ],
@@ -289,8 +289,8 @@ export const setup: Out<"x.bookings.oneToOneSetup"> = {
       online: true,
       offered: true,
       lengths: [
-        { id: null, minutes: 45, price: 70, uses: 1 },
-        { id: "len_60", minutes: 60, price: 85, uses: 2 },
+        { id: null, minutes: 45, price: 70, memberPrice: null, uses: 1 },
+        { id: "len_60", minutes: 60, price: 85, memberPrice: null, uses: 2 },
       ],
       staff: [
         { staffMemberId: "stf_tess", extra: 0 },
@@ -313,7 +313,7 @@ export const setup: Out<"x.bookings.oneToOneSetup"> = {
       description: null,
       online: false,
       offered: true,
-      lengths: [{ id: null, minutes: 60, price: 110, uses: 1 }],
+      lengths: [{ id: null, minutes: 60, price: 110, memberPrice: null, uses: 1 }],
       staff: [],
       roomIds: ["rm_quiet"],
       gapAfter: 15,

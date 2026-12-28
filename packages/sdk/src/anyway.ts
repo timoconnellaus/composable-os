@@ -29,6 +29,7 @@ export const ANYWAY_RULES = [
   { value: "in_row", label: "Two classes in a row" },
   { value: "most_in_day", label: "The most in a day" },
   { value: "most_at_once", label: "The most at once" },
+  { value: "people_limit", label: "The most on one booking" },
 ] as const;
 
 const RULE_CODES = ANYWAY_RULES.map((rule) => rule.value);
@@ -47,7 +48,8 @@ export const anywaySchema = z
   .describe(
     "Go ahead although a rule says no (their age, no date of birth, no adult with a child, without " +
       "what it needs first, on hold, outside what they can book, not who it is for, before booking " +
-      "opens or after it closes, or past a limit on how much one person books: " +
+      "opens or after it closes, or past a limit on how much one person books or how many one " +
+      "booking has: " +
       "on hold and outside what they can book need a reason). Only a person on the staff, after " +
       "being shown the rule; kept with the reason.",
   );

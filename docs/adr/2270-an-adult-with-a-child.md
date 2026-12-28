@@ -53,3 +53,6 @@ Ages alone can only let a child in or keep a child out.
 
 `packages/core/test/ages-adult.test.ts` (the rule, the count, the door) and
 `apps/runner/test/bookings-adults.test.ts` (the shipped packs, every way in).
+
+**Amended 2026-12-27** (stage 183): what is booked by name on an order asks this too
+(`orders/adults.ts`, ADR 2433). Nobody picks the adult there: whoever is coming on the booking is counted.

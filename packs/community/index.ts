@@ -1,6 +1,6 @@
 // Community (stage 149, ADR 2090): people and the business post, comment and like, to everyone or
 // a group, and a group's people chat (stage 159, ADR 2190). A general pack: any business with people who come back can turn it on, and it needs no
-// other pack (a group for a class type waits for Bookings, `parts.classGroups`).
+// other pack (a group for a class type waits for Bookings, one for an event for Ticketing: `parts`).
 //
 // Everything that is a rule is the host's, declared here as one circle (`circle`, ADR 2090):
 //   - only a person with a live plan or pass (where the business asks for one) and not marked as a
@@ -53,6 +53,7 @@ import {
   starterWords,
   toCheck,
 } from "./check.ts";
+import { closeEventGroups, eventGoing, fillEventGroup } from "./event-groups.ts";
 import { feed } from "./feed.ts";
 import { changeGymPost, gymPost, gymPosts, takeDownGymPost } from "./gym-posts.ts";
 import { CHATS, CHECK, COMMENT, GROUP, MESSAGE, PHOTOS, POST, REASONS, REPORT } from "./names.ts";
@@ -271,8 +272,8 @@ export default defineExtension({
       titleField: "name",
       byHand: { label: "New group", fields: ["name", "lead", "people", "posts", "chat"] },
       description:
-        "People who read and post to each other: everyone, the people who book a class type, or " +
-        "whoever joins.",
+        "People who read and post to each other: everyone, the people who book a class type or an " +
+        "event, or whoever joins.",
       place: { key: "community", order: 30 },
       fields: {
         name: { type: "text", label: "Name", required: true },
@@ -287,7 +288,7 @@ export default defineExtension({
           default: "join",
           options: [
             { value: "everyone", label: "Everyone" },
-            { value: "rule", label: "People you add, or who book a class type" },
+            { value: "rule", label: "People you add, or who book a class type or an event" },
             { value: "join", label: "Anyone who joins" },
           ],
         },
@@ -366,6 +367,8 @@ export default defineExtension({
           options: [
             { value: "in", label: "In it" },
             { value: "left", label: "Left" },
+            // Their ticket to the group's event was given up: going after all, they are back in it.
+            { value: "gone", label: "Not going any more" },
           ],
         },
       },
@@ -802,6 +805,24 @@ export default defineExtension({
       },
       permissions: { read: ["bookings.booking", "bookings.classtype"] },
       automations: { addBooked, fillGroup },
+    },
+    eventGroups: {
+      label: "Groups for an event",
+      description:
+        "A group whose people are whoever has a ticket to an event, until the event is over.",
+      needs: ["ticketing"],
+      fields: {
+        group: {
+          event: {
+            type: "relation",
+            label: "Event",
+            to: "ticketing.event",
+            description: "Whoever has a ticket is added to the group. It closes once it is over.",
+          },
+        },
+      },
+      permissions: { read: ["ticketing.ticket", "ticketing.event"] },
+      automations: { eventGoing, fillEventGroup, closeEventGroups },
     },
   },
   views: {

@@ -961,6 +961,10 @@
         "label": "Gear from the shop",
         "needs": ["shop"]
       },
+      "planPrices": {
+        "label": "Prices for some plans",
+        "needs": ["memberships"]
+      },
       "planGear": {
         "label": "Gear that comes with a plan",
         "needs": ["memberships"]
@@ -970,6 +974,10 @@
       "classGroups": {
         "label": "Groups for a class type",
         "needs": ["bookings"]
+      },
+      "eventGroups": {
+        "label": "Groups for an event",
+        "needs": ["ticketing"]
       }
     },
     "courses": {
@@ -993,6 +1001,12 @@
     "programs": {
       "planUpdates": {
         "label": "Updates for a whole plan",
+        "needs": ["memberships"]
+      }
+    },
+    "ticketing": {
+      "memberPlans": {
+        "label": "Which plans get the lower price",
         "needs": ["memberships"]
       }
     }

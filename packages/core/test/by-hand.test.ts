@@ -176,6 +176,7 @@ const MADE_BY_HAND: Record<string, string | { none: string }> = {
   },
   "reviews.ask": { none: "made by the ask tool or an automation, which decide who may be asked" },
   "reviews.review": { none: "written by its author only: staff never write a review" },
+  "ticketing.ask": { none: "made when somebody asks to be told, with the pack's tool" },
   "ticketing.event": "New event | name, timezone, startsAt, endsAt, venue",
   "ticketing.ticket": "Give a ticket | event, tickettype, holder",
   "ticketing.tickettype": "New ticket type | event, name, price, places",

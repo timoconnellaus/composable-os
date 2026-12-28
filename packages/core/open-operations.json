@@ -375,6 +375,26 @@
       }
     },
     {
+      "name": "guest.sign",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "write",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "write",
+        "addressCounts": "invalid"
+      }
+    },
+    {
+      "name": "guest.view",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "read",
+        "addressCounts": "invalid"
+      }
+    },
+    {
       "name": "handover.accept",
       "audiences": ["public"],
       "risk": "write",
@@ -1038,6 +1058,12 @@
       "risk": "read"
     },
     {
+      "name": "order.guestLink",
+      "audiences": ["staff", "customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
       "name": "order.inApp",
       "audiences": ["customer"],
       "risk": "read",
@@ -1056,9 +1082,46 @@
       "hostInternal": true
     },
     {
+      "name": "order.onPlan",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "hostInternal": true,
+      "toolOnly": true,
+      "perAddress": {
+        "tier": "read"
+      }
+    },
+    {
       "name": "order.payInApp",
       "audiences": ["customer"],
       "risk": "write",
+      "hostInternal": true
+    },
+    {
+      "name": "order.people",
+      "audiences": ["staff", "customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
+      "name": "order.prices",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "read"
+      }
+    },
+    {
+      "name": "order.pullOut",
+      "audiences": ["staff", "customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
+      "name": "order.pullOutQuote",
+      "audiences": ["staff", "customer"],
+      "risk": "read",
       "hostInternal": true
     },
     {
@@ -2501,6 +2564,12 @@
       "perAddress": {
         "tier": "write"
       },
+      "pack": "ticketing"
+    },
+    {
+      "name": "x.ticketing.tellMe",
+      "audiences": ["customer"],
+      "risk": "write",
       "pack": "ticketing"
     }
   ]

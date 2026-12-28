@@ -57,6 +57,7 @@ import { orgReader, visibleSource } from "../visibility/index.ts";
 import { paymentsTarget } from "./gateway.ts";
 import { hashOrderToken, newOrderToken, resolveBuyer } from "./guests.ts";
 import { assertPaysInApp, usedInPerson } from "./in-app.ts";
+import { MembersNow, memberPriceIn } from "./member-price.ts";
 import {
   changeOrder,
   createOrder,
@@ -113,6 +114,10 @@ async function priceNow(reader: PathReader, moves: MovesDefinition): Promise<unk
   return price;
 }
 
+/** Whether one of these may cost nothing (ADR 2431). */
+const mayBeFree = (object: ObjectDefinition, member: boolean) =>
+  object.sellable?.mayBeFree === true || (member && object.sellable?.mayBeFree === "members");
+
 /**
  * A paid one its customer moves to another time keeps what it cost (ADR 2262). One that costs more
  * now is refused with both prices: they cancel it, in time for a refund, and buy the other.
@@ -139,6 +144,33 @@ export async function assertNotDearer(
       currency: await loadOrderCurrency(ctx.db),
     },
   );
+}
+
+/**
+ * What one costs `personId` now: what members pay when they are on a plan it is for (ADR 2430), read
+ * through the declared paths, else the price. `member` says which it is.
+ */
+async function priceFor(
+  ctx: HandlerContext,
+  reader: PathReader,
+  object: ObjectDefinition,
+  currency: string,
+  personId: string | null,
+): Promise<{ price: unknown; member: boolean }> {
+  const spec = object.sellable?.memberPrice;
+  if (spec && personId) {
+    const [amount, plans] = [
+      await reader.read(spec.price),
+      spec.plans ? await reader.read(spec.plans) : null,
+    ];
+    const forMembers =
+      amount === UNREADABLE || plans === UNREADABLE ? null : memberPriceIn(amount, plans, currency);
+    if (forMembers && (await new MembersNow(ctx.db, ctx.now).has(personId, forMembers.plans))) {
+      return { price: amount, member: true };
+    }
+  }
+  const moves = movesOf(object);
+  return { price: moves ? await priceNow(reader, moves) : null, member: false };
 }
 
 const notForSale = () => new ValidationError("This cannot be bought", { rule: "not_for_sale" });
@@ -196,7 +228,7 @@ async function assertBuyerSees(
  */
 export async function priceInApp(
   ctx: HandlerContext,
-  of: { object: string; values: Record<string, unknown> },
+  of: { object: string; values: Record<string, unknown>; personId: string | null },
 ): Promise<number | null> {
   const object = getObject(of.object);
   const moves = movesOf(object);
@@ -210,9 +242,16 @@ export async function priceInApp(
   const currency = await loadOrderCurrency(ctx.db);
   const host = hostView(ctx);
   if (!currency || !(await usedInPerson(host, object, of.values))) return null;
-  const price = await priceNow(pathReader(host, object, of.values), moves);
+  const { price, member } = await priceFor(
+    ctx,
+    pathReader(host, object, of.values),
+    object,
+    currency,
+    of.personId,
+  );
   if (price === UNREADABLE) return null;
   const minor = toMinorUnits(typeof price === "string" ? Number(price) : price, currency);
+  if (minor === 0 && mayBeFree(object, member)) return 0;
   return minor !== null && minor > 0 ? minor : null;
 }
 
@@ -408,8 +447,6 @@ export async function startHeld(ctx: HandlerContext, input: StartHeldInput): Pro
     await assertThingBookable(host, object, "", null, after, "customer");
   }
   if (input.inApp) {
-    await assertPaysInApp(ctx);
-    await paymentsTarget(ctx.db);
     if (!(await usedInPerson(host, object, after))) {
       throw new ValidationError("This is used online, so it is bought on the website.", {
         rule: "online_only",
@@ -420,19 +457,28 @@ export async function startHeld(ctx: HandlerContext, input: StartHeldInput): Pro
   // The price of one: the tool's, else the declared path, else the setting, read now (ADR 0505's
   // reader).
   const reader = pathReader(host, object, after);
-  const price = input.price ?? (await priceNow(reader, moves));
-  if (price === UNREADABLE) throw notForSale();
-  const ownPrice = toMinorUnits(typeof price === "string" ? Number(price) : price, currency);
-  if (ownPrice === null || ownPrice <= 0) {
-    throw new ValidationError("This has no price yet", { rule: "no_price" });
-  }
+  /** What a place costs whoever has it, before their gear (ADR 2430). */
+  const placeFor = async (personId: string | null) => {
+    const { price, member } =
+      input.price === undefined
+        ? await priceFor(ctx, reader, object, currency, personId)
+        : { price: input.price, member: false };
+    if (price === UNREADABLE) throw notForSale();
+    const amount = toMinorUnits(typeof price === "string" ? Number(price) : price, currency);
+    const free = amount === 0 && mayBeFree(object, member);
+    if (amount === null || amount < 0 || (amount === 0 && !free)) {
+      throw new ValidationError("This has no price yet", { rule: "no_price" });
+    }
+    return { amount, member, free };
+  };
+  const place = await placeFor(caller.kind === "public" ? null : holder);
   // The gear borrowed or bought with it (ADR 2390) is paid on the same line, so a refund of the
   // booking gives all of it back.
   const gear = await gearForHeld(ctx, object, after);
   Object.assign(after, gear.values);
   const gearPrice = gear.due > 0 ? toMinorUnits(gear.due, currency) : 0;
   if (gearPrice === null) throw notForSale();
-  const unitPrice = ownPrice + gearPrice;
+  const unitPrice = place.amount + gearPrice;
   const hold = input.inApp && moves.hold ? await reader.setting(moves.hold.setting) : null;
   const holdMinutes =
     typeof hold === "number" && Number.isFinite(hold)
@@ -456,7 +502,9 @@ export async function startHeld(ctx: HandlerContext, input: StartHeldInput): Pro
       : null;
   const adultGearPrice = adultGear?.due ? toMinorUnits(adultGear.due, currency) : 0;
   if (adultGearPrice === null) throw notForSale();
-  const adultPrice = ownPrice + adultGearPrice;
+  // They pay what they pay themselves, a member or not, whatever the child does.
+  const adultPlace = adultField ? await placeFor(String(adultField)) : place;
+  const adultPrice = adultPlace.amount + adultGearPrice;
   const titleWith = (names: readonly string[]) =>
     names.length ? `${own}, with ${listWords(names)}` : own;
 
@@ -532,13 +580,20 @@ export async function startHeld(ctx: HandlerContext, input: StartHeldInput): Pro
   // A child's place, and the adult's who needs one with them (ADR 2271): held by one order, paid
   // for or given back together.
   const held = [
-    { id: recordId, unitPrice, title: titleWith(gear.names) },
+    { id: recordId, unitPrice, title: titleWith(gear.names), place },
     ...(adultId
-      ? [{ id: adultId, unitPrice: adultPrice, title: titleWith(adultGear?.names ?? []) }]
+      ? [
+          {
+            id: adultId,
+            unitPrice: adultPrice,
+            title: titleWith(adultGear?.names ?? []),
+            place: adultPlace,
+          },
+        ]
       : []),
   ];
   const priced = held.map(
-    ({ id, unitPrice, title }, position): PricedLine => ({
+    ({ id, unitPrice, title, place: { member, free } }, position): PricedLine => ({
       id: newId("orderLine"),
       position,
       object: object.name,
@@ -549,6 +604,8 @@ export async function startHeld(ctx: HandlerContext, input: StartHeldInput): Pro
       total: unitPrice,
       discount: 0,
       deposit: null,
+      ...(member ? { member } : {}),
+      ...(free && unitPrice === 0 ? { free } : {}),
     }),
   );
   // Nor before a parent or guardian signed that they may join (ADR 2232), as for a booking of their
@@ -557,6 +614,11 @@ export async function startHeld(ctx: HandlerContext, input: StartHeldInput): Pro
   if (caller.kind === "customer") {
     await requireSigned(ctx, holder);
     await requireContact(ctx, holder);
+  }
+  // What is free takes no card (ADR 2431).
+  if (input.inApp && priced.some((line) => line.total > 0)) {
+    await assertPaysInApp(ctx);
+    await paymentsTarget(ctx.db);
   }
   const started = await createOrder(ctx, {
     id: orderId,

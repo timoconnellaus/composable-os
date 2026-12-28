@@ -66,6 +66,7 @@ const ADDED = {
     "core_member_file_ad",
     "core_member_file_fixed",
     "core_member_file_guard_check",
+    "core_order_person_limits",
     "core_pending_charge_settles",
     "core_photo_consent_fixed",
     "core_stock_level_guard",
@@ -78,7 +79,7 @@ const ADDED = {
     "core_thing_time_shared",
   ],
   /** Triggers that share a function above: credit and its entries are both kept by one. */
-  sharing: ["core_stored_value_entry_kept"],
+  sharing: ["core_order_person_limits_again", "core_stored_value_entry_kept"],
   views: ["rec_person_location", "rec_proof_kind", "rec_stored_value", "rec_stored_value_entry"],
   codes: [
     "core_activity_direct",
@@ -95,6 +96,9 @@ const ADDED = {
     "core_member_file_day_full",
     "core_member_file_fixed",
     "core_member_file_person_full",
+    "core_order_person_each",
+    "core_order_person_family",
+    "core_order_person_others",
     "core_pending_charge_settled",
     "core_photo_consent_immutable",
     "core_stock_level_derived",

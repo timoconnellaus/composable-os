@@ -391,7 +391,7 @@ export const gym = defineProduct({
       },
       programs: { packs: ["programs"], lists: ["programs.test", "programs.bodynumber"] },
       online: { lists: ["courses.plan", "courses.theme", "courses.progress"] },
-      events: { packs: ["ticketing"], lists: ["ticketing.tickettype"] },
+      events: { packs: ["ticketing"], lists: ["ticketing.tickettype", "ticketing.ask"] },
       shop: { packs: ["shop"], lists: ["shop.delivery"] },
       team: {
         packs: ["rostering"],

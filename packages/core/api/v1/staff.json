@@ -13017,7 +13017,7 @@
           "token": {
             "type": "string",
             "maxLength": 128,
-            "description": "The token in the emailed link"
+            "description": "The token in the link"
           },
           "typedName": {
             "type": "string",
@@ -13197,7 +13197,7 @@
           "token": {
             "type": "string",
             "maxLength": 128,
-            "description": "The token in the emailed link"
+            "description": "The token in the link"
           }
         },
         "required": [
@@ -46658,6 +46658,46 @@
                   "minLength": 1,
                   "maxLength": 64
                 },
+                "amount": {
+                  "description": "What the buyer pays for each, in the minor unit, for a thing sold for what they like to pay: at least its least. Refused on anything with a set price",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "gift": {
+                  "description": "What they give on top to the thing's cause, in the minor unit: a line of its own",
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "people": {
+                  "description": "Who is coming, for a thing booked by name (an event's ticket): {} is the buyer, { personId } a child of theirs, { name, email? } a guest. One place each, so `quantity` is not needed. Left out, the first is the buyer's and the rest are guests with no name",
+                  "minItems": 1,
+                  "maxItems": 1000,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "personId": {
+                        "description": "A child linked to the buyer. Left out with no name: the buyer",
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      "name": {
+                        "description": "A guest's name",
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      },
+                      "email": {
+                        "description": "The guest's address, which their own link is sent to",
+                        "type": "string",
+                        "maxLength": 320
+                      }
+                    }
+                  }
+                },
                 "firstDay": {
                   "description": "The first day of a pass whose buyer picks it (YYYY-MM-DD): from today, up to as many days ahead as the pass allows. Left out: today",
                   "type": "string",
@@ -57796,6 +57836,329 @@
         "giftCard.forSale",
         "giftCard.list"
       ]
+    },
+    {
+      "name": "guest.sign",
+      "description": "Sign what the business asks of you, from the link to the place somebody booked for you: say you are 18 or over, and agree to each document the page showed (agreements, one for each). Nobody under 18 signs for themselves: their parent or guardian books them.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The place's id (opn_…), from the link"
+          },
+          "token": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "The token in the link"
+          },
+          "adult": {
+            "type": "boolean",
+            "const": true,
+            "description": "They said they are 18 or over"
+          },
+          "typedName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The name the person typed beside the box: personal data, never shown to an AI"
+          },
+          "agreements": {
+            "minItems": 1,
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "versionId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "description": "The version read (agv_…)"
+                },
+                "signature": {
+                  "type": "object",
+                  "properties": {
+                    "width": {
+                      "type": "number",
+                      "const": 1000
+                    },
+                    "height": {
+                      "type": "number",
+                      "const": 400
+                    },
+                    "strokes": {
+                      "minItems": 1,
+                      "maxItems": 30,
+                      "type": "array",
+                      "items": {
+                        "minItems": 1,
+                        "maxItems": 5000,
+                        "type": "array",
+                        "items": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 1000
+                            },
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 400
+                            }
+                          ],
+                          "items": false,
+                          "minItems": 2,
+                          "maxItems": 2
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "width",
+                    "height",
+                    "strokes"
+                  ],
+                  "additionalProperties": false,
+                  "description": "A drawn signature as strokes in a 1000 by 400 box: personal data"
+                },
+                "answers": {
+                  "minItems": 1,
+                  "maxItems": 40,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 40
+                      },
+                      "yes": {
+                        "type": "boolean"
+                      },
+                      "note": {
+                        "type": "string",
+                        "maxLength": 1000
+                      }
+                    },
+                    "required": [
+                      "key",
+                      "yes"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "A health form's answers: health information, never shown to an AI or logged"
+                }
+              },
+              "required": [
+                "versionId"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "token",
+          "adult",
+          "typedName",
+          "agreements"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "signed": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "signed"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "guest.view"
+      ]
+    },
+    {
+      "name": "guest.view",
+      "description": "See the place somebody booked for you, from the link you were given: what it is at, who booked it, and the documents the business asks you to sign. The link opens this one page, until the place is given up or 60 days are over. A wrong id, a wrong token and an old link are all not found. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The place's id (opn_…), from the link"
+          },
+          "token": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "The token in the link"
+          }
+        },
+        "required": [
+          "id",
+          "token"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "business": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "The name the buyer gave"
+          },
+          "bookedBy": {
+            "description": "The first name of who booked it",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "description": "What the place is at",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "signed": {
+            "type": "boolean",
+            "description": "You signed from this link"
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "documentId": {
+                  "type": "string"
+                },
+                "number": {
+                  "type": "number"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "body": {},
+                "tickLabel": {
+                  "type": "string"
+                },
+                "childTickLabel": {
+                  "description": "The tick label for a parent or guardian agreeing for a child, {name} for the child",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "questions": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "childText": {
+                            "description": "As a parent or guardian is asked it, {name} where the child's first name goes",
+                            "type": "string"
+                          },
+                          "noteOnYes": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "text",
+                          "noteOnYes"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "how": {
+                  "type": "string",
+                  "enum": [
+                    "typed",
+                    "drawn"
+                  ]
+                },
+                "effectiveFrom": {
+                  "type": "string"
+                },
+                "hash": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "documentId",
+                "number",
+                "kind",
+                "title",
+                "body",
+                "tickLabel",
+                "childTickLabel",
+                "questions",
+                "how",
+                "effectiveFrom",
+                "hash"
+              ],
+              "additionalProperties": false
+            },
+            "description": "What is still to sign"
+          }
+        },
+        "required": [
+          "business",
+          "name",
+          "bookedBy",
+          "title",
+          "signed",
+          "documents"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
     },
     {
       "name": "health.check.get",
@@ -83964,6 +84327,9 @@
         "order.overdue",
         "order.paidLate",
         "order.payments",
+        "order.people",
+        "order.prices",
+        "order.pullOutQuote",
         "order.quote",
         "order.settings.get",
         "order.toPay",
@@ -84316,6 +84682,9 @@
         "order.overdue",
         "order.paidLate",
         "order.payments",
+        "order.people",
+        "order.prices",
+        "order.pullOutQuote",
         "order.quote",
         "order.settings.get",
         "order.toPay",
@@ -84624,6 +84993,9 @@
         "order.overdue",
         "order.paidLate",
         "order.payments",
+        "order.people",
+        "order.prices",
+        "order.pullOutQuote",
         "order.quote",
         "order.settings.get",
         "order.toPay",
@@ -84726,6 +85098,9 @@
         "order.overdue",
         "order.paidLate",
         "order.payments",
+        "order.people",
+        "order.prices",
+        "order.pullOutQuote",
         "order.quote",
         "order.settings.get",
         "order.toPay",
@@ -85021,6 +85396,9 @@
         "order.overdue",
         "order.paidLate",
         "order.payments",
+        "order.people",
+        "order.prices",
+        "order.pullOutQuote",
         "order.quote",
         "order.settings.get",
         "order.toPay",
@@ -85122,6 +85500,9 @@
         "order.overdue",
         "order.paidLate",
         "order.payments",
+        "order.people",
+        "order.prices",
+        "order.pullOutQuote",
         "order.quote",
         "order.settings.get",
         "order.toPay",
@@ -85323,6 +85704,9 @@
         "order.overdue",
         "order.paidLate",
         "order.payments",
+        "order.people",
+        "order.prices",
+        "order.pullOutQuote",
         "order.quote",
         "order.settings.get",
         "order.toPay",
@@ -85625,6 +86009,9 @@
         "order.overdue",
         "order.paidLate",
         "order.payments",
+        "order.people",
+        "order.prices",
+        "order.pullOutQuote",
         "order.quote",
         "order.settings.get",
         "order.toPay",
@@ -85916,6 +86303,65 @@
       "invalidates": []
     },
     {
+      "name": "order.guestLink",
+      "description": "A guest's own link, where they read and sign what the business asks of them: for whoever booked their place, and staff. A guest with an address is emailed it again, and it is not shown; for one without, the link is returned to pass on, and any given before stops working.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The place (opn_…), from order.people"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "description": "The link to pass on; null when it was emailed",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "emailed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "url",
+          "emailed"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "order.delivery.get",
+        "order.get",
+        "order.list",
+        "order.overdue",
+        "order.paidLate",
+        "order.payments",
+        "order.people",
+        "order.prices",
+        "order.pullOutQuote",
+        "order.quote",
+        "order.settings.get",
+        "order.toPay",
+        "order.view"
+      ]
+    },
+    {
       "name": "order.honourLate",
       "description": "Keep a payment that arrived after the order expired: the order becomes paid (part paid for a late deposit). When what it bought has limited places they are taken again, and this is refused when they have gone: refund the payment instead. A person with the refund permission decides, not an AI assistant. Returns the order.",
       "risk": "write",
@@ -86204,6 +86650,9 @@
         "order.overdue",
         "order.paidLate",
         "order.payments",
+        "order.people",
+        "order.prices",
+        "order.pullOutQuote",
         "order.quote",
         "order.settings.get",
         "order.toPay",
@@ -87168,6 +87617,586 @@
       "invalidates": []
     },
     {
+      "name": "order.people",
+      "description": "Who is coming on the places somebody booked by name: themselves, their children and the guests they bring, for one order or for one thing (an event). A signed-in customer sees the places they booked; staff see everybody's. Places given up are left out. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The order (ord_…)"
+          },
+          "of": {
+            "description": "What the places are at: an event",
+            "type": "object",
+            "properties": {
+              "object": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "The record"
+              }
+            },
+            "required": [
+              "object",
+              "id"
+            ]
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "orderId": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "self",
+                    "child",
+                    "guest"
+                  ]
+                },
+                "personId": {
+                  "description": "Null to the buyer for a guest: whose it is is theirs",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "name": {
+                  "description": "Null: a guest nobody named",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "held",
+                    "going"
+                  ],
+                  "description": "held: the order is not paid yet"
+                },
+                "record": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "What it gave, once paid: their ticket"
+                },
+                "link": {
+                  "type": "string",
+                  "enum": [
+                    "none",
+                    "to_share",
+                    "emailed",
+                    "signed"
+                  ],
+                  "description": "A guest's own link: to_share, the buyer passes it on (order.guestLink); emailed, it went to their address; signed, they used it to sign"
+                }
+              },
+              "required": [
+                "id",
+                "orderId",
+                "kind",
+                "personId",
+                "name",
+                "state",
+                "record",
+                "link"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "people"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "order.prices",
+      "description": "What things on sale cost, for a list of them: what everybody pays, what people on a plan pay, and what the person asked about would pay for one now, when they may buy it, and what giving it up gives back. A visitor pays what everybody pays. A signed-in customer asks for themselves or someone they act for; staff name a person. Before any offer (discount.onSale); what a purchase comes to is order.quote's. Plans are not answered. Amounts are in the currency's minor unit; 0 is free. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 81,
+            "description": "What is sold, e.g. ticketing.tickettype"
+          },
+          "ids": {
+            "minItems": 1,
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "personId": {
+            "description": "Who it is for (per_…)",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "location": {
+            "description": "The home location to price them at; left out, the person's own",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "object",
+          "ids"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "price": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "What everybody pays; null: it has no price yet"
+                },
+                "member": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "What people on a plan pay; null: the same as everybody"
+                },
+                "somePlans": {
+                  "type": "boolean",
+                  "description": "Only some plans get the lower price"
+                },
+                "yours": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "What this person pays for one"
+                },
+                "opensAt": {
+                  "description": "When this person may buy it, while that is still to come",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "over": {
+                  "type": "boolean",
+                  "description": "It is no longer on sale"
+                },
+                "pullOut": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "gives": {
+                            "type": "string",
+                            "enum": [
+                              "money",
+                              "credit",
+                              "nothing"
+                            ]
+                          },
+                          "part": {
+                            "type": "number",
+                            "description": "Of what was paid, as a percent"
+                          },
+                          "until": {
+                            "type": "string",
+                            "description": "When this step is over (ISO 8601)"
+                          }
+                        },
+                        "required": [
+                          "gives",
+                          "part",
+                          "until"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "What giving one up gives back, first step first; null or empty: ask staff"
+                }
+              },
+              "required": [
+                "id",
+                "price",
+                "member",
+                "somePlans",
+                "yours",
+                "opensAt",
+                "over",
+                "pullOut"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "currency",
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "order.pullOut",
+      "description": "Give one bought place up (a ticket): it is void, its place is free, and the buyer gets back what order.pullOutQuote says. A signed-in customer gives up what they bought, with `expect` what they were shown: refused (rule pull_out_changed) when it is something else by now. Staff may choose what it gives (`give`, the whole price; needs orders:refund), and say it was called off (`calledOff`): then everything goes back, any gift too. Money back is a refund that a person approves; credit is there at once.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "What is given up: a ticket's object"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The ticket"
+          },
+          "expect": {
+            "description": "What the person was shown",
+            "type": "object",
+            "properties": {
+              "gives": {
+                "type": "string",
+                "enum": [
+                  "money",
+                  "credit",
+                  "nothing"
+                ],
+                "description": "money: back the way it was paid; credit: on the buyer's account; nothing"
+              },
+              "amount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "gives",
+              "amount"
+            ]
+          },
+          "give": {
+            "description": "Staff only: what to give back, whatever the steps say",
+            "type": "string",
+            "enum": [
+              "money",
+              "credit",
+              "nothing"
+            ]
+          },
+          "calledOff": {
+            "default": false,
+            "description": "Staff only: the business called it off. A used one is given back too",
+            "type": "boolean"
+          },
+          "reason": {
+            "description": "Staff only: why, kept with it",
+            "type": "string",
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "object",
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "gives": {
+            "type": "string",
+            "enum": [
+              "money",
+              "credit",
+              "nothing"
+            ],
+            "description": "money: back the way it was paid; credit: on the buyer's account; nothing"
+          },
+          "amount": {
+            "type": "number",
+            "description": "In the minor unit"
+          },
+          "byHand": {
+            "type": "number",
+            "description": "How much of it a person pays back by hand, since it was not paid by card"
+          }
+        },
+        "required": [
+          "gives",
+          "amount",
+          "byHand"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "order.delivery.get",
+        "order.get",
+        "order.list",
+        "order.overdue",
+        "order.paidLate",
+        "order.payments",
+        "order.people",
+        "order.prices",
+        "order.pullOutQuote",
+        "order.quote",
+        "order.settings.get",
+        "order.toPay",
+        "order.view"
+      ]
+    },
+    {
+      "name": "order.pullOutQuote",
+      "description": "What giving one bought place up would give back now (a ticket): its money, credit or nothing, how much, until when, and every step in order. `gives` is null when the buyer can't give it up themselves: `reason` says why. For whoever bought it, and staff. Changes nothing.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "What is given up: a ticket's object"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The ticket"
+          }
+        },
+        "required": [
+          "object",
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "paid": {
+            "type": "number",
+            "description": "What this one cost, in the minor unit"
+          },
+          "gives": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "money",
+                  "credit",
+                  "nothing"
+                ],
+                "description": "money: back the way it was paid; credit: on the buyer's account; nothing"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "amount": {
+            "type": "number",
+            "description": "What comes back, in the minor unit"
+          },
+          "until": {
+            "description": "When this step is over",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "gives": {
+                  "type": "string",
+                  "enum": [
+                    "money",
+                    "credit",
+                    "nothing"
+                  ],
+                  "description": "money: back the way it was paid; credit: on the buyer's account; nothing"
+                },
+                "part": {
+                  "type": "number"
+                },
+                "amount": {
+                  "type": "number"
+                },
+                "until": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "gives",
+                "part",
+                "amount",
+                "until"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "startsAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "used",
+                  "started",
+                  "staff",
+                  "deposit"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "used: it is used or void already; started: it has begun; staff: only staff can; deposit: the order still has a balance to pay"
+          }
+        },
+        "required": [
+          "orderId",
+          "title",
+          "currency",
+          "paid",
+          "gives",
+          "amount",
+          "until",
+          "steps",
+          "startsAt",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "order.quote",
       "description": "Price a basket without starting an order: the host's price of each line, the delivery (its postage, nothing when the goods reach the option's free-over amount), the total and what is available, exactly as order.start would charge. Holds nothing and writes nothing: stock is held only once an order is started. Refuses what order.start refuses (not for sale, not sold that way, an address outside the option's countries) and reports, in `problems`, what the buyer still has to do (choose a delivery, give an address) and what is sold out or short; `ready` is true when none is left. Money off is worked out as order.start would: a membership's price by itself, and `code` (the better of the two), without holding a use of it; a code that does not apply is reported as code_not_valid. Amounts are in the currency's minor unit. Read-only.",
       "risk": "read",
@@ -87208,6 +88237,46 @@
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 64
+                },
+                "amount": {
+                  "description": "What the buyer pays for each, in the minor unit, for a thing sold for what they like to pay: at least its least. Refused on anything with a set price",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "gift": {
+                  "description": "What they give on top to the thing's cause, in the minor unit: a line of its own",
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "people": {
+                  "description": "Who is coming, for a thing booked by name (an event's ticket): {} is the buyer, { personId } a child of theirs, { name, email? } a guest. One place each, so `quantity` is not needed. Left out, the first is the buyer's and the rest are guests with no name",
+                  "minItems": 1,
+                  "maxItems": 1000,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "personId": {
+                        "description": "A child linked to the buyer. Left out with no name: the buyer",
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      "name": {
+                        "description": "A guest's name",
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      },
+                      "email": {
+                        "description": "The guest's address, which their own link is sent to",
+                        "type": "string",
+                        "maxLength": 320
+                      }
+                    }
+                  }
                 },
                 "firstDay": {
                   "description": "The first day of a pass whose buyer picks it (YYYY-MM-DD): from today, up to as many days ahead as the pass allows. Left out: today",
@@ -87921,6 +88990,9 @@
         "order.overdue",
         "order.paidLate",
         "order.payments",
+        "order.people",
+        "order.prices",
+        "order.pullOutQuote",
         "order.quote",
         "order.settings.get",
         "order.toPay",
@@ -88271,6 +89343,9 @@
         "order.overdue",
         "order.paidLate",
         "order.payments",
+        "order.people",
+        "order.prices",
+        "order.pullOutQuote",
         "order.quote",
         "order.settings.get",
         "order.toPay",
@@ -88374,6 +89449,9 @@
         "order.overdue",
         "order.paidLate",
         "order.payments",
+        "order.people",
+        "order.prices",
+        "order.pullOutQuote",
         "order.quote",
         "order.settings.get",
         "order.toPay",
@@ -88701,6 +89779,9 @@
         "order.overdue",
         "order.paidLate",
         "order.payments",
+        "order.people",
+        "order.prices",
+        "order.pullOutQuote",
         "order.quote",
         "order.settings.get",
         "order.toPay",
@@ -88789,6 +89870,9 @@
         "order.overdue",
         "order.paidLate",
         "order.payments",
+        "order.people",
+        "order.prices",
+        "order.pullOutQuote",
         "order.quote",
         "order.settings.get",
         "order.toPay",
@@ -88841,6 +89925,9 @@
         "order.overdue",
         "order.paidLate",
         "order.payments",
+        "order.people",
+        "order.prices",
+        "order.pullOutQuote",
         "order.quote",
         "order.settings.get",
         "order.toPay",
@@ -89186,6 +90273,9 @@
         "order.overdue",
         "order.paidLate",
         "order.payments",
+        "order.people",
+        "order.prices",
+        "order.pullOutQuote",
         "order.quote",
         "order.settings.get",
         "order.toPay",
@@ -89487,6 +90577,9 @@
         "order.overdue",
         "order.paidLate",
         "order.payments",
+        "order.people",
+        "order.prices",
+        "order.pullOutQuote",
         "order.quote",
         "order.settings.get",
         "order.toPay",
@@ -89802,6 +90895,9 @@
         "order.overdue",
         "order.paidLate",
         "order.payments",
+        "order.people",
+        "order.prices",
+        "order.pullOutQuote",
         "order.quote",
         "order.settings.get",
         "order.toPay",
@@ -90103,6 +91199,9 @@
         "order.overdue",
         "order.paidLate",
         "order.payments",
+        "order.people",
+        "order.prices",
+        "order.pullOutQuote",
         "order.quote",
         "order.settings.get",
         "order.toPay",
@@ -90637,6 +91736,9 @@
         "order.overdue",
         "order.paidLate",
         "order.payments",
+        "order.people",
+        "order.prices",
+        "order.pullOutQuote",
         "order.quote",
         "order.settings.get",
         "order.toPay",
@@ -90684,6 +91786,46 @@
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 64
+                },
+                "amount": {
+                  "description": "What the buyer pays for each, in the minor unit, for a thing sold for what they like to pay: at least its least. Refused on anything with a set price",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "gift": {
+                  "description": "What they give on top to the thing's cause, in the minor unit: a line of its own",
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "people": {
+                  "description": "Who is coming, for a thing booked by name (an event's ticket): {} is the buyer, { personId } a child of theirs, { name, email? } a guest. One place each, so `quantity` is not needed. Left out, the first is the buyer's and the rest are guests with no name",
+                  "minItems": 1,
+                  "maxItems": 1000,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "personId": {
+                        "description": "A child linked to the buyer. Left out with no name: the buyer",
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      "name": {
+                        "description": "A guest's name",
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      },
+                      "email": {
+                        "description": "The guest's address, which their own link is sent to",
+                        "type": "string",
+                        "maxLength": 320
+                      }
+                    }
+                  }
                 },
                 "firstDay": {
                   "description": "The first day of a pass whose buyer picks it (YYYY-MM-DD): from today, up to as many days ahead as the pass allows. Left out: today",
@@ -90826,7 +91968,7 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 16,
+                "maxItems": 17,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -90846,7 +91988,8 @@
                     "overlap",
                     "in_row",
                     "most_in_day",
-                    "most_at_once"
+                    "most_at_once",
+                    "people_limit"
                   ]
                 },
                 "description": "The rules you were shown: each refusal's code. Any other rule still refuses"
@@ -90861,7 +92004,7 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books or how many one booking has: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
           },
           "code": {
             "type": "string",
@@ -91276,6 +92419,9 @@
         "order.overdue",
         "order.paidLate",
         "order.payments",
+        "order.people",
+        "order.prices",
+        "order.pullOutQuote",
         "order.quote",
         "order.settings.get",
         "order.toPay",
@@ -91659,6 +92805,9 @@
         "order.overdue",
         "order.paidLate",
         "order.payments",
+        "order.people",
+        "order.prices",
+        "order.pullOutQuote",
         "order.quote",
         "order.settings.get",
         "order.toPay",
@@ -91696,6 +92845,9 @@
         "order.overdue",
         "order.paidLate",
         "order.payments",
+        "order.people",
+        "order.prices",
+        "order.pullOutQuote",
         "order.quote",
         "order.settings.get",
         "order.toPay",
@@ -92004,6 +93156,9 @@
         "order.overdue",
         "order.paidLate",
         "order.payments",
+        "order.people",
+        "order.prices",
+        "order.pullOutQuote",
         "order.quote",
         "order.settings.get",
         "order.toPay",
@@ -129642,7 +130797,7 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 16,
+                "maxItems": 17,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -129662,7 +130817,8 @@
                     "overlap",
                     "in_row",
                     "most_in_day",
-                    "most_at_once"
+                    "most_at_once",
+                    "people_limit"
                   ]
                 },
                 "description": "The rules you were shown: each refusal's code. Any other rule still refuses"
@@ -129677,7 +130833,7 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books or how many one booking has: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
           }
         },
         "required": [
@@ -135569,7 +136725,7 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 16,
+                "maxItems": 17,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -135589,7 +136745,8 @@
                     "overlap",
                     "in_row",
                     "most_in_day",
-                    "most_at_once"
+                    "most_at_once",
+                    "people_limit"
                   ]
                 },
                 "description": "The rules you were shown: each refusal's code. Any other rule still refuses"
@@ -135604,7 +136761,7 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books or how many one booking has: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
           },
           "leaveOutFees": {
             "description": "Staff only: joining fees not charged to this person, by id",
@@ -155253,7 +156410,7 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 16,
+                "maxItems": 17,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -155273,7 +156430,8 @@
                     "overlap",
                     "in_row",
                     "most_in_day",
-                    "most_at_once"
+                    "most_at_once",
+                    "people_limit"
                   ]
                 },
                 "description": "The rules you were shown: each refusal's code. Any other rule still refuses"
@@ -155288,7 +156446,7 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books or how many one booking has: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
           }
         },
         "required": [
@@ -155994,7 +157152,7 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 16,
+                "maxItems": 17,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -156014,7 +157172,8 @@
                     "overlap",
                     "in_row",
                     "most_in_day",
-                    "most_at_once"
+                    "most_at_once",
+                    "people_limit"
                   ]
                 },
                 "description": "The rules you were shown: each refusal's code. Any other rule still refuses"
@@ -156029,7 +157188,7 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books or how many one booking has: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
           }
         },
         "required": [
@@ -156425,7 +157584,7 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 16,
+                "maxItems": 17,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -156445,7 +157604,8 @@
                     "overlap",
                     "in_row",
                     "most_in_day",
-                    "most_at_once"
+                    "most_at_once",
+                    "people_limit"
                   ]
                 },
                 "description": "The rules you were shown: each refusal's code. Any other rule still refuses"
@@ -156460,7 +157620,7 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books or how many one booking has: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
           },
           "online": {
             "default": false,
@@ -165064,7 +166224,7 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 16,
+                "maxItems": 17,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -165084,7 +166244,8 @@
                     "overlap",
                     "in_row",
                     "most_in_day",
-                    "most_at_once"
+                    "most_at_once",
+                    "people_limit"
                   ]
                 },
                 "description": "The rules you were shown: each refusal's code. Any other rule still refuses"
@@ -165099,7 +166260,7 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books or how many one booking has: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
           }
         },
         "required": [
@@ -166074,7 +167235,7 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 16,
+                "maxItems": 17,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -166094,7 +167255,8 @@
                     "overlap",
                     "in_row",
                     "most_in_day",
-                    "most_at_once"
+                    "most_at_once",
+                    "people_limit"
                   ]
                 },
                 "description": "The rules you were shown: each refusal's code. Any other rule still refuses"
@@ -166109,7 +167271,7 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books or how many one booking has: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
           }
         },
         "required": [
@@ -167945,6 +169107,18 @@
                     }
                   ]
                 },
+                "memberPrice": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0.01
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "What someone on a plan pays; null: the same price. Left out, it stays"
+                },
                 "uses": {
                   "default": 1,
                   "type": "integer",
@@ -168273,6 +169447,13 @@
                           "null"
                         ]
                       },
+                      "memberPrice": {
+                        "description": "What someone on a plan pays; null: the same price",
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
                       "uses": {
                         "type": "number"
                       }
@@ -168281,6 +169462,7 @@
                       "id",
                       "minutes",
                       "price",
+                      "memberPrice",
                       "uses"
                     ],
                     "additionalProperties": false
@@ -172172,7 +173354,7 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 16,
+                "maxItems": 17,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -172192,7 +173374,8 @@
                     "overlap",
                     "in_row",
                     "most_in_day",
-                    "most_at_once"
+                    "most_at_once",
+                    "people_limit"
                   ]
                 },
                 "description": "The rules you were shown: each refusal's code. Any other rule still refuses"
@@ -172207,7 +173390,7 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books or how many one booking has: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
           },
           "adult": {
             "type": "object",
@@ -172764,7 +173947,7 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 16,
+                "maxItems": 17,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -172784,7 +173967,8 @@
                     "overlap",
                     "in_row",
                     "most_in_day",
-                    "most_at_once"
+                    "most_at_once",
+                    "people_limit"
                   ]
                 },
                 "description": "The rules you were shown: each refusal's code. Any other rule still refuses"
@@ -172799,7 +173983,7 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books or how many one booking has: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
           }
         },
         "required": [
@@ -175749,7 +176933,7 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 16,
+                "maxItems": 17,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -175769,7 +176953,8 @@
                     "overlap",
                     "in_row",
                     "most_in_day",
-                    "most_at_once"
+                    "most_at_once",
+                    "people_limit"
                   ]
                 },
                 "description": "The rules you were shown: each refusal's code. Any other rule still refuses"
@@ -175784,7 +176969,7 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books or how many one booking has: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
           }
         },
         "required": [
@@ -196708,7 +197893,7 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 16,
+                "maxItems": 17,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -196728,7 +197913,8 @@
                     "overlap",
                     "in_row",
                     "most_in_day",
-                    "most_at_once"
+                    "most_at_once",
+                    "people_limit"
                   ]
                 },
                 "description": "The rules you were shown: each refusal's code. Any other rule still refuses"
@@ -196743,7 +197929,7 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books or how many one booking has: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
           }
         },
         "required": [
@@ -242445,8 +243631,56 @@
       "pack": "stockkeeping"
     },
     {
+      "name": "x.ticketing.callOff",
+      "description": "Call an event off. Everybody with a ticket is told why, their tickets stop working, and all that was paid goes back to who paid it, whatever the event's own steps say. Card refunds wait for a person's approval, as every refund does. It can't be undone. (Extension tool from Ticketing 0.1.0.)",
+      "risk": "destructive",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300,
+            "description": "Why, in words the people going read"
+          }
+        },
+        "required": [
+          "eventId",
+          "reason"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "calledOff": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "calledOff"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.ticketing.salesSummary",
+        "x.ticketing.whoIsComing"
+      ],
+      "pack": "ticketing"
+    },
+    {
       "name": "x.ticketing.checkIn",
-      "description": "Check a ticket in at the door by its code. A valid ticket is marked used and accepted; a used one is refused with who checked it in and when; a void (cancelled or refunded) one and an unknown code are refused with their own reasons. A ticket whose order still has a balance owing is accepted, and the result says how much. Safe to call twice: the second scan reports the first. Two scanners at once: one is accepted, the other told. (Extension tool from Ticketing 0.1.0.)",
+      "description": "Check a ticket in at the door by its code, or by its id from the list of who is coming. A valid ticket is marked used and accepted; a used one is refused with who checked it in and when; a void (cancelled or refunded) one and an unknown code are refused with their own reasons. A ticket whose order still has a balance owing is accepted, and the result says how much. Safe to call twice: the second scan reports the first. Two scanners at once: one is accepted, the other told. (Extension tool from Ticketing 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -242460,11 +243694,14 @@
             "minLength": 1,
             "maxLength": 64,
             "description": "The code on the ticket, as scanned"
+          },
+          "ticketId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The ticket, for somebody ticked in from the list of who is coming"
           }
         },
-        "required": [
-          "code"
-        ],
         "additionalProperties": {}
       },
       "output": {
@@ -242637,7 +243874,55 @@
         "additionalProperties": false
       },
       "invalidates": [
-        "x.ticketing.salesSummary"
+        "x.ticketing.salesSummary",
+        "x.ticketing.whoIsComing"
+      ],
+      "pack": "ticketing"
+    },
+    {
+      "name": "x.ticketing.messageEveryone",
+      "description": "Tell everybody going to one event something: a gate that moved, what to bring. One short line in your words, with the event's name and time around it, by email, text or app alert as each person has them. To everybody with a ticket that is still good. (Extension tool from Ticketing 0.1.0.)",
+      "risk": "destructive",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "eventId",
+          "message"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "sent": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "sent"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.ticketing.salesSummary",
+        "x.ticketing.whoIsComing"
       ],
       "pack": "ticketing"
     },
@@ -242927,8 +244212,193 @@
         "additionalProperties": false
       },
       "invalidates": [
-        "x.ticketing.salesSummary"
+        "x.ticketing.salesSummary",
+        "x.ticketing.whoIsComing"
       ],
+      "pack": "ticketing"
+    },
+    {
+      "name": "x.ticketing.whoIsComing",
+      "description": "Everybody with a ticket to one event, by name: which ticket, whether they are ticked in, and for a guest somebody booked for, whether they have signed. For the list at the door and for 'who is coming'. Tickets given up or cancelled are counted, not listed. Read-only. (Extension tool from Ticketing 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "eventId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "startsAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "endsAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "timeZone": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "venue": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "status": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "places": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "message": {
+                "description": "What everyone going was last told",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "messageAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "startsAt",
+              "endsAt",
+              "timeZone",
+              "venue",
+              "status",
+              "places",
+              "message",
+              "messageAt"
+            ],
+            "additionalProperties": false
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "ticketId": {
+                  "type": "string"
+                },
+                "personId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "ticketType": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "kind": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "self",
+                        "child",
+                        "guest"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Null: not booked by name"
+                },
+                "toSign": {
+                  "type": "boolean",
+                  "description": "A guest who has not signed from their link yet"
+                },
+                "cameAt": {
+                  "description": "When they were ticked in",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "ticketId",
+                "personId",
+                "name",
+                "ticketType",
+                "kind",
+                "toSign",
+                "cameAt"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "waiting": {
+            "type": "number",
+            "description": "People who asked to be told"
+          },
+          "more": {
+            "type": "boolean",
+            "description": "There are more than the list shows"
+          }
+        },
+        "required": [
+          "event",
+          "people",
+          "waiting",
+          "more"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
       "pack": "ticketing"
     }
   ]

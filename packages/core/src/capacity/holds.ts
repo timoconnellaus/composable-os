@@ -103,3 +103,31 @@ export function releaseStatements(
     claimMove(target, from, "released", now),
   ];
 }
+
+/**
+ * The statements that give back one place of a confirmed claim on one record (stage 183, ADR 2434):
+ * somebody on an order gave theirs up and the rest are still going. The last one releases the claim.
+ */
+export function releaseOneStatements(
+  target: { for: { type: string; id: string }; object: string; record: string },
+  now: string,
+): CompiledQuery[] {
+  const mine = [target.for.type, target.for.id, target.object, target.record];
+  const claim = (columns: string) =>
+    `SELECT ${columns} FROM core_capacity_claim c WHERE c.for_type = ? AND c.for_id = ? AND c.object_type = ? AND c.record_id = ? AND c.state = 'confirmed'`;
+  return [
+    ...["c.object_type, c.record_id", "c.pool_object_type, c.pool_record_id"].map((columns) =>
+      CompiledQuery.raw(
+        `UPDATE core_capacity SET taken = taken - 1, updated_at = ? WHERE (object_type, record_id) IN (${claim(columns)})`,
+        [now, ...mine],
+      ),
+    ),
+    CompiledQuery.raw(
+      `UPDATE core_capacity_claim SET quantity = greatest(quantity - 1, 1),
+        state = CASE WHEN quantity > 1 THEN state ELSE 'released' END,
+        released_at = CASE WHEN quantity > 1 THEN released_at ELSE ?::timestamptz END, updated_at = ?
+      WHERE for_type = ? AND for_id = ? AND object_type = ? AND record_id = ? AND state = 'confirmed'`,
+      [now, now, ...mine],
+    ),
+  ];
+}

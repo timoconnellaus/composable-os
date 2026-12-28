@@ -40,7 +40,8 @@
       "bookings-native-coaches",
       "bookings-native-rooms",
       "community-native-chats",
-      "memberships-native-plans"
+      "memberships-native-plans",
+      "ticketing-native-events"
     ]
   },
   "noPurchase": true

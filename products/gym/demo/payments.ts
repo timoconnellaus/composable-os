@@ -128,6 +128,38 @@ export function paymentSteps(o: DemoOptions, r: Random, list: Member[]): DemoSte
       },
     );
   }
+  // Places at the barbecue: members free, some bringing a friend who pays and signs for themselves.
+  const friends = ["Sam Reddy", null, "Jo Tran", null, null, "Alex Costa"];
+  for (const [i, m] of keen.slice(0, friends.length).entries()) {
+    const friend = friends[i];
+    steps.push(
+      {
+        key: `barbecue:${m.n}`,
+        op: "order.start",
+        input: {
+          lines: [
+            {
+              object: "ticketing.tickettype",
+              id: ref("tickettype:barbecue"),
+              people: [{}, ...(friend ? [{ name: friend }] : [])],
+            },
+          ],
+          email: m.email,
+        },
+        makes: { object: "order" },
+        paid: true,
+        tolerate: ["refused"],
+      },
+      {
+        key: `barbecuecheckout:${m.n}`,
+        op: "order.checkout",
+        input: { id: ref(`barbecue:${m.n}`), returnUrl: DEMO_RETURN },
+        paid: true,
+        pay: true,
+        tolerate: ["refused"],
+      },
+    );
+  }
   // Gym credit: a class called off, a prize, a voucher handed in. Together under the limit a member
   // of staff may give in 30 days, so none of it waits for approval.
   const given = [

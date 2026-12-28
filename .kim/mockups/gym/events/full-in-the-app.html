@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en" class="">
+<head>
+<meta charset="utf-8">
+<title>An event that is full, in the app</title>
+<meta name="kim-frame" content="390x844">
+<meta name="screen" content="packs/ticketing/blocks/ticketing-native-events/event-page.tsx">
+<style>html { text-size-adjust: 100%; -webkit-tap-highlight-color: rgba(0, 0, 0, 0); }
+body { margin: 0px; }
+.css-view-g5y9jx { align-content: flex-start; align-items: stretch; background-color: rgba(0, 0, 0, 0); border: 0px solid black; box-sizing: border-box; display: flex; flex-basis: auto; flex-direction: column; flex-shrink: 0; list-style: none; margin: 0px; min-height: 0px; min-width: 0px; padding: 0px; position: relative; text-decoration: none; z-index: 0; }
+.css-accessibilityImage-9pa8cd { inset: 0px; height: 100%; opacity: 0; position: absolute; width: 100%; z-index: -1; }
+.css-text-146c3p1 { background-color: rgba(0, 0, 0, 0); border: 0px solid black; box-sizing: border-box; color: rgb(0, 0, 0); display: inline; font: 14px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; list-style: none; margin: 0px; padding: 0px; position: relative; text-align: start; text-decoration: none; white-space: pre-wrap; overflow-wrap: break-word; }
+.r-flex-13awgt0 { flex: 1 1 0%; }
+.r-overflow-1udh08x { overflow: hidden; }
+.r-borderRadius-1xfd6ze { border-radius: 8px; }
+.r-padding-nsbfu8 { padding: 16px; }
+.r-paddingBlock-1mmae3n { padding-bottom: 12px; padding-top: 12px; }
+.r-paddingInline-3pj75a { padding-left: 16px; padding-right: 16px; }
+.r-bottom-1p0dtai { bottom: 0px; }
+.r-left-1d2f490 { left: 0px; }
+.r-position-u8s1d { position: absolute; }
+.r-right-zchlnj { right: 0px; }
+.r-top-ipm5af { top: 0px; }
+.r-pointerEvents-12vffkv > * { pointer-events: auto; }
+.r-pointerEvents-12vffkv { pointer-events: none !important; }
+.r-overflowX-11yh6sk { overflow-x: hidden; }
+.r-WebkitOverflowScrolling-150rngu { }
+.r-flexDirection-eqz5dr { flex-direction: column; }
+.r-flexGrow-16y2uox { flex-grow: 1; }
+.r-flexShrink-1wbh5a2 { flex-shrink: 1; }
+.r-overflowY-1rnoaur { overflow-y: auto; }
+.r-transform-agouwx { transform: translateZ(0px); }
+.r-flexDirection-18u37iz { flex-direction: row; }
+.r-justifyContent-1777fci { justify-content: center; }
+.r-flexBasis-1mlwlqe { flex-basis: auto; }
+.r-zIndex-417010 { z-index: 0; }
+.r-backgroundColor-1niwhzg { background-color: rgba(0, 0, 0, 0); }
+.r-backgroundPosition-vvn4in { background-position: center center; }
+.r-backgroundRepeat-u6sd8q { background-repeat: no-repeat; }
+.r-backgroundSize-4gszlv { background-size: cover; }
+.r-height-1pi2tsx { height: 100%; }
+.r-width-13qz1uu { width: 100%; }
+.r-zIndex-1wyyakw { z-index: -1; }
+.r-maxWidth-dnmrzs { max-width: 100%; }
+.r-textOverflow-1udbk01 { text-overflow: ellipsis; }
+.r-whiteSpace-3s2u2q { white-space: nowrap; }
+.r-wordWrap-1iln25a { overflow-wrap: normal; }
+.r-cursor-1loqt21 { cursor: pointer; }
+.r-alignItems-1awozwy { align-items: center; }
+.r-touchAction-1otgn73 { touch-action: manipulation; }
+.r-textAlign-1ff274t { text-align: right; }
+.r-backgroundColor-14lw9ot { background-color: rgb(255, 255, 255); }
+.r-paddingBottom-97e31f { padding-bottom: env(safe-area-inset-bottom); }
+.r-paddingLeft-bv2aro { padding-left: env(safe-area-inset-left); }
+.r-paddingRight-hxflta { padding-right: env(safe-area-inset-right); }
+.r-paddingTop-10xqauy { padding-top: env(safe-area-inset-top); }
+.r-alignItems-1habvwh { align-items: flex-start; }
+.r-alignSelf-1pz39u2 { align-self: stretch; }
+.r-backgroundColor-1pnm7ga { background-color: rgb(229, 229, 229); }
+.r-flexShrink-1q142lx { flex-shrink: 0; }
+.r-height-109y4c4 { height: 1px; }
+.r-gap-uaa2di { gap: 10px; }
+.r-color-wxurjs { color: rgb(104, 104, 104); }
+.r-fontFamily-otzu27 { font-family: Inter; }
+.r-fontSize-n6v787 { font-size: 13px; }
+.r-lineHeight-1cwl3u0 { line-height: 16px; }
+.r-alignItems-1oszu61 { align-items: stretch; }
+.r-gap-1cmwbt1 { gap: 8px; }
+.r-gap-9aw3ui { gap: 4px; }
+.r-justifyContent-1wtj0ep { justify-content: space-between; }
+.r-aspectRatio-1ts5s6y { aspect-ratio: 1.77778 / 1; }
+.r-marginBottom-6gpygo { margin-bottom: 12px; }
+.r-marginTop-14gqq1x { margin-top: 4px; }
+.r-minHeight-peo1c { min-height: 44px; }
+.r-paddingRight-1pyaxff { padding-right: 8px; }
+.r-color-1mmg7l5 { color: rgb(10, 10, 10); }
+.r-fontSize-ubezar { font-size: 16px; }
+.r-fontWeight-1kfrs79 { font-weight: 600; }
+.r-fontSize-1x35g6 { font-size: 24px; }
+.r-textTransform-3twk1y { text-transform: none; }
+.r-minHeight-10gryf7 { min-height: 56px; }
+.r-backgroundColor-iudk43 { background-color: rgb(23, 23, 23); }
+.r-backgroundColor-504rkp { background-color: rgb(244, 244, 245); }
+.r-fontSize-1inkyih { font-size: 17px; }
+.r-color-5sp2tw { color: rgb(250, 250, 250); }
+.r-minHeight-1pl7oy7 { min-height: 48px; }
+.r-lineHeight-hjklzo { line-height: 19px; }
+.r-fontVariant-1ghxqbu { font-variant: tabular-nums; }
+.r-minWidth-bcqeeo { min-width: 0px; }
+.r-alignItems-1d09ksm { align-items: baseline; }
+.r-paddingTop-tskmnb { padding-top: 8px; }
+.r-gap-f4gmv6 { gap: 16px; }
+.r-minHeight-ifefl9 { min-height: 0px; }
+@layer properties;
+@layer theme, base, components, utilities;
+@layer base {h1, h2, h3, h4, h5, h6 { font-size: inherit; font-weight: inherit; }
+img, svg, video, canvas, audio, iframe, embed, object { display: block; vertical-align: middle; }
+img, video { max-width: 100%; height: auto; }
+::file-selector-button { margin-inline-end: 4px; }
+::placeholder { opacity: 1; }
+@supports (not (-webkit-appearance: -apple-pay-button)) or (contain-intrinsic-size: 1px) {::placeholder {
+  color: currentcolor;
+  @supports (color: color-mix(in lab, red, red)) {
+  color: color-mix(currentcolor, transparent);
+}
+}}
+::-webkit-search-decoration { appearance: none; }
+::-webkit-date-and-time-value { min-height: 1lh; text-align: inherit; }
+::-webkit-datetime-edit { display: inline-flex; }
+::-webkit-datetime-edit-fields-wrapper { padding: 0px; }
+::-webkit-calendar-picker-indicator { line-height: 1; }}
+@layer utilities {.flow-root { display: flow-root; }
+:is(.\*\:shrink-0 > *) { flex-shrink: 0; }
+:is(.\*\:self-stretch > *) { align-self: stretch; }
+@media (width < 48rem) {:is(.max-md\:\*\:min-w-fit > *) { min-width: fit-content; }
+:is(.max-md\:\*\:flex-wrap > *) { flex-wrap: wrap; }}
+:is(.\*\:\[span\]\:first\:flex > *):is(span):first-child { display: flex; }
+:is(.\*\:\[span\]\:first\:min-w-0 > *):is(span):first-child { min-width: 0px; }
+:is(.\*\:\[span\]\:first\:flex-1 > *):is(span):first-child { flex: 1 1 0%; }
+:is(.\*\:\[span\]\:first\:items-center > *):is(span):first-child { align-items: center; }
+:is(.\*\:\[span\]\:first\:gap-2 > *):is(span):first-child { gap: calc(var(--spacing) * 2); }
+:is(.data-\[variant\=destructive\]\:\*\:\[svg\]\:text-destructive\![data-variant="destructive"] > *):is(svg) { color: var(--destructive) !important; }}
+@property --tw-animation-delay { syntax: "*"; inherits: false; initial-value: 0s; }
+@property --tw-animation-direction { syntax: "*"; inherits: false; initial-value: normal; }
+@property --tw-animation-duration { syntax: "*"; inherits: false; }
+@property --tw-animation-fill-mode { syntax: "*"; inherits: false; initial-value: none; }
+@property --tw-animation-iteration-count { syntax: "*"; inherits: false; initial-value: 1; }
+@property --tw-enter-blur { syntax: "*"; inherits: false; initial-value: 0; }
+@property --tw-enter-opacity { syntax: "*"; inherits: false; initial-value: 1; }
+@property --tw-enter-rotate { syntax: "*"; inherits: false; initial-value: 0; }
+@property --tw-enter-scale { syntax: "*"; inherits: false; initial-value: 1; }
+@property --tw-enter-translate-x { syntax: "*"; inherits: false; initial-value: 0; }
+@property --tw-enter-translate-y { syntax: "*"; inherits: false; initial-value: 0; }
+@property --tw-exit-blur { syntax: "*"; inherits: false; initial-value: 0; }
+@property --tw-exit-opacity { syntax: "*"; inherits: false; initial-value: 1; }
+@property --tw-exit-rotate { syntax: "*"; inherits: false; initial-value: 0; }
+@property --tw-exit-scale { syntax: "*"; inherits: false; initial-value: 1; }
+@property --tw-exit-translate-x { syntax: "*"; inherits: false; initial-value: 0; }
+@property --tw-exit-translate-y { syntax: "*"; inherits: false; initial-value: 0; }
+:root { --radius: 0.625rem; --background: oklch(1 0 0); --foreground: oklch(0.145 0 0); --card: oklch(1 0 0); --card-foreground: oklch(0.145 0 0); --popover: oklch(1 0 0); --popover-foreground: oklch(0.145 0 0); --primary: oklch(0.205 0 0); --primary-foreground: oklch(0.985 0 0); --primary-ink: var(--primary); --secondary: oklch(0.97 0 0); --secondary-foreground: oklch(0.205 0 0); --muted: oklch(0.97 0 0); --muted-foreground: oklch(0.556 0 0); --accent: oklch(0.97 0 0); --accent-foreground: oklch(0.205 0 0); --destructive: oklch(0.577 0.245 27.325); --button-destructive-bg: #e7000b; --warning-bg: #fffbeb; --warning-border: #fcd34d; --warning-foreground: #78350f; --border: oklch(0.922 0 0); --input: oklch(0.922 0 0); --ring: oklch(0.708 0 0); }
+@layer base {* { border-color: var(--color-border); }
+body { background: var(--color-background); color: var(--color-foreground); }}
+html, body { margin: 0px; }
+@property --tw-translate-x { syntax: "*"; inherits: false; initial-value: 0; }
+@property --tw-translate-y { syntax: "*"; inherits: false; initial-value: 0; }
+@property --tw-translate-z { syntax: "*"; inherits: false; initial-value: 0; }
+@property --tw-scale-x { syntax: "*"; inherits: false; initial-value: 1; }
+@property --tw-scale-y { syntax: "*"; inherits: false; initial-value: 1; }
+@property --tw-scale-z { syntax: "*"; inherits: false; initial-value: 1; }
+@property --tw-rotate-x { syntax: "*"; inherits: false; }
+@property --tw-rotate-y { syntax: "*"; inherits: false; }
+@property --tw-rotate-z { syntax: "*"; inherits: false; }
+@property --tw-skew-x { syntax: "*"; inherits: false; }
+@property --tw-skew-y { syntax: "*"; inherits: false; }
+@property --tw-pan-x { syntax: "*"; inherits: false; }
+@property --tw-pan-y { syntax: "*"; inherits: false; }
+@property --tw-pinch-zoom { syntax: "*"; inherits: false; }
+@property --tw-scroll-snap-strictness { syntax: "*"; inherits: false; initial-value: proximity; }
+@property --tw-space-x-reverse { syntax: "*"; inherits: false; initial-value: 0; }
+@property --tw-divide-x-reverse { syntax: "*"; inherits: false; initial-value: 0; }
+@property --tw-border-style { syntax: "*"; inherits: false; initial-value: solid; }
+@property --tw-divide-y-reverse { syntax: "*"; inherits: false; initial-value: 0; }
+@property --tw-gradient-position { syntax: "*"; inherits: false; }
+@property --tw-gradient-from { syntax: "<color>"; inherits: false; initial-value: #0000; }
+@property --tw-gradient-via { syntax: "<color>"; inherits: false; initial-value: #0000; }
+@property --tw-gradient-to { syntax: "<color>"; inherits: false; initial-value: #0000; }
+@property --tw-gradient-stops { syntax: "*"; inherits: false; }
+@property --tw-gradient-via-stops { syntax: "*"; inherits: false; }
+@property --tw-gradient-from-position { syntax: "<length-percentage>"; inherits: false; initial-value: 0%; }
+@property --tw-gradient-via-position { syntax: "<length-percentage>"; inherits: false; initial-value: 50%; }
+@property --tw-gradient-to-position { syntax: "<length-percentage>"; inherits: false; initial-value: 100%; }
+@property --tw-leading { syntax: "*"; inherits: false; }
+@property --tw-font-weight { syntax: "*"; inherits: false; }
+@property --tw-tracking { syntax: "*"; inherits: false; }
+@property --tw-ordinal { syntax: "*"; inherits: false; }
+@property --tw-slashed-zero { syntax: "*"; inherits: false; }
+@property --tw-numeric-figure { syntax: "*"; inherits: false; }
+@property --tw-numeric-spacing { syntax: "*"; inherits: false; }
+@property --tw-numeric-fraction { syntax: "*"; inherits: false; }
+@property --tw-shadow { syntax: "*"; inherits: false; initial-value: 0 0 #0000; }
+@property --tw-shadow-color { syntax: "*"; inherits: false; }
+@property --tw-shadow-alpha { syntax: "<percentage>"; inherits: false; initial-value: 100%; }
+@property --tw-inset-shadow { syntax: "*"; inherits: false; initial-value: 0 0 #0000; }
+@property --tw-inset-shadow-color { syntax: "*"; inherits: false; }
+@property --tw-inset-shadow-alpha { syntax: "<percentage>"; inherits: false; initial-value: 100%; }
+@property --tw-ring-color { syntax: "*"; inherits: false; }
+@property --tw-ring-shadow { syntax: "*"; inherits: false; initial-value: 0 0 #0000; }
+@property --tw-inset-ring-color { syntax: "*"; inherits: false; }
+@property --tw-inset-ring-shadow { syntax: "*"; inherits: false; initial-value: 0 0 #0000; }
+@property --tw-ring-inset { syntax: "*"; inherits: false; }
+@property --tw-ring-offset-width { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --tw-ring-offset-color { syntax: "*"; inherits: false; initial-value: #fff; }
+@property --tw-ring-offset-shadow { syntax: "*"; inherits: false; initial-value: 0 0 #0000; }
+@property --tw-outline-style { syntax: "*"; inherits: false; initial-value: solid; }
+@property --tw-blur { syntax: "*"; inherits: false; }
+@property --tw-brightness { syntax: "*"; inherits: false; }
+@property --tw-contrast { syntax: "*"; inherits: false; }
+@property --tw-grayscale { syntax: "*"; inherits: false; }
+@property --tw-hue-rotate { syntax: "*"; inherits: false; }
+@property --tw-invert { syntax: "*"; inherits: false; }
+@property --tw-opacity { syntax: "*"; inherits: false; }
+@property --tw-saturate { syntax: "*"; inherits: false; }
+@property --tw-sepia { syntax: "*"; inherits: false; }
+@property --tw-drop-shadow { syntax: "*"; inherits: false; }
+@property --tw-drop-shadow-color { syntax: "*"; inherits: false; }
+@property --tw-drop-shadow-alpha { syntax: "<percentage>"; inherits: false; initial-value: 100%; }
+@property --tw-drop-shadow-size { syntax: "*"; inherits: false; }
+@property --tw-duration { syntax: "*"; inherits: false; }
+@property --tw-ease { syntax: "*"; inherits: false; }
+@property --tw-content { syntax: "*"; inherits: false; initial-value: ""; }</style>
+</head>
+<body data-ready="1">
+    <div id="root"><div id="frame" data-block="tmp-native-full" data-skin="native" style="width: 390px; height: 844px; display: flex; flex-direction: column; overflow: hidden;"><div class="css-view-g5y9jx r-alignItems-1oszu61 r-flex-13awgt0 r-flexDirection-eqz5dr r-overflow-1udh08x"><div class="css-view-g5y9jx r-flex-13awgt0 r-minHeight-ifefl9"><div class="css-view-g5y9jx r-paddingBottom-97e31f r-paddingLeft-bv2aro r-paddingRight-hxflta r-paddingTop-10xqauy r-backgroundColor-14lw9ot r-flex-13awgt0"><div class="css-view-g5y9jx r-WebkitOverflowScrolling-150rngu r-flexDirection-eqz5dr r-flexGrow-16y2uox r-flexShrink-1wbh5a2 r-overflowX-11yh6sk r-overflowY-1rnoaur r-transform-agouwx"><div class="css-view-g5y9jx r-flexGrow-16y2uox r-padding-nsbfu8"><div class="css-view-g5y9jx r-flexGrow-16y2uox r-gap-f4gmv6"><div class="css-view-g5y9jx r-gap-9aw3ui"><div class="css-view-g5y9jx r-alignItems-1awozwy r-flexDirection-18u37iz r-justifyContent-1wtj0ep"><button aria-label="Back to Home" role="button" tabindex="0" class="css-view-g5y9jx r-cursor-1loqt21 r-touchAction-1otgn73 r-alignItems-1awozwy r-flexDirection-18u37iz r-flexShrink-1wbh5a2 r-minHeight-peo1c r-paddingRight-1pyaxff" type="button"><div class="css-view-g5y9jx"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0a0a0a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-left" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></div><div dir="auto" class="css-text-146c3p1 r-maxWidth-dnmrzs r-overflow-1udh08x r-textOverflow-1udbk01 r-whiteSpace-3s2u2q r-wordWrap-1iln25a r-color-1mmg7l5 r-fontFamily-otzu27 r-fontSize-ubezar">Home</div></button></div><div class="css-view-g5y9jx r-aspectRatio-1ts5s6y r-borderRadius-1xfd6ze r-marginBottom-6gpygo r-marginTop-14gqq1x r-overflow-1udh08x"><div class="css-view-g5y9jx r-flexBasis-1mlwlqe r-overflow-1udh08x r-zIndex-417010 r-height-1pi2tsx r-width-13qz1uu"><div class="css-view-g5y9jx r-backgroundColor-1niwhzg r-backgroundPosition-vvn4in r-backgroundRepeat-u6sd8q r-bottom-1p0dtai r-height-1pi2tsx r-left-1d2f490 r-position-u8s1d r-right-zchlnj r-top-ipm5af r-width-13qz1uu r-zIndex-1wyyakw r-backgroundSize-4gszlv" style="background-image: url(&quot;/api/v1/media/med_barbecue&quot;);"></div><img alt="" draggable="false" class="css-accessibilityImage-9pa8cd" src="/api/v1/media/med_barbecue"></div></div><h1 dir="auto" role="heading" class="css-text-146c3p1 r-color-1mmg7l5 r-fontFamily-otzu27 r-fontSize-1x35g6 r-fontWeight-1kfrs79 r-textTransform-3twk1y">Sunset barbecue</h1><div dir="auto" class="css-text-146c3p1 r-color-wxurjs r-fontFamily-otzu27 r-fontSize-ubezar">Fri 20 Mar, 6:00 to 9:00 pm · The yard out the back</div></div><div dir="auto" class="css-text-146c3p1 r-color-wxurjs r-fontFamily-otzu27">$15 · Free for members</div><div class="css-view-g5y9jx r-alignItems-1d09ksm r-flexDirection-18u37iz r-gap-1cmwbt1 r-paddingTop-tskmnb"><div dir="auto" class="css-text-146c3p1 r-color-1mmg7l5 r-fontFamily-otzu27 r-fontSize-ubezar r-fontWeight-1kfrs79 r-lineHeight-hjklzo r-textTransform-3twk1y">Good to know</div></div><div dir="auto" class="css-text-146c3p1 r-color-1mmg7l5 r-fontFamily-otzu27">Bring a chair and something to drink.</div><div class="css-view-g5y9jx r-alignItems-1d09ksm r-flexDirection-18u37iz r-gap-1cmwbt1 r-paddingTop-tskmnb"><div dir="auto" class="css-text-146c3p1 r-color-1mmg7l5 r-fontFamily-otzu27 r-fontSize-ubezar r-fontWeight-1kfrs79 r-lineHeight-hjklzo r-textTransform-3twk1y">If you can't come</div></div><div class="css-view-g5y9jx r-backgroundColor-504rkp r-borderRadius-1xfd6ze r-overflow-1udh08x"><div class="css-view-g5y9jx"><div aria-disabled="true" tabindex="-1" class="css-view-g5y9jx r-pointerEvents-12vffkv r-alignItems-1habvwh r-flexDirection-eqz5dr"><div class="css-view-g5y9jx r-alignItems-1awozwy r-alignSelf-1pz39u2 r-flexDirection-18u37iz r-gap-1cmwbt1 r-justifyContent-1wtj0ep r-minHeight-1pl7oy7 r-paddingBlock-1mmae3n r-paddingInline-3pj75a"><div dir="auto" class="css-text-146c3p1 r-color-1mmg7l5 r-flexShrink-1wbh5a2 r-fontFamily-otzu27 r-fontSize-ubezar r-lineHeight-hjklzo">Until Wed 18 Mar, 6:00 pm</div><div dir="auto" class="css-text-146c3p1 r-color-1mmg7l5 r-fontFamily-otzu27 r-fontSize-ubezar r-fontVariant-1ghxqbu r-fontWeight-1kfrs79 r-lineHeight-hjklzo r-textAlign-1ff274t r-flexGrow-16y2uox r-flexShrink-1wbh5a2 r-minWidth-bcqeeo">Gym credit</div></div></div></div><div class="css-view-g5y9jx"><div aria-disabled="true" tabindex="-1" class="css-view-g5y9jx r-pointerEvents-12vffkv r-alignItems-1habvwh r-flexDirection-eqz5dr"><div class="css-view-g5y9jx r-alignSelf-1pz39u2 r-backgroundColor-1pnm7ga r-flexShrink-1q142lx r-height-109y4c4"></div><div class="css-view-g5y9jx r-alignItems-1awozwy r-alignSelf-1pz39u2 r-flexDirection-18u37iz r-gap-1cmwbt1 r-justifyContent-1wtj0ep r-minHeight-1pl7oy7 r-paddingBlock-1mmae3n r-paddingInline-3pj75a"><div dir="auto" class="css-text-146c3p1 r-color-1mmg7l5 r-flexShrink-1wbh5a2 r-fontFamily-otzu27 r-fontSize-ubezar r-lineHeight-hjklzo">After that</div><div dir="auto" class="css-text-146c3p1 r-color-1mmg7l5 r-fontFamily-otzu27 r-fontSize-ubezar r-fontVariant-1ghxqbu r-fontWeight-1kfrs79 r-lineHeight-hjklzo r-textAlign-1ff274t r-flexGrow-16y2uox r-flexShrink-1wbh5a2 r-minWidth-bcqeeo">Nothing back</div></div></div></div></div></div></div></div></div></div><div class="css-view-g5y9jx r-alignItems-1habvwh r-backgroundColor-14lw9ot r-flexDirection-eqz5dr"><div class="css-view-g5y9jx r-alignSelf-1pz39u2 r-backgroundColor-1pnm7ga r-flexShrink-1q142lx r-height-109y4c4"></div><div class="css-view-g5y9jx r-alignItems-1habvwh r-alignSelf-1pz39u2 r-flexDirection-eqz5dr r-gap-uaa2di r-paddingBlock-1mmae3n r-paddingInline-3pj75a"><div dir="auto" class="css-text-146c3p1 r-alignSelf-1pz39u2 r-color-wxurjs r-fontFamily-otzu27 r-fontSize-n6v787 r-lineHeight-1cwl3u0">It's full.</div><div class="css-view-g5y9jx r-alignItems-1oszu61 r-alignSelf-1pz39u2 r-flexDirection-eqz5dr r-gap-1cmwbt1"><button aria-busy="false" aria-label="Tell me when there's a place" role="button" tabindex="0" class="css-view-g5y9jx r-cursor-1loqt21 r-touchAction-1otgn73 r-alignItems-1awozwy r-borderRadius-1xfd6ze r-justifyContent-1777fci r-paddingInline-3pj75a r-minHeight-10gryf7 r-backgroundColor-iudk43" type="button"><div dir="auto" class="css-text-146c3p1 r-fontWeight-1kfrs79 r-fontSize-1inkyih r-color-5sp2tw r-fontFamily-otzu27">Tell me when there's a place</div></button></div></div></div></div></div></div>
+    
+  
+
+</body>
+</html>

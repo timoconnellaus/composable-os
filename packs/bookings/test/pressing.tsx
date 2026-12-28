@@ -69,7 +69,7 @@ export function page(now: Date) {
     },
     async type(label: string, value: string) {
       // The phone's box, named with its need as a screen reader says it.
-      const native = inputs.get(`${label}, required`);
+      const native = inputs.get(`${label}, required`) ?? inputs.get(label);
       if (native) {
         await act(async () => native(value));
         return settle();

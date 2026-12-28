@@ -11,19 +11,19 @@
 // of them but the first.
 import { sql } from "kysely";
 import { z } from "zod";
-import { planAcceptance } from "../agreements/accept.ts";
-import { answersSchema, signatureSchema, typedNameSchema } from "../agreements/capture.ts";
+import { typedNameSchema } from "../agreements/capture.ts";
 import { businessName, firstNameOf, sendCopiesNow } from "../agreements/copy.ts";
 import { bumpRev } from "../agreements/documents.ts";
-import { isMinor, personFacts, waitsForWitness } from "../agreements/due.ts";
-import { dueToSign, linkFor, sendLink } from "../agreements/links.ts";
+import { waitsForWitness } from "../agreements/due.ts";
+import { linkFor, sendLink } from "../agreements/links.ts";
 import { ASKED_OF, type DocumentRule, loadRules, placesOn } from "../agreements/rules.ts";
 import { sendWaiverMailNow } from "../agreements/waiver-mail.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { jsonList } from "../records/common.ts";
 import { rowUserId } from "../users.ts";
-import { versionOut, versionsById } from "./agreement-acceptance.ts";
+import { versionOut } from "./agreement-acceptance.ts";
+import { documentsOn, linkInput, onLink, signedOnLink, signOnLink } from "./link-signing.ts";
 
 const id = (what: string) => z.string().min(1).max(64).describe(what);
 
@@ -333,34 +333,10 @@ export const agreementLinkSend = defineOperation({
 
 // --- The holder of a link -------------------------------------------------------------------------
 
-const linkInput = {
-  id: id("The link's id (agl_…)"),
-  token: z.string().max(128).describe("The token in the emailed link"),
-};
-const onLink = {
-  audiences: ["staff", "customer", "public"] as ["staff", "customer", "public"],
-  actors: ["human"] as ["human"],
-  hostInternal: true,
-  mcp: { expose: false },
-  redact: ["token", "typedName", "agreements"],
-};
-
 async function openLink(ctx: HandlerContext, input: { id: string; token: string }) {
   const row = await linkFor(ctx, input.id, input.token);
   if (!row) throw new NotFoundError("signing", input.id);
   return row;
-}
-
-async function documentsOn(ctx: HandlerContext, personId: string) {
-  const facts = await personFacts(ctx.db, personId, ctx.now);
-  if (isMinor(facts)) {
-    throw new ForbiddenError("A parent or guardian signs for you. Ask them to sign.", {
-      rule: "agreement_minor",
-    });
-  }
-  const due = await dueToSign(ctx.db, personId, facts, ctx.now);
-  const versions = await versionsById(ctx, due);
-  return due.flatMap((versionId) => versions.get(versionId) ?? []);
 }
 
 export const agreementLinkView = defineOperation({
@@ -370,7 +346,7 @@ export const agreementLinkView = defineOperation({
     "See what a guest is asked to sign before they come, from the link emailed to them: their " +
     "first name, the business and the documents. The link opens this one page, for two weeks. A " +
     "wrong id, a wrong token and an old link are all not found. Read-only.",
-  input: z.object(linkInput).strict(),
+  input: z.object(linkInput("The link's id (agl_…)")).strict(),
   output: z.object({
     state: z.enum(["waiting", "signed"]),
     firstName: z.string(),
@@ -404,20 +380,8 @@ export const agreementLinkSign = defineOperation({
     "showed (agreements, one for each). It is done once, and a copy is emailed to you.",
   input: z
     .object({
-      ...linkInput,
-      typedName: typedNameSchema,
-      agreements: z
-        .array(
-          z
-            .object({
-              versionId: id("The version read (agv_…)"),
-              signature: signatureSchema.optional(),
-              answers: answersSchema.optional(),
-            })
-            .strict(),
-        )
-        .min(1)
-        .max(20),
+      ...linkInput("The link's id (agl_…)"),
+      ...signedOnLink,
     })
     .strict(),
   output: z.object({ state: z.literal("signed"), firstName: z.string() }),
@@ -431,16 +395,6 @@ export const agreementLinkSign = defineOperation({
       throw new ConflictError("This is signed already.", { rule: "signing_signed" });
     }
     const due = await documentsOn(ctx, row.person_id);
-    if (!due.length) {
-      throw new ConflictError("There is nothing left to sign.", { rule: "signing_not_needed" });
-    }
-    const missing = due.find((d) => !input.agreements.some((a) => a.versionId === d.id));
-    if (missing) {
-      throw new ValidationError(`Read and agree to ${missing.title} too.`, {
-        rule: "agreements_due",
-        versionId: missing.id,
-      });
-    }
     // The link first: the database takes an acceptance from it only once it is signed.
     ctx.write(
       ctx.db
@@ -449,28 +403,12 @@ export const agreementLinkSign = defineOperation({
         .where("id", "=", row.id)
         .where("state", "=", "waiting"),
     );
-    const copies: string[] = [];
-    for (const document of due) {
-      const agreed = input.agreements.find((a) => a.versionId === document.id);
-      const planned = await planAcceptance(
-        ctx.db,
-        {
-          versionId: document.id,
-          personId: row.person_id,
-          by: "self",
-          linkId: row.id,
-          accountId: null,
-          email: row.email,
-          channel: "link",
-          typedName: input.typedName,
-          signature: agreed?.signature,
-          answers: agreed?.answers,
-        },
-        ctx.now,
-      );
-      ctx.write(...planned.statements);
-      copies.push(planned.id);
-    }
+    const copies = await signOnLink(
+      ctx,
+      { personId: row.person_id, email: row.email, linkId: row.id },
+      due,
+      input,
+    );
     const firstName = await firstNameOf(ctx.db, row.person_id);
     const { db, integrations } = ctx;
     return ctx.afterCommit(async () => {

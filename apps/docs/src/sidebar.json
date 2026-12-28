@@ -1440,6 +1440,9 @@
             "slug": "reference/operations/giftcard"
           },
           {
+            "slug": "reference/operations/guest"
+          },
+          {
             "slug": "reference/operations/handover"
           },
           {

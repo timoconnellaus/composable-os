@@ -40,7 +40,7 @@
 // the order they made or the one the caller proved is theirs (their own Person through the seam,
 // or the order's token), and answer only with what a customer may read of an order.
 
-import { AGE_RULES, anywaySchema, NEEDS_RULE } from "@composable-os/sdk";
+import { ADULT_RULES_PASSED, AGE_RULES, anywaySchema, NEEDS_RULE } from "@composable-os/sdk";
 import { z } from "zod";
 import { isMinor, personFacts } from "../agreements/due.ts";
 import { enforcePurchase, guestAcceptancesSchema, pointsOfObjects } from "../agreements/enforce.ts";
@@ -91,6 +91,7 @@ import {
   chargeOptions,
   createOrder,
   loadOrderRow,
+  mayCostNothing,
   ORDER_MAX_LINES,
   ORDER_MAX_QUANTITY,
   type OrderRow,
@@ -108,6 +109,7 @@ import {
   RECORDED_KINDS,
   reverseOtherPayment,
 } from "../orders/payments.ts";
+import { PEOPLE_RULE, withPeople } from "../orders/people.ts";
 import { requestDueRefund } from "../orders/refund-due.ts";
 import {
   recordRefund,
@@ -168,6 +170,7 @@ import {
 } from "../orders/staff-discounts.ts";
 import { taxCodeOf } from "../orders/tax.ts";
 import { endUpfront } from "../orders/upfront.ts";
+import { HELD_RULE } from "../person-stops/enforce.ts";
 import { holdsPermission, placedAs } from "../principals.ts";
 import { letPast } from "../records/anyway.ts";
 import { callerMover } from "../records/lifecycle.ts";
@@ -180,6 +183,7 @@ import { MAX_JOINING_FEES } from "../subscriptions/fees.ts";
 import type { VisibleRecord } from "../visibility/records.ts";
 import { outsideStockView, stockStatus } from "../visibility/stock.ts";
 import { WHO_RULES } from "../who-can/enforce.ts";
+import { ownOrDependant } from "./ages.ts";
 
 /** A post delivery's address, as its buyer and staff read it. */
 const deliveryAddressOutput = z.object({
@@ -482,6 +486,50 @@ export const orderStartInput = z.object({
               "it. What a subscription to the plan gives is given from the payment until the " +
               "price's length is over. Any other plan is subscribed to (subscription.start)",
           ),
+        amount: z
+          .number()
+          .int()
+          .min(0)
+          .optional()
+          .describe(
+            "What the buyer pays for each, in the minor unit, for a thing sold for what they like " +
+              "to pay: at least its least. Refused on anything with a set price",
+          ),
+        gift: z
+          .number()
+          .int()
+          .min(1)
+          .optional()
+          .describe(
+            "What they give on top to the thing's cause, in the minor unit: a line of its own",
+          ),
+        people: z
+          .array(
+            z.object({
+              personId: z
+                .string()
+                .min(1)
+                .max(64)
+                .optional()
+                .describe("A child linked to the buyer. Left out with no name: the buyer"),
+              name: z.string().trim().min(1).max(80).optional().describe("A guest's name"),
+              email: z
+                .string()
+                .trim()
+                .max(320)
+                .optional()
+                .describe("The guest's address, which their own link is sent to"),
+            }),
+          )
+          .min(1)
+          .max(ORDER_MAX_QUANTITY)
+          .optional()
+          .describe(
+            "Who is coming, for a thing booked by name (an event's ticket): {} is the buyer, " +
+              "{ personId } a child of theirs, { name, email? } a guest. One place each, so " +
+              "`quantity` is not needed. Left out, the first is the buyer's and the rest are " +
+              "guests with no name",
+          ),
         firstDay: z
           .string()
           .regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -630,6 +678,13 @@ async function startOrder(input: z.output<typeof orderStartInput>, ctx: HandlerC
   }
   const forPersonId = await heldBy(ctx, personId, input.forPersonId, "forPersonId");
   const location = await joiningHome(ctx, forPersonId ?? personId, input.location);
+  const heldPast = letPast(ctx, input.anyway, [HELD_RULE]);
+  if (heldPast.length && !input.anyway?.reason) {
+    throw new ValidationError("Say why you are booking them anyway", {
+      field: "anyway.reason",
+      rule: "anyway_reason",
+    });
+  }
   const started = await createOrder(ctx, {
     lines: input.lines,
     location,
@@ -644,6 +699,9 @@ async function startOrder(input: z.output<typeof orderStartInput>, ctx: HandlerC
     whoPast: letPast(ctx, input.anyway, WHO_RULES),
     leaveOutFees: input.leaveOutFees,
     needsPast: letPast(ctx, input.anyway, [NEEDS_RULE]),
+    peoplePast: letPast(ctx, input.anyway, [PEOPLE_RULE]),
+    heldPast,
+    adultPast: letPast(ctx, input.anyway, ADULT_RULES_PASSED),
     delivery: input.delivery,
     code: input.code,
   });
@@ -780,7 +838,11 @@ export const orderQuote = defineOperation({
     );
     const outcome = await priceOrder(
       ctx.db,
-      input.lines,
+      await withPeople(ctx, input.lines, {
+        personId: caller.kind === "customer" ? caller.personId : null,
+        holderId: forPersonId,
+        email: null,
+      }),
       input.delivery,
       currency,
       ctx.now,
@@ -890,7 +952,7 @@ export const orderQuote = defineOperation({
       deal: toDeal(outcome.deal),
       codeApplied: outcome.code.given && outcome.code.valid ? outcome.code.applied : null,
       total: adjusted.total,
-      ready: problems.length === 0 && adjusted.total > 0,
+      ready: problems.length === 0 && (adjusted.total > 0 || mayCostNothing(outcome.lines)),
       problems,
     };
   },
@@ -1357,7 +1419,11 @@ export const orderInApp = defineOperation({
     "cost them (a class they have not booked). Read-only.",
   input: z.object({
     of: z
-      .object({ object: z.string().min(1).max(80), values: z.record(z.string(), z.unknown()) })
+      .object({
+        object: z.string().min(1).max(80),
+        values: z.record(z.string(), z.unknown()),
+        personId: z.string().min(1).max(64).optional().describe("Who for; left out, themselves"),
+      })
       .optional()
       .describe("What they would pay for: { object, values } as they would make it"),
   }),
@@ -1376,7 +1442,12 @@ export const orderInApp = defineOperation({
   async handler(input, ctx) {
     const [offer, price] = await Promise.all([
       inAppOffer(ctx),
-      input.of ? priceInApp(ctx, input.of) : null,
+      input.of
+        ? priceInApp(ctx, {
+            ...input.of,
+            personId: (await ownOrDependant(ctx, input.of.personId)).personId,
+          })
+        : null,
     ]);
     return { ...offer, price, currency: await loadOrderCurrency(ctx.db) };
   },
@@ -1404,10 +1475,11 @@ export const orderStartInApp = defineOperation({
   auditRedact: ["code"],
   auditSummary: (output) => ({ id: output.id }),
   async handler(input, ctx) {
-    await assertPaysInApp(ctx);
     await assertUsedInPerson(ctx, input.lines);
     if (input.delivery) await assertUsedInPerson(ctx, [input.delivery]);
     const { token: _token, ...started } = await startOrder({ ...input, pay: "full" }, ctx);
+    // What is free takes no card (ADR 2431): it is had in the app whether or not cards are taken.
+    if (started.total > 0) await assertPaysInApp(ctx);
     return started;
   },
 });

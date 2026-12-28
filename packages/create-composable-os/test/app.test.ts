@@ -456,10 +456,10 @@ describe("the app's tabs (stage 141)", () => {
     const early = await cos(["add", "bookings-native-member-app"]);
     expect(early.code, early.output).toBe(0);
     expect(early.output).toContain(
-      "product.ts does not list programs, community, content, levels, memberships",
+      "product.ts does not list programs, community, content, levels, memberships, ticketing",
     );
     expect(read(TABS)).toContain('["home", "account"]');
-    list("bookings", "memberships", "programs", "content", "levels", "community");
+    list("bookings", "memberships", "programs", "content", "levels", "community", "ticketing");
     const added = await cos(["add", "bookings-native-member-app"]);
     expect(added.code, added.output).toBe(0);
     expect(added.output).toContain(`${TABS} now has the app's tabs`);
@@ -471,6 +471,7 @@ describe("the app's tabs (stage 141)", () => {
     expect(read("blocks.lock.json")).toContain('"levels-native-mine"');
     expect(read("blocks.lock.json")).toContain('"bookings-native-one-to-ones"');
     expect(read("blocks.lock.json")).toContain('"bookings-native-rooms"');
+    expect(read("blocks.lock.json")).toContain('"ticketing-native-events"');
     expect(read("blocks.lock.json")).toContain('"community-native-chats"');
     // A doctor's letter (stage 177) and the file kept with a body scan (stage 172), from the
     // phone's camera or files, with the words it asks by.
@@ -488,7 +489,7 @@ describe("the app's tabs (stage 141)", () => {
 
   it("tabs the client has changed are never written over", async () => {
     await gym();
-    list("bookings", "memberships", "programs", "content", "levels", "community");
+    list("bookings", "memberships", "programs", "content", "levels", "community", "ticketing");
     write(TABS, `${read(TABS)}\n// ours\n`);
     const added = await cos(["add", "bookings-native-member-app"]);
     expect(added.code, added.output).toBe(0);

@@ -47,6 +47,8 @@
     {
       "includes": [
         "blocks/web-*/**",
+        "packs/ticketing/blocks/ticketing-book-event/**",
+        "packs/ticketing/blocks/ticketing-who-is-coming/**",
         "packs/ticketing/blocks/ticketing-events/**",
         "packs/ticketing/blocks/ticketing-checkout/**",
         "packs/ticketing/blocks/ticketing-order/**",

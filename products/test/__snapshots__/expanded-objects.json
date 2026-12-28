@@ -267,6 +267,14 @@
         "step": 0.01,
         "type": "number"
       },
+      "memberPrice": {
+        "byLocation": true,
+        "description": "What one class costs someone on a plan that doesn't cover it. 0 is free for them. Empty: the same price.",
+        "label": "Price for people on a plan",
+        "min": 0,
+        "personApproves": true,
+        "type": "currency"
+      },
       "staffOnly": {
         "byLocation": true,
         "description": "{Term:customers} cannot book its classes themselves; staff book them in.",
@@ -2003,6 +2011,10 @@
           {
             "label": "The most at once",
             "value": "most_at_once"
+          },
+          {
+            "label": "The most on one booking",
+            "value": "people_limit"
           }
         ],
         "readOnly": true,
@@ -3911,6 +3923,10 @@
           {
             "label": "The most at once",
             "value": "most_at_once"
+          },
+          {
+            "label": "The most on one booking",
+            "value": "people_limit"
           }
         ],
         "readOnly": true,
@@ -4238,6 +4254,11 @@
           "label": "Drop-ins"
         },
         "earned": "at_date"
+      },
+      "mayBeFree": "members",
+      "memberPrice": {
+        "plans": "class.classType.memberPlans",
+        "price": "class.classType.memberPrice"
       },
       "moves": {
         "expired": "expired",
@@ -5590,6 +5611,7 @@
         "photo",
         "length",
         "price",
+        "memberPrice",
         "uses",
         "payThere",
         "whoBooks",
@@ -5638,6 +5660,14 @@
         "byLocation": true,
         "description": "What one session costs when paid for on its own. Empty: not sold per session.",
         "label": "Price per session",
+        "personApproves": true,
+        "type": "currency"
+      },
+      "memberPrice": {
+        "byLocation": true,
+        "description": "What someone on a plan pays for one. Empty: the same price.",
+        "label": "Price for people on a plan",
+        "min": 0.01,
         "personApproves": true,
         "type": "currency"
       },
@@ -5954,6 +5984,7 @@
         "photo",
         "length",
         "price",
+        "memberPrice",
         "uses",
         "payThere",
         "whoBooks",
@@ -6022,6 +6053,14 @@
         "personApproves": true,
         "type": "currency"
       },
+      "memberPrice": {
+        "byLocation": true,
+        "description": "What someone on a plan pays for one. Empty: the same price.",
+        "label": "Price for people on a plan",
+        "min": 0.01,
+        "personApproves": true,
+        "type": "currency"
+      },
       "uses": {
         "description": "How many sessions of a pass or membership this length uses. Empty: one.",
         "label": "Sessions it uses",
@@ -6048,6 +6087,7 @@
         "service",
         "minutes",
         "price",
+        "memberPrice",
         "uses"
       ],
       "when": {
@@ -6716,6 +6756,10 @@
           {
             "label": "The most at once",
             "value": "most_at_once"
+          },
+          {
+            "label": "The most on one booking",
+            "value": "people_limit"
           }
         ],
         "readOnly": true,
@@ -7243,7 +7287,7 @@
         ]
       }
     },
-    "description": "People who read and post to each other: everyone, the people who book a class type, or whoever joins.",
+    "description": "People who read and post to each other: everyone, the people who book a class type or an event, or whoever joins.",
     "fields": {
       "name": {
         "label": "Name",
@@ -7264,7 +7308,7 @@
             "value": "everyone"
           },
           {
-            "label": "People you add, or who book a class type",
+            "label": "People you add, or who book a class type or an event",
             "value": "rule"
           },
           {
@@ -7387,6 +7431,10 @@
           {
             "label": "Left",
             "value": "left"
+          },
+          {
+            "label": "Not going any more",
+            "value": "gone"
           }
         ],
         "type": "select"
@@ -19984,6 +20032,10 @@
           {
             "label": "The most at once",
             "value": "most_at_once"
+          },
+          {
+            "label": "The most on one booking",
+            "value": "people_limit"
           }
         ],
         "readOnly": true,
@@ -31834,7 +31886,10 @@
         "endsAt",
         "timezone",
         "venue",
+        "description",
+        "image",
         "status",
+        "friend",
         "goodToKnow"
       ]
     },
@@ -31931,6 +31986,99 @@
         "label": "Places",
         "type": "number"
       },
+      "mostEach": {
+        "default": 1,
+        "description": "Places one person may have. Empty: no limit.",
+        "label": "Most for one person",
+        "max": 100,
+        "min": 1,
+        "step": 1,
+        "type": "number"
+      },
+      "mostFamily": {
+        "default": 6,
+        "description": "Everybody a person books for, themselves included. Empty: no limit.",
+        "label": "Most on one booking",
+        "max": 100,
+        "min": 1,
+        "step": 1,
+        "type": "number"
+      },
+      "mostGuests": {
+        "default": 5,
+        "description": "People who aren't their children. 0: nobody. Empty: no limit.",
+        "label": "Guests one person may bring",
+        "max": 100,
+        "min": 0,
+        "step": 1,
+        "type": "number"
+      },
+      "moneyDays": {
+        "default": 7,
+        "description": "For someone who gives their place up. Empty: no money back.",
+        "label": "Money back until, days before",
+        "max": 365,
+        "min": 0,
+        "step": 1,
+        "type": "number"
+      },
+      "moneyPart": {
+        "description": "Empty: all of it.",
+        "label": "How much money back, %",
+        "max": 100,
+        "min": 0,
+        "step": 1,
+        "type": "number"
+      },
+      "creditHours": {
+        "default": 48,
+        "description": "After the money back ends. Empty: no credit.",
+        "label": "Credit until, hours before",
+        "max": 8760,
+        "min": 0,
+        "step": 1,
+        "type": "number"
+      },
+      "creditPart": {
+        "description": "Empty: all of it.",
+        "label": "How much credit, %",
+        "max": 100,
+        "min": 0,
+        "step": 1,
+        "type": "number"
+      },
+      "friend": {
+        "default": false,
+        "description": "Tells people to message you to give their place to somebody else.",
+        "label": "A place can go to a friend",
+        "type": "boolean"
+      },
+      "cause": {
+        "description": "Who gifts go to. With it, anybody booking may give something on top, on its own line.",
+        "label": "Raising money for",
+        "type": "text"
+      },
+      "message": {
+        "label": "Last message to everyone going",
+        "readOnly": true,
+        "type": "text"
+      },
+      "messageAt": {
+        "label": "Last message sent",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "offReason": {
+        "label": "Why it was called off",
+        "readOnly": true,
+        "type": "text"
+      },
+      "offRefunds": {
+        "description": "Set by calling the event off: everything paid goes back.",
+        "label": "Money goes back",
+        "readOnly": true,
+        "type": "boolean"
+      },
       "goodToKnow": {
         "description": "Short lines people read before they book and in their reminder. A line may have a time: No shaving in the 12 hours before, Arrive 10 minutes early.",
         "label": "Good to know",
@@ -32011,6 +32159,11 @@
         "description",
         "image",
         "status",
+        "mostEach",
+        "mostFamily",
+        "mostGuests",
+        "friend",
+        "cause",
         "goodToKnow"
       ],
       "when": {
@@ -32062,6 +32215,16 @@
     "titleField": "name"
   },
   "ticketing.tickettype": {
+    "ages": {
+      "adult": {
+        "most": "adultMost",
+        "place": "adultPlace",
+        "under": "adultUnder"
+      },
+      "from": "agesFrom",
+      "in": "agesIn",
+      "to": "agesTo"
+    },
     "agreements": {
       "inlineStep": true,
       "label": "Buying a ticket",
@@ -32110,14 +32273,45 @@
         "type": "longText"
       },
       "price": {
+        "description": "What everybody pays. 0 is free.",
         "label": "Price",
+        "min": 0,
         "required": true,
+        "type": "currency"
+      },
+      "memberPrice": {
+        "description": "What someone on a plan pays. 0 is free for them. Empty: the same price.",
+        "label": "Price for people on a plan",
+        "min": 0,
+        "type": "currency"
+      },
+      "payWhat": {
+        "default": false,
+        "description": "The buyer says what they pay. People on a plan still get their own price.",
+        "label": "Pay what you like",
+        "type": "boolean"
+      },
+      "payLeast": {
+        "description": "For pay what you like. Empty: nothing at all is fine.",
+        "label": "The least they pay",
+        "min": 0,
+        "type": "currency"
+      },
+      "paySuggested": {
+        "description": "What pay what you like starts at. Empty: the price.",
+        "label": "Suggested",
+        "min": 0,
         "type": "currency"
       },
       "places": {
         "description": "How many of this ticket type there are. Empty: only the event's limit.",
         "label": "Places",
         "type": "number"
+      },
+      "membersFrom": {
+        "description": "Before everybody else. Empty: when it goes on sale to everybody.",
+        "label": "On sale to people on a plan from",
+        "type": "datetime"
       },
       "onSaleFrom": {
         "label": "On sale from",
@@ -32140,6 +32334,131 @@
       "balanceDue": {
         "label": "Balance due",
         "type": "date"
+      },
+      "agesFrom": {
+        "byLocation": true,
+        "description": "The youngest it is for. Empty: no youngest.",
+        "label": "Ages from",
+        "max": 120,
+        "min": 0,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "agesTo": {
+        "byLocation": true,
+        "description": "The oldest it is for, included. Empty: no oldest.",
+        "label": "Ages to",
+        "max": 120,
+        "min": 0,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "agesIn": {
+        "byLocation": true,
+        "description": "Years, or months for little ones. Empty: years.",
+        "label": "Ages in",
+        "options": [
+          {
+            "label": "Years",
+            "value": "years"
+          },
+          {
+            "label": "Months",
+            "value": "months"
+          }
+        ],
+        "personApproves": true,
+        "type": "select"
+      },
+      "adultUnder": {
+        "description": "Under this age an adult must be with them. 0: nobody needs one. Empty: the organisation's setting (Settings, Ages and families).",
+        "label": "An adult with them under",
+        "max": 18,
+        "min": 0,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "adultMost": {
+        "description": "The most children one adult can bring. Empty: the organisation's setting.",
+        "label": "Children for each adult",
+        "max": 20,
+        "min": 1,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "adultPlace": {
+        "description": "Whether the adult takes a place of their own. Empty: the organisation's setting.",
+        "label": "The adult",
+        "options": [
+          {
+            "label": "Just stays",
+            "value": "stays"
+          },
+          {
+            "label": "Needs a place",
+            "value": "place"
+          }
+        ],
+        "personApproves": true,
+        "type": "select"
+      },
+      "needs": {
+        "description": "What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`). needs.choices lists what can be asked for. Empty: nothing.",
+        "label": "Needs",
+        "personApproves": true,
+        "schema": {
+          "root": {
+            "fields": {
+              "match": {
+                "optional": true,
+                "options": [
+                  "all",
+                  "any"
+                ],
+                "type": "choice"
+              },
+              "under": {
+                "integer": true,
+                "max": 100,
+                "min": 1,
+                "optional": true,
+                "type": "number"
+              },
+              "items": {
+                "max": 10,
+                "min": 1,
+                "of": {
+                  "fields": {
+                    "of": {
+                      "max": 81,
+                      "min": 1,
+                      "type": "text"
+                    },
+                    "id": {
+                      "max": 64,
+                      "min": 1,
+                      "type": "text"
+                    },
+                    "upTo": {
+                      "max": 64,
+                      "min": 1,
+                      "optional": true,
+                      "type": "text"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "document"
       },
       "whoCan": {
         "description": "Empty: anyone. The host asks when someone buys, wherever they buy.",
@@ -32205,6 +32524,9 @@
     ],
     "label": "Ticket type",
     "navigation": "settings",
+    "needs": {
+      "field": "needs"
+    },
     "place": {
       "key": "events"
     },
@@ -32215,6 +32537,10 @@
         "name",
         "description",
         "price",
+        "payWhat",
+        "payLeast",
+        "paySuggested",
+        "membersFrom",
         "onSaleFrom",
         "onSaleUntil",
         "maxPerOrder",
@@ -32255,9 +32581,34 @@
         "void": "void"
       },
       "maxPerOrder": "maxPerOrder",
+      "mayBeFree": true,
+      "memberPrice": {
+        "plans": "memberPlans",
+        "price": "memberPrice"
+      },
+      "payWhatYouLike": {
+        "cause": "event.cause",
+        "least": "payLeast",
+        "on": "payWhat",
+        "suggested": "paySuggested"
+      },
+      "people": {
+        "each": "event.mostEach",
+        "family": "event.mostFamily",
+        "of": "event",
+        "others": "event.mostGuests"
+      },
       "price": "price",
+      "pullOut": {
+        "at": "event.startsAt",
+        "creditHours": "event.creditHours",
+        "creditPart": "event.creditPart",
+        "moneyDays": "event.moneyDays",
+        "moneyPart": "event.moneyPart"
+      },
       "saleWindow": {
         "from": "onSaleFrom",
+        "membersFrom": "membersFrom",
         "until": "onSaleUntil"
       },
       "tax": {
@@ -32280,6 +32631,190 @@
       "proofs": "whoProofs",
       "who": "whoCan"
     }
+  },
+  "ticketing.ask": {
+    "customer": {
+      "createOnly": [
+        "event",
+        "tickettype"
+      ],
+      "field": "person",
+      "read": [
+        "event",
+        "tickettype",
+        "state"
+      ],
+      "write": [
+        "event",
+        "tickettype",
+        "state"
+      ]
+    },
+    "description": "Somebody who asked to be told when a ticket can be had. It keeps no place.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "person": {
+        "label": "Person",
+        "required": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "event": {
+        "label": "Event",
+        "required": true,
+        "to": "ticketing.event",
+        "type": "relation"
+      },
+      "tickettype": {
+        "label": "Ticket type",
+        "required": true,
+        "to": "ticketing.tickettype",
+        "type": "relation"
+      },
+      "state": {
+        "label": "State",
+        "options": [
+          {
+            "label": "Waiting for a place",
+            "value": "waiting"
+          },
+          {
+            "label": "Waiting for it to go on sale",
+            "value": "soon"
+          },
+          {
+            "label": "Waiting for it to go on sale to people on a plan",
+            "value": "sooner"
+          },
+          {
+            "label": "Told",
+            "value": "told"
+          },
+          {
+            "label": "Taken back",
+            "value": "stopped"
+          }
+        ],
+        "type": "select"
+      }
+    },
+    "icon": "bell",
+    "indexes": [
+      [
+        "person",
+        "state"
+      ],
+      [
+        "state"
+      ],
+      [
+        "event",
+        "state"
+      ]
+    ],
+    "label": "Told when there's a ticket",
+    "navigation": "settings",
+    "place": {
+      "key": "events"
+    },
+    "plural": "Told when there's a ticket",
+    "states": {
+      "after": [
+        {
+          "from": "waiting",
+          "ifFree": {
+            "of": "tickettype"
+          },
+          "to": "told"
+        },
+        {
+          "at": "tickettype.onSaleFrom",
+          "from": "soon",
+          "to": "told"
+        },
+        {
+          "at": "tickettype.membersFrom",
+          "from": "sooner",
+          "to": "told"
+        }
+      ],
+      "create": {
+        "in": {
+          "soon": [
+            "customer"
+          ],
+          "sooner": [
+            "customer"
+          ]
+        }
+      },
+      "field": "state",
+      "follows": {
+        "from": [
+          "waiting",
+          "soon",
+          "sooner"
+        ],
+        "relation": "event",
+        "when": {
+          "cancelled": "stopped",
+          "ended": "stopped"
+        }
+      },
+      "initial": "waiting",
+      "moves": [
+        {
+          "by": [
+            "host"
+          ],
+          "final": true,
+          "from": [
+            "waiting",
+            "soon",
+            "sooner"
+          ],
+          "to": "told"
+        },
+        {
+          "by": [
+            "staff",
+            "customer",
+            "host"
+          ],
+          "final": true,
+          "from": [
+            "waiting",
+            "soon",
+            "sooner"
+          ],
+          "to": "stopped"
+        }
+      ]
+    },
+    "titleDefault": {
+      "from": [
+        "person",
+        "tickettype"
+      ]
+    },
+    "titleField": "name",
+    "unique": [
+      {
+        "fields": [
+          "person",
+          "tickettype"
+        ],
+        "states": [
+          "waiting",
+          "soon",
+          "sooner"
+        ]
+      }
+    ]
   },
   "ticketing.ticket": {
     "agreements": {
@@ -32329,6 +32864,7 @@
     },
     "customer": {
       "field": "holder",
+      "guardians": {},
       "read": [
         "event",
         "tickettype",

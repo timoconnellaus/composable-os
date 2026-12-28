@@ -12,7 +12,7 @@ It requires no other pack.
 
 ## Community group (`community.group`)
 
-People who read and post to each other: everyone, the people who book a class type, or whoever joins.
+People who read and post to each other: everyone, the people who book a class type or an event, or whoever joins.
 
 |  |  |
 | --- | --- |
@@ -112,7 +112,7 @@ One person's place in one group, kept when they leave so nothing adds them back.
 | `group` | `relation` | Group | yes | to `community.group` |   |
 | `person` | `relation` | Person | yes | to `person` |   |
 | `forChild` | `relation` | Here for |   | to `person`, many; read-only | The children they are in the group for. Empty: themselves. A child is never in it. |
-| `state` | `select` | State |   | one of `in`, `left`; default `"in"` |   |
+| `state` | `select` | State |   | one of `in`, `left`, `gone`; default `"in"` |   |
 
 ### Relations
 

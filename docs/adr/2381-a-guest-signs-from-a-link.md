@@ -25,3 +25,6 @@ A guest, or somebody who comes to watch, has no account. Today they sign at the 
 
 A link proves only that whoever signed could read that address. The person's page and the PDF say
 "from an emailed link", as they do for a parent's.
+
+**Amended 2026-12-27** (stage 183): a guest a friend booked a place for has a link of their own (ADR 2433).
+It opens this page too, and `operations/link-signing.ts` asks for and saves what is signed from either.

@@ -1339,6 +1339,12 @@ describe("adopted by Bookings and Jobs", () => {
         expect(came).toBeDefined();
         main.personRules = rules;
       }
+      // Staff may let a booking past an event's limit on people too, since stage 183 (ADR 2433).
+      for (const field of Object.values((compared as Obj).fields as Obj) as Obj[]) {
+        if (Array.isArray(field.options)) {
+          field.options = field.options.filter((o: Obj) => o.value !== "people_limit");
+        }
+      }
       if (name === "bookings.class") {
         // It says which setting shows who is going, since stage 156 (ADR 2160).
         const { going, ...capacity } = after.capacity;

@@ -80,6 +80,8 @@ import {
   gearChoiceFields,
   gearFields,
   knowField,
+  memberPlansField,
+  memberPriceField,
   NEEDS,
   needsField,
 } from "@composable-os/sdk";
@@ -416,6 +418,7 @@ const SERVICE_READ = [
   "photo",
   "length",
   "price",
+  "memberPrice",
   "uses",
   "payThere",
   "whoBooks",
@@ -464,6 +467,11 @@ const minutes = (label: string, description: string) => ({
   byLocation: true,
 });
 
+/** The plans a price for people on a plan is for. A person approves it, as they do the price. */
+const PRICE_PLANS = {
+  memberPlans: { ...memberPlansField("memberships.plan").memberPlans, personApproves: true },
+} as const;
+
 export default defineExtension({
   id: "bookings",
   version: "0.1.0",
@@ -501,6 +509,7 @@ export default defineExtension({
     // outside.classes: the day's classes in the booking system's loaded timetable, for the classes
     // view on a screen (stage 83 step 5, decision 17): times, names and coaches' first names only.
     operations: [
+      "order.onPlan",
       "order.startHeld",
       // Giving up a place held to be paid for in the app, when they pick another (stage 171).
       "order.letGo",
@@ -716,6 +725,15 @@ export default defineExtension({
           min: 0,
           max: 100_000,
           step: 0.01,
+          personApproves: true,
+          byLocation: true,
+        },
+        // What someone on a plan pays (stage 183, ADR 2430); which plans is `planPrices` below.
+        memberPrice: {
+          ...memberPriceField().memberPrice,
+          description:
+            "What one class costs someone on a plan that doesn't cover it. 0 is free for them. " +
+            "Empty: the same price.",
           personApproves: true,
           byLocation: true,
         },
@@ -1788,6 +1806,8 @@ export default defineExtension({
       // (decision 15). A late cancel and a no-show keep it (no fee, no refund).
       sellable: {
         price: "dropInPrice",
+        memberPrice: { price: "class.classType.memberPrice", plans: "class.classType.memberPlans" },
+        mayBeFree: "members",
         // A place joined online, or in a class that is only online, is not used here: it is paid
         // for on the website and never in the app (stage 171, ADR 2310).
         usedIn: {
@@ -2200,6 +2220,14 @@ export default defineExtension({
           personApproves: true,
           byLocation: true,
         },
+        // What someone on a plan pays (stage 183, ADR 2430); which plans is `planPrices` below.
+        memberPrice: {
+          ...memberPriceField().memberPrice,
+          min: 0.01,
+          description: "What someone on a plan pays for one. Empty: the same price.",
+          personApproves: true,
+          byLocation: true,
+        },
         // How many uses of a pass or a plan the first length spends (stage 152, ADR 2120).
         uses: usesOf("How many sessions of a pass or membership one booking uses. Empty: one."),
         photo: { type: "image", label: "Photo" },
@@ -2374,10 +2402,18 @@ export default defineExtension({
           personApproves: true,
           byLocation: true,
         },
+        // What someone on a plan pays (stage 183, ADR 2430); the service says which plans.
+        memberPrice: {
+          ...memberPriceField().memberPrice,
+          min: 0.01,
+          description: "What someone on a plan pays for one. Empty: the same price.",
+          personApproves: true,
+          byLocation: true,
+        },
         uses: usesOf("How many sessions of a pass or membership this length uses. Empty: one."),
       },
       public: {
-        read: ["title", "service", "minutes", "price", "uses"],
+        read: ["title", "service", "minutes", "price", "memberPrice", "uses"],
         when: { via: "service", field: "bookable", in: ["online"] },
       },
       customerVia: {
@@ -3802,6 +3838,17 @@ export default defineExtension({
             personApproves: true,
           },
         },
+      },
+    },
+    // Which plans a price for people on a plan is for (stage 183, ADR 2430).
+    planPrices: {
+      label: "Prices for some plans",
+      description: "Says which plans a class's or a service's price for people on a plan is for.",
+      needs: ["memberships"],
+      permissions: { read: ["memberships.plan"] },
+      fields: {
+        classtype: PRICE_PLANS,
+        service: PRICE_PLANS,
       },
     },
     planGear: {

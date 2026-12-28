@@ -45,6 +45,7 @@ import { checklistOperations } from "./checklist.ts";
 import { checklistDayOperations } from "./checklist-days.ts";
 import { circleOperations } from "./circle.ts";
 import { codeOperations } from "./code.ts";
+import { comingOperations } from "./coming.ts";
 import { connectedAppOperations } from "./connected-app.ts";
 import { contactOperations } from "./contact.ts";
 import { contentOperations } from "./content.ts";
@@ -111,6 +112,7 @@ import { notificationOperations } from "./notification.ts";
 import { notificationDeliveryOperations } from "./notification-delivery.ts";
 import { openingHoursOperations } from "./opening-hours.ts";
 import { orderOperations } from "./order.ts";
+import { orderOnPlan, orderPrices } from "./order-prices.ts";
 import { organisationOperations } from "./organisation.ts";
 import { outsideOperations } from "./outside.ts";
 import { owingOperations } from "./owing.ts";
@@ -301,6 +303,7 @@ export const coreOperations = [
   ...agesOperations,
   ...needsOperations,
   ...personLinkOperations,
+  ...comingOperations,
   ...familyOperations,
   ...waiverOperations,
   ...careOperations,
@@ -326,6 +329,8 @@ export const coreOperations = [
   ...creditOperations,
   ...giftCardOperations,
   ...discountOperations,
+  orderPrices,
+  orderOnPlan,
   ...addressOperations,
   ...subscriptionOperations,
   ...subscriptionOfferOperations,

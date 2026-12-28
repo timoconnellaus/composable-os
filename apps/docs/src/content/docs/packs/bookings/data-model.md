@@ -49,6 +49,7 @@ A kind of class (Strength, Yoga, Kids): what a series and its classes are of, wi
 | `waitlistMost` | `number` | Most on the waitlist |   | min 1; max 200; a person's to change | Once this many are waiting for a class, customers cannot join its waitlist. Staff still can add someone. Empty: the organisation's setting. |
 | `reminderMinutes` | `number` | Reminder (minutes before) |   | min 0; max 2880; a person's to change | When customers booked into a class are emailed a reminder, at most two days before. Empty: the organisation's setting. |
 | `dropInPrice` | `number` | Drop-in price |   | min 0; max 100000; a person's to change | What one class costs someone paying for it on the website, in the organisation's currency. Empty: the organisation's setting; empty there too, no drop-ins. |
+| `memberPrice` | `currency` | Price for people on a plan |   | min 0; a person's to change | What one class costs someone on a plan that doesn't cover it. 0 is free for them. Empty: the same price. |
 | `staffOnly` | `boolean` | Booked by staff only |   | a person's to change | Customers cannot book its classes themselves; staff book them in. |
 | `askFirst` | `boolean` | Ask first |   | a person's to change | Customers ask for a place in its classes, and staff say yes or no on Today. |
 | `makeUps` | `boolean` | Missed classes can be made up |   | a person's to change | When Class settings gives make-ups for chosen class types only. |
@@ -2299,6 +2300,11 @@ One person's place in one class.
   },
   "sellable": {
     "price": "dropInPrice",
+    "memberPrice": {
+      "price": "class.classType.memberPrice",
+      "plans": "class.classType.memberPlans"
+    },
+    "mayBeFree": "members",
     "usedIn": {
       "online": [
         {
@@ -3205,6 +3211,7 @@ A kind of one-to-one session the business offers (personal training, 60 minutes)
 | `bufferBefore` | `number` | Buffer before (minutes) |   | min 0; max 240 | Minutes kept free before each session, for the staff member and the room. |
 | `bufferAfter` | `number` | Buffer after (minutes) |   | min 0; max 240 | Minutes kept free after each session, for the staff member and the room. |
 | `price` | `currency` | Price per session |   | a person's to change | What one session costs when paid for on its own. Empty: not sold per session. |
+| `memberPrice` | `currency` | Price for people on a plan |   | min 0.01; a person's to change | What someone on a plan pays for one. Empty: the same price. |
 | `uses` | `number` | Sessions it uses |   | min 1; max 20; a person's to change | How many sessions of a pass or membership one booking uses. Empty: one. |
 | `photo` | `image` | Photo |   |   |   |
 | `rooms` | `relation` | Rooms it may use |   | to `bookings.room`, many | In the order they are offered: an appointment takes the first one free. Empty: it needs no room. |
@@ -3268,6 +3275,7 @@ A kind of one-to-one session the business offers (personal training, 60 minutes)
       "photo",
       "length",
       "price",
+      "memberPrice",
       "uses",
       "payThere",
       "whoBooks",
@@ -3304,6 +3312,7 @@ A kind of one-to-one session the business offers (personal training, 60 minutes)
       "photo",
       "length",
       "price",
+      "memberPrice",
       "uses",
       "payThere",
       "whoBooks",
@@ -3338,6 +3347,7 @@ One more length a service can be booked for, with its own price.
 | `service` | `relation` | Service | yes | to `bookings.service` |   |
 | `minutes` | `number` | Length (minutes) | yes | min 5; max 480 |   |
 | `price` | `currency` | Price per session |   | a person's to change | What one session of this length costs when paid for on its own. Empty: not sold on its own. |
+| `memberPrice` | `currency` | Price for people on a plan |   | min 0.01; a person's to change | What someone on a plan pays for one. Empty: the same price. |
 | `uses` | `number` | Sessions it uses |   | min 1; max 20; a person's to change | How many sessions of a pass or membership this length uses. Empty: one. |
 
 ### Relations
@@ -3357,6 +3367,7 @@ One more length a service can be booked for, with its own price.
       "service",
       "minutes",
       "price",
+      "memberPrice",
       "uses"
     ],
     "when": {

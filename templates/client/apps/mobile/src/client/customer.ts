@@ -177,7 +177,7 @@ export type Operations = {
    */
   "discount.check": {
     kind: "query";
-    input: { code: string; lines: { object: string; id: string; quantity?: number; priceId?: string; firstDay?: string }[] };
+    input: { code: string; lines: { object: string; id: string; quantity?: number; priceId?: string; amount?: number; gift?: number; people?: { personId?: string; name?: string; email?: string }[]; firstDay?: string }[] };
     output: { valid: boolean; message: (string) | (null); title: (string) | (null); amount: number; lines: { position: number; discount: number }[]; better: boolean; reason?: string };
   };
   /**
@@ -211,6 +211,22 @@ export type Operations = {
     kind: "query";
     input: Record<string, unknown>;
     output: { currency: (string) | (null); amounts: number[]; years: number; maxDaysAhead: number };
+  };
+  /**
+   * Sign what the business asks of you, from the link to the place somebody booked for you: say you are 18 or over, and agree to each document the page showed (agreements, one for each). Nobody under 18 signs for themselves: their parent or guardian books them.
+   */
+  "guest.sign": {
+    kind: "mutation";
+    input: { id: string; token: string; adult: true; typedName: string; agreements: { versionId: string; signature?: { width: 1000; height: 400; strokes: [number, number][][] }; answers?: { key: string; yes: boolean; note?: string }[] }[] };
+    output: { signed: true };
+  };
+  /**
+   * See the place somebody booked for you, from the link you were given: what it is at, who booked it, and the documents the business asks you to sign. The link opens this one page, until the place is given up or 60 days are over. A wrong id, a wrong token and an old link are all not found. Read-only.
+   */
+  "guest.view": {
+    kind: "query";
+    input: { id: string; token: string };
+    output: { business: string; name: string; bookedBy: (string) | (null); title: (string) | (null); signed: boolean; documents: ({ id: string; documentId: string; number: number; kind: string; title: string; body: unknown; tickLabel: string; childTickLabel: (string) | (null); questions: ({ key: string; text: string; childText?: string; noteOnYes: boolean }[]) | (null); how: ("typed") | ("drawn"); effectiveFrom: string; hash: string })[] };
   };
   /**
    * Open the payment provider's own page to pay an invoice from its link, and get its address to send the customer to: give the invoice's id and the link's token (or, for a quote's deposit invoice, the quote's id and token). The host says what is charged: what the invoice still owes, or, when the business allowed part payments, a part of it of at least the set minimum (`amount`, in the currency's minor unit). The customer comes back to `returnUrl`, which must be on one of the deployment's listed sites; coming back marks nothing paid: only the provider's confirmation does, and it is applied once. An invoice that owes nothing is refused, so it is never paid twice.
@@ -901,11 +917,19 @@ export type Operations = {
     output: { id: string; state: ("pending") | ("part_paid") | ("paid") | ("cancelled") | ("expired") | ("refunded"); currency: string; total: number; paid: number; balance: number; refunded: number; pay: ("full") | ("deposit"); deposit: (number) | (null); balanceDueAt: (string) | (null); expiresAt: (string) | (null); paidAt: (string) | (null); createdAt: string; taxAmount: number; taxRefunded: number; taxCountry: (string) | (null); discount: number; lines: { id: string; position: number; object: string; recordId: string; title: string; quantity: number; unitPrice: number; total: number; taxAmount: number; discount: number }[]; adjustments?: ({ id: string; lineId: (string) | (null); kind: ("code") | ("automatic") | ("staff") | ("referral"); amount: number; percent: (number) | (null); reason: (string) | (null); givenBy: (string) | (null); approval: (string) | (null); createdAt: string })[]; giftCard?: number; personId?: (string) | (null); email?: (string) | (null); placedAs?: ("customer") | ("public") | ("staff") };
   };
   /**
+   * A guest's own link, where they read and sign what the business asks of them: for whoever booked their place, and staff. A guest with an address is emailed it again, and it is not shown; for one without, the link is returned to pass on, and any given before stops working.
+   */
+  "order.guestLink": {
+    kind: "mutation";
+    input: { id: string };
+    output: { url: (string) | (null); emailed: boolean };
+  };
+  /**
    * Whether the signed-in customer can pay in the phone app here, and the card they already have with the business (its brand and last four digits), or null. Only a card they gave when they started a plan: nothing is ever saved without being asked. With `of`, also what one would cost them (a class they have not booked). Read-only.
    */
   "order.inApp": {
     kind: "query";
-    input: { of?: { object: string; values: Record<string, unknown> } };
+    input: { of?: { object: string; values: Record<string, unknown>; personId?: string } };
     output: { on: boolean; price: (number) | (null); currency: (string) | (null); card: ({ brand: string; last4: string }) | (null) };
   };
   /**
@@ -933,11 +957,43 @@ export type Operations = {
     output: { next: ("page") | ("card") | ("paying") | ("paid"); url: (string) | (null); amount: number; currency: string; credit: number; expiresAt: (string) | (null) };
   };
   /**
+   * Who is coming on the places somebody booked by name: themselves, their children and the guests they bring, for one order or for one thing (an event). A signed-in customer sees the places they booked; staff see everybody's. Places given up are left out. Read-only.
+   */
+  "order.people": {
+    kind: "query";
+    input: { orderId?: string; of?: { object: string; id: string } };
+    output: { people: ({ id: string; orderId: string; kind: ("self") | ("child") | ("guest"); personId: (string) | (null); name: (string) | (null); state: ("held") | ("going"); record: ({ object: string; id: string }) | (null); link: ("none") | ("to_share") | ("emailed") | ("signed") })[] };
+  };
+  /**
+   * What things on sale cost, for a list of them: what everybody pays, what people on a plan pay, and what the person asked about would pay for one now, when they may buy it, and what giving it up gives back. A visitor pays what everybody pays. A signed-in customer asks for themselves or someone they act for; staff name a person. Before any offer (discount.onSale); what a purchase comes to is order.quote's. Plans are not answered. Amounts are in the currency's minor unit; 0 is free. Read-only.
+   */
+  "order.prices": {
+    kind: "query";
+    input: { object: string; ids: string[]; personId?: string; location?: string };
+    output: { currency: (string) | (null); items: ({ id: string; price: (number) | (null); member: (number) | (null); somePlans: boolean; yours: (number) | (null); opensAt: (string) | (null); over: boolean; pullOut: (({ gives: ("money") | ("credit") | ("nothing"); part: number; until: string })[]) | (null) })[] };
+  };
+  /**
+   * Give one bought place up (a ticket): it is void, its place is free, and the buyer gets back what order.pullOutQuote says. A signed-in customer gives up what they bought, with `expect` what they were shown: refused (rule pull_out_changed) when it is something else by now. Staff may choose what it gives (`give`, the whole price; needs orders:refund), and say it was called off (`calledOff`): then everything goes back, any gift too. Money back is a refund that a person approves; credit is there at once.
+   */
+  "order.pullOut": {
+    kind: "mutation";
+    input: { object: string; id: string; expect?: { gives: ("money") | ("credit") | ("nothing"); amount: number }; give?: ("money") | ("credit") | ("nothing"); calledOff?: boolean; reason?: string };
+    output: { gives: ("money") | ("credit") | ("nothing"); amount: number; byHand: number };
+  };
+  /**
+   * What giving one bought place up would give back now (a ticket): its money, credit or nothing, how much, until when, and every step in order. `gives` is null when the buyer can't give it up themselves: `reason` says why. For whoever bought it, and staff. Changes nothing.
+   */
+  "order.pullOutQuote": {
+    kind: "query";
+    input: { object: string; id: string };
+    output: { orderId: string; title: string; currency: string; paid: number; gives: (("money") | ("credit") | ("nothing")) | (null); amount: number; until: (string) | (null); steps: ({ gives: ("money") | ("credit") | ("nothing"); part: number; amount: number; until: string })[]; startsAt: (string) | (null); reason: (("used") | ("started") | ("staff") | ("deposit")) | (null) };
+  };
+  /**
    * Price a basket without starting an order: the host's price of each line, the delivery (its postage, nothing when the goods reach the option's free-over amount), the total and what is available, exactly as order.start would charge. Holds nothing and writes nothing: stock is held only once an order is started. Refuses what order.start refuses (not for sale, not sold that way, an address outside the option's countries) and reports, in `problems`, what the buyer still has to do (choose a delivery, give an address) and what is sold out or short; `ready` is true when none is left. Money off is worked out as order.start would: a membership's price by itself, and `code` (the better of the two), without holding a use of it; a code that does not apply is reported as code_not_valid. Amounts are in the currency's minor unit. Read-only.
    */
   "order.quote": {
     kind: "query";
-    input: { lines: { object: string; id: string; quantity?: number; priceId?: string; firstDay?: string }[]; delivery?: { object: string; id: string; address?: { name: string; line1: string; line2?: string; city?: string; region?: string; postcode?: string; country: string } }; location?: string; code?: string; forPersonId?: string };
+    input: { lines: { object: string; id: string; quantity?: number; priceId?: string; amount?: number; gift?: number; people?: { personId?: string; name?: string; email?: string }[]; firstDay?: string }[]; delivery?: { object: string; id: string; address?: { name: string; line1: string; line2?: string; city?: string; region?: string; postcode?: string; country: string } }; location?: string; code?: string; forPersonId?: string };
     output: { currency: string; channel: (("online") | ("in_person")) | (null); lines: ({ position: number; object: string; recordId: string; title: string; quantity: number; unitPrice: number; total: number; discount: number; goods: boolean; availability: ({ status: ("in_stock") | ("low") | ("sold_out"); available?: number; onHand?: number; held?: number }) | (null) })[]; delivery: ({ object: string; recordId: string; title: string; kind: ("post") | ("collect") | ("here"); price: number; freeOver: (number) | (null); free: boolean; charged: number }) | (null); goodsTotal: number; discount: number; deal: ({ kind: ("code") | ("automatic"); title: string; amount: number }) | (null); codeApplied: (boolean) | (null); total: number; ready: boolean; problems: ({ rule: ("delivery_needed") | ("address_needed") | ("sold_out") | ("not_enough") | ("code_not_valid"); message: string; line?: number })[] };
   };
   /**
@@ -961,7 +1017,7 @@ export type Operations = {
    */
   "order.start": {
     kind: "mutation";
-    input: { lines: { object: string; id: string; quantity?: number; priceId?: string; firstDay?: string }[]; pay?: ("full") | ("deposit"); email?: string; forPersonId?: string; agreements?: { versionId: string; typedName: string; signature?: { width: 1000; height: 400; strokes: [number, number][][] }; answers?: { key: string; yes: boolean; note?: string }[] }[]; anyway?: { rules: (("ages") | ("birth_date_needed") | ("adult_needed") | ("adult_full") | ("adult_place") | ("tick_needed") | ("needs") | ("person_on_hold") | ("person_limited") | ("who_can") | ("not_open") | ("closed") | ("overlap") | ("in_row") | ("most_in_day") | ("most_at_once"))[]; reason?: string }; code?: string; location?: string; delivery?: { object: string; id: string; address?: { name: string; line1: string; line2?: string; city?: string; region?: string; postcode?: string; country: string } }; leaveOutFees?: string[] };
+    input: { lines: { object: string; id: string; quantity?: number; priceId?: string; amount?: number; gift?: number; people?: { personId?: string; name?: string; email?: string }[]; firstDay?: string }[]; pay?: ("full") | ("deposit"); email?: string; forPersonId?: string; agreements?: { versionId: string; typedName: string; signature?: { width: 1000; height: 400; strokes: [number, number][][] }; answers?: { key: string; yes: boolean; note?: string }[] }[]; anyway?: { rules: (("ages") | ("birth_date_needed") | ("adult_needed") | ("adult_full") | ("adult_place") | ("tick_needed") | ("needs") | ("person_on_hold") | ("person_limited") | ("who_can") | ("not_open") | ("closed") | ("overlap") | ("in_row") | ("most_in_day") | ("most_at_once") | ("people_limit"))[]; reason?: string }; code?: string; location?: string; delivery?: { object: string; id: string; address?: { name: string; line1: string; line2?: string; city?: string; region?: string; postcode?: string; country: string } }; leaveOutFees?: string[] };
     output: { id: string; state: ("pending") | ("part_paid") | ("paid") | ("cancelled") | ("expired") | ("refunded"); currency: string; total: number; paid: number; balance: number; refunded: number; pay: ("full") | ("deposit"); deposit: (number) | (null); balanceDueAt: (string) | (null); expiresAt: (string) | (null); paidAt: (string) | (null); createdAt: string; taxAmount: number; taxRefunded: number; taxCountry: (string) | (null); discount: number; lines: { id: string; position: number; object: string; recordId: string; title: string; quantity: number; unitPrice: number; total: number; taxAmount: number; discount: number }[]; adjustments?: ({ id: string; lineId: (string) | (null); kind: ("code") | ("automatic") | ("staff") | ("referral"); amount: number; percent: (number) | (null); reason: (string) | (null); givenBy: (string) | (null); approval: (string) | (null); createdAt: string })[]; giftCard?: number; personId?: (string) | (null); email?: (string) | (null); placedAs?: ("customer") | ("public") | ("staff"); token: (string) | (null); deal: ({ kind: ("code") | ("automatic"); title: string; amount: number }) | (null); codeApplied: (boolean) | (null) };
   };
   /**
@@ -969,7 +1025,7 @@ export type Operations = {
    */
   "order.startInApp": {
     kind: "mutation";
-    input: { lines: { object: string; id: string; quantity?: number; priceId?: string; firstDay?: string }[]; forPersonId?: string; code?: string; location?: string; delivery?: { object: string; id: string; address?: { name: string; line1: string; line2?: string; city?: string; region?: string; postcode?: string; country: string } } };
+    input: { lines: { object: string; id: string; quantity?: number; priceId?: string; amount?: number; gift?: number; people?: { personId?: string; name?: string; email?: string }[]; firstDay?: string }[]; forPersonId?: string; code?: string; location?: string; delivery?: { object: string; id: string; address?: { name: string; line1: string; line2?: string; city?: string; region?: string; postcode?: string; country: string } } };
     output: { id: string; state: ("pending") | ("part_paid") | ("paid") | ("cancelled") | ("expired") | ("refunded"); currency: string; total: number; paid: number; balance: number; refunded: number; pay: ("full") | ("deposit"); deposit: (number) | (null); balanceDueAt: (string) | (null); expiresAt: (string) | (null); paidAt: (string) | (null); createdAt: string; taxAmount: number; taxRefunded: number; taxCountry: (string) | (null); discount: number; lines: { id: string; position: number; object: string; recordId: string; title: string; quantity: number; unitPrice: number; total: number; taxAmount: number; discount: number }[]; adjustments?: ({ id: string; lineId: (string) | (null); kind: ("code") | ("automatic") | ("staff") | ("referral"); amount: number; percent: (number) | (null); reason: (string) | (null); givenBy: (string) | (null); approval: (string) | (null); createdAt: string })[]; giftCard?: number; personId?: (string) | (null); email?: (string) | (null); placedAs?: ("customer") | ("public") | ("staff"); deal: ({ kind: ("code") | ("automatic"); title: string; amount: number }) | (null); codeApplied: (boolean) | (null) };
   };
   /**
@@ -1169,7 +1225,7 @@ export type Operations = {
    */
   "subscription.change": {
     kind: "mutation";
-    input: { id: string; planId: string; priceId?: string; reason?: string; anyway?: { rules: (("ages") | ("birth_date_needed") | ("adult_needed") | ("adult_full") | ("adult_place") | ("tick_needed") | ("needs") | ("person_on_hold") | ("person_limited") | ("who_can") | ("not_open") | ("closed") | ("overlap") | ("in_row") | ("most_in_day") | ("most_at_once"))[]; reason?: string } };
+    input: { id: string; planId: string; priceId?: string; reason?: string; anyway?: { rules: (("ages") | ("birth_date_needed") | ("adult_needed") | ("adult_full") | ("adult_place") | ("tick_needed") | ("needs") | ("person_on_hold") | ("person_limited") | ("who_can") | ("not_open") | ("closed") | ("overlap") | ("in_row") | ("most_in_day") | ("most_at_once") | ("people_limit"))[]; reason?: string } };
     output: { id: string; changeId: string; kind: ("upgrade") | ("downgrade"); effectiveAt: (string) | (null); amount: number; interval: ("week") | ("month") | ("year"); intervalCount: number; currency: string; asked: ("sent") | ("pending") | ("unknown") | ("not_needed"); requested: true };
   };
   /**
@@ -1297,7 +1353,7 @@ export type Operations = {
    */
   "subscription.start": {
     kind: "mutation";
-    input: { plan: { object: string; id: string }; priceId?: string; location?: string; returnUrl: string; email?: string; offerId?: string; holderPersonId?: string; agreements?: { versionId: string; typedName: string; signature?: { width: 1000; height: 400; strokes: [number, number][][] }; answers?: { key: string; yes: boolean; note?: string }[] }[]; code?: string; anyway?: { rules: (("ages") | ("birth_date_needed") | ("adult_needed") | ("adult_full") | ("adult_place") | ("tick_needed") | ("needs") | ("person_on_hold") | ("person_limited") | ("who_can") | ("not_open") | ("closed") | ("overlap") | ("in_row") | ("most_in_day") | ("most_at_once"))[]; reason?: string }; leaveOutFees?: string[]; startsOn?: string };
+    input: { plan: { object: string; id: string }; priceId?: string; location?: string; returnUrl: string; email?: string; offerId?: string; holderPersonId?: string; agreements?: { versionId: string; typedName: string; signature?: { width: 1000; height: 400; strokes: [number, number][][] }; answers?: { key: string; yes: boolean; note?: string }[] }[]; code?: string; anyway?: { rules: (("ages") | ("birth_date_needed") | ("adult_needed") | ("adult_full") | ("adult_place") | ("tick_needed") | ("needs") | ("person_on_hold") | ("person_limited") | ("who_can") | ("not_open") | ("closed") | ("overlap") | ("in_row") | ("most_in_day") | ("most_at_once") | ("people_limit"))[]; reason?: string }; leaveOutFees?: string[]; startsOn?: string };
     output: { subscriptionId: string; url: string; amount: number; currency: string; interval: ("week") | ("month") | ("year"); intervalCount: number; today: number; fees: { id: string; name: string; amount: number }[]; committedUntil: (string) | (null); trialDays: (number) | (null); freeUntil: (string) | (null); startsOn: (string) | (null); noTrial: (("sign_in") | ("used") | ("permission") | ("held") | ("unconfirmed") | ("continuation")) | (null); waits: boolean; expiresAt: (string) | (null) };
   };
   /**
@@ -1370,6 +1426,8 @@ export const operations = {
   "giftCard.add": { kind: "mutation", invalidates: ["giftCard.forSale"] },
   "giftCard.buy": { kind: "mutation", invalidates: ["giftCard.forSale"] },
   "giftCard.forSale": { kind: "query", invalidates: [] },
+  "guest.sign": { kind: "mutation", invalidates: ["guest.view"] },
+  "guest.view": { kind: "query", invalidates: [] },
   "invoice.checkout": { kind: "mutation", invalidates: ["invoice.view"] },
   "invoice.view": { kind: "query", invalidates: [] },
   "location.page": { kind: "query", invalidates: [] },
@@ -1449,22 +1507,27 @@ export const operations = {
   "my.list": { kind: "query", invalidates: [] },
   "needs.check": { kind: "query", invalidates: [] },
   "openingHours.now": { kind: "query", invalidates: [] },
-  "order.applyCode": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.inApp","order.inAppState","order.quote","order.toPay","order.view"] },
-  "order.applyGiftCard": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.inApp","order.inAppState","order.quote","order.toPay","order.view"] },
-  "order.cancel": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.inApp","order.inAppState","order.quote","order.toPay","order.view"] },
-  "order.chargeSavedCard": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.inApp","order.inAppState","order.quote","order.toPay","order.view"] },
-  "order.checkout": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.inApp","order.inAppState","order.quote","order.toPay","order.view"] },
+  "order.applyCode": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.inApp","order.inAppState","order.people","order.prices","order.pullOutQuote","order.quote","order.toPay","order.view"] },
+  "order.applyGiftCard": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.inApp","order.inAppState","order.people","order.prices","order.pullOutQuote","order.quote","order.toPay","order.view"] },
+  "order.cancel": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.inApp","order.inAppState","order.people","order.prices","order.pullOutQuote","order.quote","order.toPay","order.view"] },
+  "order.chargeSavedCard": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.inApp","order.inAppState","order.people","order.prices","order.pullOutQuote","order.quote","order.toPay","order.view"] },
+  "order.checkout": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.inApp","order.inAppState","order.people","order.prices","order.pullOutQuote","order.quote","order.toPay","order.view"] },
   "order.delivery.get": { kind: "query", invalidates: [] },
   "order.get": { kind: "query", invalidates: [] },
+  "order.guestLink": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.inApp","order.inAppState","order.people","order.prices","order.pullOutQuote","order.quote","order.toPay","order.view"] },
   "order.inApp": { kind: "query", invalidates: [] },
   "order.inAppState": { kind: "query", invalidates: [] },
-  "order.letGo": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.inApp","order.inAppState","order.quote","order.toPay","order.view"] },
-  "order.payInApp": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.inApp","order.inAppState","order.quote","order.toPay","order.view"] },
+  "order.letGo": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.inApp","order.inAppState","order.people","order.prices","order.pullOutQuote","order.quote","order.toPay","order.view"] },
+  "order.payInApp": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.inApp","order.inAppState","order.people","order.prices","order.pullOutQuote","order.quote","order.toPay","order.view"] },
+  "order.people": { kind: "query", invalidates: [] },
+  "order.prices": { kind: "query", invalidates: [] },
+  "order.pullOut": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.inApp","order.inAppState","order.people","order.prices","order.pullOutQuote","order.quote","order.toPay","order.view"] },
+  "order.pullOutQuote": { kind: "query", invalidates: [] },
   "order.quote": { kind: "query", invalidates: [] },
-  "order.removeCode": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.inApp","order.inAppState","order.quote","order.toPay","order.view"] },
-  "order.removeGiftCard": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.inApp","order.inAppState","order.quote","order.toPay","order.view"] },
-  "order.start": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.inApp","order.inAppState","order.quote","order.toPay","order.view"] },
-  "order.startInApp": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.inApp","order.inAppState","order.quote","order.toPay","order.view"] },
+  "order.removeCode": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.inApp","order.inAppState","order.people","order.prices","order.pullOutQuote","order.quote","order.toPay","order.view"] },
+  "order.removeGiftCard": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.inApp","order.inAppState","order.people","order.prices","order.pullOutQuote","order.quote","order.toPay","order.view"] },
+  "order.start": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.inApp","order.inAppState","order.people","order.prices","order.pullOutQuote","order.quote","order.toPay","order.view"] },
+  "order.startInApp": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.inApp","order.inAppState","order.people","order.prices","order.pullOutQuote","order.quote","order.toPay","order.view"] },
   "order.toPay": { kind: "query", invalidates: [] },
   "order.view": { kind: "query", invalidates: [] },
   "owing.get": { kind: "query", invalidates: [] },

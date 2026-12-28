@@ -2586,6 +2586,24 @@ Money off, or something free, for who can have it: what staff make on the Offers
 are always said in full.
 _Avoid_: promotion, deal (the one offer a purchase used), special
 
+**Member price** (stage 183, ADR 2430)
+What somebody on a plan pays for a thing that has a price: a field on the thing itself, with the plans it is
+for (none named is any plan). `0` is free for them. Decided by the host for the person who will hold it, on
+the day it is booked. Not an offer, and no offer goes on top of it.
+_Avoid_: discount, member discount, concession
+
+**Who's coming** (stage 183, ADR 2433)
+The people an order's places are for, by name: the buyer, their children and **guests**. Each has a place
+(`core_order_person`) and a ticket of their own. A guest gets a **guest link**, a page of their own where
+they sign what the business asks; a parent signs for their children as they book.
+_Avoid_: attendee, party, group booking (as a thing of its own: it is one order)
+
+**Pulling out** (stage 183, ADR 2434)
+Somebody giving their place up. What comes back follows the event's **steps**: money until so many days
+before, credit until so many hours, then nothing. The host says what it would be, and is held to it. The
+business **calling it off** gives everything back whatever the steps say.
+_Avoid_: cancel (a booking's word, and the business's), refund (what a person approves)
+
 **Proof** (stage 170, ADR 2301)
 What someone shows for a price that is only for some people: a student card, a seniors card, a pass from a
 company. A **kind of proof** is the business's own (`core_proof_kind`); one person's is good until a day,
@@ -2923,7 +2941,9 @@ cancelled with it, places and uses given back. A person's act: an AI may ask, an
 
 **Timed move** (`states.after`)
 A move the host makes by itself once a moment has passed (a booking after its class, a no-show),
-found by the minute cron and made from where the record was read or not at all (ADR 0550).
+found by the minute cron and made from where the record was read or not at all (ADR 0550). With
+`ifFree` it waits for a thing to have one left instead: somebody who asked is **told** once it is
+back or a place is free (ADR 2450).
 
 **Guardian** and **Dependant** (the family link)
 A **guardian** (a parent) is a Person linked to a **dependant** (a child) they may act for: a

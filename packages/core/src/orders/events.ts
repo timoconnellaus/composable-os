@@ -32,6 +32,7 @@ import { applySubscriptionEvent } from "../subscriptions/events.ts";
 import { runPauseReleases } from "../subscriptions/pause-release.ts";
 import { localParts } from "../time/local.ts";
 import { SYSTEM_USER } from "../users.ts";
+import { allGivenBack } from "./closing.ts";
 import { type PaymentsEvent, sendHostEmail } from "./gateway.ts";
 import { hashOrderToken, newOrderToken } from "./guests.ts";
 import { changeOrder, formatMoney, loadOrderRow, type OrderRow } from "./orders.ts";
@@ -496,7 +497,7 @@ async function confirmRefund(
     );
   }
   const refunded = row.refunded + event.amount;
-  const whole = row.state === "paid" && refunded >= row.paid;
+  const whole = await allGivenBack(ctx.db, row, refunded);
   const next = await changeOrder(
     ctx,
     row,

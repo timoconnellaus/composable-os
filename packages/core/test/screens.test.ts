@@ -173,6 +173,8 @@ const MEMBER_ELSE = [
   // Weekly updates, and who missed a few on Today (stage 176).
   "programs/updates",
   "programs/updatesToday",
+  // Who's coming to an event, on its page (stage 183): whoever may tick people in.
+  "ticketing/whoIsComing",
 ];
 
 let owner: ActingUser;

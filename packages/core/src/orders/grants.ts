@@ -39,6 +39,8 @@ import {
   wallClockToIso,
 } from "../time/local.ts";
 import { type AnyRow, orgReader, visibleSource } from "../visibility/index.ts";
+import { countGuestLink, mailGuestLink } from "./guest-links.ts";
+import { peopleOnLine, personOfPlace } from "./people.ts";
 import { viewRow } from "./sellable.ts";
 import { currencyDecimals } from "./settings.ts";
 import { endedValues, grantUpfront, planGrantFor } from "./upfront.ts";
@@ -291,6 +293,8 @@ async function makeGranted(
   granted: ObjectDefinition,
   line: Omit<LineRow, "id"> & { id: string | null },
   order: { id: string | null; personId: unknown; email: unknown; currency: string },
+  /** Who holds each unit, where the line says who each is for (ADR 2433). Null: nobody. */
+  holders: readonly (string | null | undefined)[] = [],
 ): Promise<{ id: string; code: string | null }[]> {
   const sources = Object.values(grants.set);
   const itemRow =
@@ -307,11 +311,13 @@ async function makeGranted(
         line.first_day ?? null,
       )
     : {};
-  const from = (source: string): unknown => {
+  const from = (source: string, unit: number): unknown => {
     if (source === "item") return line.record_id;
     if (source.startsWith("item.")) return grantFieldValue(item, itemRow, source.slice(5));
     if (source === "order") return order.id;
-    if (source === "order.person") return order.personId;
+    if (source === "order.person") {
+      return holders[unit] === undefined ? order.personId : holders[unit];
+    }
     if (source === "order.email") return order.email;
     if (source === "line") return line.id;
     if (source === "line.title") return line.title;
@@ -328,7 +334,7 @@ async function makeGranted(
         code = newGrantCode();
         values[target] = code;
       } else {
-        values[target] = from(source);
+        values[target] = from(source, unit);
       }
     }
     // Who stands behind the granted record's values (ADR 0590): what it copies from the item
@@ -427,6 +433,8 @@ async function grant(
   // Who holds what it grants: the child a parent bought it for (ADR 2231), else who bought it.
   const holder = typeof order.forPersonId === "string" ? order.forPersonId : payer;
   await grantUpfront(ctx, orderId, { payer, holder });
+  /** Guests made a Person in this batch, by address: one on two lines is one person. */
+  const guests = new Map<string, string | null>();
   for (const line of lines) {
     const item = getObject(line.object_type);
     const grants = item?.sellable?.grants;
@@ -452,13 +460,37 @@ async function grant(
         .executeTakeFirst();
       if (!delivery || delivery.kind === "here") continue;
     }
-    const made = await makeGranted(ctx, item, grants, granted, line, {
-      id: orderId,
-      personId: holder,
-      email: order.email ?? null,
-      currency,
-    });
-    for (const { id, code } of made) {
+    const people = await peopleOnLine(ctx.db, line.id);
+    const holders: (string | null | undefined)[] = [];
+    for (const person of people) {
+      const who = await personOfPlace(ctx, person, guests);
+      // An address that leads to nobody here gives a ticket with no holder. The buyer's own would
+      // tell them so.
+      holders[person.unit] = who ?? (person.kind === "guest" && person.email ? null : undefined);
+    }
+    const made = await makeGranted(
+      ctx,
+      item,
+      grants,
+      granted,
+      line,
+      { id: orderId, personId: holder, email: order.email ?? null, currency },
+      holders,
+    );
+    for (const [unit, { id, code }] of made.entries()) {
+      const place = people.find((person) => person.unit === unit);
+      if (place) {
+        ctx.write(
+          ctx.db
+            .updateTable("core_order_person")
+            .set({ person_id: holders[unit] ?? null, object_type: granted.name, record_id: id })
+            .where("id", "=", place.id),
+        );
+        // A guest with an address is sent their own link, to sign for themselves.
+        const guest = place.kind === "guest" && place.email ? holders[unit] : null;
+        if (guest) await mailGuestLink(ctx, place, guest);
+        else if (place.kind === "guest" && place.email) countGuestLink(ctx, place);
+      }
       ctx.write(
         ctx.db.insertInto("core_order_grant").values({
           object_type: granted.name,

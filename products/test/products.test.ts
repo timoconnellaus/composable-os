@@ -360,6 +360,7 @@ describe("the check refuses", () => {
     p.menu.settings = { ...p.menu.settings, events: {} };
     expect(messages(p)).toEqual([
       "packs.ticketing: set-up list ticketing.tickettype has a place and the product neither holds nor leaves it",
+      "packs.ticketing: set-up list ticketing.ask has a place and the product neither holds nor leaves it",
       "packs.ticketing: list ticketing.ticket has a place and the product neither holds nor leaves it",
       "packs.ticketing: pack ticketing's settings sit under no place",
     ]);

@@ -5,6 +5,14 @@
 // contract checks live here; the host's side is packages/core/src/orders/ (sellable.ts, grants.ts).
 import { z } from "zod";
 import { customerWritable, spendsOnList } from "./allowance.ts";
+import {
+  buyingManifestShape,
+  checkBuyingRules,
+  type MemberPriceSpec,
+  type PayWhatYouLikeSpec,
+  type PeopleSpec,
+  type PullOutSpec,
+} from "./buying.ts";
 import type { ExtensionManifest, FieldManifest, ObjectManifest } from "./manifest.ts";
 import { moveOrigins, resolveFieldPath } from "./states.ts";
 
@@ -106,7 +114,8 @@ export interface GrantSpec {
 export interface SellableSpec {
   price: string;
   currency?: string;
-  saleWindow?: { from?: string; until?: string };
+  /** `membersFrom`: a date for people on a plan, who may buy from it before `from` (ADR 2430). */
+  saleWindow?: { from?: string; until?: string; membersFrom?: string };
   maxPerOrder?: string;
   deposit?: { amount: string; balanceDue: string };
   grants?: GrantSpec;
@@ -150,6 +159,21 @@ export interface SellableSpec {
   delivery?: DeliverySpec;
   /** Whether what is sold is used in person or online (stage 171, ADR 2310), see UsedInSpec. */
   usedIn?: UsedInSpec;
+  /** What it costs somebody on a plan (stage 183, ADR 2430), see MemberPriceSpec. */
+  memberPrice?: MemberPriceSpec;
+  /**
+   * Whether one may cost nothing (stage 183, ADR 2431). Left out: an order that comes to nothing is
+   * refused. `true`: one priced at 0 is ordered as any other and is paid the moment the buyer goes to
+   * pay, with no payment. `members`: only when it is the member price that is 0. An order is free only
+   * when every line on it may be; a discount never makes one free.
+   */
+  mayBeFree?: true | "members";
+  /** The buyer says what they pay, at least so much (stage 183, ADR 2432), see PayWhatYouLikeSpec. */
+  payWhatYouLike?: PayWhatYouLikeSpec;
+  /** Who each one is for, and the most a person, a family and a group take (ADR 2433), see PeopleSpec. */
+  people?: PeopleSpec;
+  /** What giving one up gives back (stage 183, ADR 2434), see PullOutSpec. Needs `grants`. */
+  pullOut?: PullOutSpec;
 }
 
 /**
@@ -702,7 +726,11 @@ export const sellableManifestSchema = z
       .regex(/^[A-Z]{3}$/)
       .optional(),
     saleWindow: z
-      .object({ from: fieldName.optional(), until: fieldName.optional() })
+      .object({
+        from: fieldName.optional(),
+        until: fieldName.optional(),
+        membersFrom: fieldName.optional(),
+      })
       .strict()
       .optional(),
     maxPerOrder: fieldName.optional(),
@@ -730,6 +758,7 @@ export const sellableManifestSchema = z
       .strict()
       .optional(),
     onePerPerson: fieldName.optional(),
+    ...buyingManifestShape,
     usedIn: z
       .union([
         z.enum(["in_person", "online"]),
@@ -990,13 +1019,14 @@ export function checkObjectSellable(
     }
   }
   if (sellable.saleWindow) {
-    const { from, until } = sellable.saleWindow;
+    const { from, until, membersFrom } = sellable.saleWindow;
     if (from === undefined && until === undefined) {
       contract(`${path}.saleWindow`, "A sale window names its from field, its until field or both");
     }
     for (const [key, local] of [
       ["from", from],
       ["until", until],
+      ["membersFrom", membersFrom],
     ] as const) {
       if (local !== undefined && !single(local, DATES)) {
         contract(
@@ -1148,6 +1178,7 @@ export function checkObjectSellable(
     }
   }
   if (sellable.goods || sellable.delivery) checkGoods(m, name, object, path, contract);
+  checkBuyingRules(m, name, object, path, contract);
   if (sellable.finance) {
     checkFinance(m, name, object, sellable.finance, `${path}.finance`, contract);
   }
