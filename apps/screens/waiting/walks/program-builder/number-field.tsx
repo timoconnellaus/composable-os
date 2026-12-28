@@ -19,6 +19,7 @@ export function NumberField({
   example,
   hint,
   guide,
+  problem,
   read,
   onChange,
   onStep,
@@ -32,7 +33,9 @@ export function NumberField({
   /** What to type instead, when what was typed can't be read. */
   hint: string;
   /** Drawn under the field while it is being filled in, in place of the hint. */
-  guide?: ((typed: string, wrong: boolean) => ReactNode) | undefined;
+  guide?: ((typed: string, wrong: string | undefined) => ReactNode) | undefined;
+  /** What is wrong with it already, while it is still being typed. */
+  problem?: ((typed: string) => string | undefined) | undefined;
   /** What was typed, as it is kept; null when it can't be read. */
   read: (typed: string) => string | null;
   onChange: (value: string) => void;
@@ -56,6 +59,8 @@ export function NumberField({
   useLayoutEffect(() => {
     if (!editing && document.activeElement === input.current) input.current?.select();
   }, [editing, text]);
+
+  const said = problem?.(text) ?? (wrong ? hint : undefined);
 
   const keep = () => {
     const kept = read(text);
@@ -81,7 +86,7 @@ export function NumberField({
     }
   };
   return (
-    <Popover open={wrong || (here && guide !== undefined)}>
+    <Popover open={said !== undefined || (here && guide !== undefined)}>
       <PopoverAnchor asChild>
         <Input
           ref={input}
@@ -89,8 +94,8 @@ export function NumberField({
           data-cell={field ? "" : undefined}
           data-editing={editing || undefined}
           aria-label={label}
-          aria-invalid={wrong || undefined}
-          aria-describedby={wrong || (here && guide) ? hintId : undefined}
+          aria-invalid={said !== undefined || undefined}
+          aria-describedby={said !== undefined || (here && guide) ? hintId : undefined}
           autoComplete="off"
           value={text}
           placeholder={here && example ? example : "–"}
@@ -137,7 +142,7 @@ export function NumberField({
         onOpenAutoFocus={(e) => e.preventDefault()}
         onCloseAutoFocus={(e) => e.preventDefault()}
       >
-        {guide ? guide(text, wrong) : hint}
+        {guide ? guide(text, said) : said}
       </PopoverContent>
     </Popover>
   );

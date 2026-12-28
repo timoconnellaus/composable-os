@@ -35,12 +35,15 @@ import {
   type SetType,
   setLabels,
   TYPES,
+  tempoProblem,
   withCount,
 } from "./model.ts";
 import { NumberField } from "./number-field.tsx";
 import { TempoGuide } from "./tempo-guide.tsx";
 
-const tempoGuide = (typed: string, wrong: boolean) => <TempoGuide typed={typed} wrong={wrong} />;
+const tempoGuide = (typed: string, wrong: string | undefined) => (
+  <TempoGuide typed={typed} wrong={wrong} />
+);
 
 const SET_TYPES: { type: SetType; name: string; key: string }[] = [
   { type: "normal", name: "Normal set", key: "N" },
@@ -202,6 +205,7 @@ function OneLine({
             example={FIELDS[f].example}
             hint={FIELDS[f].hint}
             guide={f === "tempo" ? tempoGuide : undefined}
+            problem={f === "tempo" ? tempoProblem : undefined}
             read={(typed) => readField(f, typed)}
             onChange={(v) => onChange({ ...exercise, sets: sets.map((s) => ({ ...s, [f]: v })) })}
             className={chip}
@@ -388,6 +392,7 @@ function SetRows({
                       example={FIELDS[f].example}
                       hint={FIELDS[f].hint}
                       guide={f === "tempo" ? tempoGuide : undefined}
+                      problem={f === "tempo" ? tempoProblem : undefined}
                       read={(typed) => readField(f, typed)}
                       onChange={(v) =>
                         setSets(sets.map((s) => (s.id === set.id ? { ...s, [f]: v } : s)))

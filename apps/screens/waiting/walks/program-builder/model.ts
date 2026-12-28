@@ -44,7 +44,7 @@ export const FIELDS: Record<Field, { head: string; name: string; example: string
       head: "Tempo",
       name: "Tempo",
       example: "3010",
-      hint: "Four counts. Only Up can be X.",
+      hint: "Type all four counts",
     },
     rest: { head: "Rest", name: "Rest", example: "1:30", hint: "Type a time, like 1:30" },
   };
@@ -56,6 +56,18 @@ export const TEMPO_COUNTS = [
   { id: "up", name: "Up" },
   { id: "top", name: "Pause" },
 ];
+
+/** Whether a character can stand at this place in a tempo. */
+export const fitsTempo = (char: string, at: number): boolean =>
+  /\d/.test(char) || (TEMPO_COUNTS[at]?.id === "up" && char.toLowerCase() === "x");
+
+/** What already can't be right in a tempo being typed. One that is only unfinished is fine. */
+export function tempoProblem(typed: string): string | undefined {
+  const chars = [...typed.trim()];
+  if (chars.some((c) => !/[\dx]/i.test(c))) return "Only numbers, or X for Up";
+  if (chars.length > TEMPO_COUNTS.length) return "Only four counts";
+  return chars.every(fitsTempo) ? undefined : "Only Up can be X";
+}
 
 export const MAX_SETS = 20;
 
